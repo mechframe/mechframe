@@ -16,10 +16,10 @@ function answering(status: number) {
   const sent: Request[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (request: Request) => {
+    vi.fn((request: Request) => {
       sent.push(request.clone());
       const body = status === 204 ? null : JSON.stringify({ type: "urn:mechframe:problem:comments.bad_token", title: "Not found", status, detail: "That link doesn't work any more.", code: "comments.bad_token" });
-      return new Response(body, { status, headers: { "content-type": status === 204 ? "application/json" : "application/problem+json" } });
+      return Promise.resolve(new Response(body, { status, headers: { "content-type": status === 204 ? "application/json" : "application/problem+json" } }));
     }),
   );
   return sent;
