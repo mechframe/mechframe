@@ -17,3 +17,6 @@ export const PRESS = "/api/reactions/{type}/{id}/{key}";
 export function readOf(type: string, id: string) {
   return { params: { query: { type, id: [id] } } };
 }
+
+/** How long a row's read is kept before it's read again: counts aren't live (§6). */
+export const FRESH = 30_000;

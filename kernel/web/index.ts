@@ -22,6 +22,8 @@ export { defineModule, defineSite } from "./src/modules";
 export type { ModuleDefinition, ModuleRoute, SiteDefinition } from "./src/modules";
 export type {
   AdminLinkEntry,
+  CommentPartProps,
+  ContentCommentsEntry,
   ContentReactionsEntry,
   ContentShareEntry,
   EditorToolEntry,
@@ -62,6 +64,9 @@ export type { ShareProps } from "./src/slots/ShareParts";
 // Where a public page draws reactions under one of its things (`content.reactions`, decision 0068).
 export { ReactionParts } from "./src/slots/ReactionParts";
 export type { ReactionProps } from "./src/slots/ReactionParts";
+// Where a public page draws the comments under one of its things (`content.comments`, decision 0069).
+export { CommentParts } from "./src/slots/CommentParts";
+export type { CommentProps } from "./src/slots/CommentParts";
 export { useModuleEnabled, useSite } from "./src/site/site";
 export type { Site } from "./src/site/site";
 // A third-party script or iframe held for the visitor's consent (hook 6, decision 0052).

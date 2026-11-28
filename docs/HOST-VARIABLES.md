@@ -216,7 +216,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `autoplay_next` | bool | `true` | Play the next track in the queue when one ends |
 | `count_after_seconds` | int | `30` | Seconds really heard before a play counts, from 5 to 120 (or the whole of a shorter track) |
 
-### `blog` 0.1.8 (experimental)
+### `blog` 0.1.9 (experimental)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -246,6 +246,22 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `postal_address` | string | blank | The postal address every newsletter carries (US law; a P.O. box will do). Nothing sends until it's set |
 | `footer_note` | string | `You're getting this because you asked for news from ${site_name}.` | The footer's first line; ${site_name} is the site's name |
 | `send_per_hour` | int | `400` | How many newsletter copies may go out in an hour, 1 to 10,000: a sixtieth each minute. 400 by default, under a Spacemail mailbox's 500 with room for the site's own mail |
+
+### `comments` 0.1.0 (experimental)
+
+Discussions under posts and work
+
+| Variable | Needed | On Railway | What it's for |
+| --- | --- | --- | --- |
+| `COMMENTS_RATE_LIMIT` | Optional · Environment only | You type it (`mechframe add` lists it) | How many comments a person, or a guest's address, may post, as count/period; 5/10m by default |
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `guests` | bool | `true` | Guests may comment; every guest comment waits for approval |
+| `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
+| `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
 ### `contact` 0.1.2 (experimental)
 
@@ -326,7 +342,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `lead` | string | blank | The line under the Art page's title |
 | `commission_link` | string | blank | Where "Commission work like this" goes: a path on the site or an https address; empty hides it |
 
-### `reactions` 0.1.1 (experimental)
+### `reactions` 0.2.0 (experimental)
 
 Reactions on posts, comments and messages
 
@@ -354,20 +370,6 @@ Set in the site's admin (Admin → Settings), not on the host:
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |
 | `buffer_token` | string | blank | A Buffer access token saved in Settings, sealed; it wins over the host's BUFFER_ACCESS_TOKEN |
-
-### `comments` 0.1.0 (planned, not built yet)
-
-Threaded discussions under any module's content, with reactions, mentions and approval for guests.
-
-No host variables of its own.
-
-Set in the site's admin (Admin → Settings), not on the host:
-
-| Setting | Type | Default | What it's for |
-| --- | --- | --- | --- |
-| `guest_comments` | bool | `true` | Guests may comment; every guest comment waits for approval (owner answer Q4) |
-| `edit_window_minutes` | int | `15` | Minutes a comment stays editable |
-| `max_links` | int | `2` | Links allowed in one comment |
 
 ### `licensing` 0.1.0 (planned, not built yet)
 

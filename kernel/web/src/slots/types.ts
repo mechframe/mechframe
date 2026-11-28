@@ -39,11 +39,22 @@ export type ContentShareEntry = { id: string; lazy: LazyOf<SharePartProps>; perm
 /**
  * What a `content.reactions` part is given (decision 0068): the thing a public
  * page draws, by its content type (`blog.post`) and id, as item references name it.
+ * `keys` draws only those reactions of the palette, in its order, and `small` the
+ * smaller pill a comment's heart is (decision 0069).
  */
-export type ReactionPartProps = { type: string; id: string };
+export type ReactionPartProps = { type: string; id: string; keys?: string[]; small?: boolean };
 
 /** A row of reactions under a thing on a public page (`content.reactions`). `id` names it within its module. */
 export type ContentReactionsEntry = { id: string; lazy: LazyOf<ReactionPartProps> };
+
+/**
+ * What a `content.comments` part is given (decision 0069): the thing a public page
+ * draws, by its content type and id, as item references name it.
+ */
+export type CommentPartProps = { type: string; id: string };
+
+/** The comments under a thing on a public page (`content.comments`). `id` names it within its module. */
+export type ContentCommentsEntry = { id: string; lazy: LazyOf<CommentPartProps> };
 
 /** A link in a menu. `to` is a path on this site. */
 export type LinkEntry = {
@@ -77,6 +88,8 @@ export type Slots = {
   "content.share"?: ContentShareEntry[];
   /** The reactions a module's public page draws under its things with `ReactionParts` (decision 0068). */
   "content.reactions"?: ContentReactionsEntry[];
+  /** The comments a module's public page draws under its things with `CommentParts` (decision 0069). */
+  "content.comments"?: ContentCommentsEntry[];
 };
 
 export type SlotName = keyof Slots;
@@ -97,6 +110,7 @@ export const SLOT_NAMES = [
   "prose.embed",
   "content.share",
   "content.reactions",
+  "content.comments",
 ] as const satisfies readonly SlotName[];
 
 /** The slots the kit draws in its text, their parts given props: never a `SlotOutlet`. */
@@ -104,9 +118,10 @@ export const TEXT_SLOTS = ["editor.tools", "prose.embed"] as const satisfies rea
 
 /**
  * The slots whose parts are given props, each drawn by its own outlet: the text
- * slots, `content.share` (`ShareParts`) and `content.reactions` (`ReactionParts`).
+ * slots, `content.share` (`ShareParts`), `content.reactions` (`ReactionParts`) and
+ * `content.comments` (`CommentParts`).
  */
-export const GIVEN_SLOTS = [...TEXT_SLOTS, "content.share", "content.reactions"] as const satisfies readonly SlotName[];
+export const GIVEN_SLOTS = [...TEXT_SLOTS, "content.share", "content.reactions", "content.comments"] as const satisfies readonly SlotName[];
 
 export type LinkSlotName = (typeof LINK_SLOTS)[number];
 export type TextSlotName = (typeof TEXT_SLOTS)[number];

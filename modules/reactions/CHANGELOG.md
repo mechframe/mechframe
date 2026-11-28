@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (2026-11-28)
+
+- For comments' hearts (decision 0069): `public.py`'s `counts(db, type, ids, key)`, how many pressed one reaction on each thing, so comments sorts Top by them; the row's `keys` (only those of the palette) and `small` (the Post board's 40px pill, a comment's heart); `web/public.ts`'s `primeReactions`, a page of rows read at once; and a row's read kept 30 seconds.
+
 ## 0.1.1 (2026-11-28)
 
 - The row to VM Website's Post board (its X1 and X2, the owner's call that the board wins): a count is drawn in the font's own figures, not `tabular-nums`, and a pill's line height is `normal`, not its type token's 1.3. Checked in the reactions end-to-end test, in both themes.

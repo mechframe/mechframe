@@ -86,6 +86,8 @@ class Posts(refs.Source):
                     image=_thumb(pictures.get(post.cover_id) if post.cover_id else None),
                     path=service.path(post) if live else None,
                     live=live,
+                    # Its "Allow comments": closed, its comments stay and take no more (decision 0069).
+                    open=post.allow_comments,
                 )
             )
         return found

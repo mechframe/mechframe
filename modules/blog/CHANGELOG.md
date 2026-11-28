@@ -1,5 +1,9 @@
 # Changelog: blog
 
+## 0.1.9
+
+- Comments under its posts (decision 0069): the post page draws the kernel's `CommentParts` after the article, where the Post board draws the section; a post's "Allow comments" is its item reference's `open`, so turned off its comments stay and take no more; and its server copy names the post (`Page.thing`), so its approved comments join what crawlers read. With `comments` off it draws nothing there.
+
 ## 0.1.8
 
 - Its posts as item references (hook 11, `refs.py`): `blog.post` ("Posts"), drafts too, each with whether the site shows it now, so `reactions` can ask whether a post takes a reaction and a featured slot may hold posts. The post page draws the kernel's `ReactionParts` after the body, where the Post board draws the row (decision 0068), and `LivePost` carries the post's `id`. With `reactions` off it draws nothing there.

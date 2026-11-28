@@ -29,7 +29,7 @@
     {
       "id": "blog",
       "name": "Blog",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "status": "experimental",
       "category": "content",
       "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -72,6 +72,29 @@
       "requires": {
         "kernel": "^0.1",
         "modules": {}
+      },
+      "conflicts": []
+    },
+    {
+      "id": "comments",
+      "name": "Comments",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "community",
+      "summary": "Discussions under posts and work",
+      "use_when": [
+        "Visitors should discuss posts, tracks, beats, artwork or videos",
+        "Several kinds of content need the same comments, moderated in one place"
+      ],
+      "avoid_when": [
+        "The site wants live chat rooms rather than threads; use community",
+        "Nobody can approve comments: a guest's, and anyone's first, wait for staff"
+      ],
+      "requires": {
+        "kernel": "^0.1",
+        "modules": {
+          "reactions": "^0.2"
+        }
       },
       "conflicts": []
     },
@@ -245,7 +268,7 @@
     {
       "id": "reactions",
       "name": "Reactions",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "status": "experimental",
       "category": "community",
       "summary": "Reactions on posts, comments and messages",

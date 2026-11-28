@@ -283,6 +283,12 @@ _SEED = [
     "'dQw4w9WgXcQ', 'Hook It Up', 'music-video', NULL, NULL, now(), now())",
     "INSERT INTO reactions_reaction (id, target_type, target_id, user_id, key) VALUES "
     "(gen_random_uuid(), 'blog.post', '00000000-0000-0000-0000-00000000000f', :user, 'fire')",
+    "INSERT INTO comments_guest (id, email, email_normal) VALUES "
+    "('00000000-0000-0000-0000-0000000000c1', 'ama@example.test', 'ama@example.test')",
+    "INSERT INTO comments_comment (id, target_type, target_id, parent_id, author_id, guest_id, "
+    "guest_name, body, html, status, reason) VALUES "
+    "(gen_random_uuid(), 'blog.post', '00000000-0000-0000-0000-00000000000f', NULL, NULL, "
+    "'00000000-0000-0000-0000-0000000000c1', 'Ama', 'Loved it.', '<p>Loved it.</p>', 'waiting', 'guest')",
 ]
 
 

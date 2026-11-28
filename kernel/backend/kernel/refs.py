@@ -72,6 +72,9 @@ class Ref:
     path: str | None
     #: Whether the site shows it now.
     live: bool
+    #: Whether people may respond to it now, such as comment on it: a post's
+    #: "Allow comments" (decision 0069). True unless its module says otherwise.
+    open: bool = True
 
 
 class RefPage(TypedDict):

@@ -4,13 +4,16 @@
 // back if the server refuses. Signed out, the counts show and pressing goes to sign-in;
 // an unverified member is told to verify their address first. A thing the site
 // doesn't show now, or a read that fails, draws nothing: the page goes on without it.
+// `keys` draws only those of the palette, and `small` the smaller pill: a comment's
+// heart is `love` alone (decision 0069). A read is kept 30 seconds, so a page that
+// read many rows at once (`primeReactions`) doesn't read each again.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { ApiProblem, SESSION_KEY, failureWords, signInFor, useSession, useToast, type ReactionPartProps, type SessionUser } from "@/kernel";
 
-import { PRESS, READ, api, readOf, useApiQuery, type Counted, type Reactions } from "./api";
+import { FRESH, PRESS, READ, api, readOf, useApiQuery, type Counted, type Reactions } from "./api";
 import { ReactionIcon } from "./icons";
 import "./reactions.css";
 
@@ -26,10 +29,10 @@ function toggled(item: Counted, key: string, on: boolean, order: string[]): Coun
   };
 }
 
-export default function ReactionRow({ type, id }: ReactionPartProps) {
+export default function ReactionRow({ type, id, keys, small }: ReactionPartProps) {
   const session = useSession();
   const init = readOf(type, id);
-  const found = useApiQuery("get", READ, init);
+  const found = useApiQuery("get", READ, init, { staleTime: FRESH });
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
@@ -57,7 +60,7 @@ export default function ReactionRow({ type, id }: ReactionPartProps) {
   const item = found.data?.items[0];
   // A read that fails draws nothing, a refetch's too, though the last answer is kept (cubic on #170).
   if (found.error || !found.data || !item) return null;
-  const palette = found.data.palette;
+  const palette = keys ? found.data.palette.filter((choice) => keys.includes(choice.key)) : found.data.palette;
   const order = palette.map((choice) => choice.key);
   const queryKey = ["get", READ, init];
 
@@ -129,7 +132,7 @@ export default function ReactionRow({ type, id }: ReactionPartProps) {
   };
 
   return (
-    <div className="mf-reactions">
+    <div className={small ? "mf-reactions mf-reactions-small" : "mf-reactions"}>
       <div role="group" aria-label="Reactions" className="mf-reactions-row">
         {palette.map((choice) => {
           const on = item.mine.includes(choice.key);

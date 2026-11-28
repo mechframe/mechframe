@@ -1,0 +1,115 @@
+{
+  "id": "comments",
+  "name": "Comments",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "community",
+  "summary": "Discussions under posts and work",
+  "use_when": [
+    "Visitors should discuss posts, tracks, beats, artwork or videos",
+    "Several kinds of content need the same comments, moderated in one place"
+  ],
+  "avoid_when": [
+    "The site wants live chat rooms rather than threads; use community",
+    "Nobody can approve comments: a guest's, and anyone's first, wait for staff"
+  ],
+  "requires": {
+    "kernel": "^0.1",
+    "modules": {
+      "reactions": "^0.2"
+    }
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "comments.comment.approve",
+      "description": "Approve, don't publish or mark as spam the comments waiting",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "guests",
+      "type": "bool",
+      "default": true,
+      "secret": false,
+      "description": "Guests may comment; every guest comment waits for approval"
+    },
+    {
+      "key": "max_links",
+      "type": "int",
+      "default": 2,
+      "secret": false,
+      "description": "Links one comment may hold; past it, it's held as spam"
+    },
+    {
+      "key": "badges",
+      "type": "json",
+      "default": [
+        "artist"
+      ],
+      "secret": false,
+      "description": "The roles, by key, whose name shows beside a commenter's as a badge"
+    }
+  ],
+  "env": [
+    {
+      "name": "COMMENTS_RATE_LIMIT",
+      "required": false,
+      "description": "How many comments a person, or a guest's address, may post, as count/period; 5/10m by default"
+    }
+  ],
+  "routes": {
+    "api": "/api/comments",
+    "public": [
+      "/comments/confirm",
+      "/comments/unsubscribe"
+    ],
+    "member": [],
+    "admin": [
+      "/admin/comments"
+    ]
+  },
+  "tables": [
+    "comments_comment",
+    "comments_guest"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "content.comments",
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "prune",
+      "schedule": "20 4 * * *"
+    }
+  ],
+  "notifications": [
+    {
+      "key": "comments.reply",
+      "description": "Someone replied to your comment",
+      "default": "both"
+    }
+  ],
+  "vocabularies": [],
+  "content_types": [],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (module plan §9; VM Website design/site Post, AdminComments and AdminDashboard boards)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

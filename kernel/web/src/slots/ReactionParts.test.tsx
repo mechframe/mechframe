@@ -8,8 +8,8 @@ import { defineModule } from "../modules";
 import { ReactionParts } from "./ReactionParts";
 import type { ReactionPartProps } from "./types";
 
-function Given({ type, id }: ReactionPartProps) {
-  return <output>{`${type} ${id}`}</output>;
+function Given({ type, id, keys, small }: ReactionPartProps) {
+  return <output>{`${type} ${id}${keys ? ` ${keys.join("+")}` : ""}${small ? " small" : ""}`}</output>;
 }
 
 const reactions = defineModule({
@@ -24,6 +24,11 @@ describe("ReactionParts", () => {
   it("gives each part the thing by its type and id, signed out too", async () => {
     renderWithKernel(<ReactionParts type="blog.post" id="p1" />, { modules: [reactions], session: null });
     expect(await screen.findByRole("status")).toHaveTextContent("blog.post p1");
+  });
+
+  it("gives each part the keys and the small pill a comment's heart asks for", async () => {
+    renderWithKernel(<ReactionParts type="comments.comment" id="c1" keys={["love"]} small />, { modules: [reactions], session: null });
+    expect(await screen.findByRole("status")).toHaveTextContent("comments.comment c1 love small");
   });
 
   it("draws nothing while the module that fills it is off", () => {

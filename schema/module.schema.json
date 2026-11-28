@@ -306,7 +306,8 @@
           "editor.tools",
           "prose.embed",
           "content.share",
-          "content.reactions"
+          "content.reactions",
+          "content.comments"
         ]
       }
     },

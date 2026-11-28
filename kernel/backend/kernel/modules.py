@@ -57,7 +57,7 @@ if TYPE_CHECKING:  # kernel.moderation reads OFF from here; server_copy builds f
     from kernel.moderation import Kind
     from kernel.refs import Source as RefSource
     from kernel.search import Source
-    from kernel.server_copy import Pages
+    from kernel.server_copy import Pages, Part
 
 
 @dataclass(frozen=True)
@@ -124,6 +124,9 @@ class InstalledModule:
     #: The module's public pages (kernel.server_copy): its `server_copy.py`'s
     #: `PAGES`. A module with `routes.public` must have them, and only then.
     pages: Pages | None = None
+    #: What the module adds to another module's page about a thing
+    #: (kernel.server_copy, decision 0069): its `server_copy.py`'s `PARTS`.
+    page_parts: Part | None = None
     #: The module's publishable models (kernel.lifecycle, decision 0052): its
     #: `lifecycle.py`'s `PUBLISHABLE`, each a `lifecycle.Publishable` named by
     #: its `__content_type__`.
@@ -269,6 +272,7 @@ def load_module(manifest: Path) -> InstalledModule:
         listeners=listeners,
         reportable=module_kinds(f"{package}.moderation"),
         pages=_attribute(f"{package}.server_copy", "PAGES"),
+        page_parts=_attribute(f"{package}.server_copy", "PARTS"),
         publishable=tuple(_attribute(f"{package}.lifecycle", "PUBLISHABLE") or ()),
         searchable=tuple(_attribute(f"{package}.search", "SEARCH") or ()),
         referable=tuple(_attribute(f"{package}.refs", "REFS") or ()),

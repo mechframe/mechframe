@@ -46,6 +46,21 @@
   flex: none;
 }
 
+/* A comment's heart (decision 0069): the Post board's 40px pill with 14px words,
+   beside the comment's Reply and Report. */
+.mf-reactions-small {
+  padding-top: 0;
+}
+
+.mf-reactions-small .mf-reaction {
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  font: var(--mf-type-small);
+  line-height: normal;
+  letter-spacing: normal;
+}
+
 .mf-reactions-note {
   margin: 0;
   font: var(--mf-type-small);

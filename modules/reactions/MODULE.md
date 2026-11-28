@@ -47,7 +47,8 @@ Use it when readers should react to posts, tracks or artwork with one press, and
 ## Extension points
 
 - A module's things take reactions once it gives them through `refs.py` and its page draws `<ReactionParts type id />` from `@/kernel`.
-- `public.py` holds nothing in 0.1.0.
+- `public.py` (0.2.0): `counts(db, type, ids, key)`, how many pressed one reaction on each thing; comments sorts Top by its comments' hearts with it.
+- `web/public.ts` (0.2.0): `primeReactions(queryClient, type, ids)` reads a page of rows at once, so each row draws without its own read. `<ReactionParts keys small />` draws only those reactions, smaller: a comment's heart is `love` alone.
 
 ## Known limits
 

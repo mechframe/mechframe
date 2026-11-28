@@ -41,6 +41,8 @@ export { QrCode } from "./QrCode";
 export type { QrCodeProps } from "./QrCode";
 export { QuietLink } from "./QuietLink";
 export type { QuietLinkProps } from "./QuietLink";
+export { TimeAgo, timeAgo } from "./TimeAgo";
+export type { TimeAgoProps } from "./TimeAgo";
 export { RouteFocus } from "./RouteFocus";
 export { SaveBar } from "./SaveBar";
 export type { SaveBarProps } from "./SaveBar";

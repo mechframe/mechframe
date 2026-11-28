@@ -96,6 +96,8 @@ class Posts(server_copy.Pages):
             kind="article",
             published=found.published_at,
             modified=found.updated_at,
+            # Its comments join these words while comments is on (decision 0069).
+            thing=(service.CONTENT_TYPE, found.id),
         )
 
     async def _blog(self, db: AsyncSession, site: server_copy.Identity) -> server_copy.Page:

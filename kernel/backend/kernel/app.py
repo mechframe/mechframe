@@ -273,6 +273,7 @@ def assemble(
         needs = attention.build(installed)
         steps = setup.build(installed)
         public = server_copy.build(installed, site)
+        parts = server_copy.build_parts(installed)
         catalog = events.build(
             [
                 ("kernel", events.KERNEL_PAYLOADS, KERNEL_LISTENERS, None),
@@ -319,6 +320,7 @@ def assemble(
     attention.install(needs)
     setup.install(steps)
     server_copy.install(site_name=config.site_name, site_url=config.site_url)
+    server_copy.install_parts(parts)
     ai.install(
         api_key=config.anthropic_api_key,
         model=config.anthropic_model,

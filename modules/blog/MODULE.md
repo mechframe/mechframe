@@ -56,6 +56,8 @@ None of its own. Draw a cover (0.1.4) shows while the AI has a key, the host's `
 
 **Its posts as item references** (0.1.8, hook 11): `refs.py` gives `blog.post` ("Posts"), drafts too, each live while the site shows it, with its category and published day as its line ("Not published" in the day's place while the site doesn't show it) and its cover's smallest copy as its picture; the picker matches the title, newest edit first. Reactions asks it whether a post takes a reaction now, and a featured slot may hold posts. The post page draws the kernel's `<ReactionParts type="blog.post" id />` after the body, so with `reactions` on its row sits there (decision 0068), and `LivePost` carries the post's `id`.
 
+**Its comments** (0.1.9, decision 0069): the post page draws the kernel's `<CommentParts type="blog.post" id />` after the article, so with `comments` on the post's comments sit there; a post's "Allow comments" is its item reference's `open`, closing it to new comments while its comments stay; and the post's server copy names it (`Page.thing`), so its approved comments join what crawlers read.
+
 **Its public surface** (0.1.1), for a site whose own Blog and Post pages replace blog's at `/blog` and `/blog/:slug` (the same rank, which `server_copy.build` allows) and draw blog's posts:
 
 - **Web, `@/modules/blog/public`** (decision 0057): `usePosts({ category })` (an infinite query, 12 a page), `usePost(slug)` (a `LivePost`, or a `PostMoved` that `isMoved` tells apart; any other slug a 404 `blog.post_not_found`) and `useCategories()`; the types `PostCard`, `PostCards`, `PostCover`, `LivePost`, `PostMoved`, `BlogCategory` and `BlogCategoryCount`; and `pathOf(slug)` and `day(at)`.

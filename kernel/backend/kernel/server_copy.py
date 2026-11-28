@@ -78,7 +78,7 @@ import logging
 import re
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any, Literal, cast
 from urllib.parse import quote
@@ -86,6 +86,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 import nh3
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel.settings import settings
@@ -323,6 +324,8 @@ def _picture(url: str, *, https_only: bool = False) -> bool:
 
 
 _KIND = re.compile(r"[a-z]+(?:\.[a-z_]+)?")
+#: A content type, as kernel.refs' TYPE.
+_THING = re.compile(r"[a-z][a-z0-9-]*\.[a-z][a-z0-9_]*")
 
 
 @dataclass(frozen=True)
@@ -333,7 +336,10 @@ class Page:
     is escaped. `data` holds JSON-LD objects. `image` is an absolute http(s)
     address or a path on this site, `kind` an Open Graph type (`website`,
     `article`), and `query` the part of the canonical after the path
-    (`?page=2`): the page's, never the request's."""
+    (`?page=2`): the page's, never the request's. `thing` names what the
+    page is about by its content type and id, as item references do (hook
+    11): the parts other modules add about it join its words (`Part`,
+    decision 0069)."""
 
     title: str
     description: str
@@ -345,9 +351,18 @@ class Page:
     modified: date | datetime | None = None
     noindex: bool = False
     query: str = ""
+    thing: tuple[str, uuid.UUID] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "words", Html(_join([self.words])))
+        if self.thing is not None and not (
+            isinstance(self.thing, tuple)
+            and len(self.thing) == 2
+            and isinstance(self.thing[0], str)
+            and _THING.fullmatch(self.thing[0])
+            and isinstance(self.thing[1], uuid.UUID)
+        ):
+            raise ValueError(f"{self.thing!r} isn't a thing: (<module>.<entity>, its id).")
         data = tuple(self.data)
         if not all(isinstance(item, Mapping) for item in data):
             raise ValueError("A page's data is JSON-LD objects (dicts).")
@@ -411,6 +426,66 @@ class Pages:
     async def sitemap(self, db: AsyncSession) -> Iterable[Entry]:
         """Every public page, for sitemap.xml and llms.txt."""
         return ()
+
+
+class Part:
+    """What a module adds to another module's page about one thing (decision
+    0069): its `server_copy.py`'s `PARTS`, asked for the words of each page
+    whose `Page.thing` names a thing, while the module is on. Comments gives
+    a post's approved comments, so crawlers read them with the post; neither
+    module imports the other."""
+
+    async def words(self, db: AsyncSession, type: str, id: uuid.UUID) -> Html | None:
+        """The words to add after the page's own, from the builders, or None
+        for nothing. A database error leaves them out and the page stands."""
+        raise NotImplementedError
+
+
+_parts: dict[str, Part] = {}
+
+
+def build_parts(installed: Iterable[InstalledModule]) -> dict[str, Part]:
+    """Each module's page part, checked: ValueError, naming the module, for
+    one that isn't a `Part`."""
+    found: dict[str, Part] = {}
+    for module in installed:
+        if module.page_parts is None:
+            continue
+        if not isinstance(module.page_parts, Part):
+            raise ValueError(f"{module.id}'s PARTS must be a server_copy.Part.")
+        found[module.id] = module.page_parts
+    return found
+
+
+def install_parts(parts: Mapping[str, Part]) -> None:
+    _parts.clear()
+    _parts.update(parts)
+
+
+async def with_parts(db: AsyncSession, page: Page, on: Iterable[str]) -> Page:
+    """`page` with the words the modules `on` add about its thing, in the
+    modules' order, each read in a savepoint: one that fails is logged and
+    left out, and the page stands without it."""
+    if page.thing is None or not _parts:
+        return page
+    chosen = frozenset(on)
+    added: list[Html] = []
+    for module_id, part in _parts.items():
+        if module_id not in chosen:
+            continue
+        try:
+            async with db.begin_nested():
+                found = await part.words(db, *page.thing)
+        except (SQLAlchemyError, OSError):
+            log.exception(
+                "%s's part of the page about %s couldn't be read.", module_id, page.thing[0]
+            )
+            continue
+        if found:
+            added.append(Html(_join([found])))
+    if not added:
+        return page
+    return replace(page, words=Html(page.words + "".join(added)))
 
 
 @dataclass(frozen=True)

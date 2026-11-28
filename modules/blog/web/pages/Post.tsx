@@ -7,7 +7,7 @@
 // related posts. A slug a live post left moves on to it; any other is the 404 page.
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
-import { ApiProblem, LoadError, NotFound, Prose, ReactionParts, Seo } from "@/kernel";
+import { ApiProblem, CommentParts, LoadError, NotFound, Prose, ReactionParts, Seo } from "@/kernel";
 import { Picture } from "@/modules/media/public";
 
 import { day, pathOf } from "../api";
@@ -26,6 +26,7 @@ export default function Post() {
   const post = found.data;
   if (isMoved(post)) return <Navigate to={`${post.moved}${search}${hash}`} replace />;
   return (
+    <>
     <article className="mf-blog-post">
       <Seo
         title={post.search_title}
@@ -67,5 +68,8 @@ export default function Post() {
         </section>
       ) : null}
     </article>
+    {/* The post's comments, after the article, where the Post board draws them (decision 0069). */}
+    <CommentParts type="blog.post" id={post.id} />
+    </>
   );
 }

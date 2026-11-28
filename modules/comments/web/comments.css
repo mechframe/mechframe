@@ -1,0 +1,339 @@
+/* comments (`dev plans/contracts/comments.md` §2), drawn as VM Website's Post and
+   AdminComments boards draw them, on the theme's tokens only. The board's sizes are
+   fixed here at its values, as the kit's are: the section 760px wide, 44px pictures, a
+   reply 60px in (the picture and its 16px gap), and 40px pills with 14px words. */
+
+.mf-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 88px 40px 110px;
+}
+
+.mf-comments-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--mf-space-4);
+}
+
+.mf-comments-top h2 {
+  margin: 0;
+  font: var(--mf-type-page-title);
+  letter-spacing: var(--mf-type-page-title-tracking);
+  color: var(--mf-color-text-strong);
+}
+
+.mf-comments-sort {
+  display: flex;
+  gap: var(--mf-space-2);
+}
+
+.mf-comments-chip,
+.mf-comment-action,
+.mf-comments-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-pill);
+  background: transparent;
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-small);
+  line-height: normal;
+  cursor: pointer;
+}
+
+.mf-comments-chip[aria-pressed="true"] {
+  border-color: var(--mf-color-text-strong);
+  background: var(--mf-color-text-strong);
+  color: var(--mf-color-canvas);
+}
+
+.mf-comments-more {
+  align-self: flex-start;
+}
+
+.mf-comment-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mf-comment-form {
+  display: grid;
+  gap: var(--mf-space-4);
+  padding: 24px;
+  border: 1px solid var(--mf-color-border);
+  border-radius: 20px;
+  background: var(--mf-color-surface);
+}
+
+.mf-comment-form-who {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mf-space-4);
+}
+
+@media (max-width: 700px) {
+  .mf-comment-form-who {
+    grid-template-columns: 1fr;
+  }
+
+  .mf-comments {
+    padding: 64px 16px 80px;
+  }
+}
+
+.mf-comment-form-quiet {
+  font-weight: 400;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-comment-form-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: 24px;
+  font: var(--mf-type-body);
+  color: var(--mf-color-text);
+}
+
+.mf-comment-form-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-4);
+}
+
+.mf-comment-form-note,
+.mf-comment-form-waiting,
+.mf-comments-closed {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-comment-form-waiting {
+  color: var(--mf-color-text);
+}
+
+.mf-comment-form-error {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-danger);
+}
+
+.mf-comments-list,
+.mf-comments-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.mf-comment {
+  display: flex;
+  gap: 16px;
+}
+
+.mf-comment--reply {
+  margin-left: 60px;
+}
+
+.mf-comment-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px dashed var(--mf-color-border-strong);
+  border-radius: 50%;
+}
+
+.mf-comment-main {
+  display: grid;
+  gap: var(--mf-space-2);
+  min-width: 0;
+}
+
+.mf-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-3);
+  margin: 0;
+}
+
+.mf-comment-name {
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-comment-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-pill);
+  font: var(--mf-type-small);
+  color: var(--mf-color-text);
+}
+
+.mf-comment-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mf-color-accent);
+}
+
+.mf-comment-time {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-comment-words {
+  color: var(--mf-color-text);
+  overflow-wrap: anywhere;
+}
+
+.mf-comment-words p {
+  margin: 0 0 var(--mf-space-2);
+}
+
+.mf-comment-words p:last-child {
+  margin-bottom: 0;
+}
+
+.mf-comment-words a {
+  color: var(--mf-color-link);
+}
+
+.mf-comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mf-comment-removed {
+  padding: 16px 20px;
+  border: 1px dashed var(--mf-color-border-strong);
+  border-radius: 16px;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-comment-reply-form {
+  margin-left: 60px;
+}
+
+.mf-comment-report {
+  display: grid;
+  gap: var(--mf-space-2);
+  margin: 0 0 var(--mf-space-4);
+  padding: 0;
+  border: 0;
+}
+
+.mf-comment-report legend {
+  margin-bottom: var(--mf-space-2);
+  font-weight: 600;
+}
+
+.mf-comment-report-reason {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: 24px;
+}
+
+.mf-comment-report-end {
+  display: flex;
+  gap: var(--mf-space-3);
+  margin-top: var(--mf-space-4);
+}
+
+.mf-comments-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 88px 16px;
+}
+
+/* Comments to approve. */
+
+.mf-queue-page {
+  display: grid;
+  gap: var(--mf-space-4);
+}
+
+.mf-queue {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-queue-row {
+  display: grid;
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-4) 0;
+  border-bottom: 1px solid var(--mf-color-border);
+}
+
+.mf-queue-row:last-child {
+  border-bottom: 0;
+}
+
+.mf-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-3);
+}
+
+.mf-queue-name {
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-queue-on {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-queue-reason {
+  margin-left: auto;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-queue-words {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mf-color-text);
+}
+
+.mf-queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-queue-done {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text);
+}
+
+.mf-queue-note {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}

@@ -324,6 +324,8 @@ async def answer(request: Request, full_path: str, db: AsyncSession = Depends(ge
         if query and "?" not in before:
             location = f"{before}?{query}{hash_mark}{fragment}"
         return RedirectResponse(location, status_code=301 if found_page.permanent else 302)
+    # What other modules on add about the page's thing, such as its comments (decision 0069).
+    found_page = await server_copy.with_parts(db, found_page, on)
     return _page(built, found_page, path, await _identity(db))
 
 
