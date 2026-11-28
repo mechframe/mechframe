@@ -58,5 +58,5 @@ Checked 2026-11-28, about 18:00 Eastern (23:00 UTC):
 
 ## 8. Candidates for `knowledge/`
 
-- A one-click unsubscribe posted from a webmail page in the reader's browser is a cross-site write. Route it under the module's `webhooks/`, which the same-origin guard lets through.
+- A one-click unsubscribe posted from a webmail page in the reader's browser is a cross-site write. Route it under the module's `webhooks/`, which the same-origin guard lets through. Because the guard doesn't check there, the route must check its own secret token from the link.
 - A module's first migration grants its default roles.

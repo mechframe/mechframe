@@ -59,7 +59,7 @@ Overwritten every session. This one: 2026-11-28, about 11:00 to 18:00 Eastern (1
 - **Traps met:**
   - **SameOriginWrites refuses an unsafe write that carries a foreign `Sec-Fetch-Site` or `Origin`.** The only paths it lets through are `/api/<id>/webhooks/...` and the kernel's `/api/kernel/notifications/unsubscribe` (`_WEBHOOK` in `kernel/backend/kernel/security.py`).
     - A mail provider's server posts a one-click unsubscribe with neither header.
-    - A webmail client posting from the reader's browser sends both, which is why comments' one-click route sits under `webhooks/`.
+    - A webmail client posting from the reader's browser sends both, which is why comments' one-click route sits under `webhooks/`. With the guard off there, the route checks its own secret token from the link.
   - **A module's first migration must grant its `default_roles`.** Without the grant, editors got 403.
   - **`db.expire_all()` in an async test** leads to MissingGreenlet. Read again with `db.get(..., populate_existing=True)`.
   - **Two modules' answer models with one name** (social's `Thing`) make the site's OpenAPI rename one. Give answers module-own names.
