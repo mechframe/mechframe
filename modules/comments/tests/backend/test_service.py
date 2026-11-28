@@ -385,7 +385,10 @@ async def test_a_guest_confirms_once_then_gets_replies_and_can_unsubscribe(
     assert reply["to"] == address
     assert reply["headers"]["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     # The one click posts to the API, never the page (Codex and cubic on #175).
-    assert "/api/comments/webhooks/unsubscribe?token=" in reply["headers"]["List-Unsubscribe"]
+    # Its whole value, with the guest's own token (cubic on #175).
+    assert reply["headers"]["List-Unsubscribe"] == (
+        f"<https://mechframe.test/api/comments/webhooks/unsubscribe?token={token}>"
+    )
     await service.unsubscribe(db, token)
     await db.commit()
     assert (await _row(db, posted["id"])).email_replies is False
