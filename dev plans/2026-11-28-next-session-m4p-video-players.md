@@ -11,7 +11,7 @@ MechFrame (`CLAUDE.md`, `SPEC.md`), public at mechframe/mechframe. Vibrant Mindz
 - **You're the main lane** ("Two lanes" in `CLAUDE.md`). Tell the side lane before and after every e2e run.
 - **Your files:** comments, reactions, media, featured, discography, a video player, the kernel and the kit.
 - **Not yours:** `modules/roster/`, the side lane's.
-  - Before you edit a kernel file both lanes may touch, tell the side lane. Those files are `kernel/__init__.py`, `modules.py`, `app.py`, `module.schema.json` and SPEC 6 to 8.
+  - Before you edit a kernel file both lanes may touch, tell the side lane. Those files are `kernel/backend/kernel/__init__.py`, `modules.py` and `app.py`, `schema/module.schema.json`, and SPEC 6 to 8.
 - **VM Website:** send the newest Dev session each PR number when you push and again when it lands. Never edit `C:\DEV\VM Website`.
 - **The owner's call:** each contract, Railway, CI's security gates, any third-party account or key, and removing worktrees.
 

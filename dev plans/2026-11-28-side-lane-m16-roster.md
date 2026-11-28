@@ -16,9 +16,9 @@ Roster came to this lane as the main lane's call at the close of session M4o. If
 - **Not yours:**
   - comments, reactions, media, featured and discography;
   - the kit;
-  - `docs/HANDOFF.md`, `CLAUDE.md`'s state sections and the ledger.
+  - `docs/HANDOFF.md`, `CLAUDE.md`'s state sections, and republishing the ledger. Your PR still runs `python -m tools.progress`, which rewrites `docs/PROGRESS.md` and `dev plans/progress-ledger/rows.json` in the repo, as M15's did. The main lane uploads those rows to the published ledger once they're on `main`.
 - **The kernel:** if the owner brings the profile-tabs hook forward, it's yours. Put it in a new file of its own.
-  - Before you edit a shared kernel file, tell the main lane (the newest "AI DevKit Development" session in the main checkout). The shared files are `kernel/__init__.py`, `modules.py`, `app.py`, `module.schema.json` and SPEC 6 to 8.
+  - Before you edit a shared kernel file, tell the main lane (the newest "AI DevKit Development" session in the main checkout). The shared files are `kernel/backend/kernel/__init__.py`, `modules.py` and `app.py`, `schema/module.schema.json`, and SPEC 6 to 8.
 - **Generated files:** your PR makes its own; `docs/COMMANDS.md` says which to run.
   - After merging `main`, take main's copies and make them again.
   - In SPEC's change log, keep main's lines and add yours.

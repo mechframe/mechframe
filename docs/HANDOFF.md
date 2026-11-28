@@ -57,7 +57,7 @@ Overwritten every session. This one: 2026-11-28, about 11:00 to 18:00 Eastern (1
   - **The main lane has:** decisions 0080 to 0089; `kernel_0017`, `kernel_0018`; `media_0002`, `featured_0002`, `discography_0003`, `comments_0002`, `blog_0002`.
   - **The side lane has:** decisions 0076 to 0079; `roster_0001`, `kernel_0019`, `embeds_0001`.
 - **Traps met:**
-  - **SameOriginWrites passes only `/api/<id>/webhooks/...`** for cross-site writes. So a mail client's one-click POST must go there.
+  - **SameOriginWrites lets a cross-site write through only on `/api/<id>/webhooks/...` and the kernel's `/api/kernel/notifications/unsubscribe`** (`_WEBHOOK` in `kernel/backend/kernel/security.py`). So a module's one-click POST from a mail client must go under its `webhooks/`.
   - **A module's first migration must grant its `default_roles`.** Without the grant, editors got 403.
   - **`db.expire_all()` in an async test** leads to MissingGreenlet. Read again with `db.get(..., populate_existing=True)`.
   - **Two modules' answer models with one name** (social's `Thing`) make the site's OpenAPI rename one. Give answers module-own names.
