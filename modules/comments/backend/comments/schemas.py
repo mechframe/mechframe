@@ -17,8 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from comments.models import MAX_BODY, MAX_EMAIL, MAX_NAME
 from kernel import Answer, BotProof, Id, When, email, refs
 
-#: A role's key, as the kernel's roles have it.
-ROLE = re.compile(r"[a-z][a-z0-9_-]*")
+#: A role's key, as the kernel's roles have it (`kernel.auth.roles.ROLE_ID`).
+ROLE = re.compile(r"[a-z][a-z0-9-]{1,63}")
 MAX_BADGES = 10
 
 #: Paragraph separators, which str.splitlines() reads as line ends.
@@ -53,7 +53,7 @@ class Settings(BaseModel):
     @field_validator("badges")
     @classmethod
     def _roles(cls, keys: list[str]) -> list[str]:
-        if any(not ROLE.fullmatch(key) or len(key) > 64 for key in keys):
+        if any(not ROLE.fullmatch(key) for key in keys):
             raise ValueError("A badge names a role by its key, like artist.")
         if len(set(keys)) != len(keys):
             raise ValueError("Each role may be named once.")

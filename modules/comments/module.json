@@ -59,7 +59,7 @@
     {
       "name": "COMMENTS_RATE_LIMIT",
       "required": false,
-      "description": "How many comments a person, or a guest's address, may post, as count/period; 5/10m by default"
+      "description": "How many comments an account, or a guest's IP address, may post, as count/period; 5/10m by default"
     }
   ],
   "routes": {

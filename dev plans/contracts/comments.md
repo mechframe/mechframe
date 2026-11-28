@@ -32,11 +32,12 @@ Any module can put the same comments under its own things, as with reactions: on
 | `GET /?type=&id=&sort=top\|newest&cursor=` | `public`, `optional_user` | `Thread {items: [ThreadComment], next_cursor}`: 20 top-level comments a page, each with all its approved replies |
 | `POST /` | `optional_user`; a member through `moderation.can_post` and a verified address; a guest while `guests` is on; `COMMENTS_RATE_LIMIT` | `NewComment {type, id, parent_id?, body, name?, email?, email_replies, bot}` → 201 `Posted {id, shown: bool}` |
 | `POST /guests/confirm`, `POST /unsubscribe` | `public` | `{token}` → 204; the pages `/comments/confirm` and `/comments/unsubscribe`, drawn as the Confirm and Unsubscribe boards |
-| `GET /admin?status=waiting\|approved\|spam&cursor=` | `comments.comment.approve` | `Queue {items: [QueuedComment], counts: {waiting, approved, spam}, oldest_waiting_at, next_cursor}`, oldest first |
-| `POST /admin/{id}/approve`, `/reject`, `/spam` | `comments.comment.approve` | From `waiting` only → `QueuedComment` |
+| `GET /admin?status=waiting\|approved\|spam&cursor=` | `comments.comment.approve` | `Queue {items: [QueuedComment], counts: {waiting, approved, spam}, oldest_waiting_at, next_cursor}`: Waiting oldest first, Approved and Spam newest decided first |
+| `POST /admin/{id}/approve`, `/reject`, `/spam` | `comments.comment.approve` | From `waiting`, and approve from `spam` too → `QueuedComment` |
+| `POST /webhooks/unsubscribe?token=` | `public` | A mail client's one click (RFC 8058) → 204 |
 
 - `ThreadComment {id, name, badge: str | null, at, html, removed: bool, hearts: int, replies: [ThreadComment]}`: a removed one has `name`, `html` and `badge` null. `QueuedComment {id, name, kind: "guest" | "member", on: {title, path}, at, body, reason}`.
-- **Who waits** (`reason`): `guest` ("Guests always wait for approval"), `first` ("Their first comment"); staff holding the permission and a member with an approved comment are shown at once. Held text goes to Spam with its reason: the bot check (hook 5's `bot.verify`, form `comments.comment`), the kernel's filters (`moderation.screen`), more than `max_links` links, or the spam memory (§8, 3). A guest is answered `shown: false` either way.
+- **Who waits** (`reason`): `guest` ("Guests always wait for approval"), `first` ("Their first comment"); anyone's first waits, staff's too, and a member with a shown comment is shown at once. Held text goes to Spam with its reason: the bot check (hook 5's `bot.verify`, form `comments.comment`), the kernel's filters (`moderation.screen`), more than `max_links` links, or the spam memory (§8, 3). A guest is answered `shown: false` either way.
 - **The refusals:** `comments.unknown_type` 404, `comments.not_found` 404 (gone or not live), `comments.closed` 409 (`open` false), `comments.guests_off` 403, `comments.bad_parent` 422 (another thing's, or not approved), `comments.decided` 409 (acting on one not waiting), `comments.email_unverified` 403; the kernel's 401, 403 `kernel.timed_out` and 429.
 - **The words:** 1 to 2,000 characters of plain text. The server makes `html`: escaped, paragraphs and line breaks, and `http(s)` links with `rel="ugc nofollow noopener"`, cleaned by nh3.
 - **Replies** go one level (§8, 2): Reply on a reply answers its top-level comment.
@@ -50,7 +51,7 @@ Any module can put the same comments under its own things, as with reactions: on
 
 **Blog 0.1.9:** `refs.py` sets `open`; its post page sets `thing` and draws `<CommentParts type="blog.post" id={post.id} />` after the article, where the board draws the section.
 
-**Settings** (section `comments`, through the kernel's settings route, no screen, as reactions'): `guests: bool = true` (the owner's Q4), `max_links: int = 2`, `badges: list[str] = ["artist"]` (the roles whose name shows as a badge). **Env:** `COMMENTS_RATE_LIMIT`, by default `5/10m`, per account or, for a guest, per address. **Job:** `comments.prune`, daily: rejected and spam after 30 days, and a guest row left with no comment. **Export and erase:** a person's comments, and a guest's under their verified address (contact's way); erase removes the words, leaving the placeholder where replies hang on it.
+**Settings** (section `comments`, through the kernel's settings route, no screen, as reactions'): `guests: bool = true` (the owner's Q4), `max_links: int = 2`, `badges: list[str] = ["artist"]` (the roles whose name shows as a badge). **Env:** `COMMENTS_RATE_LIMIT`, by default `5/10m`, per account or, for a guest, per IP address. **Job:** `comments.prune`, daily: rejected and spam after 30 days, and a guest row left with no comment. **Export and erase:** a person's comments, and a guest's under their verified address (contact's way); erase removes the words, leaving the placeholder where replies hang on it.
 
 ## 3. Data
 
@@ -98,7 +99,7 @@ Branch `comments`, migration `comments_0001_comments.py` (`comments_0001`), `dep
 - `tests/contract/`: the routes over HTTP alone. Kernel: `Ref.open`, `Part` and `CommentParts` drawing nothing while off. Blog: `open` and the page's part.
 - Web: `Comments` (guest, member, signed out, closed, sorted, More comments, the heart, Report, removed), `AdminComments` (tabs, banner, each action's line, empty states), both themes, axe clean.
 - E2e `comments.spec.ts`: a guest's comment waits, staff approve it, it shows with its heart; a member's first waits and second shows.
-- `module-contract-lint`, `tests/` and `kernel/tests/contract/`, the brand check, `mechframe add comments` then `mechframe check`. **Live:** VM Website's board check of the Post and AdminComments pages.
+- `module-contract-lint`, `tests/` and `kernel/tests/contract/`, the brand check, `mechframe add reactions`, `mechframe add comments`, then `mechframe check`. **Live:** VM Website's board check of the Post and AdminComments pages.
 
 ## 8. The owner's answers (2026-11-28, each as recommended)
 
@@ -129,4 +130,13 @@ Branch `comments`, migration `comments_0001_comments.py` (`comments_0001`), `dep
   - **The migration grants** `comments.comment.approve` to admins and editors, as portfolio's grants its permissions; the downgrade takes every grant of it.
   - **The cursor** of a thread and of the queue is an offset: a thread reads at most 1,000 top-level comments.
   - **A member with no display name** shows as "A member", never their address.
+- **2026-11-28, the review round on #175 (Codex and cubic):**
+  - **Staff may approve a comment held as spam** (`POST /admin/{id}/approve` from `spam`), and Spam's rows draw Approve: otherwise the spam memory (§8, 3) had no way out. The AdminComments board draws no action on Spam; VM Website is told.
+  - **A mail client's one click** posts to `POST /api/comments/webhooks/unsubscribe?token=`, under `webhooks/` as the kernel lets another site's writes through only there; the mail's own link still opens the page.
+  - **`comments.comment` can't be commented on** (`comments.unknown_type`): a comment takes replies only.
+  - **The thread** reads only its page's replies, and Top's hearts for the top-level comments alone.
+  - **A timed-out member's refusal** comes before the rate budget is spent.
+  - **A badge's role key** takes the kernel's role grammar.
+  - **A reply under a removed comment** sends the reply's own id, which the server takes to its top-level comment.
+  - **The guest's limit** is per IP address, as `account_or_address` keys it; the words said "address".
 

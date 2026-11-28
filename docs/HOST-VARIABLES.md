@@ -253,7 +253,7 @@ Discussions under posts and work
 
 | Variable | Needed | On Railway | What it's for |
 | --- | --- | --- | --- |
-| `COMMENTS_RATE_LIMIT` | Optional · Environment only | You type it (`mechframe add` lists it) | How many comments a person, or a guest's address, may post, as count/period; 5/10m by default |
+| `COMMENTS_RATE_LIMIT` | Optional · Environment only | You type it (`mechframe add` lists it) | How many comments an account, or a guest's IP address, may post, as count/period; 5/10m by default |
 
 Set in the site's admin (Admin → Settings), not on the host:
 

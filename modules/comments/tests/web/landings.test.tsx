@@ -44,10 +44,14 @@ describe("a guest's links", () => {
 
   it("says when a link isn't one the site knows", async () => {
     const user = userEvent.setup();
-    answering(404);
+    const sent = answering(404);
     renderWithKernel(<UnsubscribePage />, { path: "/comments/unsubscribe?token=abc123abc123abc123abc123" });
     await user.click(screen.getByRole("button", { name: "Unsubscribe" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This link isn't one the site knows.");
+    // It asked the unsubscribe route with the link's token (cubic on #175).
+    expect(sent[0]?.method).toBe("POST");
+    expect(new URL(sent[0]?.url ?? "https://mechframe.test/").pathname).toBe("/api/comments/unsubscribe");
+    expect(await sent[0]?.json()).toEqual({ token: "abc123abc123abc123abc123" });
   });
 
   it("asks for the email's link when there's no token", () => {

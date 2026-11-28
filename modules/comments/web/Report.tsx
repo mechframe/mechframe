@@ -27,7 +27,7 @@ export function ReportButton({ id }: { id: string }) {
   const session = useSession();
   const navigate = useNavigate();
   const toast = useToast();
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search } = useLocation();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<Reason | null>(null);
   const [note, setNote] = useState("");
@@ -37,7 +37,8 @@ export function ReportButton({ id }: { id: string }) {
 
   const press = () => {
     if (session.status === "signed-out") {
-      void navigate(signInFor(`${pathname}${search}${hash || `#comment-${id}`}`));
+      // Back to the comment reported, whatever the address held (cubic on #175).
+      void navigate(signInFor(`${pathname}${search}#comment-${id}`));
       return;
     }
     if (session.status !== "signed-in") return;

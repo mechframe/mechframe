@@ -55,7 +55,7 @@ function Row({ comment, first, tab }: { comment: QueuedComment; first: boolean; 
               ...shown,
               counts: {
                 ...shown.counts,
-                waiting: Math.max(0, shown.counts.waiting - 1),
+                ...(tab === "spam" ? { spam: Math.max(0, shown.counts.spam - 1) } : { waiting: Math.max(0, shown.counts.waiting - 1) }),
                 ...(to ? { [to]: shown.counts[to] + 1 } : {}),
               },
             }
@@ -98,6 +98,19 @@ function Row({ comment, first, tab }: { comment: QueuedComment; first: boolean; 
             </Button>
             <Button disabled={busy} onClick={() => void act("spam")}>
               Spam
+            </Button>
+          </div>
+        )
+      ) : tab === "spam" ? (
+        // A comment held as spam may still be approved: the way out of the spam memory (cubic on #175).
+        done ? (
+          <p className="mf-queue-done" role="status">
+            {DONE[done]}
+          </p>
+        ) : (
+          <div className="mf-queue-actions">
+            <Button icon="check" disabled={busy} onClick={() => void act("approve")}>
+              Approve
             </Button>
           </div>
         )

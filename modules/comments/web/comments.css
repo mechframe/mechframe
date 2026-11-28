@@ -4,6 +4,7 @@
    reply 60px in (the picture and its 16px gap), and 40px pills with 14px words. */
 
 .mf-comments {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -148,6 +149,7 @@
 }
 
 .mf-comment-avatar {
+  box-sizing: border-box;
   flex: none;
   width: 44px;
   height: 44px;

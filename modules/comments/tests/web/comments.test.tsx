@@ -117,6 +117,47 @@ describe("the comments section", () => {
     const reads = sent.filter((request) => new URL(request.url).pathname === "/api/reactions");
     expect(reads).toHaveLength(1);
     expect(new URL(reads[0]?.url ?? SITE).searchParams.getAll("id")).toEqual(["c1", "c2", "c3"]);
+    expect(new URL(reads[0]?.url ?? SITE).searchParams.get("type")).toBe("comments.comment");
+  });
+
+  it("reads Newest, then More comments, at the next cursor", async () => {
+    const user = userEvent.setup();
+    const sent = draw({
+      "GET /api/comments": (request) => {
+        const query = new URL(request.url).searchParams;
+        if (query.get("cursor") === "20") return thread([one("c9", { name: "Kofi" })]);
+        return thread([one(query.get("sort") === "newest" ? "c2" : "c1")], { next_cursor: "20" });
+      },
+    });
+    await screen.findByText("Words of c1");
+    await user.click(screen.getByRole("button", { name: "Newest" }));
+    expect(await screen.findByText("Words of c2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Newest" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "More comments" }));
+    expect(await screen.findByText("Words of c9")).toBeInTheDocument();
+    const more = sent.filter((request) => new URL(request.url).searchParams.get("cursor") === "20");
+    expect(new URL(more[0]?.url ?? SITE).searchParams.get("sort")).toBe("newest");
+  });
+
+  it("answers a reply under a removed comment with the reply's own id", async () => {
+    const user = userEvent.setup();
+    const sent = draw(
+      {
+        "GET /api/comments": thread([one("c1", { removed: true, name: null, html: null, replies: [one("c2", { name: "Kofi" })] })], { waits: false }),
+        "POST /api/comments": { status: 201, body: { id: "c3", shown: true } },
+      },
+      testUser(),
+    );
+    const reply = await screen.findByRole("article", { name: "Kofi's comment" });
+    await user.click(within(reply).getByRole("button", { name: "Reply" }));
+    const form = screen.getByRole("form", { name: "Reply to this comment" });
+    await user.type(within(form).getByLabelText("Your reply"), "Me too");
+    await user.click(within(form).getByRole("button", { name: "Post reply" }));
+    await waitFor(() => {
+      expect(sent.some((request) => request.method === "POST")).toBe(true);
+    });
+    const posted = sent.find((request) => request.method === "POST");
+    expect(await posted?.json()).toMatchObject({ parent_id: "c2", body: "Me too" });
   });
 
   it("keeps a removed comment's reply", async () => {
@@ -225,6 +266,38 @@ describe("Comments to approve", () => {
     expect(screen.getByRole("tab", { name: "Waiting (0)" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Approved (5)" })).toBeInTheDocument();
     expect(sent.filter((request) => request.method === "GET")).toHaveLength(1);
+  });
+
+  it("says what Don't publish and Spam did", async () => {
+    const user = userEvent.setup();
+    const second = { ...WAITING, id: "q2", name: "Kofi" };
+    routed({
+      "GET /api/comments/admin": queue([WAITING, second]),
+      "POST /api/comments/admin/q1/reject": { status: 200, body: { ...WAITING, status: "rejected" } },
+      "POST /api/comments/admin/q2/spam": { status: 200, body: { ...second, status: "spam" } },
+    });
+    renderWithKernel(<AdminComments />, { modules: [comments], session: testUser({ permissions: ["comments.comment.approve"] }) });
+    const rows = await screen.findAllByRole("listitem");
+    await user.click(within(rows[0] as HTMLElement).getByRole("button", { name: "Don't publish" }));
+    expect(await screen.findByText("Not published.")).toBeInTheDocument();
+    await user.click(within(rows[1] as HTMLElement).getByRole("button", { name: "Spam" }));
+    expect(await screen.findByText("Marked as spam. Never shown.")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Spam (2)" })).toBeInTheDocument();
+  });
+
+  it("approves a comment held as spam, the way out of the spam memory", async () => {
+    const user = userEvent.setup();
+    const held = { ...WAITING, status: "spam", reason: "Marked as spam before" };
+    routed({
+      "GET /api/comments/admin": (request) =>
+        new URL(request.url).searchParams.get("status") === "spam" ? queue([held]) : queue([]),
+      "POST /api/comments/admin/q1/approve": { status: 200, body: { ...held, status: "approved" } },
+    });
+    renderWithKernel(<AdminComments />, { modules: [comments], session: testUser({ permissions: ["comments.comment.approve"] }), path: "/admin/comments?tab=spam" });
+    const row = await screen.findByRole("listitem");
+    expect(within(row).queryByRole("button", { name: "Spam" })).toBeNull();
+    await user.click(within(row).getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText("Approved. It shows on the page.")).toBeInTheDocument();
   });
 
   it("is all caught up when nothing waits", async () => {

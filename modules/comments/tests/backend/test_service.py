@@ -97,6 +97,17 @@ async def test_the_refusals(
     await _refused("comments.guest_details", service.post(db, None, _new(thing), None))  # type: ignore[arg-type]
     await _refused("comments.not_found", service.post(db, None, _guest(draft), None))  # type: ignore[arg-type]
     await _refused("comments.not_found", service.post(db, None, _guest(uuid.uuid4()), None))  # type: ignore[arg-type]
+    # A comment takes replies, never comments of its own (cubic on #175).
+    on_a_comment = NewComment.model_validate(
+        {
+            "type": "comments.comment",
+            "id": str(uuid.uuid4()),
+            "body": "Hi",
+            "name": "A",
+            "email": "a@example.test",
+        }
+    )
+    await _refused("comments.unknown_type", service.post(db, None, on_a_comment, None))  # type: ignore[arg-type]
     wrong = NewComment.model_validate(
         {
             "type": "shop.thing",
@@ -159,10 +170,9 @@ async def test_someone_marked_as_spam_goes_to_spam_until_staff_approve_one(
         "spam",
         "spam_before",
     )
-    # Staff approve one (from Waiting, as a fresh one lands there once they do).
-    await db.execute(
-        update(Comment).where(Comment.id == uuid.UUID(second["id"])).values(status="waiting")
-    )
+    # Staff approve the one held as spam, the way out (cubic on #175); it can't be
+    # rejected or spammed again from there.
+    await _refused("comments.decided", service.decide(db, uuid.UUID(second["id"]), "reject"))
     await service.decide(db, uuid.UUID(second["id"]), "approve")
     third = await service.post(db, None, _guest(thing, "Third", email=address), None)  # type: ignore[arg-type]
     await db.commit()
@@ -278,6 +288,18 @@ async def test_the_queue_counts_and_lists_the_waiting_oldest_first(
     thing = tracks.add()
     first = await service.post(db, None, _guest(thing, "One"), None)  # type: ignore[arg-type]
     second = await service.post(db, None, _guest(thing, "Two"), None)  # type: ignore[arg-type]
+    # Times set apart, so oldest first is what's tested, not the ids' order (cubic on #175).
+    now = clock.now()
+    await db.execute(
+        update(Comment)
+        .where(Comment.id == uuid.UUID(first["id"]))
+        .values(created_at=now - timedelta(minutes=2))
+    )
+    await db.execute(
+        update(Comment)
+        .where(Comment.id == uuid.UUID(second["id"]))
+        .values(created_at=now - timedelta(minutes=1))
+    )
     await db.commit()
     found = await service.queue(db, "waiting", None)
     listed = list(found["items"])
@@ -362,6 +384,8 @@ async def test_a_guest_confirms_once_then_gets_replies_and_can_unsubscribe(
     assert reply["template"] == "comments.guest_reply"
     assert reply["to"] == address
     assert reply["headers"]["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
+    # The one click posts to the API, never the page (Codex and cubic on #175).
+    assert "/api/comments/webhooks/unsubscribe?token=" in reply["headers"]["List-Unsubscribe"]
     await service.unsubscribe(db, token)
     await db.commit()
     assert (await _row(db, posted["id"])).email_replies is False
@@ -436,12 +460,16 @@ async def test_prune_takes_old_rejected_and_spam_and_lone_guests(
 ) -> None:
     thing = tracks.add()
     old = await service.post(db, None, _guest(thing, "Old"), None)  # type: ignore[arg-type]
+    old_spam = await service.post(db, None, _guest(thing, "Old spam"), None)  # type: ignore[arg-type]
     recent = await service.post(db, None, _guest(thing, "Recent"), None)  # type: ignore[arg-type]
     await service.decide(db, uuid.UUID(old["id"]), "reject")
+    await service.decide(db, uuid.UUID(old_spam["id"]), "spam")
     await service.decide(db, uuid.UUID(recent["id"]), "spam")
     long_ago = clock.now() - timedelta(days=31)
     await db.execute(
-        update(Comment).where(Comment.id == uuid.UUID(old["id"])).values(decided_at=long_ago)
+        update(Comment)
+        .where(Comment.id.in_([uuid.UUID(old["id"]), uuid.UUID(old_spam["id"])]))
+        .values(decided_at=long_ago)
     )
     await db.commit()
     guest_id = (await _row(db, old["id"])).guest_id
@@ -449,6 +477,7 @@ async def test_prune_takes_old_rejected_and_spam_and_lone_guests(
     await db.commit()
     db.expire_all()
     assert await db.get(Comment, uuid.UUID(old["id"])) is None
+    assert await db.get(Comment, uuid.UUID(old_spam["id"])) is None
     assert await db.get(Comment, uuid.UUID(recent["id"])) is not None
     assert await db.get(Guest, guest_id) is None
 
@@ -475,3 +504,26 @@ async def test_export_and_erase_cover_the_account_and_its_address_as_a_guest(
     db.expire_all()
     assert await db.get(Comment, uuid.UUID(as_guest["id"])) is None
     assert (await db.scalar(select(Guest).where(Guest.email_normal == who.email.lower()))) is None
+
+
+async def test_a_removed_comment_keeps_its_place_in_the_copy_and_its_words_out_of_sight(
+    db: AsyncSession, tracks: Things, sent: Sent
+) -> None:
+    """The crawlers' page draws it as the thread does, and its reference names no words
+    (cubic on #175); reporting it once its thing is gone opens nothing."""
+    thing = tracks.add()
+    who, other = await member(db), await member(db, name="Kofi")
+    top = await _approved(db, who, thing, "Secret words")
+    await _approved(db, other, thing, "A reply that stays", parent_id=top)
+    await moderation.Reportable().apply(db, top, "hide")
+    await db.commit()
+    words = await server_copy.ThingComments().words(db, "music.track", thing)
+    assert words is not None
+    assert "This comment was removed." in words
+    assert "A reply that stays" in words
+    assert "Secret words" not in words
+    found = await Comments().find(db, [uuid.UUID(top)])
+    assert found[uuid.UUID(top)].title == "A removed comment"
+    shown = await _approved(db, who, thing, "Shown")
+    tracks.items.pop(thing)
+    assert await moderation.Reportable().describe(db, shown) is None

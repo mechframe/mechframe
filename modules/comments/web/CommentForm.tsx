@@ -56,8 +56,10 @@ export function CommentForm({ type, id, thread, parentId, onDone }: Props) {
 
   const signIn = signInFor(`${pathname}${search}${hash}`);
   if (!thread.open) return parentId ? null : <p className="mf-comments-closed">Comments are closed.</p>;
-  if (session.status === "loading") return null;
-  const guest = session.status !== "signed-in";
+  // Only a reader known to be signed out is a guest: one whose session couldn't be read
+  // isn't offered the guest's form (cubic on #175).
+  if (session.status === "loading" || session.status === "unreachable") return null;
+  const guest = session.status === "signed-out";
   if (guest && !thread.guests) {
     return parentId ? null : (
       <p className="mf-comments-closed">

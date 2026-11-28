@@ -68,6 +68,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/comments/webhooks/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One Click
+         * @description RFC 8058's one click from a mail client: no session, no Origin, and whatever
+         *     form body it sends is ignored; the token in the address is the proof.
+         */
+        post: operations["one_click_api_comments_webhooks_unsubscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comments/admin": {
         parameters: {
             query?: never;
@@ -99,7 +120,7 @@ export interface paths {
         put?: never;
         /**
          * Decide
-         * @description Approve, reject (Don't publish) or spam a waiting comment.
+         * @description Approve, reject (Don't publish) or spam a waiting comment; approve one held as spam.
          */
         post: operations["decide_api_comments_admin__id___verdict__post"];
         delete?: never;
@@ -433,6 +454,44 @@ export interface operations {
                 "application/json": components["schemas"]["TokenBody"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    one_click_api_comments_webhooks_unsubscribe_post: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

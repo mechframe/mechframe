@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TimeAgo, timeAgo } from "./TimeAgo";
 
@@ -26,11 +26,20 @@ describe("timeAgo", () => {
 });
 
 describe("TimeAgo", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("draws a time whose title is the full date", () => {
+    // The clock held at NOW, so the words never depend on the day the test runs (cubic on #175).
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     render(<TimeAgo at="2026-03-03T12:00:00Z" />);
     const time = screen.getByText("3 March 2026");
     expect(time.tagName).toBe("TIME");
     expect(time).toHaveAttribute("datetime", "2026-03-03T12:00:00Z");
-    expect(time.getAttribute("title")).toContain("2026");
+    // The full date and time, in the reader's own zone (cubic on #175).
+    expect(time.getAttribute("title")).toContain("3 March 2026");
+    expect(time.getAttribute("title")).toMatch(/\d{2}:\d{2}/);
   });
 });

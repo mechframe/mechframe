@@ -86,7 +86,6 @@ from xml.sax.saxutils import escape as xml_escape
 
 import nh3
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel.settings import settings
@@ -326,6 +325,7 @@ def _picture(url: str, *, https_only: bool = False) -> bool:
 _KIND = re.compile(r"[a-z]+(?:\.[a-z_]+)?")
 #: A content type, as kernel.refs' TYPE.
 _THING = re.compile(r"[a-z][a-z0-9-]*\.[a-z][a-z0-9_]*")
+_MAX_THING = 80
 
 
 @dataclass(frozen=True)
@@ -359,6 +359,7 @@ class Page:
             isinstance(self.thing, tuple)
             and len(self.thing) == 2
             and isinstance(self.thing[0], str)
+            and len(self.thing[0]) <= _MAX_THING
             and _THING.fullmatch(self.thing[0])
             and isinstance(self.thing[1], uuid.UUID)
         ):
@@ -476,7 +477,7 @@ async def with_parts(db: AsyncSession, page: Page, on: Iterable[str]) -> Page:
         try:
             async with db.begin_nested():
                 found = await part.words(db, *page.thing)
-        except (SQLAlchemyError, OSError):
+        except Exception:  # any part's failure leaves the page standing (cubic on #175)
             log.exception(
                 "%s's part of the page about %s couldn't be read.", module_id, page.thing[0]
             )

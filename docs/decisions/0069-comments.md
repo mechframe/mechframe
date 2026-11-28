@@ -25,4 +25,4 @@
   - SPEC 6 gains `refs.Ref.open`, `server_copy.Part`, `Page.thing` and `InstalledModule(page_parts=)`; SPEC 8 the slot `content.comments`, `CommentParts`, `ReactionParts`' `keys` and `small`, and `TimeAgo`; SPEC 9 page parts; `schema/module.schema.json` the slot's name.
   - Reactions 0.2.0 gains `public.py`'s `counts`, `web/public.ts`'s `primeReactions` and a row's `keys` and `small`; blog 0.1.9 its `open`, its page's `thing` and `CommentParts`.
   - Any module's things take comments with a refs source, `CommentParts` on its page and `thing` on its server copy.
-  - A site takes it with `mechframe add comments`, and the kernel's parts with `mechframe upgrade kernel`.
+  - A site takes it with `mechframe add reactions` then `mechframe add comments`, and the kernel's parts with `mechframe upgrade kernel`.

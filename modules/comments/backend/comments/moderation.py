@@ -31,7 +31,9 @@ class Reportable(moderation.Kind):
             return None
         found = await service.things(db, [(row.target_type, row.target_id)])
         ref = found.get((row.target_type, row.target_id))
-        link = f"{ref.path}#comment-{row.id}" if ref is not None and ref.path else None
+        if ref is None or not ref.live:  # its thing is gone or hidden (cubic on #175)
+            return None
+        link = f"{ref.path}#comment-{row.id}" if ref.path else None
         return moderation.Item(author_id=row.author_id, excerpt=row.body[:1000], link=link)
 
     async def apply(self, db: AsyncSession, id: str, action: str) -> None:

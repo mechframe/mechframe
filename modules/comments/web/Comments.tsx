@@ -97,7 +97,10 @@ function One({
 export default function Comments({ type, id }: Props) {
   const heading = useId();
   const [sort, setSort] = useState<Sort>("top");
-  const [replyTo, setReplyTo] = useState<string | null>(null);
+  // The reply form, under its top-level comment, answering the comment pressed: a
+  // reply's own id, which the server takes to its top-level one, so a reply under a
+  // removed comment still goes (Codex on #175).
+  const [replyTo, setReplyTo] = useState<{ top: string; parent: string } | null>(null);
   const read = useApiQuery("get", THREAD, { params: { query: { type, id, sort } } });
   // The pages after the first, for the first page they follow: a new read of the first
   // (another sort, a comment shown) starts over from it, as the admin's lists do.
@@ -154,7 +157,7 @@ export default function Comments({ type, id }: Props) {
                 comment={comment}
                 thread={thread}
                 onReply={() => {
-                  setReplyTo(replyTo === comment.id ? null : comment.id);
+                  setReplyTo(replyTo?.parent === comment.id ? null : { top: comment.id, parent: comment.id });
                 }}
               />
               {comment.replies.map((reply) => (
@@ -164,18 +167,18 @@ export default function Comments({ type, id }: Props) {
                   thread={thread}
                   reply
                   onReply={() => {
-                    // A reply to a reply answers its top-level comment (§8, 2).
-                    setReplyTo(replyTo === comment.id ? null : comment.id);
+                    // A reply to a reply answers its top-level comment (§8, 2), on the server.
+                    setReplyTo(replyTo?.parent === reply.id ? null : { top: comment.id, parent: reply.id });
                   }}
                 />
               ))}
-              {replyTo === comment.id && thread.open ? (
+              {replyTo?.top === comment.id && thread.open ? (
                 <div className="mf-comment-reply-form">
                   <CommentForm
                     type={type}
                     id={id}
                     thread={thread}
-                    parentId={comment.id}
+                    parentId={replyTo.parent}
                     onDone={() => {
                       setReplyTo(null);
                     }}

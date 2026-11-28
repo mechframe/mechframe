@@ -42,7 +42,12 @@ class Comments(refs.Source):
             found.append(
                 refs.Ref(
                     id=row.id,
-                    title=_title(row.body) or "A removed comment",
+                    # A comment staff hid or removed keeps its words out of sight (cubic on #175).
+                    title=(
+                        "A removed comment"
+                        if row.status in ("hidden", "removed")
+                        else _title(row.body) or "A removed comment"
+                    ),
                     line=authors[row.id].name,
                     image=None,
                     path=(
@@ -61,9 +66,9 @@ class Comments(refs.Source):
     async def pick(
         self, db: AsyncSession, q: str | None, *, cursor: str | None, limit: int
     ) -> refs.RefPage:
-        start = int(cursor) if cursor and cursor.isdigit() else 0
-        if cursor and not cursor.isdigit():
+        if cursor is not None and not (cursor.isdigit() and len(cursor) <= 5):
             raise ValueError(f"{cursor!r} isn't a page of comments.")
+        start = int(cursor) if cursor else 0
         query = select(Comment)
         if q:
             escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

@@ -60,8 +60,10 @@ export default function ReactionRow({ type, id, keys, small }: ReactionPartProps
   const item = found.data?.items[0];
   // A read that fails draws nothing, a refetch's too, though the last answer is kept (cubic on #170).
   if (found.error || !found.data || !item) return null;
+  // The order a press keeps is the whole palette's, so a row drawing some keys never drops
+  // the others from the thing's shared answer (cubic on #175); `keys` only chooses what's drawn.
+  const order = found.data.palette.map((choice) => choice.key);
   const palette = keys ? found.data.palette.filter((choice) => keys.includes(choice.key)) : found.data.palette;
-  const order = palette.map((choice) => choice.key);
   const queryKey = ["get", READ, init];
 
   const set = (next: (row: Counted) => Counted) => {

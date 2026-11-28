@@ -132,11 +132,22 @@ async def test_who_may_call_each_route(browser: Browser) -> None:
 
 
 async def test_a_closed_post_keeps_its_comments_and_takes_no_more(browser: Browser) -> None:
-    post, _, _ = await _live(browser, allow_comments=False)
+    post, _, editor = await _live(browser)
+    posted = await browser.stranger().http.post(API, json=_guest(post, "Before it closed"))
+    assert (await editor.http.post(f"{API}/admin/{posted.json()['id']}/approve")).status_code == 200
+    full = await editor.http.get(f"{POSTS}/{post}")
+    assert full.status_code == 200, full.text
+    closed = await editor.http.patch(
+        f"{POSTS}/{post}", json={"version": full.json()["version"], "allow_comments": False}
+    )
+    assert closed.status_code == 200, closed.text
     refused = await browser.http.post(API, json=_guest(post))
     assert refused.status_code == 409
     assert refused.json()["code"] == "comments.closed"
-    assert (await _thread(browser, post))["open"] is False
+    found = await _thread(browser, post)
+    assert found["open"] is False
+    # What was there stays (cubic on #175).
+    assert [each["html"] for each in found["items"]] == ["<p>Before it closed</p>"]
 
 
 async def test_a_shown_comment_can_be_reported_to_the_kernels_queue(browser: Browser) -> None:
@@ -171,3 +182,15 @@ async def test_a_guests_links_answer_404_for_a_token_nobody_gave(browser: Browse
         assert answer.status_code == 404
         assert answer.json()["code"] == "comments.bad_token"
     assert (await browser.http.get("/comments/confirm")).status_code == 200
+
+
+async def test_a_mail_clients_one_click_needs_no_session_or_origin(browser: Browser) -> None:
+    """RFC 8058: a form POST to the address the header names, from another site."""
+    answer = await browser.stranger().http.post(
+        f"{API}/webhooks/unsubscribe",
+        params={"token": "not-a-token-we-gave-anyone"},
+        data={"List-Unsubscribe": "One-Click"},
+        headers={"Origin": "https://mail.example.test", "Sec-Fetch-Site": "cross-site"},
+    )
+    assert answer.status_code == 404, answer.text
+    assert answer.json()["code"] == "comments.bad_token"

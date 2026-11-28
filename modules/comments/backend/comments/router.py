@@ -43,8 +43,16 @@ Cursor = Annotated[str | None, Query(max_length=8)]
 Verdict = Annotated[Literal["approve", "reject", "spam"], Path()]
 
 
+async def poster(person: Any = Depends(optional_user)) -> Any:
+    """The account posting, checked as moderation's `can_post` does, or None for a
+    guest: before the budget, so a member timed out spends none of it (cubic on #175)."""
+    if person is not None:
+        await moderation.can_post(person)
+    return person
+
+
 async def budget(request: Request) -> None:
-    """One comment against COMMENTS_RATE_LIMIT: per account, or a guest's address."""
+    """One comment against COMMENTS_RATE_LIMIT: per account, or a guest's IP address."""
     await rate_limit(service.rate_rule(), key="account", scope="comments.post")(request)
 
 
@@ -66,13 +74,11 @@ async def read(
 async def post(
     request: Request,
     body: NewComment,
-    person: Any = Depends(optional_user),
+    person: Any = Depends(poster),
     __: None = Depends(budget),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """A comment or a reply: shown now, waiting for staff, or held."""
-    if person is not None:
-        await moderation.can_post(person)
     found = await service.post(db, request, body, person)
     await db.commit()
     return found
@@ -90,6 +96,18 @@ async def confirm(body: TokenBody, db: AsyncSession = Depends(get_db)) -> Respon
 async def unsubscribe(body: TokenBody, db: AsyncSession = Depends(get_db)) -> Response:
     """No more replies mailed to a guest (RFC 8058's one click posts here too)."""
     await service.unsubscribe(db, body.token)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/webhooks/unsubscribe", status_code=204, dependencies=[Depends(public)])
+async def one_click(
+    token: Annotated[str, Query(min_length=20, max_length=200)],
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """RFC 8058's one click from a mail client: no session, no Origin, and whatever
+    form body it sends is ignored; the token in the address is the proof."""
+    await service.unsubscribe(db, token)
     await db.commit()
     return Response(status_code=204)
 
@@ -112,7 +130,7 @@ async def decide(
     _: Any = Depends(require_permission(APPROVE)),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Approve, reject (Don't publish) or spam a waiting comment."""
+    """Approve, reject (Don't publish) or spam a waiting comment; approve one held as spam."""
     found = await service.decide(db, id, verdict)
     await db.commit()
     return found

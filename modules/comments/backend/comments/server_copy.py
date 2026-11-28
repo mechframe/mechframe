@@ -15,8 +15,10 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable, Mapping
 
+import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from comments import service
 from comments.models import Comment
@@ -68,6 +70,12 @@ def _one(row: Comment, name: str, replies: list[server_copy.Html]) -> server_cop
 
 class ThingComments(server_copy.Part):
     async def words(self, db: AsyncSession, type: str, id: uuid.UUID) -> server_copy.Html | None:
+        child = aliased(Comment)
+        has_reply = (
+            select(child.id)
+            .where(child.parent_id == Comment.id, child.status == "approved")
+            .exists()
+        )
         tops = list(
             await db.scalars(
                 select(Comment)
@@ -75,7 +83,12 @@ class ThingComments(server_copy.Part):
                     Comment.target_type == type,
                     Comment.target_id == id,
                     Comment.parent_id.is_(None),
-                    Comment.status == "approved",
+                    # A removed one with approved replies stays, as the live thread
+                    # draws it (cubic on #175).
+                    sa.or_(
+                        Comment.status == "approved",
+                        sa.and_(Comment.status.in_(("hidden", "removed")), has_reply),
+                    ),
                 )
                 .order_by(Comment.created_at.desc(), Comment.id.desc())
                 .limit(IN_COPY)
@@ -101,7 +114,16 @@ class ThingComments(server_copy.Part):
             )
         return server_copy.section(
             server_copy.h2("Comments"),
-            *[_one(top, authors[top.id].name, under.get(top.id, [])) for top in tops],
+            *[
+                (
+                    _one(top, authors[top.id].name, under.get(top.id, []))
+                    if top.status == "approved"
+                    else server_copy.article(
+                        server_copy.p("This comment was removed."), *under.get(top.id, [])
+                    )
+                )
+                for top in tops
+            ],
         )
 
 

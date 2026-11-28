@@ -34,6 +34,7 @@ from reactions import public as reactions
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from comments.models import DECIDED, WAS_SHOWN, Comment, Guest
 from comments.schemas import NewComment, Settings
@@ -58,6 +59,9 @@ KEEP_DAYS = 30
 ASK_AGAIN = timedelta(days=1)
 CONFIRM_PAGE = "/comments/confirm"
 UNSUBSCRIBE_PAGE = "/comments/unsubscribe"
+#: Where a mail client's one-click unsubscribe posts (RFC 8058): under `webhooks/`,
+#: as the kernel lets another site's writes through only there.
+ONE_CLICK_API = "/api/comments/webhooks/unsubscribe"
 
 #: Why a comment waits or was held, as Comments to approve says it.
 REASON_WORDS = {
@@ -87,7 +91,7 @@ class Person(Protocol):
 
 
 def rate_rule() -> str:
-    """COMMENTS_RATE_LIMIT: the comments one person, or a guest's address, may post."""
+    """COMMENTS_RATE_LIMIT: the comments one account, or a guest's IP address, may post."""
     return (os.environ.get(RATE_VARIABLE) or "").strip() or DEFAULT_RATE
 
 
@@ -239,9 +243,15 @@ async def thread(
 ) -> dict[str, Any]:
     """What `GET` answers: a page of the thing's top-level comments, each with
     all its approved replies. A comment staff hid or removed shows as removed
-    while an approved reply hangs on it, and not at all otherwise."""
+    while an approved reply hangs on it, and not at all otherwise. Only the
+    page's replies are read, and Top's hearts for the top-level comments alone
+    (cubic on #175)."""
     ref = await _ref(db, kind, ident)
     start = _offset(cursor)
+    reply = aliased(Comment)
+    has_reply = (
+        select(reply.id).where(reply.parent_id == Comment.id, reply.status == "approved").exists()
+    )
     tops = list(
         await db.scalars(
             select(Comment)
@@ -249,32 +259,33 @@ async def thread(
                 Comment.target_type == kind,
                 Comment.target_id == ident,
                 Comment.parent_id.is_(None),
-                Comment.status.in_(WAS_SHOWN),
+                sa.or_(
+                    Comment.status == "approved",
+                    sa.and_(Comment.status.in_(("hidden", "removed")), has_reply),
+                ),
             )
             .order_by(Comment.created_at.desc(), Comment.id.desc())
             .limit(MAX_THREAD)
         )
     )
+    if sort == "top":
+        loved = await reactions.counts(db, CONTENT_TYPE, [each.id for each in tops], HEART)
+        tops.sort(key=lambda each: (loved.get(each.id, 0), each.created_at), reverse=True)
+    page = tops[start : start + PAGE]
     replies = list(
         await db.scalars(
             select(Comment)
-            .where(Comment.parent_id.in_([each.id for each in tops]), Comment.status == "approved")
+            .where(Comment.parent_id.in_([each.id for each in page]), Comment.status == "approved")
             .order_by(Comment.created_at, Comment.id)
         )
-        if tops
+        if page
         else []
     )
     under: dict[uuid.UUID, list[Comment]] = {}
-    for reply in replies:
-        under.setdefault(cast(uuid.UUID, reply.parent_id), []).append(reply)
-    tops = [each for each in tops if each.status == "approved" or under.get(each.id)]
-    hearts = await reactions.counts(
-        db, CONTENT_TYPE, [each.id for each in tops] + [each.id for each in replies], HEART
-    )
-    if sort == "top":
-        tops.sort(key=lambda each: (hearts.get(each.id, 0), each.created_at), reverse=True)
-    page = tops[start : start + PAGE]
-    shown = page + [reply for top in page for reply in under.get(top.id, [])]
+    for each in replies:
+        under.setdefault(cast(uuid.UUID, each.parent_id), []).append(each)
+    shown = page + replies
+    hearts = await reactions.counts(db, CONTENT_TYPE, [each.id for each in shown], HEART)
     by = await authors(db, shown)
 
     def drawn(row: Comment, replies_of: list[Comment]) -> dict[str, Any]:
@@ -288,7 +299,7 @@ async def thread(
             "html": None if removed else row.html,
             "removed": removed,
             "hearts": 0 if removed else hearts.get(row.id, 0),
-            "replies": [drawn(reply, []) for reply in replies_of],
+            "replies": [drawn(each, []) for each in replies_of],
         }
 
     settings = await current(db)
@@ -361,6 +372,9 @@ async def post(
     """A comment or reply stored: shown now, waiting for staff, or held as spam."""
     settings = await current(db)
     kind, ident = body.type, uuid.UUID(body.id)
+    if kind == CONTENT_TYPE:
+        # A comment takes replies, never comments of its own (cubic on #175).
+        raise Problem("comments.unknown_type", 404, "Reply to a comment instead.")
     if person is not None and person.email_verified_at is None:
         raise Problem("comments.email_unverified", 403, "Verify your email address first.")
     if person is None and not settings.guests:
@@ -464,6 +478,8 @@ async def _shown(db: AsyncSession, row: Comment, ref: refs.Ref | None = None) ->
         return
     token = crypto.open(guest.token_sealed)
     unsubscribe = _link(UNSUBSCRIBE_PAGE, token)
+    # RFC 8058's one click posts to the API itself, never the page (Codex and cubic on #175).
+    one_click = _link(ONE_CLICK_API, token)
     rendered = email.render(
         "comments.guest_reply",
         {**context, "link": email.site_url() + where, "unsubscribe": unsubscribe},
@@ -475,7 +491,7 @@ async def _shown(db: AsyncSession, row: Comment, ref: refs.Ref | None = None) ->
         rendered.text,
         rendered.html,
         headers={
-            "List-Unsubscribe": f"<{unsubscribe}>",
+            "List-Unsubscribe": f"<{one_click}>",
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         },
     )
@@ -599,7 +615,9 @@ async def decide(db: AsyncSession, ident: uuid.UUID, verdict: str) -> dict[str, 
     row = await db.get(Comment, ident, with_for_update=True)
     if row is None:
         raise Problem("comments.not_found", 404, "That comment isn't here.")
-    if row.status != "waiting":
+    # Waiting ones take any verdict; one held as spam may still be approved, the way
+    # out of the spam memory (cubic on #175).
+    if row.status != "waiting" and not (row.status == "spam" and verdict == "approve"):
         raise Problem("comments.decided", 409, "Someone has already handled that comment.")
     row.status = {"approve": "approved", "reject": "rejected", "spam": "spam"}[verdict]
     row.decided_at = clock.now()

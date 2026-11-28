@@ -22,7 +22,8 @@ Discussions under any module's live things: approved comments, Top or Newest, re
   - `GET ?type=&id=&sort=&cursor=` (public): a page of the thread.
   - `POST` (a member who may post, or a guest while `guests` is on; `COMMENTS_RATE_LIMIT`): a comment or a reply.
   - `POST /guests/confirm` and `POST /unsubscribe` (public): a guest's links.
-  - `GET /admin?status=` and `POST /admin/{id}/approve|reject|spam` (`comments.comment.approve`): Comments to approve.
+  - `GET /admin?status=` and `POST /admin/{id}/approve|reject|spam` (`comments.comment.approve`): Comments to approve; a comment held as spam may still be approved.
+  - `POST /webhooks/unsubscribe?token=` (public): a mail client's one click.
 - **Pages:** `/comments/confirm` and `/comments/unsubscribe` (noindex), and `/admin/comments`.
 - **Slots:** `content.comments` (`Comments`) and `nav.admin` ("Comments to approve").
 - **Permission:** `comments.comment.approve` (admins and editors).
@@ -33,11 +34,11 @@ Discussions under any module's live things: approved comments, Top or Newest, re
 ## Settings and env vars
 
 - **The settings section `comments`:** `guests` (true: guests may comment), `max_links` (2) and `badges` (`["artist"]`, the roles whose name shows as a badge). Saved through the kernel's `PUT /api/kernel/admin/settings/comments` under `kernel.settings.manage`, with no screen of its own in 0.1.0.
-- **`COMMENTS_RATE_LIMIT`** (optional): how many comments an account, or a guest's address, may post, as count/period; `5/10m` by default (`docs/HOST-VARIABLES.md`).
+- **`COMMENTS_RATE_LIMIT`** (optional): how many comments an account, or a guest's IP address, may post, as count/period; `5/10m` by default (`docs/HOST-VARIABLES.md`).
 
 ## Install notes
 
-`mechframe add comments` (it adds reactions too), then `mechframe upgrade kernel` if the site's kernel predates the `content.comments` slot and page parts. A thing takes comments once its module gives it through `refs.py` and its public page draws `<CommentParts type id />`: blog 0.1.9's posts do. Replies by mail need the site's mail set up; nothing needs a key or a third-party account.
+`mechframe add reactions`, then `mechframe add comments` (it requires reactions), then `mechframe upgrade kernel` if the site's kernel predates the `content.comments` slot and page parts. A thing takes comments once its module gives it through `refs.py` and its public page draws `<CommentParts type id />`: blog 0.1.9's posts do. Replies by mail need the site's mail set up; nothing needs a key or a third-party account.
 
 ## Extension points
 
