@@ -136,6 +136,24 @@ async def test_a_draft_a_track_that_cant_play_and_no_track_count_nothing(
     assert await _today(db, draft.id, silent.id, nobody) == {}
 
 
+async def test_a_track_in_bandcamps_own_player_counts_nothing(db: AsyncSession) -> None:
+    """0.1.5 (decision 0075): Bandcamp's frame says nothing back, so a play
+    sent for its track, however it came, is never a listen (cubic on #174)."""
+    release = await _release(db)
+    track = await _track(db, release, "One More Time", link=None)
+    await service.change_track(
+        db,
+        track.id,
+        track.version,
+        {"bandcamp_url": "https://band.bandcamp.com/track/one-more-time#bandcamp-track=1"},
+        by=None,
+    )
+    await db.commit()
+    assert await service.count_play(db, visit(), track.id) is False
+    await db.commit()
+    assert await _today(db, track.id) == {}
+
+
 async def test_a_track_of_a_release_taken_down_counts_nothing(db: AsyncSession) -> None:
     release = await _release(db)
     track = await _track(db, release)

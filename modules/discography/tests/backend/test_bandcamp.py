@@ -191,9 +191,29 @@ async def test_a_track_with_no_player_of_its_own_plays_in_its_albums_while_it_ha
 
 
 @pytest.mark.db
-async def test_an_uploaded_or_soundcloud_track_never_names_a_bandcamp_player(
-    db: AsyncSession,
-) -> None:
+async def test_an_uploaded_track_never_names_a_bandcamp_player(db: AsyncSession) -> None:
+    """A finished stream file comes first: its reads carry no Bandcamp player,
+    its own or its album's (cubic on #174)."""
+    release = await _live(db)
+    release = await service.change_release(
+        db, release.id, release.version, {"bandcamp_url": ALBUM}, by=None
+    )
+    track = await _track(db, release, "Night Drive", bandcamp_url=TRACK)
+    # The job's finished stream file, as `stream_key` is set only by it.
+    track.stream_key = "discography/stream/night-drive.mp3"
+    await db.commit()
+    [line] = (await service.shown(db, release))["tracks"]
+    assert (line["plays_from"], line["bandcamp_url"]) == ("upload", None)
+    [card] = await service.tracks_by_id(db, [track.id])
+    assert (card["plays_from"], card["bandcamp_url"]) == ("upload", None)
+    assert (await public.track_cards(db, [track.id]))[track.id].bandcamp_url is None
+    found = await service.live_track(db, release.slug, track.slug)
+    assert isinstance(found, tuple)
+    assert (await service.track_shown(db, *found))["bandcamp_url"] is None
+
+
+@pytest.mark.db
+async def test_a_soundcloud_track_never_names_a_bandcamp_player(db: AsyncSession) -> None:
     release = await _live(db)
     release = await service.change_release(
         db, release.id, release.version, {"bandcamp_url": ALBUM}, by=None

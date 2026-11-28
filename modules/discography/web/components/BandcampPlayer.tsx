@@ -25,6 +25,12 @@ export function BandcampPlayer({ link, label }: BandcampPlayerProps) {
       setListening(false);
     }, []),
   );
+  // A withdrawn grant forgets the Listen, so a later grant doesn't open the frame by itself (cubic on #174).
+  const [wasGranted, setWasGranted] = useState(media.granted);
+  if (media.granted !== wasGranted) {
+    setWasGranted(media.granted);
+    if (!media.granted) setListening(false);
+  }
   const shown = listening && media.granted;
   // The Listen pressed is gone: its frame takes the focus, so a keyboard goes on from there.
   useEffect(() => {

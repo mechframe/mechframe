@@ -1321,6 +1321,31 @@ describe("Bandcamp's own player (0.1.5)", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
+  it("forgets its Listen when media is withdrawn, so a later grant doesn't open the frame by itself (cubic on #174)", async () => {
+    routed({ ...PLAYER, "GET /api/discography/releases/unified-vibration": { status: 200, body: RELEASE } });
+    const user = userEvent.setup();
+    renderApp({ path: "/music/unified-vibration", modules: [discography], on: ON });
+
+    await user.click(await screen.findByRole("button", { name: "Listen: 02 Boom Bap Piff" }));
+    expect(await screen.findByTitle("Bandcamp player: 02 Boom Bap Piff")).toBeInTheDocument();
+    // The visitor withdraws media elsewhere (the site's cookie choices), then grants it again.
+    await act(async () => {
+      document.cookie = `${CONSENT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`;
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(document.querySelector("iframe")).toBeNull();
+    });
+    await act(async () => {
+      document.cookie = `${CONSENT_COOKIE}=media; Path=/; SameSite=Lax; Secure`;
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole("button", { name: "Listen: 02 Boom Bap Piff" })).toBeInTheDocument();
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
   it("gives a Bandcamp track's page its Listen in place of the player's bar", async () => {
     const shown: LiveTrack = {
       ...ON_BANDCAMP,

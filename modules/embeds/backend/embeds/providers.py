@@ -243,7 +243,8 @@ _BANDCAMP_LINK = re.compile(
     re.ASCII | re.IGNORECASE,
 )
 _ENTITY = re.compile(r"&(#x[0-9a-f]+|#[0-9]+|[a-z]+);", re.ASCII | re.IGNORECASE)
-_ENTITIES = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'", "nbsp": chr(0xA0)}
+#: `nbsp` is a plain space, as the web's `decoded` reads it.
+_ENTITIES = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'", "nbsp": " "}
 #: More than any embed code is long (Bandcamp's is about 400 characters): read no further.
 MOST_CODE = 4096
 

@@ -73,6 +73,17 @@ Side lane M15, 2026-11-28, about 11:00 to 12:10 Eastern (16:00 to 17:10 UTC).
   - a mutant (the Listen without `claim()`) fails the turn-taking test;
   - e2e: `discography.spec.ts` and `embeds.spec.ts` passed, 8 of 8, both themes, from a throwaway config in the worktree, with the main lane told before and after;
   - on a fresh site, `mechframe add` media, embeds, audio-player and discography, then `mechframe check`: passed. `tools.validate_schemas` is clean. The brand check doesn't apply: nothing was lifted.
+- **The review round (cubic, 13 findings on the first push), fixed in one batch:**
+  - a play sent for a Bandcamp track is no longer counted;
+  - the server reads `&nbsp;` in a code's words as the web does, a plain space;
+  - a withdrawn `media` grant puts the frame back to Listen;
+  - an uploaded track's reads are tested too;
+  - the docs say a field takes its link back, and where `bandcamp_url` rides;
+  - the dashboard's and the guidebook's storage notes;
+  - decision 0075 is in the index.
+  - Each code fix has a test seen failing without it.
+  - Two findings were answered, not changed: AdminMusic's note keeps the board's exact words, and the e2e ran from the worktree, since the main checkout holds `main`'s code.
+  - CodeRabbit was rate-limited; Codex's review was still running.
 - **Traps hit:**
   - a manifest's `summary` is 120 characters at most (again);
   - `docs/HOST-VARIABLES.md` lists each module's version and summary: run `python -m tools.host_variables` after a version bump;

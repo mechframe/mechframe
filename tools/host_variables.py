@@ -561,8 +561,8 @@ LEANS_ON = {
     "pages": "Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.",
     "discography": "Uploads need the site's storage (`STORAGE_ENDPOINT_URL`, "
     "`STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` and `STORAGE_BUCKET`, where "
-    "masters go): until it's set, an upload answers 503 `discography.storage_off` and tracks "
-    "play from SoundCloud links. Stream files go in `STORAGE_PUBLIC_BUCKET` at "
+    "masters go): until it's set, an upload answers 503 `discography.storage_off`, and tracks "
+    "play from SoundCloud links and Bandcamp players. Stream files go in `STORAGE_PUBLIC_BUCKET` at "
     "`STORAGE_PUBLIC_URL`: without that pair, a stream file can't be made and the track "
     "fails once its tries are used. Its job runs where the jobs worker does (`JOBS_IN_WEB`).",
 }

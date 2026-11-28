@@ -1871,7 +1871,8 @@ async def count_play(db: AsyncSession, request: Request, track_id: uuid.UUID) ->
             .with_for_update(read=True, key_share=True, of=Track)
         )
     ).first()
-    if row is None or not plays_from(row[0], row[1]):
+    # Bandcamp's frame says nothing back, so no listen in it is counted (decision 0075).
+    if row is None or plays_from(row[0], row[1]) in (None, "bandcamp"):
         return False
     return await audio_player.count(db, request, source=PLAYS, item_id=track_id)
 

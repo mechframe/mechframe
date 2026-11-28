@@ -46,7 +46,7 @@ A track with no uploaded file and no SoundCloud link plays in Bandcamp's own pla
   - a code (it starts with `<`) goes through embeds' `from_bandcamp_code`;
   - anything else is a link, read by embeds' `recognise`;
   - it must be Bandcamp's, of that kind. Only the link is kept, and nothing in a code runs or loads (embeds reads it by pattern).
-- **Anything else** is refused: 422, `discography.not_bandcamp`, on `bandcamp_url`.
+- **Anything else** is refused: 422, `discography.not_bandcamp`, on `bandcamp_url`. A paste over 4,096 characters never reaches the service: the body's own limit refuses it, 422 `kernel.invalid_request`, on the same field (the admin's field holds no more).
   - On a track: "That isn't a Bandcamp track's embed code. On the track's Bandcamp page, choose Share, then Embed, and copy the code."
   - On an album: "That isn't a Bandcamp album's embed code. On the album's Bandcamp page, choose Share, then Embed, and copy the code."
 
@@ -164,5 +164,6 @@ None of these changes what was approved:
 - `bandcamp_player` keeps one plain form of a link: https, the host in lower case, no trailing slash.
 - discography's summary reads "…; tracks play from an upload, SoundCloud or Bandcamp." (a summary is 120 characters at most).
 - `remove_audio` keeps a typed length while the track still plays, from SoundCloud or Bandcamp.
-- On discography's own pages, the frame takes the focus when it replaces its Listen.
+- On discography's own pages, the frame takes the focus when it replaces its Listen, and a withdrawn `media` grant puts it back to Listen, as `Embed` forgets its Play (cubic on #174).
+- `count_play` counts nothing for a track in Bandcamp's own player, as §6 says (cubic on #174).
 - A Bandcamp-only release hides Play album, and its dock isn't drawn.
