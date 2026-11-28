@@ -58,5 +58,5 @@ Checked 2026-11-28, about 18:00 Eastern (23:00 UTC):
 
 ## 8. Candidates for `knowledge/`
 
-- A mail client's one-click unsubscribe is a cross-site POST, so route it where the same-origin guard expects webhooks.
+- A one-click unsubscribe posted from a webmail page in the reader's browser is a cross-site write. Route it under the module's `webhooks/`, which the same-origin guard lets through.
 - A module's first migration grants its default roles.
