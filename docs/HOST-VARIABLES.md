@@ -278,13 +278,13 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `intro` | string | `Send a message and we'll reply by email.` | The line under the Contact page's heading |
 | `topics` | json | a list (see the module's MODULE.md) | What a message can be about, in the form's order; a first topic's new messages come first in the Inbox |
 
-### `discography` 0.1.4 (experimental)
+### `discography` 0.1.5 (experimental)
 
-Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload or a SoundCloud link.
+Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload, SoundCloud or Bandcamp.
 
 No host variables of its own.
 
-**From the kernel:** Uploads need the site's storage (`STORAGE_ENDPOINT_URL`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` and `STORAGE_BUCKET`, where masters go): until it's set, an upload answers 503 `discography.storage_off` and tracks play from SoundCloud links. Stream files go in `STORAGE_PUBLIC_BUCKET` at `STORAGE_PUBLIC_URL`: without that pair, a stream file can't be made and the track fails once its tries are used. Its job runs where the jobs worker does (`JOBS_IN_WEB`).
+**From the kernel:** Uploads need the site's storage (`STORAGE_ENDPOINT_URL`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` and `STORAGE_BUCKET`, where masters go): until it's set, an upload answers 503 `discography.storage_off`, and tracks play from SoundCloud links and Bandcamp players. Stream files go in `STORAGE_PUBLIC_BUCKET` at `STORAGE_PUBLIC_URL`: without that pair, a stream file can't be made and the track fails once its tries are used. Its job runs where the jobs worker does (`JOBS_IN_WEB`).
 
 Set in the site's admin (Admin → Settings), not on the host:
 
@@ -294,7 +294,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `show_explicit_badge` | bool | `true` | The Parental Advisory label on explicit releases and tracks |
 | `show_lyrics` | bool | `true` | Lyrics on a track's page, for tracks that have them |
 
-### `embeds` 0.1.1 (experimental)
+### `embeds` 0.1.2 (experimental)
 
 YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded only once a visitor plays.
 
