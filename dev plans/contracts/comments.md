@@ -2,7 +2,7 @@
 feature: Comments, the `comments` module (decision 0069; module plan §9; step 3's third)
 status: approved
 approved: 2026-11-28, as recommended ("Approve as recommended"): §8's seven answers
-plan: `dev plans/2026-11-28-next-session-m4o-comments.md` §4, 2 and 3
+plan: `dev plans/done/2026-11-28-next-session-m4o-comments.md` §4, 2 and 3
 pr: — (read from GitHub just before the push)
 ---
 

@@ -1,68 +1,76 @@
 # Handoff
 
-Overwritten every session. This one: 2026-11-28, about 06:30 to 10:45 Eastern (15:45 UTC) (Claude Code, the owner's machine), session M4n, the main lane. Landed: #170. The side lane landed #171 (portfolio 0.1.0). `main` was 8e48530 (#171), and this handoff is its own docs PR.
+Overwritten every session. This one: 2026-11-28, about 11:00 to 18:00 Eastern (16:00 to 23:00 UTC), Claude Code on the owner's machine, session M4o, the main lane.
+- **Landed:** #173 (reactions 0.1.1) and #175 (comments 0.1.0).
+- **The side lane landed** #174 (ask B, Bandcamp's own player).
+- **`main`** was 018998e (#175) when this was written. This handoff is its own docs PR.
 
 ## State
 
-- **Reactions 0.1.0 (#170, decision 0068).** The owner approved `dev plans/contracts/reactions.md` as recommended, its five answers taken:
-  - no custom emojis until community;
-  - a verified member adds, with time-outs holding, and any member takes their own back;
-  - any live thing a module gives through item references takes reactions;
-  - counts and your own only;
-  - the palette as a setting with no screen.
-  - **What it does:** Fire, Love and Mind blown sit under a blog post, as the Post board draws them. Reactions names the thing by type and id and asks `kernel.refs`; the kernel's new props slot `content.reactions` carries the row (`ReactionParts`), so neither module requires the other.
-  - **Blog 0.1.8** gives `blog.post` through `refs.py` (a featured slot can hold posts too), carries `LivePost.id`, and draws the row after the body.
-  - **The kernel's web surface** gains `ReactionParts`, `signInFor` and `SESSION_KEY` (SPEC 6 and 8).
-  - **The review rounds** (Codex, cubic, CodeRabbit) are in the contract's "Changes after approval":
-    - a row's writes go one after the other;
-    - each write asks the cache who's signed in when it goes and when it lands;
-    - a dropped write reads the row again;
-    - reads on their way are cancelled before a press or a saved answer is drawn.
-  - **The site's answers** (VM Website Dev 27, the owner's word): only the Post board draws reactions; signed out goes to sign-in; the switch's line is "Reactions on posts, comments and messages"; the board's icons ship.
-- **Portfolio 0.1.0 (#171, the side lane, decision 0074).** The owner approved `dev plans/contracts/portfolio.md` as recommended (eight answers).
-  - **What it does:** pieces by discipline, each with one picture from media, the account it's credited to, a year, words and an optional YouTube link, through the lifecycle. It also gives search, `portfolio.piece` item references, server copy, export and erase, and a seed. Collective › Portfolio and the Art page are drawn to the AdminPortfolio and Art boards.
-  - **Two permissions:** `portfolio.piece.add` for an artist's own pieces, `portfolio.piece.manage` for every piece. `require_owner_or(p)` passes anyone holding `p`, so a "your own" role needs its own permission. The side lane sent VM Website its seed change (`portfolio.piece.add` and `media.image.upload` for the artist role); the site's session hasn't confirmed it's applied.
-  - **Its Result** is in `dev plans/done/2026-11-28-side-lane-m14-portfolio.md` §9.
-- **The owner's call on VM Website's asks** (2026-11-28, "as recommended"):
-  - B, Bandcamp's own player (discography and embeds), goes to the side lane after portfolio.
-  - C, uploaded video, comes to the main lane after comments, contract first.
-  - Their pages are VM Website's `dev plans/2026-11-28-ask-b-bandcamp-player.md` and `ask-c-uploaded-video.md`, under its approved `dev plans/contracts/player-sources.md`.
-- **Progress:** v1.0 is at 83% (51 of 61). Step 3 is under way: reactions and portfolio are built; comments, then roster, to go. **The ledger** shows this PR's rows.
+- **Reactions 0.1.1 (#173).** VM Website Dev 28's X1 and X2, as the owner said (the board wins):
+  - a count is drawn in the font's own figures;
+  - a pill's line height is `normal`.
+- **Comments 0.1.0 (#175, decision 0069).** The owner approved `dev plans/contracts/comments.md` as recommended, all seven answers.
+  - **What it does:**
+    - discussions under any module's live thing, named through item references and drawn by the kernel's new `content.comments` slot (`CommentParts`);
+    - Top or Newest, and replies one level in;
+    - reactions' `love` as each comment's heart;
+    - "This comment was removed." keeps its replies;
+    - reports go to the kernel's queue;
+    - Comments to approve (Waiting, Approved, Spam);
+    - replies by mail, through notifications for a member and a confirmed address for a guest, with a one-click unsubscribe.
+  - **It came with:**
+    - reactions 0.2.0: `counts`, `primeReactions`, and a row's `keys` and `small`;
+    - blog 0.1.9: `open` from "Allow comments", its page's `thing`, and `CommentParts`;
+    - the kernel's page parts (`server_copy.Part`, `Page.thing`), so a post's server copy holds its approved comments;
+    - `refs.Ref.open`, and the kit's `TimeAgo`.
+  - **The contract's "Changes after approval"** lists the review rounds (Codex and cubic). Three of them change what the contract said, and VM Website has been told:
+    - Approve is offered on Spam rows too;
+    - a guest's one-click unsubscribe goes to `/api/comments/webhooks/unsubscribe` (SameOriginWrites passes webhooks only);
+    - staff's own first comment waits too, as the board says.
+  - **CodeRabbit skipped the PR,** at 103 files against its limit of 100.
+- **Ask B (#174, the side lane, decision 0075):** discography 0.1.5 and embeds 0.1.2. The Result is in `dev plans/done/2026-11-28-side-lane-m15-bandcamp.md` §9. VM Website must handle `playerItem` returning null.
+- **The owner's call on VM Website's P1 and P2** (2026-11-28, "Main lane, with C"):
+  - **P1:** Players' Add track gets an Upload a track.
+  - **P2:** the site names its own players and where each one shows.
+  - Both come to the main lane with ask C, uploaded video, in one contract. Their page is VM Website's `dev plans/2026-11-28-ask-players-places-upload.md`, at 0d9f136.
+- **Worktrees:** the side lane removed its two at the owner's request. Only the detached `discography-0-1-0` is left.
+- **Progress:** v1.0 is at 83% (51 of 61). Step 3 has reactions, portfolio and comments built, and roster still to go.
 
 ## Next
 
-1. **Main lane:** reactions 0.1.1 first, VM Website Dev 28's X1 and X2 (the owner's call: the board wins; a count's figures and a pill's line height); then comments' contract and the module (`dev plans/2026-11-28-next-session-m4o-comments.md`, with what the boards draw); then ask C's contract; roster last.
-2. **Side lane:** ask B's contract, then the build (`dev plans/2026-11-28-side-lane-m15-bandcamp.md`).
+1. **Main lane:** fold in VM Website's board check of comments (it sends the items). Then write the contract for ask C with P1 and P2, for the owner (`dev plans/2026-11-28-next-session-m4p-video-players.md`).
+2. **Side lane:** roster's contract, then the build, in a worktree (`dev plans/2026-11-28-side-lane-m16-roster.md`). This is the main lane's call, so the main lane can take ask C. The owner may swap it.
 
 ## Open questions for the owner
 
-- Comments' contract: the questions are in the main lane's prompt, §5.
-- Ask B's contract, and later ask C's, which changes decision 0054 and discography's non-goal.
-- Roster: whether the profile-tabs hook comes forward, and its own-profile permission, apart from the staff one, as portfolio split `.add` from `.manage`.
-- Removing the standby worktrees under `.claude/worktrees/` (`discography-0-1-0`, and M14's `mechframe-side-lane-portfolio-5d6e12`), and the two memory notes marked "can be deleted".
+- The ask C, P1 and P2 contract, which changes decision 0054 and discography's non-goal.
+- Roster:
+  - whether the profile-tabs hook comes forward now;
+  - whether a member gets permission to edit their own profile, separate from staff's (as portfolio split `.add` from `.manage`).
+- Removing the `discography-0-1-0` worktree, and the two memory notes marked "can be deleted".
 
 ## Notes
 
 - **IDs:**
-  - **Used:** the main lane used decision 0068 and `reactions_0001`, the side lane 0074 and `portfolio_0001`.
-  - **The main lane has** decisions 0069 and 0080 to 0089, `kernel_0017`, `kernel_0018`, `blog_0002`, `comments_0001`, `media_0002` and `featured_0002`.
-  - **The side lane has** decisions 0075 to 0079, `discography_0002` and `embeds_0001`.
+  - **Used:** the main lane used decision 0069 and `comments_0001`; the side lane used 0075 and `discography_0002`.
+  - **The main lane has:** decisions 0080 to 0089; `kernel_0017`, `kernel_0018`; `media_0002`, `featured_0002`, `discography_0003`, `comments_0002`, `blog_0002`.
+  - **The side lane has:** decisions 0076 to 0079; `roster_0001`, `kernel_0019`, `embeds_0001`.
 - **Traps met:**
-  - **TanStack Query tells components of a cache change on a later tick** (`setTimeout`), so a ref synced from render lags it. A part that acts later must read the cache then (`queryClient.getQueryData(SESSION_KEY)`).
-  - **A visually hidden label's trailing space is trimmed** from a button's name ("Fire3"): name it with `aria-label`, its visible words in it (axe's `label-content-name-mismatch`).
-  - **Two modules' answer models of one name** (`Choice`) make the site's OpenAPI rename one (`Choice-Input`), and the kernel's committed spec goes stale: give a module's answers its own names.
-  - **RTL's `rerender` drops `renderWithKernel`'s providers:** change a prop through a small stateful page instead.
-  - **PowerShell's `Get-Content | Set-Content` turns `§` into `Â§`** and adds a BOM: edit files with Python.
-  - **`npm run api:check` fails locally** on a `schema.ts` that git checked out with CRLF; CI's LF copy passes.
-  - **cubic resolves its own threads on a push** it judges fixed; Codex reviews once, when the PR opens.
-  - **The side lane's** (M14's Result): a seed may never ask for the owner (`ctx.user("owner")` raises); a manifest's `summary` is 120 characters at most; the e2e server's storage is off, so a module whose every item needs a picture stands in its reads at the browser.
+  - **SameOriginWrites passes only `/api/<id>/webhooks/...`** for cross-site writes. So a mail client's one-click POST must go there.
+  - **A module's first migration must grant its `default_roles`.** Without the grant, editors got 403.
+  - **`db.expire_all()` in an async test** leads to MissingGreenlet. Read again with `db.get(..., populate_existing=True)`.
+  - **Two modules' answer models with one name** (social's `Thing`) make the site's OpenAPI rename one. Give answers module-own names.
+  - **Moving a row out of a list on a decision:** use `setQueriesData`, not an invalidate. An e2e that waits on the row's own message otherwise loses it to the refetch.
+  - **The full suite reads the working tree.** Write the next change in a scratchpad copy while it runs.
+  - **CodeRabbit skips a PR over 100 files.**
 - **Still true:**
-  - The full Python suite takes about 30 minutes (3,939 tests before portfolio); the e2e suite has about 155 tests. On a shared PC, check `Get-Process` before diagnosing a timeout.
-  - Commit with `git commit -F <file>` after `git branch --show-current`. Never `prettier --write` an existing file.
-  - On Windows, the generators rewrite some `schema.ts` files with CRLF only: `git checkout` them.
-  - **`docs/progress.json`:** `json.dumps` rewrites its whole layout. Edit a step's one line in place.
+  - The full Python suite takes about 30 minutes.
+  - On Windows, the generators rewrite some `schema.ts` files with CRLF only. `git checkout` them; `api:check` fails locally on line endings alone.
+  - Commit with `git commit -F <file>`.
+  - `docs/progress.json`: edit a step's one line in place, never through `json.dumps`.
 
 ## Warnings
 
-- Nothing from VybeSite's `dev plans\` or `snapshots\`. Run its brand check on lifted code.
-- Editing CI's security gates is the owner's call. Never apply a site's `railway.ts` for the owner, never type a key for them, never create a third-party account, and never edit `C:\DEV\VM Website`.
+- Nothing from VybeSite's `dev plans\` or `snapshots\`.
+- Never edit `C:\DEV\VM Website`, never type a key for the owner, never create a third-party account, never apply a site's `railway.ts`. CI's security gates are the owner's to edit.

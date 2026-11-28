@@ -2,7 +2,7 @@
 
 Session prompts and working plans, the owner's convention across `C:\DEV`. Each session ends with two starting prompts saved here (`CLAUDE.md`, "Two lanes", since 2026-11-22): `<date>-next-session-<topic>.md` for the main lane and `<date>-side-lane-<topic>.md` for the side lane, in a worktree. When a prompt's session is done, it moves to `done/`, so the ones left here are the jobs. Durable decisions go in `docs/decisions/`, not here.
 
-Step 3 is under way: reactions 0.1.0 (#170, M4n) and portfolio 0.1.0 (#171, the side lane's M14) are built, and both prompts are in `done/`, M14's with its Result. The main lane's job now is `2026-11-28-next-session-m4o-comments.md` (reactions 0.1.1, then comments, then VM Website's ask C, uploaded video, each contract first; roster last). The side lane works from `2026-11-28-side-lane-m15-bandcamp.md` in a worktree (ask B, Bandcamp's own player, contract first).
+Step 3 has only roster left. Built so far: reactions (#170, #173), portfolio (#171), comments (#175, M4o) and ask B, Bandcamp's own player (#174, the side lane's M15). M4o's and M15's prompts are in `done/`, M15's with its Result. The main lane's job now is `2026-11-28-next-session-m4p-video-players.md`: VM Website's board check of comments, then one contract for ask C, uploaded video, with P1 and P2 (Players' Upload a track and the site's own players), for the owner. The side lane works from `2026-11-28-side-lane-m16-roster.md` in a worktree: roster, contract first.
 
 `progress-ledger/` is the source of the visual progress ledger, https://claude.ai/artifact/48auLkb7Ajmyn2SNAni9rm: its page (`index.html`) and the rows `python -m tools.progress` makes from `docs/progress.json` (`rows.json`); its README says how to republish it.
 
