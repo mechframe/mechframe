@@ -70,9 +70,9 @@ SETUP: tuple[Any, ...] = (
         key="discography.storage",
         title="Turn on storage for uploaded tracks",
         why=(
-            "Uploads keep the master private and play a stream file from the public bucket. "
-            "Until both buckets are set, no upload is taken: a new track plays from a "
-            "SoundCloud link or a Bandcamp player."
+            "An upload needs the private bucket, where its master is kept, and its stream "
+            "file the public one, which it plays from. Until both are set, a new track "
+            "plays from a SoundCloud link or a Bandcamp player."
         ),
         link="/admin/settings/system",
         permission=MANAGE,
