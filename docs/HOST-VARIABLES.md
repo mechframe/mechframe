@@ -356,7 +356,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
 
-### `roster` 0.1.0 (experimental)
+### `roster` 0.1.1 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 

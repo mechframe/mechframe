@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type DragEvent, type SubmitEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 
-import { AdminPage, ApiProblem, Attention, Button, Dialog, Field, Icon, Input, LoadError, buttonClass, failureWords, useSession, useToast } from "@/kernel";
+import { AdminPage, ApiProblem, Attention, Button, Card, Dialog, Field, Icon, Input, LinkButton, LoadError, buttonClass, failureWords, useSession, useToast } from "@/kernel";
 import { Picture } from "@/modules/media/public";
 
 import { COLLECTIVE, DISCIPLINES, LIST, MANAGE, ORDER, PUBLIC_LIST, api, initialsOf, useApiQuery, type AdminProfile } from "../api";
@@ -54,29 +54,31 @@ function MemberRow({ profile, index, count, dragging, disabled, onDragging, onMo
       }}
       onDrop={drop}
     >
-      <span className="mf-roster-grip" aria-hidden="true" title="Drag to reorder">
-        <Icon name="grip" />
-      </span>
-      <span className="mf-roster-order">
-        <Button
-          size="small"
-          icon="chevron-down"
-          className="mf-roster-up"
-          aria-label={`Move ${profile.name} up`}
-          disabled={disabled || index === 0}
-          onClick={() => {
-            onMove(index, index - 1);
-          }}
-        />
-        <Button
-          size="small"
-          icon="chevron-down"
-          aria-label={`Move ${profile.name} down`}
-          disabled={disabled || index === count - 1}
-          onClick={() => {
-            onMove(index, index + 1);
-          }}
-        />
+      <span className="mf-roster-handle">
+        <span className="mf-roster-grip" aria-hidden="true" title="Drag to reorder">
+          <Icon name="grip" />
+        </span>
+        <span className="mf-roster-order">
+          <Button
+            size="small"
+            icon="chevron-down"
+            className="mf-roster-up"
+            aria-label={`Move ${profile.name} up`}
+            disabled={disabled || index === 0}
+            onClick={() => {
+              onMove(index, index - 1);
+            }}
+          />
+          <Button
+            size="small"
+            icon="chevron-down"
+            aria-label={`Move ${profile.name} down`}
+            disabled={disabled || index === count - 1}
+            onClick={() => {
+              onMove(index, index + 1);
+            }}
+          />
+        </span>
       </span>
       <span className="mf-roster-row-number">{String(index + 1)}</span>
       <span className="mf-roster-row-member">
@@ -95,9 +97,9 @@ function MemberRow({ profile, index, count, dragging, disabled, onDragging, onMo
       <span className="mf-roster-row-cell">{profile.picture ? "Photo" : "No photo"}</span>
       <span className="mf-roster-row-cell">{profile.account?.name ?? "No account"}</span>
       <span className="mf-roster-row-cell">{onSiteWords(profile)}</span>
-      <Link to={`/admin/roster/${profile.id}`} className="mf-roster-row-edit" aria-label={`Edit ${profile.name}`}>
+      <LinkButton size="small" to={`/admin/roster/${profile.id}`} className="mf-roster-row-edit" aria-label={`Edit ${profile.name}`}>
         Edit
-      </Link>
+      </LinkButton>
     </li>
   );
 }
@@ -251,38 +253,46 @@ export default function RosterAdmin() {
         </>
       }
     >
-      {noPhoto > 0 ? (
-        <Attention
-          tone="info"
-          what={noPhoto === shown.length ? "No member has a photo yet" : noPhoto === 1 ? "1 member has no photo" : `${String(noPhoto)} members have no photo`}
-          why="The Collective page and their profile show their initials until a photo is uploaded."
-          {...(firstWithoutPhoto ? { action: { label: "Upload the first", to: `/admin/roster/${firstWithoutPhoto.id}` } } : {})}
-        />
-      ) : null}
-      {noWords > 0 ? (
-        <Attention
-          tone="info"
-          what={noWords === 1 ? "1 member has no line or bio" : `${String(noWords)} members have no line or bio`}
-          why="Each card shows only the name until it's filled in. Members can fill in their own."
-        />
+      {noPhoto > 0 || noWords > 0 ? (
+        // The notes 12 px apart and 20 px over the list, as the board draws them (VM Website's D3).
+        <div className="mf-roster-notes">
+          {noPhoto > 0 ? (
+            <Attention
+              tone="info"
+              what={noPhoto === shown.length ? "No member has a photo yet" : noPhoto === 1 ? "1 member has no photo" : `${String(noPhoto)} members have no photo`}
+              why="The Collective page and their profile show their initials until a photo is uploaded."
+              {...(firstWithoutPhoto ? { action: { label: "Upload the first", to: `/admin/roster/${firstWithoutPhoto.id}` } } : {})}
+            />
+          ) : null}
+          {noWords > 0 ? (
+            <Attention
+              tone="info"
+              what={noWords === 1 ? "1 member has no line or bio" : `${String(noWords)} members have no line or bio`}
+              why="Each card shows only the name until it's filled in. Members can fill in their own."
+            />
+          ) : null}
+        </div>
       ) : null}
       {shown.length ? (
-        <>
-          <div className="mf-roster-head" aria-hidden="true">
-            <span />
-            <span>#</span>
-            <span>Member</span>
-            <span>Photo</span>
-            <span>Account</span>
-            <span>On the site</span>
-            <span />
+        // The list in the kit's card, its heads and rows sharing one set of columns (D1, K4).
+        <Card flush>
+          <div className="mf-roster-table">
+            <div className="mf-roster-head" aria-hidden="true">
+              <span />
+              <span>#</span>
+              <span>Member</span>
+              <span>Photo</span>
+              <span>Account</span>
+              <span>On the site</span>
+              <span />
+            </div>
+            <ol className="mf-roster-list" aria-label="Members, in order">
+              {shown.map((profile, index) => (
+                <MemberRow key={profile.id} profile={profile} index={index} count={shown.length} dragging={dragging} disabled={saving} onDragging={setDragging} onMove={move} />
+              ))}
+            </ol>
           </div>
-          <ol className="mf-roster-list" aria-label="Members, in order">
-            {shown.map((profile, index) => (
-              <MemberRow key={profile.id} profile={profile} index={index} count={shown.length} dragging={dragging} disabled={saving} onDragging={setDragging} onMove={move} />
-            ))}
-          </ol>
-        </>
+        </Card>
       ) : (
         <p className="mf-roster-hint">No members yet. Add a member puts up the first.</p>
       )}
