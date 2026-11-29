@@ -51,6 +51,7 @@ Overwritten every session. This one: 2026-11-29, about 07:30 to 12:45 Eastern, C
 - **Traps met:**
   - **The Bash tool turns `\\` into `\` in a heredoc,** so a Python patch script's `b"\\x00"` became a real null byte. Write patch scripts with the Write tool and run them with `python -I <file>`.
   - **`pytest -q -q` prints no summary line.** Use one `-q` to read the counts.
+  - **`black --check -q` prints nothing when it fails.** Read its exit code, or drop `-q` (#179 failed CI on one unformatted test file).
   - **A signed upload link stays good until it runs out.** Never let it point at a key the site serves.
   - **The full Python suite** now takes about 45 minutes on this PC.
 - **Still true:**
