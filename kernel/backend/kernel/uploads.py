@@ -23,13 +23,15 @@ browser to the bucket in one signed PUT, and the app only checks what landed:
   caller's transaction and answers the key, which is the module's from then on.
   It leaves the ticket's own key alone, so a finish whose transaction rolls
   back can be finished again (Codex on #178).
-- **`cancel`** deletes what landed and spends the ticket.
-- **`kernel.prune_uploads`**, hourly, deletes what a ticket's own key holds,
-  and the ticket, once its link can't be used: a spent ticket once its link
-  has run out, any ticket once it has. A ticket that runs out unspent never
-  had a finish that committed, so a copy at the module's key, from a finish
-  rolled back, goes too: `begin` takes only a key that holds nothing. While
-  storage is off it waits.
+- **`cancel`** deletes what landed, and a copy a finish rolled back left at
+  the module's key, and spends the ticket.
+- **`kernel.prune_uploads`**, hourly, deletes each ticket once its day is
+  out, spent or not, and what its own key holds: a PUT may start in its
+  link's last second and land long after (Codex on #178), so a ticket is kept
+  that long. A ticket that runs out unspent never had a finish that
+  committed, so a copy at the module's key, from a finish rolled back, goes
+  too: `begin` takes only a key that holds nothing. While storage is off it
+  waits.
 - **No route of the kernel's:** each module answers through its own routes,
   under its own permission. Its keys start with its id.
 - A caller's mistake (another module's key, a limit past `MAX_DIRECT_BYTES`,
@@ -44,7 +46,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, and_, delete, or_, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import clock, jobs, storage
@@ -240,12 +242,15 @@ async def finish(
 
 
 async def cancel(db: AsyncSession, ticket_id: uuid.UUID, *, module: str, by: uuid.UUID) -> None:
-    """What landed for the ticket, if anything, gone, and the ticket spent: it
-    stays for the prune, as its link may still be used. 404
+    """What landed for the ticket, if anything, gone, with a copy a finish rolled
+    back left at its key, and the ticket spent: it stays for the prune, as its
+    link may still be used. The ticket was never spent and `begin` took an
+    empty key, so that copy is nobody's (Codex on #178). 404
     `kernel.upload_not_found` as `finish`."""
     row = await _held(db, ticket_id, module, by)
     try:
         await storage.delete(holding_key(row.module, row.id), public=row.public)
+        await storage.delete(row.key, public=row.public)
     except storage.StorageNotConfigured as error:
         raise _storage_off() from error
     row.finished_at = clock.now()
@@ -253,21 +258,14 @@ async def cancel(db: AsyncSession, ticket_id: uuid.UUID, *, module: str, by: uui
 
 
 def _done() -> ColumnElement[bool]:
-    """A ticket whose link can't be used now: run out, or spent with its link run out."""
-    now = clock.now()
-    return or_(
-        Upload.expires_at <= now,
-        and_(
-            Upload.finished_at.is_not(None),
-            Upload.created_at <= now - timedelta(seconds=LINK_SECONDS),
-        ),
-    )
+    """A ticket whose day is out: no PUT it signed can still be landing."""
+    return Upload.expires_at <= clock.now()
 
 
 async def _prune(ctx: jobs.Context) -> None:
-    """Deletes each ticket whose link can't be used, and what its own key
-    holds, one to a transaction, each locked and checked again so a `finish`
-    holding it wins. An unspent ticket's copy at the module's key, from a
+    """Deletes each ticket whose day is out, and what its own key holds, one
+    to a transaction, each locked and checked again so a `finish` holding it
+    wins. An unspent ticket's copy at the module's key, from a
     finish rolled back, goes too; a spent one's is the module's and stays.
     While storage is off it deletes nothing: the ticket is what finds the
     file once storage is back."""

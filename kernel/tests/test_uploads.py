@@ -323,23 +323,46 @@ async def test_the_prune_takes_expired_tickets_and_their_files(
     assert await storage.head(_held(fresh), public=True) is not None
 
 
-async def test_the_prune_takes_a_spent_ticket_once_its_link_runs_out(
+async def test_the_prune_keeps_a_spent_ticket_until_its_day_is_out(
     s3: Any, db: AsyncSession, database: Database
 ) -> None:
+    # A PUT may start in its link's last second and land long after (Codex on #178):
+    # the ticket stays until its day is out, so what lands late is still the prune's.
     user = await _user(db)
     ticket = await _begin(db, user)
     await _put(ticket)
     landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
     await db.commit()
-    await uploads.PRUNE.run(_context(database), {})
-    assert await storage.head(_held(ticket), public=True) is not None  # its link still works
-
     clock.advance(uploads.LINK_SECONDS + 1)
     await uploads.PRUNE.run(_context(database), {})
     db.expunge_all()
-    assert await _key(db, ticket) is None  # well before its day is out
+    assert await _key(db, ticket) is not None
+    await _put(ticket, b"<html>" + MP4[6:])  # landing late, after the link ran out
+
+    clock.advance(uploads.TICKET_HOURS * 3600)
+    await uploads.PRUNE.run(_context(database), {})
+    db.expunge_all()
+    assert await _key(db, ticket) is None
     assert await storage.head(_held(ticket), public=True) is None
-    assert await storage.head(landed.key, public=True) is not None
+    kept = await storage.get(landed.key, public=True)
+    assert kept is not None
+    assert kept.data == MP4
+
+
+async def test_a_cancel_after_a_finish_rolled_back_takes_its_copy(
+    s3: Any, db: AsyncSession
+) -> None:
+    # The ticket was never spent, and begin took an empty key: the copy is nobody's.
+    user = await _user(db)
+    by = user.id  # a rollback expires the row: read it once, before
+    ticket = await _begin(db, user)
+    await _put(ticket)
+    landed = await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    await db.rollback()
+    await uploads.cancel(db, ticket.id, module="probe", by=by)
+    await db.commit()
+    assert await storage.head(landed.key, public=True) is None
+    assert await storage.head(_held(ticket), public=True) is None
 
 
 async def test_the_prune_takes_the_copy_of_a_finish_rolled_back(
