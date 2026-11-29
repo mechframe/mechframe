@@ -1,5 +1,15 @@
 # Changelog: roster
 
+## 0.1.1
+
+- Collective › Members and a profile's editor drawn nearer VM Website's redrawn AdminMembers and AdminMember boards (its board check of 2026-11-29, D1 to D4 and K3 to K6, sent with the owner's OK):
+  - the members' list in the kit's card, its heads and rows sharing one set of columns, so each head sits over its column (D1, K4); the heads 12 px at 600, a name 14 px at 600, the cells 20 px apart (6 px from each other's sides under 48rem);
+  - a long name breaks in its cell instead of running into Edit (D2), and Edit is the kit's small button (K3);
+  - the two notes 12 px apart and 20 px over the list (D3, as discography's);
+  - a work row's words keep the row's width, its buttons on a line under them below 40rem (D4);
+  - the editor's card headings in the font's own line (K5) and its side column 320 px (K6, as discography's).
+- The e2e spec measures each of them in both themes, at 1440 and 390.
+
 ## 0.1.0
 
 - The first build (`dev plans/contracts/roster.md`, decision 0076), from the Vibrant Mindz backend scaffold of 2026-11-15:

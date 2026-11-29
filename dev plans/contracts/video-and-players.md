@@ -2,7 +2,7 @@
 feature: Uploaded video, and Players' Upload a track and the site's own players (VM Website's asks C, P1 and P2)
 status: approved
 approved: 2026-11-29, as recommended ("Approve as recommended"): §8's seven answers
-plan: `dev plans/2026-11-28-next-session-m4p-video-players.md` §4, 2 and 3
+plan: `dev plans/done/2026-11-28-next-session-m4p-video-players.md` §4, 2 and 3; then `dev plans/2026-11-29-next-session-m4q-comments-videos.md`
 pr: — (each read from GitHub just before its push)
 ---
 
