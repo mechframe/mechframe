@@ -454,3 +454,31 @@ class WritingStyle(Base):
 # kernel table in Base.metadata for Alembic and the model checks. Last, since
 # auth's models import the audit log's from here.
 from kernel.auth import models as _auth_models  # noqa: E402, F401
+
+
+class Upload(Base):
+    """A file a browser is sending straight to the bucket (decision 0080,
+    `kernel.uploads`): which module's, at which key, of what type and size,
+    in which bucket, by whom, and until when its ticket holds. `finish`
+    spends it; `kernel.prune_uploads` deletes it and its file once
+    `expires_at` passes. An account deleted meanwhile leaves the ticket, its
+    owner null, so the prune still finds the file."""
+
+    __tablename__ = "kernel_upload"
+    __table_args__ = (
+        CheckConstraint("size > 0", name="size_positive"),
+        Index("ix_kernel_upload_expires_at", "expires_at"),
+        Index("ix_kernel_upload_uploaded_by", "uploaded_by"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    module: Mapped[str] = mapped_column(String(40))
+    key: Mapped[str] = mapped_column(String(512), unique=True)
+    content_type: Mapped[str] = mapped_column(String(127))
+    size: Mapped[int] = mapped_column(BigInteger)
+    public: Mapped[bool] = mapped_column(Boolean)
+    uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

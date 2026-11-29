@@ -1,6 +1,6 @@
 # 0054: A module's routes may take a larger body than the site's
 
-- **Status:** Decided; applied with the media module (feat/media). The owner chose it on 2026-11-21 ("Per route limit"), over raising MAX_BODY_BYTES for the whole site or uploading straight to the bucket.
+- **Status:** Decided; applied with the media module (feat/media). The owner chose it on 2026-11-21 ("Per route limit"), over raising MAX_BODY_BYTES for the whole site or uploading straight to the bucket. Amended on 2026-11-29 by decision 0080: a file too big for a route, such as a 500 MB video, goes straight to the bucket through `kernel.uploads`; this limit still holds for every body that passes through the app.
 - **Context:** The kernel refuses any request body over MAX_BODY_BYTES (1 MB by default) with 413 `kernel.too_large`, before a route reads it (`BodyLimit`, K1). The media library takes a phone's photo, up to 15 MB, so no such upload ever reached it. Media's HTTP tests found this.
 - **Decision:**
   1. A module's `__init__.py` may give `BODY_LIMITS`: `(method, path under /api/<id>, bytes)` entries, such as `("POST", "/admin/images", 16 * 1024 * 1024)`. A path's `{name}` parts match one segment.

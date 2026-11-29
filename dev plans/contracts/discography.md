@@ -104,7 +104,7 @@ Files: masters in the private bucket at `discography/masters/<track_id>/<n>.<ext
 - **roster's (step 3):** linking a credit to a member's profile, and the artist line as a link. The `member` state and its column wait for it.
 - Selling or downloading tracks (`downloads`, `licensing`), ISRC and UPC codes, and distributors.
 - Asking SoundCloud or any other platform anything: no oEmbed, no API, no artwork or titles fetched.
-- Uploads over 64 MB, and uploads straight to the bucket.
+- Uploads over 64 MB, and uploads straight to the bucket. This holds for audio: since 2026-11-29 media's videos go straight to the bucket through `kernel.uploads` (decision 0080), and a master stays at 60 MB through the app.
 - Comments and reactions on releases.
 
 ## 7. Acceptance

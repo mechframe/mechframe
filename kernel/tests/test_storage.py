@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import requests
 from moto import mock_aws
 
 from kernel import storage
@@ -462,3 +463,88 @@ def test_the_kernel_exports_storage() -> None:
 
     assert kernel.storage is storage
     assert "storage" in kernel.__all__
+
+
+# --- uploads straight to the bucket (decision 0080) ------------------------------------------
+
+#: The first bytes of an MP4: a box's size, then `ftyp`.
+MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 40
+
+
+async def test_a_signed_upload_fixes_its_type_size_and_download(s3: Any) -> None:
+    put = await storage.signed_put(
+        "media/videos/v.mp4",
+        content_type="video/mp4",
+        size=1234,
+        public=True,
+        filename="Clip.mp4",
+        expires_in=900,
+    )
+    parts = urlsplit(put.url)
+    assert f"{parts.scheme}://{parts.netloc}" == ENDPOINT
+    assert parts.path == f"/{PUBLIC}/media/videos/v.mp4"
+    query = parse_qs(parts.query)
+    assert query["X-Amz-Expires"] == ["900"]
+    # The browser must send this type, this length and the download header, or the store refuses it.
+    assert query["X-Amz-SignedHeaders"] == ["content-disposition;content-length;content-type;host"]
+    assert SECRET not in put.url
+    assert put.headers == {
+        "Content-Type": "video/mp4",
+        "Content-Disposition": "attachment; filename=\"Clip.mp4\"; filename*=UTF-8''Clip.mp4",
+    }
+
+
+async def test_a_signed_upload_lands_as_a_download_even_for_an_image(s3: Any) -> None:
+    for key, content_type, data in (
+        ("media/videos/v.mp4", "video/mp4", MP4),
+        ("media/videos/p.png", "image/png", PNG),
+    ):
+        put = await storage.signed_put(key, content_type=content_type, size=len(data), public=True)
+        answer = await asyncio.to_thread(
+            requests.put, put.url, data=data, headers=put.headers, timeout=10
+        )
+        assert answer.status_code == 200
+        # Its bytes were never checked, so not even an image type is stored inline.
+        assert await storage.head(key, public=True) == storage.StoredFile(
+            key, len(data), content_type, False
+        )
+        assert s3.head_object(Bucket=PUBLIC, Key=key)["ContentDisposition"] == "attachment"
+    assert await storage.head("media/videos/v.mp4") is None  # the private bucket is apart
+
+
+@pytest.mark.parametrize("seconds", [0, -1, 3601])
+async def test_a_signed_upload_starts_within_one_second_to_an_hour(s3: Any, seconds: int) -> None:
+    with pytest.raises(ValueError, match="expires_in"):
+        await storage.signed_put(
+            "kernel/a.bin", content_type="video/mp4", size=1, expires_in=seconds
+        )
+    await storage.signed_put("kernel/a.bin", content_type="video/mp4", size=1, expires_in=3600)
+
+
+async def test_a_signed_upload_refuses_a_bad_key_type_or_size(s3: Any) -> None:
+    with pytest.raises(ValueError, match="storage key"):
+        await storage.signed_put("../a.mp4", content_type="video/mp4", size=1)
+    with pytest.raises(ValueError, match="content type"):
+        await storage.signed_put("kernel/a.mp4", content_type="video/mp4; codecs=avc1", size=1)
+    with pytest.raises(ValueError, match="size"):
+        await storage.signed_put("kernel/a.mp4", content_type="video/mp4", size=0)
+
+
+async def test_a_signed_upload_over_the_limit_is_refused(
+    s3: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("STORAGE_MAX_BYTES", "100")
+    reset_config()
+    await storage.signed_put("kernel/a.mp4", content_type="video/mp4", size=100)
+    with pytest.raises(storage.FileTooLarge, match="STORAGE_MAX_BYTES"):
+        await storage.signed_put("kernel/a.mp4", content_type="video/mp4", size=101)
+
+
+async def test_head_and_peek_read_what_landed_and_none_for_nothing(s3: Any) -> None:
+    await storage.put("kernel/a.mp4", MP4, content_type="video/mp4", public=True)
+    assert await storage.peek("kernel/a.mp4", 8, public=True) == MP4[:8]
+    assert await storage.peek("kernel/a.mp4", 10_000, public=True) == MP4
+    assert await storage.peek("kernel/none.mp4", 8, public=True) is None
+    assert await storage.head("kernel/none.mp4", public=True) is None
+    with pytest.raises(ValueError, match="peek"):
+        await storage.peek("kernel/a.mp4", 0, public=True)

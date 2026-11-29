@@ -23,6 +23,7 @@
 | `version.py` | `__version__`, kept in step with `kernel.json` | K1 |
 | `email.py` | The `Mailer` adapter interface beneath K3's `email.send`: the checks every adapter sits behind (`Checked`), the default that sends nothing (`LogMailer`), the harness's capture and `get_mailer` | K2 |
 | `storage.py` | S3-compatible storage: a private bucket behind signed links and a public one (decision 0032) | K3 |
+| `uploads.py` | Uploads straight to the bucket: a ticket for one browser PUT, what landed checked by `finish`, and the hourly prune of tickets nobody finished (decision 0080) | Modules |
 | `mail_adapters.py` | The SMTP and Resend adapters beneath `email.send` and `email.queue` (decision 0033) | K3 |
 | `jobs.py`, `cron.py`, `worker.py` | Jobs queued in the caller's transaction, the cron parser, and the worker and scheduler that run them (decision 0035) | K3 |
 | `events.py` | Event payloads, listeners and `emit`, delivered as jobs (decision 0036) | K3 |

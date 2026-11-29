@@ -16,7 +16,8 @@ Dashboard's `attention` and `setup`. `ai` (decision 0058) and `svg`, a
 model's drawing cleaned to an allowlist and made a PNG (decision 0065). For
 audio-player (decision 0071): `client_address`, who a request comes from as
 the rate limits read it. Hook 11 (decision 0072): `refs`, what another
-module may point at.
+module may point at. For media's videos (decision 0080): `uploads`, a file
+sent from the browser straight to the bucket.
 """
 
 from kernel import (
@@ -41,6 +42,7 @@ from kernel import (
     storage,
     svg,
     taxonomy,
+    uploads,
 )
 from kernel.access import public
 from kernel.answers import Answer, Id, When, answer
@@ -110,4 +112,5 @@ __all__ = [
     "storage",
     "svg",
     "taxonomy",
+    "uploads",
 ]

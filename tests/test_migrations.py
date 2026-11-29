@@ -190,6 +190,9 @@ _SEED = [
     "created_by_id, updated_by_id, created_at, updated_at) VALUES (gen_random_uuid(), 1, 'Warm', "
     "'Friendly and plain', '- Short sentences', 'delve', ARRAY['We make music.'], :user, :user, "
     "now(), now())",
+    "INSERT INTO kernel_upload (id, module, key, content_type, size, public, uploaded_by, "
+    "created_at, expires_at) VALUES (gen_random_uuid(), 'media', 'media/videos/x.mp4', "
+    "'video/mp4', 524288000, true, :user, now(), now() + interval '1 day')",
     "INSERT INTO media_image (id, version, file_version, content_type, sha256, width, height, "
     "bytes, filename, "
     "alt, uploaded_by, created_at, updated_at) VALUES ('00000000-0000-0000-0000-000000000006', 1, 1, "

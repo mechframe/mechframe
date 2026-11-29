@@ -1,0 +1,285 @@
+"""kernel.uploads, uploads straight to the bucket (decision 0080; contract
+`dev plans/contracts/video-and-players.md` §2 A), against moto as the store
+and a real Postgres for the tickets.
+
+The browser's PUT is `requests.put` to the ticket's link, which moto answers
+as R2 would, though it checks no signature (test_storage_live.py does that
+against a real store)."""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections.abc import Iterator
+from datetime import timedelta
+from typing import Any
+
+import pytest
+import requests
+from moto import mock_aws
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kernel import clock, email, jobs, storage, uploads
+from kernel.auth.models import User
+from kernel.config import reset_config
+from kernel.db import Database
+from kernel.errors import Problem
+from kernel.models import Upload
+
+from .test_storage import ENDPOINT, KEY_ID, MP4, PRIVATE, PUBLIC, SECRET, _configure
+
+pytestmark = pytest.mark.db
+
+KEY = "probe/videos/{}.mp4"
+
+
+def _is_mp4(head: bytes) -> bool:
+    return head[4:8] == b"ftyp"
+
+
+@pytest.fixture(autouse=True)
+def _fresh() -> Any:
+    """The clock and the config as they were: `s3` sets storage up only for its test."""
+    clock.reset()
+    reset_config()
+    storage._client.cache_clear()
+    yield
+    clock.reset()
+    reset_config()
+    storage._client.cache_clear()
+
+
+@pytest.fixture
+def s3(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
+    """Both buckets, empty, in a fresh moto, as test_storage.py's `s3`."""
+    _configure(monkeypatch)
+    with mock_aws():
+        client = storage._client(ENDPOINT, "auto", KEY_ID, SECRET)
+        for bucket in (PRIVATE, PUBLIC):
+            client.create_bucket(
+                Bucket=bucket, CreateBucketConfiguration={"LocationConstraint": "auto"}
+            )
+        yield client
+
+
+async def _user(db: AsyncSession) -> User:
+    user_id = uuid.uuid4()
+    address = f"{user_id.hex[:12]}@site.test"
+    user = User(
+        id=user_id,
+        email=address,
+        email_normal=address,
+        email_verified_at=clock.now(),
+        session_epoch=0,
+        role_version=0,
+    )
+    db.add(user)
+    await db.commit()
+    return user
+
+
+async def _begin(
+    db: AsyncSession, user: User, *, size: int = len(MP4), **extra: Any
+) -> uploads.Ticket:
+    fields: dict[str, Any] = {
+        "module": "probe",
+        "key": KEY.format(uuid.uuid4()),
+        "content_type": "video/mp4",
+        "size": size,
+        "max_bytes": 500 * 1024 * 1024,
+        "public": True,
+        "filename": "Clip.mp4",
+        "by": user.id,
+        **extra,
+    }
+    ticket = await uploads.begin(db, **fields)
+    await db.commit()
+    return ticket
+
+
+async def _put(ticket: uploads.Ticket, data: bytes = MP4) -> None:
+    answer = await asyncio.to_thread(
+        requests.put, ticket.url, data=data, headers=ticket.headers, timeout=10
+    )
+    assert answer.status_code == 200
+
+
+async def _key(db: AsyncSession, ticket: uploads.Ticket) -> str | None:
+    return await db.scalar(select(Upload.key).where(Upload.id == ticket.id))
+
+
+def _problem(info: pytest.ExceptionInfo[Problem], code: str, status: int) -> None:
+    assert (info.value.code, info.value.status) == (code, status)
+
+
+async def test_a_file_goes_straight_to_the_bucket_and_is_finished(
+    s3: Any, db: AsyncSession
+) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user)
+    key = await _key(db, ticket)
+    assert key is not None
+    assert key.startswith("probe/videos/")
+    assert ticket.headers["Content-Type"] == "video/mp4"
+    assert ticket.headers["Content-Disposition"].startswith("attachment")
+    assert ticket.expires_at - clock.now() > timedelta(hours=23)
+    assert f"/{PUBLIC}/{key}" in ticket.url
+
+    await _put(ticket)
+    landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    await db.commit()
+    assert landed == uploads.Landed(key, len(MP4), "video/mp4", True)
+    assert await _key(db, ticket) is None  # the ticket is spent
+    assert await storage.head(key, public=True) is not None  # and the file is the module's
+
+
+async def test_a_file_over_its_limit_is_refused_before_any_link(
+    s3: Any, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _user(db)
+    with pytest.raises(Problem) as over:
+        await _begin(db, user, size=101, max_bytes=100)
+    _problem(over, "kernel.upload_too_large", 413)
+    monkeypatch.setenv("STORAGE_MAX_BYTES", "50")
+    reset_config()
+    with pytest.raises(Problem) as past_storage:
+        await _begin(db, user, size=60, max_bytes=100)
+    _problem(past_storage, "kernel.upload_too_large", 413)
+
+
+async def test_a_callers_mistake_is_a_value_error(s3: Any, db: AsyncSession) -> None:
+    user = await _user(db)
+    with pytest.raises(ValueError, match="module's own id"):
+        await _begin(db, user, key="media/videos/a.mp4")
+    with pytest.raises(ValueError, match="max_bytes"):
+        await _begin(db, user, max_bytes=uploads.MAX_DIRECT_BYTES + 1)
+    with pytest.raises(ValueError, match="size"):
+        await _begin(db, user, size=0)
+
+
+async def test_with_storage_off_nothing_is_begun(db: AsyncSession) -> None:
+    reset_config()
+    user = await _user(db)
+    with pytest.raises(Problem) as off:
+        await _begin(db, user)
+    _problem(off, "kernel.storage_off", 503)
+
+
+async def test_only_its_own_person_and_module_finish_a_ticket_in_time(
+    s3: Any, db: AsyncSession
+) -> None:
+    owner, other = await _user(db), await _user(db)
+    ticket = await _begin(db, owner)
+    await _put(ticket)
+    for module, by in (("probe", other.id), ("media", owner.id)):
+        with pytest.raises(Problem) as refused:
+            await uploads.finish(db, ticket.id, module=module, by=by, looks_like=_is_mp4)
+        _problem(refused, "kernel.upload_not_found", 404)
+    with pytest.raises(Problem) as unknown:
+        await uploads.finish(db, uuid.uuid4(), module="probe", by=owner.id, looks_like=_is_mp4)
+    _problem(unknown, "kernel.upload_not_found", 404)
+    clock.advance(uploads.TICKET_HOURS * 3600 + 1)
+    with pytest.raises(Problem) as expired:
+        await uploads.finish(db, ticket.id, module="probe", by=owner.id, looks_like=_is_mp4)
+    _problem(expired, "kernel.upload_not_found", 404)
+
+
+async def test_a_ticket_with_nothing_landed_is_kept(s3: Any, db: AsyncSession) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user)
+    with pytest.raises(Problem) as missing:
+        await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    _problem(missing, "kernel.upload_missing", 409)
+    await db.rollback()
+    assert await _key(db, ticket) is not None  # the PUT may still come
+
+
+@pytest.mark.parametrize("what", ["size", "type", "bytes"])
+async def test_what_landed_must_be_what_was_signed(s3: Any, db: AsyncSession, what: str) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user)
+    key = await _key(db, ticket)
+    assert key is not None
+    # moto checks no signature, so a different file can land, as a store that
+    # doesn't sign the length would let it.
+    if what == "size":
+        s3.put_object(Bucket=PUBLIC, Key=key, Body=MP4 + b"more", ContentType="video/mp4")
+    elif what == "type":
+        s3.put_object(Bucket=PUBLIC, Key=key, Body=MP4, ContentType="text/html")
+    else:
+        s3.put_object(Bucket=PUBLIC, Key=key, Body=b"<html>" + MP4[6:], ContentType="video/mp4")
+    with pytest.raises(Problem) as mismatch:
+        await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    _problem(mismatch, "kernel.upload_mismatch", 422)
+    assert await storage.head(key, public=True) is None  # the file is gone at once
+
+
+async def test_a_cancel_takes_the_file_and_the_ticket(s3: Any, db: AsyncSession) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user)
+    key = await _key(db, ticket)
+    assert key is not None
+    await _put(ticket)
+    with pytest.raises(Problem) as others:
+        await uploads.cancel(db, ticket.id, module="probe", by=uuid.uuid4())
+    _problem(others, "kernel.upload_not_found", 404)
+    await uploads.cancel(db, ticket.id, module="probe", by=user.id)
+    await db.commit()
+    assert await _key(db, ticket) is None
+    assert await storage.head(key, public=True) is None
+
+
+def _context(database: Database) -> jobs.Context:
+    return jobs.Context(uuid.uuid4(), uploads.PRUNE.name, 1, database, email.LogMailer())
+
+
+async def test_the_prune_takes_expired_tickets_and_their_files(
+    s3: Any, db: AsyncSession, database: Database
+) -> None:
+    user = await _user(db)
+    old, fresh = await _begin(db, user), await _begin(db, user)
+    old_key, fresh_key = await _key(db, old), await _key(db, fresh)
+    assert old_key is not None
+    assert fresh_key is not None
+    await _put(old)
+    await _put(fresh)
+    stale = await db.get(Upload, old.id)
+    assert stale is not None
+    stale.expires_at = clock.now() - timedelta(seconds=1)
+    await db.commit()
+
+    await uploads.PRUNE.run(_context(database), {})
+    db.expunge_all()
+    assert await _key(db, old) is None
+    assert await storage.head(old_key, public=True) is None
+    assert await _key(db, fresh) == fresh_key
+    assert await storage.head(fresh_key, public=True) is not None
+
+
+async def test_the_prune_waits_while_storage_is_off(db: AsyncSession, database: Database) -> None:
+    user = await _user(db)
+    row = Upload(
+        module="probe",
+        key=KEY.format(uuid.uuid4()),
+        content_type="video/mp4",
+        size=10,
+        public=True,
+        uploaded_by=user.id,
+        created_at=clock.now() - timedelta(days=2),
+        expires_at=clock.now() - timedelta(days=1),
+    )
+    db.add(row)
+    await db.commit()
+    await uploads.PRUNE.run(_context(database), {})
+    db.expunge_all()
+    assert await db.scalar(select(Upload.id).where(Upload.id == row.id)) == row.id
+
+
+def test_the_kernel_exports_uploads_and_runs_its_prune() -> None:
+    import kernel
+    from kernel.app import KERNEL_JOBS
+
+    assert kernel.uploads is uploads
+    assert "uploads" in kernel.__all__
+    assert uploads.PRUNE in KERNEL_JOBS

@@ -819,6 +819,20 @@
    "phase": "Vibrant Mindz site, to launch",
    "gate": "not passed",
    "step_order": 4,
+   "step": "Step 2b: uploaded video, Upload a track, the site's own players",
+   "status": "next",
+   "status_label": "Next",
+   "prs": "#178",
+   "decisions": "0080",
+   "note": "VM Website's asks C, P1 and P2 in one contract, the main lane's (the owner, 2026-11-28: \"Main lane, with C\"), approved 2026-11-29 as recommended (dev plans/contracts/video-and-players.md), in seven PRs: the kernel's uploads straight to the bucket, hook 11's uses and uploads, the site's options (hook 12), media 0.2.0's videos, discography 0.1.6's singles from a file, featured 0.2.0's players the site names, and media 0.2.1's player. First, uploads straight to the bucket (decision 0080, amending 0054): kernel.uploads signs one browser PUT per ticket and checks what landed (#178)"
+  },
+  {
+   "milestone": "MechFrame v1.0",
+   "phase_order": 10,
+   "phase_id": "site",
+   "phase": "Vibrant Mindz site, to launch",
+   "gate": "not passed",
+   "step_order": 5,
    "step": "Step 3: roster, portfolio, reactions, comments",
    "status": "next",
    "status_label": "Next",
@@ -832,7 +846,7 @@
    "phase_id": "site",
    "phase": "Vibrant Mindz site, to launch",
    "gate": "not passed",
-   "step_order": 5,
+   "step_order": 6,
    "step": "Step 4: community",
    "status": "todo",
    "status_label": "To do",
@@ -846,7 +860,7 @@
    "phase_id": "site",
    "phase": "Vibrant Mindz site, to launch",
    "gate": "not passed",
-   "step_order": 6,
+   "step_order": 7,
    "step": "Step 5: payments, shop, downloads; the v1.0 gate and the site's launch",
    "status": "todo",
    "status_label": "To do",
@@ -2114,7 +2128,7 @@
   },
   {
    "label": "Updated",
-   "value": "2026-11-28"
+   "value": "2026-11-29"
   },
   {
    "label": "main",

@@ -102,6 +102,7 @@ from kernel import (
     setup,
     shell,
     taxonomy,
+    uploads,
     writing,
 )
 from kernel.admin import router as admin_router
@@ -128,7 +129,13 @@ from kernel.auth.sign_up import router as sign_up_router
 from kernel.auth.summary import router as summary_router
 from kernel.auth.totp import router as totp_router
 from kernel.auth.unverified import REMOVE as REMOVE_UNVERIFIED
-from kernel.config import KernelConfig, get_config, modules_allowed, refuse_unsafe
+from kernel.config import (
+    KernelConfig,
+    get_config,
+    modules_allowed,
+    refuse_unsafe,
+    storage_missing,
+)
 from kernel.db import Database
 from kernel.email import Checked, Mailer, Template, build_templates
 from kernel.errors import BodyLimit, UnexpectedErrors, install_handlers
@@ -154,7 +161,8 @@ log = logging.getLogger(__name__)
 #: whose address isn't verified (decision 0035), and pruning the audit log
 #: (decision 0037), the notices (decision 0038) and closed moderation cases
 #: (decision 0039), publishing what's due, rebuilding site search on
-#: demand, and making and pruning the account's exports (decision 0052).
+#: demand, making and pruning the account's exports (decision 0052), and
+#: pruning the uploads nobody finished (decision 0080).
 KERNEL_JOBS: tuple[jobs.Job, ...] = (
     email.SEND_MAIL,
     jobs.PRUNE,
@@ -166,6 +174,7 @@ KERNEL_JOBS: tuple[jobs.Job, ...] = (
     search.REINDEX,
     MAKE_EXPORT,
     PRUNE_EXPORTS,
+    uploads.PRUNE,
 )
 
 #: The kernel's own listeners: site search hearing content published and
@@ -445,6 +454,11 @@ def create_app(
     public_files = public_origin(config.storage_public_url)
     if public_files is not None:
         policy.allow("media-src", public_files)
+    # A browser's upload straight to the bucket PUTs to the store's own
+    # address (kernel.uploads, decision 0080), while storage is set.
+    store = None if storage_missing(config) else public_origin(config.storage_endpoint_url)
+    if store is not None:
+        policy.allow("connect-src", store)
 
     owns_database = database is None
     db = database or built.database()

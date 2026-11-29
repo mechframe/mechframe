@@ -12,6 +12,10 @@ on a live site, set up the way R2 needs (path-style addressing, SigV4, region
   `STORAGE_PUBLIC_URL`: stream files and photos. A file an outside provider
   fetches, such as a print file, goes in the public bucket under
   `unguessable_key`, and its module deletes it when the job ends.
+- **Uploads straight to the bucket** (decision 0080): `signed_put` signs a
+  browser's PUT of one file, its type, length and download header fixed by
+  the signature; `head` and `peek` read back what landed. `kernel.uploads`
+  keeps the tickets.
 - **Inline or download** (SPEC 15). Only PNG, JPEG, GIF, WebP and AVIF whose
   bytes match are stored inline. Everything else, SVG included, is stored as an
   attachment, and every signed link signs `attachment` in, so a page uploaded
@@ -54,6 +58,8 @@ MAX_KEY = 512
 DEFAULT_GET_MAX = 32 * 1024 * 1024
 DEFAULT_LINK_SECONDS = 5 * 60
 MAX_LINK_SECONDS = 6 * 60 * 60
+#: How long a signed upload has to start: its PUT may run on past it.
+MAX_UPLOAD_LINK_SECONDS = 60 * 60
 #: The longest file name a download carries.
 MAX_FILENAME = 150
 
@@ -100,6 +106,15 @@ class StoredFile:
 class Fetched:
     data: bytes
     content_type: str
+
+
+@dataclass(frozen=True)
+class SignedPut:
+    """A browser's PUT of one file: the link, and the headers it must send
+    (the browser sends the length itself)."""
+
+    url: str
+    headers: dict[str, str]
 
 
 def check_key(key: str) -> None:
@@ -357,6 +372,92 @@ async def signed_url(
         ExpiresIn=expires_in,
     )
     return str(url)
+
+
+async def signed_put(
+    key: str,
+    *,
+    content_type: str,
+    size: int,
+    public: bool = False,
+    filename: str | None = None,
+    expires_in: int = DEFAULT_LINK_SECONDS,
+) -> SignedPut:
+    """A link a browser PUTs one file of `size` bytes to, at `key`, within
+    `expires_in` seconds (1 to an hour). The signature covers its type, its
+    length and `attachment`: a file whose bytes nobody has checked is never
+    stored inline, even an image's type (SPEC 15). Signing is local. Refuses
+    a file over STORAGE_MAX_BYTES (FileTooLarge)."""
+    check_key(key)
+    _check_type(content_type)
+    if size < 1:
+        raise ValueError("A signed upload's size is at least 1 byte.")
+    if not 1 <= expires_in <= MAX_UPLOAD_LINK_SECONDS:
+        raise ValueError(f"A signed upload's expires_in is 1 to {MAX_UPLOAD_LINK_SECONDS} seconds.")
+    disposition = _attachment(filename)
+    client, bucket, max_bytes = _configured(public)
+    if size > max_bytes:
+        raise FileTooLarge(f"The file is {size} bytes; STORAGE_MAX_BYTES allows {max_bytes}.")
+    url = client.generate_presigned_url(
+        "put_object",
+        Params={
+            "Bucket": bucket,
+            "Key": key,
+            "ContentType": content_type,
+            "ContentLength": size,
+            "ContentDisposition": disposition,
+        },
+        ExpiresIn=expires_in,
+    )
+    return SignedPut(str(url), {"Content-Type": content_type, "Content-Disposition": disposition})
+
+
+async def head(key: str, *, public: bool = False) -> StoredFile | None:
+    """What is stored at `key`: its size, type and whether it's inline; None
+    if there's nothing."""
+    check_key(key)
+    client, bucket, _ = _configured(public)
+
+    def read() -> StoredFile | None:
+        try:
+            answer = client.head_object(Bucket=bucket, Key=key)
+        except ClientError as error:
+            if _code(error) in _MISSING:
+                return None
+            raise
+        disposition = str(answer.get("ContentDisposition") or "")
+        return StoredFile(
+            key,
+            int(answer.get("ContentLength") or 0),
+            str(answer.get("ContentType") or "application/octet-stream"),
+            disposition == "inline",
+        )
+
+    return await _call("read a file's details", read)
+
+
+async def peek(key: str, n: int, *, public: bool = False) -> bytes | None:
+    """The first `n` bytes at `key` (all of a shorter file); None if there's
+    nothing. For telling a format from what a browser uploaded."""
+    check_key(key)
+    if n < 1:
+        raise ValueError("peek reads at least 1 byte.")
+    client, bucket, _ = _configured(public)
+
+    def read() -> bytes | None:
+        try:
+            answer = client.get_object(Bucket=bucket, Key=key, Range=f"bytes=0-{n - 1}")
+        except ClientError as error:
+            if _code(error) in _MISSING:
+                return None
+            raise
+        body = answer["Body"]
+        try:
+            return bytes(body.read(n))
+        finally:
+            body.close()
+
+    return await _call("read a file", read)
 
 
 def public_url(key: str) -> str:

@@ -379,3 +379,23 @@ def test_every_request_body_is_strict(app_factory: AppFactory) -> None:
     assert get_origin(bodies["POST /api/kernel/notifications/read"]) is not None
     loose = sorted(name for name, model in bodies.items() if not strict(model))
     assert loose == []
+
+
+def test_the_store_takes_a_browsers_upload_only_while_storage_is_set(
+    app_factory: AppFactory,
+) -> None:
+    """A browser's PUT straight to the bucket goes to the store's own address
+    (kernel.uploads, decision 0080): connect-src allows it while storage is set."""
+    storage = {
+        "storage_endpoint_url": "https://acct.r2.cloudflarestorage.com/site-private",
+        "storage_access_key_id": "key-id",
+        "storage_secret_access_key": "secret",
+        "storage_bucket": "site-private",
+        "storage_public_bucket": "site-public",
+        "storage_public_url": "https://files.site.test",
+    }
+    on = app_factory(**storage).state.csp.render()
+    assert "connect-src 'self' https://acct.r2.cloudflarestorage.com;" in on
+    assert "media-src 'self' https://files.site.test;" in on
+    off = app_factory().state.csp.render()
+    assert "connect-src 'self';" in off
