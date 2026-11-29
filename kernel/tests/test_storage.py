@@ -565,3 +565,9 @@ async def test_a_copy_keeps_its_bytes_type_and_download(s3: Any) -> None:
         await storage.copy("kernel/a.mp4", "../b.mp4", public=True)
     with pytest.raises(storage.StorageError, match="copy"):
         await storage.copy("kernel/none.mp4", "kernel/c.mp4", public=True)
+
+
+async def test_peek_reads_an_empty_file_as_no_bytes(s3: Any) -> None:
+    # A store answers a range on an empty file 416 InvalidRange (CodeRabbit on #178).
+    await storage.put("kernel/empty.txt", b"", content_type="text/plain", public=True)
+    assert await storage.peek("kernel/empty.txt", 8, public=True) == b""

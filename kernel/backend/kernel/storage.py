@@ -454,8 +454,9 @@ async def head(key: str, *, public: bool = False) -> StoredFile | None:
 
 
 async def peek(key: str, n: int, *, public: bool = False) -> bytes | None:
-    """The first `n` bytes at `key` (all of a shorter file); None if there's
-    nothing. For telling a format from what a browser uploaded."""
+    """The first `n` bytes at `key` (all of a shorter file, none of an empty
+    one); None if there's nothing. For telling a format from what a browser
+    uploaded."""
     check_key(key)
     if n < 1:
         raise ValueError("peek reads at least 1 byte.")
@@ -467,6 +468,8 @@ async def peek(key: str, n: int, *, public: bool = False) -> bytes | None:
         except ClientError as error:
             if _code(error) in _MISSING:
                 return None
+            if _code(error) == "InvalidRange":
+                return b""  # a range on an empty file (CodeRabbit on #178)
             raise
         body = answer["Body"]
         try:
