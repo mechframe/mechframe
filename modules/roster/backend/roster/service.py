@@ -505,15 +505,20 @@ OFF = _Off()
 async def found_work(
     db: AsyncSession, rows: Sequence[tuple[str, uuid.UUID]]
 ) -> dict[tuple[str, uuid.UUID], refs.Ref | _Off | None]:
-    """Each thing through its type's source, one `refs.find` a type: its Ref,
-    OFF when its module is off, or None when it's gone."""
+    """Each thing through its type's source, each id asked once, in batches
+    `refs.find` takes (200 at most; Codex on #177): its Ref, OFF when its
+    module is off, or None when it's gone."""
     by_type: dict[str, list[uuid.UUID]] = {}
     for kind, ident in rows:
-        by_type.setdefault(kind, []).append(ident)
+        by_type.setdefault(kind, [])
+        if ident not in by_type[kind]:
+            by_type[kind].append(ident)
     out: dict[tuple[str, uuid.UUID], refs.Ref | _Off | None] = {}
     for kind, ids in by_type.items():
+        found: dict[uuid.UUID, refs.Ref] = {}
         try:
-            found = await refs.find(db, kind, ids)
+            for start in range(0, len(ids), refs.MAX_IDS):
+                found.update(await refs.find(db, kind, ids[start : start + refs.MAX_IDS]))
         except refs.UnknownType:
             out.update({(kind, each): OFF for each in ids})
             continue
@@ -634,21 +639,33 @@ async def _replace_work(
         )
 
 
+#: The source's pages one picker page reads at most, looking past drafts for live things.
+PICK_PAGES = 5
+
+
 async def choices(db: AsyncSession, kind: str, q: str | None, cursor: str | None) -> dict[str, Any]:
-    """A page of `kind`'s live things to add, through `kernel.refs.pick`."""
+    """A page of `kind`'s live things to add, through `kernel.refs.pick`. A
+    source answers drafts too, so the picker reads on, a few of its pages at
+    most, until it has a page's worth of live things or there are no more
+    (Codex on #177); `next_cursor` carries on from there."""
     refused = _invalid("type", "roster.unknown_kind", "The site has no such kind of thing.")
     if kind == CONTENT_TYPE:
         raise refused
-    try:
-        page = await refs.pick(db, kind, q, cursor=cursor)
-    except refs.UnknownType:
-        raise refused from None
-    except ValueError:
-        raise _invalid("cursor", "kernel.invalid_request", "Not a page of these things.") from None
-    return {
-        "items": [_admin_work(kind, each.id, each) for each in page["items"] if each.live],
-        "next_cursor": page["next_cursor"],
-    }
+    items: list[dict[str, Any]] = []
+    for _ in range(PICK_PAGES):
+        try:
+            page = await refs.pick(db, kind, q, cursor=cursor)
+        except refs.UnknownType:
+            raise refused from None
+        except ValueError:
+            raise _invalid(
+                "cursor", "kernel.invalid_request", "Not a page of these things."
+            ) from None
+        items.extend(_admin_work(kind, each.id, each) for each in page["items"] if each.live)
+        cursor = page["next_cursor"]
+        if cursor is None or len(items) >= refs.PICK_LIMIT:
+            break
+    return {"items": items, "next_cursor": cursor}
 
 
 # --- what the site shows ---------------------------------------------------------------------

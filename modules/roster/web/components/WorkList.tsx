@@ -3,11 +3,12 @@
 // with its picture, title, line and kind, and Move up, Move down and Remove; one
 // that shows nowhere says why. Add opens a picker: a kind, then a search of its
 // live things.
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button, Dialog, Field, Input, LoadError, Select } from "@/kernel";
 
-import { KINDS, PICK, useApiQuery, type AdminWork } from "../api";
+import { KINDS, PICK, api, useApiQuery, type AdminWork } from "../api";
 import { MAX_WORK } from "../editing";
 
 export type WorkListProps = {
@@ -26,8 +27,20 @@ function moved(work: readonly AdminWork[], from: number, to: number): AdminWork[
 function Picker({ kinds, has, onAdd, onClose }: { kinds: readonly { type: string; label: string }[]; has: ReadonlySet<string>; onAdd: (thing: AdminWork) => void; onClose: () => void }) {
   const [kind, setKind] = useState(kinds[0]?.type ?? "");
   const [q, setQ] = useState("");
-  const found = useApiQuery("get", PICK, { params: { query: { type: kind, ...(q.trim() ? { q: q.trim() } : {}) } } }, { enabled: kind !== "" });
-  const items = found.data?.items ?? [];
+  const query = { type: kind, ...(q.trim() ? { q: q.trim() } : {}) };
+  // A page at a time, from the cursor the last one gave: older things are a Load more away (Codex on #177).
+  const found = useInfiniteQuery({
+    queryKey: ["get", PICK, { params: { query } }, "pages"],
+    enabled: kind !== "",
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) => {
+      const { data } = await api.GET(PICK, { params: { query: { ...query, ...(pageParam ? { cursor: pageParam } : {}) } } });
+      if (!data) throw new Error("The site answered without the things to add.");
+      return data;
+    },
+    getNextPageParam: (last) => last.next_cursor,
+  });
+  const items = found.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Dialog title="Add to this page" onClose={onClose} wide>
       <div className="mf-roster-pick-filters">
@@ -83,8 +96,13 @@ function Picker({ kinds, has, onAdd, onClose }: { kinds: readonly { type: string
             );
           })}
         </ul>
-      ) : found.data ? (
+      ) : found.data && !found.hasNextPage ? (
         <p className="mf-roster-hint">Nothing live here{q.trim() ? " matches that" : " yet"}.</p>
+      ) : null}
+      {found.hasNextPage ? (
+        <Button size="small" disabled={found.isFetchingNextPage} onClick={() => void found.fetchNextPage()}>
+          Load more
+        </Button>
       ) : null}
       <div className="mf-dialog-actions">
         <Button variant="primary" onClick={onClose}>

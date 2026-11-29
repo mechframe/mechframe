@@ -192,3 +192,51 @@ async def test_a_long_bio_is_cut_at_a_word_for_the_description(db: AsyncSession)
     assert isinstance(page, server_copy.Page)
     assert page.description.endswith("…")
     assert len(page.description) <= 160
+
+
+# --- review round on #177 --------------------------------------------------------------------
+
+
+async def test_more_than_200_things_of_one_kind_are_looked_up_in_batches(
+    db: AsyncSession, things: Things
+) -> None:
+    """`kernel.refs.find` takes 200 ids at most: the admin list's lookup across
+    every profile's work asks in batches, each id once (Codex on #177)."""
+    ids = [things.add(f"Post {n}") for n in range(250)]
+    rows = [(things.type, each) for each in ids] + [(things.type, ids[0])]
+    found = await service.found_work(db, rows)
+    assert len(found) == 250
+    assert all(isinstance(each, refs.Ref) for each in found.values())
+
+
+class _Paged(refs.Source):
+    """A kind whose newest edits are drafts: its first page holds no live thing."""
+
+    type = "paged.thing"
+    label = "Paged"
+
+    def __init__(self) -> None:
+        self.pages = [
+            [refs.Ref(uuid.uuid4(), f"Draft {n}", "", None, None, False) for n in range(3)],
+            [refs.Ref(uuid.uuid4(), "Live one", "", None, "/live", True)],
+        ]
+
+    async def find(self, db: AsyncSession, ids: Any) -> dict[uuid.UUID, refs.Ref]:
+        return {}
+
+    async def pick(self, db: AsyncSession, q: str | None, *, cursor: str | None, limit: int) -> Any:
+        at = int(cursor or 0)
+        more = at + 1 < len(self.pages)
+        return {"items": self.pages[at], "next_cursor": str(at + 1) if more else None}
+
+
+async def test_the_picker_reads_on_past_a_page_of_drafts(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A first page of only drafts doesn't say there's nothing live: the picker
+    reads on until it has some, or there's no more (Codex on #177)."""
+    paged = _Paged()
+    monkeypatch.setitem(refs._sources, paged.type, paged)
+    page = await service.choices(db, paged.type, None, None)
+    assert [each["title"] for each in page["items"]] == ["Live one"]
+    assert page["next_cursor"] is None

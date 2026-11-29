@@ -280,6 +280,29 @@ describe("a profile's editor", () => {
   });
 });
 
+describe("the work picker", () => {
+  it("follows its cursor with Load more (Codex on #177)", async () => {
+    const thing = (id: string, title: string) => ({ type: "blog.post", id, title, line: "", image: null, live: true, gone: false });
+    routed({
+      [LIST]: { status: 200, body: { items: [profile()], no_photo: 0, no_words: 0 } },
+      [`GET ${ONE}`]: { status: 200, body: profile({ work: [] }) },
+      "GET /api/roster/admin/pick": (request) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        return cursor === "page-2"
+          ? { status: 200, body: { items: [thing("82222222-2222-4222-8222-222222222222", "Older post")], next_cursor: null } }
+          : { status: 200, body: { items: [thing("81111111-1111-4111-8111-111111111111", "Newer post")], next_cursor: "page-2" } };
+      },
+    });
+    renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: staff });
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add to this page" });
+    expect(await within(dialog).findByText("Newer post")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Load more" }));
+    expect(await within(dialog).findByText("Older post")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  });
+});
+
 describe("the Collective page", () => {
   it("shows the members and a filter that is an address", async () => {
     routed({

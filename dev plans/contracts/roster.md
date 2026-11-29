@@ -226,3 +226,7 @@ None changes what was approved; each says what §2 meant, or adds what a screen 
 - **The editor** lists the work in the member's order with each one's kind, not grouped by tab; its Save and View profile sit in the page's head, as the AdminMember board draws them. Added beyond the boards: Remove photo, and Delete this profile for staff.
 - **Links** collapse a repeat, and an empty field is left out.
 - **The e2e spec** runs on the e2e server's own answers: a profile needs no storage until it has a photo.
+- **Codex on #177:**
+  - the admin list's lookup of every profile's work asks `kernel.refs.find` in batches of 200 at most, each id once, so many profiles' work can't break the list or the order;
+  - the picker reads past a source's pages of drafts (five at most) for live things, and Load more follows its cursor;
+  - a role that manages profiles holds `roster.profile.edit` too: an admin route and a sidebar link name one permission each in the kernel, so Members names `edit` (MODULE.md's install notes).
