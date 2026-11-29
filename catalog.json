@@ -287,6 +287,30 @@
       "conflicts": []
     },
     {
+      "id": "roster",
+      "name": "Roster",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "community",
+      "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
+      "use_when": [
+        "The site represents a group, such as a collective, band or team, whose members each need their own page",
+        "Members should edit their own page, and staff choose who shows and in what order",
+        "A member's page should show their music, art or posts from the rest of the site"
+      ],
+      "avoid_when": [
+        "Every signed-up visitor needs a profile; use profiles",
+        "It's a single artist with one about page; use pages"
+      ],
+      "requires": {
+        "kernel": "^0.1",
+        "modules": {
+          "media": "^0.1.4"
+        }
+      },
+      "conflicts": []
+    },
+    {
       "id": "social",
       "name": "Social",
       "version": "0.1.0",

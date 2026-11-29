@@ -73,3 +73,14 @@ Checked 2026-11-28, about 18:00 Eastern (23:00 UTC):
 - Add any you find to your Result, and the main lane folds them in.
 
 ## 9. Result
+
+2026-11-29, side lane M16 (worktree `roster-contract-owner-a7eeaa`, branch `claude/roster-contract-owner-a7eeaa`).
+
+- **The contract,** `dev plans/contracts/roster.md`: approved by the owner on 2026-11-29 as recommended, the disciplines kept as a filter ("I can work that out with the VM Website agent"). Its "Changes after approval" and "Changes as built" say what moved.
+- **roster 0.1.0** (PR #177, decision 0076, migration `roster_0001`): profiles hidden until shown, in staff's order; a line, disciplines (`roster_discipline`, the Collective page's `?discipline=` filter), a bio, a badge, a photo from media, up to 8 links; a member's work picked through item references and shown in tabs the settings' `tab_names` name; slug moves; `roster.profile.edit` for a member's own page and `roster.profile.manage` for staff; Members, a profile's editor at `/admin/roster/<id>`, the Collective page, a member's page, the Settings section; refs (`roster.profile`), search, server copy (`ProfilePage`), export and erase.
+- **Gates run here:** roster's suites (73 Python at 97% coverage, 16 Vitest, 2 e2e in both themes, axe clean at 1440 and 390, the e2e run told to the main lane before and after); the race test checked with a mutant without the lock; `tests/`, `kernel/tests/contract/` and `kernel/tests/test_app.py`; ruff, black, mypy, ESLint and tsc; `python -m tools.validate_schemas`; `mechframe add media`, `add roster` and `check` on a fresh site (passed); module-contract-lint (one note: the public list is capped at 200, not paged, as approved). CI's full suite gates the PR.
+- **For the main lane:** step 3 is done in `docs/progress.json` with this PR. Two follow-ups outside this PR: discography's Credits board links a credit to a member through `roster.profile` (discography's own PR); VM Website's seed gives its artist role `roster.profile.edit` and `media.image.upload` (not `manage`), makes the seven members and `tab_names` (`discography.release` and `.track` as Music, `portfolio.piece` as Art, `blog.post` as Posts), and points its own Collective view and homepage ring at `@/modules/roster/public`, with the discipline filter's look worked out with the owner.
+- **Candidates for `knowledge/`:**
+  - After `git mv` of a module folder, mypy's cache can answer "Module has no attribute" for a correct import; `rm -rf .mypy_cache` clears it.
+  - `git add -A <path> <gone path>` fails on the gone pathspec and stages nothing new, so the commit holds only what was staged before: add only paths that exist.
+  - Answer model names are global across a site's modules (the trap in §6): check a new module's against every `openapi.json` before generating.

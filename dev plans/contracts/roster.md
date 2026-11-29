@@ -212,3 +212,17 @@ Branch `roster`, migration `roster_0001`, `depends_on` `kernel_0014` and `media_
 ## Changes after approval
 
 - **2026-11-29, disciplines kept** (the owner, at approval: "the 'disciplines' will still be used as a filter, I can work that out with the VM Website agent"). §8, 5 had dropped them. A profile has any number of the kernel taxonomy's `roster_discipline` terms, staff edit the list as portfolio's, and a member tags their own as they write their own line; the Collective page takes `?discipline=` and draws a plain filter row until VM Website's board draws its own. §2, §3, §4, §6 and §7 say so.
+
+## Changes as built (roster 0.1.0, `claude/roster-contract-owner-a7eeaa`)
+
+None changes what was approved; each says what §2 meant, or adds what a screen needed.
+
+- **The Collective page's words** come from a public `GET /api/roster/page` (`CollectivePage {title, lead, booking_link}`), since the kernel's settings read is the admin's (portfolio's `GET /art`).
+- **The answer models are named apart from other modules'**: `MemberDiscipline`, `MemberDisciplineList`, `AdminMemberDiscipline`, `AdminMemberDisciplineList`, `WorkKind` and `WorkKindList`. portfolio's `Discipline` and featured's `Kind` share the site's OpenAPI, and one name in two modules makes it rename both.
+- **A staff field sent unchanged by a member passes;** one they change is 403. The editor shows those fields read-only to a member and sends only what changed.
+- **New work must be there; work already on the page stays** when its thing is gone or its module is off, shown as "Gone from the site" until it's removed. The picker offers live things only, so a member's page never lists a draft.
+- **A profile holds 12 disciplines at most,** each once.
+- **`PUT /admin/order`** answers the whole list as `GET /admin/profiles` does, with the notes' counts.
+- **The editor** lists the work in the member's order with each one's kind, not grouped by tab; its Save and View profile sit in the page's head, as the AdminMember board draws them. Added beyond the boards: Remove photo, and Delete this profile for staff.
+- **Links** collapse a repeat, and an empty field is left out.
+- **The e2e spec** runs on the e2e server's own answers: a profile needs no storage until it has a photo.
