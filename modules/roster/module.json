@@ -1,0 +1,133 @@
+{
+  "id": "roster",
+  "name": "Roster",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "community",
+  "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
+  "use_when": [
+    "The site represents a group, such as a collective, band or team, whose members each need their own page",
+    "Members should edit their own page, and staff choose who shows and in what order",
+    "A member's page should show their music, art or posts from the rest of the site"
+  ],
+  "avoid_when": [
+    "Every signed-up visitor needs a profile; use profiles",
+    "It's a single artist with one about page; use pages"
+  ],
+  "requires": {
+    "kernel": "^0.1",
+    "modules": {
+      "media": "^0.1.4"
+    }
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "roster.profile.edit",
+      "description": "Edit the profile linked to your account",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "roster.profile.manage",
+      "description": "Add, order, show, link and delete every profile",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "title",
+      "type": "string",
+      "default": "Members",
+      "secret": false,
+      "description": "The Collective page's title"
+    },
+    {
+      "key": "lead",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "The line under the Collective page's title"
+    },
+    {
+      "key": "booking_link",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "Where a member's \"Book\" button goes: a path on the site or an https address; empty hides it"
+    },
+    {
+      "key": "tab_names",
+      "type": "json",
+      "default": {},
+      "secret": false,
+      "description": "What each kind's tab is called on a member's page, by type; kinds given one name share a tab"
+    }
+  ],
+  "env": [],
+  "routes": {
+    "api": "/api/roster",
+    "public": [
+      "/collective",
+      "/collective/:slug"
+    ],
+    "member": [],
+    "admin": [
+      "/admin/roster",
+      "/admin/roster/:id"
+    ]
+  },
+  "tables": [
+    "roster_profile",
+    "roster_work",
+    "roster_slug_move"
+  ],
+  "events": {
+    "emits": [
+      "roster.profile.deleted"
+    ],
+    "listens": []
+  },
+  "slots": [
+    "nav.public",
+    "nav.admin",
+    "admin.settings.section"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [],
+  "vocabularies": [
+    {
+      "key": "roster_discipline",
+      "label": "Disciplines",
+      "hierarchical": false
+    }
+  ],
+  "content_types": [
+    {
+      "key": "roster.profile",
+      "label": "Members",
+      "lifecycle": false,
+      "search": true,
+      "taxonomy": [
+        "roster_discipline"
+      ]
+    }
+  ],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (Vibrant Mindz backend scaffold, 2026-11-15)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}
