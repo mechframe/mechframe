@@ -20,7 +20,6 @@ from kernel import (
     public,
     require_owner_or,
     require_permission,
-    settings,
     taxonomy,
 )
 from roster import service
@@ -38,7 +37,6 @@ from roster.schemas import (
     NewProfile,
     Order,
     ProfileChange,
-    Settings,
     WorkChoices,
     WorkKindList,
 )
@@ -78,11 +76,6 @@ async def who(manager: OwnerOr = Depends(_MANAGER), editor: OwnerOr = Depends(_E
     return Who(manager.user.id, manages, edits)
 
 
-async def _settings(db: AsyncSession) -> Settings:
-    found = await settings.for_module(db, "roster")
-    return found if isinstance(found, Settings) else Settings()
-
-
 # --- the public's ----------------------------------------------------------------------------
 
 
@@ -104,14 +97,14 @@ async def read_profile(slug: str, db: AsyncSession = Depends(get_db)) -> dict[st
     if found is None:
         raise Problem("roster.profile_not_found", 404, "There's no member at that address.")
     if isinstance(found, Profile):
-        return await service.member(db, found, (await _settings(db)).tab_names)
+        return await service.member(db, found, (await service.settings_of(db)).tab_names)
     return {"moved_to": await service.moved_to(db, found)}
 
 
 @router.get("/page", response_model=CollectivePage, dependencies=[Depends(public)])
 async def collective_page(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The Collective page's title and lead, and the members' booking link, from the settings."""
-    found = await _settings(db)
+    found = await service.settings_of(db)
     return {"title": found.title, "lead": found.lead, "booking_link": found.booking_link}
 
 

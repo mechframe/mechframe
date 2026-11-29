@@ -148,6 +148,14 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     for (const heading of ["Profile", "Account", "On the site"]) {
       expect.soft(await styleOf(page.getByRole("heading", { level: 2, name: heading, exact: true }), "lineHeight"), heading).toBe("normal");
     }
+    // K5's rest (0.1.2): the fieldsets' headings, legends, the same.
+    for (const [legend, fieldset] of [
+      ["Disciplines", ".mf-roster-disciplines"],
+      ["On this page", ".mf-roster-work"],
+      ["Links", ".mf-roster-links"],
+    ] as const) {
+      expect.soft(await styleOf(page.locator(`${fieldset} > legend`), "lineHeight"), legend).toBe("normal");
+    }
     // K6: the side column 320 px, beside the main one.
     const side = await boxOf(page.locator(".mf-roster-editor-side"), "the side column");
     const main = await boxOf(page.locator(".mf-roster-editor-main"), "the main column");

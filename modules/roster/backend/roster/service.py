@@ -37,7 +37,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, clock, events, refs, search, taxonomy
+from kernel import Problem, audit, clock, events, refs, search, settings, taxonomy
 from roster.events import ProfileDeleted
 from roster.models import (
     MAX_LINK,
@@ -49,6 +49,7 @@ from roster.models import (
     SlugMove,
     Work,
 )
+from roster.schemas import Settings
 
 CONTENT_TYPE = "roster.profile"
 VOCABULARY = "roster_discipline"
@@ -388,6 +389,12 @@ async def counted(db: AsyncSession, *, shown: bool) -> list[dict[str, Any]]:
         for each in disciplines:
             counts[each["slug"]] = counts.get(each["slug"], 0) + 1
     return [{**term, "members": counts.get(term["slug"], 0)} for term in await terms(db)]
+
+
+async def settings_of(db: AsyncSession) -> Settings:
+    """The Collective settings as saved, else their defaults."""
+    found = await settings.for_module(db, "roster")
+    return found if isinstance(found, Settings) else Settings()
 
 
 async def shown_disciplines(db: AsyncSession) -> list[dict[str, str]]:

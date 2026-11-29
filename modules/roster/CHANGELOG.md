@@ -1,5 +1,11 @@
 # Changelog: roster
 
+## 0.1.2
+
+- `roster.public` gains the public API's reads as Python, for a site's own Collective page, member pages and ring, and their server copy (VM Website's ask, with the owner's OK): `members(db, discipline=None)`, `member(db, slug)`, `disciplines(db)` and `page(db)`, as `GET /api/roster/profiles`, `/profiles/{slug}`, `/disciplines` and `/page` answer; it exports `Member`, `MemberMoved`, `MemberDiscipline` and `CollectivePage` too.
+- The editor's fieldset headings, Disciplines, On this page and Links, in the font's own line, as 0.1.1 did for its card headings (the rest of VM Website's K5).
+- The Collective settings are read in one place, `service.settings_of`, by the routes, the server copy and `public.py`.
+
 ## 0.1.1
 
 - Collective › Members and a profile's editor drawn nearer VM Website's redrawn AdminMembers and AdminMember boards (its board check of 2026-11-29, D1 to D4 and K3 to K6, sent with the owner's OK):

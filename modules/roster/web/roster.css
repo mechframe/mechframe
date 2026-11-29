@@ -503,6 +503,8 @@
 .mf-roster-tab-names legend {
   padding: 0;
   font: var(--mf-type-section-title);
+  /* In the font's own line, as the cards' headings (K5, 0.1.2). */
+  line-height: normal;
 }
 
 .mf-roster-work > button {
