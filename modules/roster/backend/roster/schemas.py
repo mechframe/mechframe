@@ -122,7 +122,7 @@ class MemberPhoto(Answer):
     decorative: bool
 
 
-class Discipline(Answer):
+class MemberDiscipline(Answer):
     slug: str
     label: str
 
@@ -138,7 +138,7 @@ class MemberCard(Answer):
     #: A pill such as "Solo work"; empty for none.
     badge: str
     #: In the vocabulary's order.
-    disciplines: list[Discipline]
+    disciplines: list[MemberDiscipline]
     #: Null while there's none, or when the library lost it.
     photo: MemberPhoto | None
     #: Whether the homepage ring shows them.
@@ -203,10 +203,10 @@ class CollectivePage(Answer):
     booking_link: str
 
 
-class DisciplineList(Answer):
+class MemberDisciplineList(Answer):
     """The disciplines with a shown member, in staff's order."""
 
-    items: list[Discipline]
+    items: list[MemberDiscipline]
 
 
 # --- the admin -------------------------------------------------------------------------------
@@ -241,7 +241,7 @@ class AdminProfile(Answer):
     slug: str
     name: str
     line: str
-    disciplines: list[Discipline]
+    disciplines: list[MemberDiscipline]
     bio: str
     badge: str
     photo_id: Id | None
@@ -282,7 +282,7 @@ class AccountList(Answer):
     items: list[AccountChoice]
 
 
-class AdminDiscipline(Answer):
+class AdminMemberDiscipline(Answer):
     id: Id
     slug: str
     label: str
@@ -291,19 +291,19 @@ class AdminDiscipline(Answer):
     members: int
 
 
-class AdminDisciplineList(Answer):
-    items: list[AdminDiscipline]
+class AdminMemberDisciplineList(Answer):
+    items: list[AdminMemberDiscipline]
 
 
-class Kind(Answer):
+class WorkKind(Answer):
     type: str
     label: str
 
 
-class KindList(Answer):
+class WorkKindList(Answer):
     """The kinds of thing a profile may point at: every module's that's on, but roster's."""
 
-    items: list[Kind]
+    items: list[WorkKind]
 
 
 class WorkChoices(Answer):

@@ -27,20 +27,20 @@ from roster import service
 from roster.models import Profile
 from roster.schemas import (
     AccountList,
-    AdminDisciplineList,
+    AdminMemberDisciplineList,
     AdminProfile,
     AdminProfileList,
     CollectivePage,
-    DisciplineList,
-    KindList,
     Member,
     MemberCards,
+    MemberDisciplineList,
     MemberMoved,
     NewProfile,
     Order,
     ProfileChange,
     Settings,
     WorkChoices,
+    WorkKindList,
 )
 
 router = APIRouter()
@@ -115,7 +115,7 @@ async def collective_page(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     return {"title": found.title, "lead": found.lead, "booking_link": found.booking_link}
 
 
-@router.get("/disciplines", response_model=DisciplineList, dependencies=[Depends(public)])
+@router.get("/disciplines", response_model=MemberDisciplineList, dependencies=[Depends(public)])
 async def list_disciplines(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The disciplines with a shown member, in the order staff set."""
     return {"items": await service.shown_disciplines(db)}
@@ -207,7 +207,7 @@ async def list_accounts(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     return {"items": await service.accounts(db)}
 
 
-@router.get("/admin/disciplines", response_model=AdminDisciplineList)
+@router.get("/admin/disciplines", response_model=AdminMemberDisciplineList)
 async def list_admin_disciplines(
     _: Who = Depends(who), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
@@ -227,7 +227,7 @@ async def list_admin_disciplines(
     }
 
 
-@router.get("/admin/kinds", response_model=KindList)
+@router.get("/admin/kinds", response_model=WorkKindList)
 async def list_kinds(_: Who = Depends(who), db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The kinds of thing a profile may point at."""
     return {"items": await service.kinds(db)}

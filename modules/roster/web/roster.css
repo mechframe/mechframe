@@ -1,0 +1,554 @@
+/* roster's screens (`dev plans/contracts/roster.md`; VM Website's Collective,
+   Artist, AdminMembers and AdminMember boards), on the theme's tokens only.
+   Every control is at least 24px each way (WCAG 2.2's target size). */
+
+/* --- the site: the Collective page and a member's page ------------------------ */
+
+.mf-roster {
+  display: grid;
+  gap: var(--mf-space-6);
+}
+
+.mf-roster h1 {
+  margin: 0;
+}
+
+.mf-roster-lead,
+.mf-roster-empty {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+}
+
+/* The discipline filter: a chip that is a link, drawn as the kit's chip. */
+.mf-roster-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-roster-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--mf-space-4);
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-full);
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-roster-filter-chip:hover {
+  border-color: var(--mf-color-text-strong);
+}
+
+.mf-roster-filter-chip[aria-current="page"] {
+  background: var(--mf-color-text-strong);
+  border-color: var(--mf-color-text-strong);
+  color: var(--mf-color-surface);
+}
+
+.mf-roster-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--mf-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-roster-card {
+  display: grid;
+  align-content: start;
+  gap: var(--mf-space-4);
+  height: 100%;
+  padding: var(--mf-space-3) var(--mf-space-3) var(--mf-space-5);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-lg);
+  background: var(--mf-color-surface-raised);
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-roster-card:hover {
+  border-color: var(--mf-color-accent);
+}
+
+.mf-roster-card-photo,
+.mf-roster-card-plain,
+.mf-roster-hero-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--mf-radius-md);
+}
+
+.mf-roster-card-plain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--mf-color-border-strong);
+  background: var(--mf-color-well);
+  color: var(--mf-color-text-muted);
+  font: var(--mf-type-section-title);
+}
+
+.mf-roster-card-words {
+  display: grid;
+  gap: var(--mf-space-2);
+  padding: 0 var(--mf-space-2);
+}
+
+.mf-roster-card-name {
+  font: var(--mf-type-section-title);
+}
+
+.mf-roster-card-line {
+  color: var(--mf-color-text-muted);
+}
+
+.mf-roster-card-badge {
+  justify-self: start;
+}
+
+.mf-roster-crumbs {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-roster-hero {
+  display: grid;
+  gap: var(--mf-space-6);
+  align-items: center;
+}
+
+@media (min-width: 56rem) {
+  .mf-roster-hero {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+}
+
+.mf-roster-hero-photo {
+  max-width: 28rem;
+}
+
+.mf-roster-hero-words {
+  display: grid;
+  justify-items: start;
+  gap: var(--mf-space-4);
+  min-width: 0;
+}
+
+.mf-roster-hero-line {
+  margin: 0;
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+}
+
+.mf-roster-hero-bio {
+  margin: 0;
+  max-width: 52ch;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-roster-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-3);
+}
+
+.mf-roster-links-list,
+.mf-roster-chips-list,
+.mf-roster-tab-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-roster-links-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.mf-roster-tab-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(28rem, 100%), 1fr));
+}
+
+.mf-roster-work-card {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-4);
+  padding: var(--mf-space-3);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-lg);
+  background: var(--mf-color-surface-raised);
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-roster-work-card:hover {
+  border-color: var(--mf-color-accent);
+}
+
+.mf-roster-work-card-image {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-well);
+}
+
+.mf-roster-work-card-words {
+  display: grid;
+  gap: var(--mf-space-1);
+  min-width: 0;
+}
+
+.mf-roster-work-card-title {
+  font: var(--mf-type-section-title);
+}
+
+.mf-roster-work-card-line {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-roster-also {
+  display: grid;
+  gap: var(--mf-space-4);
+  padding-top: var(--mf-space-6);
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-roster-also h2 {
+  margin: 0;
+}
+
+.mf-roster-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: 44px;
+  padding: 0 var(--mf-space-4) 0 var(--mf-space-1);
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-full);
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-roster-chip:hover {
+  border-color: var(--mf-color-accent);
+}
+
+.mf-roster-chip-photo {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: var(--mf-radius-full);
+}
+
+.mf-roster-initials {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--mf-radius-full);
+  background: var(--mf-color-accent);
+  color: var(--mf-color-on-accent);
+  font: var(--mf-type-small);
+  font-weight: 600;
+}
+
+/* --- the admin: Members and a profile ------------------------------------------ */
+
+.mf-roster-hint,
+.mf-roster-foot {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-roster-foot {
+  margin-top: var(--mf-space-4);
+}
+
+.mf-roster-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-roster-head,
+.mf-roster-row {
+  display: grid;
+  grid-template-columns: auto auto 2rem minmax(12rem, 2fr) minmax(6rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1fr) auto;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-roster-head {
+  padding: var(--mf-space-2) 0;
+  font: var(--mf-type-meta);
+  letter-spacing: var(--mf-type-meta-tracking);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-roster-head span:first-child {
+  grid-column: span 2;
+}
+
+.mf-roster-row {
+  padding: var(--mf-space-3) 0;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+@media (max-width: 48rem) {
+  .mf-roster-head {
+    display: none;
+  }
+
+  .mf-roster-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .mf-roster-row-number,
+  .mf-roster-row-cell {
+    display: none;
+  }
+}
+
+.mf-roster-row--dragged {
+  opacity: var(--mf-opacity-55);
+}
+
+.mf-roster-grip {
+  display: inline-flex;
+  color: var(--mf-color-text-muted);
+  cursor: grab;
+}
+
+.mf-roster-order,
+.mf-roster-work-actions {
+  display: inline-flex;
+  gap: var(--mf-space-1);
+}
+
+.mf-roster-up svg {
+  transform: rotate(180deg);
+}
+
+.mf-roster-row-member {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+  min-width: 0;
+}
+
+.mf-roster-row-photo {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: var(--mf-radius-full);
+}
+
+.mf-roster-row-words {
+  display: grid;
+  min-width: 0;
+}
+
+.mf-roster-row-name {
+  font-weight: 600;
+}
+
+.mf-roster-row-line,
+.mf-roster-row-cell,
+.mf-roster-row-number {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-roster-row-edit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-weight: 600;
+}
+
+.mf-roster-editor {
+  display: grid;
+  gap: var(--mf-space-5);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .mf-roster-editor {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+
+  .mf-roster-editor > .mf-save-conflict {
+    grid-column: 1 / -1;
+  }
+}
+
+.mf-roster-editor-main,
+.mf-roster-editor-side {
+  display: grid;
+  gap: var(--mf-space-5);
+  min-width: 0;
+}
+
+.mf-roster-editor-main > *,
+.mf-roster-editor-side > * {
+  display: grid;
+  gap: var(--mf-space-4);
+}
+
+.mf-roster-editor-side > button {
+  justify-self: start;
+}
+
+.mf-roster-editor-heading {
+  margin: 0;
+  font: var(--mf-type-section-title);
+}
+
+.mf-roster-editor-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-4);
+}
+
+.mf-roster-editor-photo img,
+.mf-roster-no-photo {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--mf-radius-full);
+}
+
+.mf-roster-no-photo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--mf-color-border-strong);
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+  text-align: center;
+}
+
+.mf-roster-editor-photo-words {
+  display: grid;
+  justify-items: start;
+  gap: var(--mf-space-2);
+}
+
+.mf-roster-disciplines,
+.mf-roster-links,
+.mf-roster-work,
+.mf-roster-tab-names {
+  display: grid;
+  gap: var(--mf-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mf-roster-disciplines legend,
+.mf-roster-links legend,
+.mf-roster-work legend,
+.mf-roster-tab-names legend {
+  padding: 0;
+  font: var(--mf-type-section-title);
+}
+
+.mf-roster-work > button {
+  justify-self: start;
+}
+
+.mf-roster-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-roster-work-list,
+.mf-roster-pick-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-roster-work-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-2) 0;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-roster-work-image {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--mf-radius-sm);
+  background: var(--mf-color-well);
+}
+
+.mf-roster-work-words {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mf-roster-work-title {
+  font-weight: 600;
+}
+
+.mf-roster-work-line {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-roster-pick-filters {
+  display: grid;
+  gap: var(--mf-space-3);
+}
+
+@media (min-width: 40rem) {
+  .mf-roster-pick-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+
+.mf-roster-settings {
+  display: grid;
+  gap: var(--mf-space-4);
+}
+
+/* The Disciplines dialog (portfolio's). */
+.mf-roster-edit-list {
+  display: grid;
+  gap: var(--mf-space-4);
+  margin: 0 0 var(--mf-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.mf-roster-edit-actions,
+.mf-roster-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--mf-space-2);
+}
