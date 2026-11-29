@@ -323,6 +323,28 @@ describe("a read that fails", () => {
   });
 });
 
+describe("the work picker at the page's limit", () => {
+  it("stops adding at 48 while it stays open (CodeRabbit on #177)", async () => {
+    const at = (n: number) => `9${String(n).padStart(7, "0")}-1111-4111-8111-111111111111`;
+    const held = Array.from({ length: 47 }, (_, n) => ({ type: "blog.post", id: at(n), title: `Post ${String(n)}`, line: "", image: null, live: true, gone: false }));
+    const offered = [0, 1].map((n) => ({ type: "blog.post", id: at(100 + n), title: `New ${String(n)}`, line: "", image: null, live: true, gone: false }));
+    routed({
+      [LIST]: { status: 200, body: { items: [profile()], no_photo: 0, no_words: 0 } },
+      [`GET ${ONE}`]: { status: 200, body: profile({ work: held }) },
+      "GET /api/roster/admin/pick": { status: 200, body: { items: offered, next_cursor: null } },
+    });
+    renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: staff });
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add to this page" });
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Add New 0" }));
+    // The 48th is in: the next can't be added, and the picker says why.
+    expect(within(dialog).getByRole("button", { name: "Add New 1" })).toBeDisabled();
+    expect(within(dialog).getByText("The page holds 48: remove something to add more.")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(within(screen.getByRole("list", { name: "On this page" })).getAllByRole("listitem")).toHaveLength(48);
+  });
+});
+
 describe("the Collective page", () => {
   it("shows the members and a filter that is an address", async () => {
     const sent = routed({
