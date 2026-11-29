@@ -135,4 +135,6 @@ PRs 1 to 3 touch the kernel files the side lane may also touch: it's told before
 
 ## Changes after approval
 
+- **2026-11-29, #178's second review (Codex):** `finish` leaves the ticket's own key alone, so a finish whose transaction rolls back can run again. The prune takes a spent ticket once its link's 15 minutes are out. A ticket whose day runs out unspent loses its copy at the module's key too, and `begin` takes only a key that holds nothing.
+- **2026-11-29, the owner ("Fine with the side lane split, go ahead"):** featured's §2 G is two PRs. The side lane's featured 0.2.0 is the players the site names (P2, `featured_0002`), after its PR 3, the site's options (hook 12, decision 0082). The main lane's featured 0.2.1 is the picker's uploads, kinds on items and `USES` (`featured_0003`, decision 0084).
 - **2026-11-29, #178's review (Codex):** a ticket's PUT lands on its own key, `<module>/uploads/<ticket id>`, not the module's. `finish` copies it to the module's key on the store's side (`storage.copy`) and checks the copy, so a link still in its 15 minutes can't send other bytes over the checked file. A spent ticket (`kernel_upload.finished_at`) stays until it expires, and the prune then deletes what its own key holds. Nothing changes for a module calling `begin`, `finish` and `cancel`.

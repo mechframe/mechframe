@@ -142,10 +142,35 @@ async def test_a_file_goes_straight_to_the_bucket_and_is_finished(
     assert landed == uploads.Landed(key, len(MP4), "video/mp4", True)
     assert await _spent(db, ticket)  # kept, spent, until the prune
     assert await storage.head(key, public=True) is not None  # the file is the module's
-    assert await storage.head(_held(ticket), public=True) is None
+    assert await storage.head(_held(ticket), public=True) is not None  # the prune's
     with pytest.raises(Problem) as again:
         await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
     _problem(again, "kernel.upload_not_found", 404)
+
+
+async def test_a_finish_rolled_back_can_be_finished_again(s3: Any, db: AsyncSession) -> None:
+    # Its transaction may roll back after finish answered (Codex on #178): the ticket
+    # holds again, and what landed is still there to copy.
+    user = await _user(db)
+    by = user.id  # a rollback expires the row: read it once, before
+    ticket = await _begin(db, user)
+    await _put(ticket)
+    await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    await db.rollback()
+    assert not await _spent(db, ticket)
+    landed = await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    await db.commit()
+    assert await _spent(db, ticket)
+    assert await storage.head(landed.key, public=True) is not None
+
+
+async def test_begin_takes_only_a_key_that_holds_nothing(s3: Any, db: AsyncSession) -> None:
+    # The prune deletes an unspent ticket's key, so it must never be one the module keeps.
+    user = await _user(db)
+    key = KEY.format(uuid.uuid4())
+    await storage.put(key, MP4, content_type="video/mp4", public=True)
+    with pytest.raises(ValueError, match="taken"):
+        await _begin(db, user, key=key)
 
 
 async def test_a_put_sent_again_after_finish_never_reaches_the_file(
@@ -296,6 +321,47 @@ async def test_the_prune_takes_expired_tickets_and_their_files(
     assert await storage.head(landed.key, public=True) is not None  # the module's file stays
     assert await _key(db, fresh) is not None
     assert await storage.head(_held(fresh), public=True) is not None
+
+
+async def test_the_prune_takes_a_spent_ticket_once_its_link_runs_out(
+    s3: Any, db: AsyncSession, database: Database
+) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user)
+    await _put(ticket)
+    landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    await db.commit()
+    await uploads.PRUNE.run(_context(database), {})
+    assert await storage.head(_held(ticket), public=True) is not None  # its link still works
+
+    clock.advance(uploads.LINK_SECONDS + 1)
+    await uploads.PRUNE.run(_context(database), {})
+    db.expunge_all()
+    assert await _key(db, ticket) is None  # well before its day is out
+    assert await storage.head(_held(ticket), public=True) is None
+    assert await storage.head(landed.key, public=True) is not None
+
+
+async def test_the_prune_takes_the_copy_of_a_finish_rolled_back(
+    s3: Any, db: AsyncSession, database: Database
+) -> None:
+    # Nobody finished it again: the copy at the module's key is nobody's.
+    user = await _user(db)
+    by = user.id  # a rollback expires the row: read it once, before
+    ticket = await _begin(db, user)
+    await _put(ticket)
+    landed = await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    await db.rollback()
+    clock.advance(uploads.LINK_SECONDS + 1)
+    await uploads.PRUNE.run(_context(database), {})
+    assert await storage.head(landed.key, public=True) is not None  # unspent, its day not out
+
+    clock.advance(uploads.TICKET_HOURS * 3600)
+    await uploads.PRUNE.run(_context(database), {})
+    db.expunge_all()
+    assert await _key(db, ticket) is None
+    assert await storage.head(_held(ticket), public=True) is None
+    assert await storage.head(landed.key, public=True) is None
 
 
 async def test_the_prune_waits_while_storage_is_off(db: AsyncSession, database: Database) -> None:
