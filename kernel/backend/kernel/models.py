@@ -458,11 +458,14 @@ from kernel.auth import models as _auth_models  # noqa: E402, F401
 
 class Upload(Base):
     """A file a browser is sending straight to the bucket (decision 0080,
-    `kernel.uploads`): which module's, at which key, of what type and size,
-    in which bucket, by whom, and until when its ticket holds. `finish`
-    spends it; `kernel.prune_uploads` deletes it and its file once
-    `expires_at` passes. An account deleted meanwhile leaves the ticket, its
-    owner null, so the prune still finds the file."""
+    `kernel.uploads`): which module's, for which key, of what type and size,
+    in which bucket, by whom, and until when its ticket holds. The browser's
+    PUT lands on the ticket's own key (`uploads.holding_key`); `finish` copies
+    it to `key` and spends the ticket (`finished_at`), as `cancel` does. The
+    ticket stays until `expires_at`, as its link may still be used, and
+    `kernel.prune_uploads` then deletes it and whatever its own key holds. An
+    account deleted meanwhile leaves the ticket, its owner null, so the prune
+    still finds the file."""
 
     __tablename__ = "kernel_upload"
     __table_args__ = (
@@ -482,3 +485,6 @@ class Upload(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: When `finish` or `cancel` spent it: no more finishing, and its link's
+    #: file is the prune's.
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

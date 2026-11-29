@@ -548,3 +548,20 @@ async def test_head_and_peek_read_what_landed_and_none_for_nothing(s3: Any) -> N
     assert await storage.head("kernel/none.mp4", public=True) is None
     with pytest.raises(ValueError, match="peek"):
         await storage.peek("kernel/a.mp4", 0, public=True)
+
+
+async def test_a_copy_keeps_its_bytes_type_and_download(s3: Any) -> None:
+    await storage.put("kernel/a.mp4", MP4, content_type="video/mp4", public=True, filename="A.mp4")
+    await storage.copy("kernel/a.mp4", "kernel/b.mp4", public=True)
+    copied = s3.head_object(Bucket=PUBLIC, Key="kernel/b.mp4")
+    assert (copied["ContentType"], copied["ContentDisposition"]) == (
+        "video/mp4",
+        s3.head_object(Bucket=PUBLIC, Key="kernel/a.mp4")["ContentDisposition"],
+    )
+    fetched = await storage.get("kernel/b.mp4", public=True)
+    assert fetched is not None
+    assert fetched.data == MP4
+    with pytest.raises(ValueError, match="storage key"):
+        await storage.copy("kernel/a.mp4", "../b.mp4", public=True)
+    with pytest.raises(storage.StorageError, match="copy"):
+        await storage.copy("kernel/none.mp4", "kernel/c.mp4", public=True)

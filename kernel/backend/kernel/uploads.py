@@ -9,17 +9,22 @@ browser to the bucket in one signed PUT, and the app only checks what landed:
     # the browser PUTs the file to ticket.url with ticket.headers
     landed = await uploads.finish(db, ticket.id, module="media", by=user.id, looks_like=is_mp4)
 
-- **A ticket** is one key in one bucket, for one person of one module. Its
-  link's signature fixes the file's type, length and download header; the
-  browser has `LINK_SECONDS` to start the PUT, and the ticket holds for
-  `TICKET_HOURS`.
-- **`finish`** reads what landed: a size or type that differs from the
-  ticket's, or a start `looks_like` refuses, deletes the file at once. It
-  spends the ticket in the caller's transaction and answers the key, which is
-  the module's from then on.
-- **`cancel`** deletes the file, if any, and the ticket.
-- **`kernel.prune_uploads`**, hourly, deletes each expired ticket and its
-  file; while storage is off it waits.
+- **A ticket** is one file for one key in one bucket, for one person of one
+  module. Its link's signature fixes the file's type, length and download
+  header; the browser has `LINK_SECONDS` to start the PUT, and the ticket
+  holds for `TICKET_HOURS`.
+- **The PUT lands on the ticket's own key** (`holding_key`), never the
+  module's: the link works until it runs out, finished or not, so what it
+  sends after the check must never reach the file the module serves (Codex
+  on #178).
+- **`finish`** copies what landed to the module's key on the store's side and
+  checks the copy: a size or type that differs from the ticket's, or a start
+  `looks_like` refuses, deletes both at once. It spends the ticket in the
+  caller's transaction and answers the key, which is the module's from then on.
+- **`cancel`** deletes what landed and spends the ticket.
+- **`kernel.prune_uploads`**, hourly, deletes each expired ticket and what its
+  own key holds, spent or not, never the module's file; while storage is off
+  it waits.
 - **No route of the kernel's:** each module answers through its own routes,
   under its own permission. Its keys start with its id.
 - A caller's mistake (another module's key, a limit past `MAX_DIRECT_BYTES`,
@@ -52,6 +57,11 @@ TICKET_HOURS = 24
 MAX_DIRECT_BYTES = 2 * 1024**3
 #: How much of a landed file `looks_like` is shown.
 PEEK_BYTES = 4096
+
+
+def holding_key(module: str, ticket_id: uuid.UUID) -> str:
+    """Where a ticket's PUT lands: under the module's id, never a key it serves."""
+    return f"{module}/uploads/{ticket_id}"
 
 
 @dataclass(frozen=True)
@@ -106,7 +116,7 @@ async def begin(
     filename: str | None,
     by: uuid.UUID,
 ) -> Ticket:
-    """A ticket for one file of `size` bytes at `key`, `module`'s own. 413
+    """A ticket for one file of `size` bytes for `key`, `module`'s own. 413
     `kernel.upload_too_large` past `max_bytes` or STORAGE_MAX_BYTES; 503
     `kernel.storage_off` while storage, or the public bucket for `public`, is off."""
     storage.check_key(key)
@@ -122,9 +132,10 @@ async def begin(
     limit = min(max_bytes, config.storage_max_bytes)
     if size > limit:
         raise _too_large(limit)
+    ticket_id = uuid.uuid4()
     try:
         signed = await storage.signed_put(
-            key,
+            holding_key(module, ticket_id),
             content_type=content_type,
             size=size,
             public=public,
@@ -135,7 +146,7 @@ async def begin(
         raise _storage_off() from error
     now = clock.now()
     row = Upload(
-        id=uuid.uuid4(),
+        id=ticket_id,
         module=module,
         key=key,
         content_type=content_type,
@@ -151,13 +162,15 @@ async def begin(
 
 
 async def _held(db: AsyncSession, ticket_id: uuid.UUID, module: str, by: uuid.UUID) -> Upload:
-    """The ticket, locked, while it's this person's and this module's and still holds."""
+    """The ticket, locked, while it's this person's and this module's, not
+    spent, and still holds."""
     row = await db.scalar(
         select(Upload)
         .where(
             Upload.id == ticket_id,
             Upload.module == module,
             Upload.uploaded_by == by,
+            Upload.finished_at.is_(None),
             Upload.expires_at > clock.now(),
         )
         .with_for_update()
@@ -175,48 +188,62 @@ async def finish(
     by: uuid.UUID,
     looks_like: Callable[[bytes], bool],
 ) -> Landed:
-    """What landed for the ticket, checked against it: the ticket is spent in
-    `db`'s transaction. 404 `kernel.upload_not_found` for another person's,
-    another module's or an expired ticket; 409 `kernel.upload_missing` while
-    nothing has landed; 422 `kernel.upload_mismatch`, the file deleted, for a
-    size or type that differs or a start `looks_like` refuses."""
+    """What landed for the ticket, copied to its key and checked there: the
+    ticket is spent in `db`'s transaction. 404 `kernel.upload_not_found` for
+    another person's, another module's, a spent or an expired ticket; 409
+    `kernel.upload_missing` while nothing has landed; 422
+    `kernel.upload_mismatch`, both copies deleted, for a size or type that
+    differs or a start `looks_like` refuses."""
     row = await _held(db, ticket_id, module, by)
+    held = holding_key(row.module, row.id)
     try:
-        found = await storage.head(row.key, public=row.public)
+        arrived = await storage.head(held, public=row.public)
     except storage.StorageNotConfigured as error:
         raise _storage_off() from error
-    if found is None:
+    if arrived is None:
         raise Problem(
             "kernel.upload_missing", 409, "The file hasn't arrived yet: send it, then try again."
         )
+    # The copy is what the checks read: a PUT sent meanwhile changes only the ticket's own key.
+    await storage.copy(held, row.key, public=row.public)
+    found = await storage.head(row.key, public=row.public)
     start = await storage.peek(row.key, PEEK_BYTES, public=row.public) or b""
-    if found.size != row.size or found.content_type != row.content_type or not looks_like(start):
+    await storage.delete(held, public=row.public)
+    row.finished_at = clock.now()
+    if (
+        found is None
+        or found.size != row.size
+        or found.content_type != row.content_type
+        or not looks_like(start)
+    ):
         await storage.delete(row.key, public=row.public)
-        await db.execute(delete(Upload).where(Upload.id == row.id))
         raise Problem(
             "kernel.upload_mismatch",
             422,
             "What arrived isn't the file this upload was for, so it was deleted.",
         )
-    landed = Landed(row.key, row.size, row.content_type, row.public)
-    await db.execute(delete(Upload).where(Upload.id == row.id))
-    return landed
+    await db.flush()
+    return Landed(row.key, row.size, row.content_type, row.public)
 
 
 async def cancel(db: AsyncSession, ticket_id: uuid.UUID, *, module: str, by: uuid.UUID) -> None:
-    """The ticket and its file, if any, gone. 404 `kernel.upload_not_found` as `finish`."""
+    """What landed for the ticket, if anything, gone, and the ticket spent: it
+    stays for the prune, as its link may still be used. 404
+    `kernel.upload_not_found` as `finish`."""
     row = await _held(db, ticket_id, module, by)
     try:
-        await storage.delete(row.key, public=row.public)
+        await storage.delete(holding_key(row.module, row.id), public=row.public)
     except storage.StorageNotConfigured as error:
         raise _storage_off() from error
-    await db.execute(delete(Upload).where(Upload.id == row.id))
+    row.finished_at = clock.now()
+    await db.flush()
 
 
 async def _prune(ctx: jobs.Context) -> None:
-    """Deletes each expired ticket and its file, one to a transaction, each
-    locked and checked again so a `finish` holding it wins. While storage is
-    off it deletes nothing: the ticket is what finds the file once storage is back."""
+    """Deletes each expired ticket and what its own key holds, spent or not,
+    one to a transaction, each locked and checked again so a `finish` holding
+    it wins; the module's file is never touched. While storage is off it
+    deletes nothing: the ticket is what finds the file once storage is back."""
     if storage_missing(get_config()):
         log.warning("Storage is off: the expired uploads wait for it to be back.")
         return
@@ -230,7 +257,7 @@ async def _prune(ctx: jobs.Context) -> None:
             if row is None or row.expires_at > clock.now():
                 continue
             try:
-                await storage.delete(row.key, public=row.public)
+                await storage.delete(holding_key(row.module, row.id), public=row.public)
             except storage.StorageNotConfigured:
                 continue  # its bucket is off: it waits, as above
             await db.execute(delete(Upload).where(Upload.id == ticket_id))
