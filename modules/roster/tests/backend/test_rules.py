@@ -293,12 +293,11 @@ async def test_the_export_holds_the_whole_profile_and_the_page_its_book_link(
     assert only["disciplines"] == ["Poetry"]
     assert only["work"] == [{"type": things.type, "id": str(thing)}]
     assert (only["on_ring"], only["photo_id"]) == (True, None)
-    from roster import server_copy as roster_copy
 
     async def booked(db: AsyncSession) -> Settings:
         return Settings(booking_link="/contact")
 
-    monkeypatch.setattr(roster_copy, "_settings", booked)
+    monkeypatch.setattr(service, "settings_of", booked)
     assert PAGES is not None
     page = await PAGES.page(db, service.path(profile), {"slug": profile.slug})
     assert isinstance(page, server_copy.Page)

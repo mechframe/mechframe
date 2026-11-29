@@ -48,7 +48,7 @@ They're saved on Settings under `kernel.settings.manage`, as every module's are.
 
 ## Extension points
 
-- Backend `public.py`: `async def profile_cards(db, ids) -> list[MemberCard]` (shown ones, in the order given, never an account).
+- Backend `public.py`: `async def profile_cards(db, ids) -> list[MemberCard]` (shown ones, in the order given, never an account). For a site's own Collective page, member pages and ring, and their server copy (0.1.2), the public API's reads as Python: `members(db, discipline=None) -> list[MemberCard]` (`GET /profiles`; a discipline that isn't raises its 404 `Problem`), `member(db, slug) -> Member | MemberMoved | None` (`GET /profiles/{slug}`, None where it's 404), `disciplines(db) -> list[MemberDiscipline]` and `page(db) -> CollectivePage`; it exports those four types too.
 - Web `public.ts`: `MemberChip`, `useMembers({ discipline })`, `useMember(slug)`, `useDisciplines()`, `useCollectivePage()`, `pathOf`, `initialsOf`, `isMoved`, and the types `MemberCard`, `Member`, `MemberCards`, `MemberLink`, `MemberMoved`, `MemberPhoto`, `MemberDiscipline`, `WorkItem` and `WorkTab`, so a site's own Collective view and homepage ring draw roster's members.
 - `refs.py` gives `roster.profile` to any module that points at things through `kernel.refs`: discography's credits, featured's slots.
 

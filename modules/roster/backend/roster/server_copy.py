@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import server_copy, settings
+from kernel import server_copy
 from roster import service
 from roster.models import Profile
 from roster.schemas import Settings
@@ -40,17 +40,12 @@ def _paragraphs(words: str) -> list[server_copy.Html]:
     return [server_copy.p(each.strip()) for each in words.split("\n\n") if each.strip()]
 
 
-async def _settings(db: AsyncSession) -> Settings:
-    found = await settings.for_module(db, "roster")
-    return found if isinstance(found, Settings) else Settings()
-
-
 class Collective(server_copy.Pages):
     async def page(
         self, db: AsyncSession, path: str, params: Mapping[str, str]
     ) -> server_copy.Page | server_copy.Moved | None:
         site = await server_copy.identity(db)
-        options = await _settings(db)
+        options = await service.settings_of(db)
         slug = params.get("slug")
         if slug is None:
             return await self._list(db, site, options)
@@ -176,7 +171,7 @@ class Collective(server_copy.Pages):
                 .order_by(Profile.position, Profile.name, Profile.id)
             )
         )
-        options = await _settings(db)
+        options = await service.settings_of(db)
         return [
             server_copy.Entry(
                 service.COLLECTIVE,

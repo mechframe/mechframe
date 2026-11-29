@@ -19,7 +19,7 @@ from roster.search import SEARCH
 from roster.server_copy import PAGES
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import load_module, privacy, refs, server_copy
+from kernel import Problem, load_module, privacy, refs, server_copy
 
 from ..conftest import make_image, make_person, make_role, new_discipline, slug
 from .conftest import Things
@@ -172,6 +172,71 @@ async def test_profile_cards_are_the_shown_members_in_the_order_asked(db: AsyncS
     cards = await public.profile_cards(db, [second.id, hidden.id, first.id])
     assert [card.id for card in cards] == [str(second.id), str(first.id)]
     assert "user_id" not in cards[0].model_dump()
+
+
+# A site's own Collective page, member pages and ring, and their server copy (0.1.2, VM Website's ask):
+# the public API's four reads, as Python.
+
+
+async def test_members_are_the_shown_ones_in_staff_s_order_as_the_api_answers(
+    db: AsyncSession,
+) -> None:
+    poetry = await new_discipline(db, "Poetry")
+    first = await _profile(db)
+    second = await _profile(db, disciplines=[poetry])
+    hidden = await _profile(db, shown=False, disciplines=[poetry])
+    ours = {str(first.id), str(second.id), str(hidden.id)}
+    every = [card for card in await public.members(db) if card.id in ours]
+    assert [card.id for card in every] == [str(first.id), str(second.id)]
+    assert all(isinstance(card, public.MemberCard) for card in every)
+    assert [card.id for card in await public.members(db, poetry)] == [str(second.id)]
+    with pytest.raises(Problem) as missing:
+        await public.members(db, "no-such-discipline")
+    assert (missing.value.code, missing.value.status) == ("roster.discipline_not_found", 404)
+
+
+async def test_a_member_is_their_page_a_move_for_a_slug_they_left_else_none(
+    db: AsyncSession,
+) -> None:
+    profile = await _profile(db, bio="In my own words.", links=["https://soundcloud.com/j-tone"])
+    found = await public.member(db, profile.slug)
+    assert isinstance(found, public.Member)
+    assert (found.id, found.bio, found.path) == (
+        str(profile.id),
+        "In my own words.",
+        service.path(profile),
+    )
+    assert [link.service for link in found.links] == ["SoundCloud"]
+    old = profile.slug
+    moved = await service.change(
+        db, profile.id, profile.version, {"slug": slug()}, by=STAFF, manages=True, edits=True
+    )
+    await db.commit()
+    assert await public.member(db, old) == public.MemberMoved(moved_to=service.path(moved))
+    hidden = await _profile(db, shown=False)
+    assert await public.member(db, hidden.slug) is None
+    assert await public.member(db, "nobody-here") is None
+    assert await public.member(db, "Not A Slug!") is None
+
+
+async def test_the_disciplines_and_the_page_are_the_api_s(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = await new_discipline(db, "Held")
+    empty = await new_discipline(db, "Empty")
+    await _profile(db, disciplines=[held])
+    slugs = [each.slug for each in await public.disciplines(db)]
+    assert held in slugs
+    assert empty not in slugs
+    assert all(isinstance(each, public.MemberDiscipline) for each in await public.disciplines(db))
+
+    async def collective(db: AsyncSession) -> Settings:
+        return Settings(title="The Collective", lead="Seven artists.", booking_link="/contact")
+
+    monkeypatch.setattr(service, "settings_of", collective)
+    assert await public.page(db) == public.CollectivePage(
+        title="The Collective", lead="Seven artists.", booking_link="/contact"
+    )
 
 
 async def test_search_reads_shown_members_alone(db: AsyncSession) -> None:
