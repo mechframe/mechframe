@@ -10,26 +10,27 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-11-28)
+## Current state (2026-11-29)
 
-- **v1.0 is at 83%** (51 of 61 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com). **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029); `mechframe upgrade kernel` is in (#111, #114; decision 0053).
-- **Hooks:** 1 to 8 (#97 to #110, decision 0052) and 11, item references (`kernel/backend/kernel/refs.py`, #153, decision 0072). Entitlements and profile tabs wait until just before Vibrant Mindz's step 5 and wave 2b.
-- **Modules built:** media 0.1.4, pages 0.1.1, blog 0.1.9, contact 0.1.2, embeds 0.1.2, campaigns 0.1.1, discography 0.1.5, audio-player 0.1.2, featured 0.1.0, social 0.1.0, reactions 0.2.0, portfolio 0.1.0 and comments 0.1.0. Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
+- **v1.0 is at 82%** (51 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com). **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029); `mechframe upgrade kernel` is in (#111, #114; decision 0053). It now takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
+- **Hooks:** 1 to 8 (#97 to #110, decision 0052) and 11, item references (`kernel/backend/kernel/refs.py`, #153, decision 0072); 11's uses and uploads are #179 (decision 0081), open. Hook 12, the site's options, is the side lane's next. Entitlements and profile tabs wait until just before Vibrant Mindz's step 5 and wave 2b.
+- **Modules built:** media 0.1.4, pages 0.1.1, blog 0.1.9, contact 0.1.2, embeds 0.1.2, campaigns 0.1.1, discography 0.1.5, audio-player 0.1.2, featured 0.1.0, social 0.1.0, reactions 0.2.0, portfolio 0.1.0, comments 0.1.0 and roster 0.1.0. Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`). It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed. Its steps 1 and 2 are done; the iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
-- **Step 3** (roster, portfolio, reactions, comments): reactions (#170, #173), portfolio (#171) and comments (#175) are built; roster is left.
-- **Next, main lane** (`dev plans/2026-11-28-next-session-m4p-video-players.md`): VM Website's board check of comments, then one contract for its ask C (uploaded video) with P1 and P2 (Players' Upload a track and the site's own players), for the owner, then the build.
-- **Side lane:** roster, step 3's last module (`dev plans/2026-11-28-side-lane-m16-roster.md`), contract first, in a worktree. Ask B, Bandcamp's own player, landed (#174). Two lanes run at once ("Two lanes", below).
+- **Step 3** (roster, portfolio, reactions, comments): all four are built, roster last (#177). It closes once VM Website's board checks of comments and roster pass; comments' came in on 2026-11-29 and is comments 0.1.1.
+- **Step 2b** is `dev plans/contracts/video-and-players.md`, VM Website's asks C, P1 and P2, approved 2026-11-29 as recommended: seven PRs, #178 landed and #179 open.
+- **Next, main lane** (`dev plans/2026-11-29-next-session-m4q-comments-videos.md`): land #179, then comments 0.1.1 to VM Website's boards, then media 0.2.0's videos.
+- **Side lane** (`dev plans/2026-11-29-side-lane-m17-site-options.md`), in a worktree: the site's options (hook 12, decision 0082), then featured 0.2.0's players the site names (P2). Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-11-28, about 11:00 to 18:00 Eastern (Claude Code, the owner's machine): session M4o, the main lane.
+2026-11-29, about 07:30 to 12:45 Eastern (Claude Code, the owner's machine): session M4p, the main lane.
 
-- **#173, reactions 0.1.1:** a count in the font's own figures and a pill's line height `normal`, to the Post board (VM Website's X1 and X2).
-- **#175, comments 0.1.0** (decision 0069): the owner approved its contract as recommended. Discussions under any module's live thing, through item references and the kernel's new `content.comments` slot (`CommentParts`). A guest's comment and anyone's first wait on Comments to approve. Each comment carries reactions' heart (reactions 0.2.0). Blog's posts come first (blog 0.1.9), and their approved comments join the post's server copy through the kernel's new page parts.
-- **The side lane** landed #174 (ask B, Bandcamp's own player; discography 0.1.5, embeds 0.1.2, decision 0075).
-- **The owner's call on VM Website's P1 and P2:** the main lane takes them with ask C, in one contract.
+- **The contract for asks C, P1 and P2** (`dev plans/contracts/video-and-players.md`): the owner approved it as recommended, all seven answers, and the side lane's split of featured into 0.2.0 (players the site names) and 0.2.1.
+- **#178, the kernel's uploads** (decision 0080, amending 0054): a ticket for one signed browser PUT, landing on the ticket's own key; `finish` copies it to the module's key and checks the copy; the prune takes each ticket at its day's end. Four review rounds shaped it.
+- **#179, hook 11's uses and uploads** (decision 0081): `refs.py`'s `USES` and the web slot `refs.upload`. Open.
+- **The side lane** landed #177, roster 0.1.0 (decision 0076).
 
 ## Read order
 
