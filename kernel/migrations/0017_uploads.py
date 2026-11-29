@@ -1,8 +1,9 @@
 """Uploads straight to the bucket (decision 0080, amending 0054; contract
 `dev plans/contracts/video-and-players.md` §3): one ticket for each file a
-browser is sending to the bucket through a signed PUT, spent by
-`uploads.finish`, and deleted with its file by `kernel.prune_uploads` once
-`expires_at` passes. An account deleted meanwhile leaves the ticket, its
+browser is sending to the bucket through a signed PUT to the ticket's own
+key, spent by `uploads.finish` (which copies the file to the module's key) or
+`cancel`, and deleted with what its own key holds by `kernel.prune_uploads`
+once `expires_at` passes. An account deleted meanwhile leaves the ticket, its
 `uploaded_by` null, so the prune still finds the file.
 
 Revision ID: kernel_0017
@@ -39,6 +40,7 @@ def upgrade() -> None:
         sa.Column("uploaded_by", sa.UUID(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint("size > 0", name=op.f("ck_kernel_upload_size_positive")),
         sa.ForeignKeyConstraint(
             ["uploaded_by"],

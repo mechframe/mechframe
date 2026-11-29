@@ -109,6 +109,16 @@ async def _key(db: AsyncSession, ticket: uploads.Ticket) -> str | None:
     return await db.scalar(select(Upload.key).where(Upload.id == ticket.id))
 
 
+async def _spent(db: AsyncSession, ticket: uploads.Ticket) -> bool:
+    db.expunge_all()
+    return await db.scalar(select(Upload.finished_at).where(Upload.id == ticket.id)) is not None
+
+
+def _held(ticket: uploads.Ticket) -> str:
+    """Where the browser's PUT lands: the ticket's own key, never the module's."""
+    return uploads.holding_key("probe", ticket.id)
+
+
 def _problem(info: pytest.ExceptionInfo[Problem], code: str, status: int) -> None:
     assert (info.value.code, info.value.status) == (code, status)
 
@@ -124,14 +134,35 @@ async def test_a_file_goes_straight_to_the_bucket_and_is_finished(
     assert ticket.headers["Content-Type"] == "video/mp4"
     assert ticket.headers["Content-Disposition"].startswith("attachment")
     assert ticket.expires_at - clock.now() > timedelta(hours=23)
-    assert f"/{PUBLIC}/{key}" in ticket.url
+    assert f"/{PUBLIC}/probe/uploads/{ticket.id}?" in ticket.url  # not the module's key
 
     await _put(ticket)
     landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
     await db.commit()
     assert landed == uploads.Landed(key, len(MP4), "video/mp4", True)
-    assert await _key(db, ticket) is None  # the ticket is spent
-    assert await storage.head(key, public=True) is not None  # and the file is the module's
+    assert await _spent(db, ticket)  # kept, spent, until the prune
+    assert await storage.head(key, public=True) is not None  # the file is the module's
+    assert await storage.head(_held(ticket), public=True) is None
+    with pytest.raises(Problem) as again:
+        await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    _problem(again, "kernel.upload_not_found", 404)
+
+
+async def test_a_put_sent_again_after_finish_never_reaches_the_file(
+    s3: Any, db: AsyncSession
+) -> None:
+    # The link works until it runs out, finished or not (Codex on #178): what it sends
+    # after the check lands on the ticket's own key, which the module never serves.
+    user = await _user(db)
+    ticket = await _begin(db, user)
+    await _put(ticket)
+    landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    await db.commit()
+    other = b"<html>" + MP4[6:]  # the same length and type, other bytes
+    await _put(ticket, other)
+    kept = await storage.get(landed.key, public=True)
+    assert kept is not None
+    assert kept.data == MP4
 
 
 async def test_a_file_over_its_limit_is_refused_before_any_link(
@@ -201,18 +232,21 @@ async def test_what_landed_must_be_what_was_signed(s3: Any, db: AsyncSession, wh
     ticket = await _begin(db, user)
     key = await _key(db, ticket)
     assert key is not None
+    held = _held(ticket)
     # moto checks no signature, so a different file can land, as a store that
     # doesn't sign the length would let it.
     if what == "size":
-        s3.put_object(Bucket=PUBLIC, Key=key, Body=MP4 + b"more", ContentType="video/mp4")
+        s3.put_object(Bucket=PUBLIC, Key=held, Body=MP4 + b"more", ContentType="video/mp4")
     elif what == "type":
-        s3.put_object(Bucket=PUBLIC, Key=key, Body=MP4, ContentType="text/html")
+        s3.put_object(Bucket=PUBLIC, Key=held, Body=MP4, ContentType="text/html")
     else:
-        s3.put_object(Bucket=PUBLIC, Key=key, Body=b"<html>" + MP4[6:], ContentType="video/mp4")
+        s3.put_object(Bucket=PUBLIC, Key=held, Body=b"<html>" + MP4[6:], ContentType="video/mp4")
     with pytest.raises(Problem) as mismatch:
         await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
     _problem(mismatch, "kernel.upload_mismatch", 422)
-    assert await storage.head(key, public=True) is None  # the file is gone at once
+    # Both copies are gone at once.
+    assert await storage.head(key, public=True) is None
+    assert await storage.head(held, public=True) is None
 
 
 async def test_a_cancel_takes_the_file_and_the_ticket(s3: Any, db: AsyncSession) -> None:
@@ -226,8 +260,12 @@ async def test_a_cancel_takes_the_file_and_the_ticket(s3: Any, db: AsyncSession)
     _problem(others, "kernel.upload_not_found", 404)
     await uploads.cancel(db, ticket.id, module="probe", by=user.id)
     await db.commit()
-    assert await _key(db, ticket) is None
+    assert await storage.head(_held(ticket), public=True) is None
     assert await storage.head(key, public=True) is None
+    assert await _spent(db, ticket)  # kept for the prune, as its link may still be used
+    with pytest.raises(Problem) as cancelled:
+        await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    _problem(cancelled, "kernel.upload_not_found", 404)
 
 
 def _context(database: Database) -> jobs.Context:
@@ -238,23 +276,26 @@ async def test_the_prune_takes_expired_tickets_and_their_files(
     s3: Any, db: AsyncSession, database: Database
 ) -> None:
     user = await _user(db)
-    old, fresh = await _begin(db, user), await _begin(db, user)
-    old_key, fresh_key = await _key(db, old), await _key(db, fresh)
-    assert old_key is not None
-    assert fresh_key is not None
-    await _put(old)
-    await _put(fresh)
-    stale = await db.get(Upload, old.id)
-    assert stale is not None
-    stale.expires_at = clock.now() - timedelta(seconds=1)
+    old, finished, fresh = await _begin(db, user), await _begin(db, user), await _begin(db, user)
+    for ticket in (old, finished, fresh):
+        await _put(ticket)
+    landed = await uploads.finish(db, finished.id, module="probe", by=user.id, looks_like=_is_mp4)
+    await db.commit()
+    await _put(finished)  # sent again after its finish
+    for ticket in (old, finished):
+        stale = await db.get(Upload, ticket.id)
+        assert stale is not None
+        stale.expires_at = clock.now() - timedelta(seconds=1)
     await db.commit()
 
     await uploads.PRUNE.run(_context(database), {})
     db.expunge_all()
-    assert await _key(db, old) is None
-    assert await storage.head(old_key, public=True) is None
-    assert await _key(db, fresh) == fresh_key
-    assert await storage.head(fresh_key, public=True) is not None
+    for ticket in (old, finished):
+        assert await _key(db, ticket) is None
+        assert await storage.head(_held(ticket), public=True) is None
+    assert await storage.head(landed.key, public=True) is not None  # the module's file stays
+    assert await _key(db, fresh) is not None
+    assert await storage.head(_held(fresh), public=True) is not None
 
 
 async def test_the_prune_waits_while_storage_is_off(db: AsyncSession, database: Database) -> None:

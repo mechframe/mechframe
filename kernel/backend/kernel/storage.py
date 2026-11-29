@@ -14,8 +14,8 @@ on a live site, set up the way R2 needs (path-style addressing, SigV4, region
   `unguessable_key`, and its module deletes it when the job ends.
 - **Uploads straight to the bucket** (decision 0080): `signed_put` signs a
   browser's PUT of one file, its type, length and download header fixed by
-  the signature; `head` and `peek` read back what landed. `kernel.uploads`
-  keeps the tickets.
+  the signature; `head` and `peek` read back what landed, and `copy` moves
+  it on the store's side. `kernel.uploads` keeps the tickets.
 - **Inline or download** (SPEC 15). Only PNG, JPEG, GIF, WebP and AVIF whose
   bytes match are stored inline. Everything else, SVG included, is stored as an
   attachment, and every signed link signs `attachment` in, so a page uploaded
@@ -410,6 +410,23 @@ async def signed_put(
         ExpiresIn=expires_in,
     )
     return SignedPut(str(url), {"Content-Type": content_type, "Content-Disposition": disposition})
+
+
+async def copy(source: str, key: str, *, public: bool = False) -> None:
+    """The file at `source` copied to `key` in the same bucket, its type and
+    download header with it, on the store's side: nothing passes through the
+    app. A copy is what `source` held when it was made."""
+    check_key(source)
+    check_key(key)
+    client, bucket, _ = _configured(public)
+    await _call(
+        "copy a file",
+        client.copy_object,
+        Bucket=bucket,
+        Key=key,
+        CopySource={"Bucket": bucket, "Key": source},
+        MetadataDirective="COPY",
+    )
 
 
 async def head(key: str, *, public: bool = False) -> StoredFile | None:

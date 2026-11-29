@@ -134,3 +134,5 @@ PRs 1 to 3 touch the kernel files the side lane may also touch: it's told before
 7. **media requires embeds, for a video's YouTube link?** *Recommended:* yes, `embeds.public.recognise`, as featured does; embeds has no tables or settings. *The other way:* media reads YouTube's ids itself, a second copy of embeds' rule.
 
 ## Changes after approval
+
+- **2026-11-29, #178's review (Codex):** a ticket's PUT lands on its own key, `<module>/uploads/<ticket id>`, not the module's. `finish` copies it to the module's key on the store's side (`storage.copy`) and checks the copy, so a link still in its 15 minutes can't send other bytes over the checked file. A spent ticket (`kernel_upload.finished_at`) stays until it expires, and the prune then deletes what its own key holds. Nothing changes for a module calling `begin`, `finish` and `cancel`.
