@@ -356,6 +356,21 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
 
+### `roster` 0.1.0 (experimental)
+
+A page per member of a collective, band or team: photo, what they do, bio, links and their work.
+
+No host variables of its own.
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `title` | string | `Members` | The Collective page's title |
+| `lead` | string | blank | The line under the Collective page's title |
+| `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
+| `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
+
 ### `social` 0.1.0 (experimental)
 
 Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.
@@ -383,12 +398,6 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `free_download_for_email` | bool | `false` | Offer a tagged free download in exchange for an email |
 | `credit_line` | string | `prod. by Vibrant Mindz` | Credit printed on every agreement |
-
-### `roster` 0.1.0 (planned, not built yet)
-
-A profile per member of a collective, band or team, gathering their work from other modules.
-
-No host variables of its own.
 
 ## Never on a live host
 

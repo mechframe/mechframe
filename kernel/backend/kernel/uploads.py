@@ -21,10 +21,15 @@ browser to the bucket in one signed PUT, and the app only checks what landed:
   checks the copy: a size or type that differs from the ticket's, or a start
   `looks_like` refuses, deletes both at once. It spends the ticket in the
   caller's transaction and answers the key, which is the module's from then on.
+  It leaves the ticket's own key alone, so a finish whose transaction rolls
+  back can be finished again (Codex on #178).
 - **`cancel`** deletes what landed and spends the ticket.
-- **`kernel.prune_uploads`**, hourly, deletes each expired ticket and what its
-  own key holds, spent or not, never the module's file; while storage is off
-  it waits.
+- **`kernel.prune_uploads`**, hourly, deletes what a ticket's own key holds,
+  and the ticket, once its link can't be used: a spent ticket once its link
+  has run out, any ticket once it has. A ticket that runs out unspent never
+  had a finish that committed, so a copy at the module's key, from a finish
+  rolled back, goes too: `begin` takes only a key that holds nothing. While
+  storage is off it waits.
 - **No route of the kernel's:** each module answers through its own routes,
   under its own permission. Its keys start with its id.
 - A caller's mistake (another module's key, a limit past `MAX_DIRECT_BYTES`,
@@ -39,7 +44,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import clock, jobs, storage
@@ -132,6 +137,13 @@ async def begin(
     limit = min(max_bytes, config.storage_max_bytes)
     if size > limit:
         raise _too_large(limit)
+    try:
+        taken = await storage.head(key, public=public)
+    except storage.StorageNotConfigured as error:
+        raise _storage_off() from error
+    if taken is not None:
+        # The prune deletes an unspent ticket's key: it must never be a file the module keeps.
+        raise ValueError(f"An upload's key holds nothing yet: {key} is taken.")
     ticket_id = uuid.uuid4()
     try:
         signed = await storage.signed_put(
@@ -205,10 +217,10 @@ async def finish(
             "kernel.upload_missing", 409, "The file hasn't arrived yet: send it, then try again."
         )
     # The copy is what the checks read: a PUT sent meanwhile changes only the ticket's own key.
+    # That key is the prune's, after the commit or not, so a finish rolled back can run again.
     await storage.copy(held, row.key, public=row.public)
     found = await storage.head(row.key, public=row.public)
     start = await storage.peek(row.key, PEEK_BYTES, public=row.public) or b""
-    await storage.delete(held, public=row.public)
     row.finished_at = clock.now()
     if (
         found is None
@@ -217,6 +229,7 @@ async def finish(
         or not looks_like(start)
     ):
         await storage.delete(row.key, public=row.public)
+        await storage.delete(held, public=row.public)
         raise Problem(
             "kernel.upload_mismatch",
             422,
@@ -239,25 +252,41 @@ async def cancel(db: AsyncSession, ticket_id: uuid.UUID, *, module: str, by: uui
     await db.flush()
 
 
+def _done() -> ColumnElement[bool]:
+    """A ticket whose link can't be used now: run out, or spent with its link run out."""
+    now = clock.now()
+    return or_(
+        Upload.expires_at <= now,
+        and_(
+            Upload.finished_at.is_not(None),
+            Upload.created_at <= now - timedelta(seconds=LINK_SECONDS),
+        ),
+    )
+
+
 async def _prune(ctx: jobs.Context) -> None:
-    """Deletes each expired ticket and what its own key holds, spent or not,
-    one to a transaction, each locked and checked again so a `finish` holding
-    it wins; the module's file is never touched. While storage is off it
-    deletes nothing: the ticket is what finds the file once storage is back."""
+    """Deletes each ticket whose link can't be used, and what its own key
+    holds, one to a transaction, each locked and checked again so a `finish`
+    holding it wins. An unspent ticket's copy at the module's key, from a
+    finish rolled back, goes too; a spent one's is the module's and stays.
+    While storage is off it deletes nothing: the ticket is what finds the
+    file once storage is back."""
     if storage_missing(get_config()):
         log.warning("Storage is off: the expired uploads wait for it to be back.")
         return
     async with ctx.sessions() as db:
-        gone = list(
-            (await db.scalars(select(Upload.id).where(Upload.expires_at <= clock.now()))).all()
-        )
+        gone = list((await db.scalars(select(Upload.id).where(_done()))).all())
     for ticket_id in gone:
         async with ctx.sessions() as db:
-            row = await db.get(Upload, ticket_id, with_for_update=True)
-            if row is None or row.expires_at > clock.now():
+            row = await db.scalar(
+                select(Upload).where(Upload.id == ticket_id, _done()).with_for_update()
+            )
+            if row is None:
                 continue
             try:
                 await storage.delete(holding_key(row.module, row.id), public=row.public)
+                if row.finished_at is None:
+                    await storage.delete(row.key, public=row.public)
             except storage.StorageNotConfigured:
                 continue  # its bucket is off: it waits, as above
             await db.execute(delete(Upload).where(Upload.id == ticket_id))
