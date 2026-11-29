@@ -294,9 +294,7 @@ async def test_uses_asks_every_pointer_of_the_modules_on() -> None:
     spotlight = Placements("Spotlight")
     deck = Placements("Deck", holds=(ALBUM, DRAFT))
     off = Placements("Off")
-    pointers = refs.build_pointers(
-        [_pointing("players", spotlight, deck), _pointing("radio", off)]
-    )
+    pointers = refs.build_pointers([_pointing("players", spotlight, deck), _pointing("radio", off)])
     refs.install({}, Switches("players"), pointers=pointers)
     try:
         found = await refs.uses(None, "music.track", [ALBUM, DRAFT, ALBUM])  # type: ignore[arg-type]
