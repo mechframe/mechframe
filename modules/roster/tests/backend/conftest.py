@@ -46,10 +46,16 @@ class Things(refs.Source):
     async def pick(
         self, db: AsyncSession, q: str | None, *, cursor: str | None, limit: int
     ) -> refs.RefPage:
-        if cursor is not None and cursor != "next":
+        # A page from the cursor's offset, and the next page's when there's more (cubic on #177).
+        if cursor is not None and not cursor.isdigit():
             raise ValueError("not a page")
+        start = int(cursor or 0)
         found = [ref for ref in self.held.values() if not q or q.lower() in ref.title.lower()]
-        return {"items": found[:limit], "next_cursor": None}
+        more = start + limit < len(found)
+        return {
+            "items": found[start : start + limit],
+            "next_cursor": str(start + limit) if more else None,
+        }
 
 
 @pytest.fixture(autouse=True)

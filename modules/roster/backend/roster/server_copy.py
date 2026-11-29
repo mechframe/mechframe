@@ -119,6 +119,12 @@ class Collective(server_copy.Pages):
                 server_copy.p(profile.line) if profile.line else "",
                 server_copy.p(disciplines) if disciplines else "",
                 *_paragraphs(profile.bio),
+                # Book, as the page draws it, for a visitor who runs no JavaScript (cubic on #177).
+                (
+                    server_copy.p(server_copy.link(f"Book {profile.name}", options.booking_link))
+                    if options.booking_link
+                    else ""
+                ),
                 (
                     server_copy.ul(
                         *(server_copy.link(each["service"], each["url"]) for each in shown["links"])

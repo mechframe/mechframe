@@ -63,9 +63,11 @@ export function EditDisciplines({ items, onClose }: { items: readonly AdminDisci
       return;
     }
     const position = Math.max(-1, ...items.map((each) => each.position)) + 1;
+    const typed = added;
     void act(async () => {
       await kernel.POST("/api/kernel/admin/terms", { body: { vocabulary: "roster_discipline", slug, label, position } });
-      setAdded("");
+      // Only what was sent is cleared: anything typed since stays (CodeRabbit on #177).
+      setAdded((now) => (now === typed ? "" : now));
     }, `${label} is added.`);
   }
 
@@ -89,6 +91,7 @@ export function EditDisciplines({ items, onClose }: { items: readonly AdminDisci
               <div className="mf-roster-edit-actions">
                 <Button
                   size="small"
+                  aria-label={`Rename ${each.label}`}
                   disabled={busy || !label.trim() || label.trim() === each.label}
                   onClick={() =>
                     void act(
@@ -102,6 +105,7 @@ export function EditDisciplines({ items, onClose }: { items: readonly AdminDisci
                 </Button>
                 <Button
                   size="small"
+                  aria-label={`Delete ${each.label}`}
                   disabled={busy}
                   onClick={() => void act(() => kernel.DELETE("/api/kernel/admin/terms/{term_id}", { params: { path: { term_id: each.id } } }), `${each.label} is deleted.`, each.id)}
                 >

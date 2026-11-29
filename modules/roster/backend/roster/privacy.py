@@ -10,11 +10,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import privacy
 from roster import service
-from roster.models import Profile
+from roster.models import Profile, Work
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:
-    rows = await db.scalars(select(Profile).where(Profile.user_id == subject.user_id))
+    rows = list(await db.scalars(select(Profile).where(Profile.user_id == subject.user_id)))
+    held = await service.disciplines_of(db, [row.id for row in rows])
+    work: dict[object, list[dict[str, str]]] = {row.id: [] for row in rows}
+    if rows:
+        for each in await db.scalars(
+            select(Work)
+            .where(Work.profile_id.in_([row.id for row in rows]))
+            .order_by(Work.position)
+        ):
+            work[each.profile_id].append({"type": each.ref_type, "id": str(each.ref_id)})
+    # The whole profile: its photo, disciplines, work and places too (cubic on #177).
     return {
         "profiles": [
             {
@@ -25,7 +35,12 @@ async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privac
                 "bio": row.bio,
                 "badge": row.badge,
                 "links": list(row.links or []),
+                "disciplines": [each["label"] for each in held.get(row.id, [])],
+                "photo_id": str(row.photo_id) if row.photo_id else None,
+                "work": work[row.id],
                 "shown": row.shown,
+                "on_ring": row.on_ring,
+                "position": row.position,
                 "added_at": row.created_at.isoformat(),
             }
             for row in rows

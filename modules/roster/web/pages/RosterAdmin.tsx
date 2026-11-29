@@ -294,6 +294,10 @@ export default function RosterAdmin() {
           }}
         />
       ) : null}
+      {editingDisciplines && disciplines.error ? (
+        // The dialog's list failed: say so, with Try again, rather than open nothing (CodeRabbit on #177).
+        <LoadError what="The disciplines" error={disciplines.error} onRetry={() => void disciplines.refetch()} />
+      ) : null}
       {editingDisciplines && disciplines.data ? (
         <EditDisciplines
           items={disciplines.data.items}

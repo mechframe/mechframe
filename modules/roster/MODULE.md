@@ -4,7 +4,7 @@ A page per member of a collective, band or team: their photo, what they do, thei
 
 ## What it does
 
-A profile has a name, an address under `/collective/` (made from the name, editable; an old one moves on to the new), a line saying what they do, any number of disciplines, a bio, a badge (such as "Solo work"), a photo from the media library (at least 600 px on its shorter side), up to eight https links (each named by its host: SoundCloud, Instagram and the rest), and its work: other modules' things through item references (hook 11), in the member's order. It's hidden until staff show it; a hidden profile has no public page. The disciplines are the kernel's taxonomy (`roster_discipline`): staff holding `kernel.taxonomy.manage` add, rename and delete them on Members.
+A profile has a name, an address under `/collective/` (made from the name, editable; an old one moves on to the new), a line saying what they do, up to 12 disciplines, a bio, a badge (such as "Solo work"), a photo from the media library (at least 600 px on its shorter side), up to eight https links (each named by its host: SoundCloud, Instagram and the rest), and its work: other modules' things through item references (hook 11), in the member's order. It's hidden until staff show it; a hidden profile has no public page. The disciplines are the kernel's taxonomy (`roster_discipline`): staff holding `kernel.taxonomy.manage` add, rename and delete them on Members.
 
 **Who may change a profile** (decision 0076): someone holding `roster.profile.edit`, such as a site's artist role, changes the profile linked to their account (its photo, line, disciplines, bio, links and work) only while they hold it. Staff holding `roster.profile.manage` change everything: the name, the address, the badge, showing it and putting it on the homepage ring, the order, and the account it's linked to. The kernel's `require_owner_or` lets through anyone holding the permission it names, so an artist role must hold `edit`, never `manage`.
 
@@ -53,6 +53,8 @@ They're saved on Settings under `kernel.settings.manage`, as every module's are.
 - `refs.py` gives `roster.profile` to any module that points at things through `kernel.refs`: discography's credits, featured's slots.
 
 ## Known limits
+
+- A site holds 500 members at most: the lists answer every one, and an order names each.
 
 - A member's work is picked, not gathered by credit: a new release shows on their page once someone adds it there (decision 0076). The profile-tabs hook (hook 10) waits for wave 2b's `profiles`.
 - No Videos tab: no kind credits a video to a person yet.

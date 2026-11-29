@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import re
+from urllib.parse import urlsplit
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kernel import Answer, Id, When
@@ -23,8 +26,10 @@ MAX_TITLE = 60
 MAX_LEAD = 300
 #: The disciplines one profile may hold.
 MAX_DISCIPLINES = 12
-#: The profiles an order names: every one, once.
-MAX_PROFILES = 200
+#: The most profiles a site holds (the service refuses one more): an order names every one, once.
+MAX_PROFILES = 500
+#: A kind of thing, as `kernel.refs` names it: `<module>.<name>`.
+_KIND = re.compile(r"[a-z][a-z0-9-]*\.[a-z][a-z0-9_]*")
 
 #: What breaks a line besides a control character: NEL and the line and
 #: paragraph separators, which str.splitlines() reads as line ends.
@@ -56,7 +61,13 @@ def site_link(value: str) -> str:
         return value
     if value.startswith("/") and not value.startswith("//") and "\\" not in value:
         return value
-    if value.lower().startswith("https://") and len(value) > len("https://"):
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname
+    except ValueError:
+        host = None
+    # An https address with a host of its own: not `https://?x` (cubic on #177).
+    if value.lower().startswith("https://") and host and "." in host and " " not in value:
         return value
     raise ValueError("A path on the site, such as /contact, or an address starting https://.")
 
@@ -96,7 +107,7 @@ class Settings(BaseModel):
     def _tabs(cls, names: dict[str, str]) -> dict[str, str]:
         out: dict[str, str] = {}
         for kind, label in names.items():
-            if len(kind) > MAX_TYPE or "." not in kind:
+            if len(kind) > MAX_TYPE or not _KIND.fullmatch(kind):
                 raise ValueError(f"{kind!r} isn't a kind of thing, such as blog.post.")
             label = one_line(label)
             if len(label) > MAX_TITLE:

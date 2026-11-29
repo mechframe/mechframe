@@ -24,7 +24,7 @@ function moved(work: readonly AdminWork[], from: number, to: number): AdminWork[
   return next;
 }
 
-function Picker({ kinds, has, onAdd, onClose }: { kinds: readonly { type: string; label: string }[]; has: ReadonlySet<string>; onAdd: (thing: AdminWork) => void; onClose: () => void }) {
+function Picker({ kinds, has, full, onAdd, onClose }: { kinds: readonly { type: string; label: string }[]; has: ReadonlySet<string>; full: boolean; onAdd: (thing: AdminWork) => void; onClose: () => void }) {
   const [kind, setKind] = useState(kinds[0]?.type ?? "");
   const [q, setQ] = useState("");
   const query = { type: kind, ...(q.trim() ? { q: q.trim() } : {}) };
@@ -84,7 +84,7 @@ function Picker({ kinds, has, onAdd, onClose }: { kinds: readonly { type: string
                 </span>
                 <Button
                   size="small"
-                  disabled={added}
+                  disabled={added || full}
                   aria-label={added ? `${each.title} is on this page` : `Add ${each.title}`}
                   onClick={() => {
                     onAdd(each);
@@ -99,6 +99,7 @@ function Picker({ kinds, has, onAdd, onClose }: { kinds: readonly { type: string
       ) : found.data && !found.hasNextPage ? (
         <p className="mf-roster-hint">Nothing live here{q.trim() ? " matches that" : " yet"}.</p>
       ) : null}
+      {full ? <p className="mf-roster-hint">The page holds {String(MAX_WORK)}: remove something to add more.</p> : null}
       {found.hasNextPage ? (
         <Button size="small" disabled={found.isFetchingNextPage} onClick={() => void found.fetchNextPage()}>
           Load more
@@ -132,7 +133,7 @@ export function WorkList({ work, onChange, error }: WorkListProps) {
                 <span className="mf-roster-work-words">
                   <span className="mf-roster-work-title">{title}</span>
                   <span className="mf-roster-work-line">
-                    {[labels.get(each.type) ?? each.type, each.gone ? "Gone from the site: saving keeps it until you remove it" : each.live ? each.line : "Not live yet: it shows once it is"].filter(Boolean).join(" · ")}
+                    {[labels.get(each.type) ?? each.type, each.gone ? "Gone from the site: saving keeps it until you remove it" : each.live ? each.line : "Not live yet: it shows once it's live"].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="mf-roster-work-actions">
@@ -187,8 +188,10 @@ export function WorkList({ work, onChange, error }: WorkListProps) {
         <Picker
           kinds={kinds.data.items}
           has={has}
+          full={work.length >= MAX_WORK}
           onAdd={(thing) => {
-            onChange([...work, thing]);
+            // Never past the page's limit, however fast the clicks (cubic and CodeRabbit on #177).
+            if (work.length < MAX_WORK) onChange([...work, thing]);
           }}
           onClose={() => {
             setPicking(false);

@@ -54,19 +54,23 @@ export default function CollectiveSettings() {
         <p className="mf-roster-hint">What each kind&rsquo;s tab is called. Empty is its own name; kinds with the same name share a tab.</p>
         {kinds.error ? <LoadError what="The kinds of thing" error={kinds.error} onRetry={() => void kinds.refetch()} inline /> : null}
         {(kinds.data?.items ?? []).map((kind) => (
-          <Field key={kind.type} label={kind.label} error={form.errors.tab_names}>
+          <Field key={kind.type} label={kind.label}>
             <Input
               value={names[kind.type] ?? ""}
               placeholder={kind.label}
               maxLength={60}
               onChange={(event) => {
-                const next = Object.fromEntries(Object.entries(names).filter(([type]) => type !== kind.type));
-                if (event.target.value.trim()) next[kind.type] = event.target.value;
+                // In the order they were, so typing a name back leaves nothing changed (cubic on #177).
+                const typed = event.target.value;
+                const next = typed.trim()
+                  ? Object.fromEntries([...Object.entries(names).map(([type, name]) => [type, type === kind.type ? typed : name] as const), ...(kind.type in names ? [] : [[kind.type, typed] as const])])
+                  : Object.fromEntries(Object.entries(names).filter(([type]) => type !== kind.type));
                 form.set("tab_names", next);
               }}
             />
           </Field>
         ))}
+        {form.errors.tab_names ? <p className="mf-field-error">{form.errors.tab_names}</p> : null}
       </fieldset>
     </div>
   );

@@ -12,7 +12,7 @@ export function MemberCardView({ member }: { member: MemberCard }) {
   return (
     <Link to={member.path} className="mf-roster-card">
       {member.photo ? (
-        <Picture image={member.photo} sizes="(min-width: 60rem) 300px, 100vw" className="mf-roster-card-photo" />
+        <Picture image={{ ...member.photo, decorative: true }} sizes="(min-width: 60rem) 300px, 100vw" className="mf-roster-card-photo" />
       ) : (
         <span className="mf-roster-card-plain" aria-hidden="true">
           {initialsOf(member.name)}

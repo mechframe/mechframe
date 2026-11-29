@@ -1365,7 +1365,7 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 200,
+            "maxItems": 500,
             "title": "Ids"
           }
         },

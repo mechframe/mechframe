@@ -51,8 +51,9 @@ export function pathOf(slug: string): string {
 export function initialsOf(name: string): string {
   const words = name.replace(/['’]/g, "").split(/\s+/).filter(Boolean);
   const [first, second] = words;
-  if (first !== undefined && second !== undefined) return `${first.charAt(0)}${second.charAt(0)}`.toUpperCase();
-  return (first ?? "").slice(0, 2).toUpperCase();
+  // By code point, so a name that starts with an emoji keeps it whole (cubic on #177).
+  if (first !== undefined && second !== undefined) return `${Array.from(first)[0] ?? ""}${Array.from(second)[0] ?? ""}`.toUpperCase();
+  return Array.from(first ?? "").slice(0, 2).join("").toUpperCase();
 }
 
 /** Whether a member's answer is the move an old slug left. */

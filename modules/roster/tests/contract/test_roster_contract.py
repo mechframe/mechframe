@@ -6,6 +6,8 @@ copy says of a member. Nothing here imports roster."""
 
 from __future__ import annotations
 
+import json
+import re
 import uuid
 from typing import Any
 
@@ -18,6 +20,17 @@ pytestmark = pytest.mark.db
 ADMIN = "/api/roster/admin/profiles"
 PUBLIC = "/api/roster/profiles"
 UNCHECKED = {"mechframe_unchecked": True}
+_LD = re.compile(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', re.S)
+
+
+def _data(html: str) -> list[dict[str, Any]]:
+    """Every JSON-LD object a page holds, a graph's members each on their own."""
+    found: list[dict[str, Any]] = []
+    for block in _LD.findall(html):
+        data = json.loads(block)
+        for each in data if isinstance(data, list) else data.get("@graph", [data]):
+            found.append(each)
+    return found
 
 
 async def _member_role(browser: Browser) -> str:
@@ -93,6 +106,13 @@ async def test_a_member_edits_their_own_profile_and_nothing_else(browser: Browse
     member = await browser.person(role)
     mine = await _profile(browser, user_id=member.id)
     theirs = await _profile(browser)
+    term = f"d-{uuid.uuid4().hex[:10]}"
+    made = await browser.http.post(
+        "/api/kernel/admin/terms",
+        json={"vocabulary": "roster_discipline", "slug": term, "label": "Poetry"},
+    )
+    assert made.status_code == 201, made.text
+    post = await _post(browser, "Unknown road")
     browser.forget()
     await browser.sign_in(member)
 
@@ -117,6 +137,18 @@ async def test_a_member_edits_their_own_profile_and_nothing_else(browser: Browse
     ]
     for fields in ({"shown": True}, {"name": "Someone new"}, {"badge": "Solo work"}):
         refused = await _save(browser, saved.json(), **fields)
+        assert refused.status_code == 403, (fields, refused.text)
+    # Their own disciplines and work too, and never on another's (cubic on #177).
+    owned = await _save(
+        browser, saved.json(), disciplines=[term], work=[{"type": "blog.post", "id": post}]
+    )
+    assert owned.status_code == 200, owned.text
+    assert [each["slug"] for each in owned.json()["disciplines"]] == [term]
+    assert [each["id"] for each in owned.json()["work"]] == [post]
+    again = await browser.http.get(f"{ADMIN}/{mine['id']}")
+    assert [each["id"] for each in again.json()["work"]] == [post]
+    for fields in ({"disciplines": [term]}, {"work": [{"type": "blog.post", "id": post}]}):
+        refused = await _save(browser, theirs, **fields)
         assert refused.status_code == 403, (fields, refused.text)
     other = await _save(browser, theirs, line="Not mine")
     assert other.status_code == 403, other.text
@@ -305,9 +337,24 @@ async def test_the_server_copy_reads_a_member_s_page(browser: Browser) -> None:
     page = await visitor.http.get(f"/collective/{shown['slug']}", extensions=UNCHECKED)
     assert page.status_code == 200, page.text
     assert "Rhymes about the river." in page.text
-    assert '"ProfilePage"' in page.text
+    # The JSON-LD itself, read as a crawler reads it (cubic on #177).
+    (profile_page,) = [each for each in _data(page.text) if each.get("@type") == "ProfilePage"]
+    person = profile_page["mainEntity"]
+    assert (person["@type"], person["name"], person["description"]) == (
+        "Person",
+        "J Tone",
+        "MC and producer",
+    )
+    assert person["url"].endswith(f"/collective/{shown['slug']}")
     listing = await visitor.http.get("/collective", extensions=UNCHECKED)
     assert listing.status_code == 200
-    assert "J Tone" in listing.text
+    (collection,) = [each for each in _data(listing.text) if each.get("@type") == "CollectionPage"]
+    listed = [each["url"] for each in collection["mainEntity"]["itemListElement"]]
+    assert any(url.endswith(f"/collective/{shown['slug']}") for url in listed)
+    assert not any(url.endswith(f"/collective/{hidden['slug']}") for url in listed)
+    sitemap = await visitor.http.get("/sitemap.xml", extensions=UNCHECKED)
+    assert sitemap.status_code == 200, sitemap.text
+    assert f"/collective/{shown['slug']}<" in sitemap.text
+    assert f"/collective/{hidden['slug']}<" not in sitemap.text
     missing = await visitor.http.get(f"/collective/{hidden['slug']}", extensions=UNCHECKED)
     assert missing.status_code == 404

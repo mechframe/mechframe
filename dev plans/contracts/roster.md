@@ -20,7 +20,7 @@ Each member of the collective gets a page, without a deploy. The Collective page
 - `name`: 1 to 120 characters, the name the member goes by;
 - `slug`: its address `/collective/<slug>`, made from the name and editable (120 at most, unique, blog's slug rule held by a CHECK). A changed slug leaves a move, so the old address still opens the page (blog's `slug_move`, §8, 5);
 - `line`: what they do, up to 80 characters ("MC, producer and poet"): the boards' `[Role]`;
-- its **disciplines**: any number of terms of the vocabulary `roster_discipline` ("Disciplines", not hierarchical), set through `taxonomy.tag` (hook 2), for the Collective page's filter;
+- its **disciplines**: up to 12 terms of the vocabulary `roster_discipline` ("Disciplines", not hierarchical), set through `taxonomy.tag` (hook 2), for the Collective page's filter;
 - `bio`: plain text up to 2,000 characters, line breaks kept;
 - `badge`: up to 30 characters or empty, a pill on the card and the page ("Solo work");
 - `photo_id`: a media image or none, at least 600 px on its shorter side;
@@ -38,10 +38,10 @@ Each member of the collective gets a page, without a deploy. The Collective page
 **HTTP** (`/api/roster`, behind `require_module("roster")`).
 
 **Public reads:**
-- `GET /profiles?discipline=` → `{items: [MemberCard]}`: the shown profiles, in order, 200 at most; with a discipline, those tagged with it. A discipline that isn't one is 404 `roster.discipline_not_found`.
+- `GET /profiles?discipline=` → `{items: [MemberCard]}`: the shown profiles, in order (a site holds 500 at most, as built); with a discipline, those tagged with it. A discipline that isn't one is 404 `roster.discipline_not_found`.
   - `MemberCard` is `{id, slug, name, line, badge, disciplines: [{slug, label}], photo: Picture | null, on_ring, path}`; `Picture` is media's.
 - `GET /disciplines` → `{items: [{slug, label}]}`: the disciplines that have a shown member, in the vocabulary's order.
-- `GET /profiles/{slug}` → `Member`, or `MemberMoved {moved_to}` for an old slug. A hidden profile or no profile is 404 `roster.profile_not_found`.
+- `GET /profiles/{slug}` → `Member`, or `MemberMoved {moved_to}` for an old slug of a shown profile. A hidden profile, an old slug of a hidden one, or no profile is 404 `roster.profile_not_found`, so a move never gives a hidden profile's address away.
   - `Member` is `MemberCard` plus `bio`, `links: [{url, service}]` and `tabs: [{label, items: [Ref]}]`.
   - `tabs` holds the live things of `work` only, in the member's order, each kind under its tab name (§8, 6); a tab with nothing live is left out. `Ref` is `kernel.refs.Ref`'s `{type, id, title, line, image, path}`.
 
@@ -194,7 +194,7 @@ Branch `roster`, migration `roster_0001`, `depends_on` `kernel_0014` and `media_
      - **The profile-tabs hook (hook 10) now.** Each module draws its own tab of what's credited to the member's account: portfolio's Art and blog's Posts in their own PRs, discography's Music in the main lane's, since its credits name a member's profile, not an account. It's automatic, as the AdminMember board's "Gathered automatically" says. But it's about five PRs, step 3 waits for all of them, a member with no account shows no work, crawlers don't read the tabs, and decision 0052's open question on the hook (a public name and handle) is asked now.
      - **Automatic by credit, through item references.** Hook 11 gains "what's credited to this account", so it's automatic and crawlers read it. It amends the kernel and SPEC, and portfolio, blog and discography each answer it in their own PRs.
 2. **A member's own permission.**
-   - *Recommended:* yes, `roster.profile.edit`, apart from staff's `roster.profile.manage`, as portfolio's `add` is. `require_owner_or` lets through anyone holding the permission it names, so an artist role given `manage`, as VM Website's planned seed does, could edit every member (decision 0074's trap). A member changes their photo, line, bio, links and work; staff alone change the name, the address, the badge, showing, the ring, the order and the account.
+   - *Recommended:* yes, `roster.profile.edit`, apart from staff's `roster.profile.manage`, as portfolio's `add` is. `require_owner_or` lets through anyone holding the permission it names, so an artist role given `manage`, as VM Website's planned seed does, could edit every member (decision 0074's trap). A member changes their photo, line, bio, links and work (and, since approval, their disciplines); staff alone change the name, the address, the badge, showing, the ring, the order and the account.
    - *The other ways:* a member changes their name and badge too; or one permission, and artists edit every profile.
 3. **Shown or hidden.** *Recommended:* a new profile starts hidden, and a hidden one has no public page (404, no search, no sitemap). The ring shows only shown members with "Show on the homepage ring". *The other way:* a new profile shows at once.
 4. **When a member's account is deleted or erased.** *Recommended:* the page stays, as the collective's, and loses its link to the account; staff delete the page if they're asked. *The other way:* the profile goes with the account.
@@ -221,7 +221,7 @@ None changes what was approved; each says what §2 meant, or adds what a screen 
 - **The answer models are named apart from other modules'**: `MemberDiscipline`, `MemberDisciplineList`, `AdminMemberDiscipline`, `AdminMemberDisciplineList`, `WorkKind` and `WorkKindList`. portfolio's `Discipline` and featured's `Kind` share the site's OpenAPI, and one name in two modules makes it rename both.
 - **A staff field sent unchanged by a member passes;** one they change is 403. The editor shows those fields read-only to a member and sends only what changed.
 - **New work must be there; work already on the page stays** when its thing is gone or its module is off, shown as "Gone from the site" until it's removed. The picker offers live things only, so a member's page never lists a draft.
-- **A profile holds 12 disciplines at most,** each once.
+- **A profile holds 12 disciplines at most,** each once, where the approved draft said any number: more is 422 `kernel.invalid_request`, the schema's own (§2 says so now).
 - **`PUT /admin/order`** answers the whole list as `GET /admin/profiles` does, with the notes' counts.
 - **The editor** lists the work in the member's order with each one's kind, not grouped by tab; its Save and View profile sit in the page's head, as the AdminMember board draws them. Added beyond the boards: Remove photo, and Delete this profile for staff.
 - **Links** collapse a repeat, and an empty field is left out.
@@ -230,3 +230,10 @@ None changes what was approved; each says what §2 meant, or adds what a screen 
   - the admin list's lookup of every profile's work asks `kernel.refs.find` in batches of 200 at most, each id once, so many profiles' work can't break the list or the order;
   - the picker reads past a source's pages of drafts (five at most) for live things, and Load more follows its cursor;
   - a role that manages profiles holds `roster.profile.edit` too: an admin route and a sidebar link name one permission each in the kernel, so Members names `edit` (MODULE.md's install notes).
+- **cubic and CodeRabbit on #177** (each behaviour with a test seen failing first):
+  - **a site holds 500 members at most:** every list answers all of them and an order names each, so the 501st is 422 `roster.too_many_profiles`. It replaces the draft's 200 on the public list, which left staff unable to order a site past 200;
+  - a link that won't parse is 422 `roster.bad_link`, a booking link needs a host of its own, and a tab name's kind must be `<module>.<name>`;
+  - the export holds the whole profile (its disciplines, photo, work and places); the server copy draws "Book {name}" while the setting has a link;
+  - roster's own downgrade test takes its rows from the kernel's tables and media's while they stay;
+  - the web: a hand-typed `?discipline=` that isn't a slug is not found; a filter loading draws no "Nothing here yet."; tab ids are their index; another member loading draws nothing rather than an error; the page doesn't wait for the others; the words' read can be retried; the picker stops at 48; a card's photo is decoration inside its link; initials by code point; the form's slug, link and accent rules as the server's; a body's `body.<field>` errors beside their field; a conflict answered with theirs throughout closes; the profile, Members and the Disciplines dialog say when the disciplines don't load; the dialog's Rename and Delete name their discipline, and a discipline typed while one is added stays; Settings' tab names keep their order and say their error once;
+  - **`public.ts` gives more than §2 listed:** `useCollectivePage`, `COLLECTIVE`, `initialsOf`, and the types `MemberCards`, `MemberLink`, `MemberMoved`, `MemberPhoto`, `MemberDiscipline`, `WorkItem` and `WorkTab`, for a site's own pages; MODULE.md's Extension points list them all.

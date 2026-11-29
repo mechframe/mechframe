@@ -223,6 +223,7 @@ describe("a profile's editor", () => {
     renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: member });
 
     expect(await screen.findByRole("textbox", { name: "Name" })).toHaveAttribute("readonly");
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveAttribute("readonly");
     expect(screen.getByRole("textbox", { name: "Badge" })).toHaveAttribute("readonly");
     expect(screen.queryByRole("switch", { name: "Show on the Collective page" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Account" })).not.toBeInTheDocument();
@@ -254,8 +255,10 @@ describe("a profile's editor", () => {
       [`GET ${ONE}`]: { status: 200, body: profile() },
       "GET /api/roster/admin/pick": { status: 200, body: { items: [{ type: "blog.post", id: "81111111-1111-4111-8111-111111111111", title: "Unknown road", line: "A post", image: null, live: true, gone: false }], next_cursor: null } },
       [`PATCH ${ONE}`]: async (request) => {
-        saves.push(await json(request));
-        return { status: 200, body: profile({ version: 2 }) };
+        const sent = await json(request);
+        saves.push(sent);
+        const kept = (sent.work as { type: string; id: string }[]).map((each) => ({ ...each, title: each.type === "blog.post" ? "Unknown road" : "Catalyst", line: "", image: null, live: true, gone: false }));
+        return { status: 200, body: profile({ version: saves.length + 1, work: kept }) };
       },
     });
     renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: staff });
@@ -276,6 +279,12 @@ describe("a profile's editor", () => {
           ],
         },
       ]);
+    });
+    // And Remove takes one off what the next save sends (cubic on #177).
+    await userEvent.click(screen.getByRole("button", { name: "Remove Catalyst" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves[1]).toEqual({ version: 2, work: [{ type: "blog.post", id: "81111111-1111-4111-8111-111111111111" }] });
     });
   });
 });
@@ -303,9 +312,20 @@ describe("the work picker", () => {
   });
 });
 
+describe("a read that fails", () => {
+  it("says the disciplines didn't load on a profile, with Try again (cubic on #177)", async () => {
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: profile() },
+      "GET /api/roster/admin/disciplines": { status: 500, body: { type: "about:blank", title: "Broken", status: 500, detail: "Broken.", code: "kernel.internal" } },
+    });
+    renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: member });
+    expect(await screen.findByRole("button", { name: /try again/i })).toBeInTheDocument();
+  });
+});
+
 describe("the Collective page", () => {
   it("shows the members and a filter that is an address", async () => {
-    routed({
+    const sent = routed({
       "GET /api/roster/profiles": { status: 200, body: { items: [card({ photo: PHOTO }), card({ id: OTHER, slug: "moya-brown", path: "/collective/moya-brown", name: "Moya Brown", badge: "", line: "" })] } },
       "GET /api/roster/disciplines": { status: 200, body: { items: [{ slug: "poetry", label: "Poetry" }] } },
     });
@@ -315,8 +335,14 @@ describe("the Collective page", () => {
     expect(screen.getByRole("link", { name: /J Tone/ })).toHaveAttribute("href", "/collective/j-tone");
     expect(screen.getByRole("link", { name: "Poetry" })).toHaveAttribute("href", "/collective?discipline=poetry");
     expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
-    // A photo when there is one; initials, hidden from screen readers, when there isn't.
-    expect(screen.getByRole("img", { name: "J Tone" })).toBeInTheDocument();
+    // Following the filter asks for that discipline's members (cubic on #177).
+    await userEvent.click(screen.getByRole("link", { name: "Poetry" }));
+    await waitFor(() => {
+      expect(sent.some((each) => new URL(each.url).searchParams.get("discipline") === "poetry")).toBe(true);
+    });
+    expect(await screen.findByRole("link", { name: "Poetry" })).toHaveAttribute("aria-current", "page");
+    // A photo when there is one, decoration inside a link its words name; initials, hidden, when there isn't.
+    expect(screen.getByRole("link", { name: /J Tone/ }).querySelector("img")).toHaveAttribute("alt", "");
     expect(screen.getByText("MB")).toHaveAttribute("aria-hidden", "true");
   });
 

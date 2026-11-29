@@ -13,6 +13,7 @@ from roster import public, service
 from roster.models import Profile
 from roster.schemas import NewProfile, ProfileChange, Settings
 from roster.server_copy import PAGES
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem, refs, server_copy, taxonomy
@@ -68,6 +69,9 @@ async def _problem(call: Any) -> Problem:
         (Settings, {"tab_names": {"blog.post": "x" * 61}}),
         (Settings, {"title": "   "}),
         (Settings, {"booking_link": "https://"}),
+        (Settings, {"booking_link": "https://?x"}),
+        (Settings, {"tab_names": {"Blog.Post": "Posts"}}),
+        (Settings, {"tab_names": {"blog.post.extra": "Posts"}}),
     ],
 )
 def test_the_bodies_refuse_what_won_t_do(model: Any, body: dict[str, Any]) -> None:
@@ -181,7 +185,8 @@ async def test_without_the_vocabulary_there_are_no_disciplines(
 async def test_the_reads_of_nothing_answer_nothing(db: AsyncSession) -> None:
     assert await public.profile_cards(db, []) == []
     assert await service.found_work(db, []) == {}
-    assert await service.unique_slug(db, slug(), exclude=uuid.uuid4())
+    base = slug()
+    assert await service.unique_slug(db, base, exclude=uuid.uuid4()) == base
 
 
 async def test_a_long_bio_is_cut_at_a_word_for_the_description(db: AsyncSession) -> None:
@@ -190,8 +195,8 @@ async def test_a_long_bio_is_cut_at_a_word_for_the_description(db: AsyncSession)
     assert PAGES is not None
     page = await PAGES.page(db, service.path(profile), {"slug": profile.slug})
     assert isinstance(page, server_copy.Page)
-    assert page.description.endswith("…")
-    assert len(page.description) <= 160
+    # Cut where a word ends, never inside one.
+    assert page.description == " ".join(["word"] * 31) + "…"
 
 
 # --- review round on #177 --------------------------------------------------------------------
@@ -240,3 +245,62 @@ async def test_the_picker_reads_on_past_a_page_of_drafts(
     page = await service.choices(db, paged.type, None, None)
     assert [each["title"] for each in page["items"]] == ["Live one"]
     assert page["next_cursor"] is None
+
+
+async def test_a_site_holds_so_many_members_and_no_more(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every list answers every profile, and an order names each, so the site
+    has a ceiling: one more than it is 422 (cubic and CodeRabbit on #177)."""
+    await _new(db)
+    count = await db.scalar(text("SELECT count(*) FROM roster_profile"))
+    monkeypatch.setattr(service, "MAX_PROFILES", int(count or 0))
+    refused = await _problem(service.create(db, {"name": "One more", "slug": slug()}, by=STAFF))
+    assert (refused.code, refused.status) == ("roster.too_many_profiles", 422)
+    await db.rollback()
+
+
+async def test_a_link_that_won_t_parse_is_422_not_an_error(db: AsyncSession) -> None:
+    profile = await _new(db)
+    refused = await _problem(_save(db, profile, {"links": ["https://["]}))
+    assert (refused.code, refused.status) == ("roster.bad_link", 422)
+    await db.rollback()
+
+
+async def test_the_export_holds_the_whole_profile_and_the_page_its_book_link(
+    db: AsyncSession, things: Things, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from roster import privacy as roster_privacy
+
+    from kernel import privacy
+
+    member = await make_person(db, "Lil' Ma", role=await make_role(db, service.EDIT))
+    discipline = await new_discipline(db, "Poetry")
+    thing = things.add("Catalyst")
+    profile = await _new(db, user_id=str(member))
+    await _save(
+        db,
+        profile,
+        {
+            "shown": True,
+            "disciplines": [discipline],
+            "work": [{"type": things.type, "id": str(thing)}],
+        },
+    )
+    (only,) = (
+        await roster_privacy.export_user_data(db, privacy.Subject(user_id=member, email="x@x.test"))
+    )["profiles"]
+    assert only["disciplines"] == ["Poetry"]
+    assert only["work"] == [{"type": things.type, "id": str(thing)}]
+    assert (only["on_ring"], only["photo_id"]) == (True, None)
+    from roster import server_copy as roster_copy
+
+    async def booked(db: AsyncSession) -> Settings:
+        return Settings(booking_link="/contact")
+
+    monkeypatch.setattr(roster_copy, "_settings", booked)
+    assert PAGES is not None
+    page = await PAGES.page(db, service.path(profile), {"slug": profile.slug})
+    assert isinstance(page, server_copy.Page)
+    assert 'href="/contact"' in str(page.words)
+    assert f"Book {profile.name}" in str(page.words)

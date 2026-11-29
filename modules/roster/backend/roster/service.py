@@ -57,8 +57,8 @@ COLLECTIVE = "/collective"
 PREFIX = "/collective/"
 EDIT = "roster.profile.edit"
 MANAGE = "roster.profile.manage"
-#: The most profiles a list answers.
-MAX_PROFILES = 200
+#: The most profiles a site holds: the lists answer all of them, and an order names each.
+MAX_PROFILES = 500
 #: The disciplines read in one page of the kernel's terms.
 MAX_TERMS = 500
 #: What a member may change on their own profile; every other field is staff's.
@@ -476,13 +476,18 @@ def _checked_links(urls: Sequence[str]) -> list[str]:
     for url in urls:
         if not url:
             continue
-        parts = urlsplit(url)
+        try:
+            parts = urlsplit(url)
+            host = parts.hostname
+            user = parts.username
+        except ValueError:  # an unmatched bracket, say (CodeRabbit on #177)
+            raise _bad_link("Each link is an address starting https://.") from None
         if (
             len(url) > MAX_LINK
             or parts.scheme.lower() != "https"
-            or not parts.hostname
-            or "." not in parts.hostname
-            or parts.username is not None
+            or not host
+            or "." not in host
+            or user is not None
             or "\\" in url
             or " " in url
         ):
@@ -859,6 +864,10 @@ async def create(db: AsyncSession, fields: dict[str, Any], *, by: uuid.UUID) -> 
     if user_id is not None:
         await _check_account(db, user_id)
         await _check_unlinked(db, user_id, None)
+    if (await db.scalar(select(func.count()).select_from(Profile)) or 0) >= MAX_PROFILES:
+        raise _invalid(
+            "name", "roster.too_many_profiles", f"A site holds {MAX_PROFILES} members at most."
+        )
     last = await db.scalar(select(func.max(Profile.position)))
     now = clock.now()
     profile = Profile(

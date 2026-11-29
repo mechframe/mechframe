@@ -109,12 +109,14 @@ export function body(form: Form, fields: readonly FormField[]): Omit<Change, "ve
 export function problems(form: Form): Partial<Record<FormField, string>> {
   const found: Partial<Record<FormField, string>> = {};
   if (!form.name.trim()) found.name = "A member needs a name.";
-  if (!SLUG.test(form.slug) || form.slug.length > MAX_SLUG) {
+  const slug = form.slug.trim();
+  if (!SLUG.test(slug) || slug.length > MAX_SLUG) {
     found.slug = "An address is lowercase letters, digits and single hyphens, such as j-tone.";
   }
   const links = form.links.map((each) => each.trim()).filter(Boolean);
   if (links.length > MAX_LINKS) found.links = `A member has ${String(MAX_LINKS)} links at most.`;
-  else if (links.some((each) => !/^https:\/\/[^\s/\\]+\.[^\s/\\]+/i.test(each))) found.links = "Each link is an address starting https://.";
+  // Anchored, with no address before the host, as the server has it (cubic on #177).
+  else if (links.some((each) => each.length > 500 || !/^https:\/\/[^\s/\\@?#]+\.[^\s/\\@?#]+(?:[/?#]\S*)?$/i.test(each))) found.links = "Each link is an address starting https://.";
   if (form.work.length > MAX_WORK) found.work = `A member's page lists ${String(MAX_WORK)} at most.`;
   return found;
 }
@@ -158,7 +160,7 @@ export function slugFor(name: string): string {
   return name
     .replace(/['’]/g, "")
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "") // every combining mark, as the server drops them (cubic on #177)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

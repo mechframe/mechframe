@@ -84,7 +84,8 @@ export function photoOf(image: Image): Photo {
 function fieldErrors(problem: unknown, field: FormField): string | undefined {
   if (!(problem instanceof ApiProblem)) return undefined;
   const sent = field === "photo" ? "photo_id" : field;
-  return problem.errors[sent]?.[0];
+  // The kernel names a body's field `body.<name>`, a service's `<name>` (cubic on #177).
+  return problem.errors[sent]?.[0] ?? problem.errors[`body.${sent}`]?.[0];
 }
 
 type EditorProps = {
@@ -157,7 +158,11 @@ function Editor({ profile, disciplines, manages, count }: EditorProps) {
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      // Theirs kept for every field: nothing to send, and the question is answered (CodeRabbit on #177).
+      setConflict(null);
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(ONE, { params: { path: { profile_id: onto.id } }, body: { version: onto.version, ...body(from, sent) } });
       if (!data) throw new Error("The site answered without the profile.");
@@ -428,7 +433,7 @@ function Editor({ profile, disciplines, manages, count }: EditorProps) {
                 }}
               />
               <p className="mf-roster-hint">
-                Ring position {String(saved.position + 1)} of {String(count)}. <Link to="/admin/roster">Members</Link> sets the order.
+                Number {String(saved.position + 1)} of {String(count)} in the order, hidden members too. <Link to="/admin/roster">Members</Link> sets it.
               </p>
             </Card>
           ) : null}
@@ -511,10 +516,12 @@ export default function ProfileEditor() {
   const one = useApiQuery("get", ONE, { params: { path: { profile_id: chosen } } }, { enabled: chosen !== "" });
   const disciplines = useApiQuery("get", DISCIPLINES);
   const listed = useApiQuery("get", LIST, {}, { enabled: manages });
-  if (one.error) {
+  if (one.error || disciplines.error) {
+    // Either read failing says so, with Try again, never a blank page (cubic and CodeRabbit on #177).
     return (
       <AdminPage page="Members" title="Member">
-        <LoadError what="The profile" error={one.error} onRetry={() => void one.refetch()} />
+        {one.error ? <LoadError what="The profile" error={one.error} onRetry={() => void one.refetch()} /> : null}
+        {disciplines.error ? <LoadError what="The disciplines" error={disciplines.error} onRetry={() => void disciplines.refetch()} /> : null}
       </AdminPage>
     );
   }

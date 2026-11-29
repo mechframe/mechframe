@@ -103,7 +103,7 @@ function Page({ member, others, booking, heading }: { member: MemberData; others
       </div>
       {member.tabs.length ? (
         <section aria-label="Work" className="mf-roster-work-tabs">
-          <Tabs label={`${member.name}'s work`} tabs={member.tabs.map((tab) => ({ id: tab.label, label: tab.label, panel: <TabPanel tab={tab} /> }))} />
+          <Tabs label={`${member.name}'s work`} tabs={member.tabs.map((tab, index) => ({ id: String(index), label: tab.label, panel: <TabPanel tab={tab} /> }))} />
         </section>
       ) : null}
       {others.length ? (
@@ -128,14 +128,16 @@ export default function Member() {
   const found = useMember(slug);
   const members = useMembers();
   const page = useCollectivePage();
-  const settled = !found.isPending && !members.isPending && !page.isPending;
+  // The others fill in when their list comes: only the member and the words hold the page (cubic on #177).
+  const settled = !found.isPending && !page.isPending;
   const [drawn, setDrawn] = useState(settled);
   if (settled && !drawn) setDrawn(true);
 
   if (found.error instanceof ApiProblem && found.error.status === 404) return <NotFound />;
   if (found.data && isMoved(found.data)) return <Navigate to={found.data.moved_to} replace />;
   if (!drawn) return null;
-  if (found.error || !found.data) return <LoadError what="The member's page" error={found.error} onRetry={() => void found.refetch()} />;
+  if (found.error) return <LoadError what="The member's page" error={found.error} onRetry={() => void found.refetch()} />;
+  if (!found.data) return null; // another member's, on its way
 
   const member = found.data;
   const others = (members.data?.items ?? []).filter((each) => each.id !== member.id);
@@ -144,6 +146,7 @@ export default function Member() {
     <>
       <Seo title={site ? `${member.name} · ${site.name}` : member.name} description={description} path={pathOf(member.slug)} />
       <Page member={member} others={others} booking={page.data?.booking_link ?? ""} heading={page.data?.title ?? "Members"} />
+      {page.error ? <LoadError what="The page's words" error={page.error} onRetry={() => void page.refetch()} /> : null}
     </>
   );
 }

@@ -28,7 +28,8 @@ export default function Collective() {
   const [drawn, setDrawn] = useState(settled);
   if (settled && !drawn) setDrawn(true);
 
-  if (members.error instanceof ApiProblem && members.error.code === "roster.discipline_not_found") return <NotFound />;
+  // A discipline that isn't one is not found, a hand-typed one that isn't even a slug too (cubic on #177).
+  if (members.error instanceof ApiProblem && (members.error.code === "roster.discipline_not_found" || (discipline !== "" && members.error.code === "kernel.invalid_request"))) return <NotFound />;
   if (!drawn) return null;
 
   const title = page.data?.title ?? "Members";
@@ -75,7 +76,7 @@ export default function Collective() {
             ))}
           </ul>
         </section>
-      ) : (
+      ) : members.isPending ? null : (
         <p className="mf-roster-empty">Nothing here yet.</p>
       )}
     </div>
