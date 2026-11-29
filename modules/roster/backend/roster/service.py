@@ -864,6 +864,9 @@ async def create(db: AsyncSession, fields: dict[str, Any], *, by: uuid.UUID) -> 
     if user_id is not None:
         await _check_account(db, user_id)
         await _check_unlinked(db, user_id, None)
+    # One add at a time until the caller's transaction ends, so two at the last
+    # free place can't both count it free (CodeRabbit on #177).
+    await db.execute(sa.text("SELECT pg_advisory_xact_lock(hashtext('roster.profile.create'))"))
     if (await db.scalar(select(func.count()).select_from(Profile)) or 0) >= MAX_PROFILES:
         raise _invalid(
             "name", "roster.too_many_profiles", f"A site holds {MAX_PROFILES} members at most."

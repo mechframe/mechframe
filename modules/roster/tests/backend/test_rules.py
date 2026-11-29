@@ -304,3 +304,33 @@ async def test_the_export_holds_the_whole_profile_and_the_page_its_book_link(
     assert isinstance(page, server_copy.Page)
     assert 'href="/contact"' in str(page.words)
     assert f"Book {profile.name}" in str(page.words)
+
+
+async def test_two_adds_at_the_limit_make_one_profile(
+    database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The count and the insert are one step: two adds at the last free place
+    make one profile and one 422, never one past the limit. Each add holds its
+    transaction open after its insert, so they really race (CodeRabbit on #177)."""
+    import asyncio
+
+    async with database.sessions() as db:
+        count = int(await db.scalar(text("SELECT count(*) FROM roster_profile")) or 0)
+    monkeypatch.setattr(service, "MAX_PROFILES", count + 1)
+    outcomes: list[str] = []
+
+    async def add(name: str) -> None:
+        async with database.sessions() as session:
+            try:
+                await service.create(session, {"name": name, "slug": slug()}, by=STAFF)
+                await asyncio.sleep(0.3)
+                await session.commit()
+                outcomes.append("added")
+            except Problem as problem:
+                await session.rollback()
+                outcomes.append(problem.code)
+
+    await asyncio.gather(add("First"), add("Second"))
+    assert sorted(outcomes) == ["added", "roster.too_many_profiles"]
+    async with database.sessions() as db:
+        assert await db.scalar(text("SELECT count(*) FROM roster_profile")) == count + 1
