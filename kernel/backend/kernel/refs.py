@@ -304,6 +304,11 @@ async def uses(db: AsyncSession, type: str, ids: Iterable[uuid.UUID]) -> dict[uu
             continue
         for pointer in pointers:
             answered = await pointer.uses(db, type, wanted)
+            if not isinstance(answered, dict):
+                raise ValueError(
+                    f"{module}'s USES answered {type} with something that isn't a mapping "
+                    "of ids to lists of refs.Use."
+                )
             for each, places in answered.items():
                 if not isinstance(places, list) or not all(isinstance(use, Use) for use in places):
                     raise ValueError(

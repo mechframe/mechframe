@@ -319,6 +319,8 @@ async def test_uses_answers_only_what_was_asked_and_refuses_what_isnt_a_use() ->
         {stray: [refs.Use("Stray", "/admin/stray")]},  # an id nobody asked for
         {ALBUM: ["Spotlight"]},
         {ALBUM: refs.Use("Spotlight", "/admin/spotlight")},
+        None,  # not a mapping at all (CodeRabbit on #179)
+        [refs.Use("Spotlight", "/admin/spotlight")],
     ]
 
     class Wrong(refs.Pointer):
@@ -328,7 +330,7 @@ async def test_uses_answers_only_what_was_asked_and_refuses_what_isnt_a_use() ->
     refs.install({}, None, pointers=refs.build_pointers([_pointing("players", Wrong())]))
     try:
         assert await refs.uses(None, "music.track", [ALBUM]) == {}  # type: ignore[arg-type]
-        for _ in range(2):
+        for _ in range(4):
             with pytest.raises(ValueError, match="players"):
                 await refs.uses(None, "music.track", [ALBUM])  # type: ignore[arg-type]
         with pytest.raises(ValueError, match="At most"):
