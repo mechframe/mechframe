@@ -307,7 +307,8 @@
           "prose.embed",
           "content.share",
           "content.reactions",
-          "content.comments"
+          "content.comments",
+          "refs.upload"
         ]
       }
     },

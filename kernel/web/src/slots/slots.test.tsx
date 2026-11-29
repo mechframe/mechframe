@@ -64,6 +64,38 @@ describe("useSlot", () => {
     expect(screen.getByRole("status")).toHaveTextContent("blog:Blog,blog:Drafts");
   });
 
+  it("offers a refs.upload only to those who hold its permission (decision 0081)", () => {
+    const music = defineModule({
+      id: "music",
+      routes: { public: [], member: [], admin: [] },
+      slots: {
+        "refs.upload": [
+          {
+            type: "music.track",
+            label: "Upload a track",
+            hint: "WAV or MP3.",
+            into: "Music",
+            accept: ".wav,.mp3",
+            multiple: true,
+            permission: "music.release.manage",
+            lazy: () => Promise.resolve({ default: { upload: () => Promise.resolve({ id: "1", title: "t" }) } }),
+          },
+        ],
+      },
+    });
+    function Offers() {
+      return <output>{useSlot("refs.upload").map((offer) => `${offer.type}:${offer.label}`).join(",")}</output>;
+    }
+    const { unmount } = renderWithKernel(<Offers />, { modules: [music] });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    unmount();
+    renderWithKernel(<Offers />, {
+      modules: [music],
+      session: testUser({ roles: ["member", "editor"], permissions: ["music.release.manage"] }),
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("music.track:Upload a track");
+  });
+
   it("is empty until the modules on are known", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
     renderWithKernel(<Labels />, { modules: [blog], on: "loading" });

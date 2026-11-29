@@ -56,6 +56,37 @@ export type CommentPartProps = { type: string; id: string };
 /** The comments under a thing on a public page (`content.comments`). `id` names it within its module. */
 export type ContentCommentsEntry = { id: string; lazy: LazyOf<CommentPartProps> };
 
+/** How far a thing made from a file is from ready (`RefUploader.readiness`): its percent, if known, and its row's words. */
+export type RefReadiness = { percent: number | null; words: string; failed: boolean };
+
+/**
+ * What a `refs.upload` entry loads (decision 0081): `upload` sends one file through
+ * its module's own routes, telling `sent` its bytes as they go, and answers the thing
+ * made; it throws an `ApiProblem` whose words go on the file's row. `readiness`, if
+ * given, answers how far that thing is from ready, null once it is.
+ */
+export type RefUploader = {
+  upload: (file: File, sent: (bytes: number) => void, signal: AbortSignal) => Promise<{ id: string; title: string }>;
+  readiness?: (id: string, signal: AbortSignal) => Promise<RefReadiness | null>;
+};
+
+/**
+ * An offer to make a thing of the module's own `type` from a file (`refs.upload`,
+ * decision 0081), which a module that points draws where it adds that type: featured's
+ * picker. `label` is its button ("Upload a track"), `hint` the words beside it, `into`
+ * where the thing goes ("Music"), `accept` and `multiple` the file input's.
+ */
+export type RefUploadEntry = {
+  type: string;
+  label: string;
+  hint: string;
+  into: string;
+  accept: string;
+  multiple: boolean;
+  permission: string;
+  lazy: () => Promise<{ default: RefUploader }>;
+};
+
 /** A link in a menu. `to` is a path on this site. */
 export type LinkEntry = {
   label: string;
@@ -90,6 +121,8 @@ export type Slots = {
   "content.reactions"?: ContentReactionsEntry[];
   /** The comments a module's public page draws under its things with `CommentParts` (decision 0069). */
   "content.comments"?: ContentCommentsEntry[];
+  /** Offers to make a thing from a file, which a module that points draws where it adds that type (decision 0081). */
+  "refs.upload"?: RefUploadEntry[];
 };
 
 export type SlotName = keyof Slots;
@@ -111,6 +144,7 @@ export const SLOT_NAMES = [
   "content.share",
   "content.reactions",
   "content.comments",
+  "refs.upload",
 ] as const satisfies readonly SlotName[];
 
 /** The slots the kit draws in its text, their parts given props: never a `SlotOutlet`. */
@@ -123,12 +157,16 @@ export const TEXT_SLOTS = ["editor.tools", "prose.embed"] as const satisfies rea
  */
 export const GIVEN_SLOTS = [...TEXT_SLOTS, "content.share", "content.reactions", "content.comments"] as const satisfies readonly SlotName[];
 
+/** The slots that hold offers a module reads with `useSlot` and draws itself: never a part or a `SlotOutlet` (decision 0081). */
+export const DATA_SLOTS = ["refs.upload"] as const satisfies readonly SlotName[];
+
 export type LinkSlotName = (typeof LINK_SLOTS)[number];
+export type DataSlotName = (typeof DATA_SLOTS)[number];
 export type TextSlotName = (typeof TEXT_SLOTS)[number];
 export type GivenSlotName = (typeof GIVEN_SLOTS)[number];
-export type PartSlotName = Exclude<SlotName, LinkSlotName | GivenSlotName>;
+export type PartSlotName = Exclude<SlotName, LinkSlotName | GivenSlotName | DataSlotName>;
 /** The slots a `SlotOutlet` can show. */
-export type OutletSlotName = Exclude<SlotName, GivenSlotName>;
+export type OutletSlotName = Exclude<SlotName, GivenSlotName | DataSlotName>;
 
 /**
  * A link slot's entries loaded from the module's own API (decision 0056): each

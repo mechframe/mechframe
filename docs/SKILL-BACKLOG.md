@@ -31,6 +31,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Item references (hook 11, #153, decision 0072):** only `module-contract-lint`'s hooks section has it so far (CubicDev on #153). `mechframe-module-extractor`'s step for filling `refs.py` and `mechframe-hook-designer`'s batch table wait for the next skill batch, with the account copies of all three.
 
+**Hook 11's uses and uploads (decision 0081):** `module-contract-lint`'s item-references line now covers `refs.py`'s `USES` and the web's `refs.upload`. Its account copy needs the same edit at the next batch, with the extractor's step for `refs.py`.
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |

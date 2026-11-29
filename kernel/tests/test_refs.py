@@ -222,3 +222,120 @@ async def test_find_answers_only_what_was_asked(tracks: Tracks) -> None:
 
     tracks.find = everything  # type: ignore[method-assign]
     assert await refs.find(None, "music.track", [ALBUM]) == {}  # type: ignore[arg-type]
+
+
+# --- uses: where a module that points places a thing (decision 0081) ----------------------
+
+
+class Placements(refs.Pointer):
+    """A players module's lists, which hold music's tracks."""
+
+    def __init__(self, label: str, *, holds: Sequence[uuid.UUID] = (ALBUM,)) -> None:
+        self.label = label
+        self.holds = tuple(holds)
+        self.asked: list[tuple[str, tuple[uuid.UUID, ...]]] = []
+
+    async def uses(
+        self, db: AsyncSession, type: str, ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, list[refs.Use]]:
+        self.asked.append((type, tuple(ids)))
+        if type != "music.track":
+            return {}
+        return {
+            each: [refs.Use(f"{self.label} player", f"/admin/{self.label.lower()}")]
+            for each in ids
+            if each in self.holds
+        }
+
+
+def _pointing(module_id: str, *pointers: Any) -> InstalledModule:
+    return InstalledModule(_module(module_id).manifest, pointers=tuple(pointers))
+
+
+def test_only_a_module_that_points_gives_uses() -> None:
+    spotlight = Placements("Spotlight")
+    found = refs.build_pointers([_pointing("players", spotlight), _module("music", Tracks())])
+    assert found == {"players": (spotlight,)}  # music points at nothing and loses nothing
+
+
+def test_what_isnt_a_pointer_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"players's .* in USES isn't a refs.Pointer"):
+        refs.build_pointers([_pointing("players", object())])
+
+
+def test_load_module_finds_uses_in_refs_py(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Discovery itself: a test that builds InstalledModule by hand passes without it.
+    package = tmp_path / "pointing"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "refs.py").write_text(textwrap.dedent("""
+            from kernel import refs
+
+            class Lists(refs.Pointer):
+                async def uses(self, db, type, ids):
+                    return {}
+
+            USES = (Lists(),)
+            """))
+    manifest = tmp_path / "module.json"
+    manifest.write_text('{"id": "pointing", "name": "Pointing", "version": "0.1.0"}')
+    monkeypatch.syspath_prepend(str(tmp_path))
+    try:
+        found = load_module(manifest)
+        assert [type(each).__name__ for each in found.pointers] == ["Lists"]
+        assert found.referable == ()
+        assert list(refs.build_pointers([found])) == ["pointing"]
+    finally:
+        for name in [each for each in sys.modules if each.startswith("pointing")]:
+            del sys.modules[name]
+
+
+async def test_uses_asks_every_pointer_of_the_modules_on() -> None:
+    spotlight = Placements("Spotlight")
+    deck = Placements("Deck", holds=(ALBUM, DRAFT))
+    off = Placements("Off")
+    pointers = refs.build_pointers(
+        [_pointing("players", spotlight, deck), _pointing("radio", off)]
+    )
+    refs.install({}, Switches("players"), pointers=pointers)
+    try:
+        found = await refs.uses(None, "music.track", [ALBUM, DRAFT, ALBUM])  # type: ignore[arg-type]
+        assert found == {
+            ALBUM: [
+                refs.Use("Spotlight player", "/admin/spotlight"),
+                refs.Use("Deck player", "/admin/deck"),
+            ],
+            DRAFT: [refs.Use("Deck player", "/admin/deck")],
+        }
+        assert spotlight.asked == [("music.track", (ALBUM, DRAFT))]  # each id once
+        assert off.asked == []  # a module that's off is never asked
+        assert await refs.uses(None, "music.track", []) == {}  # type: ignore[arg-type]
+        assert len(spotlight.asked) == 1  # nothing to look up asks nothing
+    finally:
+        refs.install({}, None)
+
+
+async def test_uses_answers_only_what_was_asked_and_refuses_what_isnt_a_use() -> None:
+    stray = uuid.uuid4()
+    answers: list[Any] = [
+        {stray: [refs.Use("Stray", "/admin/stray")]},  # an id nobody asked for
+        {ALBUM: ["Spotlight"]},
+        {ALBUM: refs.Use("Spotlight", "/admin/spotlight")},
+    ]
+
+    class Wrong(refs.Pointer):
+        async def uses(self, db: Any, type: str, ids: Sequence[uuid.UUID]) -> Any:
+            return answers.pop(0)
+
+    refs.install({}, None, pointers=refs.build_pointers([_pointing("players", Wrong())]))
+    try:
+        assert await refs.uses(None, "music.track", [ALBUM]) == {}  # type: ignore[arg-type]
+        for _ in range(2):
+            with pytest.raises(ValueError, match="players"):
+                await refs.uses(None, "music.track", [ALBUM])  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="At most"):
+            await refs.uses(None, "music.track", [uuid.uuid4() for _ in range(refs.MAX_IDS + 1)])  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="type"):
+            await refs.uses(None, "Music", [ALBUM])  # type: ignore[arg-type]
+    finally:
+        refs.install({}, None)

@@ -28,6 +28,20 @@ that doesn't take part gives no `refs.py` and loses nothing.
   or that no module gives, is `UnknownType`.
 - **No HTTP route of the kernel's:** a module that points answers through
   its own routes, under its own permission.
+
+**Uses** (decision 0081): a module that points MAY say where it places
+another's things, so the module that owns them can show "Used in" and hold a
+delete. Its `refs.py` gives `USES`, each a `refs.Pointer`:
+
+    class Placements(refs.Pointer):
+        async def uses(self, db, type, ids):
+            return {item_id: [refs.Use("Videos player", "/admin/featured?slot=videos")], ...}
+
+    USES = (Placements(),)
+
+`kernel.refs.uses(db, type, ids)` asks the pointers of the modules that are
+on. A pointer's error is its caller's: a delete it guards fails rather than
+lose a use.
 """
 
 from __future__ import annotations
@@ -77,6 +91,15 @@ class Ref:
     open: bool = True
 
 
+@dataclass(frozen=True)
+class Use:
+    """Where a module places a thing: `label` names the place for people
+    ("Videos player"), `link` goes to it on the admin."""
+
+    label: str
+    link: str
+
+
 class RefPage(TypedDict):
     items: list[Ref]
     next_cursor: str | None
@@ -99,6 +122,17 @@ class Source(ABC):
     ) -> RefPage:
         """A page of things to choose from, drafts too: those matching `q`
         when it's given, newest edit first, at most `limit`."""
+
+
+class Pointer(ABC):
+    """A module's places for other modules' things (decision 0081)."""
+
+    @abstractmethod
+    async def uses(
+        self, db: AsyncSession, type: str, ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, list[Use]]:
+        """Where each thing of `type` among `ids` is placed: an id left out is
+        placed nowhere."""
 
 
 class UnknownType(LookupError):
@@ -141,16 +175,41 @@ def build(installed: Iterable[InstalledModule]) -> dict[str, Source]:
     return found
 
 
+def build_pointers(installed: Iterable[InstalledModule]) -> dict[str, tuple[Pointer, ...]]:
+    """Each module that points, by id, and its pointers. ValueError, naming
+    the module, for what isn't a pointer."""
+    found: dict[str, tuple[Pointer, ...]] = {}
+    for module in installed:
+        for pointer in module.pointers:
+            if not isinstance(pointer, Pointer):
+                raise ValueError(f"{module.id}'s {pointer!r} in USES isn't a refs.Pointer.")
+        if module.pointers:
+            found[module.id] = tuple(module.pointers)
+    return found
+
+
 _sources: dict[str, Source] = {}
+_pointers: dict[str, tuple[Pointer, ...]] = {}
 _switches: _Switches | None = None
 
 
-def install(sources: Mapping[str, Source], switches: _Switches | None) -> None:
-    """Sets the sources, and the modules' switches it asks which are on:
-    `assemble` calls it. Without switches, every source counts as on."""
-    global _sources, _switches
+def install(
+    sources: Mapping[str, Source],
+    switches: _Switches | None,
+    *,
+    pointers: Mapping[str, Sequence[Pointer]] | None = None,
+) -> None:
+    """Sets the sources and the pointers, and the modules' switches it asks
+    which are on: `assemble` calls it. Without switches, every module counts as on."""
+    global _sources, _pointers, _switches
     _sources = dict(sources)
+    _pointers = {module: tuple(found) for module, found in (pointers or {}).items()}
     _switches = switches
+
+
+async def _modules_on(db: AsyncSession) -> frozenset[str] | None:
+    """The modules on, or None while there are no switches (all on)."""
+    return None if _switches is None else await _switches.on(db)
 
 
 async def _on(db: AsyncSession) -> dict[str, Source]:
@@ -222,3 +281,35 @@ async def pick(
             "with a string or null next_cursor."
         )
     return {"items": items, "next_cursor": after}
+
+
+async def uses(db: AsyncSession, type: str, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[Use]]:
+    """Where each thing of `type` among `ids` is placed, by every pointer of
+    the modules that are on, in their id order: an id left out is placed
+    nowhere. Each id is asked once, and only what was asked is answered.
+    ValueError for a type that isn't `<id>.<name>`, past MAX_IDS, and for a
+    pointer's answer that isn't lists of `refs.Use`, naming its module."""
+    if len(type) > MAX_TYPE or not TYPE.fullmatch(type):
+        raise ValueError(f"{type!r} isn't a type: <module id>.<name>.")
+    wanted = list(dict.fromkeys(ids))
+    if not wanted:
+        return {}
+    if len(wanted) > MAX_IDS:
+        raise ValueError(f"At most {MAX_IDS} ids are looked up at once.")
+    on = await _modules_on(db)
+    asked = set(wanted)
+    found: dict[uuid.UUID, list[Use]] = {}
+    for module, pointers in sorted(_pointers.items()):
+        if on is not None and module not in on:
+            continue
+        for pointer in pointers:
+            answered = await pointer.uses(db, type, wanted)
+            for each, places in answered.items():
+                if not isinstance(places, list) or not all(isinstance(use, Use) for use in places):
+                    raise ValueError(
+                        f"{module}'s USES answered {type} with something that isn't a list "
+                        "of refs.Use."
+                    )
+                if each in asked and places:
+                    found.setdefault(each, []).extend(places)
+    return found

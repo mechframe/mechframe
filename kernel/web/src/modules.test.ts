@@ -125,6 +125,41 @@ describe("defineModule", () => {
   });
 });
 
+describe("refs.upload (decision 0081)", () => {
+  const uploader = () => Promise.resolve({ default: { upload: () => Promise.resolve({ id: "1", title: "t" }) } });
+  const entry = {
+    type: "blog.post",
+    label: "Upload a post",
+    hint: "Markdown, up to 1 MB.",
+    into: "Posts",
+    accept: ".md",
+    multiple: true,
+    permission: "blog.post.write",
+    lazy: uploader,
+  };
+
+  it("takes an offer to make the module's own type from a file", () => {
+    const definition = blog({ slots: { "refs.upload": [entry] } });
+    expect(defineModule(definition)).toBe(definition);
+  });
+
+  it("refuses another module's type, a type that isn't one, and an offer anyone could use", () => {
+    for (const type of ["media.video", "blog", "blog.Post", ""]) {
+      expect(() => defineModule(blog({ slots: { "refs.upload": [{ ...entry, type }] } }))).toThrow(/blog\.<name>/);
+    }
+    expect(() => defineModule(blog({ slots: { "refs.upload": [{ ...entry, permission: "" }] } }))).toThrow(/permission/);
+  });
+
+  it("refuses an offer without its words or the file input's", () => {
+    for (const missing of ["label", "hint", "into", "accept"] as const) {
+      const slots = { "refs.upload": [{ ...entry, [missing]: "" }] } as unknown as Slots;
+      expect(() => defineModule(blog({ slots }))).toThrow(new RegExp(missing));
+    }
+    const slots = { "refs.upload": [{ ...entry, multiple: "yes" }] } as unknown as Slots;
+    expect(() => defineModule(blog({ slots }))).toThrow(/multiple/);
+  });
+});
+
 describe("the kernel's version", () => {
   it("matches kernel.json", () => {
     expect(KERNEL_WEB_VERSION).toBe(kernelManifest.version);

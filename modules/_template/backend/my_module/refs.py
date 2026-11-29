@@ -27,7 +27,19 @@ For example:
     REFS = (Items(),)
 
 `find` answers drafts too, with `live` saying whether the site shows each now;
-an id it leaves out is gone. A module nothing points at deletes this file.
+an id it leaves out is gone.
+
+A module that points at other modules' things (featured's slots) may say
+where it places them (decision 0081), so the module that owns them shows
+"Used in" and holds a delete:
+
+    class Lists(refs.Pointer):
+        async def uses(self, db, type, ids):
+            ...  # each id placed, with [refs.Use("Spotlight player", "/admin/my-module")]
+
+    USES = (Lists(),)
+
+A module that neither is pointed at nor points deletes this file.
 """
 
 from __future__ import annotations
@@ -35,3 +47,4 @@ from __future__ import annotations
 from kernel import refs
 
 REFS: tuple[refs.Source, ...] = ()
+USES: tuple[refs.Pointer, ...] = ()

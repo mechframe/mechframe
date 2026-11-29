@@ -81,6 +81,28 @@ function checkRoutes(definition: ModuleDefinition): void {
   }
 }
 
+/** A refs type of the module's own: `<id>.<name>`, as `kernel.refs` takes it (decision 0072). */
+const OWN_TYPE = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_]*$/;
+
+/** A `refs.upload` offer (decision 0081): its module's own type, a permission, its words and the file input's. */
+function checkUpload(id: string, entry: Record<string, unknown>): void {
+  const type = entry.type;
+  if (typeof type !== "string" || type.length > 80 || !OWN_TYPE.test(type) || !type.startsWith(`${id}.`)) {
+    throw new Error(`${id}'s refs.upload entry makes a thing of its own type, ${id}.<name>, not ${JSON.stringify(type)}.`);
+  }
+  if (typeof entry.permission !== "string" || entry.permission === "") {
+    throw new Error(`${id}'s refs.upload entry for ${type} must name the permission it needs.`);
+  }
+  for (const words of ["label", "hint", "into", "accept"] as const) {
+    if (typeof entry[words] !== "string" || entry[words] === "") {
+      throw new Error(`${id}'s refs.upload entry for ${type} must say its ${words}.`);
+    }
+  }
+  if (typeof entry.multiple !== "boolean") {
+    throw new Error(`${id}'s refs.upload entry for ${type} must say whether it takes several files (multiple).`);
+  }
+}
+
 function checkSlots(definition: ModuleDefinition): void {
   for (const [name, entries] of Object.entries(definition.slots ?? {})) {
     if (!(SLOT_NAMES as readonly string[]).includes(name)) {
@@ -96,6 +118,8 @@ function checkSlots(definition: ModuleDefinition): void {
         }
       } else if (typeof entry.lazy !== "function") {
         throw new Error(`${definition.id}'s ${name} entry must load its part (lazy).`);
+      } else if (name === "refs.upload") {
+        checkUpload(definition.id, entry);
       } else if ((name === "editor.tools" || name === "content.share" || name === "content.reactions" || name === "content.comments") && (typeof entry.id !== "string" || entry.id === "")) {
         throw new Error(`${definition.id}'s ${name} entry must have an id.`);
       } else if (name === "prose.embed" && typeof entry.claims !== "function") {
