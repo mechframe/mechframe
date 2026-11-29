@@ -292,6 +292,16 @@ _SEED = [
     "guest_name, body, html, status, reason) VALUES "
     "(gen_random_uuid(), 'blog.post', '00000000-0000-0000-0000-00000000000f', NULL, NULL, "
     "'00000000-0000-0000-0000-0000000000c1', 'Ama', 'Loved it.', '<p>Loved it.</p>', 'waiting', 'guest')",
+    "INSERT INTO roster_profile (id, version, name, slug, line, bio, badge, photo_id, links, "
+    "user_id, shown, on_ring, position, created_at, updated_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000d1', 1, 'J Tone', 'j-tone', 'MC and producer', "
+    "'In my own words.', 'Solo work', '00000000-0000-0000-0000-000000000006', "
+    "'[\"https://soundcloud.com/j-tone\"]', :user, true, true, 0, now(), now())",
+    "INSERT INTO roster_work (profile_id, position, ref_type, ref_id) VALUES "
+    "('00000000-0000-0000-0000-0000000000d1', 0, 'discography.release', "
+    "'00000000-0000-0000-0000-00000000000c')",
+    "INSERT INTO roster_slug_move (slug, profile_id, created_at) VALUES "
+    "('jtone', '00000000-0000-0000-0000-0000000000d1', now())",
 ]
 
 
