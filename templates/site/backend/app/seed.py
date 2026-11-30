@@ -22,6 +22,7 @@ import sys
 
 from app import installed
 from app.modules import MODULE_IDS
+from app.site.options import OPTIONS
 from app.site.pages import SITE_PAGES
 from app.site.seed import seed as site_seed
 from kernel import seed
@@ -44,7 +45,9 @@ def main(argv: list[str]) -> int:
     try:
         seed.check_allowed()
         # The site as its app is built: its modules' events, mail and audit owners.
-        built = assemble(modules=installed(MODULE_IDS), role="worker", site=SITE_PAGES)
+        built = assemble(
+            modules=installed(MODULE_IDS), role="worker", site=SITE_PAGES, options=OPTIONS
+        )
         seeded = asyncio.run(_seed(built))
     except (seed.Refused, RuntimeError) as refusal:
         print(f"Refused: {refusal}", file=sys.stderr)

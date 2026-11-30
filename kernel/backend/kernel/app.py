@@ -4,11 +4,14 @@ Lifted from VybeSite `main.py`. A site's `backend/app/main.py` is:
 
     from app import installed
     from app.modules import MODULE_IDS   # written by `mechframe add` and `remove`
+    from app.site.options import OPTIONS  # what the site's code gives its modules
     from app.site.pages import SITE_PAGES  # the site's own pages
     from kernel import create_app
     from kernel.config import KernelConfig
 
-    app = create_app(modules=installed(MODULE_IDS), config=KernelConfig(), site=SITE_PAGES)
+    app = create_app(
+        modules=installed(MODULE_IDS), config=KernelConfig(), site=SITE_PAGES, options=OPTIONS
+    )
 
 What it does, in order:
 1. Reads the config and refuses to start on unsafe secrets (outside DEBUG).
@@ -56,9 +59,13 @@ What it does, in order:
     outside the API (`kernel.shell`, decision 0041); HEAD is answered as GET.
     The site's own pages (`site=`, its `app/site/pages.py`'s `SITE_PAGES`) join
     the modules', always on (decision 0048).
+11. Checks what the site's code gives its modules (`options=`, its
+    `app/site/options.py`'s `OPTIONS`) against each module's `SITE_OPTIONS`,
+    and installs it for `kernel.site_options` (hook 12, decision 0082).
 
 Steps 1 to 3, 7 and 8, the events' and jobs' checks and registering each
-module's settings model, and checking the pages, are `assemble`, which
+module's settings model, and checking the pages and the site's options, are
+`assemble`, which
 `kernel.worker.create_worker` shares, so a worker process starts on exactly
 what the web app would.
 
@@ -142,6 +149,8 @@ from kernel.errors import BodyLimit, UnexpectedErrors, install_handlers
 from kernel.logs import AccessLog
 from kernel.mail_adapters import mailer_from_config
 from kernel.modules import InstalledModule, ModuleRegistry, require_module
+from kernel.options import build as build_site_options
+from kernel.options import install as install_site_options
 from kernel.ratelimit import RateLimiter
 from kernel.routes import router as kernel_router
 from kernel.security import (
@@ -237,10 +246,12 @@ def assemble(
     emails: Mapping[str, Template] | None = None,
     role: Literal["web", "worker"] = "web",
     site: server_copy.SitePages | None = None,
+    options: Mapping[str, object] | None = None,
 ) -> Assembled:
     """Reads and checks the config, the modules, their mail templates, events
-    and jobs, and installs the mailer and templates for `kernel.email` and the
-    events for `kernel.events`.
+    and jobs, and the site's options for its modules, and installs the mailer
+    and templates for `kernel.email`, the events for `kernel.events` and the
+    options for `kernel.site_options`.
     Raises RuntimeError("Refusing to start: ...") on anything it can't take."""
     config = config or get_config()
     refuse_unsafe(config)
@@ -282,6 +293,7 @@ def assemble(
         data_hooks = privacy.build(installed)
         needs = attention.build(installed)
         steps = setup.build(installed)
+        given = build_site_options(installed, options or {})
         public = server_copy.build(installed, site)
         parts = server_copy.build_parts(installed)
         catalog = events.build(
@@ -329,6 +341,7 @@ def assemble(
     privacy.install(data_hooks)
     attention.install(needs)
     setup.install(steps)
+    install_site_options(given)
     server_copy.install(site_name=config.site_name, site_url=config.site_url)
     server_copy.install_parts(parts)
     ai.install(
@@ -435,9 +448,16 @@ def create_app(
     breach_lookup: RangeLookup | None = None,
     emails: Mapping[str, Template] | None = None,
     site: server_copy.SitePages | None = None,
+    options: Mapping[str, object] | None = None,
 ) -> FastAPI:
     built = assemble(
-        modules=modules, config=config, mailer=mailer, emails=emails, role="web", site=site
+        modules=modules,
+        config=config,
+        mailer=mailer,
+        emails=emails,
+        role="web",
+        site=site,
+        options=options,
     )
     config, installed, registry = built.config, built.installed, built.registry
     try:

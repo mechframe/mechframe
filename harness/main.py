@@ -9,8 +9,9 @@ the contract suite expects of the harness (docs/contracts/auth-api.md).
 
 from __future__ import annotations
 
+from harness.options import OPTIONS
 from harness.registry import discover
 from kernel import create_app
 from kernel.config import KernelConfig
 
-app = create_app(modules=discover(), config=KernelConfig(sign_up_mode="open"))
+app = create_app(modules=discover(), config=KernelConfig(sign_up_mode="open"), options=OPTIONS)

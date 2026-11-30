@@ -33,6 +33,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Hook 11's uses and uploads (decision 0081):** `module-contract-lint`'s item-references line now covers `refs.py`'s `USES` and the web's `refs.upload`. Its account copy needs the same edit at the next batch, with the extractor's step for `refs.py`.
 
+**Hook 12, the site's options (decision 0082):** `module-contract-lint`'s hooks section has its line. Its account copy needs the same edit at the next batch, with `mechframe-hook-designer`'s batch table (hook 12's row) and its note that `load_module` is where modules are found now (the harness's `discover` calls it), and `mechframe-module-extractor`'s step for a choice the site's code makes.
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |

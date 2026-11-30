@@ -11,12 +11,13 @@ running jobs finish.
 
 from __future__ import annotations
 
+from harness.options import OPTIONS
 from harness.registry import discover
 from kernel.worker import create_worker, serve
 
 
 def main() -> int:
-    return serve(create_worker(modules=discover()))
+    return serve(create_worker(modules=discover(), options=OPTIONS))
 
 
 if __name__ == "__main__":
