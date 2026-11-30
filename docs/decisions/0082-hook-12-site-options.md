@@ -1,7 +1,7 @@
 # 0082: Hook 12, the site's options, so a site's code can give a module what it depends on
 
 - **Date:** 2026-11-29
-- **Status:** Decided. The owner approved `dev plans/contracts/video-and-players.md` on 2026-11-29 as recommended ("Approve as recommended", its seven answers), whose fourth answer is this one. It turns around what decision 0073 declined as "a new kind of site file the kernel reads", now that the owner asked for it. Applied with its own PR, before featured 0.2.0 (players the site names) fills it.
+- **Status:** Decided. The owner approved `dev plans/contracts/video-and-players.md` on 2026-11-29 as recommended ("Approve as recommended", its seven answers), whose fourth answer is this one. It turns around what decision 0073 declined as "a new kind of site file the kernel reads", now that the owner asked for it. Applied with #183; featured 0.2.0 (players the site names, #186) is the first module to fill it.
 - **Context:**
   - VM Website's ask P2, from the owner's first use of Players on staging (2026-11-28): "how in the world is the system supposed to know where to put the player?". The site's pages draw each player (`useFeatured("spotlight")` on the homepage), so which players exist and where each shows is the site's code's to say, not the owner's: a player the owner made on the admin shows nowhere until a developer writes a page for it.
   - featured's settings are the owner's (`kernel.settings`, changed on the admin), and a migration of the site's own would need a site Alembic branch and a migration for each change of place.
