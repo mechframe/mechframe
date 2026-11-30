@@ -1,14 +1,16 @@
 # media
 
-The library every module picks images from: covers, member photos, artwork, product shots. The contract is `dev plans/contracts/media.md`.
+The library every module picks images from: covers, member photos, artwork, product shots; and, from 0.2.0, the site's own videos. The contracts are `dev plans/contracts/media.md` and `video-and-players.md` §2 D.
 
 ## What it does
 
 An editor uploads an image once and gives it alt text, and any module places it. Each upload is judged by its bytes: PNG, JPEG or WebP only, and refused with a sentence otherwise. It's re-encoded with no metadata, so EXIF, GPS and XMP are gone. It's turned the way its camera meant, converted to sRGB and kept to 2400 px a side. It's stored once in the kernel's public bucket, with copies 480, 960 and 1600 px wide for `srcset`. The library shows where each image is placed, and an image can't be deleted while anything places it. A replace keeps the id, so every page shows the new file.
 
+An editor uploads a video of up to 500 MB, MP4 or WebM, straight from the browser to the public bucket (the kernel's `uploads`, decision 0080). Before a byte is sent the browser checks an MP4's codecs (H.264 and AAC, which every phone plays), plays the file in a `<video>` to read its length and size, and draws its first frame, which becomes the video's own poster. A video has a title, a poster (its first frame, or an image from the library), WebVTT captions and an optional YouTube link, with which the site plays YouTube's and this file if the link goes. It can't be deleted while another module places it.
+
 ## Use when / avoid when
 
-Use it when the site's editors upload images that more than one module places, or when photos come from phones and cameras and must lose their metadata before they're public. Avoid it for audio, video or documents, which it doesn't take. Avoid it too for a module's own few images that nothing else places: `storage.put` in that module is enough.
+Use it when the site's editors upload images that more than one module places, or when photos come from phones and cameras and must lose their metadata before they're public. Use it too when the site plays its own video files, not only YouTube's. Avoid it for audio or documents, which it doesn't take, and for video that must be transcoded, streamed live or uploaded by visitors. Avoid it too for a module's own few images that nothing else places: `storage.put` in that module is enough.
 
 ## What it adds
 
@@ -19,16 +21,26 @@ Use it when the site's editors upload images that more than one module places, o
   - `PATCH /{id}` changes the alt text or whether it's only decoration, with `version` (409 `media.changed`);
   - `PUT /{id}/file` replaces the file;
   - `DELETE /{id}` deletes it (409 `media.in_use` while it's placed).
-- **The admin page** at `/admin/media`, under Content in the sidebar.
-- **Tables:** `media_image` and `media_use` (migration `media_0001`).
+- **Video routes** under `/api/media` (decision 0083):
+  - `POST /admin/videos/uploads` a ticket for one PUT straight to the bucket (413 `media.video_too_large` past 500 MB, 415 `media.not_video`), `DELETE /admin/videos/uploads/{id}` gives it up;
+  - `POST /admin/videos` the video a ticket landed, with its length, size and first frame (422 `kernel.upload_mismatch` for bytes that aren't MP4 or WebM);
+  - `GET /admin/videos` 40 a page, newest first, with `q`, `no_captions` and `cursor`; `GET /admin/videos/{id}` one, with `used_in`;
+  - `PATCH /admin/videos/{id}` its title, poster and YouTube link, with `version` (409 `media.changed`, 422 `media.not_youtube`);
+  - `PUT` and `DELETE /admin/videos/{id}/captions`, a WebVTT file of up to 1 MB (422 `media.not_webvtt`);
+  - `DELETE /admin/videos/{id}` (409 `media.in_use` naming the places while another module places it);
+  - `GET /videos?ids=`, public, what the site plays, at most 50, cached a minute.
+- **The admin page** at `/admin/media`, under Content in the sidebar, with its Images and Video tabs (`?tab=video`).
+- **Tables:** `media_image` and `media_use` (migration `media_0001`); `media_video` (`media_0002`).
 - **Permissions:**
   - `media.image.upload` (upload and pick) and `media.image.manage` (alt text, replace, delete);
+  - `media.video.upload` (upload and pick) and `media.video.manage` (title, poster, captions, link, delete);
   - both go to admin and editor, granted in the migration; an owner holds every permission.
 - **Hooks:**
   - seed: three images with alt text;
-  - export and erase: a person's uploads listed, and on erase, who uploaded them forgotten;
+  - export and erase: a person's images and videos listed, and on erase, who uploaded them forgotten;
+  - item references (hook 11): `media.video` ("Videos"), always live, its picture the poster's smallest copy; the web's `refs.upload` offers "Upload a video" where another module adds one;
   - dashboard: "N images have no alt text" (`media.image.manage`), and a Set up step for the public bucket.
-- **Body limits:** its two upload routes take 16 MB (`BODY_LIMITS`, decision 0054).
+- **Body limits:** its two image upload routes take 16 MB (`BODY_LIMITS`, decision 0054); a video's first frame 5 MB and its captions 2 MB. The video itself never passes through the app.
 
 ## Settings and env vars
 
@@ -36,16 +48,16 @@ None of its own. Uploads need the kernel's public bucket: `STORAGE_PUBLIC_BUCKET
 
 ## Install notes
 
-`mechframe add media`, then the migrations. The page's images load from the public bucket's address, which the CSP's `img-src` already allows (`https:`). Pillow and python-multipart are in the kernel's pinned requirements.
+`mechframe add media`, then the migrations. The page's images load from the public bucket's address, which the CSP's `img-src` already allows (`https:`). Pillow and python-multipart are in the kernel's pinned requirements. It requires `embeds` (`^0.1`) for a YouTube link's id. Before the first real video upload, the public bucket needs its CORS policy for the site's address (decision 0080, the owner's step at Cloudflare).
 
 ## Extension points
 
 - **Backend:** `media.public` gives `picture(db, id)` and `pictures(db, ids)` to draw an image, and `use(db, image_id, owner=, label=, link=)` and `release(db, owner=, keep=)` to record where one is placed. `owner` is `<module>.<type>:<id>`, in the caller's transaction. `store(db, data, *, filename=, alt=, by=)` takes another module's own image, such as blog's generated cover, through an upload's checks, with its alt text on one line. The same bytes again answer the image already kept, with the alt it already has, not the one sent: read it from the answer. `storage_on()` says whether it can store now (0.1.4).
-- **Web:** `public.ts` gives `<ImagePicker title onPick onClose />`, which asks for alt text before placing an image that has none, and `<Picture image sizes />`.
+- **Web:** `public.ts` gives `<ImagePicker title onPick onClose />`, which asks for alt text before placing an image that has none, `<Picture image sizes />`, and `useVideos(ids)` with the type `PublicVideo`, what a site's own page plays (0.2.0).
 
 ## Known limits
 
-- Images only: no audio, video or documents.
+- No audio or documents. Videos are kept as uploaded: no transcoding, resizing, live streams or resumable uploads; a video's file isn't replaced (delete it and upload again); one captions file each, in the site's language.
 - No crops, focal points or sizes made on request.
 - No folders or tags in the library.
 - A replace's old files are deleted after its commit. One whose delete fails stays in the bucket, unreachable.
