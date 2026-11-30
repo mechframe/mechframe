@@ -503,8 +503,10 @@ async def test_head_reads_back_the_downloads_name(s3: Any) -> None:
     named = await storage.head("media/a.vtt", public=True)
     unnamed = await storage.head("media/b.vtt", public=True)
 
-    assert named is not None and named.filename == named_as
-    assert unnamed is not None and unnamed.filename is None
+    assert named is not None
+    assert named.filename == named_as
+    assert unnamed is not None
+    assert unnamed.filename is None
 
 
 async def test_a_signed_upload_lands_as_a_download_even_for_an_image(s3: Any) -> None:
