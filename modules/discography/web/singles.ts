@@ -66,16 +66,23 @@ function sendSingle(file: File, sent: (bytes: number) => void, signal: AbortSign
   });
 }
 
-/** What the picker's row says while the single's stream file is made, or once it failed. */
+/**
+ * What the picker's row says while the single's stream file is made, or once it
+ * failed. It promises the site only while the job will publish the single or it's
+ * live already, and calls it a draft only while it is one: someone may schedule or
+ * unpublish it meanwhile (CodeRabbit on #187).
+ */
 function readinessOf(track: FullTrack): RefReadiness | null {
   const { audio } = track;
   if (audio.state === "processing") {
     const making = audio.percent ? `Making the stream file ${String(audio.percent)}%` : "Making the stream file";
-    return { percent: audio.percent, words: `A new single in Music. ${making}: it's on the site once that's done.`, failed: false };
+    const goesLive = track.publish_when_ready || track.release_status === "published";
+    return { percent: audio.percent, words: `A new single in Music. ${making}${goesLive ? ": it's on the site once that's done." : "."}`, failed: false };
   }
   if (audio.state === "failed") {
     const why = audio.error_words ?? "The stream file couldn't be made.";
-    return { percent: null, words: `A new single in Music, kept as a draft. ${why}`, failed: true };
+    const kept = track.release_status === "draft" ? ", kept as a draft" : "";
+    return { percent: null, words: `A new single in Music${kept}. ${why}`, failed: true };
   }
   return null;
 }

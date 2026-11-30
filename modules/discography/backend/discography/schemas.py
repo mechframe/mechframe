@@ -275,6 +275,10 @@ class FullTrack(AdminTrack):
     peaks: list[int] | None
     #: The release's page, where the track shows once it's live.
     path: str
+    #: Its release's state, and whether the job publishes it once a stream file
+    #: of its is made (a single from a file, 0.1.6): what a picker's row may say.
+    release_status: Status
+    publish_when_ready: bool
 
 
 class AdminRelease(Answer):

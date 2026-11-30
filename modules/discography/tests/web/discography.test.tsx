@@ -104,7 +104,16 @@ function track(overrides: Partial<AdminTrack> = {}): AdminTrack {
 }
 
 function fullTrack(overrides: Partial<FullTrack> = {}): FullTrack {
-  return { ...track(), lyrics: null, credits: [], peaks: null, path: "/music/unified-vibration/gather-around", ...overrides };
+  return {
+    ...track(),
+    lyrics: null,
+    credits: [],
+    peaks: null,
+    path: "/music/unified-vibration/gather-around",
+    release_status: "draft",
+    publish_when_ready: false,
+    ...overrides,
+  };
 }
 
 function full(overrides: Partial<FullRelease> = {}): FullRelease {

@@ -2382,6 +2382,19 @@
           "path": {
             "type": "string",
             "title": "Path"
+          },
+          "release_status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "published"
+            ],
+            "title": "Release Status"
+          },
+          "publish_when_ready": {
+            "type": "boolean",
+            "title": "Publish When Ready"
           }
         },
         "additionalProperties": false,
@@ -2401,7 +2414,9 @@
           "lyrics",
           "credits",
           "peaks",
-          "path"
+          "path",
+          "release_status",
+          "publish_when_ready"
         ],
         "title": "FullTrack"
       },

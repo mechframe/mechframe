@@ -554,6 +554,7 @@ async def test_an_editor_uploads_a_single_a_draft_that_goes_live_once_its_stream
     track = made.json()
     assert (track["title"], track["release_title"], track["number"]) == (name, name, 1)
     assert (track["audio"]["state"], track["audio"]["master_name"]) == ("processing", f"{name}.wav")
+    assert (track["release_status"], track["publish_when_ready"]) == ("draft", True)
     release = (await browser.http.get(f"{ADMIN}/{track['release_id']}")).json()
     assert (release["kind"], release["status"], release["title"]) == ("single", "draft", name)
     assert [each["id"] for each in release["tracks"]] == [track["id"]]
@@ -563,6 +564,8 @@ async def test_an_editor_uploads_a_single_a_draft_that_goes_live_once_its_stream
 
     done = (await browser.http.get(f"{ADMIN}/{track['release_id']}")).json()
     assert (done["status"], done["tracks"][0]["audio"]["state"]) == ("published", "ready")
+    ready = (await browser.http.get(f"{API}/admin/tracks/{track['id']}")).json()
+    assert (ready["release_status"], ready["publish_when_ready"]) == ("published", False)
     browser.forget()
     status, shown = await _read(browser, release["slug"])
     assert status == 200, shown

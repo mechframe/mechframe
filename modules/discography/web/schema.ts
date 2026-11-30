@@ -773,6 +773,13 @@ export interface components {
             peaks: number[] | null;
             /** Path */
             path: string;
+            /**
+             * Release Status
+             * @enum {string}
+             */
+            release_status: "draft" | "scheduled" | "published";
+            /** Publish When Ready */
+            publish_when_ready: boolean;
         };
         /** LinksPut */
         LinksPut: {

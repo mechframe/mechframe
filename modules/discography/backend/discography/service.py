@@ -1307,6 +1307,8 @@ async def full_track(db: AsyncSession, track: Track) -> dict[str, Any]:
         "credits": credited[track.id],
         "peaks": track.peaks,
         "path": track_path(release, track),
+        "release_status": release.status,
+        "publish_when_ready": release.publish_when_ready,
     }
 
 
@@ -1362,10 +1364,16 @@ async def create_track(
     return track
 
 
-def _clean_name(filename: str | None) -> str:
+def _basename(filename: str | None) -> str:
+    """The file's own name, its folders and anything unprintable dropped, whole:
+    a title is read from this before the name kept is cut (CodeRabbit on #187)."""
     text = unicodedata.normalize("NFC", (filename or "").replace("\\", "/").rsplit("/", 1)[-1])
-    text = "".join(each for each in text if each.isprintable()).strip()
-    return text[:150] or "upload"
+    return "".join(each for each in text if each.isprintable()).strip() or "upload"
+
+
+def _clean_name(filename: str | None) -> str:
+    """The name kept for the master: its basename, 150 characters at most."""
+    return _basename(filename)[:150]
 
 
 def single_title(name: str) -> str:
@@ -1508,10 +1516,10 @@ async def upload_track(
     """A new track at the end of the release from an uploaded master, titled
     from its tags or its name, queued for processing."""
     probed = await asyncio.to_thread(probe, source, size)  # file reads, off the event loop
-    name = _clean_name(filename)
+    whole = _basename(filename)
     release = await get_release(db, release_id, lock=True)
     return await _uploaded_track(
-        db, release, source, size, name, probed, _title_from(name, probed), by=by
+        db, release, source, size, whole[:150], probed, _title_from(whole, probed), by=by
     )
 
 
@@ -1524,11 +1532,11 @@ async def upload_single(
     to a release is, with `publish_when_ready`, so the job puts it on the site
     once its stream file is made. A file refused leaves no release."""
     probed = await asyncio.to_thread(probe, source, size)  # file reads, off the event loop
-    name = _clean_name(filename)
-    title = single_title(name)
+    whole = _basename(filename)
+    title = single_title(whole)
     release = await create_release(db, {"title": title, "kind": "single"}, by=by)
     release.publish_when_ready = True
-    return await _uploaded_track(db, release, source, size, name, probed, title, by=by)
+    return await _uploaded_track(db, release, source, size, whole[:150], probed, title, by=by)
 
 
 async def _uploaded_track(

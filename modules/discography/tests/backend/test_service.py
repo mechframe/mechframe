@@ -1310,6 +1310,28 @@ async def test_a_single_from_a_file_is_a_draft_named_after_its_file_waiting_for_
     )
     assert store.keys(public=False) == [track.master_key]
     assert await service.live(db, release.slug) is None
+    shown = await service.full_track(db, track)
+    assert (shown["release_status"], shown["publish_when_ready"]) == ("draft", True)
+
+
+async def test_a_long_names_whole_stem_is_the_title_and_only_the_kept_name_is_cut(
+    db: AsyncSession, store: Store
+) -> None:
+    """CodeRabbit on #187: the title is read before the name kept for the master is
+    cut to 150 characters, so an earlier dot isn't taken for the extension."""
+    stem = f"Mix.{uuid.uuid4().hex[:6]}" + "x" * 154
+    single = await _single(db, name=f"{stem}.wav")
+    release = await service.get_release(db, single.release_id)
+    assert (release.title, single.title) == (stem, stem)
+    assert single.master_name == f"{stem}.wav"[:150]
+
+    album = await _release(db)
+    body = master()
+    track = await service.upload_track(
+        db, album.id, io.BytesIO(body), len(body), f"{stem}.wav", by=None
+    )
+    await db.commit()
+    assert track.title == stem  # an upload with no title in its tags, the same
 
 
 async def test_a_single_goes_live_once_its_stream_file_is_made(
@@ -1374,6 +1396,8 @@ async def test_a_single_someone_decides_on_first_keeps_their_choice(
     await db.commit()
     release = await service.get_release(db, track.release_id)
     assert release.publish_when_ready is False
+    shown = await service.full_track(db, track)
+    assert (shown["release_status"], shown["publish_when_ready"]) == (expected, False)
 
     await _process(database, track)
     await db.refresh(release)
@@ -1426,7 +1450,7 @@ async def test_a_single_with_storage_off_says_what_to_do_and_leaves_no_release(
 def test_a_singles_title_is_its_files_name_without_its_extension(
     filename: str | None, title: str
 ) -> None:
-    assert service.single_title(service._clean_name(filename)) == title
+    assert service.single_title(service._basename(filename)) == title
 
 
 async def test_the_jobs_finish_waits_for_its_release_before_it_holds_the_track(

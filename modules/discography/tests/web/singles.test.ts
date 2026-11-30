@@ -120,8 +120,9 @@ function audio(overrides: Partial<TrackAudio> = {}): TrackAudio {
   };
 }
 
-function fullTrack(overrides: Partial<TrackAudio> = {}): FullTrack {
+function fullTrack(overrides: Partial<TrackAudio> = {}, release: Pick<FullTrack, "release_status" | "publish_when_ready"> = { release_status: "draft", publish_when_ready: true }): FullTrack {
   return {
+    ...release,
     id: ID,
     version: 1,
     release_id: RELEASE,
@@ -268,6 +269,33 @@ describe("Upload a track, how far the single is from the site (0.1.6)", () => {
     await expect(uploader.readiness?.(ID, new AbortController().signal)).resolves.toEqual({
       percent: null,
       words: `A new single in Music, kept as a draft. ${why}`,
+      failed: true,
+    });
+  });
+
+  it("promises nothing of the site once someone scheduled the single themselves (CodeRabbit on #187)", async () => {
+    trackRead({ status: 200, body: fullTrack({ percent: 64 }, { release_status: "scheduled", publish_when_ready: false }) });
+    await expect(uploader.readiness?.(ID, new AbortController().signal)).resolves.toEqual({
+      percent: 64,
+      words: "A new single in Music. Making the stream file 64%.",
+      failed: false,
+    });
+  });
+
+  it("says a single someone published is on the site once its stream file is made", async () => {
+    trackRead({ status: 200, body: fullTrack({ percent: 64 }, { release_status: "published", publish_when_ready: false }) });
+    await expect(uploader.readiness?.(ID, new AbortController().signal)).resolves.toMatchObject({
+      words: "A new single in Music. Making the stream file 64%: it's on the site once that's done.",
+    });
+  });
+
+  it("calls a failed single a draft only while it is one (CodeRabbit on #187)", async () => {
+    const why = "The stream file couldn't be made this time. Try again.";
+    const failed = { state: "failed" as const, percent: null, error: "discography.process_failed", error_words: why };
+    trackRead({ status: 200, body: fullTrack(failed, { release_status: "scheduled", publish_when_ready: false }) });
+    await expect(uploader.readiness?.(ID, new AbortController().signal)).resolves.toEqual({
+      percent: null,
+      words: `A new single in Music. ${why}`,
       failed: true,
     });
   });
