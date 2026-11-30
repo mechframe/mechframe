@@ -2,12 +2,13 @@
 // drawn as VM Website's Post board draws them: the heading and Top or Newest, the form,
 // then each comment with its name, badge, time, words, heart, Reply and Report, and
 // its replies one level in. A comment staff took away reads "This comment was
-// removed.", its replies kept. Twenty comments a page, then More comments.
+// removed.", its replies kept. Twenty comments a page, then More comments. Another
+// sort keeps the shown page until its own has loaded, so the page under it stays put.
 //
 // The hearts are reactions' `love` (decision 0069), read for the whole page at once
 // (`primeReactions`) and drawn by the kernel's `ReactionParts`, small. A thing the site
 // doesn't show now, or a read that fails, draws nothing: the page goes on without it.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
 
 import { ReactionParts, TimeAgo } from "@/kernel";
@@ -15,6 +16,7 @@ import { primeReactions } from "@/modules/reactions/public";
 
 import { COMMENT, THREAD, api, useApiQuery, type Sort, type Thread, type ThreadComment } from "./api";
 import { CommentForm } from "./CommentForm";
+import { CommentIcon } from "./icons";
 import { ReportButton } from "./Report";
 import "./comments.css";
 
@@ -55,14 +57,16 @@ function One({
 }) {
   if (comment.removed) {
     return (
-      <div className="mf-comment-removed" id={`comment-${comment.id}`}>
+      <p className="mf-comment-removed" id={`comment-${comment.id}`}>
         This comment was removed.
-      </div>
+      </p>
     );
   }
   return (
     <article className={reply ? "mf-comment mf-comment--reply" : "mf-comment"} id={`comment-${comment.id}`} aria-label={`${comment.name ?? ""}'s comment`}>
-      <span className="mf-comment-avatar" aria-hidden="true" />
+      <span className="mf-comment-avatar" aria-hidden="true">
+        <CommentIcon name="user" size={22} />
+      </span>
       <div className="mf-comment-main">
         <p className="mf-comment-head">
           <span className="mf-comment-name">{comment.name}</span>
@@ -80,10 +84,7 @@ function One({
           <ReactionParts type={COMMENT} id={comment.id} keys={["love"]} small />
           {thread.open && onReply ? (
             <button type="button" className="mf-comment-action" onClick={onReply}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="mf-comment-icon">
-                <path d="M10 8 5 12l5 4" />
-                <path d="M5 12h9a5 5 0 0 1 5 5v1" />
-              </svg>
+              <CommentIcon name="reply" />
               Reply
             </button>
           ) : null}
@@ -101,7 +102,8 @@ export default function Comments({ type, id }: Props) {
   // reply's own id, which the server takes to its top-level one, so a reply under a
   // removed comment still goes (Codex on #175).
   const [replyTo, setReplyTo] = useState<{ top: string; parent: string } | null>(null);
-  const read = useApiQuery("get", THREAD, { params: { query: { type, id, sort } } });
+  // The shown page stays while another sort loads (VM Website's B1).
+  const read = useApiQuery("get", THREAD, { params: { query: { type, id, sort } } }, { placeholderData: keepPreviousData });
   // The pages after the first, for the first page they follow: a new read of the first
   // (another sort, a comment shown) starts over from it, as the admin's lists do.
   const [extra, setExtra] = useState<More | null>(null);

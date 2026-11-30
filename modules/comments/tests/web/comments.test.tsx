@@ -139,6 +139,29 @@ describe("the comments section", () => {
     expect(new URL(more[0]?.url ?? SITE).searchParams.get("sort")).toBe("newest");
   });
 
+  it("keeps the shown comments while another sort loads (B1)", async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    draw({
+      "GET /api/comments": async (request) => {
+        if (new URL(request.url).searchParams.get("sort") !== "newest") return thread([one("c1")]);
+        await held;
+        return thread([one("c2")]);
+      },
+    });
+    await screen.findByText("Words of c1");
+    await user.click(screen.getByRole("button", { name: "Newest" }));
+    expect(screen.getByRole("button", { name: "Newest" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "Comments" })).toBeInTheDocument();
+    expect(screen.getByText("Words of c1")).toBeInTheDocument();
+    release();
+    expect(await screen.findByText("Words of c2")).toBeInTheDocument();
+    expect(screen.queryByText("Words of c1")).toBeNull();
+  });
+
   it("answers a reply under a removed comment with the reply's own id", async () => {
     const user = userEvent.setup();
     const sent = draw(
@@ -180,6 +203,20 @@ describe("the comments section", () => {
     expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
   });
 
+  it("draws closed as a box where the form was, and guests off as a line (C14)", async () => {
+    draw({ "GET /api/comments": thread([one("c1")], { open: false }) });
+    const closed = await screen.findByText("Comments are closed.");
+    expect(closed).toHaveClass("mf-comments-closed");
+    expect(closed.previousElementSibling).toHaveClass("mf-comments-top");
+  });
+
+  it("asks a guest to sign in when guests may not comment, not in the closed box", async () => {
+    draw({ "GET /api/comments": thread([one("c1")], { guests: false }) });
+    const line = (await screen.findByRole("link", { name: "Sign in" })).closest("p");
+    expect(line).toHaveTextContent("Sign in to comment.");
+    expect(line).not.toHaveClass("mf-comments-closed");
+  });
+
   it("thanks a guest whose comment waits", async () => {
     const user = userEvent.setup();
     const sent = draw({
@@ -194,7 +231,12 @@ describe("the comments section", () => {
     await user.type(within(form).getByRole("textbox", { name: /^Email/ }), "ama@example.test");
     await user.click(within(form).getByRole("checkbox", { name: "Email me replies" }));
     await user.click(within(form).getByRole("button", { name: "Post comment" }));
-    expect(await within(form).findByText("Thanks. Your comment shows once a moderator approves it.")).toBeInTheDocument();
+    const waiting = await within(form).findByRole("status");
+    expect(waiting).toHaveTextContent("Thanks. Your comment shows once a moderator approves it.");
+    // C15: the accent's check before the words, drawn for the eye alone.
+    expect(waiting.firstElementChild?.tagName.toLowerCase()).toBe("span");
+    expect(waiting.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(waiting.querySelector("svg")).not.toBeNull();
     const posted = sent.find((request) => request.method === "POST");
     expect(await posted?.json()).toMatchObject({ type: "blog.post", id: POST, body: "Loved it", name: "Ama", email: "ama@example.test", email_replies: true });
   });
@@ -211,6 +253,9 @@ describe("the comments section", () => {
     const first = await screen.findByRole("article", { name: "Ama's comment" });
     await user.click(within(first).getByRole("button", { name: "Report" }));
     const dialog = await screen.findByRole("dialog", { name: "Report this comment" });
+    // D4: the note's label says "(optional)" beside it, not a hint under it.
+    expect(within(dialog).getByRole("textbox", { name: "Anything else a moderator should know (optional)" })).not.toHaveAccessibleDescription();
+    expect(within(dialog).queryByText("Optional.")).toBeNull();
     await user.click(within(dialog).getByRole("radio", { name: "Spam" }));
     await user.click(within(dialog).getByRole("button", { name: "Report" }));
     await waitFor(() => {

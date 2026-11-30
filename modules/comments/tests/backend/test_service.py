@@ -6,6 +6,7 @@ erase."""
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -455,7 +456,42 @@ async def test_the_page_part_holds_the_approved_comments(
     assert "Great &lt;track&gt;" in words
     assert "Agreed" in words
     assert "Still waiting" not in words
-    assert await server_copy.ThingComments().words(db, "music.track", empty) is None
+    # S1: each commenter's name and the date in one p, as the page draws them.
+    assert "<h3>" not in words
+    assert re.search(r'<p>Kofi <time datetime="[^"]+">[A-Z][a-z]+ \d{1,2}, \d{4}</time></p>', words)
+    # With none shown, the section's heading and its form's note, as a signed-out reader sees them.
+    bare = await server_copy.ThingComments().words(db, "music.track", empty)
+    assert bare is not None
+    assert "<h2>Comments</h2>" in bare
+    assert "show once a moderator approves them." in bare
+    assert f'<a href="/sign-in?next=%2Fmusic%2F{empty.hex[:8]}">Sign in</a>' in bare
+
+
+async def test_the_page_part_says_comments_are_closed_or_need_an_account(
+    db: AsyncSession, tracks: Things, sent: Sent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S1: what the section says to a signed-out reader when it takes no comment of theirs;
+    nothing for a thing that isn't on the site."""
+    closed, members_only, gone = tracks.add(), tracks.add(), tracks.add(live=False)
+    tracks.close(closed)
+    words = await server_copy.ThingComments().words(db, "music.track", closed)
+    assert words is not None
+    assert "<p>Comments are closed.</p>" in words
+    assert "Sign in" not in words
+    assert await server_copy.ThingComments().words(db, "music.track", gone) is None
+
+    async def no_guests(db: AsyncSession) -> Any:
+        from comments.schemas import Settings
+
+        return Settings(guests=False)
+
+    monkeypatch.setattr(service, "current", no_guests)
+    words = await server_copy.ThingComments().words(db, "music.track", members_only)
+    assert words is not None
+    assert (
+        f'<p><a href="/sign-in?next=%2Fmusic%2F{members_only.hex[:8]}">Sign in</a> to comment.</p>'
+        in words
+    )
 
 
 async def test_prune_takes_old_rejected_and_spam_and_lone_guests(

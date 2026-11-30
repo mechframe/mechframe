@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (2026-11-29)
+
+- A comment's heart to VM Website's Post board (its C11, comments 0.1.1): 0 14px, 14px words at 600 in the body's colour, the 1px line beside Reply and Report, a 16px icon, and the accent on hover; pressed, still the accent's ring and wash.
+
 ## 0.2.0 (2026-11-28)
 
 - For comments' hearts (decision 0069): `public.py`'s `counts(db, type, ids, key)`, how many pressed one reaction on each thing, so comments sorts Top by them; the row's `keys` (only those of the palette) and `small` (the Post board's 40px pill, a comment's heart); `web/public.ts`'s `primeReactions`, a page of rows read at once; and a row's read kept 30 seconds.
