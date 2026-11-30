@@ -1,0 +1,269 @@
+/**
+ * media 0.2.0's videos in the browser (`dev plans/contracts/video-and-players.md`
+ * §2 D and §7): an MP4's codecs read from its boxes (fixtures built here with
+ * `avc1` and `hev1`), the first frame drawn at most 1920 wide to a WebP, the
+ * `refs.upload` entry, and the Video tab's states. Every answer comes from a
+ * fetch that answers by method and path.
+ */
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ApiProblem } from "@/kernel";
+import { renderWithKernel, testUser } from "@/kernel/testing";
+
+import type { Video } from "../../web/api";
+import uploader from "../../web/components/videoUploader";
+import { FRAME_WIDTH, VideoRefused, check, codecProblem, firstFrame, mp4Codecs, titleOf, videoType } from "../../web/components/videos";
+import media from "../../web/module.web";
+import AdminMedia from "../../web/pages/AdminMedia";
+import { length, size } from "../../web/pages/VideoTab";
+
+// --- MP4 fixtures: just the boxes the check reads ---------------------------------------
+
+type Bytes = Uint8Array<ArrayBuffer>;
+
+function box(type: string, ...parts: Bytes[]): Bytes {
+  const body = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(8 + body);
+  new DataView(out.buffer).setUint32(0, 8 + body);
+  for (let at = 0; at < 4; at += 1) out[4 + at] = type.charCodeAt(at);
+  let at = 8;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+function bytes(...values: number[]): Bytes {
+  return new Uint8Array(values);
+}
+
+function text(words: string): Bytes {
+  return Uint8Array.from({ length: words.length }, (_, at) => words.charCodeAt(at));
+}
+
+function track(handler: string, format: string): Bytes {
+  // hdlr: version and flags, pre_defined, then the handler's type.
+  const hdlr = box("hdlr", bytes(0, 0, 0, 0), bytes(0, 0, 0, 0), text(handler), new Uint8Array(12));
+  // stsd: version and flags, one entry, then the entry (a box named by its format).
+  const stsd = box("stsd", bytes(0, 0, 0, 0), bytes(0, 0, 0, 1), box(format, new Uint8Array(16)));
+  return box("trak", box("tkhd", new Uint8Array(12)), box("mdia", box("mdhd", new Uint8Array(12)), hdlr, box("minf", box("stbl", stsd))));
+}
+
+function mp4(tracks: Bytes[], { moovLast = false } = {}): File {
+  const ftyp = box("ftyp", text("isom"), bytes(0, 0, 2, 0), text("isomavc1"));
+  const moov = box("moov", box("mvhd", new Uint8Array(12)), ...tracks);
+  const mdat = box("mdat", new Uint8Array(64));
+  const parts = moovLast ? [ftyp, mdat, moov] : [ftyp, moov, mdat];
+  return new File(parts, "Live at the Paradise.mp4", { type: "video/mp4" });
+}
+
+describe("an MP4's codecs", () => {
+  it("reads H.264 and AAC, and takes them", async () => {
+    const codecs = await mp4Codecs(mp4([track("vide", "avc1"), track("soun", "mp4a")]));
+
+    expect(codecs).toEqual({ video: ["avc1"], audio: ["mp4a"] });
+    expect(codecProblem(codecs)).toBeNull();
+  });
+
+  it("finds the boxes after the picture too, as an export not made for the web lays them out", async () => {
+    const codecs = await mp4Codecs(mp4([track("vide", "avc3"), track("soun", "mp4a")], { moovLast: true }));
+
+    expect(codecs).toEqual({ video: ["avc3"], audio: ["mp4a"] });
+  });
+
+  it("refuses HEVC, sound that isn't AAC, and a file with no picture", async () => {
+    const hevc = await mp4Codecs(mp4([track("vide", "hev1"), track("soun", "mp4a")]));
+    expect(codecProblem(hevc)).toMatch(/isn't H\.264/);
+    const ac3 = await mp4Codecs(mp4([track("vide", "avc1"), track("soun", "ac-3")]));
+    expect(codecProblem(ac3)).toMatch(/sound isn't AAC/);
+    const silent = await mp4Codecs(mp4([track("soun", "mp4a")]));
+    expect(codecProblem(silent)).toMatch(/no picture/);
+  });
+
+  it("refuses a file that isn't a whole MP4", async () => {
+    const cut = new File([box("ftyp", text("isom"))], "cut.mp4", { type: "video/mp4" });
+
+    await expect(mp4Codecs(cut)).rejects.toBeInstanceOf(VideoRefused);
+  });
+});
+
+describe("before a byte is sent", () => {
+  it("takes MP4 and WebM by type, or by name when the browser gives none", () => {
+    expect(videoType(new File(["x"], "a.mp4", { type: "video/mp4" }))).toBe("video/mp4");
+    expect(videoType(new File(["x"], "a.webm", { type: "" }))).toBe("video/webm");
+    expect(videoType(new File(["x"], "a.mov", { type: "video/quicktime" }))).toBeNull();
+  });
+
+  it("refuses another type, and HEVC, with the words to fix it", async () => {
+    await expect(check(new File(["x"], "Clip.mov", { type: "video/quicktime" }))).rejects.toThrow("Clip.mov isn't an MP4 or WebM");
+    await expect(check(mp4([track("vide", "hev1")]))).rejects.toThrow(/isn't H\.264/);
+  });
+
+  it("titles a video from its file's name", () => {
+    expect(titleOf(new File(["x"], "Live at the Paradise.mp4"))).toBe("Live at the Paradise");
+  });
+});
+
+describe("the first frame", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("is drawn at most 1920 wide, the video's shape, to a WebP", async () => {
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (this: HTMLCanvasElement, done: BlobCallback, type?: string) {
+      done(new Blob([`${String(this.width)}x${String(this.height)}`], type ? { type } : {}));
+    });
+    const element = document.createElement("video");
+    Object.defineProperties(element, { videoWidth: { value: 3840 }, videoHeight: { value: 2160 }, currentTime: { value: 0, writable: true } });
+
+    const frame = await firstFrame(element);
+
+    expect(FRAME_WIDTH).toBe(1920);
+    expect(drawImage).toHaveBeenCalledWith(element, 0, 0, 1920, 1080);
+    expect(toBlob.mock.calls[0]?.[1]).toBe("image/webp");
+    expect(frame.type).toBe("image/webp");
+    expect(await frame.text()).toBe("1920x1080");
+  });
+});
+
+describe("Upload a video, where another module adds one", () => {
+  it("is offered through refs.upload to whoever may upload a video", () => {
+    const [entry] = media.slots?.["refs.upload"] ?? [];
+
+    expect(entry).toMatchObject({
+      type: "media.video",
+      label: "Upload a video",
+      hint: "MP4 or WebM, up to 500 MB. It goes into Media too.",
+      into: "Media",
+      accept: "video/mp4,video/webm",
+      multiple: false,
+      permission: "media.video.upload",
+    });
+  });
+
+  it("refuses a file with an ApiProblem whose words go on its row", async () => {
+    const refused = uploader.upload(new File(["x"], "Clip.mov", { type: "video/quicktime" }), () => undefined, new AbortController().signal);
+
+    await expect(refused).rejects.toBeInstanceOf(ApiProblem);
+    await expect(refused).rejects.toMatchObject({ detail: expect.stringContaining("isn't an MP4 or WebM") as unknown });
+  });
+});
+
+// --- the Video tab ----------------------------------------------------------------------
+
+type Answer = { status: number; body?: unknown };
+
+function routed(answers: Record<string, Answer>) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      const found = answers[`${request.method} ${new URL(request.url).pathname}`];
+      if (!found) throw new TypeError("Failed to fetch");
+      return Promise.resolve(
+        new Response(found.body === undefined ? null : JSON.stringify(found.body), {
+          status: found.status,
+          headers: { "content-type": found.status >= 400 ? "application/problem+json" : "application/json" },
+        }),
+      );
+    }),
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function video(overrides: Partial<Video> = {}): Video {
+  const id = overrides.id ?? "33333333-3333-4333-8333-333333333333";
+  return {
+    id,
+    version: 1,
+    title: "Live at the Paradise",
+    src: `https://files.test/media/videos/${id}/a.mp4`,
+    content_type: "video/mp4",
+    bytes: 412 * 1024 * 1024,
+    duration_ms: 192_000,
+    width: 1920,
+    height: 1080,
+    filename: "video-2.mp4",
+    poster: { url: `https://files.test/media/videos/${id}/frame-1-1920.webp`, srcset: `https://files.test/media/videos/${id}/frame-1-1920.webp 1920w`, width: 1920, height: 1080 },
+    poster_image_id: null,
+    captions: `https://files.test/media/videos/${id}/c.vtt`,
+    youtube_url: null,
+    youtube_id: null,
+    uploaded_by: { id: "44444444-4444-4444-8444-444444444444", name: "Big Haas" },
+    created_at: "2026-11-30T12:00:00+00:00",
+    ...overrides,
+  };
+}
+
+const staff = testUser({
+  roles: ["member", "editor"],
+  second_factor: true,
+  permissions: ["media.image.upload", "media.image.manage", "media.video.upload", "media.video.manage"],
+});
+const CAPTIONED = video();
+const BARE = video({ id: "55555555-5555-4555-8555-555555555555", filename: "video-4.webm", content_type: "video/webm", captions: null, title: "Cypher" });
+
+describe("the Video tab", () => {
+  it("says a length and a size as people read them", () => {
+    expect(length(192_000)).toBe("3:12");
+    expect(length(3_725_000)).toBe("1:02:05");
+    expect(size(412 * 1024 * 1024)).toBe("412 MB");
+  });
+
+  it("lists the videos, calls out those without captions, and shows one with where it's used", async () => {
+    routed({
+      "GET /api/media/admin/videos": { status: 200, body: { items: [CAPTIONED, BARE], next_cursor: null, no_captions: 1 } },
+      [`GET /api/media/admin/videos/${CAPTIONED.id}`]: {
+        status: 200,
+        body: { ...CAPTIONED, used_in: [{ label: "Videos player", link: "/admin/featured?slot=videos" }] },
+      },
+    });
+    renderWithKernel(<AdminMedia />, { path: "/admin/media?tab=video", session: staff });
+
+    expect(await screen.findByRole("tab", { name: "Video", selected: true })).toBeInTheDocument();
+    expect(await screen.findByText("1 video has no captions")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fix it" })).toHaveAttribute("href", "/admin/media?tab=video&no_captions=1");
+    expect(screen.getByText("MP4 or WebM, up to 500 MB each.")).toBeInTheDocument();
+    const bare = screen.getByRole("button", { name: "Cypher, 3:12, no captions" });
+    expect(within(bare).getByText("No captions")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Live at the Paradise, 3:12" }));
+
+    expect(await screen.findByRole("link", { name: "Videos player" })).toHaveAttribute("href", "/admin/featured?slot=videos");
+    expect(screen.getByText("MP4: H.264 and AAC")).toBeInTheDocument();
+    expect(screen.getByText("3:12, 1920 × 1080, 412 MB")).toBeInTheDocument();
+    expect(screen.getByText("video-2.vtt")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(screen.getByText("A file that's in use can't be deleted until it's removed from those pages.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Replace the file" })).toBeNull();
+  });
+
+  it("refuses a file over 500 MB before it's sent, as the board says", async () => {
+    routed({ "GET /api/media/admin/videos": { status: 200, body: { items: [], next_cursor: null, no_captions: 0 } } });
+    renderWithKernel(<AdminMedia />, { path: "/admin/media?tab=video", session: staff });
+    const huge = new File(["x"], "video-6.mp4", { type: "video/mp4" });
+    Object.defineProperty(huge, "size", { value: 500 * 1024 * 1024 + 1 });
+
+    await userEvent.upload(screen.getByLabelText("Upload a video"), huge);
+
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("video-6.mp4 is over 500 MB, so it wasn't uploaded")).toBeInTheDocument();
+    expect(within(alert).getByText("A video can be up to 500 MB. Export a smaller copy (MP4, H.264 and AAC) and upload that.")).toBeInTheDocument();
+  });
+
+  it("asks for nothing about videos while the Images tab is open", async () => {
+    routed({ "GET /api/media/admin/images": { status: 200, body: { items: [], next_cursor: null, missing_alt: 0 } } });
+    renderWithKernel(<AdminMedia />, { path: "/admin/media", session: staff });
+
+    expect(await screen.findByRole("tab", { name: "Images", selected: true })).toBeInTheDocument();
+    const asked = vi.mocked(fetch).mock.calls.map(([request]) => new URL((request as Request).url).pathname);
+    expect(asked.some((path) => path.includes("/videos"))).toBe(false);
+  });
+});

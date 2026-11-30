@@ -1,0 +1,314 @@
+// A video's upload from the browser (`dev plans/contracts/video-and-players.md`
+// §2 D): read in a <video> first (its length and size, and whether this
+// browser plays it at all), an MP4's boxes read for its codecs (H.264 and AAC
+// only), its first frame drawn to a WebP; then a ticket, the file PUT straight
+// to the bucket with its progress, and the video made from what was read.
+// Every refusal is a sentence for the person.
+import { ApiProblem } from "@/kernel";
+
+import { api, type Video } from "../api";
+
+export const VIDEO_ACCEPT = "video/mp4,video/webm";
+export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+/** The widest first frame drawn: the server keeps it at most this wide too. */
+export const FRAME_WIDTH = 1920;
+/** An MP4's `moov` box past this is refused rather than read into memory. */
+const MAX_MOOV_BYTES = 64 * 1024 * 1024;
+
+const VIDEO_CODECS = new Set(["avc1", "avc3"]);
+const AUDIO_CODECS = new Set(["mp4a"]);
+
+/** A refusal before anything is sent, in the person's words. */
+export class VideoRefused extends Error {}
+
+export function tooBig(file: File): boolean {
+  return file.size > MAX_VIDEO_BYTES;
+}
+
+/** The type the server takes the file as, from its type or else its name. */
+export function videoType(file: File): "video/mp4" | "video/webm" | null {
+  if (file.type === "video/mp4" || file.type === "video/webm") return file.type;
+  const name = file.name.toLowerCase();
+  if (!file.type || file.type === "application/octet-stream") {
+    if (name.endsWith(".mp4") || name.endsWith(".m4v")) return "video/mp4";
+    if (name.endsWith(".webm")) return "video/webm";
+  }
+  return null;
+}
+
+async function bytesOf(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      resolve(reader.result as ArrayBuffer);
+    };
+    reader.onerror = () => {
+      reject(reader.error ?? new Error("The file couldn't be read."));
+    };
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+type Box = { type: string; start: number; body: number; end: number };
+
+function fourcc(view: DataView, at: number): string {
+  return String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3));
+}
+
+/** The boxes in `view` from `from` to `to`, each with where its body starts. */
+function boxes(view: DataView, from: number, to: number): Box[] {
+  const found: Box[] = [];
+  let at = from;
+  while (at + 8 <= to) {
+    let size = view.getUint32(at);
+    const type = fourcc(view, at + 4);
+    let body = at + 8;
+    if (size === 1) {
+      if (at + 16 > to) break;
+      size = Number(view.getBigUint64(at + 8));
+      body = at + 16;
+    } else if (size === 0) {
+      size = to - at;
+    }
+    if (size < body - at || at + size > to) break;
+    found.push({ type, start: at, body, end: at + size });
+    at += size;
+  }
+  return found;
+}
+
+function child(view: DataView, box: Box, type: string): Box | undefined {
+  return boxes(view, box.body, box.end).find((each) => each.type === type);
+}
+
+/** Where the file's `moov` box is, read from its top-level boxes' headers alone. */
+async function findMoov(file: Blob): Promise<{ start: number; end: number } | null> {
+  let at = 0;
+  while (at + 8 <= file.size) {
+    const head = new DataView(await bytesOf(file.slice(at, Math.min(file.size, at + 16))));
+    let size = head.getUint32(0);
+    const type = fourcc(head, 4);
+    if (size === 1) {
+      if (head.byteLength < 16) return null;
+      size = Number(head.getBigUint64(8));
+    } else if (size === 0) {
+      size = file.size - at;
+    }
+    if (size < 8) return null;
+    if (type === "moov") return { start: at, end: Math.min(file.size, at + size) };
+    at += size;
+  }
+  return null;
+}
+
+/** An MP4's sample formats by kind of track: `avc1`, `hev1`, `mp4a` and so on. */
+export async function mp4Codecs(file: Blob): Promise<{ video: string[]; audio: string[] }> {
+  const where = await findMoov(file);
+  if (where === null) throw new VideoRefused("That file isn't a complete MP4: export it again and upload the new file.");
+  if (where.end - where.start > MAX_MOOV_BYTES) {
+    throw new VideoRefused("That MP4 is laid out in a way this page can't check. Export it again as an MP4 (H.264 and AAC).");
+  }
+  const view = new DataView(await bytesOf(file.slice(where.start, where.end)));
+  const [moov] = boxes(view, 0, view.byteLength);
+  const found = { video: [] as string[], audio: [] as string[] };
+  if (!moov) return found;
+  for (const trak of boxes(view, moov.body, moov.end).filter((each) => each.type === "trak")) {
+    const mdia = child(view, trak, "mdia");
+    if (!mdia) continue;
+    const hdlr = child(view, mdia, "hdlr");
+    // A full box: version and flags, then pre_defined, then the handler's type.
+    const handler = hdlr && hdlr.body + 12 <= hdlr.end ? fourcc(view, hdlr.body + 8) : "";
+    const stsd = ((minf) => (minf ? child(view, minf, "stbl") : undefined))(child(view, mdia, "minf"));
+    const entries = stsd ? child(view, stsd, "stsd") : undefined;
+    if (!entries || entries.body + 8 > entries.end) continue;
+    const formats = boxes(view, entries.body + 8, entries.end).map((each) => each.type);
+    if (handler === "vide") found.video.push(...formats);
+    else if (handler === "soun") found.audio.push(...formats);
+  }
+  return found;
+}
+
+/** Why an MP4's codecs won't play on every phone, or null when they will. */
+export function codecProblem(codecs: { video: string[]; audio: string[] }): string | null {
+  if (codecs.video.length === 0) return "That file has no picture in it. Upload a video with one.";
+  if (codecs.video.some((each) => !VIDEO_CODECS.has(each))) {
+    return "That video isn't H.264, so some phones and browsers can't play it. Export it as an MP4 with H.264 and AAC, and upload that.";
+  }
+  if (codecs.audio.some((each) => !AUDIO_CODECS.has(each))) {
+    return "That video's sound isn't AAC, so some phones and browsers can't play it. Export it as an MP4 with H.264 and AAC, and upload that.";
+  }
+  return null;
+}
+
+export type Measured = { duration_ms: number; width: number; height: number; element: HTMLVideoElement; done: () => void };
+
+function once(target: EventTarget, ok: string, bad = "error"): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const yes = () => {
+      target.removeEventListener(bad, no);
+      resolve();
+    };
+    const no = () => {
+      target.removeEventListener(ok, yes);
+      reject(new VideoRefused("This browser can't play that file, so the site's visitors may not either. Export it as an MP4 (H.264 and AAC) and upload that."));
+    };
+    target.addEventListener(ok, yes, { once: true });
+    target.addEventListener(bad, no, { once: true });
+  });
+}
+
+/** The file in a <video>: its length and size in pixels, or `VideoRefused` when this browser can't play it. */
+export async function measure(file: File): Promise<Measured> {
+  const element = document.createElement("video");
+  const address = URL.createObjectURL(file);
+  const done = () => {
+    element.removeAttribute("src");
+    element.load();
+    URL.revokeObjectURL(address);
+  };
+  element.preload = "auto";
+  element.muted = true;
+  element.playsInline = true;
+  const loaded = once(element, "loadeddata");
+  element.src = address;
+  try {
+    await loaded;
+    let duration = element.duration;
+    if (!Number.isFinite(duration)) {
+      // Some WebM files say their length only once read to the end.
+      const known = once(element, "durationchange");
+      element.currentTime = Number.MAX_SAFE_INTEGER;
+      await known;
+      duration = element.duration;
+      element.currentTime = 0;
+    }
+    if (!element.videoWidth || !element.videoHeight || !Number.isFinite(duration) || duration <= 0) {
+      throw new VideoRefused("That file has no picture this browser can show. Export it as an MP4 (H.264 and AAC) and upload that.");
+    }
+    return { duration_ms: Math.max(1, Math.round(duration * 1000)), width: element.videoWidth, height: element.videoHeight, element, done };
+  } catch (error) {
+    done();
+    throw error;
+  }
+}
+
+/** The video's first frame, drawn at most FRAME_WIDTH wide, as a WebP (or a PNG where a browser can't make WebP). */
+export async function firstFrame(element: HTMLVideoElement): Promise<Blob> {
+  if (element.currentTime !== 0) {
+    const seeked = once(element, "seeked");
+    element.currentTime = 0;
+    await seeked;
+  }
+  const scale = Math.min(1, FRAME_WIDTH / element.videoWidth);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(element.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(element.videoHeight * scale));
+  const drawing = canvas.getContext("2d");
+  if (!drawing) throw new VideoRefused("This browser couldn't draw the video's first frame. Try another browser.");
+  drawing.drawImage(element, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new VideoRefused("This browser couldn't draw the video's first frame. Try another browser."));
+      },
+      "image/webp",
+      0.85,
+    );
+  });
+}
+
+/** Everything checked before a byte is sent: its type, its size, its codecs, that it plays. */
+export async function check(file: File): Promise<{ type: "video/mp4" | "video/webm"; measured: Measured; frame: Blob }> {
+  const type = videoType(file);
+  if (type === null) throw new VideoRefused(`${file.name} isn't an MP4 or WebM. Export it as an MP4 (H.264 and AAC) and upload that.`);
+  if (tooBig(file)) throw new VideoRefused(`${file.name} is over 500 MB, so it wasn't uploaded`);
+  if (type === "video/mp4") {
+    const problem = codecProblem(await mp4Codecs(file));
+    if (problem) throw new VideoRefused(problem);
+  }
+  const measured = await measure(file);
+  try {
+    return { type, measured, frame: await firstFrame(measured.element) };
+  } finally {
+    measured.done();
+  }
+}
+
+/** The file PUT to the ticket's link, its bytes told to `sent` as they go. */
+export function putFile(url: string, headers: Record<string, string>, file: Blob, sent: (bytes: number) => void, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const abort = () => {
+      request.abort();
+    };
+    request.open("PUT", url);
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
+    request.upload.onprogress = (event) => {
+      sent(event.loaded);
+    };
+    request.onload = () => {
+      signal.removeEventListener("abort", abort);
+      if (request.status >= 200 && request.status < 300) {
+        sent(file.size);
+        resolve();
+      } else reject(new VideoRefused("The bucket didn't take the file. Try again."));
+    };
+    request.onerror = () => {
+      signal.removeEventListener("abort", abort);
+      reject(new VideoRefused("The upload stopped before it finished. Check the connection and try again."));
+    };
+    request.onabort = () => {
+      reject(new DOMException("The upload was cancelled.", "AbortError"));
+    };
+    if (signal.aborted) {
+      reject(new DOMException("The upload was cancelled.", "AbortError"));
+      return;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    request.send(file);
+  });
+}
+
+/** A video's title from its file's name: the name without its extension. */
+export function titleOf(file: File): string {
+  const name = file.name.replace(/\.[^.]+$/, "").trim();
+  return (name || "Video").slice(0, 200);
+}
+
+/** One video, checked, sent straight to the bucket and made: what the library now has. */
+export async function uploadVideo(file: File, sent: (bytes: number) => void, signal: AbortSignal): Promise<Video> {
+  const { type, measured, frame } = await check(file);
+  const { data: ticket } = await api.POST("/api/media/admin/videos/uploads", {
+    body: { filename: file.name, content_type: type, size: file.size },
+  });
+  if (!ticket) throw new Error("The library answered without a ticket.");
+  try {
+    await putFile(ticket.url, ticket.headers, file, sent, signal);
+    const form = new FormData();
+    form.append("upload_id", ticket.id);
+    form.append("title", titleOf(file));
+    form.append("duration_ms", String(measured.duration_ms));
+    form.append("width", String(measured.width));
+    form.append("height", String(measured.height));
+    form.append("frame", frame, frame.type === "image/webp" ? "frame.webp" : "frame.png");
+    const { data } = await api.POST("/api/media/admin/videos", {
+      body: form as never,
+      bodySerializer: () => form,
+    });
+    if (!data) throw new Error("The library answered without the video.");
+    return data;
+  } catch (error) {
+    // A cancel, or anything refused after the ticket: the ticket and what landed go.
+    void api.DELETE("/api/media/admin/videos/uploads/{upload_id}", { params: { path: { upload_id: ticket.id } } }).catch(() => undefined);
+    throw error;
+  }
+}
+
+/** The words for a failed upload. */
+export function failure(error: unknown): string {
+  if (error instanceof VideoRefused) return error.message;
+  if (error instanceof ApiProblem) return error.detail;
+  return "The upload didn't go through. Try again.";
+}

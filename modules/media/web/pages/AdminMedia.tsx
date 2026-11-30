@@ -1,7 +1,8 @@
-// The media library's admin page, /admin/media (`dev plans/contracts/media.md`;
-// the canvas's AdminMedia board): every image the site uses, the ones without
-// alt text called out, and one at a time in a side panel to describe, replace,
-// copy the link of, or delete once nothing places it.
+// The media library's admin page, /admin/media (`dev plans/contracts/media.md`
+// and video-and-players.md §2 D; the canvas's AdminMedia board): its Images tab,
+// every image the site uses, the ones without alt text called out, and one at a
+// time in a side panel to describe, replace, copy the link of, or delete once
+// nothing places it; and its Video tab (`VideoTab`), `?tab=video`.
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
@@ -20,6 +21,7 @@ import {
   Pill,
   SearchBox,
   Switch,
+  Tabs,
   TextArea,
   UnsavedDialog,
   useToast,
@@ -30,6 +32,8 @@ import { LIBRARY, useApiQuery, type Image } from "../api";
 import { useLibrary } from "../components/library";
 import { Picture } from "../components/Picture";
 import { ACCEPT, deleteImage, describeImage, replaceImage, tooLarge, uploadImage } from "../components/upload";
+import { VIDEO_ACCEPT } from "../components/videos";
+import { VideoTab, useVideoUploads } from "./VideoTab";
 import "../media.css";
 
 const ONE = "/api/media/admin/images/{image_id}";
@@ -53,6 +57,12 @@ function kilobytes(bytes: number): string {
 export default function AdminMedia() {
   const [search, setSearch] = useSearchParams();
   const onlyMissing = search.get("missing_alt") === "1";
+  const tab = search.get("tab") === "video" ? "video" : "images";
+  const [video, setVideo] = useState<string | null>(search.get("video"));
+  const videos = useVideoUploads((made) => {
+    setVideo(made.id);
+  });
+  const videoInput = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   // The panel's alt text typed but not saved (CodeRabbit on #116): moving to
@@ -113,12 +123,37 @@ export default function AdminMedia() {
       actions={
         <>
           <input ref={input} type="file" accept={ACCEPT} className="mf-media-file" aria-label="Upload an image" tabIndex={-1} onChange={(event) => void upload(event)} />
-          <Button variant="primary" icon="upload" disabled={uploading} onClick={() => input.current?.click()}>
-            {uploading ? "Uploading…" : "Upload"}
+          <input
+            ref={videoInput}
+            type="file"
+            accept={VIDEO_ACCEPT}
+            className="mf-media-file"
+            aria-label="Upload a video"
+            tabIndex={-1}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void videos.start(file);
+            }}
+          />
+          <Button variant="primary" icon="upload" disabled={tab === "images" && uploading} onClick={() => (tab === "video" ? videoInput : input).current?.click()}>
+            {tab === "images" && uploading ? "Uploading…" : "Upload"}
           </Button>
         </>
       }
     >
+      <Tabs
+        label="Media"
+        selected={tab}
+        onSelect={(id) => {
+          setSearch(id === "video" ? { tab: "video" } : {});
+        }}
+        tabs={[
+          {
+            id: "images",
+            label: "Images",
+            panel: (
+              <>
       {missing > 0 ? (
         <Attention
           tone="warning"
@@ -230,6 +265,17 @@ export default function AdminMedia() {
           </div>
         </Dialog>
       ) : null}
+              </>
+            ),
+          },
+          {
+            id: "video",
+            label: "Video",
+            // Drawn only while chosen: the Images tab never asks for the videos.
+            panel: tab === "video" ? <VideoTab uploads={videos.uploads} tooLarge={videos.tooLarge} selected={video} onSelect={setVideo} /> : null,
+          },
+        ]}
+      />
     </AdminPage>
   );
 }
