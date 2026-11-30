@@ -12,25 +12,24 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Current state (2026-11-29)
 
-- **v1.0 is at 82%** (51 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com). **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029); `mechframe upgrade kernel` is in (#111, #114; decision 0053). It now takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
-- **Hooks:** 1 to 8 (#97 to #110, decision 0052) and 11, item references (`kernel/backend/kernel/refs.py`, #153, decision 0072); 11's uses and uploads are #179 (decision 0081), open. Hook 12, the site's options, is the side lane's next. Entitlements and profile tabs wait until just before Vibrant Mindz's step 5 and wave 2b.
-- **Modules built:** media 0.1.4, pages 0.1.1, blog 0.1.9, contact 0.1.2, embeds 0.1.2, campaigns 0.1.1, discography 0.1.5, audio-player 0.1.2, featured 0.1.0, social 0.1.0, reactions 0.2.0, portfolio 0.1.0, comments 0.1.0 and roster 0.1.0. Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
+- **v1.0 is at 82%** (51 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com). **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029); `mechframe upgrade kernel` is in (#111, #114; decision 0053). It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
+- **Hooks:** 1 to 8 (#97 to #110, decision 0052) and 11, item references (`kernel/backend/kernel/refs.py`, #153, decision 0072), with its uses and uploads (#179, decision 0081). Hook 12, the site's options, is the side lane's M17. Entitlements and profile tabs wait until just before Vibrant Mindz's step 5 and wave 2b.
+- **Modules built:** media 0.1.4, pages 0.1.1, blog 0.1.9, contact 0.1.2, embeds 0.1.2, campaigns 0.1.1, discography 0.1.5, audio-player 0.1.2, featured 0.1.0, social 0.1.0, reactions 0.2.1, portfolio 0.1.0, comments 0.1.1 and roster 0.1.2. Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`). It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed. Its steps 1 and 2 are done; the iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
-- **Step 3** (roster, portfolio, reactions, comments): all four are built, roster last (#177). It closes once VM Website's board checks of comments and roster pass; comments' came in on 2026-11-29 and is comments 0.1.1.
-- **Step 2b** is `dev plans/contracts/video-and-players.md`, VM Website's asks C, P1 and P2, approved 2026-11-29 as recommended: seven PRs, #178 landed and #179 open.
-- **Next, main lane** (`dev plans/2026-11-29-next-session-m4q-comments-videos.md`): land #179, then comments 0.1.1 to VM Website's boards, then media 0.2.0's videos.
-- **Side lane** (`dev plans/2026-11-29-side-lane-m17-site-options.md`), in a worktree: the site's options (hook 12, decision 0082), then featured 0.2.0's players the site names (P2). Two lanes run at once ("Two lanes", below).
+- **Step 3** (roster, portfolio, reactions, comments): all four are built, and VM Website's board checks of comments and roster are answered (comments 0.1.1, #184; roster 0.1.1 and 0.1.2, #181 and #182). It closes once VM Website measures them exact.
+- **Step 2b** is `dev plans/contracts/video-and-players.md`, VM Website's asks C, P1 and P2, approved 2026-11-29 as recommended: seven PRs, #178 and #179 landed.
+- **Next, main lane** (`dev plans/2026-11-29-next-session-m4r-media-videos.md`): media 0.2.0's videos, then featured 0.2.1 and media 0.2.1.
+- **Side lane**, in a worktree: M17, the site's options (hook 12, decision 0082) and featured 0.2.0's players the site names (`dev plans/2026-11-29-side-lane-m17-site-options.md`); then M18, discography 0.1.6's singles from a file (`dev plans/2026-11-29-side-lane-m18-singles.md`). Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-11-29, about 07:30 to 12:45 Eastern (Claude Code, the owner's machine): session M4p, the main lane.
+2026-11-29, about 18:45 to 20:15 Eastern (Claude Code, the owner's machine): session M4q, the main lane.
 
-- **The contract for asks C, P1 and P2** (`dev plans/contracts/video-and-players.md`): the owner approved it as recommended, all seven answers, and the side lane's split of featured into 0.2.0 (players the site names) and 0.2.1.
-- **#178, the kernel's uploads** (decision 0080, amending 0054): a ticket for one signed browser PUT, landing on the ticket's own key; `finish` copies it to the module's key and checks the copy; the prune takes each ticket at its day's end. Four review rounds shaped it.
-- **#179, hook 11's uses and uploads** (decision 0081): `refs.py`'s `USES` and the web slot `refs.upload`. Open.
-- **The side lane** landed #177, roster 0.1.0 (decision 0076).
+- **#179 landed**, hook 11's uses and uploads (decision 0081).
+- **#184, comments 0.1.1 and reactions 0.2.1 (open at the close, CI pending):** VM Website's board check of comments, every item (C1 to C16, D1 to D8, A1 to A7, L1 to L3, S1, B1), with the owner's calls: the board wins but for the queue's link, and US dates in the kit's `TimeAgo`. A new e2e spec measures each item in both themes at 1440 and 390.
+- **The side lane** landed #181 and #182, roster 0.1.1 and 0.1.2.
 
 ## Read order
 
