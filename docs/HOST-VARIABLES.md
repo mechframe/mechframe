@@ -314,7 +314,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 
 ### `media` 0.2.0 (experimental)
 
-Images uploaded once with alt text, cleaned of metadata, and placed by any module; and videos uploaded straight to the bucket with a poster, captions and a YouTube link.
+Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
 No host variables of its own.
 
