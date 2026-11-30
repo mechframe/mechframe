@@ -1,7 +1,9 @@
 """The site names its modules' options in `app/site/options.py` (MechFrame's
 hook 12, decision 0082), and every process it starts takes them: the web app,
 a worker of its own, the seed and the owner's link. Each is shown a name no
-module here has, and each refuses to start on it, so each read the file."""
+module here has, and each refuses to start on it, so each read the file. They
+hold whatever the site names there: a new site's own are empty, which MechFrame's
+template tests check (Codex and CodeRabbit on #183)."""
 
 from __future__ import annotations
 
@@ -35,10 +37,6 @@ def _fresh(name: str) -> ModuleType:
     if name in sys.modules:
         return importlib.reload(sys.modules[name])
     return importlib.import_module(name)
-
-
-def test_a_new_site_names_no_options() -> None:
-    assert site_options.OPTIONS == {}
 
 
 @pytest.mark.usefixtures("stranger")

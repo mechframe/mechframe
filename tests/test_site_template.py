@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -114,6 +115,12 @@ def _json(path: Path) -> dict[str, object]:
 def test_every_file_the_contract_lists_is_there(site: Path) -> None:
     missing = [path for path in PATHS if not (site / path).is_file()]
     assert missing == []
+
+
+def test_a_new_site_names_no_options(site: Path) -> None:
+    # Here, not in the site's own suite, which must pass once it names some (Codex on #183).
+    found = runpy.run_path(str(site / "backend" / "app" / "site" / "options.py"))
+    assert found["OPTIONS"] == {}
 
 
 def test_the_new_site_checks_clean(site: Path) -> None:
