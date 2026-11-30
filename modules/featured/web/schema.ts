@@ -35,13 +35,15 @@ export interface paths {
         /**
          * List Slots
          * @description Every slot with its counts and what's live first, in the order they were
-         *     made, and the types a slot may take.
+         *     made, and the types a slot may take. A player the site names is made at the
+         *     first read of Players (decision 0082).
          */
         get: operations["list_slots_api_featured_admin_slots_get"];
         put?: never;
         /**
          * New Slot
-         * @description A new slot. 409 `featured.key_taken`; 422 `featured.unknown_type`.
+         * @description A new slot. 409 `featured.key_taken`, and `featured.site_names_players`
+         *     while the site's code names its players; 422 `featured.unknown_type`.
          */
         post: operations["new_slot_api_featured_admin_slots_post"];
         delete?: never;
@@ -66,7 +68,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Slot
-         * @description Gone, with its placements.
+         * @description Gone, with its placements. 409 `featured.site_named` for a player the site names.
          */
         delete: operations["delete_slot_api_featured_admin_slots__key__delete"];
         options?: never;
@@ -74,7 +76,8 @@ export interface paths {
         /**
          * Change Slot
          * @description Saves the fields sent. 409 `featured.changed` on a stale `version`, and
-         *     `featured.in_use` for a type or a kind a placement still uses.
+         *     `featured.in_use` for a type or a kind a placement still uses;
+         *     `featured.site_named` for the `accepts` or `kinds` of a player the site names.
          */
         patch: operations["change_slot_api_featured_admin_slots__key__patch"];
         trace?: never;
@@ -203,6 +206,8 @@ export interface components {
             kinds: components["schemas"]["Kind"][];
             /** On Dashboard */
             on_dashboard: boolean;
+            /** Shows On */
+            shows_on: string | null;
             /** Version */
             version: number;
             counts: components["schemas"]["SlotCounts"];
@@ -217,6 +222,8 @@ export interface components {
             items: components["schemas"]["AdminSlot"][];
             /** Types */
             types: components["schemas"]["TypeLabel"][];
+            /** Site Names */
+            site_names: boolean;
         };
         /** FoundVideo */
         FoundVideo: {
@@ -242,6 +249,8 @@ export interface components {
             kinds: components["schemas"]["Kind"][];
             /** On Dashboard */
             on_dashboard: boolean;
+            /** Shows On */
+            shows_on: string | null;
             /** Version */
             version: number;
             counts: components["schemas"]["SlotCounts"];

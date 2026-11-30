@@ -9,6 +9,12 @@ read: no job. The site's pages read a slot (`public.live`, the web's
 
 `CSP` is empty: YouTube's titles are asked for by the server, and the admin
 shows YouTube's mark, never its thumbnails, so nothing loads from YouTube there.
+
+`SITE_OPTIONS` is `Players` (hook 12, decision 0082): the players the site's
+code names, and where each shows, given in its `app/site/options.py`.
 """
 
+from featured.players import Players
+
 CSP: list[tuple[str, str] | tuple[str, str, str]] = []
+SITE_OPTIONS = Players

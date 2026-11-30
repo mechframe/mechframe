@@ -17,7 +17,8 @@ model's drawing cleaned to an allowlist and made a PNG (decision 0065). For
 audio-player (decision 0071): `client_address`, who a request comes from as
 the rate limits read it. Hook 11 (decision 0072): `refs`, what another
 module may point at. For media's videos (decision 0080): `uploads`, a file
-sent from the browser straight to the bucket.
+sent from the browser straight to the bucket. Hook 12 (decision 0082):
+`site_options`, what the site's code gives a module.
 """
 
 from kernel import (
@@ -59,6 +60,7 @@ from kernel.bot import BotProof
 from kernel.db import Base, Database, for_saving, get_db, one_row_only
 from kernel.errors import Problem
 from kernel.modules import InstalledModule, Manifest, load_module, require_module
+from kernel.options import site_options
 from kernel.ratelimit import client_address, rate_limit
 from kernel.settings import settings
 from kernel.version import __version__
@@ -109,6 +111,7 @@ __all__ = [
     "server_copy",
     "settings",
     "setup",
+    "site_options",
     "storage",
     "svg",
     "taxonomy",

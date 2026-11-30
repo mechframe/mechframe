@@ -158,6 +158,10 @@ class InstalledModule:
     #: list[attention.Item]`, and `SETUP`, a tuple of `setup.Step`.
     attention: Callable[[Any, Any], Awaitable[Any]] | None = None
     setup: tuple[Any, ...] = ()
+    #: The type of the options the site's code gives the module (hook 12,
+    #: decision 0082): its `__init__.py`'s `SITE_OPTIONS`, read through
+    #: `kernel.site_options`, or None when it takes none.
+    site_options: type | None = None
 
     @property
     def id(self) -> str:
@@ -255,7 +259,9 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/privacy.py`'s `export_user_data` and `delete_user_data`, what
       it holds about a person (kernel.privacy);
     - `<id_>/dashboard.py`'s `ATTENTION` and `SETUP`, its "Needs you" items
-      and setup steps (kernel.attention, kernel.setup).
+      and setup steps (kernel.attention, kernel.setup);
+    - `<id_>/__init__.py`'s `SITE_OPTIONS`, the type of the options the site's
+      code gives it (kernel.site_options).
 
     The package `<id_>` must be importable: the caller puts its folder on
     `sys.path`. A package that isn't there gives the manifest alone."""
@@ -287,6 +293,7 @@ def load_module(manifest: Path) -> InstalledModule:
         delete_user_data=_attribute(f"{package}.privacy", "delete_user_data"),
         attention=_attribute(f"{package}.dashboard", "ATTENTION"),
         setup=tuple(_attribute(f"{package}.dashboard", "SETUP") or ()),
+        site_options=_attribute(package, "SITE_OPTIONS"),
     )
 
 

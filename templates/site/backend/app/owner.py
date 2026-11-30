@@ -23,6 +23,7 @@ import sys
 
 from app import installed
 from app.modules import MODULE_IDS
+from app.site.options import OPTIONS
 from app.site.pages import SITE_PAGES
 from kernel.app import Assembled, assemble
 from kernel.auth import owners
@@ -51,7 +52,13 @@ def main(argv: list[str]) -> int:
         )
         return 2
     # The site as its app is built: its modules' events, mail and audit owners.
-    built = assemble(modules=installed(MODULE_IDS), config=config, role="worker", site=SITE_PAGES)
+    built = assemble(
+        modules=installed(MODULE_IDS),
+        config=config,
+        role="worker",
+        site=SITE_PAGES,
+        options=OPTIONS,
+    )
     try:
         token = asyncio.run(_issue(built, argv[0]))
     except owners.OwnerRefused as refusal:

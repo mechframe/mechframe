@@ -300,7 +300,7 @@ YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded onl
 
 No host variables of its own.
 
-### `featured` 0.1.0 (experimental)
+### `featured` 0.2.0 (experimental)
 
 Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.
 

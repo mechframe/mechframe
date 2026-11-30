@@ -541,12 +541,21 @@ def create_worker(
     database: Database | None = None,
     mailer: Mailer | None = None,
     emails: Mapping[str, Template] | None = None,
+    options: Mapping[str, object] | None = None,
 ) -> Worker:
     """A worker for a process of its own, built as `create_app` builds the
-    site: the same modules, config checks, mail and templates."""
+    site: the same modules, config checks, mail and templates, and the site's
+    options for its modules (`kernel.site_options`), which a job reads too."""
     from kernel.app import assemble
 
-    built = assemble(modules=modules, config=config, mailer=mailer, emails=emails, role="worker")
+    built = assemble(
+        modules=modules,
+        config=config,
+        mailer=mailer,
+        emails=emails,
+        role="worker",
+        options=options,
+    )
     return Worker(
         built.jobs,
         registry=built.registry,

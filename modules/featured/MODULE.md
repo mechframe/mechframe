@@ -10,6 +10,8 @@ What's live is worked out at each read, with no job. A placement is live while `
 
 The site's pages read a slot with `useFeatured(key)` (or `featured.public.live` on the server) and draw it themselves: featured never decides how a player looks.
 
+**Players the site names** (0.2.0, decision 0082). Since a page of the site draws each player, the site's code may name its players and where each shows, in its `app/site/options.py` (hook 12). Then they come with the site: each exists on a fresh database at Players' first read, with no seed, and the public read answers it empty before then. That admin read is the one kind of GET that may write (SPEC 7, decision 0077): it makes or brings up to date only what the code names, the same whoever reads, and a second read writes nothing. Players says "Shows on [where]." on each, and has no New player; a named player's settings change its name and Dashboard mark only, showing where it shows and what it takes as facts. The code's `accepts`, `kinds` and `shows_on` reach the row at each read of Players; its name and mark stay what the owner set. A site that names none makes its players on Players, as before.
+
 ## Use when / avoid when
 
 - Use when: the homepage or a page shows hand-picked items that staff reorder or schedule.
@@ -23,8 +25,8 @@ The site's pages read a slot with `useFeatured(key)` (or `featured.public.live` 
 - **Routes**, under `/api/featured`:
   - public: `GET /slots/{key}` (`LiveSlot {key, label, kinds, items}`, each item a `ref` or a `link`, only what's live now; `Cache-Control: public, max-age=60`; 404 `featured.slot_not_found`);
   - `featured.placement.manage` (admins and editors): `GET /admin/slots` (`{items, types}`), `GET /admin/slots/{key}` (`FullSlot`, every placement with its state), `PUT /admin/slots/{key}/placements` (the whole list; 409 `featured.changed`; 422 `featured.not_accepted`, `not_found`, `not_youtube`, `no_title`, `unknown_kind`, `bad_dates`, `too_many`), `GET /admin/slots/{key}/pick?type=&q=&cursor=` and `POST /admin/youtube` (`{urls}`, 20 at most; 120 an hour an account);
-  - `featured.slot.manage` (admins): `POST /admin/slots` (409 `featured.key_taken`, 422 `featured.unknown_type`), `PATCH /admin/slots/{key}` (409 `featured.in_use` for a type or kind still used) and `DELETE /admin/slots/{key}`.
-- **Tables:** `featured_slot`, `featured_placement` (migration `featured_0001`, branch `featured`).
+  - `featured.slot.manage` (admins): `POST /admin/slots` (409 `featured.key_taken`, 422 `featured.unknown_type`; 409 `featured.site_names_players` while the site names its players), `PATCH /admin/slots/{key}` (409 `featured.in_use` for a type or kind still used; 409 `featured.site_named` for a named player's `accepts` or `kinds`) and `DELETE /admin/slots/{key}` (409 `featured.site_named` for a named player).
+- **Tables:** `featured_slot`, `featured_placement` (migrations `featured_0001` and `featured_0002`, branch `featured`).
 - **Web:** `/admin/featured` (Players, under the sidebar's Homepage) and the Dashboard's "Now in the {player}" card for each slot marked to show there.
 - **Dashboard:** "Needs you" two days before a Dashboard slot goes empty ("{title} leaves the {label} in 2 days"), and the setup step "Put something in each homepage player".
 - **Events:** emits `featured.placement.changed` (v1 `{slot_key}`) on each save, a slot's change and its delete; listens to nothing.
@@ -38,11 +40,30 @@ No env vars. YouTube's oEmbed is asked from the server only, about `https://www.
 
 ## Install notes
 
-`mechframe add featured` (it needs `embeds`). No slot is made by the migration: make them on Players, or in the site's seed for a demo. Vibrant Mindz's three are `spotlight` (tracks), `releases` (albums) and `videos` (YouTube links, three kinds), once discography 0.1.2 gives its types.
+`mechframe add featured` (it needs `embeds`). No slot is made by the migration. Name the site's players in its `app/site/options.py`, or let an admin make them on Players. Vibrant Mindz's three:
+
+```python
+from featured.public import Player, Players
+
+OPTIONS: dict[str, object] = {
+    "featured": Players((
+        Player("spotlight", "Spotlight", ("discography.track",),
+               "the homepage, in the Spotlight bar", on_dashboard=True),
+        Player("releases", "Releases", ("discography.release",),
+               "the homepage, in the Releases deck"),
+        Player("videos", "Videos", ("youtube", "media.video"),
+               "the homepage's Videos player and the Videos page",
+               kinds=(("music-video", "Music video"), ("rap-battle", "Rap battle"), ("poetry", "Poetry"))),
+    )),
+}
+```
+
+`shows_on` follows "Shows on", so it starts in lowercase. A type a module doesn't give yet (`media.video` before media 0.2.0) shows as its name on Players until it does.
 
 ## Extension points
 
-- Backend `public.py`: `async def live(db, key) -> LiveSlot | None`, what `GET /slots/{key}` answers.
+- Backend `public.py`: `async def live(db, key) -> LiveSlot | None`, what `GET /slots/{key}` answers; `Players` and `Player`, the players the site's code names.
+- Site options (hook 12): `__init__.py`'s `SITE_OPTIONS` is `Players`, given in the site's `app/site/options.py` as `OPTIONS["featured"]` (see Install notes).
 - Web `public.ts`: `useFeatured(key)`, and the types `LiveSlot`, `LivePlacement`, `LinkShown` and `Kind`.
 - A module whose things a slot may take gives them in its own `refs.py` (hook 11, decision 0072); featured never imports it.
 
@@ -52,6 +73,7 @@ No env vars. YouTube's oEmbed is asked from the server only, about `https://www.
 - No live preview of the homepage on Players: "Open homepage" opens the real one.
 - No restore of an earlier list: the audit log keeps each save (`featured.slot.saved`), cut short past 4 KiB.
 - The Dashboard's dates are the server's, in UTC; Players shows dates in the viewer's own time.
+- When the site's code stops a named player taking a type or a kind, what its list holds of that type or kind stays there, and the next save refuses it by name (`featured.not_accepted`, `featured.unknown_kind`) until it's removed from the list.
 
 ## Source and license
 

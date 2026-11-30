@@ -55,6 +55,48 @@
   color: var(--mf-color-text-muted);
 }
 
+/* A player the site's code names (decision 0082): where it shows, above what it takes. */
+.mf-featured-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
+  max-width: 34rem;
+  min-width: 0;
+}
+
+.mf-featured-shows {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  margin: 0;
+  font: var(--mf-type-small);
+}
+
+.mf-featured-shows > .mf-icon {
+  flex: none;
+  color: var(--mf-color-text-muted);
+}
+
+/* Its settings: where it shows and what it takes, as facts; the Dashboard's mark below a rule. */
+.mf-featured-stack.mf-featured-named {
+  gap: var(--mf-space-4);
+}
+
+.mf-featured-fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
+}
+
+.mf-featured-fact-value {
+  font: var(--mf-type-small);
+}
+
+.mf-featured-ruled {
+  padding-top: var(--mf-space-3);
+  border-top: 1px solid var(--mf-color-border);
+}
+
 .mf-featured-adds {
   display: flex;
   flex-wrap: wrap;

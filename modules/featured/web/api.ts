@@ -97,6 +97,18 @@ export function labelOf(types: readonly TypeLabel[], type: string): string {
   return types.find((each) => each.type === type)?.label ?? type;
 }
 
+/** What a player takes, as its settings' "Takes" says: "Videos and YouTube links". */
+export function takesOf(slot: Pick<AdminSlot, "accepts">, types: readonly TypeLabel[]): string {
+  const things = slot.accepts.filter((each) => each !== YOUTUBE).map((each) => labelOf(types, each));
+  const links = slot.accepts.includes(YOUTUBE) ? ["YouTube links"] : [];
+  return listed([...things.map((each, at) => (at === 0 ? each : each.toLowerCase())), ...links]);
+}
+
+/** Words with their first letter capitalised: "The homepage, in the Spotlight bar". */
+export function capitalised(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** What a tab says the slot takes, as the board's three do. */
 export function intro(slot: Pick<AdminSlot, "accepts" | "kinds">, types: readonly TypeLabel[]): string {
   const things = slot.accepts.filter((each) => each !== YOUTUBE).map((each) => labelOf(types, each));

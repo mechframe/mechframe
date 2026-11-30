@@ -2,12 +2,31 @@
 // §8, 2 and 7): New player, or a player's own, with its name, the key the site's
 // code reads, what it takes (the types the modules on give, and YouTube links), a
 // video's kinds, and whether the Dashboard shows it; and Remove the player.
+// A player the site's code names (decision 0082; VM Website's `AdminPlayers.dc.html`,
+// "Spotlight settings") has its name and Dashboard mark only: where it shows and
+// what it takes are facts, with no key and no Remove.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ApiProblem, Button, Dialog, Field, Input, Switch, failureWords, useToast } from "@/kernel";
 
-import { KEY_PATTERN, MAX_KEY, MAX_KINDS, MAX_LABEL, SLOT, SLOTS, YOUTUBE, api, labelOf, type AdminSlot, type FullSlot, type Kind, type TypeLabel } from "../api";
+import {
+  KEY_PATTERN,
+  MAX_KEY,
+  MAX_KINDS,
+  MAX_LABEL,
+  SLOT,
+  SLOTS,
+  YOUTUBE,
+  api,
+  capitalised,
+  labelOf,
+  takesOf,
+  type AdminSlot,
+  type FullSlot,
+  type Kind,
+  type TypeLabel,
+} from "../api";
 
 export type SlotSettingsProps = {
   /** The player to change, or none for a new one. */
@@ -68,9 +87,11 @@ export function SlotSettings({ slot, types, first = false, onDone, onClose }: Sl
     try {
       let saved: FullSlot | undefined;
       if (slot) {
+        // A player the site names takes what its code says: only its name and mark are saved here.
+        const fields = slot.shows_on ? {} : { accepts, kinds: madeKinds };
         const { data } = await api.PATCH("/api/featured/admin/slots/{key}", {
           params: { path: { key: slot.key } },
-          body: { version: slot.version, label: label.trim(), accepts, kinds: madeKinds, on_dashboard: dashboard },
+          body: { version: slot.version, label: label.trim(), on_dashboard: dashboard, ...fields },
         });
         saved = data;
       } else {
@@ -108,6 +129,49 @@ export function SlotSettings({ slot, types, first = false, onDone, onClose }: Sl
   }
 
   const close = busy ? () => undefined : onClose;
+  if (slot?.shows_on) {
+    return (
+      <Dialog title={`${slot.label} settings`} onClose={close}>
+        <form
+          className="mf-featured-stack mf-featured-named"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (label.trim()) void save();
+          }}
+        >
+          <Field label="Name" hint="What Players and the Dashboard call it.">
+            <Input
+              value={label}
+              maxLength={MAX_LABEL}
+              required
+              onChange={(event) => {
+                setLabel(event.target.value);
+              }}
+            />
+          </Field>
+          <div className="mf-featured-fact">
+            <span className="mf-field-label">Shows on</span>
+            <span className="mf-featured-fact-value">{capitalised(slot.shows_on)}</span>
+          </div>
+          <div className="mf-featured-fact">
+            <span className="mf-field-label">Takes</span>
+            <span className="mf-featured-fact-value">{takesOf(slot, types)}</span>
+          </div>
+          <p className="mf-featured-hint">The site's code sets where a player shows and what it takes, so this one can't be moved or removed here.</p>
+          <Switch className="mf-featured-ruled" label="On the Dashboard" hint="Its card shows what plays now." checked={dashboard} onChange={setDashboard} />
+          {refused ? <p className="mf-featured-error">{problemOf(refused)}</p> : null}
+          <div className="mf-dialog-actions">
+            <Button type="button" onClick={close}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={busy || !label.trim()}>
+              Save
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    );
+  }
   if (removing && slot) {
     return (
       <Dialog title={`Remove the ${slot.label} player?`} onClose={close}>

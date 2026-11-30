@@ -129,6 +129,9 @@ class AdminSlot(Answer):
     accepts: list[str]
     kinds: list[Kind]
     on_dashboard: bool
+    #: Where it shows, while the site's code names it (decision 0082): its
+    #: `accepts`, `kinds` and removal are then the code's. None otherwise.
+    shows_on: str | None
     version: int
     counts: SlotCounts
     now: NowPlaying | None
@@ -139,6 +142,8 @@ class AdminSlots(Answer):
 
     items: list[AdminSlot]
     types: list[TypeLabel]
+    #: The site's code names its players: no new one is made on Players.
+    site_names: bool
 
 
 class FullSlot(AdminSlot):
