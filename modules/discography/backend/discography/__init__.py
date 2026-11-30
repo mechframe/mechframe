@@ -7,7 +7,9 @@ track plays from a stream file a job makes from its uploaded master
 (`audio`, soundfile, decision 0070), else from its SoundCloud link (read by
 `embeds.public.recognise`). Its pages play through `audio-player`, which it
 requires (0.1.1), counting a live track's plays through `audio_player.public`;
-`featured` reads the library through `public.py`.
+`featured` reads the library through `public.py`. A single from a file (0.1.6)
+is a draft release with one upload, published by the job once its stream file
+is made; the web's `refs.upload` entry offers it wherever a track is added.
 
 `CSP` is empty: the stream files are the public bucket's, whose origin the
 kernel lets `<audio>` play while it's set (decision 0070), and SoundCloud's
@@ -23,4 +25,5 @@ BOT_PROVIDER: Any = None
 BODY_LIMITS: tuple[tuple[str, str, int], ...] = (
     ("POST", "/admin/releases/{release_id}/tracks/upload", 64 * 1024 * 1024),
     ("PUT", "/admin/tracks/{track_id}/audio", 64 * 1024 * 1024),
+    ("POST", "/admin/singles", 64 * 1024 * 1024),
 )

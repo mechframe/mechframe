@@ -11,11 +11,13 @@ import os
 import threading
 import time
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, BinaryIO
 
 import pytest
+import soundfile as sf
 from discography import audio, dashboard, jobs, public, service
 from discography import events as discography_events
 from discography import seed as discography_seed
@@ -1259,3 +1261,186 @@ async def test_search_drops_lyrics_once_the_site_stops_showing_them(
     await discography_events._settings_changed(ctx, heard)  # type: ignore[arg-type]
     await db.commit()
     assert words not in (await db.scalar(body) or "")
+
+
+# --- a single from a file (0.1.6, the video contract's §2 F) ---------------------------------
+
+
+def _tagged(title: str, seconds: float = 2.0) -> bytes:
+    """A FLAC master whose tags name it: a single takes its file's name, not these."""
+    out = io.BytesIO()
+    wave = master(seconds)
+    with sf.SoundFile(io.BytesIO(wave)) as source:
+        frames, rate, channels = source.read(dtype="float32"), source.samplerate, source.channels
+    with sf.SoundFile(out, "w", rate, channels, "PCM_16", format="FLAC") as written:
+        written.title = title
+        written.write(frames)
+    return out.getvalue()
+
+
+def _name() -> str:
+    """A file's name no other test's release is titled from."""
+    return f"Night Drive {uuid.uuid4().hex[:6]}"
+
+
+async def _single(db: AsyncSession, data: bytes | None = None, name: str | None = None) -> Track:
+    body = data or master()
+    track = await service.upload_single(
+        db, io.BytesIO(body), len(body), name or f"{_name()}.wav", by=None
+    )
+    await db.commit()
+    return track
+
+
+async def test_a_single_from_a_file_is_a_draft_named_after_its_file_waiting_for_its_stream(
+    db: AsyncSession, store: Store
+) -> None:
+    name = _name()
+    probed = audio.probe(io.BytesIO(_tagged("What The Tags Say")))
+    assert probed.title == "What The Tags Say"  # the tags are there, and the file's name wins
+    track = await _single(db, _tagged("What The Tags Say"), f"{name}.flac")
+    release = await service.get_release(db, track.release_id)
+    assert (release.kind, release.status, release.publish_when_ready) == ("single", "draft", True)
+    assert (release.title, track.title) == (name, name)
+    assert release.slug == service.slug_for(name)
+    assert (track.position, track.audio_state, track.master_name) == (
+        0,
+        "processing",
+        f"{name}.flac",
+    )
+    assert store.keys(public=False) == [track.master_key]
+    assert await service.live(db, release.slug) is None
+
+
+async def test_a_single_goes_live_once_its_stream_file_is_made(
+    db: AsyncSession, database: Database, store: Store, said: list[tuple[str, Any]]
+) -> None:
+    track = await _single(db)
+    await _process(database, track)
+    release = await service.get_release(db, track.release_id)
+    await db.refresh(release)
+    await db.refresh(track)
+    assert track.audio_state == "ready"
+    assert (release.status, release.publish_when_ready) == (lifecycle.PUBLISHED, False)
+    assert release.published_at is not None
+    assert ("kernel.content.published", release.id) in [
+        (name, getattr(payload, "id", None)) for name, payload in said
+    ]
+    assert await service.live(db, release.slug) == release
+    [line] = (await service.shown(db, release))["tracks"]
+    assert line["plays_from"] == "upload"
+
+
+async def test_a_single_whose_stream_file_fails_stays_a_draft_and_goes_live_once_tried_again(
+    db: AsyncSession, database: Database, store: Store
+) -> None:
+    good = master()
+    track = await _single(db, good)
+    assert track.master_key is not None
+    store.files[(track.master_key, False)] = b"not audio any more"
+    await _process(database, track)
+    release = await service.get_release(db, track.release_id)
+    await db.refresh(release)
+    await db.refresh(track)
+    assert (track.audio_state, track.audio_error) == ("failed", "discography.not_audio")
+    assert (release.status, release.publish_when_ready) == (lifecycle.DRAFT, True)
+    [row] = [each for each in await service.every_release(db) if each["id"] == str(release.id)]
+    assert row["unplayable"] == 1  # the board flags it, as a failed upload is now
+
+    store.files[(track.master_key, False)] = good
+    await service.retry(db, track.id, by=None)
+    await db.commit()
+    await _process(database, track)
+    await db.refresh(release)
+    assert (release.status, release.publish_when_ready) == (lifecycle.PUBLISHED, False)
+
+
+@pytest.mark.parametrize("choice", ["schedule", "publish_then_unpublish"])
+async def test_a_single_someone_decides_on_first_keeps_their_choice(
+    db: AsyncSession, database: Database, store: Store, choice: str
+) -> None:
+    """Whoever publishes, schedules or unpublishes a single before its stream file
+    is made has decided when it goes live: the job then leaves it as they left it."""
+    track = await _single(db)
+    if choice == "schedule":
+        day = (clock.now() + timedelta(days=3)).isoformat()
+        await service.publish(db, track.release_id, day, by=None)
+        expected = lifecycle.SCHEDULED
+    else:
+        await service.publish(db, track.release_id, None, by=None)
+        await db.commit()
+        await service.unpublish(db, track.release_id, by=None)
+        expected = lifecycle.DRAFT
+    await db.commit()
+    release = await service.get_release(db, track.release_id)
+    assert release.publish_when_ready is False
+
+    await _process(database, track)
+    await db.refresh(release)
+    await db.refresh(track)
+    assert track.audio_state == "ready"
+    assert release.status == expected
+
+
+@pytest.mark.parametrize(
+    ("data", "size", "code"),
+    [
+        (b"x" * 100, service.MAX_MASTER_BYTES + 1, "discography.too_large"),
+        (b"<html>no</html>" * 100, 1500, "discography.not_audio"),
+    ],
+)
+async def test_a_single_that_cant_be_taken_is_refused_and_leaves_no_release(
+    db: AsyncSession, store: Store, data: bytes, size: int, code: str
+) -> None:
+    name = _name()
+    with pytest.raises(Problem) as refused:
+        await service.upload_single(db, io.BytesIO(data), size, f"{name}.wav", by=None)
+    await db.rollback()
+    assert refused.value.code == code
+    assert await db.scalar(select(Release.id).where(Release.title == name)) is None
+    assert store.keys(public=False) == []
+
+
+async def test_a_single_with_storage_off_says_what_to_do_and_leaves_no_release(
+    db: AsyncSession, store: Store
+) -> None:
+    store.on = False
+    name = _name()
+    body = master()
+    with pytest.raises(Problem) as refused:
+        await service.upload_single(db, io.BytesIO(body), len(body), f"{name}.wav", by=None)
+    await db.rollback()
+    assert (refused.value.status, refused.value.code) == (503, "discography.storage_off")
+    assert await db.scalar(select(Release.id).where(Release.title == name)) is None
+
+
+@pytest.mark.parametrize(
+    ("filename", "title"),
+    [
+        ("Night_Drive  (Final).mp3", "Night Drive (Final)"),
+        (r"C:\Users\petro\Desktop\Catalyst.v2.wav", "Catalyst.v2"),
+        (".wav", "Untitled"),
+        (None, "upload"),
+    ],
+)
+def test_a_singles_title_is_its_files_name_without_its_extension(
+    filename: str | None, title: str
+) -> None:
+    assert service.single_title(service._clean_name(filename)) == title
+
+
+async def test_the_jobs_finish_waits_for_its_release_before_it_holds_the_track(
+    db: AsyncSession, database: Database, store: Store
+) -> None:
+    """Publishing a single takes the release's lock: the job takes it before the
+    track's, as a reorder, a save and a delete do, so none can deadlock with it."""
+    track = await _single(db)
+    made = audio.Made(duration_ms=2000, peaks=[0] * 1000, samplerate=44100, channels=2)
+    master_key = track.master_key
+    assert master_key is not None
+    assert await _track_free_while_it_waits(
+        database,
+        track.release_id,
+        track.id,
+        lambda actor: jobs._finish(actor, track.id, master_key, "discography/stream/x.mp3", made),
+    )

@@ -89,6 +89,7 @@ def _json_ld(html: str) -> list[dict[str, Any]]:
         ("POST", f"{ADMIN}/{NOBODY}/unpublish", None),
         ("POST", f"{ADMIN}/{NOBODY}/tracks", {"title": "x"}),
         ("POST", f"{ADMIN}/{NOBODY}/tracks/upload", None),
+        ("POST", f"{API}/admin/singles", None),
         ("GET", f"{API}/admin/tracks", None),
         ("GET", f"{API}/admin/tracks/{NOBODY}", None),
         ("PATCH", f"{API}/admin/tracks/{NOBODY}", {"version": 1}),
@@ -535,6 +536,57 @@ async def test_the_upload_routes_take_64_mb_and_every_other_route_the_sites_limi
         f"{API}/admin/tracks/{track['id']}", json={"version": track["version"], "lyrics": words}
     )
     assert (saved.status_code, saved.json()["code"]) == (413, "kernel.too_large")
+
+
+# --- a single from a file (0.1.6, the video contract's §2 F) -------------------------------
+
+
+async def test_an_editor_uploads_a_single_a_draft_that_goes_live_once_its_stream_is_made(
+    browser: Browser,
+) -> None:
+    await browser.as_new("member", "editor")
+    name = f"Night Drive {uuid.uuid4().hex[:6]}"
+    data = master(8.0)
+    assert len(data) > 1 * MB  # past the site's MAX_BODY_BYTES: the route takes 64 MB
+
+    made = await browser.upload_single(data, f"{name}.wav")
+    assert made.status_code == 201, made.text
+    track = made.json()
+    assert (track["title"], track["release_title"], track["number"]) == (name, name, 1)
+    assert (track["audio"]["state"], track["audio"]["master_name"]) == ("processing", f"{name}.wav")
+    release = (await browser.http.get(f"{ADMIN}/{track['release_id']}")).json()
+    assert (release["kind"], release["status"], release["title"]) == ("single", "draft", name)
+    assert [each["id"] for each in release["tracks"]] == [track["id"]]
+    assert (await _read(browser, release["slug"]))[0] == 404  # a draft until it can play
+
+    await browser.run_jobs()
+
+    done = (await browser.http.get(f"{ADMIN}/{track['release_id']}")).json()
+    assert (done["status"], done["tracks"][0]["audio"]["state"]) == ("published", "ready")
+    browser.forget()
+    status, shown = await _read(browser, release["slug"])
+    assert status == 200, shown
+    [line] = shown["tracks"]
+    assert line["plays_from"] == "upload"
+
+
+async def test_a_single_that_cant_be_taken_is_refused_and_leaves_no_release(
+    browser: Browser,
+) -> None:
+    await browser.as_new("member", "editor")
+    before = [each["id"] for each in (await browser.http.get(ADMIN)).json()["items"]]
+
+    not_audio = await browser.upload_single(b"<html>no song</html>" * 200, "a.wav")
+    assert (not_audio.status_code, not_audio.json()["code"]) == (415, "discography.not_audio")
+    too_long = await browser.upload_single(silence(61 * 60), "set.flac")
+    assert (too_long.status_code, too_long.json()["code"]) == (422, "discography.too_long")
+    too_large = await browser.upload_single(bytes(60 * MB + 1), "huge.wav")
+    assert (too_large.status_code, too_large.json()["code"]) == (413, "discography.too_large")
+    over = await browser.upload_single(bytes(64 * MB + 1), "huge.wav")
+    assert (over.status_code, over.json()["code"]) == (413, "kernel.too_large")
+
+    after = [each["id"] for each in (await browser.http.get(ADMIN)).json()["items"]]
+    assert after == before
 
 
 # --- replacing, removing and retrying the upload -------------------------------------------

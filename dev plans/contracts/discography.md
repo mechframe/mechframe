@@ -204,3 +204,13 @@ The job is audio-player's contract's "discography 0.1.1" block (`dev plans/contr
 - **The seed's plays** end on the day it's run, not on the seed's fixed `ctx.now` (2026-01-01), which the card never reads back to. A second run makes no track, so it writes none again.
 - **`recipes/artist-or-band.json`** gains `audio-player`, since discography now needs it.
 - **A play holds its track's row** (FOR KEY SHARE) until its transaction ends (CodeRabbit on #151). A delete then waits, and its `forget` takes the play too. Otherwise a play written after the delete stayed in audio-player's rows until the prune.
+
+## Changes after approval (0.1.6, a single from a file)
+
+The video contract's §2 F (`dev plans/contracts/video-and-players.md`, approved 2026-11-29; VM Website's ask P1) adds to this one, as built on `claude/discography-single-from-file-2fee24`:
+
+- **`POST /admin/singles`** (`discography.release.manage`, multipart `file`, 64 MB): a draft release of kind `single` and its one track, both named after the file without its extension (`service.single_title`, the rule an untagged upload's title already had), whatever its tags say. The file goes through `upload_track`'s checks and refusals, and one refused leaves no release.
+- **`discography_release.publish_when_ready`** (`discography_0003`): set on such a single; the job publishes the release with its stream file's commit and clears it. A failed stream file leaves the single a draft, its track failed, and Try again puts it live once the file is made.
+- **Whoever decides first keeps their choice:** a publish, a schedule or an unpublish clears the flag, so the job never undoes a release day or a draft someone chose. §2 F didn't say; any other reading has the job publish over them.
+- **The job's finish holds the release before the track**, as `_release_then_track` does for a save or a delete, since publishing now takes the release's lock.
+- **The web's `refs.upload` entry** sends each file by XMLHttpRequest, the one way a browser tells a body's progress, which the picker's "40% of 12 MB" needs; its answer is read as the typed client reads one, a refusal an `ApiProblem`.

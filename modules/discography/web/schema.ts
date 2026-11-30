@@ -280,6 +280,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discography/admin/singles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Single
+         * @description A single from an uploaded master (0.1.6): a draft release and its one
+         *     track, named after the file without its extension, put on the site by the
+         *     job once its stream file is made. 413, 415 or 422 when the file can't be
+         *     taken, as for a track, and then no release is made.
+         */
+        post: operations["upload_single_api_discography_admin_singles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discography/admin/tracks": {
         parameters: {
             query?: never;
@@ -632,6 +655,11 @@ export interface components {
         };
         /** Body_replace_audio_api_discography_admin_tracks__track_id__audio_put */
         Body_replace_audio_api_discography_admin_tracks__track_id__audio_put: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_single_api_discography_admin_singles_post */
+        Body_upload_single_api_discography_admin_singles_post: {
             /** File */
             file: string;
         };
@@ -1863,6 +1891,48 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_upload_track_api_discography_admin_releases__release_id__tracks_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullTrack"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    upload_single_api_discography_admin_singles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_single_api_discography_admin_singles_post"];
             };
         };
         responses: {

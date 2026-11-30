@@ -9,7 +9,10 @@ away, and the new master's own job makes the stream. At least once: run
 twice, it makes the same file again under a new name and lets the first go.
 A stream file whose result isn't committed is deleted again, and a last try
 that ends in an error the job doesn't name fails the track with words, so
-the board offers Try again (CodeRabbit on #145).
+the board offers Try again (CodeRabbit on #145). A release whose
+`publish_when_ready` is set, a single from a file (0.1.6), is published with
+the stream file's commit; one that fails stays a draft, its track failed, and
+goes live once a try again makes the file.
 
 `discography.delete_files` removes masters and stream files after the commit
 that dropped them; a file already gone counts as done.
@@ -28,8 +31,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from discography import audio, service
 from discography.events import TrackProcessed
-from discography.models import Track
-from kernel import events, jobs, storage
+from discography.models import Release, Track
+from kernel import audit, events, jobs, lifecycle, storage
 
 #: How often a running job writes its percent, in seconds.
 PROGRESS_EVERY = 2.0
@@ -152,9 +155,29 @@ async def _named(ctx: jobs.Context, key: str) -> bool:
 async def _finish(
     db: AsyncSession, track_id: uuid.UUID, master_key: str, key: str, made: audio.Made
 ) -> None:
-    """The track takes its new stream file, if it still has the master it came from."""
-    track = await db.scalar(select(Track).where(Track.id == track_id).with_for_update())
-    if track is None or track.master_key != master_key:
+    """The track takes its new stream file, if it still has the master it came
+    from, and a release waiting for it goes live (a single from a file, 0.1.6).
+    The release is held before the track, as every request that holds both
+    holds them (`service._release_then_track`), so publishing can't deadlock
+    with a reorder, a save or a delete."""
+    release_id = await db.scalar(select(Track.release_id).where(Track.id == track_id))
+    release = (
+        None
+        if release_id is None
+        else await db.scalar(select(Release).where(Release.id == release_id).with_for_update())
+    )
+    track = await db.scalar(
+        select(Track)
+        .where(Track.id == track_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if (
+        release is None
+        or track is None
+        or track.release_id != release.id
+        or track.master_key != master_key
+    ):
         await service._delete_later(db, [{"key": key, "public": True}])
         return
     old = [{"key": track.stream_key, "public": True}] if track.stream_key else []
@@ -168,7 +191,16 @@ async def _finish(
             track_id=track.id, release_id=track.release_id, duration_ms=made.duration_ms
         ),
     )
-    release = await service.get_release(db, track.release_id)
+    if release.publish_when_ready:
+        release.publish_when_ready = False
+        await lifecycle.publish(db, release)
+        audit.record(
+            db,
+            "discography.release.published",
+            actor=None,
+            target=(service.CONTENT_TYPE, release.id),
+            details={"when_ready": True},
+        )
     await service._touched(db, release)
 
 

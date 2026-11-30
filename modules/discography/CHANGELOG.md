@@ -1,5 +1,12 @@
 # Changelog: discography
 
+## 0.1.6
+
+- A single from a file (`dev plans/contracts/video-and-players.md` §2 F, approved 2026-11-29; VM Website's ask P1; migration `discography_0003`): `POST /api/discography/admin/singles` (`discography.release.manage`, multipart `file`, `BODY_LIMITS` 64 MB) answers 201 `FullTrack`, a draft release of kind `single` and its one track, both named after the file without its extension, whatever its tags say. The file is judged and stored as `POST …/tracks/upload` does it, with the same refusals (413, 415, 422, 503), and a file refused leaves no release.
+- "Live when ready": the release's new `publish_when_ready` is set on such a single. When `discography.process_track` commits the stream file, a release with it set is published in the same transaction (`kernel.content.published`, then discography's own announcement) and the flag cleared. A stream file that fails leaves the single a draft, its track failed and flagged as any failed upload is; Try again puts it live once the file is made. Whoever publishes, schedules or unpublishes it first clears the flag, so the job leaves it as they left it.
+- The job's finish now holds the release before the track, as a reorder, a save and a delete do, so publishing can't deadlock with them.
+- The web: `refs.upload` (hook 11, decision 0081) gets "Upload a track" ("WAV, AIFF, FLAC, Ogg or MP3, up to 60 MB each. Each one goes into Music as a single, named after its file.", into "Music", several at once), for `discography.release.manage`. Its uploader, `web/singles.ts`, sends each file by XMLHttpRequest, the one way a browser tells a body's progress, refusing one over 60 MB before it's sent; its `readiness` reads `GET /admin/tracks/{id}`: "A new single in Music. Making the stream file 64%: it's on the site once that's done.", "A new single in Music, kept as a draft." with the failure's words, then null once the stream file is made. featured 0.2.1's picker draws it.
+
 ## 0.1.5
 
 - Bandcamp's own player (`dev plans/contracts/bandcamp-player.md`, approved 2026-11-28; decision 0075; migration `discography_0002`): a track's and an album's "Bandcamp player" field takes Bandcamp's embed code, read on the server through embeds 0.1.2's `from_bandcamp_code` and kept as the page's link with the player's id in its fragment. It takes that link again too, as the field shows it; anything else is 422 `discography.not_bandcamp` on the field.

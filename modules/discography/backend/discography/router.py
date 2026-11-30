@@ -265,6 +265,22 @@ async def upload_track(
     return shown
 
 
+@router.post("/admin/singles", response_model=FullTrack, status_code=201)
+async def upload_single(
+    file: Annotated[UploadFile, File()],
+    user: Any = Depends(MANAGE),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """A single from an uploaded master (0.1.6): a draft release and its one
+    track, named after the file without its extension, put on the site by the
+    job once its stream file is made. 413, 415 or 422 when the file can't be
+    taken, as for a track, and then no release is made."""
+    track = await service.upload_single(db, file.file, _size(file), file.filename, by=user.id)
+    shown = await service.full_track(db, track)
+    await db.commit()
+    return shown
+
+
 @router.get("/admin/tracks", response_model=AdminTrackList, dependencies=[Depends(MANAGE)])
 async def list_tracks(
     q: Annotated[str | None, Query(max_length=200)] = None,
