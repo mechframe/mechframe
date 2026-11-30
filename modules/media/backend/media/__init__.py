@@ -15,4 +15,8 @@ BOT_PROVIDER: Any = None
 BODY_LIMITS = (
     ("POST", "/admin/images", 16 * 1024 * 1024),
     ("PUT", "/admin/images/{image_id}/file", 16 * 1024 * 1024),
+    # A video's first frame and what the browser read of it, the video itself going
+    # straight to the bucket (decision 0080); and a captions file of up to 1 MB.
+    ("POST", "/admin/videos", 5 * 1024 * 1024),
+    ("PUT", "/admin/videos/{video_id}/captions", 2 * 1024 * 1024),
 )

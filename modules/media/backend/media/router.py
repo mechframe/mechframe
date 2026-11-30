@@ -7,17 +7,34 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import answer, get_db, require_permission
-from media import pictures, service
-from media.schemas import Image, ImageChange, ImagePage
+from kernel import Problem, answer, get_db, public, require_permission
+from media import pictures, service, videos
+from media.schemas import (
+    Image,
+    ImageChange,
+    ImagePage,
+    PublicVideos,
+    Video,
+    VideoChange,
+    VideoPage,
+    VideoTicket,
+    VideoUploadStart,
+)
 
 router = APIRouter()
 
 UPLOAD = require_permission("media.image.upload")
 MANAGE = require_permission("media.image.manage")
+VIDEO_UPLOAD = require_permission("media.video.upload")
+VIDEO_MANAGE = require_permission("media.video.manage")
+#: The public read's answer may be kept a minute.
+CACHE = "public, max-age=60"
+#: A video's measures as the browser read them: about 24 days long, 16384 px a side at most.
+MAX_DURATION_MS = 2**31 - 1
+MAX_SIDE = 16384
 
 
 async def _read(file: UploadFile) -> bytes:
@@ -113,3 +130,181 @@ async def delete_image(
     await service.delete(db, image_id, by=user.id)
     await db.commit()
     return Response(status_code=204)
+
+
+# --- videos (media 0.2.0) ----------------------------------------------------------------
+
+
+async def _video_shown(db: AsyncSession, video: Any, *, uses: bool) -> dict[str, Any]:
+    named = await videos.names(db, {video.uploaded_by} if video.uploaded_by else set())
+    pictured = await videos.posters(db, [video])
+    used = await videos.used_in(db, video.id) if uses else None
+    return videos.as_answer(video, named, pictured, used)
+
+
+def _uuid(value: str, field: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        raise Problem(
+            "kernel.invalid_request", 422, "That isn't an id.", errors={field: ["Give an id."]}
+        ) from None
+
+
+@router.post("/admin/videos/uploads", response_model=VideoTicket, status_code=201)
+async def begin_video_upload(
+    body: VideoUploadStart, user: Any = Depends(VIDEO_UPLOAD), db: AsyncSession = Depends(get_db)
+) -> Response:
+    """A ticket to PUT one video straight to the bucket: 413 `media.video_too_large`
+    past 500 MB, 415 `media.not_video` for a type that isn't MP4 or WebM."""
+    ticket = await videos.begin(
+        db, filename=body.filename, content_type=body.content_type, size=body.size, by=user.id
+    )
+    await db.commit()
+    shown = {
+        "id": str(ticket.id),
+        "url": ticket.url,
+        "headers": ticket.headers,
+        "expires_at": ticket.expires_at.isoformat(),
+    }
+    return answer(VideoTicket, shown, status_code=201)
+
+
+@router.delete("/admin/videos/uploads/{upload_id}", status_code=204)
+async def cancel_video_upload(
+    upload_id: uuid.UUID, user: Any = Depends(VIDEO_UPLOAD), db: AsyncSession = Depends(get_db)
+) -> Response:
+    """The upload given up: what landed, if anything, gone."""
+    await videos.cancel(db, upload_id, by=user.id)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/admin/videos", response_model=Video, status_code=201)
+async def add_video(
+    upload_id: Annotated[str, Form(max_length=36)],
+    title: Annotated[str, Form(max_length=400)],
+    duration_ms: Annotated[int, Form(ge=1, le=MAX_DURATION_MS)],
+    width: Annotated[int, Form(ge=1, le=MAX_SIDE)],
+    height: Annotated[int, Form(ge=1, le=MAX_SIDE)],
+    frame: Annotated[UploadFile, File()],
+    user: Any = Depends(VIDEO_UPLOAD),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """The video an upload landed, with what the browser read of it and its first
+    frame: the bytes must start as MP4 or WebM (422 `kernel.upload_mismatch`)."""
+    video = await videos.create(
+        db,
+        upload_id=_uuid(upload_id, "upload_id"),
+        title=title,
+        duration_ms=duration_ms,
+        width=width,
+        height=height,
+        frame_data=await _read(frame),
+        by=user.id,
+    )
+    shown = await _video_shown(db, video, uses=False)
+    shown["used_in"] = []
+    await db.commit()
+    return answer(Video, shown, status_code=201)
+
+
+@router.get("/admin/videos", response_model=VideoPage, dependencies=[Depends(VIDEO_UPLOAD)])
+async def list_videos(
+    cursor: str | None = None,
+    q: str | None = None,
+    no_captions: bool = False,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """The videos newest first, 40 at a time: by title or file name (`q`), or only those without captions."""
+    rows, next_cursor = await videos.page(db, cursor=cursor, q=q, only_no_captions=no_captions)
+    named = await videos.names(db, {row.uploaded_by for row in rows if row.uploaded_by})
+    pictured = await videos.posters(db, rows)
+    return {
+        "items": [videos.as_answer(row, named, pictured) for row in rows],
+        "next_cursor": next_cursor,
+        "no_captions": await videos.count_no_captions(db),
+    }
+
+
+@router.get("/admin/videos/{video_id}", response_model=Video, dependencies=[Depends(VIDEO_UPLOAD)])
+async def read_video(video_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """One video, with where it's placed."""
+    return await _video_shown(db, await videos.get(db, video_id), uses=True)
+
+
+@router.patch("/admin/videos/{video_id}", response_model=Video)
+async def change_video(
+    video_id: uuid.UUID,
+    body: VideoChange,
+    user: Any = Depends(VIDEO_MANAGE),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Its title, poster or YouTube link; 409 `media.changed` on a stale `version`,
+    422 `media.not_youtube` for a link that isn't one YouTube video."""
+    given: dict[str, Any] = body.model_dump(include=body.model_fields_set - {"version"})
+    if given.get("poster_image_id") is not None:
+        given["poster_image_id"] = _uuid(str(given["poster_image_id"]), "poster_image_id")
+    video = await videos.change(db, video_id, version=body.version, given=given, by=user.id)
+    shown = await _video_shown(db, video, uses=True)
+    await db.commit()
+    return shown
+
+
+@router.put("/admin/videos/{video_id}/captions", response_model=Video)
+async def set_captions(
+    video_id: uuid.UUID,
+    file: Annotated[UploadFile, File()],
+    user: Any = Depends(VIDEO_MANAGE),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """A WebVTT file of up to 1 MB as its captions; 422 `media.not_webvtt` otherwise."""
+    data = bytes(await file.read(videos.MAX_CAPTIONS_BYTES + 1))
+    video = await videos.set_captions(db, video_id, data, by=user.id)
+    shown = await _video_shown(db, video, uses=True)
+    await db.commit()
+    return shown
+
+
+@router.delete("/admin/videos/{video_id}/captions", response_model=Video)
+async def remove_captions(
+    video_id: uuid.UUID, user: Any = Depends(VIDEO_MANAGE), db: AsyncSession = Depends(get_db)
+) -> dict[str, Any]:
+    """Its captions gone."""
+    video = await videos.remove_captions(db, video_id, by=user.id)
+    shown = await _video_shown(db, video, uses=True)
+    await db.commit()
+    return shown
+
+
+@router.delete("/admin/videos/{video_id}", status_code=204)
+async def delete_video(
+    video_id: uuid.UUID, user: Any = Depends(VIDEO_MANAGE), db: AsyncSession = Depends(get_db)
+) -> Response:
+    """Gone, once nothing places it; 409 `media.in_use` naming the places until then."""
+    await videos.delete(db, video_id, by=user.id)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/videos", response_model=PublicVideos, dependencies=[Depends(public)])
+async def read_public_videos(
+    ids: Annotated[str, Query(max_length=40 * videos.MAX_PUBLIC_IDS)],
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """What the site plays for the ids given, at most 50, comma-separated: an id
+    that isn't a video is left out."""
+    wanted = [each.strip() for each in ids.split(",") if each.strip()]
+    if len(wanted) > videos.MAX_PUBLIC_IDS:
+        raise Problem(
+            "kernel.invalid_request",
+            422,
+            f"At most {videos.MAX_PUBLIC_IDS} videos are read at once.",
+            errors={"ids": [f"Give at most {videos.MAX_PUBLIC_IDS} ids."]},
+        )
+    asked = list(dict.fromkeys(_uuid(each, "ids") for each in wanted))
+    rows = await videos.find(db, asked)
+    pictured = await videos.posters(db, rows)
+    by_id = {row.id: row for row in rows}
+    found = [videos.as_public(by_id[each], pictured) for each in asked if each in by_id]
+    return answer(PublicVideos, {"items": found}, headers={"Cache-Control": CACHE})

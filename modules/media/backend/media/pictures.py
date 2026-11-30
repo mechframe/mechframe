@@ -355,3 +355,43 @@ def resized(data: bytes, content_type: str, width: int) -> bytes:
     height = max(1, round(image.height * width / image.width))
     copy = image.resize((width, height), Image.Resampling.LANCZOS)
     return _encoded(kind, _pixels_for(kind, copy))
+
+
+#: A video's first frame is kept at most this wide (`dev plans/contracts/video-and-players.md` §2 D).
+FRAME_WIDTH = 1920
+
+
+def frame_size(width: int, height: int) -> tuple[int, int]:
+    """The size a video `width` by `height` px keeps its first frame at: its
+    own shape, at most FRAME_WIDTH wide and MAX_SIDE high. The keys and
+    `srcset` are made from it, so nothing about the frame is stored."""
+    if width < 1 or height < 1:
+        raise ValueError("A video's width and height are at least 1 px.")
+    scale = min(1.0, FRAME_WIDTH / width, MAX_SIDE / height)
+    return max(1, round(width * scale)), max(1, round(height * scale))
+
+
+def prepare_frame(data: bytes, width: int, height: int) -> Prepared:
+    """A video's first frame as the browser drew it: checked as an upload is
+    (`prepare`: its kind, its pixels, its metadata gone), then made the
+    video's shape at `frame_size` and kept as WebP, with its smaller copies.
+    `Refused` as an upload is."""
+    prepared = prepare(data)
+    size = frame_size(width, height)
+    image: Image.Image = Image.open(io.BytesIO(prepared.data))
+    image.load()
+    if image.mode == "P":
+        image = image.convert("RGBA" if "transparency" in image.info else "RGB")
+    if image.size != size:
+        image = image.resize(size, Image.Resampling.LANCZOS)
+    stored = _encoded("WEBP", _pixels_for("WEBP", image))
+    sizes = tuple((each, resized(stored, "image/webp", each)) for each in widths_below(size[0]))
+    return Prepared(
+        content_type="image/webp",
+        extension="webp",
+        data=stored,
+        width=size[0],
+        height=size[1],
+        sha256=hashlib.sha256(stored).hexdigest(),
+        sizes=sizes,
+    )

@@ -1,22 +1,26 @@
 {
   "id": "media",
   "name": "Media library",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "status": "experimental",
   "category": "media",
-  "summary": "Images uploaded once with alt text, cleaned of metadata, and placed by any module.",
+  "summary": "Images uploaded once with alt text, cleaned of metadata, and placed by any module; and videos uploaded straight to the bucket with a poster, captions and a YouTube link.",
   "use_when": [
     "The site's editors upload images for posts, pages, covers, member photos or product shots",
     "More than one module on the site places images, and an image should be uploaded once and reused",
-    "Photos come from phones and cameras, so their location and camera details must be stripped before they're public"
+    "Photos come from phones and cameras, so their location and camera details must be stripped before they're public",
+    "The site plays its own video files (MP4 or WebM, up to 500 MB) when there's no YouTube link, with captions"
   ],
   "avoid_when": [
-    "The site only shows audio, video or documents: media takes images only, so use the module that stores those",
-    "A single module keeps its own few images that nothing else places: storage.put in that module is enough"
+    "The site only shows audio or documents: media takes images and videos only, so use the module that stores those",
+    "A single module keeps its own few images that nothing else places: storage.put in that module is enough",
+    "Videos must be transcoded, streamed live or uploaded by visitors: media keeps the file it's given, from staff"
   ],
   "requires": {
     "kernel": "^0.1",
-    "modules": {}
+    "modules": {
+      "embeds": "^0.1"
+    }
   },
   "conflicts": [],
   "permissions": [
@@ -35,6 +39,22 @@
         "admin",
         "editor"
       ]
+    },
+    {
+      "key": "media.video.upload",
+      "description": "Upload videos to the media library and pick them for a player",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "media.video.manage",
+      "description": "Change a video's title, poster, captions and YouTube link, and delete it",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
     }
   ],
   "settings": [],
@@ -49,7 +69,8 @@
   },
   "tables": [
     "media_image",
-    "media_use"
+    "media_use",
+    "media_video"
   ],
   "events": {
     "emits": [],
