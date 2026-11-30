@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from media import dashboard, public, service
 from media import privacy as media_privacy
-from media.models import MediaImage
+from media.models import MediaImage, MediaVideo
 from media.seed import _NAMESPACE, IMAGES
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -452,18 +453,46 @@ async def test_export_lists_a_persons_uploads_and_erase_forgets_who_uploaded(
 ) -> None:
     person = await make_person(db)
     image, _ = await service.upload(db, unique_image(), filename="mine.png", by=person)
+    video = _video(person)
+    db.add(video)
     await db.commit()
     subject = privacy.Subject(user_id=person, email="x@example.test")
 
     exported = await media_privacy.export_user_data(db, subject)
     assert [each["id"] for each in exported["images"]] == [str(image.id)]
     assert exported["images"][0]["filename"] == "mine.png"
+    # media 0.2.0: their videos too (decision 0083).
+    assert [each["id"] for each in exported["videos"]] == [str(video.id)]
+    assert exported["videos"][0]["title"] == "Live at the Paradise"
 
     await media_privacy.delete_user_data(db, subject)
     await db.commit()
     await db.refresh(image)
+    await db.refresh(video)
     assert image.uploaded_by is None
-    assert (await media_privacy.export_user_data(db, subject)) == {"images": []}
+    assert video.uploaded_by is None
+    assert (await media_privacy.export_user_data(db, subject)) == {"images": [], "videos": []}
+
+
+def _video(by: uuid.UUID) -> MediaVideo:
+    video_id = uuid.uuid4()
+    at = datetime.now(UTC)
+    return MediaVideo(
+        id=video_id,
+        version=1,
+        key=f"media/videos/{video_id}/{uuid.uuid4().hex}.mp4",
+        content_type="video/mp4",
+        byte_count=1000,
+        duration_ms=192_000,
+        width=1280,
+        height=720,
+        filename="Live.mp4",
+        title="Live at the Paradise",
+        frame_version=1,
+        uploaded_by=by,
+        created_at=at,
+        updated_at=at,
+    )
 
 
 async def test_an_export_lists_the_uploads_while_the_public_bucket_is_off(
