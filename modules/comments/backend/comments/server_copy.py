@@ -4,7 +4,10 @@ section 9, decision 0041; `dev plans/contracts/comments.md` §8, 5).
 - **A thing's page** (`PARTS`): the newest 50 approved top-level comments and
   their approved replies join the words of the page that names the thing
   (`server_copy.Page(thing=...)`, decision 0069), as "Comments": what the
-  AdminComments board says search engines read.
+  AdminComments board says search engines read. The section says what it says
+  to a signed-out reader (VM Website's S1): its heading and the form's note, or
+  that comments are closed, even with none shown; each comment's name, badge
+  and date in one paragraph, as the page draws them.
 - **/comments/confirm and /comments/unsubscribe** each say what their link is
   for, answered `noindex`, never in the sitemap. Neither reads its token, as
   campaigns' don't: a link scanner opening one changes nothing.
@@ -14,6 +17,8 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Mapping
+from datetime import datetime
+from urllib.parse import quote
 
 import sqlalchemy as sa
 from sqlalchemy import select
@@ -22,10 +27,16 @@ from sqlalchemy.orm import aliased
 
 from comments import service
 from comments.models import Comment
-from kernel import server_copy
+from kernel import refs, server_copy
 
 #: The top-level comments a page's copy holds, newest first.
 IN_COPY = 50
+
+#: What the section says to a signed-out reader (web/CommentForm.tsx's words).
+GUEST_NOTE = (
+    "Comments from guests, and anyone's first comment, show once a moderator approves them."
+)
+CLOSED = "Comments are closed."
 
 PAGES_WORDS = {
     service.CONFIRM_PAGE: (
@@ -59,17 +70,46 @@ class Landings(server_copy.Pages):
         return []
 
 
-def _one(row: Comment, name: str, replies: list[server_copy.Html]) -> server_copy.Html:
+def _day(when: datetime) -> str:
+    """The date in US order, as the kit's TimeAgo writes it: "March 3, 2026"."""
+    return f"{when:%B} {when.day}, {when.year}"
+
+
+def _one(row: Comment, author: service.Author, replies: list[server_copy.Html]) -> server_copy.Html:
     return server_copy.article(
-        server_copy.h3(name),
-        server_copy.p(server_copy.time(row.created_at)),
+        server_copy.p(
+            author.name,
+            " ",
+            *((author.badge, " ") if author.badge else ()),
+            server_copy.time(row.created_at, _day(row.created_at)),
+        ),
         server_copy.cleaned(row.html),
         *replies,
     )
 
 
+async def _note(db: AsyncSession, ref: refs.Ref) -> server_copy.Html:
+    """The form's note to a signed-out reader, or why there's no form."""
+    if not ref.open:
+        return server_copy.p(CLOSED)
+    sign_in = (
+        server_copy.link("Sign in", f"/sign-in?next={quote(ref.path, safe='')}")
+        if ref.path
+        else "Sign in"
+    )
+    if not (await service.current(db)).guests:
+        return server_copy.p(sign_in, " to comment.")
+    return server_copy.p(GUEST_NOTE, " ", sign_in)
+
+
 class ThingComments(server_copy.Part):
     async def words(self, db: AsyncSession, type: str, id: uuid.UUID) -> server_copy.Html | None:
+        try:
+            ref = (await refs.find(db, type, [id])).get(id)
+        except refs.UnknownType:
+            return None
+        if ref is None or not ref.live:
+            return None
         child = aliased(Comment)
         has_reply = (
             select(child.id)
@@ -94,8 +134,6 @@ class ThingComments(server_copy.Part):
                 .limit(IN_COPY)
             )
         )
-        if not tops:
-            return None
         replies = list(
             await db.scalars(
                 select(Comment)
@@ -105,18 +143,21 @@ class ThingComments(server_copy.Part):
                 )
                 .order_by(Comment.created_at, Comment.id)
             )
+            if tops
+            else []
         )
         authors = await service.authors(db, tops + replies)
         under: dict[uuid.UUID, list[server_copy.Html]] = {}
         for reply in replies:
             under.setdefault(reply.parent_id, []).append(  # type: ignore[arg-type]
-                _one(reply, authors[reply.id].name, [])
+                _one(reply, authors[reply.id], [])
             )
         return server_copy.section(
             server_copy.h2("Comments"),
+            await _note(db, ref),
             *[
                 (
-                    _one(top, authors[top.id].name, under.get(top.id, []))
+                    _one(top, authors[top.id], under.get(top.id, []))
                     if top.status == "approved"
                     else server_copy.article(
                         server_copy.p("This comment was removed."), *under.get(top.id, [])

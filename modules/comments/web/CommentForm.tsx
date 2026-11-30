@@ -1,7 +1,8 @@
 // The form for a comment or a reply, as the Post board draws it: Your comment, then a
 // guest's Name and Email "(never shown)", Email me replies, Post comment and the note on
 // approval. Signed in, Name and Email go: the account's are used, and the note shows
-// only until a first comment of theirs has shown. Closed, "Comments are closed.".
+// only until a first comment of theirs has shown. Closed, "Comments are closed." in a
+// box where the form was. The fields and buttons are the site's (the kit's large field).
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import { Link, useLocation } from "react-router";
@@ -9,6 +10,7 @@ import { Link, useLocation } from "react-router";
 import { ApiProblem, BotFields, Button, Field, Input, TextArea, signInFor, useBotProof, useSession } from "@/kernel";
 
 import { THREAD, api, type Thread } from "./api";
+import { CommentIcon } from "./icons";
 
 type Props = {
   type: string;
@@ -56,13 +58,14 @@ export function CommentForm({ type, id, thread, parentId, onDone }: Props) {
 
   const signIn = signInFor(`${pathname}${search}${hash}`);
   if (!thread.open) return parentId ? null : <p className="mf-comments-closed">Comments are closed.</p>;
+  // Guests off isn't on the board: a line in the form's note's look, not the closed box.
   // Only a reader known to be signed out is a guest: one whose session couldn't be read
   // isn't offered the guest's form (cubic on #175).
   if (session.status === "loading" || session.status === "unreachable") return null;
   const guest = session.status === "signed-out";
   if (guest && !thread.guests) {
     return parentId ? null : (
-      <p className="mf-comments-closed">
+      <p className="mf-comment-form-note">
         <Link to={signIn}>Sign in</Link> to comment.
       </p>
     );
@@ -126,12 +129,12 @@ export function CommentForm({ type, id, thread, parentId, onDone }: Props) {
   const note = guest ? GUEST_NOTE : thread.waits ? FIRST_NOTE : null;
   return (
     <form className="mf-comment-form" aria-label={parentId ? "Reply to this comment" : "Add a comment"} noValidate onSubmit={(event) => void submit(event)} ref={formRef}>
-      <Field label={parentId ? "Your reply" : "Your comment"} error={errors.body}>
+      <Field label={parentId ? "Your reply" : "Your comment"} error={errors.body} size="large">
         <TextArea name="body" rows={4} maxLength={2000} value={values.body} onChange={(event) => { set("body", event.target.value); }} />
       </Field>
       {guest ? (
         <div className="mf-comment-form-who">
-          <Field label="Name" error={errors.name}>
+          <Field label="Name" error={errors.name} size="large">
             <Input name="name" autoComplete="name" maxLength={80} value={values.name} onChange={(event) => { set("name", event.target.value); }} />
           </Field>
           <Field
@@ -141,6 +144,7 @@ export function CommentForm({ type, id, thread, parentId, onDone }: Props) {
               </>
             }
             error={errors.email}
+            size="large"
           >
             <Input name="email" type="email" autoComplete="email" maxLength={254} value={values.email} onChange={(event) => { set("email", event.target.value); }} />
           </Field>
@@ -152,7 +156,7 @@ export function CommentForm({ type, id, thread, parentId, onDone }: Props) {
       </label>
       {guest ? <BotFields {...bot.fields} /> : null}
       <div className="mf-comment-form-end">
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="primary" className="mf-comment-send" disabled={busy}>
           {busy ? "Posting…" : parentId ? "Post reply" : "Post comment"}
         </Button>
         {note ? (
@@ -175,6 +179,9 @@ export function CommentForm({ type, id, thread, parentId, onDone }: Props) {
       ) : null}
       {waiting ? (
         <p className="mf-comment-form-waiting" role="status" tabIndex={-1} ref={said}>
+          <span className="mf-comment-form-waiting-check" aria-hidden="true">
+            <CommentIcon name="check" size={18} weight={2.4} />
+          </span>
           {WAITING}
         </p>
       ) : null}

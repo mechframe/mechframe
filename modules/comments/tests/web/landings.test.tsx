@@ -56,7 +56,13 @@ describe("a guest's links", () => {
 
   it("asks for the email's link when there's no token", () => {
     renderWithKernel(<UnsubscribePage />, { path: "/comments/unsubscribe" });
-    expect(screen.getByText(/This page needs the link from the email/)).toBeInTheDocument();
+    expect(screen.getByText("This page needs the link from the email. Open the link in the newest email to unsubscribe.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unsubscribe" })).toBeNull();
+  });
+
+  it("says what the link is for when Confirm's has no token (L2)", () => {
+    renderWithKernel(<ConfirmPage />, { path: "/comments/confirm" });
+    expect(screen.getByText("This page needs the link from the email. Open the link in the newest email to confirm.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
   });
 });
