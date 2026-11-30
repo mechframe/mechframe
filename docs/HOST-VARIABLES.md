@@ -247,7 +247,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `footer_note` | string | `You're getting this because you asked for news from ${site_name}.` | The footer's first line; ${site_name} is the site's name |
 | `send_per_hour` | int | `400` | How many newsletter copies may go out in an hour, 1 to 10,000: a sixtieth each minute. 400 by default, under a Spacemail mailbox's 500 with room for the site's own mail |
 
-### `comments` 0.1.0 (experimental)
+### `comments` 0.1.1 (experimental)
 
 Discussions under posts and work
 
@@ -342,7 +342,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `lead` | string | blank | The line under the Art page's title |
 | `commission_link` | string | blank | Where "Commission work like this" goes: a path on the site or an https address; empty hides it |
 
-### `reactions` 0.2.0 (experimental)
+### `reactions` 0.2.1 (experimental)
 
 Reactions on posts, comments and messages
 

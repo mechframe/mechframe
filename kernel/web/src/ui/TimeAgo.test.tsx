@@ -20,7 +20,8 @@ describe("timeAgo", () => {
   });
 
   it("gives the date past four weeks, and never a time to come", () => {
-    expect(timeAgo(new Date("2026-03-03T12:00:00Z"), NOW)).toBe("3 March 2026");
+    // In US order (the owner, 2026-11-29).
+    expect(timeAgo(new Date("2026-03-03T12:00:00Z"), NOW)).toBe("March 3, 2026");
     expect(timeAgo(new Date("2026-11-28T12:05:00Z"), NOW)).toBe("just now");
   });
 });
@@ -35,11 +36,11 @@ describe("TimeAgo", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     render(<TimeAgo at="2026-03-03T12:00:00Z" />);
-    const time = screen.getByText("3 March 2026");
+    const time = screen.getByText("March 3, 2026");
     expect(time.tagName).toBe("TIME");
     expect(time).toHaveAttribute("datetime", "2026-03-03T12:00:00Z");
     // The full date and time, in the reader's own zone (cubic on #175).
-    expect(time.getAttribute("title")).toContain("3 March 2026");
-    expect(time.getAttribute("title")).toMatch(/\d{2}:\d{2}/);
+    expect(time.getAttribute("title")).toContain("March 3, 2026");
+    expect(time.getAttribute("title")).toMatch(/\d{1,2}:\d{2}/);
   });
 });

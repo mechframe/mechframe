@@ -46,8 +46,9 @@
   flex: none;
 }
 
-/* A comment's heart (decision 0069): the Post board's 40px pill with 14px words,
-   beside the comment's Reply and Report. */
+/* A comment's heart (decision 0069): the Post board's 40px pill, 0 14px, with 14px
+   words at 600 in the body's colour and a 1px line, as the comment's Reply and Report
+   beside it (VM Website's C11); pressed, the accent's ring and wash. */
 .mf-reactions-small {
   padding-top: 0;
 }
@@ -55,10 +56,28 @@
 .mf-reactions-small .mf-reaction {
   gap: 8px;
   min-height: 40px;
-  padding: 0 16px;
-  font: var(--mf-type-small);
+  padding: 0 14px;
+  border-color: var(--mf-color-border);
+  color: var(--mf-color-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
   line-height: normal;
   letter-spacing: normal;
+}
+
+.mf-reactions-small .mf-reaction:hover {
+  border-color: var(--mf-color-accent);
+  color: var(--mf-color-accent);
+}
+
+.mf-reactions-small .mf-reaction[aria-pressed="true"] {
+  border-color: var(--mf-color-accent);
+}
+
+.mf-reactions-small .mf-reaction-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .mf-reactions-note {

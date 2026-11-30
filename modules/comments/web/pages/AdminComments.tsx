@@ -2,12 +2,13 @@
 // VM Website's AdminComments board draws it: the banner while comments wait, then
 // Waiting, Approved and Spam with their counts. A waiting row has Approve, Don't
 // publish and Spam; once acted on, it says what happened where it stood. The waiting
-// come oldest first, the rest newest decided first.
+// come oldest first, the rest newest decided first. Each row runs edge to edge in the
+// card; on a phone its reason drops under the name, as the board's does.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
-import { AdminPage, Attention, Button, Card, EmptyState, LoadError, Pill, Tabs, TimeAgo, buttonClass, useToast } from "@/kernel";
+import { AdminPage, Attention, Button, Card, EmptyState, LoadError, Tabs, TimeAgo, buttonClass, useToast } from "@/kernel";
 
 import { DECIDE, QUEUE, api, useApiQuery, type Queue, type QueuedComment, type Status } from "../api";
 import "../comments.css";
@@ -73,12 +74,14 @@ function Row({ comment, first, tab }: { comment: QueuedComment; first: boolean; 
   return (
     <li className="mf-queue-row" id={first ? "oldest" : undefined}>
       <div className="mf-queue-head">
-        <span className="mf-queue-name">{comment.name}</span>
-        <Pill>{comment.kind === "guest" ? "Guest" : "Member"}</Pill>
-        <span className="mf-queue-on">
-          on{" "}
-          {comment.on?.path ? <Link to={comment.on.path}>{comment.on.title}</Link> : (comment.on?.title ?? "something that's gone")},{" "}
-          <TimeAgo at={comment.at} />
+        <span className="mf-queue-who">
+          <span className="mf-queue-name">{comment.name}</span>
+          <span className="mf-queue-kind">{comment.kind === "guest" ? "Guest" : "Member"}</span>
+          <span className="mf-queue-on">
+            on{" "}
+            {comment.on?.path ? <Link to={comment.on.path}>{comment.on.title}</Link> : (comment.on?.title ?? "something that's gone")},{" "}
+            <TimeAgo at={comment.at} />
+          </span>
         </span>
         {comment.reason ? <span className="mf-queue-reason">{comment.reason}</span> : null}
       </div>
@@ -131,7 +134,7 @@ function List({ tab }: { tab: Status }) {
     );
   }
   return (
-    <ul className="mf-queue">
+    <ul className="mf-queue" aria-label="Comments">
       {listed.data.items.map((comment, at) => (
         <Row key={comment.id} comment={comment} first={at === 0} tab={tab} />
       ))}

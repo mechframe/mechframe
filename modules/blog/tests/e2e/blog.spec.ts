@@ -86,6 +86,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     const person = await drawn.newPage();
     await person.goto(address);
     await expect(person.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    // The page's parts read after it, comments' section among them: wait for the copy's last words.
+    await expect(person.locator("main")).toContainText(said.at(-1) ?? title);
     expect(await visibleWords(person, "main")).toEqual(said);
     await drawn.close();
   });
