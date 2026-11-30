@@ -53,4 +53,12 @@ Checked 2026-11-29, about 20:10 Eastern (01:10 UTC on the 30th):
 
 ## 9. Result
 
-(The side lane writes this.)
+2026-11-30, the side lane (Dev 62, worktree `discography-single-from-file-2fee24`): **#187, discography 0.1.6**, on branch `claude/discography-single-from-file-2fee24`; it lands by fast-forward once CI's "CI result" is green on its head.
+
+- **Built as §2 F says:** `POST /admin/singles` (a draft single and its one track named after the file without its extension, through `upload_track`'s checks, a refused file leaving no release); `discography_0003` (`publish_when_ready`), published with the stream file's commit, a failed one kept a draft until Try again; the web's `refs.upload` "Upload a track" (`web/singles.ts`).
+- **Settled past §2 F**, in both contracts' change logs, no decision record: a person's publish, schedule or unpublish clears the flag first; the job's finish holds the release before the track; the upload goes by XMLHttpRequest for the picker's progress.
+- **CodeRabbit on #187**, both fixed: a title is read from the whole file name before the kept name is cut to 150 (an untagged upload's too); `FullTrack` gains `release_status` and `publish_when_ready`, so the readiness row promises the site, or says "kept as a draft", only when that's so. Codex found nothing.
+- **Tests:** discography 188 Python and 95 Vitest; `tests/` and `kernel/tests/contract/` 713 passed, 1 skipped, 19 xfailed (on the first commit).
+- **For the main lane:** featured 0.2.1's picker draws the entry; its fake entry can follow `tests/web/singles.test.ts`. No board draws "Live when ready" on Albums or the album editor yet (MODULE.md's Known limits).
+- **IDs:** used `discography_0003` only. Decisions 0078, 0079 and 0085, `kernel_0019` and `embeds_0001` stay free; 0077 was M17's.
+- VM Website's Dev 34 was told #187 at its push.

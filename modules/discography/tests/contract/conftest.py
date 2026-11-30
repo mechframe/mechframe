@@ -155,6 +155,12 @@ class Browser:
             files={"file": (name, data, "application/octet-stream")},
         )
 
+    async def upload_single(self, data: bytes, name: str = "Night Drive.wav") -> httpx.Response:
+        return await self.http.post(
+            "/api/discography/admin/singles",
+            files={"file": (name, data, "application/octet-stream")},
+        )
+
     def forget(self) -> None:
         """Signed out, as a stranger is: no cookies."""
         self.http.cookies.clear()

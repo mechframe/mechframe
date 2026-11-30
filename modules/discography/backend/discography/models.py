@@ -135,6 +135,10 @@ class Release(lifecycle.Publishable, Base):
     bandcamp_url: Mapped[str | None] = mapped_column(String(MAX_URL))
     #: When `discography.release.published` went out: once a release, on its first publish.
     announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: A single made from a file ("Live when ready", 0.1.6): the job publishes it
+    #: once a stream file of its is made, and clears this. Whoever publishes,
+    #: schedules or unpublishes it first clears it too (`discography_0003`).
+    publish_when_ready: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

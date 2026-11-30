@@ -10,7 +10,9 @@ its SoundCloud link, else in Bandcamp's own player (its own, else its
 release's; 0.1.5, `dev plans/contracts/bandcamp-player.md`), else not at all;
 a track that can't play is in no public answer. An upload is judged by its bytes (`audio.probe`), stored privately,
 and queued for `discography.process_track`; files a change leaves behind go
-after its commit (`discography.delete_files`).
+after its commit (`discography.delete_files`). A single from a file (0.1.6) is
+a draft release with that one upload, published by the job once its stream
+file is made (`publish_when_ready`), unless someone decides first.
 
 **A move** follows the release or track, not an address: an old address
 names what left it, so none chains. Only a live release leaves one.
@@ -1219,8 +1221,10 @@ def _at(text: str) -> datetime:
 async def publish(
     db: AsyncSession, release_id: uuid.UUID, at: str | None, *, by: uuid.UUID | None
 ) -> Release:
-    """Live now, or on release day at `at` (the kernel shows it within a minute)."""
+    """Live now, or on release day at `at` (the kernel shows it within a minute).
+    A single waiting for its stream file goes when the person says, not the job."""
     release = await get_release(db, release_id, lock=True)
+    release.publish_when_ready = False
     if at is None:
         await lifecycle.publish(db, release)
         audit.record(
@@ -1240,7 +1244,9 @@ async def publish(
 
 
 async def unpublish(db: AsyncSession, release_id: uuid.UUID, *, by: uuid.UUID | None) -> Release:
+    """Back to a draft, and kept one: a single waiting for its stream file stays a draft."""
     release = await get_release(db, release_id, lock=True)
+    release.publish_when_ready = False
     await lifecycle.unpublish(db, release)
     audit.record(db, "discography.release.unpublished", actor=by, target=(CONTENT_TYPE, release.id))
     return release
@@ -1301,6 +1307,8 @@ async def full_track(db: AsyncSession, track: Track) -> dict[str, Any]:
         "credits": credited[track.id],
         "peaks": track.peaks,
         "path": track_path(release, track),
+        "release_status": release.status,
+        "publish_when_ready": release.publish_when_ready,
     }
 
 
@@ -1356,18 +1364,31 @@ async def create_track(
     return track
 
 
-def _clean_name(filename: str | None) -> str:
+def _basename(filename: str | None) -> str:
+    """The file's own name, its folders and anything unprintable dropped, whole:
+    a title is read from this before the name kept is cut (CodeRabbit on #187)."""
     text = unicodedata.normalize("NFC", (filename or "").replace("\\", "/").rsplit("/", 1)[-1])
-    text = "".join(each for each in text if each.isprintable()).strip()
-    return text[:150] or "upload"
+    return "".join(each for each in text if each.isprintable()).strip() or "upload"
+
+
+def _clean_name(filename: str | None) -> str:
+    """The name kept for the master: its basename, 150 characters at most."""
+    return _basename(filename)[:150]
+
+
+def single_title(name: str) -> str:
+    """A file's name without its extension, underscores and runs of spaces made
+    single spaces: what an upload with no title in its tags is called, and what a
+    single from a file always is (0.1.6)."""
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    words = " ".join(stem.replace("_", " ").split())
+    return words[:200] or "Untitled"
 
 
 def _title_from(name: str, probed: audio.Probe) -> str:
     if probed.title:
         return probed.title[:200]
-    stem = name.rsplit(".", 1)[0] if "." in name else name
-    words = " ".join(stem.replace("_", " ").split())
-    return words[:200] or "Untitled"
+    return single_title(name)
 
 
 def probe(source: BinaryIO, size: int) -> audio.Probe:
@@ -1495,10 +1516,43 @@ async def upload_track(
     """A new track at the end of the release from an uploaded master, titled
     from its tags or its name, queued for processing."""
     probed = await asyncio.to_thread(probe, source, size)  # file reads, off the event loop
-    name = _clean_name(filename)
+    whole = _basename(filename)
     release = await get_release(db, release_id, lock=True)
+    return await _uploaded_track(
+        db, release, source, size, whole[:150], probed, _title_from(whole, probed), by=by
+    )
+
+
+async def upload_single(
+    db: AsyncSession, source: BinaryIO, size: int, filename: str | None, *, by: uuid.UUID | None
+) -> Track:
+    """A single from an uploaded master (0.1.6, the video contract's §2 F): a
+    draft release of kind `single` and its one track, both named after the file
+    without its extension, whatever its tags say, judged and stored as an upload
+    to a release is, with `publish_when_ready`, so the job puts it on the site
+    once its stream file is made. A file refused leaves no release."""
+    probed = await asyncio.to_thread(probe, source, size)  # file reads, off the event loop
+    whole = _basename(filename)
+    title = single_title(whole)
+    release = await create_release(db, {"title": title, "kind": "single"}, by=by)
+    release.publish_when_ready = True
+    return await _uploaded_track(db, release, source, size, whole[:150], probed, title, by=by)
+
+
+async def _uploaded_track(
+    db: AsyncSession,
+    release: Release,
+    source: BinaryIO,
+    size: int,
+    name: str,
+    probed: audio.Probe,
+    title: str,
+    *,
+    by: uuid.UUID | None,
+) -> Track:
+    """A track at the end of `release`, held by the caller, from a master judged
+    already: stored privately and queued for processing."""
     await _room_for_one(db, release.id)
-    title = _title_from(name, probed)
     now = clock.now()
     track = Track(
         id=uuid.uuid4(),
