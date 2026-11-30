@@ -173,7 +173,15 @@ function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving
       ) : null}
       <Card>
         <div className="mf-featured-head">
-          <p className="mf-featured-intro">{intro(slot, types)}</p>
+          <div className="mf-featured-about">
+            {slot.shows_on ? (
+              <p className="mf-featured-shows">
+                <Icon name="home" />
+                <span>Shows on {slot.shows_on}.</span>
+              </p>
+            ) : null}
+            <p className="mf-featured-intro">{intro(slot, types)}</p>
+          </div>
           <span className="mf-featured-adds">
             {onTypes.map((each) => (
               <Button
@@ -284,6 +292,8 @@ export default function Players() {
   const toast = useToast();
   const listed = useApiQuery("get", SLOTS);
   const slots = listed.data?.items ?? [];
+  // The site's code names its players (decision 0082): they come with the site, so none is made here.
+  const siteNames = listed.data?.site_names ?? false;
   const types = listed.data?.types ?? [];
   const fulls = useQueries({ queries: slots.map((slot) => apiQueryOptions("get", SLOT, { params: { path: { key: slot.key } } })) });
   const [params, setParams] = useSearchParams();
@@ -405,7 +415,7 @@ export default function Players() {
       <a className={buttonClass({})} href="/" target="_blank" rel="noreferrer">
         Open homepage <Icon name="external" />
       </a>
-      {mayMake ? (
+      {mayMake && !siteNames ? (
         <Button
           icon="plus"
           onClick={() => {

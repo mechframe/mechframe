@@ -1,5 +1,14 @@
 # Changelog: featured
 
+## 0.2.0
+
+- Players the site names (VM Website's ask P2; `dev plans/contracts/video-and-players.md` §2 G, decision 0082): a site names its players and where each shows in its `app/site/options.py`, `featured.public.Players` of `Player(key, label, accepts, shows_on, kinds=(), on_dashboard=False)`, featured's `SITE_OPTIONS` (hook 12). Each checks itself as it's made: a bad or repeated key, an empty or repeated `accepts`, a name or place too long, or a bad kind is a `ValueError` at the site's import.
+- Players' reads and saves make each named player's missing row (`INSERT ... ON CONFLICT DO NOTHING`), so they exist on a fresh database with no seed, and bring its `accepts`, `kinds` and `shows_on` from the code; its name and Dashboard mark are set when it's made, then stay the owner's. A slot with the same key keeps its list. A row the code stops naming loses `shows_on` and can be removed again. The public read of a named player with no row yet answers it empty and writes nothing.
+- While the site names any, `POST /admin/slots` is 409 `featured.site_names_players`, and a named player's `PATCH` of `accepts` or `kinds`, and its `DELETE`, are 409 `featured.site_named`. A site that names none keeps New player.
+- `AdminSlot.shows_on` and `AdminSlots.site_names`. Players draws "Shows on [where]." with the home icon above each named tab's intro, and has no New player; a named player's settings have its name and Dashboard mark, with "Shows on" and "Takes" as facts and the board's note, and no key and no Remove (VM Website's `AdminPlayers.dc.html`, "Spotlight settings").
+- The Dashboard's setup step isn't done while a named player has no row yet.
+- Migration `featured_0002`: `featured_slot.shows_on`.
+
 ## 0.1.0
 
 - Built to `dev plans/contracts/featured.md` §2, "featured 0.1.0" (decision 0073): slots an admin makes on Players, each a list in order of other modules' items (through `kernel.refs`, hook 11) or YouTube links (read by `embeds.public.recognise`), with optional dates; live worked out at each read, with no job.

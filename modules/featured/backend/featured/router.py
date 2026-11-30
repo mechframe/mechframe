@@ -48,14 +48,19 @@ async def read_live_slot(key: str, db: AsyncSession = Depends(get_db)) -> Respon
 @router.get("/admin/slots", response_model=AdminSlots, dependencies=[Depends(PLACE)])
 async def list_slots(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """Every slot with its counts and what's live first, in the order they were
-    made, and the types a slot may take."""
-    return await service.every_slot(db)
+    made, and the types a slot may take. A player the site names is made at the
+    first read of Players (decision 0082)."""
+    found = await service.every_slot(db)
+    await db.commit()
+    return found
 
 
 @router.get("/admin/slots/{key}", response_model=FullSlot, dependencies=[Depends(PLACE)])
 async def read_slot(key: str, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The slot and every placement in it, live, scheduled and ended."""
-    return await service.full_slot(db, await service.get_slot(db, key))
+    found = await service.full_slot(db, await service.get_slot(db, key))
+    await db.commit()
+    return found
 
 
 @router.put("/admin/slots/{key}/placements", response_model=FullSlot)
@@ -82,7 +87,9 @@ async def pick(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """A page of things of `type` to add, drafts too, newest edit first."""
-    return await service.choices(db, key, type, q, cursor)
+    found = await service.choices(db, key, type, q, cursor)
+    await db.commit()
+    return found
 
 
 @router.post(
@@ -100,7 +107,8 @@ async def read_links(body: PastedIn, db: AsyncSession = Depends(get_db)) -> dict
 async def new_slot(
     body: NewSlot, user: Any = Depends(SLOTS), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    """A new slot. 409 `featured.key_taken`; 422 `featured.unknown_type`."""
+    """A new slot. 409 `featured.key_taken`, and `featured.site_names_players`
+    while the site's code names its players; 422 `featured.unknown_type`."""
     slot = await service.create_slot(
         db, body.key, body.label, body.accepts, body.kinds, body.on_dashboard, by=user.id
     )
@@ -117,7 +125,8 @@ async def change_slot(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Saves the fields sent. 409 `featured.changed` on a stale `version`, and
-    `featured.in_use` for a type or a kind a placement still uses."""
+    `featured.in_use` for a type or a kind a placement still uses;
+    `featured.site_named` for the `accepts` or `kinds` of a player the site names."""
     fields = body.model_dump(include=body.model_fields_set - {"version"})
     slot = await service.change_slot(db, key, body.version, fields, by=user.id)
     shown = await service.full_slot(db, slot)
@@ -129,7 +138,7 @@ async def change_slot(
 async def delete_slot(
     key: str, user: Any = Depends(SLOTS), db: AsyncSession = Depends(get_db)
 ) -> Response:
-    """Gone, with its placements."""
+    """Gone, with its placements. 409 `featured.site_named` for a player the site names."""
     await service.remove_slot(db, key, by=user.id)
     await db.commit()
     return Response(status_code=204)
