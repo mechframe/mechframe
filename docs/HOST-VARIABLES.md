@@ -312,9 +312,9 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
-### `media` 0.1.4 (experimental)
+### `media` 0.2.0 (experimental)
 
-Images uploaded once with alt text, cleaned of metadata, and placed by any module.
+Images uploaded once with alt text, cleaned of metadata, and placed by any module; and videos uploaded straight to the bucket with a poster, captions and a YouTube link.
 
 No host variables of its own.
 
