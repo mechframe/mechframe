@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -365,11 +365,18 @@ def enabled() -> bool:
     return os.environ.get("HARNESS_TEST_SUPPORT") == "1"
 
 
-def build_test_app(database_url: str | None = None, *, env_file: bool = True) -> FastAPI:
+def build_test_app(
+    database_url: str | None = None,
+    *,
+    env_file: bool = True,
+    options: Mapping[str, object] | None = None,
+) -> FastAPI:
     """The harness's app with the test-support routes at /api/_test, on
     `database_url` when given (else DATABASE_URL). With `env_file=False` it
     reads no .env, only the environment: the end-to-end server's way, so a
-    local .env's settings never reach it (cubic on #79)."""
+    local .env's settings never reach it (cubic on #79). It gives no module
+    options unless given `options` (hook 12): each suite says what it needs,
+    and `harness.options.OPTIONS` are the harness's own app's."""
     if not enabled():
         raise RuntimeError("HARNESS_TEST_SUPPORT=1 is needed to mount the test-support routes.")
     given: dict[str, Any] = {"sign_up_mode": "open"}
@@ -395,6 +402,7 @@ def build_test_app(database_url: str | None = None, *, env_file: bool = True) ->
         config=config,
         mailer=captured,
         breach_lookup=fake_range,
+        options=options,
     )
     app.state.captured_mail = captured
     app.state.breached = set()

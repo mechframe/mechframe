@@ -109,13 +109,14 @@ def main() -> int:
 
     from app import installed
     from app.modules import MODULE_IDS
+    from app.site.options import OPTIONS
     from app.site.pages import SITE_PAGES
     from kernel import create_app
     from kernel.config import KernelConfig
 
     no_env_file: dict[str, Any] = {"_env_file": None}  # the environment above, no .env
     config = KernelConfig(**no_env_file)
-    app = create_app(modules=installed(MODULE_IDS), config=config, site=SITE_PAGES)
+    app = create_app(modules=installed(MODULE_IDS), config=config, site=SITE_PAGES, options=OPTIONS)
     asyncio.run(describe(database_url))
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
     return 0

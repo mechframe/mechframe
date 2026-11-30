@@ -10,8 +10,11 @@ from __future__ import annotations
 
 from app import installed
 from app.modules import MODULE_IDS
+from app.site.options import OPTIONS
 from app.site.pages import SITE_PAGES
 from kernel import create_app
 from kernel.config import KernelConfig
 
-app = create_app(modules=installed(MODULE_IDS), config=KernelConfig(), site=SITE_PAGES)
+app = create_app(
+    modules=installed(MODULE_IDS), config=KernelConfig(), site=SITE_PAGES, options=OPTIONS
+)

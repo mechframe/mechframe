@@ -15,6 +15,16 @@ the slot's lock: two saves of one slot at once make one version, and the
 other answers 409 `featured.changed` with the slot as it is now. A kept
 placement whose module is off is kept as it is; one whose item is gone is
 left out.
+
+**Players the site names** (hook 12, decision 0082) come from its
+`app/site/options.py`, `kernel.site_options("featured")`. Each read and save
+of Players first makes each named player's missing row (`INSERT ... ON
+CONFLICT DO NOTHING`) and brings its `accepts`, `kinds` and `shows_on` from the
+code (`name_players`); its `label` and `on_dashboard` are set only when it's
+made, then stay the owner's. A row the code stops naming loses `shows_on`. The
+live read of a named player with no row answers it empty, writing nothing.
+While the site names any, a new slot is refused, and so are a named one's
+`accepts`, `kinds` and removal.
 """
 
 from __future__ import annotations
@@ -29,6 +39,7 @@ from datetime import datetime, timedelta
 from typing import Any, cast
 
 from sqlalchemy import delete, func, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,8 +53,9 @@ from featured.models import (
     Placement,
     Slot,
 )
+from featured.players import Player, Players
 from featured.schemas import KindIn, PlacementIn, Settings
-from kernel import Problem, audit, clock, events, refs
+from kernel import Problem, audit, clock, events, refs, site_options
 from kernel import settings as module_settings  # the kernel's settings store, not featured's model
 
 MODULE = "featured"
@@ -104,6 +116,9 @@ def slot_not_found() -> Problem:
 
 
 async def get_slot(db: AsyncSession, key: str, *, lock: bool = False) -> Slot:
+    """The slot `key`, after `name_players`: every read and save of Players
+    finds the players the site names. 404 `featured.slot_not_found`."""
+    await name_players(db)
     statement = select(Slot).where(Slot.key == key)
     if lock:
         statement = statement.with_for_update().execution_options(populate_existing=True)
@@ -118,6 +133,135 @@ async def _placements(db: AsyncSession, key: str) -> list[Placement]:
         select(Placement).where(Placement.slot_key == key).order_by(Placement.position)
     )
     return list(found)
+
+
+# --- players the site names ------------------------------------------------------------------
+
+
+def named() -> Players:
+    """The players the site's code names (`kernel.site_options`), or none."""
+    given = site_options(MODULE)
+    return given if isinstance(given, Players) else Players(())
+
+
+def _kinds_of(player: Player) -> list[dict[str, str]]:
+    return [{"key": key, "label": label} for key, label in player.kinds]
+
+
+async def name_players(db: AsyncSession) -> bool:
+    """Makes each named player's missing row and brings its `accepts`, `kinds`
+    and `shows_on` from the code, and takes `shows_on` from a row the code stops
+    naming. Answers whether it wrote anything: a second read writes nothing."""
+    players = named()
+    rows = {
+        slot.key: slot
+        for slot in await db.scalars(select(Slot).execution_options(populate_existing=True))
+    }
+    now = clock.now()
+    changed: set[str] = set()
+    for slot in rows.values():
+        if slot.shows_on is not None and players.get(slot.key) is None:
+            slot.shows_on = None
+            slot.version = Slot.version + 1
+            slot.updated_at = now
+            audit.record(
+                db,
+                "featured.slot.changed",
+                actor=None,
+                target=(SLOT, slot.key),
+                details={"named_by_site": True, "shows_on": None},
+            )
+            changed.add(slot.key)
+    missing = [each for each in players.items if each.key not in rows]
+    if missing:
+        last = max((slot.position for slot in rows.values()), default=-1)
+        made = await db.scalars(
+            insert(Slot)
+            .values(
+                [
+                    {
+                        "key": each.key,
+                        "label": each.label,
+                        "accepts": list(each.accepts),
+                        "kinds": _kinds_of(each),
+                        "on_dashboard": each.on_dashboard,
+                        "shows_on": each.shows_on,
+                        "position": last + 1 + at,
+                        "version": 1,
+                        "created_at": now,
+                        "updated_at": now,
+                    }
+                    for at, each in enumerate(missing)
+                ]
+            )
+            .on_conflict_do_nothing(index_elements=[Slot.key])
+            .returning(Slot.key)
+        )
+        inserted = set(made)  # not one another read made first
+        for player in missing:
+            if player.key not in inserted:
+                continue
+            audit.record(
+                db,
+                "featured.slot.created",
+                actor=None,
+                target=(SLOT, player.key),
+                details={
+                    "named_by_site": True,
+                    "accepts": list(player.accepts),
+                    "kinds": [each for each, _label in player.kinds],
+                    "on_dashboard": player.on_dashboard,
+                },
+            )
+            changed.add(player.key)
+    for player in players.items:
+        row = rows.get(player.key)
+        if row is None:
+            continue
+        accepts, kinds = list(player.accepts), _kinds_of(player)
+        if (row.accepts, row.kinds, row.shows_on) == (accepts, kinds, player.shows_on):
+            continue
+        row.accepts, row.kinds, row.shows_on = accepts, kinds, player.shows_on
+        # In the database, so a save holding the row's lock keeps its own version.
+        row.version = Slot.version + 1
+        row.updated_at = now
+        audit.record(
+            db,
+            "featured.slot.changed",
+            actor=None,
+            target=(SLOT, player.key),
+            details={
+                "named_by_site": True,
+                "accepts": accepts,
+                "kinds": [each["key"] for each in kinds],
+                "shows_on": True,
+            },
+        )
+        changed.add(player.key)
+    if not changed:
+        return False
+    await db.flush()
+    for slot_key in sorted(changed):
+        await _said(db, slot_key)
+    return True
+
+
+def _site_names() -> Problem:
+    return Problem(
+        "featured.site_names_players",
+        409,
+        "The site's code names its players, so a new one is added there, not here.",
+    )
+
+
+def _site_named(key: str) -> Problem:
+    return Problem(
+        "featured.site_named",
+        409,
+        "The site's code sets where this player shows and what it takes, so it can't be "
+        "changed or removed here.",
+        extra={"slot": key},
+    )
 
 
 # --- what each placement is now --------------------------------------------------------------
@@ -276,6 +420,7 @@ def _summary(slot: Slot, seen: Sequence[_Seen]) -> dict[str, Any]:
         "accepts": list(slot.accepts),
         "kinds": _kinds(slot),
         "on_dashboard": slot.on_dashboard,
+        "shows_on": slot.shows_on,
         "version": slot.version,
         "counts": {
             "live": len(live),
@@ -299,7 +444,9 @@ async def full_slot(db: AsyncSession, slot: Slot) -> dict[str, Any]:
 
 
 async def every_slot(db: AsyncSession) -> dict[str, Any]:
-    """Every slot in the order they were made, and the types a slot may take."""
+    """Every slot in the order they were made, the types a slot may take, and
+    whether the site names its players; the named ones made first."""
+    await name_players(db)
     slots = list(await db.scalars(select(Slot).order_by(Slot.position, Slot.created_at)))
     now = clock.now()
     items = [
@@ -309,14 +456,20 @@ async def every_slot(db: AsyncSession) -> dict[str, Any]:
     return {
         "items": items,
         "types": [{"type": kind, "label": label} for kind, label in types.items()],
+        "site_names": bool(named().items),
     }
 
 
 async def live_slot(db: AsyncSession, key: str) -> dict[str, Any] | None:
-    """What `GET /slots/{key}` answers: what's live now, in order; None for no slot."""
+    """What `GET /slots/{key}` answers: what's live now, in order; None for no
+    slot. A player the site names whose row isn't made yet is empty: this read
+    writes nothing."""
     slot = await db.scalar(select(Slot).where(Slot.key == key))
     if slot is None:
-        return None
+        player = named().get(key)
+        if player is None:
+            return None
+        return {"key": key, "label": player.label, "kinds": _kinds_of(player), "items": []}
     seen = await _seen(db, await _placements(db, key), clock.now())
     items: list[dict[str, Any]] = []
     for each in seen:
@@ -407,7 +560,10 @@ async def create_slot(
     *,
     by: uuid.UUID | None,
 ) -> Slot:
-    """A new slot, its tab after the others'. 409 `featured.key_taken`."""
+    """A new slot, its tab after the others'. 409 `featured.key_taken`, and
+    `featured.site_names_players` while the site's code names its players."""
+    if named().items:
+        raise _site_names()
     name = _label(label)
     taken = await _check_accepts(db, accepts)
     made_kinds = _check_kinds(kinds, "kinds")
@@ -470,8 +626,13 @@ async def change_slot(
     by: uuid.UUID | None,
 ) -> Slot:
     """Saves the fields sent. 409 `featured.changed` on a stale `version`, and
-    `featured.in_use` for a type or a kind a placement still uses."""
+    `featured.in_use` for a type or a kind a placement still uses;
+    `featured.site_named` for the `accepts` or `kinds` of a player the site names."""
     slot = await get_slot(db, key, lock=True)
+    if named().get(key) is not None and any(
+        fields.get(each) is not None for each in ("accepts", "kinds")
+    ):
+        raise _site_named(key)
     if version != slot.version:
         raise _changed({"slot": await full_slot(db, slot)})
     placements = await _placements(db, key)
@@ -518,8 +679,10 @@ def _in_use(field: str, what: str) -> Problem:
 
 
 async def remove_slot(db: AsyncSession, key: str, *, by: uuid.UUID | None) -> None:
-    """Gone, with its placements."""
+    """Gone, with its placements. 409 `featured.site_named` for a player the site names."""
     slot = await get_slot(db, key, lock=True)
+    if named().get(key) is not None:
+        raise _site_named(key)
     await db.execute(delete(Placement).where(Placement.slot_key == key))
     await db.delete(slot)
     await db.flush()
@@ -797,9 +960,12 @@ def days_left(until: datetime) -> int:
 
 
 async def every_slot_live(db: AsyncSession) -> bool:
-    """There's a slot, and every slot has something live."""
+    """There's a slot, and every slot has something live: a player the site
+    names whose row isn't made yet has nothing. It reads, never writes."""
     slots = list(await db.scalars(select(Slot)))
     if not slots:
+        return False
+    if any(key not in {slot.key for slot in slots} for key in named().keys):
         return False
     now = clock.now()
     for slot in slots:

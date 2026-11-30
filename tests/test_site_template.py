@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,7 @@ PATHS = [
     "backend/app/site/__init__.py",
     "backend/app/site/pages.py",
     "backend/app/site/seed.py",
+    "backend/app/site/options.py",
     "backend/alembic/env.py",
     "backend/alembic/script.py.mako",
     "backend/kernel/__init__.py",
@@ -56,6 +58,7 @@ PATHS = [
     "backend/tests/test_migrations.py",
     "backend/tests/test_pages.py",
     "backend/tests/test_seed.py",
+    "backend/tests/test_options.py",
     "backend/tests/e2e_server.py",
     "web/src/kernel/index.ts",
     "web/src/modules.ts",
@@ -112,6 +115,12 @@ def _json(path: Path) -> dict[str, object]:
 def test_every_file_the_contract_lists_is_there(site: Path) -> None:
     missing = [path for path in PATHS if not (site / path).is_file()]
     assert missing == []
+
+
+def test_a_new_site_names_no_options(site: Path) -> None:
+    # Here, not in the site's own suite, which must pass once it names some (Codex on #183).
+    found = runpy.run_path(str(site / "backend" / "app" / "site" / "options.py"))
+    assert found["OPTIONS"] == {}
 
 
 def test_the_new_site_checks_clean(site: Path) -> None:

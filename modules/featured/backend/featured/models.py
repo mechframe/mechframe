@@ -3,7 +3,8 @@
 `featured_slot` is one of the site's players, such as the homepage's
 Spotlight: the key its code reads, its tab's label, what it takes (types
 another module gives through `kernel.refs`, or `"youtube"` for links), a
-video's kinds, and whether the Dashboard shows it. `featured_placement` is one
+video's kinds, whether the Dashboard shows it, and for a player the site's
+code names (decision 0082) where it shows. `featured_placement` is one
 thing in a slot's list, in order: another module's item, `{ref_type, ref_id}`,
 or a YouTube link with its title and kind, each with optional dates.
 
@@ -42,6 +43,8 @@ MAX_TYPE = 80
 MAX_URL = 500
 MAX_TITLE = 200
 MAX_KIND = 40
+#: Where a player the site's code names shows: "the homepage, in the Spotlight bar".
+MAX_SHOWS_ON = 120
 #: A slot's kinds, and the placements one list holds.
 MAX_KINDS = 12
 MAX_PLACEMENTS = 100
@@ -72,6 +75,9 @@ class Slot(Base):
     #: `[{key, label}]`: a link's kinds, such as Music video.
     kinds: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     on_dashboard: Mapped[bool] = mapped_column(Boolean)
+    #: Where it shows, while the site's code names it (featured_0002); None for
+    #: a player made on Players, or one the code stopped naming.
+    shows_on: Mapped[str | None] = mapped_column(String(MAX_SHOWS_ON), default=None)
     #: Its tab's place: slots are listed in the order they were made.
     position: Mapped[int] = mapped_column(Integer)
     version: Mapped[int] = mapped_column(Integer, default=1)

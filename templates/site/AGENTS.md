@@ -4,7 +4,7 @@ A website made with MechFrame: its kernel, the modules this site has and its own
 
 ## Rules
 
-- **This site's code goes in its `site/` folders:** `backend/app/site/` and `web/src/site/`. Its pages are listed in `web/src/site/site.ts`, each public one with its server copy in `backend/app/site/pages.py`, the same words read from the same rows, so a crawler that runs no script reads what a person sees.
+- **This site's code goes in its `site/` folders:** `backend/app/site/` and `web/src/site/`. Its pages are listed in `web/src/site/site.ts`, each public one with its server copy in `backend/app/site/pages.py`, the same words read from the same rows, so a crawler that runs no script reads what a person sees. What this site's code gives a module, such as the players featured holds and where each shows, is in `backend/app/site/options.py` (a module's `MODULE.md` names the type it takes); what the owner changes on the admin is the module's settings instead.
 - **Copied folders are MechFrame's:** `backend/kernel/`, `backend/modules/`, `backend/migrations/`, `web/src/kernel/` and `web/src/modules/`. Change one only when its settings, slots and events can't do what the site needs, and say why in the commit. `mechframe check` reports every edit against `mechframe.lock.json`.
 - **Modules come and go with `mechframe add` and `mechframe remove`,** never by copying files by hand: they write `backend/app/modules.py`, `web/src/modules.ts`, `.env.example`, `.railway/railway.ts` and the lock together.
 - **Run `mechframe check` before each pull request** (from MechFrame's checkout: `python -m mechframe check --site <this folder>`). CI runs it too, and fails on an open high or critical advisory: patch it before anything else.

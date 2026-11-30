@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import sys
 
+from harness.options import OPTIONS
 from harness.registry import discover
 from kernel import seed
 from kernel.app import Assembled, assemble
@@ -36,7 +37,7 @@ async def _seed(built: Assembled) -> list[str]:
 def main() -> int:
     try:
         seed.check_allowed()
-        built = assemble(modules=discover(), role="worker")
+        built = assemble(modules=discover(), role="worker", options=OPTIONS)
         seeded = asyncio.run(_seed(built))
     except (seed.Refused, RuntimeError) as refusal:
         print(f"Refused: {refusal}", file=sys.stderr)

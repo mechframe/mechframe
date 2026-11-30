@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.1 (2026-11-29)
+
+- To VM Website's boards (its board check of comments 0.1.0, take 175; the owner's call that the board wins, but for the queue's "on [Post title]", which stays a link). Checked by `tests/e2e/boards.spec.ts` in both themes at 1440 and 390, which failed on every item before the fix.
+  - **Post's section (C1 to C16):** the page's look, drawn by comments itself: the article's 760px column with 40px either side (20px on a phone); the page's display h2; Top and Newest 44px at 15px; the site's fields (the kit's large field) and a 50px Post comment; the body's words for labels, Email me replies and a removed comment; the notes 15px; a 46px picture with the person drawn in it; the badge a filled tag; Reply and Report 40px, 14px at 600 in the body's colour; More comments the site's secondary button; "Comments are closed." a box where the form was; the waiting line in the strongest colour, the accent's check before it.
+  - **Report this comment (D1 to D7):** the kit's Dialog in the page's look: the panel's colour at a 24px radius, 28px in and 16px from a phone's edges; the display title; the reasons in two columns (one on a phone); "(optional)" beside the note's label, not a hint under it; Report and Cancel 50px; its problem line 15px.
+  - **Comments to approve (A1 to A7):** the card 18px in, its rows edge to edge with a line above each; Guest and Member outlined; "on …", the reason and the note under the card 13px; the tabs 22px under the note that comments wait; on a phone, the reason under the name.
+  - **The reply-by-email pages (L1 to L3):** Confirm's 760px column, full bleed, the display heading, a 54px button and the accent's check once done; with no link, "Open the link in the newest email to confirm." (or "to unsubscribe.").
+- **B1:** another sort keeps the shown comments until its own have loaded, so the page under them stays put.
+- **S1:** the server copy says what the section says to a signed-out reader: its heading and the form's note, or that comments are closed, or Sign in to comment, even with no comment shown; each comment's name, badge and date ("March 3, 2026") in one paragraph, as the page draws them.
+- **D8:** the kit's `TimeAgo` writes a date in US order, "March 3, 2026", past four weeks and in every title (the owner, 2026-11-29).
+- reactions 0.2.1 draws the heart beside Reply and Report to match; comments still takes reactions `^0.2`.
+
 ## 0.1.0 (2026-11-28)
 
 - Comments (`dev plans/contracts/comments.md`, decision 0069): approved comments under any module's live thing, named by its content type and id through item references; Top or Newest, replies one level in; a guest's comment and anyone's first waiting on Comments to approve, with Approve, Don't publish and Spam; held text kept in Spam; reactions' heart on each; reports to the kernel's moderation queue; replies by mail, a guest's once their address is confirmed; the post's server copy holding its comments; the Dashboard's count of the waiting; export and erase.

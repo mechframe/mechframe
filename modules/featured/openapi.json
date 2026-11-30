@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Featured",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/api/featured/slots/{key}": {
@@ -58,7 +58,7 @@
     "/api/featured/admin/slots": {
       "get": {
         "summary": "List Slots",
-        "description": "Every slot with its counts and what's live first, in the order they were\nmade, and the types a slot may take.",
+        "description": "Every slot with its counts and what's live first, in the order they were\nmade, and the types a slot may take. A player the site names is made at the\nfirst read of Players (decision 0082).",
         "operationId": "list_slots_api_featured_admin_slots_get",
         "responses": {
           "200": {
@@ -85,7 +85,7 @@
       },
       "post": {
         "summary": "New Slot",
-        "description": "A new slot. 409 `featured.key_taken`; 422 `featured.unknown_type`.",
+        "description": "A new slot. 409 `featured.key_taken`, and `featured.site_names_players`\nwhile the site's code names its players; 422 `featured.unknown_type`.",
         "operationId": "new_slot_api_featured_admin_slots_post",
         "requestBody": {
           "content": {
@@ -182,7 +182,7 @@
       },
       "patch": {
         "summary": "Change Slot",
-        "description": "Saves the fields sent. 409 `featured.changed` on a stale `version`, and\n`featured.in_use` for a type or a kind a placement still uses.",
+        "description": "Saves the fields sent. 409 `featured.changed` on a stale `version`, and\n`featured.in_use` for a type or a kind a placement still uses;\n`featured.site_named` for the `accepts` or `kinds` of a player the site names.",
         "operationId": "change_slot_api_featured_admin_slots__key__patch",
         "parameters": [
           {
@@ -240,7 +240,7 @@
       },
       "delete": {
         "summary": "Delete Slot",
-        "description": "Gone, with its placements.",
+        "description": "Gone, with its placements. 409 `featured.site_named` for a player the site names.",
         "operationId": "delete_slot_api_featured_admin_slots__key__delete",
         "parameters": [
           {
@@ -667,6 +667,17 @@
             "type": "boolean",
             "title": "On Dashboard"
           },
+          "shows_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows On"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -693,6 +704,7 @@
           "accepts",
           "kinds",
           "on_dashboard",
+          "shows_on",
           "version",
           "counts",
           "now"
@@ -714,13 +726,18 @@
             },
             "type": "array",
             "title": "Types"
+          },
+          "site_names": {
+            "type": "boolean",
+            "title": "Site Names"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "items",
-          "types"
+          "types",
+          "site_names"
         ],
         "title": "AdminSlots",
         "description": "Every slot in the order they were made, and the types a slot may take."
@@ -784,6 +801,17 @@
             "type": "boolean",
             "title": "On Dashboard"
           },
+          "shows_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows On"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -817,6 +845,7 @@
           "accepts",
           "kinds",
           "on_dashboard",
+          "shows_on",
           "version",
           "counts",
           "now",

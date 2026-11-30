@@ -6,7 +6,7 @@ A website made with [MechFrame](https://github.com/mechframe/mechframe): its ker
 
 | Path | What |
 | --- | --- |
-| `backend/app/` | This site's backend: `main.py` builds the app, `modules.py` lists its modules, `site/pages.py` its own pages' server copy |
+| `backend/app/` | This site's backend: `main.py` builds the app, `modules.py` lists its modules, `site/pages.py` its own pages' server copy, `site/options.py` what its code gives its modules |
 | `web/src/site/` | This site's own pages (`site.ts` lists them) |
 | `backend/kernel/`, `backend/modules/`, `backend/migrations/`, `web/src/kernel/`, `web/src/modules/` | Copied from MechFrame: change them only when settings, slots and events can't do it |
 | `web/src/theme/tokens.css` | The theme's design tokens |

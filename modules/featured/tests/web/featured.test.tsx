@@ -2,7 +2,9 @@
  * featured's web (`dev plans/contracts/featured.md` §7): the words the board uses,
  * each row's state, the tabs, the strip and the pills, Move up and down and a drag,
  * the picker, the dates and Paste links dialogs, the save bar's words, Discard and
- * the conflict, the Dashboard's card and its "Nothing", and `useFeatured`. Every
+ * the conflict, the Dashboard's card and its "Nothing", `useFeatured`, and players
+ * the site's code names (decision 0082): where each shows, no New player, and their
+ * settings as facts. Every
  * answer comes from a fetch that answers by method and path.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp, testUser } from "@/kernel/testing";
 
 import type { AdminPlacement, AdminSlot, FullSlot, Row } from "../../web/api";
-import { changesOf, datesWords, day, dayTime, intro, liveLine, oneOf, rowOf, singular, statesOf, stripOf } from "../../web/api";
+import { capitalised, changesOf, datesWords, day, dayTime, intro, liveLine, oneOf, rowOf, singular, statesOf, stripOf, takesOf } from "../../web/api";
 import { exists, isoOf, localOf } from "../../web/components/DatesDialog";
 import { keyOf } from "../../web/components/SlotSettings";
 import featured from "../../web/module.web";
@@ -44,6 +46,7 @@ const SPOTLIGHT: FullSlot = {
   accepts: [TRACK],
   kinds: [],
   on_dashboard: true,
+  shows_on: null,
   version: 4,
   counts: { live: 1, scheduled: 1 },
   now: { title: "Catalyst (full album)", starts_at: at(-120), ends_at: at(48) },
@@ -58,6 +61,7 @@ const VIDEOS: FullSlot = {
     { key: "poetry", label: "Poetry" },
   ],
   on_dashboard: false,
+  shows_on: null,
   version: 2,
   counts: { live: 1, scheduled: 0 },
   now: { title: "Boom Bap Piff", starts_at: null, ends_at: null },
@@ -74,8 +78,18 @@ const VIDEOS: FullSlot = {
     },
   ],
 };
-const summary = (full: FullSlot): AdminSlot => ({ key: full.key, label: full.label, accepts: full.accepts, kinds: full.kinds, on_dashboard: full.on_dashboard, version: full.version, counts: full.counts, now: full.now });
-const SLOTS = { items: [summary(SPOTLIGHT), summary(VIDEOS)], types: TYPES };
+const summary = (full: FullSlot): AdminSlot => ({
+  key: full.key,
+  label: full.label,
+  accepts: full.accepts,
+  kinds: full.kinds,
+  on_dashboard: full.on_dashboard,
+  shows_on: full.shows_on,
+  version: full.version,
+  counts: full.counts,
+  now: full.now,
+});
+const SLOTS = { items: [summary(SPOTLIGHT), summary(VIDEOS)], types: TYPES, site_names: false };
 
 function routed(answers: Answers) {
   const sent: Request[] = [];
@@ -392,7 +406,7 @@ describe("Players", () => {
   it("lets an admin make a player, and says when there are none", async () => {
     const made: FullSlot = { ...SPOTLIGHT, key: "releases", label: "Releases", version: 1, items: [], now: null, counts: { live: 0, scheduled: 0 }, on_dashboard: false };
     const sent = routed({
-      "GET /api/featured/admin/slots": { status: 200, body: { items: [], types: TYPES } },
+      "GET /api/featured/admin/slots": { status: 200, body: { items: [], types: TYPES, site_names: false } },
       "POST /api/featured/admin/slots": { status: 201, body: made },
     });
     renderApp({ path: "/admin/featured", modules: [featured], session: admin });
@@ -432,6 +446,95 @@ describe("Players", () => {
     routed({ "GET /api/kernel/admin/dashboard": { status: 200, body: { attention: [], setup: [] } } });
     renderApp({ path: "/admin/featured", modules: [featured], session: editor });
     expect(await screen.findByRole("link", { name: "Players" })).toHaveAttribute("href", "/admin/featured");
+  });
+});
+
+// --- players the site names ---------------------------------------------------------------------
+
+describe("Players the site names (decision 0082)", () => {
+  const NAMED_SPOT: FullSlot = { ...SPOTLIGHT, shows_on: "the homepage, in the Spotlight bar" };
+  const NAMED_VIDEOS: FullSlot = { ...VIDEOS, accepts: ["youtube", "media.video"], shows_on: "the homepage's Videos player and the Videos page" };
+  const NAMED = {
+    items: [summary(NAMED_SPOT), summary(NAMED_VIDEOS)],
+    types: [...TYPES, { type: "media.video", label: "Videos" }],
+    site_names: true,
+  };
+  const answers = {
+    "GET /api/featured/admin/slots": { status: 200, body: NAMED },
+    "GET /api/featured/admin/slots/spotlight": { status: 200, body: NAMED_SPOT },
+    "GET /api/featured/admin/slots/videos": { status: 200, body: NAMED_VIDEOS },
+  };
+
+  it("says what a player takes and where it shows, as its settings do", () => {
+    expect(takesOf({ accepts: [TRACK] }, TYPES)).toBe("Tracks");
+    expect(takesOf({ accepts: ["youtube", "media.video"] }, NAMED.types)).toBe("Videos and YouTube links");
+    expect(takesOf({ accepts: [TRACK, "media.video", "youtube"] }, NAMED.types)).toBe("Tracks, videos and YouTube links");
+    expect(capitalised("the homepage, in the Spotlight bar")).toBe("The homepage, in the Spotlight bar");
+  });
+
+  it("says where each player shows, and has no New player", async () => {
+    routed(answers);
+    renderApp({ path: "/admin/featured", modules: [featured], session: admin });
+    await screen.findByRole("list", { name: "The Spotlight, in order" });
+    expect(screen.getByText("Shows on the homepage, in the Spotlight bar.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New player" })).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: /^Videos/ }));
+    expect(await screen.findByText("Shows on the homepage's Videos player and the Videos page.")).toBeInTheDocument();
+  });
+
+  it("offers New player only once the list says the site names none (CodeRabbit on #186)", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    const sent = routed({
+      "GET /api/featured/admin/slots": () =>
+        new Promise<Answer>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    renderApp({ path: "/admin/featured", modules: [featured], session: admin });
+    await screen.findByRole("link", { name: /^Open homepage/ });
+    await waitFor(() => {
+      expect(sent.some((request) => new URL(request.url).pathname === "/api/featured/admin/slots")).toBe(true);
+    });
+    expect(screen.queryByRole("button", { name: "New player" })).toBeNull();
+    answer({ status: 200, body: SLOTS });
+    expect(await screen.findByRole("button", { name: "New player" })).toBeInTheDocument();
+  });
+
+  it("keeps New player while the site names none, and draws no place for a player made here", async () => {
+    routed({});
+    renderApp({ path: "/admin/featured", modules: [featured], session: admin });
+    await screen.findByRole("list", { name: "The Spotlight, in order" });
+    expect(screen.getByRole("button", { name: "New player" })).toBeInTheDocument();
+    expect(screen.queryByText(/^Shows on/)).toBeNull();
+  });
+
+  it("shows a named player's place and takes as facts, with no key and no Remove, and saves its name and mark alone", async () => {
+    const sent = routed({
+      ...answers,
+      "PATCH /api/featured/admin/slots/spotlight": { status: 200, body: { ...NAMED_SPOT, label: "Front page", version: 5 } },
+    });
+    renderApp({ path: "/admin/featured", modules: [featured], session: admin });
+    await screen.findByRole("list", { name: "The Spotlight, in order" });
+    await userEvent.click(screen.getByRole("button", { name: "Spotlight settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Spotlight settings" });
+    expect(within(dialog).getByText("Shows on")).toBeInTheDocument();
+    expect(within(dialog).getByText("The homepage, in the Spotlight bar")).toBeInTheDocument();
+    expect(within(dialog).getByText("Takes")).toBeInTheDocument();
+    expect(within(dialog).getByText("Tracks")).toBeInTheDocument();
+    expect(within(dialog).getByText("The site's code sets where a player shows and what it takes, so this one can't be moved or removed here.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("textbox", { name: "Key" })).toBeNull();
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Remove the player" })).toBeNull();
+    const name = within(dialog).getByRole("textbox", { name: "Name" });
+    await userEvent.clear(name);
+    await userEvent.type(name, "Front page");
+    await userEvent.click(within(dialog).getByRole("switch", { name: "On the Dashboard" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((request) => request.method === "PATCH")).toBe(true);
+    });
+    const body = (await sent.find((request) => request.method === "PATCH")?.json()) as Record<string, unknown>;
+    expect(body).toEqual({ version: 4, label: "Front page", on_dashboard: false });
   });
 });
 
