@@ -216,7 +216,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `autoplay_next` | bool | `true` | Play the next track in the queue when one ends |
 | `count_after_seconds` | int | `30` | Seconds really heard before a play counts, from 5 to 120 (or the whole of a shorter track) |
 
-### `blog` 0.1.9 (experimental)
+### `blog` 0.1.10 (experimental)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -278,7 +278,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `intro` | string | `Send a message and we'll reply by email.` | The line under the Contact page's heading |
 | `topics` | json | a list (see the module's MODULE.md) | What a message can be about, in the form's order; a first topic's new messages come first in the Inbox |
 
-### `discography` 0.1.6 (experimental)
+### `discography` 0.1.7 (experimental)
 
 Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload, SoundCloud or Bandcamp.
 
@@ -328,7 +328,7 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `portfolio` 0.1.0 (experimental)
+### `portfolio` 0.1.1 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -356,7 +356,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
 
-### `roster` 0.1.2 (experimental)
+### `roster` 0.1.3 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 

@@ -1,5 +1,9 @@
 # Changelog: roster
 
+## 0.1.3
+
+- Requires media `>=0.1.4 <0.3`, so a site takes media 0.2.0's videos with it; it uses nothing of media's that changed (decision 0083).
+
 ## 0.1.2
 
 - `roster.public` gains the public API's reads as Python, for a site's own Collective page, member pages and ring, and their server copy (VM Website's ask, with the owner's OK): `members(db, discipline=None)`, `member(db, slug)`, `disciplines(db)` and `page(db)`, as `GET /api/roster/profiles`, `/profiles/{slug}`, `/disciplines` and `/page` answer; it exports `Member`, `MemberMoved`, `MemberDiscipline` and `CollectivePage` too.

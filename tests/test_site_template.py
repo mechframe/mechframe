@@ -404,11 +404,11 @@ async def newest_titles(db: AsyncSession) -> list[str]:
 
 @pytest.fixture(scope="module")
 def site_with_blog(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A new site with this checkout's media and blog added, and a page of its own
-    that imports `blog.public`."""
+    """A new site with this checkout's embeds, media and blog added (media requires
+    embeds from 0.2.0), and a page of its own that imports `blog.public`."""
     folder = tmp_path_factory.mktemp("made") / "with-blog"
     assert main(["new", str(folder), "--name", "Test Site"]) == 0
-    for module_id in ("media", "blog"):
+    for module_id in ("embeds", "media", "blog"):
         modules.add(folder, module_id, root=ROOT)
     (folder / "backend" / "app" / "site" / "blog_page.py").write_text(BLOG_PAGE, "utf-8")
     return folder

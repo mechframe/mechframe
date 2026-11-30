@@ -20,6 +20,7 @@
 - **Consequences:**
   - SPEC 6's uploads row says what `finish` answers, `Landed {key, size, content_type, public, filename}`.
   - media requires `embeds ^0.1` for a YouTube link's id (`embeds.public.recognise`), as featured does.
+  - A 0.x caret stops at the next minor, so the modules that require media take `>=0.1.4 <0.3` (discography `>=0.1 <0.3`) in a patch each: blog 0.1.10, discography 0.1.7, portfolio 0.1.1 and roster 0.1.3. They use nothing of media's that changed. Every recipe with media gains embeds, or `mechframe new --recipe` refuses it.
   - `/admin/media?tab=video` is the Video tab; `?tab=video&video=<id>` opens one, the link of its poster's use.
   - The bucket's CORS (decision 0080) is the owner's step before the first real upload.
 - **See:** `dev plans/contracts/video-and-players.md` §2 D, §3 and §7; decisions 0054, 0080, 0081 and 0084.
