@@ -326,7 +326,7 @@ Routers stay thin, services hold the logic, and modules never reach into each ot
 - Mounted at `/api/<id>`, with admin routes under `/api/<id>/admin`. Every other address is the kernel's: its files (`/sitemap.xml`, `/robots.txt`, `/llms.txt`), the built web app's files, and the pages of section 9, matched by module.json's `routes.public` and `routes.member`.
 - The kernel puts `require_module(id)` in front of every module router.
 - Every route MUST declare its access: public, member or a permission. A test fails any route that declares none.
-- Nothing changes state on GET.
+- Nothing changes state on GET, with one exception: an admin read may make, or bring up to date, the rows the site's code names through its options, idempotently and audited, with nothing in the request deciding what's written (decision 0077).
 
 **Between modules**
 
@@ -935,6 +935,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-11-30 | Section 7's routes: nothing changes state on GET, except that an admin read may make, or bring up to date, the rows the site's code names through its options (decision 0077, so featured's named players exist with no seed; CodeRabbit on #186) |
 | 2026-11-29 | Hook 12, the site's options (decision 0082, `dev plans/contracts/video-and-players.md` §2 C): a module's `__init__.py`'s `SITE_OPTIONS`, the type it takes, and the site's `backend/app/site/options.py`'s `OPTIONS`, given to `create_app(options=)` and every process the site starts; `kernel.site_options(id)`; the start refusing what it can't take. Section 4's layout, section 6's two backend tables, section 7's fixed names, its paragraph on the site's options and the hooks index's row |
 | 2026-11-29 | Hook 11 gains uses and uploads (decision 0081, `dev plans/contracts/video-and-players.md`): `refs.py`'s `USES`, a `refs.Pointer` saying where a module that points places things, read through `refs.uses` (section 6's refs row, section 7's files and the hooks index); the web slot `refs.upload`, offers to make a thing of the module's own type from a file, which a module that points draws (section 8) |
 | 2026-11-29 | Uploads straight to the bucket (decision 0080, amending 0054; `dev plans/contracts/video-and-players.md`): `kernel.uploads`' `begin`, `finish` and `cancel` and `storage.signed_put`, `head` and `peek` in section 6, the table `kernel_upload` (`kernel_0017`) in 14.11, and section 15's object storage with `connect-src` for the store's address; for media's videos of up to 500 MB |

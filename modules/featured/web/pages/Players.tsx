@@ -293,7 +293,6 @@ export default function Players() {
   const listed = useApiQuery("get", SLOTS);
   const slots = listed.data?.items ?? [];
   // The site's code names its players (decision 0082): they come with the site, so none is made here.
-  const siteNames = listed.data?.site_names ?? false;
   const types = listed.data?.types ?? [];
   const fulls = useQueries({ queries: slots.map((slot) => apiQueryOptions("get", SLOT, { params: { path: { key: slot.key } } })) });
   const [params, setParams] = useSearchParams();
@@ -415,7 +414,8 @@ export default function Players() {
       <a className={buttonClass({})} href="/" target="_blank" rel="noreferrer">
         Open homepage <Icon name="external" />
       </a>
-      {mayMake && !siteNames ? (
+      {/* Only once the list answers: while it loads, the site may yet name its players. */}
+      {mayMake && listed.data?.site_names === false ? (
         <Button
           icon="plus"
           onClick={() => {

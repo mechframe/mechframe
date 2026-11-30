@@ -51,6 +51,7 @@ async def list_slots(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     made, and the types a slot may take. A player the site names is made at the
     first read of Players (decision 0082)."""
     found = await service.every_slot(db)
+    # Keeps what name_players made or brought: an admin read may (decision 0077).
     await db.commit()
     return found
 
@@ -59,6 +60,7 @@ async def list_slots(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
 async def read_slot(key: str, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The slot and every placement in it, live, scheduled and ended."""
     found = await service.full_slot(db, await service.get_slot(db, key))
+    # Keeps what name_players made or brought: an admin read may (decision 0077).
     await db.commit()
     return found
 
@@ -88,6 +90,7 @@ async def pick(
 ) -> dict[str, Any]:
     """A page of things of `type` to add, drafts too, newest edit first."""
     found = await service.choices(db, key, type, q, cursor)
+    # Keeps what name_players made or brought: an admin read may (decision 0077).
     await db.commit()
     return found
 

@@ -482,6 +482,24 @@ describe("Players the site names (decision 0082)", () => {
     expect(await screen.findByText("Shows on the homepage's Videos player and the Videos page.")).toBeInTheDocument();
   });
 
+  it("offers New player only once the list says the site names none (CodeRabbit on #186)", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    const sent = routed({
+      "GET /api/featured/admin/slots": () =>
+        new Promise<Answer>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    renderApp({ path: "/admin/featured", modules: [featured], session: admin });
+    await screen.findByRole("link", { name: /^Open homepage/ });
+    await waitFor(() => {
+      expect(sent.some((request) => new URL(request.url).pathname === "/api/featured/admin/slots")).toBe(true);
+    });
+    expect(screen.queryByRole("button", { name: "New player" })).toBeNull();
+    answer({ status: 200, body: SLOTS });
+    expect(await screen.findByRole("button", { name: "New player" })).toBeInTheDocument();
+  });
+
   it("keeps New player while the site names none, and draws no place for a player made here", async () => {
     routed({});
     renderApp({ path: "/admin/featured", modules: [featured], session: admin });
