@@ -1,7 +1,8 @@
 """harness.e2e, the server Playwright runs against, and the workflows that run
 it: a database of its own made fresh each start with the site's description,
 the refusals before anything starts, CI's lint and types for the Playwright
-files, and e2e.yml never on a pull request (the owner, 2026-11-18)."""
+files, and e2e.yml on every pull request that touches code (the owner,
+2026-12-01, reversing 2026-11-18's "never on a pull request")."""
 
 from __future__ import annotations
 
@@ -135,8 +136,20 @@ def test_a_change_to_the_playwright_files_runs_the_web_jobs_lint_and_types(path:
     assert _filter("web").search(path)
 
 
-def test_the_end_to_end_tests_never_run_on_a_pull_request() -> None:
+def test_the_end_to_end_tests_run_on_each_pull_request_that_touches_code() -> None:
+    """The owner, 2026-12-01: the changed modules' specs locally, the whole suite in CI on
+    every PR, free on this public repo. Not again on `main` after a fast-forward landing of
+    the head it passed; the site smoke run stays on `main`, weekly and by hand."""
     workflow = (ROOT / ".github" / "workflows" / "e2e.yml").read_text("utf-8")
     triggers = workflow.split("\non:", 1)[1].split("\npermissions:", 1)[0]
-    assert "pull_request" not in triggers
-    assert all(trigger in triggers for trigger in ("push:", "schedule:", "workflow_dispatch:"))
+    assert all(
+        trigger in triggers
+        for trigger in ("pull_request:", "push:", "schedule:", "workflow_dispatch:")
+    )
+    # A docs-only PR has nothing for Playwright to see.
+    assert "paths-ignore:" in triggers
+    assert '"docs/**"' in triggers
+    jobs = workflow.split("\njobs:", 1)[1]
+    e2e_job, smoke_job = jobs.split("\n  site-smoke:", 1)
+    assert "if: github.event_name != 'push'" in e2e_job
+    assert "if: github.event_name != 'pull_request'" in smoke_job

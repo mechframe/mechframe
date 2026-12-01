@@ -2,10 +2,13 @@ name: E2E
 
 # The kernel's end-to-end tests (K4 contract §7): Playwright in Chromium, with
 # axe, against the harness with its test support and the built web app
-# (`python -m harness.e2e`). The owner's call (2026-11-18): they run on main's
-# pushes, weekly and by hand, never on a pull request; the agent runs them
-# locally before each push and puts the result in the PR. So this workflow is
-# not part of "CI result", which a ruleset requires.
+# (`python -m harness.e2e`). The owner's call (2026-12-01, reversing 2026-11-18's
+# "never on a pull request"): the agent runs the changed modules' specs locally,
+# and this workflow runs the whole suite on every pull request that touches code,
+# free on this public repo. It isn't part of "CI result", which a ruleset requires:
+# a PR lands once both are green. The e2e job doesn't run again on `main` after a
+# fast-forward landing of the head it passed; the site smoke run below stays on
+# `main`'s pushes, weekly and by hand.
 #
 # Actions are pinned to the same commit SHAs as ci.yml; Dependabot bumps both.
 #
@@ -14,6 +17,13 @@ name: E2E
 # tests and Playwright, and checks clean (`python -m tools.site_smoke`).
 
 on:
+  pull_request:
+    branches: [main]
+    # A docs-only PR has nothing for Playwright to see.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "dev plans/**"
   push:
     branches: [main]
   schedule:
@@ -30,6 +40,8 @@ concurrency:
 jobs:
   e2e:
     name: End to end (Playwright, Chromium)
+    # On a PR, weekly and by hand; not on `main` after a landing (the PR ran it).
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -84,6 +96,8 @@ jobs:
 
   site-smoke:
     name: A new site, made and run (tools.site_smoke)
+    # Long (a whole site made and run): on `main`'s pushes, weekly and by hand, never on a PR.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:

@@ -10,26 +10,52 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-11-29)
+## Current state (2026-11-30)
 
-- **v1.0 is at 82%** (51 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com). **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029); `mechframe upgrade kernel` is in (#111, #114; decision 0053). It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
-- **Hooks:** 1 to 8 (#97 to #110, decision 0052) and 11, item references (`kernel/backend/kernel/refs.py`, #153, decision 0072), with its uses and uploads (#179, decision 0081). Hook 12, the site's options, is the side lane's M17. Entitlements and profile tabs wait until just before Vibrant Mindz's step 5 and wave 2b.
-- **Modules built:** media 0.1.4, pages 0.1.1, blog 0.1.9, contact 0.1.2, embeds 0.1.2, campaigns 0.1.1, discography 0.1.5, audio-player 0.1.2, featured 0.1.0, social 0.1.0, reactions 0.2.1, portfolio 0.1.0, comments 0.1.1 and roster 0.1.2. Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
-- **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`). It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed. Its steps 1 and 2 are done; the iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
-- **Step 3** (roster, portfolio, reactions, comments): all four are built, and VM Website's board checks of comments and roster are answered (comments 0.1.1, #184; roster 0.1.1 and 0.1.2, #181 and #182). It closes once VM Website measures them exact.
-- **Step 2b** is `dev plans/contracts/video-and-players.md`, VM Website's asks C, P1 and P2, approved 2026-11-29 as recommended: seven PRs, #178 and #179 landed.
-- **Next, main lane** (`dev plans/2026-11-29-next-session-m4r-media-videos.md`): media 0.2.0's videos, then featured 0.2.1 and media 0.2.1.
-- **Side lane**, in a worktree: M17, the site's options (hook 12, decision 0082) and featured 0.2.0's players the site names (`dev plans/2026-11-29-side-lane-m17-site-options.md`); then M18, discography 0.1.6's singles from a file (`dev plans/2026-11-29-side-lane-m18-singles.md`). Two lanes run at once ("Two lanes", below).
+- **v1.0 is at 82%** (51 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
+  - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029).
+  - `mechframe upgrade kernel` is in (#111, #114; decision 0053).
+  - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
+- **Hooks:** 1 to 8 (#97 to #110, decision 0052); 11, item references, with its uses and uploads (#153, #179; decisions 0072 and 0081); and 12, the site's options (#183, decision 0082). Entitlements and profile tabs wait until just before Vibrant Mindz's step 5 and wave 2b.
+- **Modules built:**
+
+  | Modules | Versions |
+  | --- | --- |
+  | media | 0.2.0 |
+  | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
+  | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.7 |
+  | audio-player, featured, social | 0.1.2, 0.2.0, 0.1.0 |
+  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.2, 0.1.3 |
+
+  Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
+- **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
+  - It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed.
+  - Its steps 1 and 2 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
+- **Step 3** (roster, portfolio, reactions, comments): VM Website's checks pass but for comments' E2 and E3, which comments 0.1.2 (#190) answers. It closes once those are measured.
+- **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
+  - In: #178, #179, #183, #186, #187 and #188 (media 0.2.0's videos).
+  - Left: featured 0.2.1 and media 0.2.1.
+- **Next, main lane** (`dev plans/2026-11-30-next-session-m4s-featured-picker.md`):
+  - land #189 (this handoff) if it isn't on `main`;
+  - then featured 0.2.1 with VM Website's Players F1, F2 and F4;
+  - then media 0.2.1, then the e2e bucket.
+- **Side lane**, in a worktree: M19, discography's "Link it", contract first (`dev plans/2026-11-30-side-lane-m19-link-it.md`). Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-11-29, about 18:45 to 20:15 Eastern (Claude Code, the owner's machine): session M4q, the main lane.
+2026-11-30, about 15:30 to 19:45 Eastern (Claude Code, the owner's machine): session M4r, the main lane.
 
-- **#179 landed**, hook 11's uses and uploads (decision 0081).
-- **#184, comments 0.1.1 and reactions 0.2.1 (open at the close, CI pending):** VM Website's board check of comments, every item (C1 to C16, D1 to D8, A1 to A7, L1 to L3, S1, B1), with the owner's calls: the board wins but for the queue's link, and US dates in the kit's `TimeAgo`. A new e2e spec measures each item in both themes at 1440 and 390.
-- **The side lane** landed #181 and #182, roster 0.1.1 and 0.1.2.
+- **Landed** #184 (comments 0.1.1, reactions 0.2.1) and #185 (M4q's handoff). The ledger is republished.
+- **#188, media 0.2.0's videos, landed (ecbb621; decision 0083):**
+  - Media's Video tab; uploads straight to the bucket after the browser checks an MP4's codecs; the first frame as the video's own poster; captions and a YouTube link; `media.video` in hook 11 and "Upload a video" in `refs.upload`.
+  - `Landed` gains the file's name, and `media-src` may take `blob:` (SPEC 6 and 15).
+  - The modules that require media take 0.2, and every recipe with media gains embeds.
+  - Three review rounds from Codex and CodeRabbit: every finding fixed but one, which is documented.
+- **comments 0.1.2** (E2, E3), #190, landed the next morning (423e503), with CodeRabbit's underline fix.
+- **The owner's calls on CI and suites:** decision 0009 is amended (CI once per session in private repos; the full local suite once per session at most, and none before a push where CI is free, as here). CI now prints its 30 slowest tests: none is worth a `slow` mark (the thirty sum to about 2.7 minutes).
+- **The side lane** landed #186 (featured 0.2.0) and #187 (discography 0.1.6).
 
 ## Read order
 
@@ -64,7 +90,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form. Eve
 | Lint, format, types | `python -m ruff check .`, `python -m black .`, `python -m mypy` |
 | Web install | `npm ci` |
 | Web tests, lint, types, build | `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` |
-| End-to-end tests (Playwright 1.64.1, Chromium build 1248, axe), locally before each push | once on a new machine, `npx playwright install chromium` (`npm ci` doesn't fetch the browser); then `npm run build`, and `npm run e2e` with `TEST_DATABASE_URL` set; it starts its own `python -m harness.e2e` on a `mechframe_e2e` database made fresh each run, never one already running, and reads no `.env`. CI runs them on main's pushes, weekly and by hand (`e2e.yml`), never on a PR |
+| End-to-end tests (Playwright 1.64.1, Chromium build 1248, axe): the changed modules' specs locally before a push; the whole suite in CI on every PR that touches code (`e2e.yml`, the owner, 2026-12-01) | once on a new machine, `npx playwright install chromium` (`npm ci` doesn't fetch the browser); then `npm run build`, and `npm run e2e` with `TEST_DATABASE_URL` set; it starts its own `python -m harness.e2e` on a `mechframe_e2e` database made fresh each run, never one already running, and reads no `.env`. CI runs the whole suite on every PR that touches code, weekly and by hand (`e2e.yml`) |
 | Progress document and ledger rows, after editing `docs/progress.json` | `python -m tools.progress` (`--check` only reports) |
 | The generated files | OpenAPI: `python -m tools.openapi`, then `npm run api:types`; themes, event schemas, host variables and the template's lockfile: `python -m tools.themes`, `tools.event_schemas`, `tools.host_variables` and `tools.site_template`; the catalog: `mechframe catalog`. Each `--check` (and `npm run api:check`) only reports, and a test or CI fails while one is stale. Which to run after which change: `docs/COMMANDS.md` |
 | Brand check, before any PR that lifts code | `python -I "C:\DEV\VybeSite\vybesite\scripts\brand_check.py" "C:\DEV\AI-DevKit"` |
@@ -77,7 +103,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form. Eve
 - **No secrets, ever.** Not in the repo, not in logs, not in chat. Keys go in a host's variables, typed by the owner.
 - **Tests first.** A bug fix has a test seen failing before the fix. Auth work starts from the contract tests in spec 14.13.
 - **One logical change per PR,** on its own branch, with conventional commits. Read the staged diff for secrets before every commit.
-- **Pushing and merging are the agent's call in this project:** the owner stated it explicitly on 2026-11-17 ("use your best judgement on pushing and merging"), under the rule in `C:\DEV\knowledge\owner.md` (Git, PRs and CI). Push a PR branch once its local suites are green; land the PR once "CI result" is green on its head and the review bots have no open findings. Land by fast-forward (`git merge-base --is-ancestor origin/main <sha>`, then `git push origin <sha>:refs/heads/main`), never `gh pr merge`, then delete the branch here and on GitHub. Everything else outward-facing still asks first.
+- **Pushing and merging are the agent's call in this project:** the owner stated it explicitly on 2026-11-17 ("use your best judgement on pushing and merging"), under the rule in `C:\DEV\knowledge\owner.md` (Git, PRs and CI). Push a PR branch once its local suites are green; land the PR once "CI result" is green on its head, and "End to end (Playwright, Chromium)" too for a PR that touches code, and the review bots have no open findings. Land by fast-forward (`git merge-base --is-ancestor origin/main <sha>`, then `git push origin <sha>:refs/heads/main`), never `gh pr merge`, then delete the branch here and on GitHub. Everything else outward-facing still asks first.
 - **Modules never import each other** except through `public.py` / `web/public.ts` when listed in `requires.modules` (spec section 7).
 - **Progress is kept in one file,** `docs/progress.json`: every phase and step to v1.0 and after, with its status and PRs. A PR that starts, finishes or adds a step updates it and runs `python -m tools.progress`, which rewrites `docs/PROGRESS.md` and the ledger's rows; `tests/test_progress.py` fails when they're stale. The owner follows the [visual progress ledger](https://claude.ai/artifact/48auLkb7Ajmyn2SNAni9rm), made from the same rows.
 - **Skills:** don't build new skills as you go. Add every idea to `docs/SKILL-BACKLOG.md`; the owner builds them all in one batch later. Build one early only if the work can't continue without it, and say so.
@@ -129,7 +155,7 @@ MechFrame runs two agents at once, the owner's parallel work under `C:\DEV\CLAUD
   - **PR numbers** come from GitHub just before each push, never predicted across lanes.
   - **Generated files** are taken from `main` and made again after merging it, never merged by hand: `docs/progress.json` then `python -m tools.progress`, `catalog.json`, the committed OpenAPI specs and `schema.ts` files, `package.json`'s `api:*` scripts, `docs/HOST-VARIABLES.md` then `python -m tools.host_variables`, and SPEC's change log.
   - **The worktree** uses the main checkout's `.venv` python and a junction to its `node_modules`. Remove the junction (`cmd /c rmdir`) before `git worktree remove`. Playwright finds no tests there: run end-to-end specs from the main checkout.
-  - **One full suite at a time on this PC.** The main lane runs the full suite before it pushes. The side lane runs its own module's suites, lint and types, then lets CI's full suite gate its PR (the owner, 2026-11-22).
+  - **No full local suite before a push** (the owner, 2026-11-30; `C:\DEV\knowledge\decisions\0009-actions-minutes.md`, rule 9). Both lanes run the targeted set: the changed modules' tests, `tests/`, `kernel/tests/contract/`, lint, types and Vitest. CI's full suite, free on this public repo, gates every PR. A landing mid-work means a merge and the targeted set again, never a full rerun. End-to-end tests the same way (the owner, 2026-12-01): the changed modules' specs locally, the whole suite in CI on every PR that touches code (`e2e.yml`), which gates landing beside "CI result".
   - **One end-to-end run at a time:** `harness.e2e` drops and makes again the one database `mechframe_e2e`. Tell the other lane before a run, and after it.
   - **Landing:** merge `main` into the branch, run that lane's suites green, then fast-forward, as above.
   - **The review bots' quota is shared:** push each branch once, then fixes batched.

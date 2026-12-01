@@ -1,45 +1,62 @@
 # Handoff
 
-Overwritten every session. This one: 2026-11-29, about 18:45 to 20:15 Eastern, Claude Code on the owner's machine, session M4q, the main lane.
-- **Landed:** #179, hook 11's uses and uploads (it was green and up to date with `main`).
-- **Open:** #184, comments 0.1.1 and reactions 0.2.1 to VM Website's boards, pushed about 20:05 with every local suite green; CI and the bots were pending, and Auto-fix is off. Land it first, then this handoff's docs PR.
-- **The side lane landed** #181 and #182 (roster 0.1.1 and 0.1.2) and pushed #183 (hook 12); its featured 0.2.0 is next.
-- **`main`** is d3d8d37 (#179). This handoff is its own docs PR.
+Overwritten every session. This one: 2026-11-30, about 15:30 to 19:45 Eastern, Claude Code on the owner's machine, session M4r, the main lane.
+- **Landed:**
+  - #184, comments 0.1.1 and reactions 0.2.1;
+  - #185, M4q's handoff;
+- **Landed later the same evening:** #188, media 0.2.0's videos (ecbb621), after three review rounds.
+- **Landed the next morning:** #190, comments 0.1.2 (E2, E3), at 423e503, with CodeRabbit's fix (the note's Sign in declares its own underline). VM Website Dev 36 has been told and will measure E2 and E3.
+- **Open:** this handoff, #189, which also carries the owner's suite rule and CI's `--durations=30`.
+- **The side lane landed** #186 (featured 0.2.0, players the site names) and #187 (discography 0.1.6, a single from a file). Its M18 is done and its Result is in `dev plans/done/2026-11-29-side-lane-m18-singles.md` §9.
+- **`main`** is 423e503 (#190). This handoff is its own PR, #189.
 
 ## State
 
-- **Comments 0.1.1 (#184, open):** VM Website's board check of comments 0.1.0 (its `dev plans/2026-11-29-take-175-comments.md`), every item, with the owner's two calls (the board wins but for A6's link; US dates):
-  - the section, its Report dialog, Comments to approve and the reply-by-email pages drawn in the page's look by comments itself (C1 to C16, D1 to D7, A1 to A7, L1 to L3); the link pages are full bleed;
-  - B1, another sort keeps the shown page; S1, the server copy says the section's heading and note even with no comment shown, and each comment's name, badge and date in one paragraph; D8, the kit's `TimeAgo` writes "March 3, 2026";
-  - reactions 0.2.1, the comment's heart to match (C11);
-  - `modules/comments/tests/e2e/boards.spec.ts` measures every item in both themes at 1440 and 390, against stand-in reads (`page.route`); it failed on every item first. Blog's e2e now waits for the copy's last line before it compares the page's words.
-- **Hook 11 (#179, decision 0081):** `refs.py`'s `USES` and `kernel.refs.uses`; the web slot `refs.upload` (`RefUploadEntry`, `RefUploader`, `RefReadiness`).
-- **Roster (the side lane, #181 and #182):** roster 0.1.1 is VM Website's board check of roster's admin (its D1 to D4 and K3 to K6); 0.1.2 gives `roster.public`'s `members`, `member`, `disciplines` and `page` for the site's own Collective, member pages and ring, and the editor's fieldset legends in the font's own line. No decision or migration numbers.
-- **Step 3** stays "next": it closes once VM Website measures comments 0.1.1 and roster 0.1.1 exact against its boards.
-- **Progress:** v1.0 is at 82% (51 of 62).
+- **media 0.2.0, videos (#188, decision 0083):**
+  - Media's Video tab, drawn to VM Website's AdminMedia board, its Video states, all but Replace (the contract's non-goal).
+  - An MP4 or WebM of up to 500 MB goes straight to the bucket through `kernel.uploads`, after the browser has read an MP4's `moov` box for its codecs (H.264 and AAC only), measured the file in a `<video>` and drawn its first frame to a WebP.
+  - The server keeps that frame as the video's own poster, at the video's shape, never in Images.
+  - A poster from Images is a `media_use` of that image. WebVTT captions are up to 1 MB, and a YouTube link is read through embeds.
+  - A delete is held while hook 11's `USES` place the video.
+  - The public read by ids, hook 11's `media.video`, "Upload a video" in `refs.upload`, and `useVideos` in `public.ts`.
+  - `storage.head` and `uploads.finish` give back the file's name the ticket signed, so `Landed` gains `filename` (SPEC 6).
+  - media requires `embeds ^0.1`. A 0.x caret stops at the next minor, so blog 0.1.10, discography 0.1.7, portfolio 0.1.1 and roster 0.1.3 take media `>=0.1.4 <0.3`.
+  - Every recipe with media gains embeds: `mechframe new --recipe publication` had been refused while every test passed, and `cli/tests/test_recipe.py` now checks each recipe's built modules have what they require.
+- **comments 0.1.2 (#190):** VM Website's take of 0.1.1 (Dev 35) closed everything but E2 and E3. 0.1.2 is the note's Sign in in the note's own colour, underlined 5 px below, and More comments in the 1.55 line, each checked in `boards.spec.ts` and seen failing first. The owner's calls keep E1, E4, A8 and A9 as built.
+- **Step 3** closes once VM Website measures E2 and E3; roster's check passed (Dev 33). **Step 2b** has #178, #179, #183, #186, #187 and #188 in; featured 0.2.1 and media 0.2.1 are left.
+- **Progress:** v1.0 is at 82% (51 of 62). The ledger is republished from `main` 3457ade.
+
+- **Suites (the owner, 2026-11-30):** there is no full local suite before a push. Both lanes run the targeted set, and CI's free full suite is the gate (`CLAUDE.md`, "Two lanes"; knowledge decision 0009, rule 9). CI's pytest prints its 30 slowest tests (`--durations=30`). The first list (#189's run, 2026-12-01): the slowest took 24 s and the thirty sum to about 2.7 minutes of a 17-minute run, so no test is worth a `slow` mark. The time is the count, about 4,300 tests. The one lever left is running them in parallel (`pytest-xdist` with a database per worker), low priority now that the full suite runs in CI. End-to-end tests follow the same rule (the owner, 2026-12-01): the changed modules' specs locally, and the whole suite in CI on every PR that touches code (`e2e.yml`), gating landing beside "CI result". The site smoke run stays on `main`, weekly and by hand.
 
 ## Next
 
-1. **Main lane:** `dev plans/2026-11-29-next-session-m4r-media-videos.md`: land #184 and this docs PR and republish the ledger, then media 0.2.0's videos, then featured 0.2.1 and media 0.2.1.
-2. **Side lane:** finish M17 (`dev plans/2026-11-29-side-lane-m17-site-options.md`), then M18, discography 0.1.6, a single from a file (`dev plans/2026-11-29-side-lane-m18-singles.md`), the main lane's call so the two run side by side.
-3. **VM Website** takes comments 0.1.1 and reactions 0.2.1 and measures its boards again (`design\generators\parity\`, `COMMENTS=1`); its smoke test can stop leaving comments' section out of its word comparison.
+1. **Main lane:** `dev plans/2026-11-30-next-session-m4s-featured-picker.md`: featured 0.2.1 (the picker's uploads, kinds on items, `USES`, and VM Website's Players F1, F2 and F4), then media 0.2.1 (`useVideo`), then the e2e bucket PR.
+2. **Side lane:** `dev plans/2026-11-30-side-lane-m19-link-it.md`: discography's "Link it" through `roster.profile`, in a worktree.
+3. **VM Website** takes media 0.2.0 and comments 0.1.2, and measures Media's Video tab and comments' E2 and E3. The owner takes discography 0.1.6 with featured 0.2.1, so Admin › Music and Players are measured once.
 
 ## Open questions for the owner
 
-- The bucket's CORS at Cloudflare (contract §2 A), before media 0.2.0's first real upload.
-- Removing the worktrees `discography-0-1-0` and `roster-contract-owner-a7eeaa` (a `node_modules` junction needs `cmd /c rmdir` first).
-- Whether other dates follow TimeAgo's US order: blog's byline, campaigns', pages' and social's use the reader's own locale, and blog's server copy writes "28 November 2026".
+- **The bucket's CORS at Cloudflare** (decision 0080) before the first real video upload: R2 › the public bucket › Settings › CORS policy, as the contract's §2 A gives it, with each site address that uploads.
+- **Removing the worktrees** `discography-0-1-0`, `roster-contract-owner-a7eeaa` and `discography-single-from-file-2fee24` (each `node_modules` junction needs `cmd /c rmdir` first).
+- **Dates:** whether other modules' dates follow TimeAgo's US order (blog's byline, campaigns', pages' and social's use the reader's locale; blog's server copy writes "28 November 2026").
 
 ## Notes
 
-- **IDs:** this session used none. **The main lane has** decisions 0083, 0084 and 0086 to 0089; `media_0002`, `featured_0003`, `comments_0002`, `blog_0002`, `kernel_0018`. **The side lane has** 0082 (M17), 0085 and 0077 to 0079; `featured_0002`, `discography_0003`, `kernel_0019`, `embeds_0001`.
-- **Review bots:** cubic is out of its monthly quota until 18 December; CodeRabbit is sometimes rate-limited. Ask Codex again with `@codex review`.
+- **IDs:** this session used decision 0083 and `media_0002`. **The main lane has** 0084 and 0086 to 0089; `featured_0003`, `comments_0002`, `blog_0002`, `kernel_0018`. **The side lane has** 0085 and 0078 and 0079; `kernel_0019`, `embeds_0001`, `discography_0004`.
+- **The e2e bucket**, moved out of #188 (its PR body says why):
+  - Turning storage on in `harness/e2e.py` changes every spec's world, since all of them run with storage off today.
+  - Playwright's Chromium has no H.264, so the stand-in is a WebM, perhaps recorded in the page from a canvas with MediaRecorder.
+  - `moto[server]` goes in `requirements-dev.in` and is re-pinned with uv (`docs/COMMANDS.md`).
+  - Its §7 line also needs featured 0.2.1's Add video and media 0.2.1's player.
+- **Review bots:** cubic is out of quota until 18 December, and CodeRabbit is often rate-limited. Ask Codex again with `@codex review`.
 - **Traps met:**
-  - **A modal dialog's own max-width** is `calc(100% - 6px - 2em)`, so in 17px words a phone's dialog sat 20px in, not 16. `max-width: none` with the width set.
-  - **A page's words against its copy:** a part drawn after the h1 (comments' section) races the comparison; wait for the copy's last line.
-  - **`api:check` and the single-module schema check** fail here on line endings alone: an untouched module fails the same.
-  - **A local branch named as an old one** (`fix/comments-boards`, #176's) already existed: pick a new name rather than reuse it.
-- **Still true:** the full Python suite takes about 30 minutes and the whole e2e suite (167 tests) about 10; commit with `git commit -F <file>`; edit a step in `docs/progress.json` in place, one line; write patch scripts with the Write tool.
+  - **A 0.x minor bump** breaks every `^0.x` that requires the module: grep the manifests' `requires` and widen each in a patch.
+  - **A recipe** is refused for a module's missing requirement only once all its modules are built, so no test had caught publication.
+  - **The harness's `_test/reset`** clears no module's rows. A contract test must isolate by unique names, never expect an empty list.
+  - **Bash heredocs and the Write tool decode backslash escapes:** build test bytes with `bytes([...])`, never `"\x.."` in a patch.
+  - **`git checkout -b` onto an existing branch fails and leaves you where you were.** A merge then lands on the wrong branch, so check `git status -sb` before merging.
+  - **`git status` shows `web/schema.ts` files modified with no diff** after `npm run api:types` (stat only). Delete each and `git checkout --` it.
+- **Still true:** the full Python suite takes about 30 minutes and the whole e2e suite about 10. Write patch scripts with the Write tool, run them with `python -I`.
 
 ## Warnings
 
