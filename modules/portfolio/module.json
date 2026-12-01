@@ -1,7 +1,7 @@
 {
   "id": "portfolio",
   "name": "Portfolio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "content",
   "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -18,7 +18,7 @@
   "requires": {
     "kernel": "^0.1",
     "modules": {
-      "media": "^0.1.4",
+      "media": ">=0.1.4 <0.3",
       "embeds": "^0.1"
     }
   },

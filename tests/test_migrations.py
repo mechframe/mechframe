@@ -200,6 +200,13 @@ _SEED = [
     "INSERT INTO media_use (id, image_id, owner, label, link, created_at) VALUES "
     "(gen_random_uuid(), '00000000-0000-0000-0000-000000000006', 'blog.post:1', 'A post', "
     "'/admin/blog/1', now())",
+    "INSERT INTO media_video (id, version, key, content_type, bytes, duration_ms, width, height, "
+    "filename, title, poster_image_id, frame_version, captions_key, youtube_url, youtube_id, "
+    "uploaded_by, created_at, updated_at) VALUES ('00000000-0000-0000-0000-0000000000e1', 1, "
+    "'media/videos/00000000-0000-0000-0000-0000000000e1/a.mp4', 'video/mp4', 524288000, 192000, "
+    "1920, 1080, 'Live.mp4', 'Live at the Paradise', '00000000-0000-0000-0000-000000000006', 1, "
+    "'media/videos/00000000-0000-0000-0000-0000000000e1/b.vtt', "
+    "'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ', :user, now(), now())",
     "INSERT INTO pages_page (id, version, title, address, body, updated_by, created_at, updated_at, "
     "status, published_at) VALUES ('00000000-0000-0000-0000-000000000007', 2, 'About', '/about', "
     "'## Who we are', :user, now(), now(), 'published', now())",

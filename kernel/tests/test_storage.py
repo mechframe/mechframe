@@ -494,6 +494,21 @@ async def test_a_signed_upload_fixes_its_type_size_and_download(s3: Any) -> None
     }
 
 
+async def test_head_reads_back_the_downloads_name(s3: Any) -> None:
+    vtt = b"WEBVTT" + bytes([10])
+    named_as = "Live set (encore) " + chr(0xE9) + ".vtt"
+    await storage.put("media/a.vtt", vtt, content_type="text/vtt", public=True, filename=named_as)
+    await storage.put("media/b.vtt", vtt, content_type="text/vtt", public=True)
+
+    named = await storage.head("media/a.vtt", public=True)
+    unnamed = await storage.head("media/b.vtt", public=True)
+
+    assert named is not None
+    assert named.filename == named_as
+    assert unnamed is not None
+    assert unnamed.filename is None
+
+
 async def test_a_signed_upload_lands_as_a_download_even_for_an_image(s3: Any) -> None:
     for key, content_type, data in (
         ("media/videos/v.mp4", "video/mp4", MP4),

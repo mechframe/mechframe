@@ -1,5 +1,9 @@
 # Changelog: portfolio
 
+## 0.1.1
+
+- Requires media `>=0.1.4 <0.3`, so a site takes media 0.2.0's videos with it; it uses nothing of media's that changed (decision 0083).
+
 ## 0.1.0
 
 - The first build (`dev plans/contracts/portfolio.md`, decision 0074), from the Vibrant Mindz backend scaffold of 2026-11-15:

@@ -1,5 +1,9 @@
 # Changelog: media
 
+## 0.2.0
+
+- Videos (decision 0083, `dev plans/contracts/video-and-players.md` §2 D, VM Website's ask C): Media's Video tab, an MP4 or WebM of up to 500 MB sent from the browser straight to the public bucket through the kernel's tickets (decision 0080), with its progress and Cancel. Before a byte is sent the browser checks an MP4's codecs (H.264 and AAC), measures the file in a `<video>` and draws its first frame, which is kept as the video's own WebP poster. A title, a poster from Images, WebVTT captions and an optional YouTube link; a delete held while another module places it (hook 11's `USES`, decision 0081). The table `media_video` (`media_0002`), the permissions `media.video.upload` and `media.video.manage`, hook 11's `media.video`, the web's "Upload a video" in `refs.upload`, and `useVideos` in `public.ts`. Requires `embeds ^0.1`.
+
 ## 0.1.4
 
 - `public.store(db, data, *, filename, alt, by)`: another module's own image, such as blog's generated cover, taken as an upload is and stored with its alt text. The same bytes again answer the image already kept (decision 0065). `public.storage_on()` says whether it can store now, so blog's Draw a cover shows only while a cover could be kept.
