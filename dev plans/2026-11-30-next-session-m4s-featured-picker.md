@@ -12,15 +12,15 @@ Run from `C:\DEV\AI-DevKit`, the main checkout, on `main`. Follow this file from
 ## 3. State (verify it)
 
 Checked 2026-11-30, about 19:45 Eastern (00:45 UTC on 1 December):
-- **`main`:** ecbb621 (#188, media 0.2.0).
-- **Open:** #190 (`fix/comments-0-1-2-boards`), comments 0.1.2, its full suite green before the push and CI pending. #189 (`docs/m4r-handoff`), this handoff, if it isn't on `main` yet. Auto-fix is on for both.
-- **On `main` since M4q:** featured 0.2.0 (#186) and discography 0.1.6 (#187), the side lane's, and media 0.2.0 (#188). Not on `main` yet: comments 0.1.2 (#190).
+- **`main`:** 423e503 (#190, comments 0.1.2).
+- **Open:** #189 (`docs/m4r-handoff`), this handoff, if it isn't on `main` yet. Auto-fix is on.
+- **On `main` since M4q:** featured 0.2.0 (#186) and discography 0.1.6 (#187), the side lane's; media 0.2.0 (#188) and comments 0.1.2 (#190).
 - **Progress:** 82% (51 of 62). Step 3 closes once VM Website measures comments' E2 and E3. Step 2b has featured 0.2.1 and media 0.2.1 left.
 - **Review bots:** cubic is out of quota until 18 December. Ask Codex again with `@codex review`.
 
 ## 4. The job, in order
 
-0. **Land #190** (comments 0.1.2), and #189 (this handoff) if it isn't on `main`, each by fast-forward once "CI result" is green on its head and no thread is open. Tell VM Website when #190 lands. If #189's CI printed its 30 slowest tests (`--durations=30`) and the owner hasn't picked yet, report them, so the owner can choose which to mark `slow`.
+0. **Land #189** (this handoff) if it isn't on `main`, by fast-forward once "CI result" is green on its head and no thread is open. VM Website Dev 36 is measuring comments 0.1.2's E2 and E3; step 3 closes when it reports them exact.
 1. **featured 0.2.1** (`dev plans/contracts/video-and-players.md` §2 G, the main lane's half; decision 0084; `featured_0003`):
    - **Kinds on items:** `RefIn.kind` and `RefShown.kind`, checked against the slot's kinds as a link's is; the placement check allows `kind` on an item.
    - **The picker** draws the `refs.upload` entries of the type it adds, for a person holding the entry's permission and `featured.placement.manage`: the button and hint at its top, a row per file ("40% of 12 MB. It's added to the list and to Music when it's in.", progress, Cancel), then the thing made added to the list, its line from `readiness` until that answers null.

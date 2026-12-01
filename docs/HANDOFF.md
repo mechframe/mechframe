@@ -5,11 +5,10 @@ Overwritten every session. This one: 2026-11-30, about 15:30 to 19:45 Eastern, C
   - #184, comments 0.1.1 and reactions 0.2.1;
   - #185, M4q's handoff;
 - **Landed later the same evening:** #188, media 0.2.0's videos (ecbb621), after three review rounds.
-- **Open:**
-  - #190, comments 0.1.2 (E2, E3), pushed with the full suite green.
-  - This handoff, #189, which also carries the owner's suite rule and CI's `--durations=30`.
+- **Landed the next morning:** #190, comments 0.1.2 (E2, E3), at 423e503, with CodeRabbit's fix (the note's Sign in declares its own underline). VM Website Dev 36 has been told and will measure E2 and E3.
+- **Open:** this handoff, #189, which also carries the owner's suite rule and CI's `--durations=30`.
 - **The side lane landed** #186 (featured 0.2.0, players the site names) and #187 (discography 0.1.6, a single from a file). Its M18 is done and its Result is in `dev plans/done/2026-11-29-side-lane-m18-singles.md` §9.
-- **`main`** is ecbb621 (#188). This handoff is its own PR, #189.
+- **`main`** is 423e503 (#190). This handoff is its own PR, #189.
 
 ## State
 
@@ -27,7 +26,7 @@ Overwritten every session. This one: 2026-11-30, about 15:30 to 19:45 Eastern, C
 - **Step 3** closes once VM Website measures E2 and E3; roster's check passed (Dev 33). **Step 2b** has #178, #179, #183, #186, #187 and #188 in; featured 0.2.1 and media 0.2.1 are left.
 - **Progress:** v1.0 is at 82% (51 of 62). The ledger is republished from `main` 3457ade.
 
-- **Suites (the owner, 2026-11-30):** there is no full local suite before a push. Both lanes run the targeted set, and CI's free full suite is the gate (`CLAUDE.md`, "Two lanes"; knowledge decision 0009, rule 9). CI's pytest now prints the 30 slowest tests (`--durations=30`), to pick which to mark `slow`: read them from #189's run, or any later one.
+- **Suites (the owner, 2026-11-30):** there is no full local suite before a push. Both lanes run the targeted set, and CI's free full suite is the gate (`CLAUDE.md`, "Two lanes"; knowledge decision 0009, rule 9). CI's pytest prints its 30 slowest tests (`--durations=30`). The first list (#189's run, 2026-12-01): the slowest took 24 s and the thirty sum to about 2.7 minutes of a 17-minute run, so no test is worth a `slow` mark. The time is the count, about 4,300 tests. The one lever left is running them in parallel (`pytest-xdist` with a database per worker), low priority now that the full suite runs in CI.
 
 ## Next
 

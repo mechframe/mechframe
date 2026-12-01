@@ -25,18 +25,18 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.7 |
   | audio-player, featured, social | 0.1.2, 0.2.0, 0.1.0 |
-  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.1 (0.1.2 is #190, open), 0.1.3 |
+  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.2, 0.1.3 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
   - It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed.
   - Its steps 1 and 2 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
-- **Step 3** (roster, portfolio, reactions, comments): VM Website's checks pass but for comments' E2 and E3, which are comments 0.1.2, #190, open. It closes once those are measured.
+- **Step 3** (roster, portfolio, reactions, comments): VM Website's checks pass but for comments' E2 and E3, which comments 0.1.2 (#190) answers. It closes once those are measured.
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - In: #178, #179, #183, #186, #187 and #188 (media 0.2.0's videos).
   - Left: featured 0.2.1 and media 0.2.1.
 - **Next, main lane** (`dev plans/2026-11-30-next-session-m4s-featured-picker.md`):
-  - land #190 (comments 0.1.2), and #189 (this handoff) if it isn't on `main`;
+  - land #189 (this handoff) if it isn't on `main`;
   - then featured 0.2.1 with VM Website's Players F1, F2 and F4;
   - then media 0.2.1, then the e2e bucket.
 - **Side lane**, in a worktree: M19, discography's "Link it", contract first (`dev plans/2026-11-30-side-lane-m19-link-it.md`). Two lanes run at once ("Two lanes", below).
@@ -53,8 +53,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - `Landed` gains the file's name, and `media-src` may take `blob:` (SPEC 6 and 15).
   - The modules that require media take 0.2, and every recipe with media gains embeds.
   - Three review rounds from Codex and CodeRabbit: every finding fixed but one, which is documented.
-- **comments 0.1.2** (E2, E3) is #190, open with the full suite green.
-- **The owner's calls on CI and suites:** decision 0009 is amended (CI once per session in private repos; the full local suite once per session at most, and none before a push where CI is free, as here). CI now prints the 30 slowest tests, to pick which to mark `slow`.
+- **comments 0.1.2** (E2, E3), #190, landed the next morning (423e503), with CodeRabbit's underline fix.
+- **The owner's calls on CI and suites:** decision 0009 is amended (CI once per session in private repos; the full local suite once per session at most, and none before a push where CI is free, as here). CI now prints its 30 slowest tests: none is worth a `slow` mark (the thirty sum to about 2.7 minutes).
 - **The side lane** landed #186 (featured 0.2.0) and #187 (discography 0.1.6).
 
 ## Read order
