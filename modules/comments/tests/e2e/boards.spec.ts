@@ -248,7 +248,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await px(note, "line-height"), at).toBeCloseTo(15 * 1.55, 1);
       // E2 (VM Website's take of #184): its Sign in in the note's own colour, underlined 5px below.
       const signIn = note.getByRole("link", { name: "Sign in" });
-      expect.soft(await styleOf(signIn, ["color", "text-underline-offset"]), at).toEqual({ color: tokens.muted, "text-underline-offset": "5px" });
+      expect.soft(await styleOf(signIn, ["color", "text-decoration-line", "text-underline-offset"]), at).toEqual({
+        color: tokens.muted,
+        "text-decoration-line": "underline",
+        "text-underline-offset": "5px",
+      });
 
       const ama = section.getByRole("article", { name: "Ama's comment" });
       // C9: a 44px picture inside its 1px ring, filled, the person drawn in it.

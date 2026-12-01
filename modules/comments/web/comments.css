@@ -211,6 +211,8 @@
    underlined 5px below (VM Website's E2). */
 .mf-comment-form-note a {
   color: inherit;
+  /* Its own underline, so a site's bare `a { text-decoration: none }` can't take it (CodeRabbit on #190). */
+  text-decoration: underline;
   text-underline-offset: 5px;
 }
 
