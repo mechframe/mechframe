@@ -403,6 +403,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discography/admin/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Members
+         * @description The members a credited name may link to, hidden ones too (0.1.8).
+         */
+        get: operations["list_members_api_discography_admin_members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discography/admin/people/{person_id}": {
         parameters: {
             query?: never;
@@ -523,6 +543,7 @@ export interface components {
             profile: "unlinked" | "collective" | "member" | "not_member";
             /** Roster Profile Id */
             roster_profile_id: string | null;
+            member: components["schemas"]["LinkedMember"] | null;
             /** Credited For */
             credited_for: string;
             /** Credits */
@@ -534,6 +555,8 @@ export interface components {
             items: components["schemas"]["AdminPerson"][];
             /** Unlinked */
             unlinked: number;
+            /** Members On */
+            members_on: boolean;
         };
         /**
          * AdminRelease
@@ -781,6 +804,29 @@ export interface components {
             /** Publish When Ready */
             publish_when_ready: boolean;
         };
+        /**
+         * LinkedMember
+         * @description The member a name is linked to (0.1.8), as the Credits board says it.
+         *     `gone`: nothing gives that member now, so there's no name to say.
+         */
+        LinkedMember: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Line */
+            line: string;
+            /** Image */
+            image: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "shown" | "hidden" | "gone";
+        };
         /** LinksPut */
         LinksPut: {
             /** Links */
@@ -883,6 +929,32 @@ export interface components {
             /** Credits */
             credits: components["schemas"]["MusicCredit"][];
         };
+        /** MemberChoice */
+        MemberChoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Line */
+            line: string;
+            /** Image */
+            image: string | null;
+            /** Shown */
+            shown: boolean;
+        };
+        /**
+         * MemberChoices
+         * @description A page of the member search: `kernel.refs.pick`'s members, hidden ones too.
+         */
+        MemberChoices: {
+            /** Items */
+            items: components["schemas"]["MemberChoice"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /**
          * MusicCover
          * @description A cover as a page draws it: the media library's image.
@@ -912,6 +984,8 @@ export interface components {
             role: string;
             /** Name */
             name: string;
+            /** Path */
+            path: string | null;
         };
         /** MusicLink */
         MusicLink: {
@@ -987,6 +1061,8 @@ export interface components {
             name?: string | null;
             /** Profile */
             profile?: ("unlinked" | "collective" | "not_member") | null;
+            /** Member Id */
+            member_id?: string | null;
         };
         /**
          * PlaysWeek
@@ -2276,6 +2352,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPersonList"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_members_api_discography_admin_members_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberChoices"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description A problem (RFC 9457) */

@@ -124,7 +124,7 @@
     {
       "id": "discography",
       "name": "Discography",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "status": "experimental",
       "category": "media",
       "summary": "Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload, SoundCloud or Bandcamp.",

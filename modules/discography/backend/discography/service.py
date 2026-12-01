@@ -21,6 +21,12 @@ names what left it, so none chains. Only a live release leaves one.
 credited (matched without case); one whose last credit goes is removed in the
 same save. Covers are media's images, recorded as the release's uses.
 
+**A name may link to a member** (0.1.8, `dev plans/contracts/
+discography-link-it.md`): one of the site's `roster.profile` things, read
+through item references (hook 11), so discography never imports roster. While
+the member is shown, the name in a page's credits links to the member's page.
+A deleted member sends their names back to unlinked.
+
 **Plays** are audio-player's (0.1.1, `dev plans/contracts/audio-player.md` §2):
 a live track that plays counts through `audio_player.public.count`, a deleted
 track's plays are forgotten in the transaction that deletes it, and the
@@ -65,7 +71,7 @@ from discography.models import (
     Track,
 )
 from discography.schemas import Settings
-from kernel import Problem, audit, clock, events, jobs, lifecycle, search, storage
+from kernel import Problem, audit, clock, events, jobs, lifecycle, refs, search, storage
 from kernel import settings as module_settings
 
 MODULE = "discography"
@@ -79,6 +85,8 @@ PROCESS = "discography.process_track"
 DELETE_FILES = "discography.delete_files"
 #: A track's plays, as audio-player keeps them.
 PLAYS = "discography.track"
+#: What a credited name may link to (0.1.8): a member, as item references name it.
+MEMBER = "roster.profile"
 #: "Plays this week": today and the six days before.
 WEEK = 7
 _SLUG = re.compile(SLUG_PATTERN)
@@ -446,13 +454,109 @@ async def credits_of(
                 "person_id": str(person.id),
                 "name": person.name,
                 "profile": person.profile,
+                "member_id": person.roster_profile_id,
             }
         )
     return found
 
 
-def public_credits(credits: list[dict[str, Any]]) -> list[dict[str, str]]:
-    return [{"role": each["role"], "name": each["name"]} for each in credits]
+def _board_credits(credits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Credits as an editor takes them: the linked member is the Credits board's."""
+    return [{key: each[key] for key in each if key != "member_id"} for each in credits]
+
+
+async def public_credits(db: AsyncSession, credits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each credit as a page says it: its role, its name, and the member's
+    page while the name is linked to one the site shows. One read of the
+    members for them all, and none when no name is linked."""
+    linked = [each["member_id"] for each in credits if each["member_id"] is not None]
+    members = (await _members(db, linked) or {}) if linked else {}
+    said: list[dict[str, Any]] = []
+    for each in credits:
+        member = members.get(each["member_id"])
+        path = member.path if member is not None and member.live else None
+        said.append({"role": each["role"], "name": each["name"], "path": path})
+    return said
+
+
+# --- members (0.1.8) -------------------------------------------------------------------------
+
+
+def _members_off() -> Problem:
+    return Problem("discography.members_off", 422, "The site's members are off.")
+
+
+async def _members(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref] | None:
+    """The members among `ids` that are there, hidden ones too; None while
+    nothing gives members (the module that does is off, or isn't here)."""
+    wanted = list(dict.fromkeys(ids))
+    found: dict[uuid.UUID, refs.Ref] = {}
+    try:
+        for start in range(0, len(wanted), refs.MAX_IDS):
+            found.update(await refs.find(db, MEMBER, wanted[start : start + refs.MAX_IDS]))
+    except refs.UnknownType:
+        return None
+    return found
+
+
+async def member_choices(db: AsyncSession, q: str | None, cursor: str | None) -> dict[str, Any]:
+    """A page of members to link a name to, hidden ones too."""
+    try:
+        page = await refs.pick(db, MEMBER, q, cursor=cursor)
+    except refs.UnknownType:
+        raise _members_off() from None
+    except ValueError:
+        raise _invalid("cursor", "kernel.invalid_request", "Not a page of these members.") from None
+    return {
+        "items": [
+            {
+                "id": str(each.id),
+                "name": each.title,
+                "line": each.line,
+                "image": each.image,
+                "shown": each.live,
+            }
+            for each in page["items"]
+        ],
+        "next_cursor": page["next_cursor"],
+    }
+
+
+def _person_saved(db: AsyncSession, person: Person, *, by: uuid.UUID | None) -> None:
+    person.version += 1
+    person.updated_at = clock.now()
+    audit.record(
+        db, "discography.person.changed", actor=by, target=("discography.person", person.id)
+    )
+
+
+async def link_member(db: AsyncSession, name: str, member_id: uuid.UUID) -> bool:
+    """Links the credited `name` to the member while it's still unlinked, and
+    says whether it did: so a seed run twice changes nothing, and what staff
+    chose stands. The caller commits."""
+    person = await db.scalar(
+        select(Person)
+        .where(func.lower(Person.name) == name.strip().lower(), Person.profile == "unlinked")
+        .with_for_update()
+    )
+    if person is None or member_id not in (await _members(db, [member_id]) or {}):
+        return False
+    person.profile, person.roster_profile_id = "member", member_id
+    _person_saved(db, person, by=None)
+    await db.flush()
+    return True
+
+
+async def forget_member(db: AsyncSession, member_id: uuid.UUID) -> None:
+    """A deleted member's names back to unlinked, so the Credits board asks
+    again. A second run finds none."""
+    linked = await db.scalars(
+        select(Person).where(Person.roster_profile_id == member_id).with_for_update()
+    )
+    for person in linked:
+        person.profile, person.roster_profile_id = "unlinked", None
+        _person_saved(db, person, by=None)
+    await db.flush()
 
 
 async def _person(db: AsyncSession, name: str) -> uuid.UUID:
@@ -872,7 +976,7 @@ async def shown(db: AsyncSession, release: Release) -> dict[str, Any]:
             pictures.get(release.back_cover_id) if release.back_cover_id else None
         ),
         "tracks": [_line(release, track, number, label=label) for number, track in tracks],
-        "credits": public_credits(credited[release.id]),
+        "credits": await public_credits(db, credited[release.id]),
         "links": links[release.id],
         "updated_at": release.updated_at.isoformat(),
     }
@@ -928,7 +1032,7 @@ async def track_shown(
         "cover": _cover(pictures.get(release.cover_id) if release.cover_id else None),
         "peaks": track.peaks if plays_from(track, release) == "upload" else None,
         "lyrics": track.lyrics if settings.show_lyrics and track.lyrics else None,
-        "credits": public_credits(credited[track.id]),
+        "credits": await public_credits(db, credited[track.id]),
     }
 
 
@@ -1035,7 +1139,7 @@ async def full_release(db: AsyncSession, release: Release) -> dict[str, Any]:
             pictures.get(release.back_cover_id) if release.back_cover_id else None
         ),
         "tracks": [_admin_track(release, track, counts.get(track.id, 0)) for track in tracks],
-        "credits": credited[release.id],
+        "credits": _board_credits(credited[release.id]),
         "links": links[release.id],
         "moves": [f"{PREFIX}{each}" for each in moves],
         "path": release_path(release),
@@ -1304,7 +1408,7 @@ async def full_track(db: AsyncSession, track: Track) -> dict[str, Any]:
     return {
         **_admin_track(release, track, len(credited[track.id])),
         "lyrics": track.lyrics,
-        "credits": credited[track.id],
+        "credits": _board_credits(credited[track.id]),
         "peaks": track.peaks,
         "path": track_path(release, track),
         "release_status": release.status,
@@ -1763,6 +1867,12 @@ async def every_person(db: AsyncSession) -> dict[str, Any]:
         if role not in roles:
             roles.append(role)
         counts[person_id] = counts.get(person_id, 0) + 1
+    # The linked members, or None while the site has no members to link.
+    members = (
+        await _members(db, [p.roster_profile_id for p in people if p.roster_profile_id])
+        if MEMBER in await refs.types(db)
+        else None
+    )
     items = []
     for person in people:
         by_release = seen.get(person.id, {})
@@ -1778,11 +1888,33 @@ async def every_person(db: AsyncSession) -> dict[str, Any]:
                 "roster_profile_id": (
                     str(person.roster_profile_id) if person.roster_profile_id else None
                 ),
+                "member": (
+                    _linked_member(person.roster_profile_id, members.get(person.roster_profile_id))
+                    if person.roster_profile_id and members is not None
+                    else None
+                ),
                 "credited_for": credited,
                 "credits": counts.get(person.id, 0),
             }
         )
-    return {"items": items, "unlinked": sum(1 for p in people if p.profile == "unlinked")}
+    return {
+        "items": items,
+        "unlinked": sum(1 for p in people if p.profile == "unlinked"),
+        "members_on": members is not None,
+    }
+
+
+def _linked_member(member_id: uuid.UUID, member: refs.Ref | None) -> dict[str, Any]:
+    """The Credits board's view of a linked member: shown, hidden or gone."""
+    if member is None:
+        return {"id": str(member_id), "name": None, "line": "", "image": None, "state": "gone"}
+    return {
+        "id": str(member_id),
+        "name": member.title,
+        "line": member.line,
+        "image": member.image,
+        "state": "shown" if member.live else "hidden",
+    }
 
 
 async def change_person(
@@ -1807,15 +1939,19 @@ async def change_person(
         if clash is not None:
             raise _invalid("name", "discography.name_taken", f"{clash.name} is credited already.")
         person.name = fields["name"]
-    if fields.get("profile"):
+    if fields.get("member_id"):
+        member = _uuid(fields["member_id"], "member_id")
+        found = await _members(db, [member])
+        if found is None:
+            raise _members_off()
+        if member not in found:
+            raise _invalid("member_id", "discography.member_not_found", "There's no such member.")
+        person.profile, person.roster_profile_id = "member", member
+    elif fields.get("profile"):
         person.profile = fields["profile"]
         person.roster_profile_id = None
-    person.version += 1
-    person.updated_at = clock.now()
+    _person_saved(db, person, by=by)
     await db.flush()
-    audit.record(
-        db, "discography.person.changed", actor=by, target=("discography.person", person.id)
-    )
     return person
 
 

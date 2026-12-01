@@ -99,6 +99,7 @@ def _json_ld(html: str) -> list[dict[str, Any]]:
         ("POST", f"{API}/admin/tracks/{NOBODY}/audio/retry", None),
         ("GET", f"{API}/admin/people", None),
         ("PATCH", f"{API}/admin/people/{NOBODY}", {"version": 1}),
+        ("GET", f"{API}/admin/members", None),
         ("GET", f"{API}/admin/roles", None),
         ("PUT", f"{API}/admin/roles", {"items": [{"name": "Artist"}]}),
         ("GET", f"{API}/admin/links", None),
@@ -709,7 +710,7 @@ async def test_credits_name_people_the_credits_board_gathers_and_a_used_role_sta
     member = await browser.http.patch(
         f"{API}/admin/people/{person['id']}", json={"version": 2, "profile": "member"}
     )
-    assert member.status_code == 422  # roster sets that, in step 3
+    assert member.status_code == 422  # a member is named by `member_id`, never by itself
 
     keep = [{"id": each["id"], "name": each["name"]} for each in roles if each["name"] != "Artist"]
     in_use = await browser.http.put(f"{API}/admin/roles", json={"items": keep})
@@ -721,6 +722,75 @@ async def test_credits_name_people_the_credits_board_gathers_and_a_used_role_sta
     assert cleared.status_code == 200, cleared.text
     people = (await browser.http.get(f"{API}/admin/people")).json()["items"]
     assert name not in [each["name"] for each in people]  # gone with its last credit
+
+
+async def test_a_credit_links_to_a_rosters_member_while_theyre_shown(browser: Browser) -> None:
+    await browser.as_new("member", "editor")
+    roles = (await browser.http.get(f"{API}/admin/roles")).json()["items"]
+    artist = next(each["id"] for each in roles if each["name"] == "Artist")
+    name = f"petro {uuid.uuid4().hex[:8]}"
+    at = slug()
+    made = await browser.http.post(
+        "/api/roster/admin/profiles", json={"name": f"The destroyer {name}", "slug": at}
+    )
+    assert made.status_code == 201, made.text
+    profile = made.json()
+    release = await _release(browser, title="Catalyst")
+    saved = await browser.http.patch(
+        f"{ADMIN}/{release['id']}",
+        json={"version": 1, "credits": [{"role_id": artist, "name": name}]},
+    )
+    assert saved.status_code == 200, saved.text
+    await _linked(browser, release["id"])
+    await _publish(browser, release["id"])
+
+    found = await browser.http.get(f"{API}/admin/members", params={"q": name})
+    assert found.status_code == 200, found.text
+    [choice] = found.json()["items"]
+    assert (choice["id"], choice["shown"]) == (profile["id"], False)
+    bad = await browser.http.get(f"{API}/admin/members", params={"cursor": "nonsense"})
+    assert (bad.status_code, bad.json()["code"]) == (422, "kernel.invalid_request")
+
+    async def person() -> dict[str, Any]:
+        people = (await browser.http.get(f"{API}/admin/people")).json()
+        assert people["members_on"] is True
+        [row] = [each for each in people["items"] if each["name"] == name]
+        found: dict[str, Any] = row
+        return found
+
+    linked = await browser.http.patch(
+        f"{API}/admin/people/{(await person())['id']}",
+        json={"version": 1, "member_id": profile["id"]},
+    )
+    assert linked.status_code == 200, linked.text
+    both = await browser.http.patch(
+        f"{API}/admin/people/{(await person())['id']}",
+        json={"version": 2, "member_id": profile["id"], "profile": "collective"},
+    )
+    assert both.status_code == 422, both.text
+    row = await person()
+    assert (row["profile"], row["member"]["state"]) == ("member", "hidden")
+
+    _, said = await _read(browser, release["slug"])
+    assert [each["path"] for each in said["credits"]] == [None]
+    shown = await browser.http.patch(
+        f"/api/roster/admin/profiles/{profile['id']}",
+        json={"version": profile["version"], "shown": True},
+    )
+    assert shown.status_code == 200, shown.text
+    _, said = await _read(browser, release["slug"])
+    assert [(each["name"], each["path"]) for each in said["credits"]] == [
+        (name, f"/collective/{at}")
+    ]
+    site = await browser.http.get(f"/music/{release['slug']}", extensions=UNCHECKED)
+    assert f'<a href="/collective/{at}">{name}</a>' in site.text
+
+    gone = await browser.http.delete(f"/api/roster/admin/profiles/{profile['id']}")
+    assert gone.status_code == 204, gone.text
+    await browser.run_jobs()
+    row = await person()
+    assert (row["profile"], row["member"], row["roster_profile_id"]) == ("unlinked", None, None)
+    assert row["version"] == 3
 
 
 async def test_streaming_links_are_read_by_their_platform_one_a_platform(

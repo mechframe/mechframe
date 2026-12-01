@@ -75,13 +75,18 @@ def _album(card: Mapping[str, Any], url: str, site_url: str) -> dict[str, Any]:
     return album
 
 
-def _credits(credits: list[dict[str, str]]) -> server_copy.Html | str:
+def _credits(credits: list[dict[str, Any]]) -> server_copy.Html | str:
+    """Each credit, its name linked to the member's page while it has one."""
     if not credits:
         return ""
-    return server_copy.section(
-        server_copy.h2("Credits"),
-        server_copy.ul(*(f"{each['role']}: {each['name']}" for each in credits)),
+    lines = (
+        (
+            f"{each['role']}: ",
+            server_copy.link(each["name"], each["path"]) if each["path"] else each["name"],
+        )
+        for each in credits
     )
+    return server_copy.section(server_copy.h2("Credits"), server_copy.ul(*lines))
 
 
 class Music(server_copy.Pages):

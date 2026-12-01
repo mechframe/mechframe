@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from discography.models import (
     MAX_ARTIST,
@@ -73,6 +73,8 @@ class MusicCover(Answer):
 class MusicCredit(Answer):
     role: str
     name: str
+    #: The member's page while the name is linked to one the site shows (0.1.8).
+    path: str | None
 
 
 class MusicLink(Answer):
@@ -320,12 +322,25 @@ class FullRelease(AdminRelease):
     path: str
 
 
+class LinkedMember(Answer):
+    """The member a name is linked to (0.1.8), as the Credits board says it.
+    `gone`: nothing gives that member now, so there's no name to say."""
+
+    id: Id
+    name: str | None
+    line: str
+    image: str | None
+    state: Literal["shown", "hidden", "gone"]
+
+
 class AdminPerson(Answer):
     id: Id
     version: int
     name: str
     profile: Profile
     roster_profile_id: Id | None
+    #: Null while the name isn't linked, or the site's members are off.
+    member: LinkedMember | None
     #: "Artist and producer, Unified Vibration; featured on Catalyst".
     credited_for: str
     credits: int
@@ -335,6 +350,24 @@ class AdminPersonList(Answer):
     items: list[AdminPerson]
     #: Names not linked yet: the board's note.
     unlinked: int
+    #: Whether the site has members a name can link to: roster's, while it's on.
+    members_on: bool
+
+
+class MemberChoice(Answer):
+    id: Id
+    name: str
+    line: str
+    image: str | None
+    #: Whether the site shows them now.
+    shown: bool
+
+
+class MemberChoices(Answer):
+    """A page of the member search: `kernel.refs.pick`'s members, hidden ones too."""
+
+    items: list[MemberChoice]
+    next_cursor: str | None
 
 
 class AdminRole(Answer):
@@ -489,8 +522,10 @@ class TrackChange(_Strict):
 class PersonChange(_Strict):
     version: int = Field(ge=1)
     name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME)
-    #: `member` waits for roster (step 3), which sets the profile it links to.
+    #: Any of these unlinks the name from a member.
     profile: Literal["unlinked", "collective", "not_member"] | None = None
+    #: Links the name to this member (0.1.8), making its profile `member`.
+    member_id: str | None = Field(default=None, max_length=36)
 
     @field_validator("name")
     @classmethod
@@ -499,6 +534,12 @@ class PersonChange(_Strict):
         if value is not None and not line:
             raise ValueError("A name can't be empty.")
         return line
+
+    @model_validator(mode="after")
+    def _one_profile(self) -> PersonChange:
+        if self.profile is not None and self.member_id is not None:
+            raise ValueError("Send a profile or a member to link, not both.")
+        return self
 
 
 class RoleIn(_Strict):

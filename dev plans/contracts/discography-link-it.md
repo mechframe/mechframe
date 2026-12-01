@@ -1,9 +1,9 @@
 ---
 feature: discography's "Link it", a credited name linked to one of the site's members, so release and track pages link the name to the member's page (the side lane's M19)
-status: draft
-approved: —
+status: approved
+approved: 2026-12-01 (the owner: "Approve as recommended", the six answers in §8 as recommended)
 plan: `dev plans/2026-11-30-side-lane-m19-link-it.md`; `discography.md` ("no Link it until roster") and `roster.md` §2 (`refs.py`) and §8, 7; VM Website's `design/site/AdminCredits.dc.html`; progress step 3
-pr: one, discography 0.1.8, its number read from GitHub just before the push
+pr: #193, discography 0.1.8
 ---
 
 # Contract: discography's "Link it"
@@ -86,3 +86,11 @@ SPEC 7, 10 (a stored id, and its delete event listened for) and 11; decision 007
 6. **Smaller calls, each as recommended unless you say:** anyone who manages releases sees hidden members' names in the search; two names may link to one member; `link_member` is there for a site's seed; the words in §2.
 
 ## Changes after approval
+
+None to §1 to §7. As built (`feat/discography-link-it`), what the contract didn't name:
+
+- A gone member answers `member` with `name` and `image` null and an empty `line`.
+- A `member_id` that isn't an id is 422 `kernel.invalid_request`.
+- The search loads 20 members a page, with "Load more"; with none it says "No member matches that." or "The site has no members yet.". Enter in the search doesn't save.
+- The editor says "The name links to the member's page while they're shown.", then "Linked to {name}." or "The linked member is gone from the site."; with the members off, "Members are off: the link stays for when they're back.". Save waits until a member is picked.
+- The end-to-end spec runs one test at a time, since the note's "Link it" names the first unlinked name.

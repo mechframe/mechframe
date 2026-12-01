@@ -24,6 +24,7 @@ from discography.schemas import (
     LinksPut,
     LiveRelease,
     LiveTrack,
+    MemberChoices,
     MusicMoved,
     NewRelease,
     NewTrack,
@@ -366,6 +367,16 @@ async def retry_audio(
 async def list_people(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """Everyone credited, with what they're credited for: the Credits board."""
     return await service.every_person(db)
+
+
+@router.get("/admin/members", response_model=MemberChoices, dependencies=[Depends(MANAGE)])
+async def list_members(
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """The members a credited name may link to, hidden ones too (0.1.8)."""
+    return await service.member_choices(db, q, cursor)
 
 
 @router.patch("/admin/people/{person_id}", response_model=AdminPersonList)

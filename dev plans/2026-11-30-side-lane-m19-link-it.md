@@ -53,4 +53,9 @@ Checked 2026-11-30, about 19:45 Eastern (00:45 UTC on 1 December):
 
 ## 9. Result
 
-(The side lane fills this in.)
+2026-12-01, the side lane, on `feat/discography-link-it` (#193):
+- **The contract** (`dev plans/contracts/discography-link-it.md`): the owner approved it as recommended, all six answers.
+- **discography 0.1.8, "Link it":** a credited name links to a roster member through hook 11. No migration, no decision record, nothing in the kernel, SPEC or roster. Unused, still the side lane's: decisions 0085, 0078 and 0079; `discography_0004`, `kernel_0019`, `embeds_0001`.
+- **Run locally:** discography's Python and web suites, its two end-to-end specs (12 of 12), ruff, black, mypy, ESLint and tsc.
+- **For VM Website's session:** take 0.1.8; its seed can call `discography.public.link_member(db, "petro", <petroTHAdestroyer's id>)` and add Catalyst to that member's work (a link alone doesn't put it on their page); its own Release view links a credit where `path` is set.
+- **For the main lane:** fold this into the next handoff.

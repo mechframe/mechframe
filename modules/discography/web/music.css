@@ -313,6 +313,44 @@
   color: var(--mf-color-text-muted);
 }
 
+/* A member to link a name to (0.1.8): its radio, picture or initials, name and line. */
+.mf-music-member {
+  display: grid;
+  grid-template-columns: auto 2.5rem minmax(0, 1fr);
+  gap: var(--mf-space-3);
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.mf-music-member input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--mf-color-accent);
+}
+
+.mf-music-member-image {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: cover;
+  border-radius: var(--mf-radius-full);
+}
+
+span.mf-music-member-image {
+  display: grid;
+  place-items: center;
+  background: var(--mf-color-well);
+  border: 1px solid var(--mf-color-border);
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-music-member-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* --- the site: the library, a release and a track ------------------------- */
 
 .mf-music {

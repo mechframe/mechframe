@@ -1,5 +1,14 @@
 # Changelog: discography
 
+## 0.1.8
+
+- "Link it" (`dev plans/contracts/discography-link-it.md`, approved 2026-12-01): a credited name links to one of the site's members, item references' `roster.profile` (hook 11), so discography still doesn't require `roster`. No migration: `discography_person`'s `member` profile and `roster_profile_id` have been there since `discography_0001`.
+- While the member is shown, each credit to the name on a release's or a track's page, and in their server copy, links to the member's page. The public reads' credits gain `path` (null otherwise), so `public.release` and `public.track` answer it too. A site's own Release and Track views link the name where it's set.
+- The Credits board, while the site has members: the note's "Link it" opens its name at a member search (hidden members included, a page at a time), "A member's profile" can be picked in any name's editor, and a linked name says its member and why there's no link (hidden, gone, or the members off). Today's disabled menu goes.
+- `GET /api/discography/admin/members?q=&cursor=` is new. `GET /admin/people` gains `members_on` and each name's `member`. `PATCH /admin/people/{id}` takes `member_id`, with 422 `discography.member_not_found` and `discography.members_off`; a `profile` and a `member_id` together are refused.
+- A listener, `discography.forget_member`, on `roster.profile.deleted`: the member's names go back to unlinked.
+- `discography.public.link_member(db, name, member_id)` for a site's seed: it links only a name still unlinked.
+
 ## 0.1.7
 
 - Requires media `>=0.1 <0.3`, so a site takes media 0.2.0's videos with it; it uses nothing of media's that changed (decision 0083).

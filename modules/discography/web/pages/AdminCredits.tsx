@@ -3,10 +3,12 @@
 // the table of names with their profile state and what each is credited for, Edit
 // for a name and its profile state, and the Roles card with its list edited in
 // place. Credits themselves are added on a release, in the album editor, and on a
-// track, on the Tracks board. Linking a name to a member's profile waits for
-// roster (step 3).
+// track, on the Tracks board. While the site has members (0.1.8,
+// `dev plans/contracts/discography-link-it.md`), a name may link to one: the
+// note's Link it opens its name (`?link=<person>`) at the member search.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useLocation, useSearchParams } from "react-router";
 
 import {
   AdminPage,
@@ -25,23 +27,43 @@ import {
   type Column,
 } from "@/kernel";
 
-import { MAX_NAME, MAX_ROLE, PEOPLE, PROFILE_WORDS, RELEASES, ROLES, TRACKS, api, useApiQuery, type AdminPerson, type AdminRole, type Profile } from "../api";
+import { MAX_NAME, MAX_ROLE, PEOPLE, PROFILE_WORDS, RELEASES, ROLES, TRACKS, api, useApiQuery, type AdminPerson, type AdminRole, type PersonChange, type Profile } from "../api";
+import { MemberPicker } from "../components/MemberPicker";
 import { useFocusAfterRemoval } from "../rows";
 import "../music.css";
 
-/** The states staff may set; `member` is roster's to set when it links a profile. */
+/** The states a name may be saved as; `member` is saved as the member it links to. */
 const SETTABLE: readonly Exclude<Profile, "member">[] = ["unlinked", "collective", "not_member"];
+
+/** A name's profile, and for a linked one its member and why the site has no link. */
+function ProfileCell({ person, membersOn }: { person: AdminPerson; membersOn: boolean }) {
+  const words = PROFILE_WORDS[person.profile];
+  if (person.profile !== "member") return words;
+  const member = person.member;
+  const theirs = member?.name && member.name.toLowerCase() !== person.name.toLowerCase() ? member.name : null;
+  const note = !membersOn ? "Members are off: no link on the site" : member?.state === "hidden" ? "Hidden: no link on the site" : member?.state === "gone" ? "Gone from the site" : null;
+  return (
+    <>
+      {words}
+      {theirs ? <span className="mf-music-sub">{theirs}</span> : null}
+      {note ? <span className="mf-music-sub">{note}</span> : null}
+    </>
+  );
+}
 
 function problemOf(error: unknown): string {
   if (error instanceof ApiProblem) return Object.values(error.errors).flat().join(" ") || error.detail;
   return error instanceof Error ? failureWords(error) : "That didn't go through. Try again.";
 }
 
-function EditPerson({ person, onClose }: { person: AdminPerson; onClose: () => void }) {
+function EditPerson({ person, membersOn, linking, onClose }: { person: AdminPerson; membersOn: boolean; linking: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [name, setName] = useState(person.name);
-  const [profile, setProfile] = useState<Profile>(person.profile);
+  // Opened by Link it, the name starts at the member search.
+  const [profile, setProfile] = useState<Profile>(linking ? "member" : person.profile);
+  // The member to link to: the one linked until another is picked.
+  const [picked, setPicked] = useState(person.roster_profile_id);
   const [refused, setRefused] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   // The name read again, as a conflict reads it: a field the person left takes
@@ -51,17 +73,22 @@ function EditPerson({ person, onClose }: { person: AdminPerson; onClose: () => v
   if (held !== person) {
     if (name.trim() === held.name) setName(person.name);
     if (profile === held.profile) setProfile(person.profile);
+    if (picked === held.roster_profile_id) setPicked(person.roster_profile_id);
     setHeld(person);
   }
   // Kept open while a save waits: its answer closes this one (CodeRabbit on #145).
   const close = busy ? () => undefined : onClose;
+  const change: PersonChange = { version: person.version };
+  if (name.trim() !== person.name) change.name = name.trim();
+  if (profile !== "member") {
+    if (profile !== person.profile) change.profile = profile;
+  } else if (picked && picked !== person.roster_profile_id) change.member_id = picked;
+  // A member's profile saves only with a member to name.
+  const ready = Boolean(name.trim()) && (profile !== "member" || Boolean(picked)) && Object.keys(change).length > 1;
   async function save() {
     setBusy(true);
     setRefused(null);
     try {
-      const change: { version: number; name?: string; profile?: Exclude<Profile, "member"> } = { version: person.version };
-      if (name.trim() !== person.name) change.name = name.trim();
-      if (profile !== person.profile && profile !== "member") change.profile = profile;
       const { data } = await api.PATCH("/api/discography/admin/people/{person_id}", { params: { path: { person_id: person.id } }, body: change });
       if (data) queryClient.setQueryData(["get", PEOPLE], data);
       void queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
@@ -94,15 +121,14 @@ function EditPerson({ person, onClose }: { person: AdminPerson; onClose: () => v
             }}
           />
         </Field>
-        <Field label="Profile" hint={person.profile === "member" ? "Linked to a member's profile." : "Linking a name to a member's profile comes with the collective's pages."}>
+        <Field label="Profile" hint={profile === "member" ? "The name links to the member's page while they're shown." : undefined}>
           <Select
             value={profile}
-            disabled={person.profile === "member"}
             onChange={(event) => {
               setProfile(event.target.value as Profile);
             }}
           >
-            {person.profile === "member" ? <option value="member">{PROFILE_WORDS.member}</option> : null}
+            {membersOn || person.profile === "member" ? <option value="member">{PROFILE_WORDS.member}</option> : null}
             {SETTABLE.map((each) => (
               <option key={each} value={each}>
                 {PROFILE_WORDS[each]}
@@ -110,6 +136,21 @@ function EditPerson({ person, onClose }: { person: AdminPerson; onClose: () => v
             ))}
           </Select>
         </Field>
+        {profile === "member" ? (
+          <>
+            {person.member ? <p className="mf-music-hint">{person.member.name ? `Linked to ${person.member.name}.` : "The linked member is gone from the site."}</p> : null}
+            {membersOn ? (
+              <MemberPicker
+                value={picked}
+                onPick={(member) => {
+                  setPicked(member.id);
+                }}
+              />
+            ) : (
+              <p className="mf-music-hint">Members are off: the link stays for when they&rsquo;re back.</p>
+            )}
+          </>
+        ) : null}
         {refused ? (
           <p className="mf-music-error">
             {refused instanceof ApiProblem && refused.code === "discography.changed"
@@ -121,7 +162,7 @@ function EditPerson({ person, onClose }: { person: AdminPerson; onClose: () => v
           <Button type="button" disabled={busy} onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={busy || !name.trim() || (name.trim() === person.name && profile === person.profile)}>
+          <Button type="submit" variant="primary" disabled={busy || !ready}>
             Save
           </Button>
         </div>
@@ -255,12 +296,26 @@ export default function AdminCredits() {
   const roles = useApiQuery("get", ROLES);
   const [editing, setEditing] = useState<AdminPerson | null>(null);
   const [roling, setRoling] = useState(false);
+  const [search, setSearch] = useSearchParams();
+  const location = useLocation();
   const everyone = people.data?.items ?? [];
+  const membersOn = people.data?.members_on ?? false;
   const unlinked = everyone.find((each) => each.profile === "unlinked");
+  // The name Link it asked for, in the address, while there are members to link.
+  const asked = membersOn ? everyone.find((each) => each.id === search.get("link")) : undefined;
+  const open = editing ?? asked;
+  function closeEditor() {
+    setEditing(null);
+    if (search.has("link")) {
+      const rest = new URLSearchParams(search);
+      rest.delete("link");
+      setSearch(rest, { replace: true, state: location.state as unknown });
+    }
+  }
 
   const columns: readonly Column<AdminPerson>[] = [
     { key: "name", header: "Name", cell: (person) => person.name },
-    { key: "profile", header: "Profile", cell: (person) => PROFILE_WORDS[person.profile] },
+    { key: "profile", header: "Profile", cell: (person) => <ProfileCell person={person} membersOn={membersOn} /> },
     { key: "for", header: "Credited for", cell: (person) => person.credited_for },
     {
       key: "edit",
@@ -288,6 +343,7 @@ export default function AdminCredits() {
             tone="warning"
             what={people.data.unlinked === 1 ? `“${unlinked.name}” isn't linked to a profile` : `${String(people.data.unlinked)} names aren't linked to a profile`}
             why={`${unlinked.name} is credited for ${unlinked.credited_for}. Mark the collective's own name, and anyone who isn't a member, so the list shows who's left to link.`}
+            {...(membersOn ? { action: { label: "Link it", to: `/admin/music/credits?link=${unlinked.id}` } } : {})}
           />
         </div>
       ) : null}
@@ -333,13 +389,13 @@ export default function AdminCredits() {
           </Card>
         </div>
       </div>
-      {editing ? (
+      {open ? (
         <EditPerson
-          key={editing.id}
-          person={everyone.find((each) => each.id === editing.id) ?? editing}
-          onClose={() => {
-            setEditing(null);
-          }}
+          key={open.id}
+          person={everyone.find((each) => each.id === open.id) ?? open}
+          membersOn={membersOn}
+          linking={!editing}
+          onClose={closeEditor}
         />
       ) : null}
       {roling && roles.data ? (

@@ -6,12 +6,15 @@ kernel's `kernel.content.published` for its type, and `announced_at` keeps it
 to once. `discography.release.changed` says a live release or one of its
 tracks was saved, for a homepage's cache. The deleted events let `featured`
 drop its placements; `discography.track.processed` says a stream file is ready.
+It hears `roster.profile.deleted` to unlink a deleted member's credited names,
+on a site with roster; without it, nothing says it.
 """
 
 from __future__ import annotations
 
 import uuid
 
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from discography.models import Release
@@ -107,3 +110,25 @@ async def _settings_changed(ctx: jobs.Context, event: events.Event) -> None:
 
 
 REINDEX = events.on("kernel.settings.changed", "discography.reindex_on_settings")(_settings_changed)
+
+
+class _ProfileGone(BaseModel):
+    """`roster.profile.deleted` as discography reads it: a view of its own,
+    since modules don't import each other (SPEC 11)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: uuid.UUID
+
+
+async def _forget_member(ctx: jobs.Context, event: events.Event) -> None:
+    """A member deleted: the names linked to them back to unlinked (0.1.8)."""
+    gone = event.parse(_ProfileGone)
+    from discography import service  # the service imports this module's events
+
+    async with ctx.sessions() as db:
+        await service.forget_member(db, gone.id)
+        await db.commit()
+
+
+FORGET = events.on("roster.profile.deleted", "discography.forget_member")(_forget_member)

@@ -5,7 +5,9 @@ that list `discography` under requires.modules.
 (`audio-player`, `featured`): only live, playable items are ever answered,
 so a placement pointing at a draft, a deleted track or one that can't play
 simply has no card. `releases`, `release`, `track` and `path` give a site's
-own Music and Release pages, and its server copy, the API's own answers.
+own Music and Release pages, and its server copy, the API's own answers; each
+credit says the member's page while its name is linked to one the site shows.
+`link_member` is for a site's own seed (0.1.8).
 """
 
 from __future__ import annotations
@@ -52,6 +54,15 @@ class Card:
 def path(release_slug: str, track_slug: str | None = None) -> str:
     """A release's page, such as /music/unified-vibration, or one of its tracks'."""
     return f"{service.PREFIX}{release_slug}" + (f"/{track_slug}" if track_slug else "")
+
+
+async def link_member(db: AsyncSession, name: str, member_id: uuid.UUID) -> bool:
+    """Links a credited name (any case) to a member, for a site's own seed: only
+    while the name is still unlinked, and only to a member that's there. Answers
+    whether it linked, so a second run changes nothing and staff's choice
+    stands. False for a name not credited, or while the members are off. The
+    caller commits."""
+    return await service.link_member(db, name, member_id)
 
 
 def _card(release: Release, track: Track, picture: media.Picture | None, explicit: bool) -> Card:

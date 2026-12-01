@@ -26,6 +26,8 @@ export type FullTrack = Schemas["FullTrack"];
 export type TrackAudio = Schemas["TrackAudio"];
 export type AdminCredit = Schemas["AdminCredit"];
 export type AdminPerson = Schemas["AdminPerson"];
+export type PersonChange = Schemas["PersonChange"];
+export type MemberChoice = Schemas["MemberChoice"];
 export type AdminRole = Schemas["AdminRole"];
 export type NewRelease = Schemas["NewRelease"];
 export type ReleaseChange = Schemas["ReleaseChange"];
@@ -41,6 +43,8 @@ export const RELEASE = "/api/discography/admin/releases/{release_id}";
 export const TRACKS = "/api/discography/admin/tracks";
 export const TRACK = "/api/discography/admin/tracks/{track_id}";
 export const PEOPLE = "/api/discography/admin/people";
+/** The members a credited name may link to (0.1.8). */
+export const MEMBERS = "/api/discography/admin/members";
 export const ROLES = "/api/discography/admin/roles";
 export const LINKS = "/api/discography/admin/links";
 export const PUBLIC_RELEASES = "/api/discography/releases";

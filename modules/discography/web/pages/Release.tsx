@@ -153,7 +153,7 @@ export default function Release() {
           <ul className="mf-music-list">
             {release.credits.map((credit, index) => (
               <li key={`${credit.role}-${credit.name}-${String(index)}`}>
-                {credit.role}: {credit.name}
+                {credit.role}: {credit.path ? <Link to={credit.path}>{credit.name}</Link> : credit.name}
               </li>
             ))}
           </ul>

@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONSENT_COOKIE } from "@/kernel";
 import { renderApp, testUser } from "@/kernel/testing";
 
-import type { AdminRelease, AdminTrack, FullRelease, FullTrack, LiveRelease, LiveTrack, ReleaseCard, TrackAudio } from "../../web/api";
+import type { AdminPerson, AdminRelease, AdminTrack, FullRelease, FullTrack, LiveRelease, LiveTrack, ReleaseCard, TrackAudio } from "../../web/api";
 import { audioWords, clock, msOf, trackState } from "../../web/api";
 import { changed, mineOf, movedTrack, releaseBody, releaseFormOf, same } from "../../web/editing";
 import discography from "../../web/module.web";
@@ -206,7 +206,7 @@ const LIVE: LiveRelease = {
       path: "/music/unified-vibration/boom-bap-piff",
     },
   ],
-  credits: [{ role: "Produced by", name: "Vibrant Mindz" }],
+  credits: [{ role: "Produced by", name: "Vibrant Mindz", path: null }],
   links: [{ platform: "spotify", label: "Spotify", url: "https://open.spotify.com/album/1" }],
 };
 
@@ -1447,5 +1447,182 @@ describe("Bandcamp's own player (0.1.5)", () => {
       expect(sent.some((each) => each.method === "PATCH")).toBe(true);
     });
     expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 1, bandcamp_url: ALBUM });
+  });
+});
+
+describe("a credit linked to a member (0.1.8)", () => {
+  const PERSON = "81111111-1111-4111-8111-111111111111";
+  const MEMBER = "a2222222-2222-4222-8222-222222222222";
+  const OTHER = "b3333333-3333-4333-8333-333333333333";
+  const PEOPLE_ROUTE = "GET /api/discography/admin/people";
+  const MEMBERS_ROUTE = "GET /api/discography/admin/members";
+  const SAVE_ROUTE = `PATCH /api/discography/admin/people/${PERSON}`;
+  const petro: AdminPerson = { id: PERSON, version: 1, name: "petro", profile: "unlinked", roster_profile_id: null, member: null, credited_for: "Artist, Catalyst", credits: 1 };
+  const destroyer = { id: MEMBER, name: "petroTHAdestroyer", line: "MC and producer", image: null, shown: true };
+  const tone = { id: OTHER, name: "J Tone", line: "", image: null, shown: false };
+  const people = (items: AdminPerson[], on = true) => ({ status: 200, body: { items, unlinked: items.filter((each) => each.profile === "unlinked").length, members_on: on } });
+  const found = (items: unknown[], next: string | null = null) => ({ status: 200, body: { items, next_cursor: next } });
+  const linked = (state: "shown" | "hidden" | "gone", extra: Partial<AdminPerson> = {}): AdminPerson => ({
+    ...petro,
+    profile: "member",
+    roster_profile_id: MEMBER,
+    member: { id: MEMBER, name: state === "gone" ? null : "petroTHAdestroyer", line: "", image: null, state },
+    ...extra,
+  });
+
+  function profileCell(name: string): HTMLElement {
+    const row = screen.getByRole("rowheader", { name }).closest("tr") as HTMLElement;
+    return within(row).getAllByRole("cell")[0] as HTMLElement;
+  }
+
+  it("offers Link it on the note, opening that name on the member search, and saves the pick", async () => {
+    const sent = routed({
+      [PEOPLE_ROUTE]: people([petro]),
+      [MEMBERS_ROUTE]: found([destroyer, tone]),
+      [SAVE_ROUTE]: people([linked("shown", { version: 2 })]),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp({ path: "/admin/music/credits", modules: [discography], session: editor });
+
+    const link = await screen.findByRole("link", { name: "Link it" });
+    expect(link).toHaveAttribute("href", `/admin/music/credits?link=${PERSON}`);
+    await user.click(link);
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit petro" }));
+    expect(dialog.getByRole("combobox", { name: "Profile" })).toHaveValue("member");
+    expect(dialog.getByRole("searchbox", { name: "Find a member" })).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(await dialog.findByRole("radio", { name: /J Tone.*Hidden/ })).toBeInTheDocument();
+    await user.click(dialog.getByRole("radio", { name: /petroTHAdestroyer/ }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 1, member_id: MEMBER });
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("searches as it's typed, and loads the next page of members", async () => {
+    const sent = routed({
+      [PEOPLE_ROUTE]: people([petro]),
+      [MEMBERS_ROUTE]: (request) => {
+        const asked = new URL(request.url).searchParams;
+        if (asked.get("q") === "tone") return found([tone]);
+        return asked.get("cursor") === "20" ? found([tone]) : found([destroyer], "20");
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/admin/music/credits?link=${PERSON}`, modules: [discography], session: editor });
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit petro" }));
+    await user.click(await dialog.findByRole("button", { name: "Load more" }));
+    expect(await dialog.findByRole("radio", { name: /J Tone/ })).toBeInTheDocument();
+    await user.type(dialog.getByRole("searchbox", { name: "Find a member" }), "tone");
+    await waitFor(() => {
+      expect(dialog.queryByRole("radio", { name: /petroTHAdestroyer/ })).toBeNull();
+    });
+    const asked = sent.filter((each) => each.url.includes("/admin/members")).map((each) => new URL(each.url).search);
+    expect(asked).toContain("?cursor=20");
+    expect(asked).toContain("?q=tone");
+  });
+
+  it("says nothing of members while the site has none", async () => {
+    routed({ [PEOPLE_ROUTE]: people([petro], false) });
+    renderApp({ path: "/admin/music/credits", modules: [discography], session: editor });
+
+    expect(await screen.findByText("“petro” isn't linked to a profile")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Link it" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Edit petro" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit petro" }));
+    expect(dialog.queryByRole("option", { name: "A member's profile" })).toBeNull();
+    expect(dialog.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("says each linked name's member and whether the site links to them", async () => {
+    routed({
+      [PEOPLE_ROUTE]: people([
+        linked("shown", { id: "c1111111-1111-4111-8111-111111111111", name: "petro" }),
+        linked("shown", { id: "c2222222-2222-4222-8222-222222222222", name: "PetroThaDestroyer" }),
+        linked("hidden", { id: "c3333333-3333-4333-8333-333333333333", name: "petroDESTROYS" }),
+        linked("gone", { id: "c4444444-4444-4444-8444-444444444444", name: "Rob" }),
+      ]),
+    });
+    renderApp({ path: "/admin/music/credits", modules: [discography], session: editor });
+
+    await screen.findByRole("rowheader", { name: "petro" });
+    expect(profileCell("petro").textContent).toBe("A member's profilepetroTHAdestroyer");
+    expect(profileCell("PetroThaDestroyer").textContent).toBe("A member's profile"); // the same name: said once
+    expect(profileCell("petroDESTROYS").textContent).toBe("A member's profilepetroTHAdestroyerHidden: no link on the site");
+    expect(profileCell("Rob").textContent).toBe("A member's profileGone from the site");
+  });
+
+  it("says a linked name has no link while the members are off, and unlinks it", async () => {
+    const off = linked("shown", { member: null });
+    const sent = routed({ [PEOPLE_ROUTE]: people([off], false), [SAVE_ROUTE]: people([petro], false) });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/music/credits", modules: [discography], session: editor });
+
+    await screen.findByRole("rowheader", { name: "petro" });
+    expect(profileCell("petro").textContent).toBe("A member's profileMembers are off: no link on the site");
+    await user.click(screen.getByRole("button", { name: "Edit petro" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit petro" }));
+    expect(dialog.getByRole("combobox", { name: "Profile" })).toHaveValue("member");
+    expect(dialog.queryByRole("searchbox")).toBeNull();
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Profile" }), "unlinked");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 1, profile: "unlinked" });
+  });
+
+  it("shows a linked name's member in its editor, and saves another one", async () => {
+    const sent = routed({
+      [PEOPLE_ROUTE]: people([linked("shown")]),
+      [MEMBERS_ROUTE]: found([destroyer, { ...tone, shown: true }]),
+      [SAVE_ROUTE]: people([linked("shown", { version: 2 })]),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/music/credits", modules: [discography], session: editor });
+
+    await user.click(await screen.findByRole("button", { name: "Edit petro" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit petro" }));
+    expect(dialog.getByText("Linked to petroTHAdestroyer.")).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(await dialog.findByRole("radio", { name: /petroTHAdestroyer/ })).toBeChecked();
+    await user.click(dialog.getByRole("radio", { name: /J Tone/ }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 1, member_id: OTHER });
+  });
+
+  it("links a credit's name to the member's page on a release and a track, and only while it has one", async () => {
+    const credits = [
+      { role: "Artist", name: "petro", path: "/collective/petro" },
+      { role: "Mastered by", name: "Rob Beaton", path: null },
+    ];
+    const shown: LiveTrack = {
+      ...(LIVE.tracks[0] as LiveRelease["tracks"][number]),
+      release: { title: "Unified Vibration", slug: "unified-vibration", kind: "album", path: "/music/unified-vibration" },
+      artist_line: "Vibrant Mindz",
+      cover: null,
+      peaks: null,
+      lyrics: null,
+      credits,
+    };
+    routed({
+      "GET /api/discography/releases/unified-vibration": { status: 200, body: { ...LIVE, credits } },
+      "GET /api/discography/releases/unified-vibration/tracks/gather-around": { status: 200, body: shown },
+    });
+    const first = renderApp({ path: "/music/unified-vibration", modules: [discography] });
+    expect(await screen.findByRole("link", { name: "petro" })).toHaveAttribute("href", "/collective/petro");
+    expect(screen.queryByRole("link", { name: "Rob Beaton" })).toBeNull();
+    expect(screen.getByText("Mastered by: Rob Beaton")).toBeInTheDocument();
+    first.unmount();
+
+    renderApp({ path: "/music/unified-vibration/gather-around", modules: [discography] });
+    expect(await screen.findByRole("link", { name: "petro" })).toHaveAttribute("href", "/collective/petro");
+    expect(screen.queryByRole("link", { name: "Rob Beaton" })).toBeNull();
   });
 });

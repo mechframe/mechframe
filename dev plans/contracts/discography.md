@@ -216,3 +216,7 @@ The video contract's §2 F (`dev plans/contracts/video-and-players.md`, approved
 - **A title is read from the file's whole name** (`service._basename`), before the name kept for the master is cut to 150 characters, for a single and for an upload with no title in its tags (CodeRabbit on #187).
 - **`FullTrack` gains `release_status` and `publish_when_ready`** (CodeRabbit on #187): the readiness row says "it's on the site once that's done" only while the job will publish the single or it's live, and "kept as a draft" only while it is one.
 - **The web's `refs.upload` entry** sends each file by XMLHttpRequest, the one way a browser tells a body's progress, which the picker's "40% of 12 MB" needs; its answer is read as the typed client reads one, a refusal an `ApiProblem`.
+
+## Changes after approval (0.1.8, Link it)
+
+A credited name links to one of the site's members, the Credits board's "Link it" and the public pages' credit links, which §2's "no Link it until roster" and §6's roster line left for later. Its own contract is `discography-link-it.md`, approved 2026-12-01. The artist line stays plain text (its §8, 3).
