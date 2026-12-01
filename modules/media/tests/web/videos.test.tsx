@@ -14,10 +14,10 @@ import { renderWithKernel, testUser } from "@/kernel/testing";
 
 import type { Video } from "../../web/api";
 import uploader from "../../web/components/videoUploader";
-import { FRAME_WIDTH, VideoRefused, check, codecProblem, firstFrame, mp4Codecs, titleOf, videoType } from "../../web/components/videos";
+import { FRAME_WIDTH, VideoRefused, check, codecProblem, firstFrame, measure, mp4Codecs, titleOf, videoType } from "../../web/components/videos";
 import media from "../../web/module.web";
 import AdminMedia from "../../web/pages/AdminMedia";
-import { length, size } from "../../web/pages/VideoTab";
+import { VideoTab, length, size } from "../../web/pages/VideoTab";
 
 // --- MP4 fixtures: just the boxes the check reads ---------------------------------------
 
@@ -66,20 +66,40 @@ function trackWith(handler: string, entry: Bytes): Bytes {
   return box("trak", box("mdia", hdlr, box("minf", box("stbl", stsd))));
 }
 
-/** An `mp4a` entry whose `esds` names its object type: 0x40 AAC, 0x6b MP3. */
-function mp4a(objectType: number): Bytes {
-  const esds = box("esds", bytes(0, 0, 0, 0), bytes(0x03, 0x19, 0, 1, 0), bytes(0x04, 0x11, objectType), new Uint8Array(16));
-  return box("mp4a", new Uint8Array(28), esds);
+/**
+ * An `mp4a` entry whose `esds` names its object type (0x40 MPEG-4 audio, 0x6b MP3) and, for
+ * MPEG-4 audio, its AudioSpecificConfig's object type (2 AAC-LC, 5 HE-AAC, 34 MP3).
+ */
+function mp4a(objectType: number, audioType?: number): Bytes {
+  // DecoderConfigDescriptor: the object type, the stream type, a 3-byte buffer size and two 4-byte rates.
+  const config = bytes(objectType, 0x15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  // Types past 30 escape: five bits of 31, then six of the type less 32.
+  const asc = audioType === undefined ? [] : audioType < 31 ? [audioType << 3, 0x10] : [(31 << 3) | ((audioType - 32) >> 3), ((audioType - 32) & 7) << 5];
+  const specific = audioType === undefined ? new Uint8Array(0) : bytes(0x05, 0x02, ...asc);
+  const decoder = bytes(0x04, config.length + specific.length);
+  const es = bytes(0x03, 3 + decoder.length + config.length + specific.length, 0, 1, 0);
+  return box("mp4a", new Uint8Array(28), box("esds", bytes(0, 0, 0, 0), es, decoder, config, specific));
 }
 
 describe("an MP4's codecs", () => {
   it("reads the sound's own object type from its esds, and refuses MP3 under mp4a (CodeRabbit on #188)", async () => {
-    const aac = await mp4Codecs(mp4([track("vide", "avc1"), trackWith("soun", mp4a(0x40))]));
-    expect(aac.audio).toEqual(["mp4a.40"]);
-    expect(codecProblem(aac)).toBeNull();
+    const heAac = await mp4Codecs(mp4([track("vide", "avc1"), trackWith("soun", mp4a(0x40, 5))]));
+    expect(heAac.audio).toEqual(["mp4a.40.5"]);
+    expect(codecProblem(heAac)).toBeNull();
     const mp3 = await mp4Codecs(mp4([track("vide", "avc1"), trackWith("soun", mp4a(0x6b))]));
     expect(mp3.audio).toEqual(["mp4a.6b"]);
     expect(codecProblem(mp3)).toMatch(/sound isn't AAC/);
+  });
+
+  it("refuses MPEG-4 audio that isn't AAC, and sound whose codec it can't read (CodeRabbit on #188)", async () => {
+    const layer3 = await mp4Codecs(mp4([track("vide", "avc1"), trackWith("soun", mp4a(0x40, 34))]));
+    expect(layer3.audio).toEqual(["mp4a.40.34"]);
+    expect(codecProblem(layer3)).toMatch(/sound isn't AAC/);
+    const unread = await mp4Codecs(mp4([track("vide", "avc1"), track("soun", "mp4a")]));
+    expect(unread.audio).toEqual(["mp4a"]);
+    expect(codecProblem(unread)).toMatch(/sound isn't AAC/);
+    const silent = await mp4Codecs(mp4([track("vide", "avc1")]));
+    expect(codecProblem(silent)).toBeNull(); // a video with no sound is fine
   });
 
   it("gives up on a file of too many top-level boxes rather than read them all", async () => {
@@ -90,9 +110,9 @@ describe("an MP4's codecs", () => {
   });
 
   it("reads H.264 and AAC, and takes them", async () => {
-    const codecs = await mp4Codecs(mp4([track("vide", "avc1"), track("soun", "mp4a")]));
+    const codecs = await mp4Codecs(mp4([track("vide", "avc1"), trackWith("soun", mp4a(0x40, 2))]));
 
-    expect(codecs).toEqual({ video: ["avc1"], audio: ["mp4a"] });
+    expect(codecs).toEqual({ video: ["avc1"], audio: ["mp4a.40.2"] });
     expect(codecProblem(codecs)).toBeNull();
   });
 
@@ -402,5 +422,74 @@ describe("a draft's version past a captions change (Codex on #188)", () => {
       expect(sent).toHaveLength(2);
     });
     expect(sent).toEqual([{ method: "DELETE" }, { method: "PATCH", version: 2 }]);
+  });
+});
+
+describe("an upload's row and its cancel (CodeRabbit on #188)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("offers Cancel until the file is in the bucket, even at 100% sent, then says Finishing", async () => {
+    routed({ "GET /api/media/admin/videos": { status: 200, body: { items: [], next_cursor: null, no_captions: 0 } } });
+    const row = { key: "a", name: "video-6.mp4", bytes: 100, sent: 100, finishing: false, cancel: vi.fn() };
+    const draftRef = { current: false };
+    const sending = renderWithKernel(<VideoTab uploads={[row]} tooLarge={null} selected={null} onSelect={vi.fn()} draftRef={draftRef} />, { path: "/admin/media?tab=video", session: staff });
+
+    expect(await screen.findByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    sending.unmount();
+    renderWithKernel(<VideoTab uploads={[{ ...row, finishing: true }]} tooLarge={null} selected={null} onSelect={vi.fn()} draftRef={draftRef} />, { path: "/admin/media?tab=video", session: staff });
+    expect(await screen.findByText("Finishing…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it("stops measuring a file on cancel and lets go of its address", async () => {
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:local/1"), revokeObjectURL: revoke }));
+    const controller = new AbortController();
+
+    const measuring = measure(new File(["x"], "Clip.webm", { type: "video/webm" }), controller.signal);
+    controller.abort();
+
+    await expect(measuring).rejects.toMatchObject({ name: "AbortError" });
+    expect(revoke).toHaveBeenCalledWith("blob:local/1");
+  });
+});
+
+describe("a save that crosses another's change (CodeRabbit on #188)", () => {
+  it("keeps what was typed, and the next save goes over the version just read", async () => {
+    const sent: number[] = [];
+    let version = 1;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        const answer = (body: unknown, status = 200) =>
+          new Response(JSON.stringify(body), { status, headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json" } });
+        if (request.method === "GET" && path === "/api/media/admin/videos") return answer({ items: [CAPTIONED], next_cursor: null, no_captions: 0 });
+        if (path !== `/api/media/admin/videos/${CAPTIONED.id}`) throw new TypeError("Failed to fetch");
+        if (request.method === "GET") return answer({ ...CAPTIONED, version, used_in: [] });
+        const body = (await request.json()) as { version: number };
+        sent.push(body.version);
+        if (sent.length === 1) {
+          version = 2; // someone else saved meanwhile
+          return answer({ type: "urn:mechframe:problem:media.changed", title: "Conflict", status: 409, detail: "Changed.", code: "media.changed", version: 2 }, 409);
+        }
+        version += 1;
+        return answer({ ...CAPTIONED, version, title: "Live at the Paradise (full set)", used_in: [] });
+      }),
+    );
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${CAPTIONED.id}`, session: staff });
+    const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
+
+    await userEvent.type(title, " (full set)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/What you typed is kept/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Title: what the site calls it" })).toHaveValue("Live at the Paradise (full set)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => {
+      expect(sent).toEqual([1, 2]);
+    });
   });
 });

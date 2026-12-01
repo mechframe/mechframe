@@ -20,11 +20,14 @@ const MAX_TOP_BOXES = 64;
 
 const VIDEO_CODECS = new Set(["avc1", "avc3"]);
 /**
- * Sound as an MP4's `mp4a` entry says it, with its `esds` object type when it gives one:
- * 0x40 MPEG-4 audio (AAC), 0x66 to 0x68 MPEG-2 AAC. 0x69 and 0x6b are MP3, refused
- * (CodeRabbit on #188). An entry with no readable `esds` is taken as `mp4a`.
+ * AAC as an MP4's `mp4a` entry says it (CodeRabbit on #188): MPEG-4 audio (`esds` object type
+ * 0x40) whose AudioSpecificConfig names an AAC object type (1 to 5, or 29), or MPEG-2 AAC
+ * (0x66 to 0x68). Anything else is refused: MP3 (0x69, 0x6b, or MPEG-4 audio's type 34), and an
+ * entry whose codec can't be read (`mp4a` alone, or `mp4a.40` with no config).
  */
-const AUDIO_CODECS = new Set(["mp4a", "mp4a.40", "mp4a.66", "mp4a.67", "mp4a.68"]);
+const AUDIO_CODECS = new Set(["mp4a.40.1", "mp4a.40.2", "mp4a.40.3", "mp4a.40.4", "mp4a.40.5", "mp4a.40.29", "mp4a.66", "mp4a.67", "mp4a.68"]);
+/** A DecoderConfigDescriptor's fields before its DecoderSpecificInfo: type, stream, buffer and rates. */
+const DECODER_CONFIG_FIELDS = 13;
 /** An AudioSampleEntry's own fields, before its child boxes. */
 const AUDIO_ENTRY_FIELDS = 28;
 
@@ -129,8 +132,8 @@ function descriptor(view: DataView, at: number): { tag: number; size: number; bo
   return { tag, size, body: next };
 }
 
-/** An `mp4a` entry's object type from its `esds` box, or null when it gives none this can read. */
-function audioObjectType(view: DataView, entry: Box): number | null {
+/** An `mp4a` entry's codec from its `esds` box, as `mp4a.40.2` or `mp4a.6b`, or null when it gives none this can read. */
+function audioCodec(view: DataView, entry: Box): string | null {
   try {
     const esds = boxes(view, entry.body + AUDIO_ENTRY_FIELDS, entry.end).find((each) => each.type === "esds");
     if (!esds) return null;
@@ -143,7 +146,16 @@ function audioObjectType(view: DataView, entry: Box): number | null {
     if (flags & 0x40) at += 1 + view.getUint8(at); // a URL
     if (flags & 0x20) at += 2; // OCR_ES_Id
     const config = descriptor(view, at);
-    return config.tag === 0x04 ? view.getUint8(config.body) : null;
+    if (config.tag !== 0x04) return null;
+    const kind = view.getUint8(config.body);
+    if (kind !== 0x40) return `mp4a.${kind.toString(16).padStart(2, "0")}`;
+    // MPEG-4 audio: the AudioSpecificConfig's first five bits name the object type, 31 escaping to six more.
+    const info = descriptor(view, config.body + DECODER_CONFIG_FIELDS);
+    if (info.tag !== 0x05 || info.size < 1) return "mp4a.40";
+    const first = view.getUint8(info.body);
+    let type = first >> 3;
+    if (type === 31) type = 32 + (((first & 0x07) << 3) | (view.getUint8(info.body + 1) >> 5));
+    return `mp4a.40.${String(type)}`;
   } catch (error) {
     if (error instanceof RangeError) return null;
     throw error;
@@ -152,8 +164,7 @@ function audioObjectType(view: DataView, entry: Box): number | null {
 
 function formatOf(view: DataView, entry: Box): string {
   if (entry.type !== "mp4a") return entry.type;
-  const kind = audioObjectType(view, entry);
-  return kind === null ? "mp4a" : `mp4a.${kind.toString(16).padStart(2, "0")}`;
+  return audioCodec(view, entry) ?? "mp4a";
 }
 
 /** An MP4's sample formats by kind of track: `avc1`, `hev1`, `mp4a.40` and so on. */
@@ -197,23 +208,42 @@ export function codecProblem(codecs: { video: string[]; audio: string[] }): stri
 
 export type Measured = { duration_ms: number; width: number; height: number; element: HTMLVideoElement; done: () => void };
 
-function once(target: EventTarget, ok: string, bad = "error"): Promise<void> {
+function cancelled(): DOMException {
+  return new DOMException("The upload was cancelled.", "AbortError");
+}
+
+/** `ok` or `bad` from `target`, or the cancel: whichever comes first lets go of the other listeners (CodeRabbit on #188). */
+function once(target: EventTarget, ok: string, signal?: AbortSignal, bad = "error"): Promise<void> {
   return new Promise((resolve, reject) => {
-    const yes = () => {
+    const off = () => {
+      target.removeEventListener(ok, yes);
       target.removeEventListener(bad, no);
+      signal?.removeEventListener("abort", stop);
+    };
+    const yes = () => {
+      off();
       resolve();
     };
     const no = () => {
-      target.removeEventListener(ok, yes);
+      off();
       reject(new VideoRefused("This browser can't play that file, so the site's visitors may not either. Export it as an MP4 (H.264 and AAC) and upload that."));
     };
+    const stop = () => {
+      off();
+      reject(cancelled());
+    };
+    if (signal?.aborted) {
+      reject(cancelled());
+      return;
+    }
     target.addEventListener(ok, yes, { once: true });
     target.addEventListener(bad, no, { once: true });
+    signal?.addEventListener("abort", stop, { once: true });
   });
 }
 
 /** The file in a <video>: its length and size in pixels, or `VideoRefused` when this browser can't play it. */
-export async function measure(file: File): Promise<Measured> {
+export async function measure(file: File, signal?: AbortSignal): Promise<Measured> {
   const element = document.createElement("video");
   const address = URL.createObjectURL(file);
   const done = () => {
@@ -224,19 +254,19 @@ export async function measure(file: File): Promise<Measured> {
   element.preload = "auto";
   element.muted = true;
   element.playsInline = true;
-  const loaded = once(element, "loadeddata");
+  const loaded = once(element, "loadeddata", signal);
   element.src = address;
   try {
     await loaded;
     let duration = element.duration;
     if (!Number.isFinite(duration)) {
       // Some WebM files say their length only once read to the end.
-      const known = once(element, "durationchange");
+      const known = once(element, "durationchange", signal);
       element.currentTime = Number.MAX_SAFE_INTEGER;
       await known;
       duration = element.duration;
       // Back to the start, and wait till it's there: the first frame is drawn next (CodeRabbit on #188).
-      const back = once(element, "seeked");
+      const back = once(element, "seeked", signal);
       element.currentTime = 0;
       await back;
     }
@@ -251,9 +281,9 @@ export async function measure(file: File): Promise<Measured> {
 }
 
 /** The video's first frame, drawn at most FRAME_WIDTH wide, as a WebP (or a PNG where a browser can't make WebP). */
-export async function firstFrame(element: HTMLVideoElement): Promise<Blob> {
+export async function firstFrame(element: HTMLVideoElement, signal?: AbortSignal): Promise<Blob> {
   if (element.currentTime !== 0) {
-    const seeked = once(element, "seeked");
+    const seeked = once(element, "seeked", signal);
     element.currentTime = 0;
     await seeked;
   }
@@ -277,7 +307,7 @@ export async function firstFrame(element: HTMLVideoElement): Promise<Blob> {
 }
 
 /** Everything checked before a byte is sent: its type, its size, its codecs, that it plays. */
-export async function check(file: File): Promise<{ type: "video/mp4" | "video/webm"; measured: Measured; frame: Blob }> {
+export async function check(file: File, signal?: AbortSignal): Promise<{ type: "video/mp4" | "video/webm"; measured: Measured; frame: Blob }> {
   const type = videoType(file);
   if (type === null) throw new VideoRefused(`${file.name} isn't an MP4 or WebM. Export it as an MP4 (H.264 and AAC) and upload that.`);
   if (tooBig(file)) throw new VideoRefused(`${file.name} is over 500 MB, so it wasn't uploaded`);
@@ -285,9 +315,10 @@ export async function check(file: File): Promise<{ type: "video/mp4" | "video/we
     const problem = codecProblem(await mp4Codecs(file));
     if (problem) throw new VideoRefused(problem);
   }
-  const measured = await measure(file);
+  if (signal?.aborted) throw cancelled();
+  const measured = await measure(file, signal);
   try {
-    return { type, measured, frame: await firstFrame(measured.element) };
+    return { type, measured, frame: await firstFrame(measured.element, signal) };
   } finally {
     measured.done();
   }
@@ -335,16 +366,18 @@ export function titleOf(file: File): string {
 }
 
 /** One video, checked, sent straight to the bucket and made: what the library now has. */
-export async function uploadVideo(file: File, sent: (bytes: number) => void, signal: AbortSignal): Promise<Video> {
-  const { type, measured, frame } = await check(file);
+export async function uploadVideo(file: File, sent: (bytes: number) => void, signal: AbortSignal, finishing?: () => void): Promise<Video> {
+  const { type, measured, frame } = await check(file, signal);
   // Cancelled while the file was being read: no ticket is asked for (CodeRabbit on #188).
-  if (signal.aborted) throw new DOMException("The upload was cancelled.", "AbortError");
+  if (signal.aborted) throw cancelled();
   const { data: ticket } = await api.POST("/api/media/admin/videos/uploads", {
     body: { filename: file.name, content_type: type, size: file.size },
   });
   if (!ticket) throw new Error("The library answered without a ticket.");
   try {
     await putFile(ticket.url, ticket.headers, file, sent, signal);
+    // The file is in the bucket: from here a cancel can't stop the video being made (CodeRabbit on #188).
+    finishing?.();
     const form = new FormData();
     form.append("upload_id", ticket.id);
     form.append("title", titleOf(file));

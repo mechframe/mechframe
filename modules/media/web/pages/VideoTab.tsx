@@ -53,7 +53,8 @@ function captionsName(video: Video): string {
   return `${stem}.vtt`;
 }
 
-export type VideoUpload = { key: string; name: string; bytes: number; sent: number; cancel: () => void };
+/** An upload in progress; `finishing` once its file is in the bucket and the video is being made, past cancelling. */
+export type VideoUpload = { key: string; name: string; bytes: number; sent: number; finishing: boolean; cancel: () => void };
 
 /** Media's uploads in progress, and the last file refused for its size, for the header's Upload and the tab. */
 export function useVideoUploads(onMade: (video: Video) => void) {
@@ -62,8 +63,12 @@ export function useVideoUploads(onMade: (video: Video) => void) {
   const [uploads, setUploads] = useState<VideoUpload[]>([]);
   const [tooLarge, setTooLarge] = useState<string | null>(null);
 
-  function update(key: string, sent: number) {
-    setUploads((now) => now.map((each) => (each.key === key ? { ...each, sent } : each)));
+  function update(key: string, change: Partial<VideoUpload>) {
+    setUploads((now) => now.map((each) => (each.key === key ? { ...each, ...change } : each)));
+  }
+
+  function forget(key: string) {
+    setUploads((now) => now.filter((each) => each.key !== key));
   }
 
   async function start(file: File) {
@@ -81,8 +86,11 @@ export function useVideoUploads(onMade: (video: Video) => void) {
         name: file.name,
         bytes: file.size,
         sent: 0,
+        finishing: false,
+        // The row goes at once: what's still reading the file stops on the signal (CodeRabbit on #188).
         cancel: () => {
           controller.abort();
+          forget(key);
         },
       },
     ]);
@@ -90,9 +98,12 @@ export function useVideoUploads(onMade: (video: Video) => void) {
       const video = await uploadVideo(
         file,
         (sent) => {
-          update(key, sent);
+          update(key, { sent });
         },
         controller.signal,
+        () => {
+          update(key, { finishing: true });
+        },
       );
       await queryClient.invalidateQueries({ queryKey: ["get", VIDEOS] });
       onMade(video);
@@ -100,7 +111,7 @@ export function useVideoUploads(onMade: (video: Video) => void) {
     } catch (error) {
       if (!controller.signal.aborted) toast({ tone: "danger", text: failure(error) });
     } finally {
-      setUploads((now) => now.filter((each) => each.key !== key));
+      forget(key);
     }
   }
 
@@ -220,7 +231,7 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: Vi
                         {percent}% of {size(upload.bytes)}
                       </span>
                       {/* Once the file is in the bucket the video is being made, and a cancel can't stop that (CodeRabbit on #188). */}
-                      {upload.sent < upload.bytes ? (
+                      {!upload.finishing ? (
                         <Button size="small" onClick={upload.cancel}>
                           Cancel
                         </Button>
@@ -367,14 +378,11 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
       return null;
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "media.changed") {
-        await one.refetch();
-        if (!keepDrafts) {
-          setTitle(null);
-          setLink(null);
-          setBase(null);
-          onDirty(false);
-        }
-        const said = "Someone changed this video since you opened it. It now reads as they left it.";
+        // What was typed stays, to be checked against the new version and saved over it on purpose
+        // (CodeRabbit on #188): the next save goes against the version just read.
+        const fresh = await one.refetch();
+        if (fresh.data && (title !== null || link !== null)) setBase(fresh.data.version);
+        const said = "Someone changed this video since you opened it. What you typed is kept: save again to put it over theirs.";
         setProblem({ form: said });
         return said;
       }
