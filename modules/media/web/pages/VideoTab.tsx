@@ -333,6 +333,12 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
 
   /** The video as it's saved now. A title or link typed but not saved stays, unless this was their save:
    * a poster or captions change answers the video without them (Codex on #188). */
+  /** The panel's own poster or captions change moved the version on from `sent`: a draft typed on
+   * that one goes with it, or its save would be refused for our own change (Codex on #188). */
+  function carry(sent: number, fresh: Video) {
+    setBase((typed) => (typed === sent ? fresh.version : typed));
+  }
+
   async function settle(fresh: Video, keepDrafts = false) {
     queryClient.setQueryData(["get", ONE, { params: { path: { video_id: id } } }], fresh);
     if (!keepDrafts) {
@@ -355,8 +361,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     try {
       const { data } = await api.PATCH(ONE, { params: { path: { video_id: video.id } }, body: { version, ...body } });
       if (data) {
-        // Our own poster change moved the version on: a draft typed on the one before goes with it.
-        if (keepDrafts) setBase((typed) => (typed === version ? data.version : typed));
+        if (keepDrafts) carry(version, data);
         await settle(data, keepDrafts);
       }
       return null;
@@ -411,12 +416,16 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     try {
       const form = new FormData();
       form.append("file", file);
+      const sent = video.version;
       const { data } = await api.PUT("/api/media/admin/videos/{video_id}/captions", {
         params: { path: { video_id: video.id } },
         body: form as never,
         bodySerializer: () => form,
       });
-      if (data) await settle(data, true);
+      if (data) {
+        carry(sent, data);
+        await settle(data, true);
+      }
       toast({ tone: "success", text: "The captions are added." });
     } catch (error) {
       toast({ tone: "danger", text: error instanceof ApiProblem ? error.detail : "The captions didn't upload. Try again." });
@@ -429,8 +438,12 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     if (!video) return;
     setBusy(true);
     try {
+      const sent = video.version;
       const { data } = await api.DELETE("/api/media/admin/videos/{video_id}/captions", { params: { path: { video_id: video.id } } });
-      if (data) await settle(data, true);
+      if (data) {
+        carry(sent, data);
+        await settle(data, true);
+      }
     } catch (error) {
       toast({ tone: "danger", text: error instanceof ApiProblem ? error.detail : "That didn't go through. Try again." });
     } finally {

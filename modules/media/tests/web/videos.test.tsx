@@ -364,3 +364,43 @@ describe("a draft's version (CodeRabbit on #188)", () => {
     expect(sent.map((each) => each.version)).toEqual([1, 2]);
   });
 });
+
+describe("a draft's version past a captions change (Codex on #188)", () => {
+  it("saves against the version the panel's own captions change gave", async () => {
+    const sent: { method: string; version?: number }[] = [];
+    let version = 1;
+    let captions: string | null = CAPTIONED.captions;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        const answer = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+        if (request.method === "GET" && path === "/api/media/admin/videos") return answer({ items: [CAPTIONED], next_cursor: null, no_captions: 0 });
+        if (!path.startsWith(`/api/media/admin/videos/${CAPTIONED.id}`)) throw new TypeError("Failed to fetch");
+        if (request.method === "GET") return answer({ ...CAPTIONED, version, captions, used_in: [] });
+        if (request.method === "DELETE") {
+          sent.push({ method: "DELETE" });
+          version += 1;
+          captions = null;
+          return answer({ ...CAPTIONED, version, captions, used_in: [] });
+        }
+        const body = (await request.json()) as { version: number };
+        sent.push({ method: request.method, version: body.version });
+        version += 1;
+        return answer({ ...CAPTIONED, version, captions, used_in: [] });
+      }),
+    );
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${CAPTIONED.id}`, session: staff });
+    const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
+
+    await userEvent.type(title, " (full set)");
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("button", { name: "Add captions" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent).toEqual([{ method: "DELETE" }, { method: "PATCH", version: 2 }]);
+  });
+});
