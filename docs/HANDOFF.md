@@ -6,7 +6,7 @@ Overwritten every session. This one: 2026-11-30, about 15:30 to 19:45 Eastern, C
   - #185, M4q's handoff;
 - **Open:**
   - #188, media 0.2.0's videos, at 8550139: its review fixes pushed, CI running, every thread resolved, Codex asked again.
-  - comments 0.1.2 (#189 predicted) is committed on the local branch `fix/comments-0-1-2-boards`, not pushed. Land #188 first, then merge `main` into it, make the generated files again, and push.
+  - comments 0.1.2 (#190 predicted) is committed on the local branch `fix/comments-0-1-2-boards`, not pushed. Land #188 first, then merge `main` into it, make the generated files again, and push.
 - **The side lane landed** #186 (featured 0.2.0, players the site names) and #187 (discography 0.1.6, a single from a file). Its M18 is done and its Result is in `dev plans/done/2026-11-29-side-lane-m18-singles.md` §9.
 - **`main`** is 3457ade (#187, the side lane's discography 0.1.6). This handoff is its own docs PR.
 
@@ -22,7 +22,7 @@ Overwritten every session. This one: 2026-11-30, about 15:30 to 19:45 Eastern, C
   - `storage.head` and `uploads.finish` give back the file's name the ticket signed, so `Landed` gains `filename` (SPEC 6).
   - media requires `embeds ^0.1`. A 0.x caret stops at the next minor, so blog 0.1.10, discography 0.1.7, portfolio 0.1.1 and roster 0.1.3 take media `>=0.1.4 <0.3`.
   - Every recipe with media gains embeds: `mechframe new --recipe publication` had been refused while every test passed, and `cli/tests/test_recipe.py` now checks each recipe's built modules have what they require.
-- **comments 0.1.2 (#189):** VM Website's take of 0.1.1 (Dev 35) closed everything but E2 and E3. 0.1.2 is the note's Sign in in the note's own colour, underlined 5 px below, and More comments in the 1.55 line, each checked in `boards.spec.ts` and seen failing first. The owner's calls keep E1, E4, A8 and A9 as built.
+- **comments 0.1.2 (#190):** VM Website's take of 0.1.1 (Dev 35) closed everything but E2 and E3. 0.1.2 is the note's Sign in in the note's own colour, underlined 5 px below, and More comments in the 1.55 line, each checked in `boards.spec.ts` and seen failing first. The owner's calls keep E1, E4, A8 and A9 as built.
 - **Step 3** closes once VM Website measures E2 and E3; roster's check passed (Dev 33). **Step 2b** has #178, #179, #183, #186, #187 and #188 in; featured 0.2.1 and media 0.2.1 are left.
 - **Progress:** v1.0 is at 82% (51 of 62). The ledger is republished from `main` 3457ade.
 

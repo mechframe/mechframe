@@ -13,8 +13,8 @@ Run from `C:\DEV\AI-DevKit`, the main checkout, on `main`. Follow this file from
 
 Checked 2026-11-30, about 19:45 Eastern (00:45 UTC on 1 December):
 - **`main`:** 3457ade (#187, the side lane's discography 0.1.6).
-- **Open:** #188 (`feat/media-videos`, 8550139), media 0.2.0. Every local suite was green before its first push. CI was running on its review fixes; all 17 threads are answered and resolved, Codex is asked again, and Auto-fix is on. comments 0.1.2 is committed on the local branch `fix/comments-0-1-2-boards` (af0e65d), not pushed: it predicts #189, so take the number from GitHub first. Also this handoff's docs PR (`docs/m4r-handoff`).
-- **Built:** media 0.2.0 (#188), comments 0.1.2 (#189), featured 0.2.0 (#186, the side lane), discography 0.1.6 (#187, the side lane).
+- **Open:** #188 (`feat/media-videos`, 8550139), media 0.2.0. Every local suite was green before its first push. CI was running on its review fixes; all 17 threads are answered and resolved, Codex is asked again, and Auto-fix is on. comments 0.1.2 is committed on the local branch `fix/comments-0-1-2-boards` (af0e65d), not pushed: it predicts #190 (#189 is this handoff), so take the number from GitHub first. Also this handoff's docs PR (`docs/m4r-handoff`).
+- **On `main` since M4q:** featured 0.2.0 (#186) and discography 0.1.6 (#187), the side lane's. Not on `main` yet: media 0.2.0 (#188) and comments 0.1.2 (local).
 - **Progress:** 82% (51 of 62). Step 3 closes once VM Website measures comments' E2 and E3. Step 2b has featured 0.2.1 and media 0.2.1 left.
 - **Review bots:** cubic is out of quota until 18 December. Ask Codex again with `@codex review`.
 
