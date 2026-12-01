@@ -59,8 +59,10 @@ export default function AdminMedia() {
   const onlyMissing = search.get("missing_alt") === "1";
   const tab = search.get("tab") === "video" ? "video" : "images";
   const [video, setVideo] = useState<string | null>(search.get("video"));
+  // A video's title or link typed but not saved: a finished upload doesn't open over it (CodeRabbit on #188).
+  const videoDraftRef = useRef(false);
   const videos = useVideoUploads((made) => {
-    setVideo(made.id);
+    if (!videoDraftRef.current) setVideo(made.id);
   });
   const videoInput = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
@@ -272,7 +274,7 @@ export default function AdminMedia() {
             id: "video",
             label: "Video",
             // Drawn only while chosen: the Images tab never asks for the videos.
-            panel: tab === "video" ? <VideoTab uploads={videos.uploads} tooLarge={videos.tooLarge} selected={video} onSelect={setVideo} /> : null,
+            panel: tab === "video" ? <VideoTab uploads={videos.uploads} tooLarge={videos.tooLarge} selected={video} onSelect={setVideo} draftRef={videoDraftRef} /> : null,
           },
         ]}
       />

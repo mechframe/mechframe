@@ -362,6 +362,7 @@ async def test_captions_are_webvtt_of_up_to_1_mb(browser: Browser) -> None:
         captions, files={"file": ("big.vtt", b"WEBVTT\n\n" + b"a" * MB, "text/vtt")}
     )
     assert big.status_code == 422, big.text
+    assert big.json()["code"] == "media.not_webvtt"  # CodeRabbit on #188
 
     added = await browser.http.put(captions, files={"file": ("subs.vtt", VTT, "text/vtt")})
     assert added.status_code == 200, added.text

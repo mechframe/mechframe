@@ -15,8 +15,18 @@ export const FRAME_WIDTH = 1920;
 /** An MP4's `moov` box past this is refused rather than read into memory. */
 const MAX_MOOV_BYTES = 64 * 1024 * 1024;
 
+/** The most top-level boxes read looking for `moov`: an export has a handful (CodeRabbit on #188). */
+const MAX_TOP_BOXES = 64;
+
 const VIDEO_CODECS = new Set(["avc1", "avc3"]);
-const AUDIO_CODECS = new Set(["mp4a"]);
+/**
+ * Sound as an MP4's `mp4a` entry says it, with its `esds` object type when it gives one:
+ * 0x40 MPEG-4 audio (AAC), 0x66 to 0x68 MPEG-2 AAC. 0x69 and 0x6b are MP3, refused
+ * (CodeRabbit on #188). An entry with no readable `esds` is taken as `mp4a`.
+ */
+const AUDIO_CODECS = new Set(["mp4a", "mp4a.40", "mp4a.66", "mp4a.67", "mp4a.68"]);
+/** An AudioSampleEntry's own fields, before its child boxes. */
+const AUDIO_ENTRY_FIELDS = 28;
 
 /** A refusal before anything is sent, in the person's words. */
 export class VideoRefused extends Error {}
@@ -85,7 +95,10 @@ function child(view: DataView, box: Box, type: string): Box | undefined {
 /** Where the file's `moov` box is, read from its top-level boxes' headers alone. */
 async function findMoov(file: Blob): Promise<{ start: number; end: number } | null> {
   let at = 0;
-  while (at + 8 <= file.size) {
+  for (let read = 0; at + 8 <= file.size; read += 1) {
+    if (read >= MAX_TOP_BOXES) {
+      throw new VideoRefused("That MP4 is laid out in a way this page can't check. Export it again as an MP4 (H.264 and AAC).");
+    }
     const head = new DataView(await bytesOf(file.slice(at, Math.min(file.size, at + 16))));
     let size = head.getUint32(0);
     const type = fourcc(head, 4);
@@ -102,7 +115,48 @@ async function findMoov(file: Blob): Promise<{ start: number; end: number } | nu
   return null;
 }
 
-/** An MP4's sample formats by kind of track: `avc1`, `hev1`, `mp4a` and so on. */
+/** A descriptor's tag and size in an `esds` box (ISO 14496-1): the size in up to four 7-bit bytes. */
+function descriptor(view: DataView, at: number): { tag: number; size: number; body: number } {
+  const tag = view.getUint8(at);
+  let size = 0;
+  let next = at + 1;
+  for (let count = 0; count < 4; count += 1) {
+    const byte = view.getUint8(next);
+    next += 1;
+    size = (size << 7) | (byte & 0x7f);
+    if (!(byte & 0x80)) break;
+  }
+  return { tag, size, body: next };
+}
+
+/** An `mp4a` entry's object type from its `esds` box, or null when it gives none this can read. */
+function audioObjectType(view: DataView, entry: Box): number | null {
+  try {
+    const esds = boxes(view, entry.body + AUDIO_ENTRY_FIELDS, entry.end).find((each) => each.type === "esds");
+    if (!esds) return null;
+    const es = descriptor(view, esds.body + 4); // after the full box's version and flags
+    if (es.tag !== 0x03) return null;
+    let at = es.body + 2; // ES_ID
+    const flags = view.getUint8(at);
+    at += 1;
+    if (flags & 0x80) at += 2; // dependsOn_ES_ID
+    if (flags & 0x40) at += 1 + view.getUint8(at); // a URL
+    if (flags & 0x20) at += 2; // OCR_ES_Id
+    const config = descriptor(view, at);
+    return config.tag === 0x04 ? view.getUint8(config.body) : null;
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+function formatOf(view: DataView, entry: Box): string {
+  if (entry.type !== "mp4a") return entry.type;
+  const kind = audioObjectType(view, entry);
+  return kind === null ? "mp4a" : `mp4a.${kind.toString(16).padStart(2, "0")}`;
+}
+
+/** An MP4's sample formats by kind of track: `avc1`, `hev1`, `mp4a.40` and so on. */
 export async function mp4Codecs(file: Blob): Promise<{ video: string[]; audio: string[] }> {
   const where = await findMoov(file);
   if (where === null) throw new VideoRefused("That file isn't a complete MP4: export it again and upload the new file.");
@@ -122,7 +176,7 @@ export async function mp4Codecs(file: Blob): Promise<{ video: string[]; audio: s
     const stsd = ((minf) => (minf ? child(view, minf, "stbl") : undefined))(child(view, mdia, "minf"));
     const entries = stsd ? child(view, stsd, "stsd") : undefined;
     if (!entries || entries.body + 8 > entries.end) continue;
-    const formats = boxes(view, entries.body + 8, entries.end).map((each) => each.type);
+    const formats = boxes(view, entries.body + 8, entries.end).map((each) => formatOf(view, each));
     if (handler === "vide") found.video.push(...formats);
     else if (handler === "soun") found.audio.push(...formats);
   }
@@ -181,7 +235,10 @@ export async function measure(file: File): Promise<Measured> {
       element.currentTime = Number.MAX_SAFE_INTEGER;
       await known;
       duration = element.duration;
+      // Back to the start, and wait till it's there: the first frame is drawn next (CodeRabbit on #188).
+      const back = once(element, "seeked");
       element.currentTime = 0;
+      await back;
     }
     if (!element.videoWidth || !element.videoHeight || !Number.isFinite(duration) || duration <= 0) {
       throw new VideoRefused("That file has no picture this browser can show. Export it as an MP4 (H.264 and AAC) and upload that.");
@@ -280,6 +337,8 @@ export function titleOf(file: File): string {
 /** One video, checked, sent straight to the bucket and made: what the library now has. */
 export async function uploadVideo(file: File, sent: (bytes: number) => void, signal: AbortSignal): Promise<Video> {
   const { type, measured, frame } = await check(file);
+  // Cancelled while the file was being read: no ticket is asked for (CodeRabbit on #188).
+  if (signal.aborted) throw new DOMException("The upload was cancelled.", "AbortError");
   const { data: ticket } = await api.POST("/api/media/admin/videos/uploads", {
     body: { filename: file.name, content_type: type, size: file.size },
   });

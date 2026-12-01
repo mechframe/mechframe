@@ -5,7 +5,7 @@
 // poster, captions and YouTube link, where it's placed, and Delete once
 // nothing places it. Uploads go straight to the bucket (`components/videos`).
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent, type RefObject, type SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -129,14 +129,21 @@ type VideoTabProps = {
   tooLarge: string | null;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  /** Whether a video's title or link is typed but not saved, for the page: a finished upload opens only when none is (CodeRabbit on #188). */
+  draftRef: RefObject<boolean>;
 };
 
-export function VideoTab({ uploads, tooLarge, selected, onSelect }: VideoTabProps) {
+export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: VideoTabProps) {
   const [search, setSearch] = useSearchParams();
   const onlyMissing = search.get("no_captions") === "1";
   const [q, setQ] = useState("");
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
+
+  function setDirty(next: boolean) {
+    setDirtyState(next);
+    draftRef.current = next;
+  }
   const list = useVideoList({ ...(q ? { q } : {}), no_captions: onlyMissing });
   const listed = list.found;
   const queryClient = useQueryClient();
@@ -212,9 +219,14 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect }: VideoTabProp
                       <span className="mf-media-muted">
                         {percent}% of {size(upload.bytes)}
                       </span>
-                      <Button size="small" onClick={upload.cancel}>
-                        Cancel
-                      </Button>
+                      {/* Once the file is in the bucket the video is being made, and a cancel can't stop that (CodeRabbit on #188). */}
+                      {upload.sent < upload.bytes ? (
+                        <Button size="small" onClick={upload.cancel}>
+                          Cancel
+                        </Button>
+                      ) : (
+                        <span className="mf-media-muted">Finishing…</span>
+                      )}
                     </div>
                   </li>
                 );
@@ -225,7 +237,7 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect }: VideoTabProp
                     type="button"
                     className="mf-media-thumb"
                     aria-pressed={shown === video.id}
-                    aria-label={`${video.title}, ${length(video.duration_ms)}${video.captions ? "" : ", no captions"}`}
+                    aria-label={`${video.filename}: ${video.title}, ${length(video.duration_ms)}${video.captions ? "" : ", no captions"}`}
                     onClick={() => {
                       choose(video.id);
                     }}
@@ -310,6 +322,9 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
   const [link, setLink] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ title?: string; link?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
+  // The version a draft was typed against: a refresh meanwhile mustn't turn it into a save over
+  // another's change (CodeRabbit on #188, as the Images panel keeps it).
+  const [base, setBase] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [playing, setPlaying] = useState(false);
   const video = one.data;
@@ -323,18 +338,27 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     if (!keepDrafts) {
       setTitle(null);
       setLink(null);
+      setBase(null);
       onDirty(false);
     }
     await onChanged();
   }
 
-  async function change(body: { title?: string; youtube_url?: string | null; poster_image_id?: string | null }, keepDrafts = false): Promise<string | null> {
+  async function change(
+    body: { title?: string; youtube_url?: string | null; poster_image_id?: string | null },
+    keepDrafts = false,
+    version = video?.version ?? 1,
+  ): Promise<string | null> {
     if (!video) return null;
     setBusy(true);
     setProblem({});
     try {
-      const { data } = await api.PATCH(ONE, { params: { path: { video_id: video.id } }, body: { version: video.version, ...body } });
-      if (data) await settle(data, keepDrafts);
+      const { data } = await api.PATCH(ONE, { params: { path: { video_id: video.id } }, body: { version, ...body } });
+      if (data) {
+        // Our own poster change moved the version on: a draft typed on the one before goes with it.
+        if (keepDrafts) setBase((typed) => (typed === version ? data.version : typed));
+        await settle(data, keepDrafts);
+      }
       return null;
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "media.changed") {
@@ -342,6 +366,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
         if (!keepDrafts) {
           setTitle(null);
           setLink(null);
+          setBase(null);
           onDirty(false);
         }
         const said = "Someone changed this video since you opened it. It now reads as they left it.";
@@ -365,7 +390,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     const body: { title?: string; youtube_url?: string | null } = {};
     if (title !== null) body.title = title;
     if (link !== null) body.youtube_url = link.trim() ? link.trim() : null;
-    return change(body);
+    return change(body, false, base ?? video.version);
   }
 
   if (one.isError) return <LoadError what="the video" error={one.error} onRetry={() => void one.refetch()} />;
@@ -458,6 +483,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
             maxLength={200}
             disabled={busy}
             onChange={(event) => {
+              if (base === null) setBase(video.version);
               setTitle(event.target.value);
               onDirty(true);
             }}
@@ -516,6 +542,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
             maxLength={500}
             disabled={busy}
             onChange={(event) => {
+              if (base === null) setBase(video.version);
               setLink(event.target.value);
               onDirty(true);
             }}

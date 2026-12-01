@@ -48,7 +48,7 @@ None of its own. Uploads need the kernel's public bucket: `STORAGE_PUBLIC_BUCKET
 
 ## Install notes
 
-`mechframe add media`, then the migrations. The page's images load from the public bucket's address, which the CSP's `img-src` already allows (`https:`). Pillow and python-multipart are in the kernel's pinned requirements. It requires `embeds` (`^0.1`) for a YouTube link's id. Before the first real video upload, the public bucket needs its CORS policy for the site's address (decision 0080, the owner's step at Cloudflare).
+`mechframe add embeds`, then `mechframe add media` (media requires embeds from 0.2.0), then the migrations. The page's images load from the public bucket's address, which the CSP's `img-src` already allows (`https:`). Pillow and python-multipart are in the kernel's pinned requirements. It requires `embeds` (`^0.1`) for a YouTube link's id. Before the first real video upload, the public bucket needs its CORS policy for the site's address (decision 0080, the owner's step at Cloudflare).
 
 ## Extension points
 

@@ -60,7 +60,35 @@ function mp4(tracks: Bytes[], { moovLast = false } = {}): File {
   return new File(parts, "Live at the Paradise.mp4", { type: "video/mp4" });
 }
 
+function trackWith(handler: string, entry: Bytes): Bytes {
+  const hdlr = box("hdlr", bytes(0, 0, 0, 0), bytes(0, 0, 0, 0), text(handler), new Uint8Array(12));
+  const stsd = box("stsd", bytes(0, 0, 0, 0), bytes(0, 0, 0, 1), entry);
+  return box("trak", box("mdia", hdlr, box("minf", box("stbl", stsd))));
+}
+
+/** An `mp4a` entry whose `esds` names its object type: 0x40 AAC, 0x6b MP3. */
+function mp4a(objectType: number): Bytes {
+  const esds = box("esds", bytes(0, 0, 0, 0), bytes(0x03, 0x19, 0, 1, 0), bytes(0x04, 0x11, objectType), new Uint8Array(16));
+  return box("mp4a", new Uint8Array(28), esds);
+}
+
 describe("an MP4's codecs", () => {
+  it("reads the sound's own object type from its esds, and refuses MP3 under mp4a (CodeRabbit on #188)", async () => {
+    const aac = await mp4Codecs(mp4([track("vide", "avc1"), trackWith("soun", mp4a(0x40))]));
+    expect(aac.audio).toEqual(["mp4a.40"]);
+    expect(codecProblem(aac)).toBeNull();
+    const mp3 = await mp4Codecs(mp4([track("vide", "avc1"), trackWith("soun", mp4a(0x6b))]));
+    expect(mp3.audio).toEqual(["mp4a.6b"]);
+    expect(codecProblem(mp3)).toMatch(/sound isn't AAC/);
+  });
+
+  it("gives up on a file of too many top-level boxes rather than read them all", async () => {
+    const free = Array.from({ length: 70 }, () => box("free", new Uint8Array(8)));
+    const file = new File([box("ftyp", text("isom")), ...free, box("moov")], "boxes.mp4", { type: "video/mp4" });
+
+    await expect(mp4Codecs(file)).rejects.toThrow("laid out in a way this page can't check");
+  });
+
   it("reads H.264 and AAC, and takes them", async () => {
     const codecs = await mp4Codecs(mp4([track("vide", "avc1"), track("soun", "mp4a")]));
 
@@ -231,10 +259,10 @@ describe("the Video tab", () => {
     expect(await screen.findByText("1 video has no captions")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Fix it" })).toHaveAttribute("href", "/admin/media?tab=video&no_captions=1");
     expect(screen.getByText("MP4 or WebM, up to 500 MB each.")).toBeInTheDocument();
-    const bare = screen.getByRole("button", { name: "Cypher, 3:12, no captions" });
+    const bare = screen.getByRole("button", { name: "video-4.webm: Cypher, 3:12, no captions" });
     expect(within(bare).getByText("No captions")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Live at the Paradise, 3:12" }));
+    await userEvent.click(screen.getByRole("button", { name: "video-2.mp4: Live at the Paradise, 3:12" }));
 
     expect(await screen.findByRole("link", { name: "Videos player" })).toHaveAttribute("href", "/admin/featured?slot=videos");
     expect(screen.getByText("MP4: H.264 and AAC")).toBeInTheDocument();
@@ -300,5 +328,39 @@ describe("the Video tab's panel (Codex on #188)", () => {
     const player = document.querySelector("video.mf-media-player");
     expect(player).toHaveAttribute("crossorigin", "anonymous");
     expect(player?.querySelector("track")).toHaveAttribute("src", CAPTIONED.captions);
+  });
+});
+
+describe("a draft's version (CodeRabbit on #188)", () => {
+  it("saves against the version it was typed on, carried past the panel's own poster change", async () => {
+    const picked = video({ poster_image_id: "66666666-6666-4666-8666-666666666666" });
+    const sent: { version: number }[] = [];
+    let version = 1;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        const answer = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+        if (request.method === "GET" && path === "/api/media/admin/videos") return answer({ items: [picked], next_cursor: null, no_captions: 0 });
+        if (path !== `/api/media/admin/videos/${picked.id}`) throw new TypeError("Failed to fetch");
+        if (request.method === "GET") return answer({ ...picked, version, used_in: [] });
+        const body = (await request.json()) as { version: number };
+        sent.push(body);
+        version += 1;
+        return answer({ ...picked, version, poster_image_id: null, used_in: [] });
+      }),
+    );
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${picked.id}`, session: staff });
+    const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
+
+    await userEvent.type(title, " (full set)");
+    await userEvent.click(screen.getByRole("button", { name: "Use the first frame" }));
+    expect(await screen.findByRole("button", { name: "Use the first frame" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent.map((each) => each.version)).toEqual([1, 2]);
   });
 });
