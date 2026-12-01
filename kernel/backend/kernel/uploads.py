@@ -90,6 +90,8 @@ class Landed:
     size: int
     content_type: str
     public: bool
+    #: The file's name, as `begin` was given it; None for none.
+    filename: str | None = None
 
 
 def _storage_off() -> Problem:
@@ -238,7 +240,7 @@ async def finish(
             "What arrived isn't the file this upload was for, so it was deleted.",
         )
     await db.flush()
-    return Landed(row.key, row.size, row.content_type, row.public)
+    return Landed(row.key, row.size, row.content_type, row.public, found.filename)
 
 
 async def cancel(db: AsyncSession, ticket_id: uuid.UUID, *, module: str, by: uuid.UUID) -> None:

@@ -1,5 +1,9 @@
 # Changelog: blog
 
+## 0.1.10
+
+- Requires media `>=0.1.4 <0.3`, so a site takes media 0.2.0's videos with it; it uses nothing of media's that changed (decision 0083).
+
 ## 0.1.9
 
 - Comments under its posts (decision 0069): the post page draws the kernel's `CommentParts` after the article, where the Post board draws the section; a post's "Allow comments" is its item reference's `open`, so turned off its comments stay and take no more; and its server copy names the post (`Page.thing`), so its approved comments join what crawlers read. With `comments` off it draws nothing there.

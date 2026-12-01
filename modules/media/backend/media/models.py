@@ -14,6 +14,8 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    CHAR,
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -105,3 +107,67 @@ class MediaUse(Base):
     label: Mapped[str] = mapped_column(String(MAX_LABEL))
     link: Mapped[str] = mapped_column(String(MAX_LINK))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+#: The video types taken, by their content type: (extension, name for people).
+VIDEO_TYPES = {"video/mp4": ("mp4", "MP4"), "video/webm": ("webm", "WebM")}
+#: The longest title a video may have.
+MAX_TITLE = 200
+#: A YouTube link as an admin may type it, and its video's id.
+MAX_YOUTUBE_URL = 500
+
+
+class MediaVideo(Base):
+    """One uploaded video (`dev plans/contracts/video-and-players.md` §3): its
+    file in the public bucket at `media/videos/<id>/<uuid>.<mp4|webm>`, its
+    first frame beside it as `frame-<n>-<width>.webp` with smaller copies,
+    and its captions as `text/vtt`. A poster picked from Images is a use of
+    that image (`media_use`), so the image can't go while the video shows it."""
+
+    __tablename__ = "media_video"
+    __table_args__ = (
+        CheckConstraint("content_type IN ('video/mp4', 'video/webm')", name="content_type_known"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint(
+            "duration_ms > 0 AND width > 0 AND height > 0 AND bytes > 0", name="measures_positive"
+        ),
+        CheckConstraint("char_length(btrim(title)) BETWEEN 1 AND 200", name="title_given"),
+        CheckConstraint("(youtube_url IS NULL) = (youtube_id IS NULL)", name="youtube_link_and_id"),
+        CheckConstraint(
+            "frame_version IS NULL OR frame_version >= 1", name="frame_version_positive"
+        ),
+        Index("ix_media_video_created_at", "created_at"),
+        Index("ix_media_video_uploaded_by", "uploaded_by"),
+        Index("ix_media_video_poster_image_id", "poster_image_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    #: The row's edits: one more on each change, sent back with the next so two never cross.
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    #: Where its file is in the public bucket.
+    key: Mapped[str] = mapped_column(String(512), unique=True)
+    content_type: Mapped[str] = mapped_column(String(20))
+    #: The length of the file. Not `bytes`, which would hide the builtin.
+    byte_count: Mapped[int] = mapped_column("bytes", BigInteger)
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    #: The name it was uploaded with, cleaned: a label for people, never part of a key.
+    filename: Mapped[str] = mapped_column(String(MAX_FILENAME))
+    title: Mapped[str] = mapped_column(String(MAX_TITLE))
+    #: A picture from Images shown before it plays, instead of its first frame.
+    poster_image_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("media_image.id", ondelete="RESTRICT")
+    )
+    #: Which first frame is the video's now, in its keys; None while it has none.
+    frame_version: Mapped[int | None] = mapped_column(Integer)
+    captions_key: Mapped[str | None] = mapped_column(String(512))
+    #: YouTube's watch address for the same video, and its id: both or neither.
+    youtube_url: Mapped[str | None] = mapped_column(String(MAX_YOUTUBE_URL))
+    youtube_id: Mapped[str | None] = mapped_column(CHAR(11))
+    #: Who uploaded it; cleared when their account goes, and the video stays the site's.
+    uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

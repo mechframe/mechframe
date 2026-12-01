@@ -29,7 +29,7 @@
     {
       "id": "blog",
       "name": "Blog",
-      "version": "0.1.9",
+      "version": "0.1.10",
       "status": "experimental",
       "category": "content",
       "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -46,7 +46,7 @@
       "requires": {
         "kernel": "^0.1",
         "modules": {
-          "media": "^0.1.4"
+          "media": ">=0.1.4 <0.3"
         }
       },
       "conflicts": []
@@ -124,7 +124,7 @@
     {
       "id": "discography",
       "name": "Discography",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "status": "experimental",
       "category": "media",
       "summary": "Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload, SoundCloud or Bandcamp.",
@@ -140,7 +140,7 @@
       "requires": {
         "kernel": "^0.1",
         "modules": {
-          "media": "^0.1",
+          "media": ">=0.1 <0.3",
           "embeds": "^0.1.2",
           "audio-player": "^0.1"
         }
@@ -197,22 +197,26 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.1.4",
+      "version": "0.2.0",
       "status": "experimental",
       "category": "media",
-      "summary": "Images uploaded once with alt text, cleaned of metadata, and placed by any module.",
+      "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
       "use_when": [
         "The site's editors upload images for posts, pages, covers, member photos or product shots",
         "More than one module on the site places images, and an image should be uploaded once and reused",
-        "Photos come from phones and cameras, so their location and camera details must be stripped before they're public"
+        "Photos come from phones and cameras, so their location and camera details must be stripped before they're public",
+        "The site plays its own video files (MP4 or WebM, up to 500 MB) when there's no YouTube link, with captions"
       ],
       "avoid_when": [
-        "The site only shows audio, video or documents: media takes images only, so use the module that stores those",
-        "A single module keeps its own few images that nothing else places: storage.put in that module is enough"
+        "The site only shows audio or documents: media takes images and videos only, so use the module that stores those",
+        "A single module keeps its own few images that nothing else places: storage.put in that module is enough",
+        "Videos must be transcoded, streamed live or uploaded by visitors: media keeps the file it's given, from staff"
       ],
       "requires": {
         "kernel": "^0.1",
-        "modules": {}
+        "modules": {
+          "embeds": "^0.1"
+        }
       },
       "conflicts": []
     },
@@ -242,7 +246,7 @@
     {
       "id": "portfolio",
       "name": "Portfolio",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "category": "content",
       "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -259,7 +263,7 @@
       "requires": {
         "kernel": "^0.1",
         "modules": {
-          "media": "^0.1.4",
+          "media": ">=0.1.4 <0.3",
           "embeds": "^0.1"
         }
       },
@@ -289,7 +293,7 @@
     {
       "id": "roster",
       "name": "Roster",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "status": "experimental",
       "category": "community",
       "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
@@ -305,7 +309,7 @@
       "requires": {
         "kernel": "^0.1",
         "modules": {
-          "media": "^0.1.4"
+          "media": ">=0.1.4 <0.3"
         }
       },
       "conflicts": []

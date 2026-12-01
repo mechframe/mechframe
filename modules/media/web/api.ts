@@ -18,3 +18,12 @@ export function fileBody(file: File): FormData {
   form.append("file", file);
   return form;
 }
+
+export type Video = components["schemas"]["Video"];
+export type VideoPage = components["schemas"]["VideoPage"];
+export type VideoTicket = components["schemas"]["VideoTicket"];
+export type PublicVideo = components["schemas"]["PublicVideo"];
+export type Poster = components["schemas"]["Poster"];
+
+/** Where the videos' list lives, for TanStack Query's keys and invalidation. */
+export const VIDEOS = "/api/media/admin/videos";

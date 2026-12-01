@@ -1,5 +1,9 @@
 # Changelog: discography
 
+## 0.1.7
+
+- Requires media `>=0.1 <0.3`, so a site takes media 0.2.0's videos with it; it uses nothing of media's that changed (decision 0083).
+
 ## 0.1.6
 
 - A single from a file (`dev plans/contracts/video-and-players.md` §2 F, approved 2026-11-29; VM Website's ask P1; migration `discography_0003`): `POST /api/discography/admin/singles` (`discography.release.manage`, multipart `file`, `BODY_LIMITS` 64 MB) answers 201 `FullTrack`, a draft release of kind `single` and its one track, both named after the file without its extension, whatever its tags say. The file is judged and stored as `POST …/tracks/upload` does it, with the same refusals (413, 415, 422, 503), and a file refused leaves no release.

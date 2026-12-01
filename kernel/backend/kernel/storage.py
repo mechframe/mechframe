@@ -44,7 +44,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, BinaryIO
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import boto3
 from boto3.exceptions import Boto3Error
@@ -100,6 +100,8 @@ class StoredFile:
     size: int
     content_type: str
     inline: bool
+    #: The download's name, as `put` or `signed_put` gave it; None for none.
+    filename: str | None = None
 
 
 @dataclass(frozen=True)
@@ -180,6 +182,15 @@ def _attachment(filename: str | None) -> str:
         unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
     )
     return f"attachment; filename=\"{fallback or 'download'}\"; filename*=UTF-8''{quote(name, safe='')}"
+
+
+_NAMED = re.compile(r"filename\*=UTF-8''([^;\s]+)")
+
+
+def _named(disposition: str) -> str | None:
+    """The file name `_attachment` wrote into a Content-Disposition, or None."""
+    found = _NAMED.search(disposition)
+    return unquote(found[1]) or None if found else None
 
 
 def _source(data: bytes | BinaryIO) -> tuple[BinaryIO, int, bytes]:
@@ -448,6 +459,7 @@ async def head(key: str, *, public: bool = False) -> StoredFile | None:
             int(answer.get("ContentLength") or 0),
             str(answer.get("ContentType") or "application/octet-stream"),
             disposition == "inline",
+            _named(disposition),
         )
 
     return await _call("read a file's details", read)

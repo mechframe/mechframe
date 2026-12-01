@@ -11,7 +11,8 @@
     "reactions",
     "comments",
     "blog",
-    "media"
+    "media",
+    "embeds"
   ],
   "settings": {
     "auth.signup_mode": "invite-only"

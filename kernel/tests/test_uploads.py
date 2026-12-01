@@ -139,7 +139,8 @@ async def test_a_file_goes_straight_to_the_bucket_and_is_finished(
     await _put(ticket)
     landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
     await db.commit()
-    assert landed == uploads.Landed(key, len(MP4), "video/mp4", True)
+    # The name `begin` signed into the download comes back with it (media 0.2.0's file name).
+    assert landed == uploads.Landed(key, len(MP4), "video/mp4", True, "Clip.mp4")
     assert await _spent(db, ticket)  # kept, spent, until the prune
     assert await storage.head(key, public=True) is not None  # the file is the module's
     assert await storage.head(_held(ticket), public=True) is not None  # the prune's

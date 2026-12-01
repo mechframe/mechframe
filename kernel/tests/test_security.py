@@ -116,11 +116,27 @@ async def test_noindex_for_staging() -> None:
         ("frame-src", "https://w.soundcloud.com\n", "isn't an https origin"),
         ("script-src", "https://*.github.io", "script-src takes exact hosts"),
         ("script-src", "https://*.s3.amazonaws.com", "script-src takes exact hosts"),
+        # blob: only for media-src, where the page plays a file of its own (decision 0083).
+        ("script-src", "blob:", "isn't an https origin"),
+        ("img-src", "blob:", "isn't an https origin"),
+        ("connect-src", "blob:", "isn't an https origin"),
+        ("frame-src", "blob:", "isn't an https origin"),
+        ("media-src", "data:", "isn't an https origin"),
     ],
 )
 def test_modules_cant_weaken_the_policy(directive: str, source: str, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         ContentSecurityPolicy().allow(directive, source)
+
+
+def test_media_src_may_take_blob_for_a_file_the_page_plays_itself() -> None:
+    """media 0.2.0 measures a video the person picked in a <video> before it's sent,
+    from a blob: address of its own making (Codex on #188, decision 0083)."""
+    policy = ContentSecurityPolicy()
+    policy.allow("media-src", "blob:", module="media")
+
+    assert "media-src 'self' blob:" in policy.render(["media"])
+    assert "blob:" not in policy.render([])
 
 
 def test_wildcards_stay_allowed_outside_script_src() -> None:

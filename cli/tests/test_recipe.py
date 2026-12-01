@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from mechframe import check, lock, modules
+from mechframe import check, lock, modules, new
 from mechframe.__main__ import main
+from mechframe.source import ROOT
 
 from .conftest import write
 
@@ -122,3 +123,23 @@ def test_a_failure_in_an_add_takes_the_whole_site_away(
         main(["new", str(folder), "--root", str(site_maker), "--recipe", "fixture-notebook"])
     assert calls == ["fixture-notes", "fixture-pins"]
     assert not folder.exists()
+
+
+@pytest.mark.parametrize("recipe_id", new.recipes(ROOT))
+def test_every_recipe_in_the_repo_has_what_its_built_modules_require(recipe_id: str) -> None:
+    """media 0.2.0 began requiring embeds, and the recipes with media had none: `mechframe
+    new --recipe publication` was refused while every test passed (decision 0083). A recipe
+    still naming modules not built yet is checked for the ones that are."""
+    data = json.loads((ROOT / "recipes" / f"{recipe_id}.json").read_text("utf-8"))
+    built = set(modules.built(ROOT))
+    for module_id in data["modules"]:
+        if module_id not in built:
+            continue
+        needs = modules.checked_manifest(module_id, ROOT)["requires"].get("modules", {})
+        missing = sorted(set(needs) - set(data["modules"]))
+        assert missing == [], f"{recipe_id}: {module_id} needs {', '.join(missing)}"
+    if set(data["modules"]) <= built:
+        new.load_recipe(recipe_id, ROOT)  # makes a site: nothing refuses it
+    else:
+        with pytest.raises(new.Refused, match="hasn't built"):
+            new.load_recipe(recipe_id, ROOT)
