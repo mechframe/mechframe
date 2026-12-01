@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- VM Website's take of 0.1.2 (Dev 36, against canvas 137's Post board): the form note's Sign in in the words' colour (`--mf-color-text`, the board's #C8CEDD), not the note's muted one (E2). E3 closed.
+
 ## 0.1.2
 
 - VM Website's take of 0.1.1 (Dev 35, against canvas 135's Post board): the form note's Sign in in the note's own colour, whatever colour the site gives links, underlined 5px below (E2); More comments' words in the site's 1.55 line, 24.8px (E3).

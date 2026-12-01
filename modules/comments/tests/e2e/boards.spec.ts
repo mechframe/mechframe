@@ -246,10 +246,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const note = form.getByText(/^Comments from guests/);
       expect.soft(await styleOf(note, ["font-size", "color"]), at).toEqual({ "font-size": "15px", color: tokens.muted });
       expect.soft(await px(note, "line-height"), at).toBeCloseTo(15 * 1.55, 1);
-      // E2 (VM Website's take of #184): its Sign in in the note's own colour, underlined 5px below.
+      // E2 (VM Website's take of #184, and of #190): its Sign in in the words' colour (#C8CEDD on the
+      // board, the colour of a comment's words, Reply and Report), not the note's muted one, underlined 5px below.
       const signIn = note.getByRole("link", { name: "Sign in" });
       expect.soft(await styleOf(signIn, ["color", "text-decoration-line", "text-underline-offset"]), at).toEqual({
-        color: tokens.muted,
+        color: tokens.text,
         "text-decoration-line": "underline",
         "text-underline-offset": "5px",
       });
