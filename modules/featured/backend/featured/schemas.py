@@ -34,7 +34,7 @@ class Settings(BaseModel):
 
 
 class Kind(Answer):
-    """A kind a slot's links may be: `{key: "music-video", label: "Music video"}`."""
+    """A kind a slot's things may be: `{key: "music-video", label: "Music video"}`."""
 
     key: str
     label: str
@@ -49,6 +49,9 @@ class RefShown(Answer):
     line: str
     image: str | None
     path: str | None
+    #: The placement's kind, one of its player's keys, such as a video's
+    #: "music-video"; None without one, and in the picker.
+    kind: str | None
 
 
 class LinkShown(Answer):
@@ -186,6 +189,9 @@ class _Strict(BaseModel):
 class RefIn(_Strict):
     type: str = Field(min_length=1, max_length=MAX_TYPE)
     id: str = Field(max_length=36)
+    #: One of the player's kinds, or None for none. Left out, a placement that
+    #: keeps its item keeps its kind.
+    kind: str | None = Field(default=None, max_length=MAX_KIND)
 
 
 class LinkIn(_Strict):

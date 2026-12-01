@@ -373,19 +373,20 @@ def _link(placement: Placement) -> dict[str, Any] | None:
     }
 
 
-def _ref(ref: refs.Ref, kind: str) -> dict[str, Any]:
+def _ref(ref: refs.Ref, type_: str, kind: str | None) -> dict[str, Any]:
     return {
-        "type": kind,
+        "type": type_,
         "id": str(ref.id),
         "title": ref.title,
         "line": ref.line,
         "image": ref.image,
         "path": ref.path,
+        "kind": kind,
     }
 
 
-def _admin_ref(ref: refs.Ref, kind: str) -> dict[str, Any]:
-    return {**_ref(ref, kind), "live": ref.live}
+def _admin_ref(ref: refs.Ref, type_: str, kind: str | None = None) -> dict[str, Any]:
+    return {**_ref(ref, type_, kind), "live": ref.live}
 
 
 def _admin_placement(each: _Seen) -> dict[str, Any]:
@@ -399,7 +400,7 @@ def _admin_placement(each: _Seen) -> dict[str, Any]:
         "id": str(placement.id),
         "item": item,
         "ref": (
-            _admin_ref(each.found, cast(str, placement.ref_type))
+            _admin_ref(each.found, cast(str, placement.ref_type), placement.kind)
             if isinstance(each.found, refs.Ref)
             else None
         ),
@@ -480,7 +481,7 @@ async def live_slot(db: AsyncSession, key: str) -> dict[str, Any] | None:
             {
                 "id": str(placement.id),
                 "ref": (
-                    _ref(each.found, cast(str, placement.ref_type))
+                    _ref(each.found, cast(str, placement.ref_type), placement.kind)
                     if isinstance(each.found, refs.Ref)
                     else None
                 ),
@@ -703,6 +704,10 @@ class _Wanted:
     link: tuple[str, str, str, str | None] | None
     starts_at: datetime | None
     ends_at: datetime | None
+    #: An item's kind, and whether the save sent one: left out, a kept item
+    #: keeps the kind it has.
+    ref_kind: str | None = None
+    ref_kind_sent: bool = False
 
     @property
     def same_item(self) -> bool:
@@ -712,6 +717,11 @@ class _Wanted:
             and self.ref is not None
             and (self.kept.ref_type, self.kept.ref_id) == self.ref
         )
+
+
+def _check_kind(slot: Slot, kind: str | None, field: str) -> None:
+    if kind is not None and kind not in {each["key"] for each in slot.kinds}:
+        raise _invalid(field, "featured.unknown_kind", "This player has no kind by that key.")
 
 
 def _check_row(slot: Slot, index: int, item: PlacementIn, kept: Placement | None) -> _Wanted:
@@ -725,13 +735,21 @@ def _check_row(slot: Slot, index: int, item: PlacementIn, kept: Placement | None
             f"{where}.ends_at", "featured.bad_dates", "Its end has to be after its start."
         )
     if item.ref is not None:
-        kind = item.ref.type
-        if kind == YOUTUBE or kind not in slot.accepts:
+        type_ = item.ref.type
+        if type_ == YOUTUBE or type_ not in slot.accepts:
             raise _invalid(
-                f"{where}.ref", "featured.not_accepted", f"This player doesn't take {kind}."
+                f"{where}.ref", "featured.not_accepted", f"This player doesn't take {type_}."
             )
+        _check_kind(slot, item.ref.kind, f"{where}.ref.kind")
         return _Wanted(
-            index, kept, (kind, _uuid(item.ref.id, f"{where}.ref.id")), None, starts_at, ends_at
+            index,
+            kept,
+            (type_, _uuid(item.ref.id, f"{where}.ref.id")),
+            None,
+            starts_at,
+            ends_at,
+            ref_kind=item.ref.kind,
+            ref_kind_sent="kind" in item.ref.model_fields_set,
         )
     link = cast(Any, item.link)
     if YOUTUBE not in slot.accepts:
@@ -748,10 +766,7 @@ def _check_row(slot: Slot, index: int, item: PlacementIn, kept: Placement | None
             "featured.no_title",
             "A video needs a title of 1 to 200 characters.",
         )
-    if link.kind is not None and link.kind not in {each["key"] for each in slot.kinds}:
-        raise _invalid(
-            f"{where}.link.kind", "featured.unknown_kind", "This player has no kind by that key."
-        )
+    _check_kind(slot, link.kind, f"{where}.link.kind")
     return _Wanted(
         index, kept, None, (youtube.watch(ident), ident, title, link.kind), starts_at, ends_at
     )
@@ -852,10 +867,14 @@ async def save_placements(
     for position, each in enumerate(wanted):
         row = each.kept or Placement(id=uuid.uuid4(), slot_key=key, created_at=now)
         if each.same_item:
-            pass  # the same item: its type and id stay as they are
+            # The same item: its type and id stay as they are, and its kind
+            # unless the save sent one.
+            if each.ref_kind_sent:
+                row.kind = each.ref_kind
         elif each.ref is not None:
             row.ref_type, row.ref_id = each.ref
-            row.url = row.video_id = row.title = row.kind = None
+            row.url = row.video_id = row.title = None
+            row.kind = each.ref_kind
         else:
             url, video, title, kind = cast(tuple[str, str, str, str | None], each.link)
             row.ref_type, row.ref_id = None, None

@@ -3,7 +3,8 @@
 // what's playing now and what's next, the list in order with its dates and pills,
 // and one save bar for every player changed: "Save and go live" puts each list on
 // the site at once. A save someone else got to first asks theirs or mine. The tab
-// is in the address (`?slot=`), as the Dashboard's links name it.
+// is in the address (`?slot=`), as the Dashboard's links name it. A file uploaded
+// from the picker (`refs.upload`, 0.2.1) joins its player's list once it's in.
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -13,6 +14,7 @@ import {
   ApiProblem,
   Button,
   Card,
+  Dialog,
   EmptyState,
   Icon,
   LoadError,
@@ -23,14 +25,17 @@ import {
   buttonClass,
   failureWords,
   useSession,
+  useSlot,
   useToast,
   useUnsavedGuard,
   type SettingsConflict,
+  type UnsavedGuard,
 } from "@/kernel";
 
 import {
   LIVE,
   MAX_PLACEMENTS,
+  PLACE,
   SLOT,
   SLOTS,
   SLOT_MANAGE,
@@ -58,6 +63,7 @@ import { PasteLinks, type PastedVideo } from "../components/PasteLinks";
 import { Picker } from "../components/Picker";
 import { PlacementRow } from "../components/PlacementRow";
 import { SlotSettings } from "../components/SlotSettings";
+import { useUploads, type Offer, type Uploads } from "../components/uploads";
 import "../featured.css";
 
 /** A list being changed: the version it was read at, and its rows. */
@@ -67,6 +73,31 @@ type Conflict = { key: string; theirs: FullSlot; said: SettingsConflict };
 let made = 0;
 /** A key for a row that isn't saved yet. */
 const newKey = () => `new-${String((made += 1))}`;
+
+/** An item picked or uploaded, as a new row of a list. */
+function rowFor(type: string, ref: AdminRef, key: string): Row {
+  return { id: null, key, item: { type, id: ref.id }, ref, removed: false, link: null, kind: null, starts_at: null, ends_at: null };
+}
+
+function without(drafts: Record<string, Draft>, key: string): Record<string, Draft> {
+  return Object.fromEntries(Object.entries(drafts).filter(([each]) => each !== key));
+}
+
+/** The question a move away asks while a file is on its way: leaving stops it. */
+function StillGoing({ guard, changed }: { guard: UnsavedGuard; changed: boolean }) {
+  if (!guard.asking) return null;
+  return (
+    <Dialog title="A file is still going up" onClose={guard.stay}>
+      <p className="mf-dialog-lead">If you leave now, it stops{changed ? ", and the changes you haven't saved are lost" : ""}.</p>
+      <div className="mf-dialog-actions">
+        <Button variant="primary" onClick={guard.stay}>
+          Stay
+        </Button>
+        <Button onClick={guard.leave}>Leave anyway</Button>
+      </div>
+    </Dialog>
+  );
+}
 
 function problemOf(error: unknown): string {
   if (error instanceof ApiProblem) return Object.values(error.errors).flat().join(" ") || error.detail;
@@ -96,9 +127,11 @@ type PanelProps = {
   onSettings: () => void;
   onResolve: (choice: "theirs" | "mine") => void;
   onCancelConflict: () => void;
+  offers: readonly Offer[];
+  uploads: Uploads;
 };
 
-function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving, onRows: edit, onSettings, onResolve, onCancelConflict }: PanelProps) {
+function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving, onRows: edit, onSettings, onResolve, onCancelConflict, offers, uploads }: PanelProps) {
   // Nothing changes while a save is on its way, so its answer never drops an edit made meanwhile (Codex on #157).
   const onRows = (next: Row[]) => {
     if (!saving) edit(next);
@@ -125,7 +158,7 @@ function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving
   };
   const addRef = (type: string, ref: AdminRef) => {
     if (rows.length >= MAX_PLACEMENTS) return;
-    onRows([...rows, { id: null, key: newKey(), item: { type, id: ref.id }, ref, removed: false, link: null, starts_at: null, ends_at: null }]);
+    onRows([...rows, rowFor(type, ref, newKey())]);
   };
   const addVideos = (videos: PastedVideo[]) => {
     onRows([
@@ -137,6 +170,7 @@ function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving
         ref: null,
         removed: false,
         link: { url: video.url, video_id: video.video_id, title: video.title, kind: video.kind },
+        kind: null,
         starts_at: null,
         ends_at: null,
       })),
@@ -234,7 +268,7 @@ function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving
                   setDating(at);
                 }}
                 onKind={(kind) => {
-                  if (row.link) change(at, { link: { ...row.link, kind } });
+                  change(at, row.link ? { link: { ...row.link, kind } } : { kind });
                 }}
                 dragging={dragging}
                 onDragging={setDragging}
@@ -254,7 +288,15 @@ function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving
           onAdd={addRef}
           onClose={() => {
             setPicking(null);
+            uploads.prune(slot.key);
           }}
+          offers={offers}
+          uploads={uploads.all.filter((each) => each.slotKey === slot.key)}
+          room={room}
+          onFiles={(offer, files) => {
+            uploads.start(slot.key, offer, files);
+          }}
+          onCancelUpload={uploads.cancel}
         />
       ) : null}
       {pasting ? (
@@ -302,6 +344,36 @@ export default function Players() {
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<AdminSlot | "new" | null>(null);
   const busy = useRef(false);
+  // An upload's offer shows to whoever may both make the thing (its entry's permission,
+  // which useSlot checks) and change a player.
+  const entries = useSlot("refs.upload");
+  const offers = session.status === "signed-in" && session.can(PLACE) ? entries : [];
+
+  const slotKeyOf = (key: string) => ["get", SLOT, { params: { path: { key } } }] as const;
+  /** A thing made from a file joins its player's list, whatever's there now. */
+  const place = (key: string, type: string, ref: AdminRef) => {
+    const rowKey = newKey();
+    setDrafts((now) => {
+      const full = queryClient.getQueryData<FullSlot>(slotKeyOf(key));
+      const draft = now[key];
+      const rows = draft?.rows ?? (full?.items ?? []).map(rowOf);
+      if (rows.length >= MAX_PLACEMENTS || rows.some((row) => row.item?.type === type && row.item.id === ref.id)) return now;
+      return { ...now, [key]: { version: draft?.version ?? full?.version ?? 1, rows: [...rows, rowFor(type, ref, rowKey)] } };
+    });
+  };
+  /** A thing made is ready: its row reads it again, saved or not. */
+  const readAgain = (key: string, type: string, ref: AdminRef) => {
+    setDrafts((now) => {
+      const draft = now[key];
+      if (!draft) return now;
+      const rows = draft.rows.map((row) => (row.item?.type === type && row.item.id === ref.id ? { ...row, ref, removed: false } : row));
+      return { ...now, [key]: { ...draft, rows } };
+    });
+    void queryClient.invalidateQueries({ queryKey: slotKeyOf(key) });
+    void queryClient.invalidateQueries({ queryKey: ["get", SLOTS] });
+    void queryClient.invalidateQueries({ queryKey: ["get", LIVE] });
+  };
+  const uploads = useUploads({ onMade: place, onReady: readAgain });
 
   const fullOf = (key: string): FullSlot | undefined => fulls[slots.findIndex((slot) => slot.key === key)]?.data;
   const savedRows = (key: string): Row[] => (fullOf(key)?.items ?? []).map(rowOf);
@@ -317,7 +389,7 @@ export default function Players() {
   const selected = params.get("slot") ?? slots[0]?.key ?? "";
 
   const drop = (key: string) => {
-    setDrafts((now) => Object.fromEntries(Object.entries(now).filter(([each]) => each !== key)));
+    setDrafts((now) => without(now, key));
   };
   const setRows = (key: string, rows: Row[]) => {
     setRefused(null);
@@ -356,8 +428,14 @@ export default function Players() {
             body: { version: draft.version, items: bodyOf(draft.rows) },
           });
           if (data) queryClient.setQueryData(["get", SLOT, { params: { path: { key } } }], data);
-          // Only the draft this save sent: one that differs is kept, to be saved again.
-          setDrafts((now) => (now[key] === draft ? Object.fromEntries(Object.entries(now).filter(([each]) => each !== key)) : now));
+          // The draft this save sent goes. Only an upload changes a list while it saves:
+          // what it added goes on the saved list, at its version, to be saved next.
+          setDrafts((now) => {
+            const current = now[key];
+            if (!current || !data) return now;
+            const added = current.rows.filter((row) => !draft.rows.some((sent) => sent.key === row.key));
+            return added.length ? { ...now, [key]: { version: data.version, rows: [...data.items.map(rowOf), ...added] } } : without(now, key);
+          });
           if (conflict?.key === key) setConflict(null);
           void queryClient.invalidateQueries({ queryKey: ["get", SLOTS] });
           void queryClient.invalidateQueries({ queryKey: ["get", LIVE] });
@@ -406,7 +484,7 @@ export default function Players() {
     void saveAll([{ key, draft }]);
   }
 
-  const guard = useUnsavedGuard(count > 0, async () => ((await saveAll()) ? null : ""));
+  const guard = useUnsavedGuard(count > 0 || uploads.sending, async () => ((await saveAll()) ? null : ""));
 
   const lead = "Choose what plays in the homepage's players, in what order, and when.";
   const actions = (
@@ -490,6 +568,8 @@ export default function Players() {
                 onCancelConflict={() => {
                   setConflict(null);
                 }}
+                offers={offers}
+                uploads={uploads}
               />
             ) : null,
           };
@@ -512,7 +592,7 @@ export default function Players() {
           setConflict(null);
         }}
       />
-      <UnsavedDialog guard={guard} what="These players" />
+      {uploads.sending ? <StillGoing guard={guard} changed={count > 0} /> : <UnsavedDialog guard={guard} what="These players" several />}
       {settings ? (
         <SlotSettings
           slot={settings === "new" ? null : settings}

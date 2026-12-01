@@ -1,5 +1,15 @@
 # Changelog: featured
 
+## 0.2.1
+
+- The picker's uploads (`dev plans/contracts/video-and-players.md` §2 G, decision 0084): it draws the `refs.upload` entries of the type it adds (decision 0081) for a person holding the entry's permission and `featured.placement.manage`: the button and hint at its top, a row per file with its percent and Cancel, then the thing made added to the list, its words from the entry's `readiness` until that answers null. Files go one at a time, go on after the picker closes, and the page asks before it's left while one is going.
+- Kinds on items: `RefIn.kind` and `RefShown.kind`, checked against the player's kinds as a link's is; a row of an item has the kind select where its player has kinds. A save that leaves `kind` out keeps a placement's own.
+- Hook 11's `USES` (`refs.py`): where featured places another module's item, one use for each player holding it, whatever its dates, so media shows "Used in" for a video and holds its delete.
+- A video type's pictures are 16 by 9.
+- VM Website's board check of 0.2.0: the strip's words at 16px (F1); where a player shows, what it takes, a row's line and a named player's facts at the font's own line (F2); the settings' foot right under the Dashboard mark's row (F4). F3 is the kit's, and the board moved to it.
+- The picker's "Added" button's name begins with "Added", so what's heard holds what's seen (WCAG 2.5.3).
+- Migration `featured_0003`: an item's placement may hold a kind.
+
 ## 0.2.0
 
 - Players the site names (VM Website's ask P2; `dev plans/contracts/video-and-players.md` §2 G, decision 0082): a site names its players and where each shows in its `app/site/options.py`, `featured.public.Players` of `Player(key, label, accepts, shows_on, kinds=(), on_dashboard=False)`, featured's `SITE_OPTIONS` (hook 12). Each checks itself as it's made: a bad or repeated key, an empty or repeated `accepts`, a name or place too long, or a bad kind is a `ValueError` at the site's import.

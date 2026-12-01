@@ -1,12 +1,16 @@
 // The picker (`dev plans/contracts/featured.md` §8, 7): what "Add track" opens. A
 // search, a type's filter where the player takes two, a page of the site's things
 // at a time with Load more, drafts too (they go live with their own page), and Add.
+// Where a module offers to make the type from a file (`refs.upload`, 0.2.1), its
+// button and hint are at the top, and each file's row above the list.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button, Dialog, Field, Input, LoadError, Select } from "@/kernel";
 
 import { SLOT, api, singular, type AdminRef, type TypeLabel } from "../api";
+import { Cover, UploadOffer, UploadRow } from "./UploadRows";
+import type { Offer, Upload } from "./uploads";
 
 export type PickerProps = {
   slotKey: string;
@@ -18,9 +22,17 @@ export type PickerProps = {
   taken: ReadonlySet<string>;
   onAdd: (type: string, ref: AdminRef) => void;
   onClose: () => void;
+  /** The offers to make a thing from a file that this person may use, of any type. */
+  offers: readonly Offer[];
+  /** This player's uploads, going up or in. */
+  uploads: readonly Upload[];
+  /** How many more the list holds. */
+  room: number;
+  onFiles: (offer: Offer, files: File[]) => void;
+  onCancelUpload: (n: number) => void;
 };
 
-export function Picker({ slotKey, types, first, taken, onAdd, onClose }: PickerProps) {
+export function Picker({ slotKey, types, first, taken, onAdd, onClose, offers, uploads, room, onFiles, onCancelUpload }: PickerProps) {
   const [type, setType] = useState(first);
   const [typed, setTyped] = useState("");
   const [words, setWords] = useState("");
@@ -38,10 +50,25 @@ export function Picker({ slotKey, types, first, taken, onAdd, onClose }: PickerP
     // The app's own retry rule: a network failure or a 5xx is tried again, a refusal isn't (cubic on #157).
     getNextPageParam: (last) => last.next_cursor,
   });
-  const found = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const going = uploads.filter((each) => each.type === type);
+  // A thing with a row of its own up top isn't listed twice.
+  const shown = new Set(going.map((each) => each.ref?.id));
+  const found = (pages.data?.pages.flatMap((page) => page.items) ?? []).filter((ref) => !shown.has(ref.id));
   return (
     <Dialog title={`Add ${singular(label)}`} onClose={onClose} wide>
       <div className="mf-featured-stack">
+        {offers
+          .filter((offer) => offer.type === type)
+          .map((offer) => (
+            <UploadOffer
+              key={offer.key}
+              offer={offer}
+              disabled={room <= 0}
+              onFiles={(files) => {
+                onFiles(offer, files);
+              }}
+            />
+          ))}
         <form
           role="search"
           className="mf-featured-search"
@@ -86,17 +113,32 @@ export function Picker({ slotKey, types, first, taken, onAdd, onClose }: PickerP
           <p className="mf-featured-hint" role="status">
             Looking…
           </p>
-        ) : found.length === 0 ? (
+        ) : found.length === 0 && going.length === 0 ? (
           <p className="mf-featured-hint" role="status">
             {words ? `Nothing in ${label.toLowerCase()} matches “${words}”.` : `There are no ${label.toLowerCase()} yet.`}
           </p>
-        ) : (
+        ) : null}
+        {going.length || found.length ? (
           <ul className="mf-featured-choices" aria-label={label}>
+            {going.map((upload) => (
+              <UploadRow
+                key={upload.n}
+                upload={upload}
+                added={upload.ref !== null && taken.has(`${type}:${upload.ref.id}`)}
+                full={room <= 0}
+                onAdd={(ref) => {
+                  onAdd(type, ref);
+                }}
+                onCancel={() => {
+                  onCancelUpload(upload.n);
+                }}
+              />
+            ))}
             {found.map((ref) => {
               const added = taken.has(`${type}:${ref.id}`);
               return (
                 <li key={ref.id} className="mf-featured-choice">
-                  {ref.image ? <img className="mf-featured-cover" src={ref.image} alt="" width={44} height={44} loading="lazy" /> : <span className="mf-featured-cover mf-featured-cover--none" aria-hidden="true" />}
+                  <Cover type={type} image={ref.image} />
                   <span className="mf-featured-words">
                     <span className="mf-featured-title">{ref.title}</span>
                     <span className="mf-featured-line">{ref.live ? ref.line : `${ref.line}. Not on the site yet: it shows once it's live.`}</span>
@@ -104,8 +146,8 @@ export function Picker({ slotKey, types, first, taken, onAdd, onClose }: PickerP
                   <Button
                     size="small"
                     icon={added ? "check" : "plus"}
-                    aria-label={added ? `${ref.title} is in the list` : `Add ${ref.title}`}
-                    disabled={added}
+                    aria-label={added ? `Added: ${ref.title} is in the list` : `Add ${ref.title}`}
+                    disabled={added || room <= 0}
                     onClick={() => {
                       onAdd(type, ref);
                     }}
@@ -116,7 +158,7 @@ export function Picker({ slotKey, types, first, taken, onAdd, onClose }: PickerP
               );
             })}
           </ul>
-        )}
+        ) : null}
         <div className="mf-dialog-actions">
           {pages.hasNextPage ? (
             <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
