@@ -766,3 +766,32 @@ async def test_a_kind_an_item_has_cant_leave_the_player(db: AsyncSession, source
             by=None,
         ),
     )
+
+
+async def test_a_kind_the_site_dropped_is_refused_though_a_save_leaves_it_out(
+    db: AsyncSession, sources: Sources
+) -> None:
+    """The site's code may stop naming a kind that placements hold (decision
+    0082): the next save refuses it by name, sent or left out (CodeRabbit on
+    #192). An item that's gone is left out of the save, whatever its kind."""
+    slot = await _slot(db, kinds=KINDS)
+    ident = sources.tracks.add()
+    full = await _save(db, slot, _item_with(ident, kind="poetry"))
+    slot.kinds = [{"key": "music-video", "label": "Music video"}]
+    await db.flush()
+    problem = await _refused(
+        "featured.unknown_kind",
+        service.save_placements(
+            db, slot.key, slot.version, [await _kept(full["items"][0])], by=None
+        ),
+    )
+    assert list(problem.errors) == ["items.0.ref.kind"]
+    sources.tracks.drop(ident)
+    left = await _save(db, slot, await _kept(full["items"][0]))
+    assert left["items"] == []
+    again = sources.tracks.add()
+    full = await _save(db, slot, _item_with(again, kind="music-video"))
+    slot.kinds = [{"key": "poetry", "label": "Poetry"}]
+    await db.flush()
+    cleared = await _save(db, slot, await _kept(full["items"][0], kind=None))
+    assert cleared["items"][0]["ref"]["kind"] is None

@@ -79,6 +79,13 @@ function rowFor(type: string, ref: AdminRef, key: string): Row {
   return { id: null, key, item: { type, id: ref.id }, ref, removed: false, link: null, kind: null, starts_at: null, ends_at: null };
 }
 
+/** A row a save answered, or what's been read since it was sent: its item made ready meanwhile. */
+function readySince(now: readonly Row[], row: Row): Row {
+  if (!row.item || !row.ref || row.ref.live) return row;
+  const since = now.find((each) => each.item?.type === row.item?.type && each.item?.id === row.item?.id);
+  return since?.ref?.live ? { ...row, ref: since.ref } : row;
+}
+
 function without(drafts: Record<string, Draft>, key: string): Record<string, Draft> {
   return Object.fromEntries(Object.entries(drafts).filter(([each]) => each !== key));
 }
@@ -434,9 +441,13 @@ export default function Players() {
             const current = now[key];
             if (!current || !data) return now;
             const added = current.rows.filter((row) => !draft.rows.some((sent) => sent.key === row.key));
-            return added.length ? { ...now, [key]: { version: data.version, rows: [...data.items.map(rowOf), ...added] } } : without(now, key);
+            if (!added.length) return without(now, key);
+            const saved = data.items.map((item) => readySince(current.rows, rowOf(item)));
+            return { ...now, [key]: { version: data.version, rows: [...saved, ...added] } };
           });
           if (conflict?.key === key) setConflict(null);
+          // The answer may be older than a read made meanwhile, or hold an item that's ready since.
+          void queryClient.invalidateQueries({ queryKey: slotKeyOf(key) });
           void queryClient.invalidateQueries({ queryKey: ["get", SLOTS] });
           void queryClient.invalidateQueries({ queryKey: ["get", LIVE] });
         } catch (error) {

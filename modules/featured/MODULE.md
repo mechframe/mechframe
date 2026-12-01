@@ -69,7 +69,7 @@ OPTIONS: dict[str, object] = {
 - Site options (hook 12): `__init__.py`'s `SITE_OPTIONS` is `Players`, given in the site's `app/site/options.py` as `OPTIONS["featured"]` (see Install notes).
 - Web `public.ts`: `useFeatured(key)`, and the types `LiveSlot`, `LivePlacement`, `LinkShown` and `Kind`.
 - A module whose things a slot may take gives them in its own `refs.py` (hook 11, decision 0072); featured never imports it. One that can make a thing from a file gives a `refs.upload` entry in its web binding (decision 0081), and the picker draws it.
-- A kept placement's kind stays when a save's `ref` leaves `kind` out, as Players does for an item whose module is off; `"kind": null` clears it.
+- A kept placement's kind stays when a save's `ref` leaves `kind` out, as Players does for an item whose module is off, while its player has that kind (else 422 `featured.unknown_kind`); `"kind": null` clears it.
 - A type named `<module>.video` is drawn with a 16 by 9 picture, as a video's.
 
 ## Known limits

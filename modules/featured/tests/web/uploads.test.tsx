@@ -340,7 +340,9 @@ describe("a file from the picker", () => {
   it("keeps what lands while the list saves, to be saved next at the new version", async () => {
     let finish: (answer: Answer) => void = () => undefined;
     const saved: FullSlot = { ...SPOTLIGHT, version: 5, items: [placement(OLD, "Catalyst"), placement(NEXT, "Gather Around")] };
+    const site = { slot: SPOTLIGHT };
     const sent = routed({
+      "GET /api/featured/admin/slots/spotlight": () => ({ status: 200, body: site.slot }),
       "PUT /api/featured/admin/slots/spotlight/placements": () => new Promise<Answer>((resolve) => (finish = resolve)),
     });
     things = [ref(NEXT, "Gather Around"), ref(OLD, "Catalyst")];
@@ -359,6 +361,7 @@ describe("a file from the picker", () => {
     await waitFor(() => {
       expect(titles(list)).toEqual(["Catalyst", "Gather Around", "late"]);
     });
+    site.slot = saved;
     finish({ status: 200, body: saved });
     const bar = await screen.findByRole("region", { name: "Changes not saved" });
     await waitFor(() => {
@@ -376,10 +379,87 @@ describe("a file from the picker", () => {
       [`p-${NEXT}`, NEXT],
       [undefined, NEW],
     ]);
-    finish({ status: 200, body: { ...saved, version: 6, items: [...saved.items, placement(NEW, "late")] } });
+    site.slot = { ...saved, version: 6, items: [...saved.items, placement(NEW, "late")] };
+    finish({ status: 200, body: site.slot });
     picker = await openPicker();
     expect(within(picker).getByRole("button", { name: "Added: late is in the list" })).toBeDisabled();
   });
+});
+
+// --- ready while the list saves --------------------------------------------------------------
+
+describe("a thing made ready while its list saves", () => {
+  const stale = (version: number): FullSlot => ({
+    ...SPOTLIGHT,
+    version,
+    items: [placement(OLD, "Catalyst"), { ...placement(NEW, "late"), ref: ref(NEW, "late", false), state: "hidden" }],
+  });
+
+  /** An upload made and not ready, then a save held on its way until it is. */
+  async function saving(...files: string[]) {
+    let finish: (answer: Answer) => void = () => undefined;
+    const site = { slot: SPOTLIGHT };
+    const sent = routed({
+      "GET /api/featured/admin/slots/spotlight": () => ({ status: 200, body: site.slot }),
+      "PUT /api/featured/admin/slots/spotlight/placements": () => new Promise<Answer>((resolve) => (finish = resolve)),
+    });
+    const { list } = await players();
+    const picker = await openPicker();
+    await choose(picker, ...files.map((name) => wav(name)));
+    readiness.set(NEW, { percent: 10, words: "Making the stream file 10%", failed: false });
+    things = [ref(NEW, "late", false), ref(OLD, "Catalyst")];
+    (await run(0)).resolve({ id: NEW, title: "late" });
+    await within(picker).findByRole("button", { name: "Added: late is in the list" });
+    await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and go live" }));
+    await waitFor(() => {
+      expect(sent.some((request) => request.method === "PUT")).toBe(true);
+    });
+    things = [ref(NEW, "late"), ref(OLD, "Catalyst")];
+    readiness.set(NEW, null);
+    await waitFor(
+      () => {
+        expect(within(list).queryByText("Not on the site")).toBeNull();
+      },
+      { timeout: 5000 },
+    );
+    return {
+      list,
+      site,
+      answer: (answer: Answer) => {
+        finish(answer);
+      },
+    };
+  }
+
+  it("shows live once the save answers with what it saw before", async () => {
+    const { list, site, answer } = await saving("late.wav");
+    // What a read answers from now on, and what the save, sent earlier, answers.
+    site.slot = { ...stale(5), items: [placement(OLD, "Catalyst"), placement(NEW, "late")] };
+    answer({ status: 200, body: stale(5) });
+    await waitFor(() => {
+      expect(screen.queryByRole("region", { name: "Changes not saved" })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(within(list).queryByText("Not on the site")).toBeNull();
+    });
+    expect(titles(list)).toEqual(["Catalyst", "late"]);
+  }, 10_000);
+
+  it("stays live in a list another upload changed meanwhile", async () => {
+    const { list, site, answer } = await saving("late.wav", "later.wav");
+    things = [ref(NEXT, "later"), ref(NEW, "late"), ref(OLD, "Catalyst")];
+    (await run(1)).resolve({ id: NEXT, title: "later" });
+    await waitFor(() => {
+      expect(titles(list)).toEqual(["Catalyst", "late", "later"]);
+    });
+    site.slot = { ...stale(5), items: [placement(OLD, "Catalyst"), placement(NEW, "late")] };
+    answer({ status: 200, body: stale(5) });
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: "Changes not saved" })).toHaveTextContent("1 change not saved: later added");
+    });
+    expect(within(list).queryByText("Not on the site")).toBeNull();
+  }, 10_000);
 });
 
 // --- an item's kind --------------------------------------------------------------------------

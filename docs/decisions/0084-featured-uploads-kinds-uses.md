@@ -12,7 +12,7 @@
   4. **Cancel** stops a file until its last byte is in. After that the module is making the thing and a cancel couldn't stop it, so the button is off.
   5. **Leaving the page** while a file goes asks first ("A file is still going up"), as an unsaved list does. Closing the picker or changing tabs stops nothing.
   6. **While a save is on its way**, an upload is the one thing that may change a list: what lands is kept as a change on the saved list, at its new version, for the next save.
-  7. **Kinds on items** (`featured_0003`): `RefIn.kind` and `RefShown.kind`, refused as a link's is (`featured.unknown_kind` at `items.<n>.ref.kind`). A `ref` that leaves `kind` out keeps the kind its placement has: Players leaves it out for an item whose module is off, which it can't show, and a client that knows no kinds loses none.
+  7. **Kinds on items** (`featured_0003`): `RefIn.kind` and `RefShown.kind`, refused as a link's is (`featured.unknown_kind` at `items.<n>.ref.kind`). A `ref` that leaves `kind` out keeps the kind its placement has, while the player has it (a kind the site's code stopped naming is refused, as one sent is): Players leaves it out for an item whose module is off, which it can't show, and a client that knows no kinds loses none.
   8. **Uses** (`refs.py`'s `USES`): every placement of an item whatever its dates, answered as one `Use("<player's name> player", "/admin/featured?slot=<key>")` for each player holding it. A `Use` is a place, so the same thing twice in one player is one.
   9. **A video's picture** is 16 by 9 for a type named `<module>.video`: featured knows the shape from the name, not from media.
 - **Alternatives:**

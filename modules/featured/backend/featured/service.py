@@ -858,6 +858,11 @@ async def save_placements(
             claimed.add(ident)
         wanted.append(_check_row(slot, index, item, kept))
     wanted = await _check_items(db, wanted)
+    for each in wanted:
+        # A kind the save left out is kept only while the player has it: one the
+        # site's code stopped naming is refused, as one sent is.
+        if each.same_item and not each.ref_kind_sent:
+            _check_kind(slot, cast(Placement, each.kept).kind, f"items.{each.index}.ref.kind")
     now = clock.now()
     keep_ids = {each.kept.id for each in wanted if each.kept is not None}
     gone = [ident for ident in there if ident not in keep_ids]
