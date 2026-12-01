@@ -21,22 +21,22 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.1.4 (0.2.0 is #188, open) |
-  | pages, blog, contact | 0.1.1, 0.1.9, 0.1.2 |
-  | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.6 |
+  | media | 0.2.0 |
+  | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
+  | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.7 |
   | audio-player, featured, social | 0.1.2, 0.2.0, 0.1.0 |
-  | reactions, portfolio, comments, roster | 0.2.1, 0.1.0, 0.1.1, 0.1.2 |
+  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.1 (0.1.2 is #190, open), 0.1.3 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
   - It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed.
   - Its steps 1 and 2 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
-- **Step 3** (roster, portfolio, reactions, comments): VM Website's checks pass but for comments' E2 and E3, which are comments 0.1.2, committed on the local branch `fix/comments-0-1-2-boards`. It closes once those are measured.
+- **Step 3** (roster, portfolio, reactions, comments): VM Website's checks pass but for comments' E2 and E3, which are comments 0.1.2, #190, open. It closes once those are measured.
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
-  - In: #178, #179, #183, #186 and #187; #188, media 0.2.0's videos, is open.
+  - In: #178, #179, #183, #186, #187 and #188 (media 0.2.0's videos).
   - Left: featured 0.2.1 and media 0.2.1.
 - **Next, main lane** (`dev plans/2026-11-30-next-session-m4s-featured-picker.md`):
-  - land #188, then push and land comments 0.1.2;
+  - land #190 (comments 0.1.2), and #189 (this handoff) if it isn't on `main`;
   - then featured 0.2.1 with VM Website's Players F1, F2 and F4;
   - then media 0.2.1, then the e2e bucket.
 - **Side lane**, in a worktree: M19, discography's "Link it", contract first (`dev plans/2026-11-30-side-lane-m19-link-it.md`). Two lanes run at once ("Two lanes", below).
@@ -48,12 +48,13 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 2026-11-30, about 15:30 to 19:45 Eastern (Claude Code, the owner's machine): session M4r, the main lane.
 
 - **Landed** #184 (comments 0.1.1, reactions 0.2.1) and #185 (M4q's handoff). The ledger is republished.
-- **#188, media 0.2.0's videos (open at the close; decision 0083):**
+- **#188, media 0.2.0's videos, landed (ecbb621; decision 0083):**
   - Media's Video tab; uploads straight to the bucket after the browser checks an MP4's codecs; the first frame as the video's own poster; captions and a YouTube link; `media.video` in hook 11 and "Upload a video" in `refs.upload`.
   - `Landed` gains the file's name, and `media-src` may take `blob:` (SPEC 6 and 15).
   - The modules that require media take 0.2, and every recipe with media gains embeds.
-  - Codex's 3 and CodeRabbit's 14 review findings are answered: all fixed but one, which is documented.
-- **comments 0.1.2** (E2, E3), committed locally and not pushed: it goes once #188 has landed.
+  - Three review rounds from Codex and CodeRabbit: every finding fixed but one, which is documented.
+- **comments 0.1.2** (E2, E3) is #190, open with the full suite green.
+- **The owner's calls on CI and suites:** decision 0009 is amended (CI once per session in private repos; the full local suite once per session at most, and none before a push where CI is free, as here). CI now prints the 30 slowest tests, to pick which to mark `slow`.
 - **The side lane** landed #186 (featured 0.2.0) and #187 (discography 0.1.6).
 
 ## Read order
@@ -154,7 +155,7 @@ MechFrame runs two agents at once, the owner's parallel work under `C:\DEV\CLAUD
   - **PR numbers** come from GitHub just before each push, never predicted across lanes.
   - **Generated files** are taken from `main` and made again after merging it, never merged by hand: `docs/progress.json` then `python -m tools.progress`, `catalog.json`, the committed OpenAPI specs and `schema.ts` files, `package.json`'s `api:*` scripts, `docs/HOST-VARIABLES.md` then `python -m tools.host_variables`, and SPEC's change log.
   - **The worktree** uses the main checkout's `.venv` python and a junction to its `node_modules`. Remove the junction (`cmd /c rmdir`) before `git worktree remove`. Playwright finds no tests there: run end-to-end specs from the main checkout.
-  - **One full suite at a time on this PC.** The main lane runs the full suite before it pushes. The side lane runs its own module's suites, lint and types, then lets CI's full suite gate its PR (the owner, 2026-11-22).
+  - **No full local suite before a push** (the owner, 2026-11-30; `C:\DEV\knowledge\decisions\0009-actions-minutes.md`, rule 9). Both lanes run the targeted set: the changed modules' tests, `tests/`, `kernel/tests/contract/`, lint, types and Vitest. CI's full suite, free on this public repo, gates every PR. A landing mid-work means a merge and the targeted set again, never a full rerun.
   - **One end-to-end run at a time:** `harness.e2e` drops and makes again the one database `mechframe_e2e`. Tell the other lane before a run, and after it.
   - **Landing:** merge `main` into the branch, run that lane's suites green, then fast-forward, as above.
   - **The review bots' quota is shared:** push each branch once, then fixes batched.

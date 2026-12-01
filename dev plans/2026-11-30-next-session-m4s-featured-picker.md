@@ -12,14 +12,15 @@ Run from `C:\DEV\AI-DevKit`, the main checkout, on `main`. Follow this file from
 ## 3. State (verify it)
 
 Checked 2026-11-30, about 19:45 Eastern (00:45 UTC on 1 December):
-- **`main`:** 3457ade (#187, the side lane's discography 0.1.6).
-- **Open:** #188 (`feat/media-videos`, 8550139), media 0.2.0. Every local suite was green before its first push. CI was running on its review fixes; all 17 threads are answered and resolved, Codex is asked again, and Auto-fix is on. comments 0.1.2 is committed on the local branch `fix/comments-0-1-2-boards` (af0e65d), not pushed: it predicts #190 (#189 is this handoff), so take the number from GitHub first. Also this handoff's docs PR (`docs/m4r-handoff`).
-- **On `main` since M4q:** featured 0.2.0 (#186) and discography 0.1.6 (#187), the side lane's. Not on `main` yet: media 0.2.0 (#188) and comments 0.1.2 (local).
+- **`main`:** ecbb621 (#188, media 0.2.0).
+- **Open:** #190 (`fix/comments-0-1-2-boards`), comments 0.1.2, its full suite green before the push and CI pending. #189 (`docs/m4r-handoff`), this handoff, if it isn't on `main` yet. Auto-fix is on for both.
+- **On `main` since M4q:** featured 0.2.0 (#186) and discography 0.1.6 (#187), the side lane's, and media 0.2.0 (#188). Not on `main` yet: comments 0.1.2 (#190).
 - **Progress:** 82% (51 of 62). Step 3 closes once VM Website measures comments' E2 and E3. Step 2b has featured 0.2.1 and media 0.2.1 left.
 - **Review bots:** cubic is out of quota until 18 December. Ask Codex again with `@codex review`.
 
 ## 4. The job, in order
 
+0. **Land #190** (comments 0.1.2), and #189 (this handoff) if it isn't on `main`, each by fast-forward once "CI result" is green on its head and no thread is open. Tell VM Website when #190 lands. If #189's CI printed its 30 slowest tests (`--durations=30`) and the owner hasn't picked yet, report them, so the owner can choose which to mark `slow`.
 1. **featured 0.2.1** (`dev plans/contracts/video-and-players.md` §2 G, the main lane's half; decision 0084; `featured_0003`):
    - **Kinds on items:** `RefIn.kind` and `RefShown.kind`, checked against the slot's kinds as a link's is; the placement check allows `kind` on an item.
    - **The picker** draws the `refs.upload` entries of the type it adds, for a person holding the entry's permission and `featured.placement.manage`: the button and hint at its top, a row per file ("40% of 12 MB. It's added to the list and to Music when it's in.", progress, Cancel), then the thing made added to the list, its line from `readiness` until that answers null.
@@ -46,7 +47,7 @@ Checked 2026-11-30, about 19:45 Eastern (00:45 UTC on 1 December):
 
 ## 6. Environment and traps
 
-- **Full Python suite:** about 30 minutes. Merge `main` first, then run it in the background: `$env:PYTHONUTF8 = "1"; $env:MECHFRAME_REQUIRE_DB = "1"; .venv\Scripts\python.exe -m pytest -q -rfE`. Edit nothing while it runs. If the other lane lands mid-run, stop it, merge, and start again.
+- **Suites (the owner, 2026-11-30):** no full local suite before a push. Run the changed modules' tests, `tests/` and `kernel/tests/contract/`, with lint, types and Vitest; CI's full suite is the gate. If the other lane lands mid-work, merge and run the targeted set again.
 - **E2E:** `npm run build`, then `node node_modules/@playwright/test/cli.js test <spec> --workers=1`.
 - **A version bump:** grep every manifest's `requires` for the module. A 0.x minor bump needs each dependent widened in a patch. Then `tools.openapi`, `mechframe catalog` (`$env:PYTHONPATH = "cli"`) and `tools.host_variables`; a summary change makes HOST-VARIABLES stale too.
 - **Patch scripts:** Write tool, then `python -I <file>`. Heredocs decode backslashes.
