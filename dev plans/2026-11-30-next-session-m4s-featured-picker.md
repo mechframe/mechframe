@@ -20,7 +20,7 @@ Checked 2026-11-30, about 19:45 Eastern (00:45 UTC on 1 December):
 
 ## 4. The job, in order
 
-0. **Land #189** (this handoff) if it isn't on `main`, by fast-forward once "CI result" is green on its head and no thread is open. VM Website Dev 36 is measuring comments 0.1.2's E2 and E3; step 3 closes when it reports them exact.
+0. **Land #189** (this handoff) if it isn't on `main`, by fast-forward once "CI result" (and "End to end" on a PR that touches code) is green on its head and no thread is open. VM Website Dev 36 is measuring comments 0.1.2's E2 and E3; step 3 closes when it reports them exact.
 1. **featured 0.2.1** (`dev plans/contracts/video-and-players.md` §2 G, the main lane's half; decision 0084; `featured_0003`):
    - **Kinds on items:** `RefIn.kind` and `RefShown.kind`, checked against the slot's kinds as a link's is; the placement check allows `kind` on an item.
    - **The picker** draws the `refs.upload` entries of the type it adds, for a person holding the entry's permission and `featured.placement.manage`: the button and hint at its top, a row per file ("40% of 12 MB. It's added to the list and to Music when it's in.", progress, Cancel), then the thing made added to the list, its line from `readiness` until that answers null.
@@ -48,7 +48,7 @@ Checked 2026-11-30, about 19:45 Eastern (00:45 UTC on 1 December):
 ## 6. Environment and traps
 
 - **Suites (the owner, 2026-11-30):** no full local suite before a push. Run the changed modules' tests, `tests/` and `kernel/tests/contract/`, with lint, types and Vitest; CI's full suite is the gate. If the other lane lands mid-work, merge and run the targeted set again.
-- **E2E:** `npm run build`, then `node node_modules/@playwright/test/cli.js test <spec> --workers=1`.
+- **E2E (the owner, 2026-12-01):** locally, the changed modules' specs only: `npm run build`, then `node node_modules/@playwright/test/cli.js test <spec> --workers=1`. CI runs the whole suite on every PR that touches code (`e2e.yml`), and it gates landing.
 - **A version bump:** grep every manifest's `requires` for the module. A 0.x minor bump needs each dependent widened in a patch. Then `tools.openapi`, `mechframe catalog` (`$env:PYTHONPATH = "cli"`) and `tools.host_variables`; a summary change makes HOST-VARIABLES stale too.
 - **Patch scripts:** Write tool, then `python -I <file>`. Heredocs decode backslashes.
 - **Line endings:** `npm run api:types` leaves every `schema.ts` looking modified with no diff; delete each and `git checkout --` it.
