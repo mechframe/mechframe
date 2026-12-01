@@ -316,28 +316,34 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
   const dirty = title !== null || link !== null;
   const guard = useUnsavedGuard(dirty, saveDraft);
 
-  async function settle(fresh: Video) {
+  /** The video as it's saved now. A title or link typed but not saved stays, unless this was their save:
+   * a poster or captions change answers the video without them (Codex on #188). */
+  async function settle(fresh: Video, keepDrafts = false) {
     queryClient.setQueryData(["get", ONE, { params: { path: { video_id: id } } }], fresh);
-    setTitle(null);
-    setLink(null);
-    onDirty(false);
+    if (!keepDrafts) {
+      setTitle(null);
+      setLink(null);
+      onDirty(false);
+    }
     await onChanged();
   }
 
-  async function change(body: { title?: string; youtube_url?: string | null; poster_image_id?: string | null }): Promise<string | null> {
+  async function change(body: { title?: string; youtube_url?: string | null; poster_image_id?: string | null }, keepDrafts = false): Promise<string | null> {
     if (!video) return null;
     setBusy(true);
     setProblem({});
     try {
       const { data } = await api.PATCH(ONE, { params: { path: { video_id: video.id } }, body: { version: video.version, ...body } });
-      if (data) await settle(data);
+      if (data) await settle(data, keepDrafts);
       return null;
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "media.changed") {
         await one.refetch();
-        setTitle(null);
-        setLink(null);
-        onDirty(false);
+        if (!keepDrafts) {
+          setTitle(null);
+          setLink(null);
+          onDirty(false);
+        }
         const said = "Someone changed this video since you opened it. It now reads as they left it.";
         setProblem({ form: said });
         return said;
@@ -385,7 +391,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
         body: form as never,
         bodySerializer: () => form,
       });
-      if (data) await settle(data);
+      if (data) await settle(data, true);
       toast({ tone: "success", text: "The captions are added." });
     } catch (error) {
       toast({ tone: "danger", text: error instanceof ApiProblem ? error.detail : "The captions didn't upload. Try again." });
@@ -399,7 +405,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     setBusy(true);
     try {
       const { data } = await api.DELETE("/api/media/admin/videos/{video_id}/captions", { params: { path: { video_id: video.id } } });
-      if (data) await settle(data);
+      if (data) await settle(data, true);
     } catch (error) {
       toast({ tone: "danger", text: error instanceof ApiProblem ? error.detail : "That didn't go through. Try again." });
     } finally {
@@ -425,7 +431,8 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     <Card className="mf-media-panel">
       <div className="mf-media-stage">
         {playing ? (
-          <video className="mf-media-player" src={video.src} poster={video.poster?.url} controls autoPlay playsInline preload="metadata" aria-label={video.title}>
+          // crossOrigin: the captions may be at the bucket's own address, which a <track> reads only with CORS (Codex on #188).
+          <video className="mf-media-player" src={video.src} poster={video.poster?.url} crossOrigin="anonymous" controls autoPlay playsInline preload="metadata" aria-label={video.title}>
             {video.captions ? <track kind="captions" src={video.captions} srcLang="en" label="Captions" /> : null}
           </video>
         ) : (
@@ -470,7 +477,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
               >
                 Pick from Media
               </Button>
-              <Button size="small" disabled={busy || video.poster_image_id === null} onClick={() => void change({ poster_image_id: null })}>
+              <Button size="small" disabled={busy || video.poster_image_id === null} onClick={() => void change({ poster_image_id: null }, true)}>
                 Use the first frame
               </Button>
             </span>
@@ -579,7 +586,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
           title="Choose a poster"
           onPick={(image) => {
             setPicking(false);
-            void change({ poster_image_id: image.id });
+            void change({ poster_image_id: image.id }, true);
           }}
           onClose={() => {
             setPicking(false);

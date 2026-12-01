@@ -267,3 +267,38 @@ describe("the Video tab", () => {
     expect(asked.some((path) => path.includes("/videos"))).toBe(false);
   });
 });
+
+describe("the Video tab's panel (Codex on #188)", () => {
+  const PICKED = video({ poster_image_id: "66666666-6666-4666-8666-666666666666" });
+
+  it("keeps a title typed but not saved when the poster changes", async () => {
+    routed({
+      "GET /api/media/admin/videos": { status: 200, body: { items: [PICKED], next_cursor: null, no_captions: 0 } },
+      [`GET /api/media/admin/videos/${PICKED.id}`]: { status: 200, body: { ...PICKED, used_in: [] } },
+      [`PATCH /api/media/admin/videos/${PICKED.id}`]: { status: 200, body: { ...PICKED, version: 2, poster_image_id: null, used_in: [] } },
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${PICKED.id}`, session: staff });
+    const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
+
+    await userEvent.clear(title);
+    await userEvent.type(title, "Live at the Paradise (full set)");
+    await userEvent.click(screen.getByRole("button", { name: "Use the first frame" }));
+
+    expect(await screen.findByRole("button", { name: "Use the first frame" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Title: what the site calls it" })).toHaveValue("Live at the Paradise (full set)");
+  });
+
+  it("plays with CORS, so captions from the bucket's own address load", async () => {
+    routed({
+      "GET /api/media/admin/videos": { status: 200, body: { items: [CAPTIONED], next_cursor: null, no_captions: 0 } },
+      [`GET /api/media/admin/videos/${CAPTIONED.id}`]: { status: 200, body: { ...CAPTIONED, used_in: [] } },
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${CAPTIONED.id}`, session: staff });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Play Live at the Paradise" }));
+
+    const player = document.querySelector("video.mf-media-player");
+    expect(player).toHaveAttribute("crossorigin", "anonymous");
+    expect(player?.querySelector("track")).toHaveAttribute("src", CAPTIONED.captions);
+  });
+});

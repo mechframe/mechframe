@@ -19,6 +19,7 @@
   - Replace on a video, as the board draws it. Not taken: the contract's non-goal (delete and upload again).
 - **Consequences:**
   - SPEC 6's uploads row says what `finish` answers, `Landed {key, size, content_type, public, filename}`.
+  - SPEC 15's third-party hosts: a module may give `media-src` `blob:`, which the browser needs to measure a picked file in a `<video>`; media's `CSP` does, so the site's policy has it only while media is on (Codex on #188). The panel's preview plays with `crossOrigin="anonymous"`, so captions at the bucket's own address load once its CORS is set.
   - media requires `embeds ^0.1` for a YouTube link's id (`embeds.public.recognise`), as featured does.
   - A 0.x caret stops at the next minor, so the modules that require media take `>=0.1.4 <0.3` (discography `>=0.1 <0.3`) in a patch each: blog 0.1.10, discography 0.1.7, portfolio 0.1.1 and roster 0.1.3. They use nothing of media's that changed. Every recipe with media gains embeds, or `mechframe new --recipe` refuses it.
   - `/admin/media?tab=video` is the Video tab; `?tab=video&video=<id>` opens one, the link of its poster's use.

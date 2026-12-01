@@ -95,7 +95,11 @@ class ContentSecurityPolicy:
         `directive`, while `module` is on (always, for None)."""
         if directive not in OPENABLE:
             raise ValueError(f"Modules can't add hosts to {directive}.")
-        if not _HOST_SOURCE.fullmatch(source):
+        # The one source that isn't a host: media-src's blob:, for a file the page
+        # plays from an address of its own making, such as a video measured before
+        # it's sent (decision 0083). A blob: address is the page's own origin's.
+        blob = directive == "media-src" and source == "blob:"
+        if not blob and not _HOST_SOURCE.fullmatch(source):
             raise ValueError(f"{source!r} isn't an https origin, such as https://js.stripe.com.")
         if directive == "script-src" and "*" in source:
             raise ValueError(

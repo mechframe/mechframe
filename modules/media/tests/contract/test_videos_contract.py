@@ -444,3 +444,15 @@ async def test_the_public_read_gives_what_plays_cached_for_a_minute(browser: Bro
         PUBLIC, params={"ids": ",".join(str(uuid.uuid4()) for _ in range(51))}
     )
     assert many.status_code == 422, many.text
+
+
+async def test_the_sites_policy_lets_the_video_tab_play_a_picked_file(browser: Browser) -> None:
+    """The browser measures a picked video in a <video> from a blob: address before
+    it's sent: media-src allows blob: while media is on (Codex on #188)."""
+    page = await browser.http.get("/admin/media")
+
+    policy = page.headers["content-security-policy"]
+    media_src = next(part for part in policy.split(";") if part.strip().startswith("media-src"))
+    assert "blob:" in media_src.split()
+    others = [part for part in policy.split(";") if not part.strip().startswith("media-src")]
+    assert not [part for part in others if "blob:" in part]
