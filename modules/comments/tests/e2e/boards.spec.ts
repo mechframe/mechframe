@@ -246,6 +246,13 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const note = form.getByText(/^Comments from guests/);
       expect.soft(await styleOf(note, ["font-size", "color"]), at).toEqual({ "font-size": "15px", color: tokens.muted });
       expect.soft(await px(note, "line-height"), at).toBeCloseTo(15 * 1.55, 1);
+      // E2 (VM Website's take of #184): its Sign in in the note's own colour, underlined 5px below.
+      const signIn = note.getByRole("link", { name: "Sign in" });
+      expect.soft(await styleOf(signIn, ["color", "text-decoration-line", "text-underline-offset"]), at).toEqual({
+        color: tokens.muted,
+        "text-decoration-line": "underline",
+        "text-underline-offset": "5px",
+      });
 
       const ama = section.getByRole("article", { name: "Ama's comment" });
       // C9: a 44px picture inside its 1px ring, filled, the person drawn in it.
@@ -295,6 +302,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const more = section.getByRole("button", { name: "More comments" });
       expect.soft((await boxOf(more, "More comments")).height, at).toBeCloseTo(48, 0);
       expect.soft(await styleOf(more, ["padding-left", "font-size", "font-weight"]), at).toEqual({ "padding-left": "24px", "font-size": "16px", "font-weight": "600" });
+      // E3: its words in the site's 1.55 line, 24.8px.
+      expect.soft(await px(more, "line-height"), at).toBeCloseTo(16 * 1.55, 1);
 
       // C15: once a comment waits, the line in the strongest colour, the accent's check before it.
       await words.fill("Loved it");

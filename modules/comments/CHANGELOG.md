@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- VM Website's take of 0.1.1 (Dev 35, against canvas 135's Post board): the form note's Sign in in the note's own colour, whatever colour the site gives links, underlined 5px below (E2); More comments' words in the site's 1.55 line, 24.8px (E3).
+
 ## 0.1.1 (2026-11-29)
 
 - To VM Website's boards (its board check of comments 0.1.0, take 175; the owner's call that the board wins, but for the queue's "on [Post title]", which stays a link). Checked by `tests/e2e/boards.spec.ts` in both themes at 1440 and 390, which failed on every item before the fix.
