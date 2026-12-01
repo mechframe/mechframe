@@ -345,9 +345,11 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
   /** The video as it's saved now. A title or link typed but not saved stays, unless this was their save:
    * a poster or captions change answers the video without them (Codex on #188). */
   /** The panel's own poster or captions change moved the version on from `sent`: a draft typed on
-   * that one goes with it, or its save would be refused for our own change (Codex on #188). */
+   * that one goes with it, or its save would be refused for our own change (Codex on #188). Only
+   * when ours was the one change since: the captions routes check no version, so an answer further
+   * on means someone else saved too, and the draft keeps its own to meet theirs (CodeRabbit on #188). */
   function carry(sent: number, fresh: Video) {
-    setBase((typed) => (typed === sent ? fresh.version : typed));
+    setBase((typed) => (typed === sent && fresh.version === sent + 1 ? fresh.version : typed));
   }
 
   async function settle(fresh: Video, keepDrafts = false) {

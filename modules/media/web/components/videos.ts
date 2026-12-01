@@ -96,9 +96,11 @@ function child(view: DataView, box: Box, type: string): Box | undefined {
 }
 
 /** Where the file's `moov` box is, read from its top-level boxes' headers alone. */
-async function findMoov(file: Blob): Promise<{ start: number; end: number } | null> {
+async function findMoov(file: Blob, signal?: AbortSignal): Promise<{ start: number; end: number } | null> {
   let at = 0;
   for (let read = 0; at + 8 <= file.size; read += 1) {
+    // A read under way may finish, but none starts after a cancel (CodeRabbit on #188).
+    if (signal?.aborted) throw cancelled();
     if (read >= MAX_TOP_BOXES) {
       throw new VideoRefused("That MP4 is laid out in a way this page can't check. Export it again as an MP4 (H.264 and AAC).");
     }
@@ -168,12 +170,13 @@ function formatOf(view: DataView, entry: Box): string {
 }
 
 /** An MP4's sample formats by kind of track: `avc1`, `hev1`, `mp4a.40` and so on. */
-export async function mp4Codecs(file: Blob): Promise<{ video: string[]; audio: string[] }> {
-  const where = await findMoov(file);
+export async function mp4Codecs(file: Blob, signal?: AbortSignal): Promise<{ video: string[]; audio: string[] }> {
+  const where = await findMoov(file, signal);
   if (where === null) throw new VideoRefused("That file isn't a complete MP4: export it again and upload the new file.");
   if (where.end - where.start > MAX_MOOV_BYTES) {
     throw new VideoRefused("That MP4 is laid out in a way this page can't check. Export it again as an MP4 (H.264 and AAC).");
   }
+  if (signal?.aborted) throw cancelled();
   const view = new DataView(await bytesOf(file.slice(where.start, where.end)));
   const [moov] = boxes(view, 0, view.byteLength);
   const found = { video: [] as string[], audio: [] as string[] };
@@ -312,7 +315,7 @@ export async function check(file: File, signal?: AbortSignal): Promise<{ type: "
   if (type === null) throw new VideoRefused(`${file.name} isn't an MP4 or WebM. Export it as an MP4 (H.264 and AAC) and upload that.`);
   if (tooBig(file)) throw new VideoRefused(`${file.name} is over 500 MB, so it wasn't uploaded`);
   if (type === "video/mp4") {
-    const problem = codecProblem(await mp4Codecs(file));
+    const problem = codecProblem(await mp4Codecs(file, signal));
     if (problem) throw new VideoRefused(problem);
   }
   if (signal?.aborted) throw cancelled();

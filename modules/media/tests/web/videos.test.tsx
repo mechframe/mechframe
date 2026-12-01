@@ -493,3 +493,43 @@ describe("a save that crosses another's change (CodeRabbit on #188)", () => {
     });
   });
 });
+
+describe("a captions change that crossed another's save (CodeRabbit on #188)", () => {
+  it("leaves the draft on its own version, so its save meets the other change", async () => {
+    const sent: number[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        const answer = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+        if (request.method === "GET" && path === "/api/media/admin/videos") return answer({ items: [CAPTIONED], next_cursor: null, no_captions: 0 });
+        if (!path.startsWith(`/api/media/admin/videos/${CAPTIONED.id}`)) throw new TypeError("Failed to fetch");
+        if (request.method === "GET") return answer({ ...CAPTIONED, version: 1, used_in: [] });
+        // Someone else saved version 2 meanwhile: the captions removal answers version 3.
+        if (request.method === "DELETE") return answer({ ...CAPTIONED, version: 3, captions: null, used_in: [] });
+        sent.push(((await request.json()) as { version: number }).version);
+        return answer({ ...CAPTIONED, version: 4, captions: null, used_in: [] });
+      }),
+    );
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${CAPTIONED.id}`, session: staff });
+    const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
+
+    await userEvent.type(title, " (full set)");
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("button", { name: "Add captions" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => {
+      expect(sent).toEqual([1]);
+    });
+  });
+});
+
+describe("reading an MP4 after a cancel (CodeRabbit on #188)", () => {
+  it("starts no further read once cancelled", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(mp4Codecs(mp4([track("vide", "avc1")]), controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
