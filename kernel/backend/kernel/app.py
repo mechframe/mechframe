@@ -94,6 +94,7 @@ from kernel import (
     bot,
     consent,
     email,
+    entitlements,
     error_tracking,
     events,
     jobs,
@@ -288,6 +289,7 @@ def assemble(
         sources = search.build(installed)
         referable = refs.build(installed)
         pointing = refs.build_pointers(installed)
+        granting = entitlements.build(installed)
         providers = bot.build(installed)
         asked = consent.build(installed)
         data_hooks = privacy.build(installed)
@@ -336,6 +338,7 @@ def assemble(
     taxonomy.install(vocabularies)
     search.install(sources, language=config.search_language)
     refs.install(referable, registry, pointers=pointing)
+    entitlements.install(granting, registry)
     bot.install(providers)
     consent.install(asked)
     privacy.install(data_hooks)

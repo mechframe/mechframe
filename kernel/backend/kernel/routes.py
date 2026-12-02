@@ -32,6 +32,7 @@ from kernel import (
     attention,
     audit,
     consent,
+    entitlements,
     moderation,
     notifications,
     search,
@@ -42,7 +43,7 @@ from kernel import (
 from kernel.access import public
 from kernel.answers import Answer, AuditEntry, Id, TargetRef, When, answer
 from kernel.auth import sessions
-from kernel.auth.dependencies import current_user, require_permission, signed_in
+from kernel.auth.dependencies import current_user, optional_user, require_permission, signed_in
 from kernel.auth.models import Role, User, UserRole
 from kernel.db import get_db
 from kernel.errors import Problem
@@ -941,3 +942,52 @@ async def site_search(
             raise _invalid("type", "This site searches no such type.")
         types = [kind]
     return await search.find(db, q, types=types, cursor=cursor, limit=limit)
+
+
+# --- entitlements (decision 0052, hook 9) -----------------------------------------------
+
+
+class OfferShown(Answer):
+    module: str
+    label: str
+    link: str
+
+
+class Access(Answer):
+    granted: bool
+    #: How to get in, empty once granted: "Join Gold", a path on the site.
+    offers: list[OfferShown]
+
+
+@router.get(
+    "/access",
+    dependencies=[Depends(public), Depends(rate_limit(entitlements.PER_MINUTE))],
+    response_model=Access,
+)
+async def access_to(
+    kind: str = Query(max_length=entitlements.MAX_KIND),
+    resource: str = Query(alias="id", max_length=entitlements.MAX_ID),
+    user: User | None = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Whether the signed-in person (or a visitor) may open the thing `id` of
+    `kind`, and how to get in until they can: what `useAccess` reads to decide
+    what to draw. Only that; the locked route checks again every time. A visitor
+    is never granted but sees the offers; a kind no module on opens is denied
+    with none. Never cached: it names the person."""
+    if not entitlements.is_kind(kind):
+        raise _invalid("kind", "A kind is <module id>.<name>.")
+    if not entitlements.is_id(resource):
+        raise _invalid("id", f"An id is 1 to {entitlements.MAX_ID} characters.")
+    found = await entitlements.check(db, kind, resource, entitlements.subject_of(user))
+    shown = [] if found is not None else await entitlements.offers(db, kind, resource)
+    return answer(
+        Access,
+        {
+            "granted": found is not None,
+            "offers": [
+                {"module": each.module, "label": each.label, "link": each.link} for each in shown
+            ],
+        },
+        headers={"Cache-Control": "no-store"},
+    )

@@ -750,11 +750,11 @@
    "gate": "",
    "step_order": 9,
    "step": "Entitlements",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": "Waits until just before Vibrant Mindz step 5, its downloads (the owner, 2026-11-21)"
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#200",
+   "decisions": "0052",
+   "note": "kernel.entitlements: entitlements.py's GRANTS and module.json's grants, require_access, check, granted and subject_of, GET /api/kernel/access and useAccess; no table (the contract is dev plans/contracts/entitlements.md)"
   },
   {
    "milestone": "MechFrame v1.0",

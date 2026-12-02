@@ -125,6 +125,11 @@ def _module_rules(manifest: dict[str, Any], folder: Path, root: Path, report: Re
                     root,
                     f"content type {key!r} takes {taken!r}, which its vocabularies don't declare",
                 )
+    opened: set[str] = set()
+    for kind in manifest.get("grants", []):
+        if kind in opened:
+            report.problem(path, root, f"grant {kind!r} is listed twice")
+        opened.add(kind)
 
 
 def check(root: Path = ROOT) -> Report:

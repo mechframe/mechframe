@@ -12,11 +12,11 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Current state (2026-12-02)
 
-- **v1.0 is at 83%** (52 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
+- **v1.0 is at 85%** (53 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029).
   - `mechframe upgrade kernel` is in (#111, #114; decision 0053).
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
-- **Hooks:** 1 to 8 (#97 to #110, decision 0052); 11, item references, with its uses and uploads (#153, #179; decisions 0072 and 0081); and 12, the site's options (#183, decision 0082). Entitlements and profile tabs wait until just before Vibrant Mindz's step 5 and wave 2b.
+- **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses and uploads (#153, #179; decisions 0072 and 0081); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
   | Modules | Versions |

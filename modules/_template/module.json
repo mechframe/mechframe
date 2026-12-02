@@ -60,6 +60,7 @@
   ],
   "vocabularies": [],
   "content_types": [],
+  "grants": [],
   "data_hooks": {
     "export": true,
     "delete": true

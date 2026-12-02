@@ -75,6 +75,9 @@ export type { Site } from "./src/site/site";
 // A third-party script or iframe held for the visitor's consent (hook 6, decision 0052).
 export { CONSENT_COOKIE, ConsentGate, useConsent } from "./src/consent/consent";
 export type { Consent, ConsentCategory, ConsentGateProps } from "./src/consent/consent";
+// Whether this person may open a locked thing, and how to get in until they can (hook 9, decision 0052).
+export { useAccess } from "./src/access/access";
+export type { Access, AccessOffer } from "./src/access/access";
 // A settings section's admin form, for a module's admin.settings.section part (K4.8).
 export { useSettings } from "./src/settings/useSettings";
 export type { SaveOutcome, SettingsForm, SettingsValues } from "./src/settings/useSettings";

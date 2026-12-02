@@ -35,6 +35,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Hook 12, the site's options (decision 0082):** `module-contract-lint`'s hooks section has its line. Its account copy needs the same edit at the next batch, with `mechframe-hook-designer`'s batch table (hook 12's row) and its note that `load_module` is where modules are found now (the harness's `discover` calls it), and `mechframe-module-extractor`'s step for a choice the site's code makes.
 
+**Hook 9, entitlements (decision 0052, #200):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it, and `mechframe-hook-designer`'s batch table has hook 9's row. Their account copies need the same edits at the next batch, and the backlog's `entitlements-gating` skill pairs with it (a source that grants by role, purchase, tier or invite, and a lock that checks once).
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |

@@ -465,6 +465,15 @@
         }
       }
     },
+    "grants": {
+      "type": "array",
+      "description": "The kinds of thing this module can open for a person (kernel.entitlements, decision 0052, hook 9), each <module id>.<name> of the thing locked, which may be another module's (memberships opens media.video). Optional. Its entitlements.py's GRANTS gives a source for each, and the start refuses a kind with no source and a source whose kind isn't listed.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9_]*$",
+        "maxLength": 80
+      }
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,

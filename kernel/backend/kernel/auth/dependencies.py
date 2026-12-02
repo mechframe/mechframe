@@ -12,6 +12,9 @@
   the resource's owner, or staff holding the permission, else 403.
 - `require_recent_auth(minutes=10)`: 403 `auth.step_up_required` unless the
   session signed in or stepped up that recently (14.4).
+- `require_access(kind)`: 403 `kernel.no_access` unless an owner, a holder of
+  the named permission, or a module that grants a way in to `kind` (hook 9,
+  `kernel.entitlements`); gives the `Grant`.
 
 Each one sets its access mark (`kernel.access`), so the route audit can tell a
 declared route from an open one.
@@ -53,6 +56,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from kernel import entitlements
 from kernel.access import ACCESS_MARK, STEP_UP_MARK
 from kernel.auth import sessions
 from kernel.auth.models import Passkey, Totp, User
@@ -219,6 +223,43 @@ def require_recent_auth(minutes: int = 10) -> Callable[..., Awaitable[User]]:
         return resumed.user
 
     return _mark(dependency, "member", step_up=True)
+
+
+def require_access(
+    kind: str, *, param: str = "id", permission: str | None = None
+) -> Callable[..., Awaitable[entitlements.Grant]]:
+    """A lock on the thing the route's path names (`param`, "id" by default),
+    of `kind`, `<module id>.<name>` (hook 9, decision 0052): 401 signed out,
+    403 `kernel.no_access` unless the account is an owner, holds `permission`
+    when it's given (so an editor previews what they manage), or a module that
+    is on grants it a way in. Gives the `Grant`. Deny by default: a kind no
+    module opens is closed to everyone but those. ValueError for a `kind` that
+    isn't `<module id>.<name>`, when the route is declared."""
+    if not entitlements.is_kind(kind):
+        raise ValueError(f"{kind!r} isn't a kind: <module id>.<name>.")
+
+    async def dependency(
+        request: Request,
+        resumed: Resumed = Depends(signed_in),
+        db: AsyncSession = Depends(get_db),
+    ) -> entitlements.Grant:
+        value = request.path_params.get(param)
+        if value is None:
+            raise RuntimeError(f"require_access names {param!r}, which this route's path lacks.")
+        found = None
+        if entitlements.is_id(str(value)):
+            found = await entitlements.check(
+                db,
+                kind,
+                str(value),
+                entitlements.subject_of(resumed.user),
+                permission=permission,
+            )
+        if found is None:
+            raise Problem("kernel.no_access", 403, "You don't have access to this.")
+        return found
+
+    return _mark(dependency, "entitlement")
 
 
 class SessionCookies:

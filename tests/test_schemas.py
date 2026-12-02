@@ -281,3 +281,36 @@ def test_a_vocabulary_the_start_would_refuse_fails(
 ) -> None:
     _edit(repo, vocabularies=[vocabulary])
     assert check(repo).problems == [f"modules/print-on-demand/module.json: {problem}"]
+
+
+# --- grants (decision 0052, hook 9: entitlements) ------------------------------------------
+
+
+def test_grants_are_optional_and_may_name_another_modules_thing(repo: Path) -> None:
+    _edit(repo, grants=["print-on-demand.file", "media.video"])
+    assert check(repo).problems == []
+
+
+def test_a_grant_listed_twice_fails(repo: Path) -> None:
+    _edit(repo, grants=["media.video", "media.video"])
+    assert check(repo).problems == [
+        "modules/print-on-demand/module.json: grant 'media.video' is listed twice"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("grants", "where"),
+    [
+        (["video"], "grants/0"),
+        (["Media.video"], "grants/0"),
+        (["media.Video"], "grants/0"),
+        (["media.video.more"], "grants/0"),
+        ([1], "grants/0"),
+        (["media." + "v" * 80], "grants/0"),
+        ("media.video", "grants"),
+    ],
+)
+def test_grants_breaking_the_schema_are_named(repo: Path, grants: object, where: str) -> None:
+    _edit(repo, grants=grants)
+    (problem,) = check(repo).problems
+    assert problem.startswith(f"modules/print-on-demand/module.json: {where}:")

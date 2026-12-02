@@ -1503,6 +1503,70 @@
         }
       }
     },
+    "/api/kernel/access": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "summary": "Access To",
+        "description": "Whether the signed-in person (or a visitor) may open the thing `id` of\n`kind`, and how to get in until they can: what `useAccess` reads to decide\nwhat to draw. Only that; the locked route checks again every time. A visitor\nis never granted but sees the offers; a kind no module on opens is denied\nwith none. Never cached: it names the person.",
+        "operationId": "access_to_api_kernel_access_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/kernel/admin/settings/{id}": {
       "get": {
         "tags": [
@@ -4963,6 +5027,28 @@
   },
   "components": {
     "schemas": {
+      "Access": {
+        "properties": {
+          "granted": {
+            "type": "boolean",
+            "title": "Granted"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/OfferShown"
+            },
+            "type": "array",
+            "title": "Offers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "granted",
+          "offers"
+        ],
+        "title": "Access"
+      },
       "AccountStatus": {
         "properties": {
           "status": {
@@ -7144,6 +7230,30 @@
           "unread"
         ],
         "title": "Notices"
+      },
+      "OfferShown": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "module",
+          "label",
+          "link"
+        ],
+        "title": "OfferShown"
       },
       "OwnActivity": {
         "properties": {

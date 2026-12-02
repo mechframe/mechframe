@@ -118,7 +118,7 @@ The owner decided these when they picked the post-v1.0 modules (decision 0018, `
 | Profile tabs | profiles | Partly: `account.section` is the member's own page | A public `profile.tab` slot plus a rule that it shows only public data |
 | Search index | site-search, semantic-search, concierge, docs | Yes, since #99 | `kernel.search` (decision 0052) |
 | Consent categories | consent, analytics-adapters, social-feeds, video | Yes, since #107 | `kernel.consent` (decision 0052) |
-| Entitlements | memberships, member-only video, ai-studio | No: roles and permissions only (14.8) | Kernel `require_access(resource)` with providers registered by modules |
+| Entitlements | memberships, member-only video, ai-studio | Yes, since #200 | `kernel.entitlements`: sources in `entitlements.py`'s `GRANTS`, `require_access(kind)`, `GET /api/kernel/access` (decision 0052, item 12) |
 | Bot check | bot-shield, forms, reviews, submissions | Yes, since #103 | `kernel.bot` (decision 0052) |
 | Content lifecycle | editorial-calendar, drops, podcast, changelog, announcements | Yes, since #97 | `kernel.lifecycle` (decision 0052) |
 | Taxonomy | directory, recipes, docs, wiki | Yes, since #98 | `kernel.taxonomy` (decision 0052) |

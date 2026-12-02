@@ -1,7 +1,7 @@
 ---
 feature: Hook 9, entitlements: one lock a module puts on a thing, opened by whichever module sold or granted it
-status: draft
-approved: —
+status: approved
+approved: 2026-12-02 (the owner, "Approved", with the three answers in §8 as recommended)
 plan: decision 0052 (item 11, the order); dev plans/contracts/hooks.md §2 row 9, which this makes exact; docs/plans/vibrant-mindz-module-plan.md §5 (downloads); skills/mechframe-hook-designer/SKILL.md
 pr: one PR, the next number from GitHub just before the push (the kernel, the probe, the tests, SPEC and the records together)
 ---
