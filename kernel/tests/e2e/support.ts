@@ -99,25 +99,28 @@ export async function axe(page: Page): Promise<string[]> {
     .map((each) => `${each.id}: ${each.help}${each.nodes[0] ? ` (${each.nodes[0].target.join(" ")})` : ""}`);
 }
 
-/** A PNG of one random colour, drawn in the page: media keeps one image for the same bytes, so
- * a test that uploads one and looks for its name needs bytes of its own. */
+/** A PNG of random pixels, drawn in the page: media keeps one image for the same bytes, so a test
+ * that uploads one and looks for its name needs bytes of its own, and 256 random pixels never
+ * repeat (a few random colours would, one run in a few hundred; Codex and CodeRabbit on #197). */
 export async function drawPng(page: Page, size = 16): Promise<Buffer> {
   const bytes = await page.evaluate(
-    async ([width, hue]) => {
+    async (width: number) => {
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = width;
       const drawing = canvas.getContext("2d");
       if (!drawing) throw new Error("No canvas to draw on.");
-      drawing.fillStyle = `hsl(${String(hue)} 70% 50%)`;
-      drawing.fillRect(0, 0, width, width);
+      const pixels = drawing.createImageData(width, width);
+      crypto.getRandomValues(pixels.data);
+      for (let at = 3; at < pixels.data.length; at += 4) pixels.data[at] = 255; // opaque, so no premultiplying loses the noise
+      drawing.putImageData(pixels, 0, 0);
       const blob = await new Promise<Blob | null>((resolve) => {
         canvas.toBlob(resolve, "image/png");
       });
       if (!blob) throw new Error("The canvas gave no PNG.");
       return Array.from(new Uint8Array(await blob.arrayBuffer()));
     },
-    [size, Math.floor(Math.random() * 360)] as const,
+    size,
   );
   return Buffer.from(bytes);
 }

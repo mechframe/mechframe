@@ -5,7 +5,7 @@
 // connects to is refused by the CSP.
 import { randomBytes } from "node:crypto";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { THEMES, axe, drawPng, makeUser, recordWebm, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
@@ -21,10 +21,10 @@ function refusals(page: Page): string[] {
   return refused;
 }
 
-/** Whether the first picture whose address holds `part` has loaded: its width, once the page has it. */
-async function loaded(page: Page, part: string) {
-  const picture = page.locator(`img[src*="${part}"]`).first();
+/** Whether `picture`, the upload's own, has loaded from the bucket's path `part`: its width, once the page has it. */
+async function loaded(picture: Locator, part: string) {
   await expect(picture).toBeVisible();
+  await expect(picture).toHaveAttribute("src", new RegExp(part));
   await expect.poll(() => picture.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
 }
 
@@ -44,7 +44,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await page.getByLabel("Upload an image").setInputFiles({ name: file, mimeType: "image/png", buffer: await drawPng(page) });
     await expect(page.getByText(`${file} is in the library.`)).toBeVisible();
     // Its file is in the public bucket, and the page draws it from the site's own address.
-    await loaded(page, "/e2e-public/");
+    await loaded(page.getByRole("button", { name: file }).locator("img"), "/e2e-public/");
     expect(await axe(page)).toEqual([]);
     expect(refused).toEqual([]);
   });
@@ -62,7 +62,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await page.getByLabel("Upload a video").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page) });
     const video = page.getByRole("button", { name: new RegExp(`^\\d+:\\d\\d ${title}\\.webm No captions, ${title}$`) });
     await expect(video).toBeVisible({ timeout: 45_000 });
-    await loaded(page, "/e2e-public/media/videos/");
+    await loaded(video.locator("img"), "/e2e-public/media/videos/");
 
     // Opened and played, it plays from the bucket: the file's metadata loads with the picture's
     // own size, and the clock moves.
