@@ -2,7 +2,7 @@
 
 Session prompts and working plans, the owner's convention across `C:\DEV`. Each session ends with two starting prompts saved here (`CLAUDE.md`, "Two lanes", since 2026-11-22): `<date>-next-session-<topic>.md` for the main lane and `<date>-side-lane-<topic>.md` for the side lane, in a worktree. When a prompt's session is done, it moves to `done/`, so the ones left here are the jobs. Durable decisions go in `docs/decisions/`, not here.
 
-Step 2b has every PR in (`contracts/video-and-players.md`; media 0.2.1 is #196, the e2e bucket #197), and waits for the owner's CORS and VM Website's measures. The main lane's job now is `2026-12-02-next-session-m4u-entitlements.md`; the side lane's is `2026-12-02-side-lane-m20-community-contract.md` (community's contract, no PR yet).
+Step 2b has every PR in (`contracts/video-and-players.md`; media 0.2.1 is #196, the e2e bucket #197), and waits for the owner's CORS and VM Website's measures. The main lane's job now is `2026-12-02-next-session-m4u-entitlements.md`; the side lane's is `2026-12-02-side-lane-m20-community-contract.md` (community's two contracts, approved 2026-12-02, in #199; community waits for hook 9, the kernel's Moderation queue screen and VM Website's boards).
 
 `progress-ledger/` is the source of the visual progress ledger, https://claude.ai/artifact/48auLkb7Ajmyn2SNAni9rm: its page (`index.html`) and the rows `python -m tools.progress` makes from `docs/progress.json` (`rows.json`); its README says how to republish it.
 
