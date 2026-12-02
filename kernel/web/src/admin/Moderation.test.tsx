@@ -5,7 +5,7 @@
 // moderators' log, the sidebar's place and the Dashboard's card.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { renderApp, testUser } from "../../testing";
 import type { components } from "../api/schema";
@@ -118,6 +118,60 @@ describe("the Moderation queue", () => {
     await userEvent.click(screen.getByRole("link", { name: "Start with the oldest" }));
     await waitFor(() => {
       expect(sent.some((request) => new URL(request.url).searchParams.get("order") === "oldest")).toBe(true);
+    });
+    // And back again (CodeRabbit on #202): the order says itself, with a way back.
+    expect(await screen.findByText("Oldest first.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show newest first" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Oldest first.")).toBeNull();
+    });
+    expect(screen.queryByRole("button", { name: "Show newest first" })).toBeNull();
+    expect(await screen.findByRole("list", { name: "Reports" })).toBeInTheDocument();
+  });
+
+  it("lists newest first again on another tab", async () => {
+    const { sent } = routedFetch({ ...BASE, [CASES]: byStatus(cases([MESSAGE])) });
+    await opened(editor, "/admin/moderation?order=oldest");
+    expect(screen.getByRole("button", { name: "Show newest first" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /^Handled/ }));
+    await waitFor(() => {
+      const last = sent.filter((request) => new URL(request.url).searchParams.get("status") === "handled").at(-1);
+      expect(last ? new URL(last.url).searchParams.get("order") : null).toBe("newest");
+    });
+  });
+
+  it("holds the filters' fields while a save is on its way (CodeRabbit on #202)", async () => {
+    const { fetch: routed } = routedFetch({
+      ...BASE,
+      [CASES]: byStatus(cases([MESSAGE])),
+      "GET /api/kernel/admin/settings/kernel.moderation": {
+        status: 200,
+        body: { version: 3, values: { held_terms: ["scam"], blocked_domains: [], max_links: 2 } },
+      },
+      "GET /api/kernel/admin/settings/kernel.moderation/history": { status: 200, body: { items: [], names: {}, next_cursor: null } },
+    });
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal("fetch", (request: Request) =>
+      request.method === "PUT"
+        ? new Promise<Response>((resolve) => {
+            answer = resolve;
+          })
+        : routed(request),
+    );
+    await opened(admin);
+    await userEvent.click(screen.getByRole("button", { name: "Edit the filters" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Filters" }));
+    const words = await dialog.findByRole("textbox", { name: /Blocked words/ });
+    await userEvent.type(words, "{Enter}fake");
+    await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(words).toBeDisabled();
+    });
+    expect(dialog.getByRole("textbox", { name: /Blocked sites/ })).toBeDisabled();
+    expect(dialog.getByRole("spinbutton", { name: /Most links/ })).toBeDisabled();
+    answer(new Response(JSON.stringify({ version: 4, changed: ["held_terms"], merged: [] }), { status: 200, headers: { "content-type": "application/json" } }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
   });
 

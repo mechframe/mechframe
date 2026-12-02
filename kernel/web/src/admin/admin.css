@@ -1009,6 +1009,16 @@
     color: var(--mf-color-text);
   }
 
+  .mf-moderation-order {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--mf-color-text-muted);
+  }
+
   .mf-moderation-ask {
     margin: 0 0 18px;
     color: var(--mf-color-text);

@@ -345,6 +345,7 @@ function FiltersDialog({ onClose }: { onClose: () => void }) {
           <Field label={FILTER_LABELS.held_terms} hint="One a line. Messages and comments with one are held for a moderator." error={form.errors.held_terms}>
             <TextArea
               rows={6}
+              disabled={form.saving}
               value={shown("held_terms", terms)}
               onChange={(event) => {
                 setTerms(event.target.value);
@@ -355,6 +356,7 @@ function FiltersDialog({ onClose }: { onClose: () => void }) {
           <Field label={FILTER_LABELS.blocked_domains} hint="One a line, such as spam.example. A link to one, or to any address under it, is held." error={form.errors.blocked_domains}>
             <TextArea
               rows={4}
+              disabled={form.saving}
               value={shown("blocked_domains", domains)}
               onChange={(event) => {
                 setDomains(event.target.value);
@@ -365,6 +367,7 @@ function FiltersDialog({ onClose }: { onClose: () => void }) {
           <Field label="Most links in one post" hint="A post with more is held." error={form.errors.max_links}>
             <Input
               type="number"
+              disabled={form.saving}
               min={0}
               max={100}
               value={typeof form.values.max_links === "number" ? String(form.values.max_links) : ""}
@@ -503,11 +506,25 @@ export default function Moderation() {
         ) : null}
         <div className="mf-moderation-grid">
           <div className="mf-moderation-main">
+            {oldest ? (
+              <p className="mf-moderation-order">
+                Oldest first.{" "}
+                <Button
+                  size="small"
+                  onClick={() => {
+                    select({ oldest: false });
+                  }}
+                >
+                  Show newest first
+                </Button>
+              </p>
+            ) : null}
             <Tabs
               label="Reports"
               selected={tab}
               onSelect={(next) => {
-                select({ tab: next === "handled" ? "handled" : "open" });
+                // Another tab lists newest first again (CodeRabbit on #202).
+                select({ tab: next === "handled" ? "handled" : "open", oldest: false });
               }}
               tabs={(["open", "handled"] as const).map((id) => ({
                 id,
