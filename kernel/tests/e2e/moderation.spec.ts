@@ -80,7 +80,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByRole("heading", { level: 1, name: "Moderation queue" })).toBeVisible();
     await expect(page.getByText("Reports are waiting")).toBeVisible();
     const row = page.getByRole("listitem").filter({ hasText: words });
-    await expect(row.getByText("A comment", { exact: true })).toBeVisible();
+    // comments 0.1.4 says what the comment is on, and names the guest who wrote it.
+    await expect(row.getByRole("link", { name: "A comment on Catalyst is out" })).toBeVisible();
+    await expect(row.getByText("Sam, a guest, No earlier reports")).toBeVisible();
     await expect(row.getByText("Harassment")).toBeVisible();
     await expect(row.getByText(/^Reported by 1 person,/)).toBeVisible();
     await expect(page.getByRole("region", { name: "What each action does" })).toBeVisible();
