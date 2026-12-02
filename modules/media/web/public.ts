@@ -8,3 +8,6 @@ export type { PictureImage, PictureProps } from "./components/Picture";
 export type { Image } from "./api";
 export type { PublicVideo, Poster } from "./api";
 export { useVideos } from "./components/publicVideos";
+// The player's logic, for a site to draw (the video contract's §2 E).
+export { useVideo } from "./components/useVideo";
+export type { UseVideoOptions, VideoControls, VideoProps, VideoState } from "./components/useVideo";

@@ -1,5 +1,9 @@
 # Changelog: media
 
+## 0.2.1
+
+- The player (`dev plans/contracts/video-and-players.md` §2 E): `useVideo(video, {onPlay?})` in `public.ts`, the logic of an uploaded video for the site to draw its own player around, with no look of its own. It gives the callback refs `videoRef` and `stageRef`, the `<video>`'s `props` (`src`, `poster`, `preload="metadata"`, `playsInline`, `crossOrigin="anonymous"` and a hidden captions `<track>`), its `state` (`idle`, `loading`, `playing`, `paused`, `ended`, `failed`), `toggle`, `pause`, `position_ms`, `duration_ms`, `seek` and `seekProps` (audio-player's slider words and keys, copied so media requires neither it nor embeds' player), `captions`, `captionsOn`, `toggleCaptions`, `cue` (the caption showing, its tags removed), `muted`, `toggleMute`, `fullScreen` and `toggleFullScreen` (an iPhone's own full screen for the video alone). `onPlay` is called at each start, so the site's `useExclusive(() => controls.pause())` gives it audio-player's turns. No route, table or migration changes.
+
 ## 0.2.0
 
 - Videos (decision 0083, `dev plans/contracts/video-and-players.md` §2 D, VM Website's ask C): Media's Video tab, an MP4 or WebM of up to 500 MB sent from the browser straight to the public bucket through the kernel's tickets (decision 0080), with its progress and Cancel. Before a byte is sent the browser checks an MP4's codecs (H.264 and AAC), measures the file in a `<video>` and draws its first frame, which is kept as the video's own WebP poster. A title, a poster from Images, WebVTT captions and an optional YouTube link; a delete held while another module places it (hook 11's `USES`, decision 0081). The table `media_video` (`media_0002`), the permissions `media.video.upload` and `media.video.manage`, hook 11's `media.video`, the web's "Upload a video" in `refs.upload`, and `useVideos` in `public.ts`. Requires `embeds ^0.1`.
