@@ -3,10 +3,9 @@
 // finds it on the Art page, opens its panel at its address and closes it again.
 // Each page has nothing serious for axe, in both themes, at 1440 and at a phone's
 // 390, and nothing loads from YouTube until a visitor plays the video. The editor adds a
-// piece, its picture picked from the library, and publishes it. The e2e
-// server runs with storage off (harness.e2e), so media can't give a picture an
-// address: the pieces' reads are stood in at the browser, as blog's spec stands in
-// its cover, while the disciplines and the Art page's settings are the server's.
+// piece, its picture picked from the library, and publishes it. The pieces'
+// reads are stood in at the browser, as blog's spec stands in its cover, while the
+// disciplines and the Art page's settings are the server's.
 // The contract suite and the backend's tests keep real pieces.
 import { randomBytes } from "node:crypto";
 
@@ -19,7 +18,7 @@ const WIDTHS = [
   { width: 390, height: 844 },
 ] as const;
 
-/** A 1 × 1 PNG: a piece's picture, stood in while the e2e server's storage is off. */
+/** A 1 × 1 PNG: a piece's picture, stood in at the browser. */
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==";
 const PICTURE = { id: "51111111-1111-4111-8111-111111111111", url: PNG, srcset: `${PNG} 1200w`, width: 1200, height: 900, alt: "Boats in a harbour at dusk", decorative: false };
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -90,7 +89,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     const discipline = { slug: `paintings-${tag}`, label };
     const { slug, piece, card, draft } = standIn(tag, discipline);
 
-    // The pieces, stood in: storage is off, so media can't give a picture an address. The
+    // The pieces, stood in: their pictures are the browser's own. The
     // library's list, the new piece's save and its publish are stood in too, so the editor
     // adds and publishes it as a person would (cubic on #171).
     const image = { ...PICTURE, bytes: 1000, content_type: "image/png", filename: "harbour.png", uploaded_by: null, created_at: "2026-11-28T12:00:00+00:00", version: 1 };

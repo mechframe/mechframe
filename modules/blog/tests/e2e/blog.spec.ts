@@ -2,10 +2,9 @@
 // category on the board, writes a post in the editor, sees it under Preview and
 // publishes it; a visitor finds it on the blog and reads it, the same headings
 // and body the server's copy says; the board, the editor, the blog and the post
-// have nothing serious for axe, in both themes. The e2e server runs with storage
-// off (harness.e2e), so the post has no cover. An editor draws a cover with the
-// AI (decision 0065) against the server's fake Anthropic; with storage off, the
-// cover it keeps is stood in at the browser, and the contract suite keeps a real one.
+// have nothing serious for axe, in both themes. The post has no cover. An editor draws a cover with the
+// AI (decision 0065) against the server's fake Anthropic; the cover it keeps is stood in
+// at the browser, and the contract suite keeps a real one.
 import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page, type Route } from "@playwright/test";
@@ -94,7 +93,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 }
 
 const KEY = `sk-ant-e2e-${"e".repeat(40)}`;
-/** A 1 × 1 PNG: the kept cover's file, stood in while the e2e server's storage is off. */
+/** A 1 × 1 PNG: the kept cover's file, stood in at the browser. */
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==";
 
 /** The site's one key, saved in Settings → AI unless one is already (ai.spec.ts saves the same).

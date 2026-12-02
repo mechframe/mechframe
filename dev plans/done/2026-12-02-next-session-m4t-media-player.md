@@ -51,3 +51,11 @@ Checked 2026-12-02, about 09:00 Eastern (14:00 UTC):
 - A button's accessible name must contain its visible words (WCAG 2.5.3); axe's `label-content-name-mismatch` finds it only when a spec opens the dialog.
 - A web test double must answer what the server would after a write, once the page re-reads.
 - One checkout, one writer: a second session's branch in the first's checkout moves its HEAD; use a worktree.
+
+## 9. Result
+
+2026-12-02, M4t (the main lane): both jobs landed.
+
+- **#196, media 0.2.1** (9c094ac): `useVideo`, 34 Vitest tests, each of 14 mutants seen failing them; three CodeRabbit findings fixed in the same PR.
+- **#197, the e2e bucket** (894fa5e): moto's bucket behind the site's own address (`BucketDoor`), `moto[server]` re-pinned (pip-audit clean), `tests/test_e2e_bucket.py`, the specs, media 0.2.2 (tile names axe found). Python 955 passed, 1 skipped, 19 xfailed.
+- Suites: no full local suite, per the owner. CI took about 20 minutes for the Python job.

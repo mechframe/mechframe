@@ -248,7 +248,10 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: Vi
                     type="button"
                     className="mf-media-thumb"
                     aria-pressed={shown === video.id}
-                    aria-label={`${video.filename}: ${video.title}, ${length(video.duration_ms)}${video.captions ? "" : ", no captions"}`}
+                    // The words the tile shows, in the order it shows them (its length, its file, its pill), then
+                    // the title: a name that holds the visible words (WCAG 2.5.3), which axe's
+                    // label-content-name-mismatch found in a browser.
+                    aria-label={`${length(video.duration_ms)} ${video.filename}${video.captions ? "" : " No captions"}, ${video.title}`}
                     onClick={() => {
                       choose(video.id);
                     }}
@@ -257,6 +260,8 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: Vi
                       {video.poster ? <img src={video.poster.url} srcSet={video.poster.srcset} sizes="13rem" alt="" width={video.poster.width} height={video.poster.height} /> : <span className="mf-media-blank" />}
                       <span className="mf-media-length">{length(video.duration_ms)}</span>
                     </span>
+                    {/* A space between the length and the file's name, as the name has it: the button is a flex column, so none is drawn. */}
+                    {" "}
                     <span className="mf-media-thumb-name">{video.filename}</span>
                     {video.captions ? null : (
                       <>

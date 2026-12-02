@@ -1,35 +1,86 @@
-// The media library's admin page in a browser (`dev plans/contracts/media.md`):
-// an editor reaches it from the sidebar, sees the empty library and its
-// Upload, is told plainly that uploads need the public bucket (the e2e server
-// runs with storage off, harness.e2e), and axe finds nothing serious, in both themes.
-import { expect, test } from "@playwright/test";
+// The media library's admin page in a browser (`dev plans/contracts/media.md` and
+// `video-and-players.md`): an editor reaches it from the sidebar, sees the empty library,
+// uploads an image and then a video into the bucket (harness.e2e's moto, behind the site's
+// own address), and axe finds nothing serious, in both themes. Nothing the page loads or
+// connects to is refused by the CSP.
+import { randomBytes } from "node:crypto";
 
-import { THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import { THEMES, axe, drawPng, makeUser, recordWebm, signInTo, theme } from "../../../../kernel/tests/e2e/support";
+
+/** A 1 x 1 PNG: the library's pictures where its answers are stubbed. */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+
+/** What the CSP refuses in the console, collected as it happens. */
+function refusals(page: Page): string[] {
+  const refused: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy|violates the following/.test(message.text())) refused.push(message.text());
+  });
+  return refused;
+}
+
+/** Whether `picture`, the upload's own, has loaded from the bucket's path `part`: its width, once the page has it. */
+async function loaded(picture: Locator, part: string) {
+  await expect(picture).toBeVisible();
+  await expect(picture).toHaveAttribute("src", new RegExp(part));
+  await expect.poll(() => picture.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+}
 
 for (const [name, canvas] of Object.entries(THEMES)) {
-  test(`an editor opens the media library, and an upload says it needs the public bucket (${name})`, async ({ page }) => {
+  test(`an editor opens the media library and uploads an image into the bucket (${name})`, async ({ page }) => {
+    const refused = refusals(page);
     const editor = await makeUser(page.request, "media", { totp: true, roles: ["member", "editor"] });
     await signInTo(page, editor, "/admin/media");
     await theme(page, name, canvas);
 
     await expect(page.getByRole("heading", { level: 1, name: "Media" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Media" })).toBeVisible();
-    await expect(page.getByText("No images yet")).toBeVisible();
     expect(await axe(page)).toEqual([]);
 
-    await page.getByLabel("Upload an image").setInputFiles({
-      name: "photo.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("89504e470d0a1a0a", "hex"),
-    });
-    await expect(page.getByText(/Uploads need the public bucket/)).toBeVisible();
+    // The library is every test's, and media keeps one image for the same bytes: this one's own.
+    const file = `photo-${randomBytes(4).toString("hex")}.png`;
+    await page.getByLabel("Upload an image").setInputFiles({ name: file, mimeType: "image/png", buffer: await drawPng(page) });
+    await expect(page.getByText(`${file} is in the library.`)).toBeVisible();
+    // Its file is in the public bucket, and the page draws it from the site's own address.
+    await loaded(page.getByRole("button", { name: file }).locator("img"), "/e2e-public/");
+    expect(await axe(page)).toEqual([]);
+    expect(refused).toEqual([]);
+  });
+
+  test(`an editor uploads a video straight to the bucket and its poster and file load (${name})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const refused = refusals(page);
+    const editor = await makeUser(page.request, "media", { totp: true, roles: ["member", "editor"] });
+    await signInTo(page, editor, "/admin/media?tab=video");
+    await theme(page, name, canvas);
+
+    // The browser measures the file, draws its first frame as the poster, and PUTs it to the
+    // ticket's address; the app then checks and copies it, and makes the video.
+    const title = `Live at the Paradise ${randomBytes(4).toString("hex")}`;
+    await page.getByLabel("Upload a video").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page) });
+    const video = page.getByRole("button", { name: new RegExp(`^\\d+:\\d\\d ${title}\\.webm No captions, ${title}$`) });
+    await expect(video).toBeVisible({ timeout: 45_000 });
+    await loaded(video.locator("img"), "/e2e-public/media/videos/");
+
+    // Opened and played, it plays from the bucket: the file's metadata loads with the picture's
+    // own size, and the clock moves.
+    await video.click();
+    await page.getByRole("button", { name: `Play ${title}` }).click();
+    const player = page.getByLabel(title, { exact: true }).and(page.locator("video"));
+    await expect(player).toHaveAttribute("src", /\/e2e-public\/media\/videos\/[0-9a-f-]+\/[0-9a-f-]+\.webm$/);
+    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(1);
+    expect(await player.evaluate((element: HTMLVideoElement) => [element.videoWidth, element.videoHeight])).toEqual([320, 180]);
+    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
+    expect(await axe(page)).toEqual([]);
+    expect(refused).toEqual([]);
   });
 }
 
 // The page against its board (VM Website's AdminMedia, canvas version 82; media's rounds 2 and 3,
-// `dev plans/done/2026-11-22-media-round-2.md` and `-round-3.md`). The e2e server has no storage, so the library's
+// `dev plans/done/2026-11-22-media-round-2.md` and `-round-3.md`). The library's
 // answers and its pictures are stubbed here; the layout is the browser's own.
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 function picture(id: string, filename: string, alt: string | null) {
   return {

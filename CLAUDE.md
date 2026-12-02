@@ -21,7 +21,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.2.0 |
+  | media | 0.2.2 |
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.1, 0.1.0 |
@@ -32,24 +32,20 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed.
   - Its steps 1 to 3 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
-  - In: #178, #179, #183, #186, #187, #188 and #192 (featured 0.2.1: the picker's uploads, kinds on items, `USES`; decision 0084).
-  - Left: media 0.2.1 (the video player) and the e2e bucket.
-- **Next, main lane** (`dev plans/2026-12-02-next-session-m4t-media-player.md`): media 0.2.1, then the e2e bucket PR.
-- **Side lane**, in a worktree: M19, discography's "Link it", landed (#193, 7f2dbc0); M20, community's contract for the owner, is next (the owner confirmed it, 2026-12-02; `dev plans/2026-12-02-side-lane-m20-community-contract.md`). Two lanes run at once ("Two lanes", below).
+  - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
+  - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
+- **Next, main lane** (`dev plans/2026-12-02-next-session-m4u-entitlements.md`): what VM Website sends, then the owner's pick: hook 9 (entitlements) toward step 5, or building community once its contract is approved.
+- **Side lane**, in a worktree: M19, discography's "Link it", landed (#193); M20, community's contract for the owner (`dev plans/2026-12-02-side-lane-m20-community-contract.md`), is under way with no PR yet. Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-01, about 09:00 Eastern, to 2026-12-02, about 09:00 (Claude Code, the owner's machine): session M4s, the main lane.
+2026-12-02, about 10:00 to 13:00 Eastern (Claude Code, the owner's machine): session M4t, the main lane.
 
-- **#192, featured 0.2.1, landed (ddd7dee; decision 0084; `featured_0003`):**
-  - The picker draws the `refs.upload` entries of the type it adds; Players holds each file until the thing it makes is in the list and ready, one at a time, and asks before the page is left while one goes.
-  - Kinds on items; hook 11's `USES` for Media's "Used in"; VM Website's Players F1, F2 and F4 (`modules/featured/tests/e2e/boards.spec.ts`).
-  - Two review fixes from CodeRabbit (a dropped kind refused though a save leaves it out; a save re-reads the player); its third point, a gate on downgrades, it withdrew.
-- **Step 3 is done:** VM Website measured comments 0.1.3's E2 and E3 exact (comments 0.1.2 and 0.1.3, #190 and #191, were on `main` before the session).
-- **The side lane** landed #193 (discography 0.1.8, Link it; 7f2dbc0) while the handoff was written.
-- **A second session switched this checkout's branch** under the work for step 3's docs; nothing was lost. Other work goes in a worktree.
+- **#196, media 0.2.1, landed (9c094ac):** `useVideo` in `public.ts`, the logic of an uploaded video for a site to draw its own player around (controls, seek bar words and keys, captions with the cue's tags removed, sound, full screen, `onPlay` for taking turns). Three CodeRabbit findings fixed: a video taken away is paused and let go, native captions in a video-only full screen, the ledger's PR count.
+- **#197, the e2e bucket, landed (894fa5e):** `harness.e2e` runs moto's bucket behind the site's own address (`BucketDoor`; the CSP allows only https or same-origin), with `moto[server]` re-pinned. New specs upload an image and a video on Media, Add video and Add track on Players, and play the video on `/featured.html` through `useVideo`. axe found the Video tab's tiles not named by their visible words: media 0.2.2.
+- **Step 2b has every PR in;** the owner's CORS and VM Website's measures are left. The side lane's M20 (community's contract) is still under way.
 
 ## Read order
 
@@ -84,7 +80,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form. Eve
 | Lint, format, types | `python -m ruff check .`, `python -m black .`, `python -m mypy` |
 | Web install | `npm ci` |
 | Web tests, lint, types, build | `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` |
-| End-to-end tests (Playwright 1.64.1, Chromium build 1248, axe): the changed modules' specs locally before a push; the whole suite in CI on every PR that touches code (`e2e.yml`, the owner, 2026-12-01) | once on a new machine, `npx playwright install chromium` (`npm ci` doesn't fetch the browser); then `npm run build`, and `npm run e2e` with `TEST_DATABASE_URL` set; it starts its own `python -m harness.e2e` on a `mechframe_e2e` database made fresh each run, never one already running, and reads no `.env`. CI runs the whole suite on every PR that touches code, weekly and by hand (`e2e.yml`) |
+| End-to-end tests (Playwright 1.64.1, Chromium build 1248, axe): the changed modules' specs locally before a push; the whole suite in CI on every PR that touches code (`e2e.yml`, the owner, 2026-12-01) | once on a new machine, `npx playwright install chromium` (`npm ci` doesn't fetch the browser); then `npm run build`, and `npm run e2e` with `TEST_DATABASE_URL` set; it starts its own `python -m harness.e2e` on a `mechframe_e2e` database made fresh each run, never one already running, and reads no `.env`; its storage is moto's bucket behind the site's own address (`BucketDoor`), so uploads really go to a bucket. CI runs the whole suite on every PR that touches code, weekly and by hand (`e2e.yml`) |
 | Progress document and ledger rows, after editing `docs/progress.json` | `python -m tools.progress` (`--check` only reports) |
 | The generated files | OpenAPI: `python -m tools.openapi`, then `npm run api:types`; themes, event schemas, host variables and the template's lockfile: `python -m tools.themes`, `tools.event_schemas`, `tools.host_variables` and `tools.site_template`; the catalog: `mechframe catalog`. Each `--check` (and `npm run api:check`) only reports, and a test or CI fails while one is stale. Which to run after which change: `docs/COMMANDS.md` |
 | Brand check, before any PR that lifts code | `python -I "C:\DEV\VybeSite\vybesite\scripts\brand_check.py" "C:\DEV\AI-DevKit"` |
