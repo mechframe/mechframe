@@ -52,6 +52,16 @@ function Probe({ video, onPlay }: { video: PublicVideo | null; onPlay?: (() => v
   );
 }
 
+/** A site that gives no stage: its full screen holds the video alone. */
+function Bare({ video }: { video: PublicVideo | null }) {
+  const controls = useVideo(video);
+  useEffect(() => {
+    latest = controls;
+  });
+  const { videoRef, props } = controls;
+  return <video data-testid="video" ref={videoRef} {...props} />;
+}
+
 const element = () => screen.getByTestId<HTMLVideoElement>("video");
 const stage = () => screen.getByTestId("stage");
 
@@ -178,6 +188,45 @@ describe("the player's props", () => {
     await press();
     expect(play).not.toHaveBeenCalled();
     expect(latest.state).toBe("idle");
+    // Nothing was playing: nothing to stop or let go of.
+    expect(pause).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("stops a video taken away while the element stays, and ignores what the element says after", async () => {
+    const onPlay = vi.fn();
+    const { rerender } = render(<Probe video={VIDEO} onPlay={onPlay} />);
+    const clock = media(element(), 192);
+    await press();
+    fire("playing");
+    clock.at(40);
+    expect(latest.state).toBe("playing");
+    expect(onPlay).toHaveBeenCalledTimes(1);
+
+    rerender(<Probe video={null} onPlay={onPlay} />);
+    // Removing src doesn't stop the loaded file: the hook pauses it and lets it go.
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(latest.state).toBe("idle");
+    expect(latest.position_ms).toBe(0);
+
+    // The element's last events, from the file let go of, change nothing.
+    clock.at(41);
+    fire("playing");
+    fire("timeupdate");
+    fire("durationchange");
+    expect(latest.state).toBe("idle");
+    expect(latest.position_ms).toBe(0);
+    expect(latest.duration_ms).toBeNull();
+    expect(onPlay).toHaveBeenCalledTimes(1);
+
+    // And the next video plays as a first one: its events count again.
+    rerender(<Probe video={OTHER} onPlay={onPlay} />);
+    fire("playing");
+    expect(latest.state).toBe("playing");
+    expect(onPlay).toHaveBeenCalledTimes(2);
+    // Going from one video to another never stops the element: the new src loads over the old.
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -542,6 +591,60 @@ describe("full screen", () => {
     expect(leave).toHaveBeenCalledTimes(1);
     fire("webkitendfullscreen");
     expect(latest.fullScreen).toBe(false);
+  });
+
+  it("lets the browser draw the captions where the video is full screen alone, and the site where its stage is", () => {
+    const track = captionsTrack();
+    const { unmount } = render(<Probe video={VIDEO} />);
+    Object.assign(stage(), { requestFullscreen: vi.fn().mockResolvedValue(undefined) });
+    onDocument("exitFullscreen", vi.fn());
+    act(() => {
+      latest.toggleCaptions();
+    });
+    expect(track.mode).toBe("hidden");
+    // The stage is full screen, with the site's own cue drawn in it: the browser draws none.
+    onDocument("fullscreenElement", stage());
+    act(() => {
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    expect(latest.fullScreen).toBe(true);
+    expect(track.mode).toBe("hidden");
+    // An iPhone takes the video from inside the stage: the site's cue isn't there to be seen.
+    onDocument("fullscreenElement", null);
+    act(() => {
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    fire("webkitbeginfullscreen");
+    expect(track.mode).toBe("showing");
+    fire("webkitendfullscreen");
+    expect(track.mode).toBe("hidden");
+    // Off stays off, wherever the video is.
+    fire("webkitbeginfullscreen");
+    act(() => {
+      latest.toggleCaptions();
+    });
+    expect(track.mode).toBe("disabled");
+    unmount();
+
+    // A site that gives no stage: full screen is the video's own.
+    track.mode = "disabled";
+    render(<Bare video={VIDEO} />);
+    Object.assign(element(), { requestFullscreen: vi.fn().mockResolvedValue(undefined) });
+    act(() => {
+      latest.toggleCaptions();
+    });
+    expect(track.mode).toBe("hidden");
+    onDocument("fullscreenElement", element());
+    act(() => {
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    expect(latest.fullScreen).toBe(true);
+    expect(track.mode).toBe("showing");
+    onDocument("fullscreenElement", null);
+    act(() => {
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    expect(track.mode).toBe("hidden");
   });
 
   it("does nothing where there is no full screen at all", () => {

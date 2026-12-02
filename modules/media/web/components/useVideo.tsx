@@ -142,6 +142,8 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
   const [wantCaptions, setWantCaptions] = useState(false);
   const [muted, setMuted] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
+  // An iPhone's full screen holds the video alone, never the site's stage around it.
+  const [videoAlone, setVideoAlone] = useState(false);
 
   // Another video is another start: its own time and state, in this render. The viewer's
   // choices (captions, sound) stay with the element.
@@ -213,17 +215,39 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
       },
       webkitbeginfullscreen: () => {
         setFullScreen(true);
+        setVideoAlone(true);
       },
       webkitendfullscreen: () => {
         setFullScreen(false);
+        setVideoAlone(false);
       },
     };
     handlers["loadedmetadata"] = handlers["durationchange"] ?? (() => undefined);
-    for (const [name, handler] of Object.entries(handlers)) element.addEventListener(name, handler);
+    // With no video chosen, what the element still says is the last file's, let go of: it changes nothing.
+    const listeners = Object.entries(handlers).map(([name, handler]) => {
+      const listener = () => {
+        if (current.current !== null) handler();
+      };
+      element.addEventListener(name, listener);
+      return [name, listener] as const;
+    });
     return () => {
-      for (const [name, handler] of Object.entries(handlers)) element.removeEventListener(name, handler);
+      for (const [name, listener] of listeners) element.removeEventListener(name, listener);
     };
   }, [element]);
+
+  // A video taken away while the <video> stays: it stops and lets its file go. Removing `src`
+  // doesn't (the loaded file plays on), and nothing else calls `pause` on this path.
+  const had = useRef(false);
+  useEffect(() => {
+    if (key !== null) {
+      had.current = true;
+    } else if (had.current && element) {
+      had.current = false;
+      element.pause();
+      element.load();
+    }
+  }, [key, element]);
 
   // Full screen, by the standard API: the page says when it begins and ends, as Escape ends it too.
   const area = stage ?? element;
@@ -239,13 +263,16 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
   }, [area]);
 
   // The captions: the track stays disabled, so nothing loads, until they're switched on; then
-  // hidden, which loads its cues and fires `cuechange` without the browser drawing them.
+  // hidden, which loads its cues and fires `cuechange` without the browser drawing them. In a
+  // full screen of the video alone (no stage given, or an iPhone's) the site's cue isn't there
+  // to be seen, so the browser draws them: showing (CodeRabbit on #196).
   const hasCaptions = Boolean(video?.captions);
   const captionsOn = wantCaptions && hasCaptions;
+  const nativeCaptions = fullScreen && (videoAlone || !stage);
   useEffect(() => {
     const track = hasCaptions ? captionTrack(element) : null;
-    if (track) setCaptionMode(track, captionsOn ? "hidden" : "disabled");
-  }, [element, hasCaptions, captionsOn]);
+    if (track) setCaptionMode(track, captionsOn ? (nativeCaptions ? "showing" : "hidden") : "disabled");
+  }, [element, hasCaptions, captionsOn, nativeCaptions]);
   // The track's cues are the page's to change, so they're read as an external store.
   const watch = useCallback(
     (changed: () => void) => {
