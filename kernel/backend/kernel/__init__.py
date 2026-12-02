@@ -18,7 +18,9 @@ audio-player (decision 0071): `client_address`, who a request comes from as
 the rate limits read it. Hook 11 (decision 0072): `refs`, what another
 module may point at. For media's videos (decision 0080): `uploads`, a file
 sent from the browser straight to the bucket. Hook 12 (decision 0082):
-`site_options`, what the site's code gives a module.
+`site_options`, what the site's code gives a module. Hook 9 (decision 0052):
+`entitlements`, one lock a module puts on a thing and whichever module sold or
+granted the way in opens, and `require_access`, the route dependency for it.
 """
 
 from kernel import (
@@ -29,6 +31,7 @@ from kernel import (
     consent,
     crypto,
     email,
+    entitlements,
     events,
     jobs,
     lifecycle,
@@ -52,6 +55,7 @@ from kernel.auth.dependencies import (
     OwnerOr,
     current_user,
     optional_user,
+    require_access,
     require_owner_or,
     require_permission,
     require_recent_auth,
@@ -88,6 +92,7 @@ __all__ = [
     "crypto",
     "current_user",
     "email",
+    "entitlements",
     "events",
     "for_saving",
     "get_db",
@@ -102,6 +107,7 @@ __all__ = [
     "public",
     "rate_limit",
     "refs",
+    "require_access",
     "require_module",
     "require_owner_or",
     "require_permission",

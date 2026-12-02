@@ -150,7 +150,7 @@
         {"name": "Consent categories", "status": "done", "prs": [107], "decisions": ["0052"]},
         {"name": "Export and erase", "status": "done", "prs": [109], "decisions": ["0052"]},
         {"name": "Dashboard cards", "status": "done", "prs": [110], "decisions": ["0052"]},
-        {"name": "Entitlements", "status": "todo", "note": "Waits until just before Vibrant Mindz step 5, its downloads (the owner, 2026-11-21)"},
+        {"name": "Entitlements", "status": "done", "prs": [200], "decisions": ["0052"], "note": "kernel.entitlements: entitlements.py's GRANTS and module.json's grants, require_access, check, granted and subject_of, GET /api/kernel/access and useAccess; no table (the contract is dev plans/contracts/entitlements.md)"},
         {"name": "Profile tabs", "status": "todo", "note": "Waits until just before wave 2b, its profiles module (the owner, 2026-11-21)"}
       ]
     },

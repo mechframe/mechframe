@@ -8,9 +8,9 @@ Updated 2026-11-29, `main` at `8e48530`. Progress counts steps, not effort: each
 
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| MechFrame v1.0 | 52 | 0 | 1 | 4 | 3 | 2 | ████████░░ 83% (52 of 62) |
+| MechFrame v1.0 | 53 | 0 | 1 | 3 | 3 | 2 | ████████░░ 85% (53 of 62) |
 | After v1.0 | 0 | 0 | 0 | 86 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 89) |
-| Everything | 52 | 0 | 1 | 90 | 3 | 5 | ███░░░░░░░ 34% (52 of 151) |
+| Everything | 53 | 0 | 1 | 89 | 3 | 5 | ███░░░░░░░ 35% (53 of 151) |
 
 ## MechFrame v1.0
 
@@ -125,7 +125,7 @@ Gate: mechframe new test-site builds, migrates and passes its tests; mechframe c
 | mechframe catalog | Done | [#91](https://github.com/mechframe/mechframe/pull/91) | [0047](decisions/0047-cli-and-site-template.md) |  |
 | SPEC 10's confirmation before a destructive migration | Done | [#93](https://github.com/mechframe/mechframe/pull/93) | [0049](decisions/0049-destructive-migrations-wait.md) | kernel.migrate: once its branch holds data, an upgrade stops before a revision marked destructive = True until --confirm-destructive names it; the owner, 2026-11-20: before any module with migrations |
 
-### Contract hooks · 8 of 10 done
+### Contract hooks · 9 of 10 done
 
 The ten hooks the Must modules need (decision 0018), in the shapes and order of decision 0052 (dev plans/contracts/hooks.md): 1 to 8 before Vibrant Mindz's step 1 and its blog, entitlements before step 5, and profile tabs before wave 2b, which may be after v1.0 freezes (the owner, 2026-11-21).
 
@@ -139,7 +139,7 @@ The ten hooks the Must modules need (decision 0018), in the shapes and order of 
 | Consent categories | Done | [#107](https://github.com/mechframe/mechframe/pull/107) | [0052](decisions/0052-the-contract-hooks.md) |  |
 | Export and erase | Done | [#109](https://github.com/mechframe/mechframe/pull/109) | [0052](decisions/0052-the-contract-hooks.md) |  |
 | Dashboard cards | Done | [#110](https://github.com/mechframe/mechframe/pull/110) | [0052](decisions/0052-the-contract-hooks.md) |  |
-| Entitlements | To do |  |  | Waits until just before Vibrant Mindz step 5, its downloads (the owner, 2026-11-21) |
+| Entitlements | Done | [#200](https://github.com/mechframe/mechframe/pull/200) | [0052](decisions/0052-the-contract-hooks.md) | kernel.entitlements: entitlements.py's GRANTS and module.json's grants, require_access, check, granted and subject_of, GET /api/kernel/access and useAccess; no table (the contract is dev plans/contracts/entitlements.md) |
 | Profile tabs | To do |  |  | Waits until just before wave 2b, its profiles module (the owner, 2026-11-21) |
 
 ### Vibrant Mindz site, to launch · 4 of 7 done · gate not passed yet

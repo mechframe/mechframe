@@ -24,7 +24,10 @@ anonymise a person's notes. Its notes are what another module may point at
 (hook 11, `REFS`): `probe.note`, live once published. Its Dashboard parts (hook 8): the setup step
 "Set the probe's count", done once its settings' count is 2 or more, and a
 "Needs you" item, both for those who hold `kernel.settings.manage`.
-Their table, `probe_note`, lives on a metadata of its own (`TABLES`), which
+Its things, `probe.thing`, are locked (hook 9, `GRANTS`): `GET /api/probe/things/{id}`
+opens for whoever `PUT /api/probe/things/{id}/grants` named by account or by address, an owner
+too; `GET /api/probe/previews/{thing}` also for a holder of `kernel.settings.manage`. The id
+`explode` makes its source raise. Their table, `probe_note`, lives on a metadata of its own (`TABLES`), which
 the test support makes when its app starts, so the migrations never see it.
 """
 
@@ -34,10 +37,11 @@ import uuid
 from collections.abc import AsyncIterator, Mapping, Sequence
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import DateTime, MetaData, String, Text, delete, select
+from sqlalchemy import ColumnElement, DateTime, MetaData, String, Text, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -46,10 +50,12 @@ from kernel import (
     attention,
     bot,
     clock,
+    entitlements,
     jobs,
     lifecycle,
     privacy,
     refs,
+    require_access,
     search,
     seed,
     server_copy,
@@ -414,6 +420,108 @@ async def seed_notes(db: AsyncSession, ctx: seed.Context) -> None:
             await lifecycle.publish(db, note)
 
 
+# --- hook 9, entitlements: things a grant opens ------------------------------------------
+
+#: The permission whose holders may preview a thing without a grant.
+PREVIEW_PERMISSION = "kernel.settings.manage"
+
+
+class ProbeGrant(_Tables):
+    """A way in to one of the probe's things: for an account, or for an address
+    (a guest's purchase, kept by address)."""
+
+    __tablename__ = "probe_grant"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    thing: Mapped[str] = mapped_column(String(200), index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    email: Mapped[str | None] = mapped_column(String(320), default=None)
+
+
+class NewGrant(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: uuid.UUID | None = None
+    email: str | None = Field(default=None, min_length=1, max_length=320)
+
+
+class ThingOpened(Answer):
+    thing: str
+    reason: str
+
+
+@router.put("/things/{thing}/grants", dependencies=[Depends(public)], status_code=204)
+async def grant_thing(thing: str, body: NewGrant, db: AsyncSession = Depends(get_db)) -> Response:
+    """A way in to `thing` for an account or an address: the test support's, since
+    the probe has no checkout."""
+    if (body.user_id is None) == (body.email is None):
+        raise Problem("probe.grant_one", 422, "Give a user_id or an email, not both.")
+    db.add(
+        ProbeGrant(
+            thing=thing,
+            user_id=body.user_id,
+            email=body.email.casefold() if body.email is not None else None,
+        )
+    )
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/things/{id}", response_model=ThingOpened)
+async def open_thing(
+    id: str, grant: entitlements.Grant = Depends(require_access("probe.thing"))
+) -> dict[str, Any]:
+    """A thing locked as a module locks a paid file: only a grant opens it, or an owner."""
+    return {"thing": id, "reason": grant.reason}
+
+
+@router.get("/previews/{thing}", response_model=ThingOpened)
+async def preview_thing(
+    thing: str,
+    grant: entitlements.Grant = Depends(
+        require_access("probe.thing", param="thing", permission=PREVIEW_PERMISSION)
+    ),
+) -> dict[str, Any]:
+    """The same lock for those who manage it: a holder of the permission previews it too."""
+    return {"thing": thing, "reason": grant.reason}
+
+
+class ProbeThings(entitlements.Source):
+    """The probe's way in to its things: a row for the account, or for the
+    address (the kernel gives it only once confirmed). `explode` raises."""
+
+    kind = "probe.thing"
+
+    async def grant(
+        self, db: AsyncSession, subject: entitlements.Subject, resource_id: str
+    ) -> entitlements.Grant | None:
+        if resource_id == "explode":
+            raise ProbeFailure("a source that raises")
+        who = []
+        if subject.user_id is not None:
+            who.append(ProbeGrant.user_id == subject.user_id)
+        if subject.email is not None:
+            who.append(func.lower(ProbeGrant.email) == subject.email.casefold())
+        if not who:
+            return None
+        found = await db.scalar(
+            select(ProbeGrant.id).where(ProbeGrant.thing == resource_id, or_(*who)).limit(1)
+        )
+        return entitlements.Grant("probe grant") if found is not None else None
+
+    async def offers(self, db: AsyncSession, resource_id: str) -> list[entitlements.Offer]:
+        # The second leaves the site, so the kernel drops it.
+        return [
+            entitlements.Offer(
+                "Join the probe club", f"/probe/club?thing={quote(resource_id, safe='')}"
+            ),
+            entitlements.Offer("Off the site", "https://evil.test/join"),
+        ]
+
+
+GRANTS = (ProbeThings(),)
+
+
 # --- hook 5, bot check: a public form, and a provider of the probe's own -----------------
 
 
@@ -460,12 +568,28 @@ BOT_PROVIDER = ProbeBotCheck()
 # --- hook 7, export and erase ------------------------------------------------------------
 
 
+def _grants_of(subject: privacy.Subject) -> ColumnElement[bool]:
+    """The grants held for the person: by account, or by address (kept lowercase)."""
+    return or_(ProbeGrant.user_id == subject.user_id, ProbeGrant.email == subject.email.casefold())
+
+
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:
-    """The person's notes, by slug."""
+    """The person's notes, by slug, and the ways in held for them (hook 9), by thing."""
     notes = await db.scalars(
         select(ProbeNote).where(ProbeNote.author_id == subject.user_id).order_by(ProbeNote.slug)
     )
+    grants = await db.scalars(
+        select(ProbeGrant).where(_grants_of(subject)).order_by(ProbeGrant.thing, ProbeGrant.id)
+    )
     return {
+        "grants": [
+            {
+                "id": str(grant.id),
+                "thing": grant.thing,
+                "by": "account" if grant.user_id is not None else "address",
+            }
+            for grant in grants
+        ],
         "notes": [
             {
                 "id": str(note.id),
@@ -475,16 +599,17 @@ async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privac
                 "status": note.status,
             }
             for note in notes
-        ]
+        ],
     }
 
 
 async def delete_user_data(db: AsyncSession, subject: privacy.Subject) -> None:
-    """A person's notes stay, theirs no longer: the author goes."""
+    """A person's notes stay, theirs no longer: the author goes. Their grants go (hook 9)."""
     for note in await db.scalars(
         select(ProbeNote).where(ProbeNote.author_id == subject.user_id).with_for_update()
     ):
         note.author_id = None
+    await db.execute(delete(ProbeGrant).where(_grants_of(subject)))
 
 
 # --- hook 8, dashboard cards ----------------------------------------------------------------
@@ -569,6 +694,7 @@ MODULES = (
                 }
             ],
             data_hooks={"export": True, "delete": True},
+            grants=["probe.thing"],
         ),
         router=router,
         settings=ProbeSettings,
@@ -577,6 +703,7 @@ MODULES = (
         publishable=(ProbeNote,),
         searchable=SEARCH,
         referable=REFS,
+        entitlements=GRANTS,
         seed=seed_notes,
         bot_provider=BOT_PROVIDER,
         csp=CSP,

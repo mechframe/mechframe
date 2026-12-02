@@ -54,6 +54,7 @@ from kernel.jobs import Job
 from kernel.models import ModuleState
 
 if TYPE_CHECKING:  # kernel.moderation reads OFF from here; server_copy builds from these
+    from kernel.entitlements import Source as EntitlementSource
     from kernel.moderation import Kind
     from kernel.refs import Source as RefSource
     from kernel.search import Source
@@ -162,6 +163,10 @@ class InstalledModule:
     #: decision 0082): its `__init__.py`'s `SITE_OPTIONS`, read through
     #: `kernel.site_options`, or None when it takes none.
     site_options: type | None = None
+    #: What the module can open (kernel.entitlements, decision 0052, hook 9): its
+    #: `entitlements.py`'s `GRANTS`, an `entitlements.Source` for each kind of
+    #: thing it grants a way in to, which its manifest's `grants` lists.
+    entitlements: tuple[EntitlementSource, ...] = ()
 
     @property
     def id(self) -> str:
@@ -261,7 +266,9 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/dashboard.py`'s `ATTENTION` and `SETUP`, its "Needs you" items
       and setup steps (kernel.attention, kernel.setup);
     - `<id_>/__init__.py`'s `SITE_OPTIONS`, the type of the options the site's
-      code gives it (kernel.site_options).
+      code gives it (kernel.site_options);
+    - `<id_>/entitlements.py`'s `GRANTS`, what it can open, by kind
+      (kernel.entitlements).
 
     The package `<id_>` must be importable: the caller puts its folder on
     `sys.path`. A package that isn't there gives the manifest alone."""
@@ -294,6 +301,7 @@ def load_module(manifest: Path) -> InstalledModule:
         attention=_attribute(f"{package}.dashboard", "ATTENTION"),
         setup=tuple(_attribute(f"{package}.dashboard", "SETUP") or ()),
         site_options=_attribute(package, "SITE_OPTIONS"),
+        entitlements=tuple(_attribute(f"{package}.entitlements", "GRANTS") or ()),
     )
 
 
