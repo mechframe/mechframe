@@ -241,7 +241,7 @@ class ModerationCase(Base):
             postgresql_where=text("status = 'open'"),
         ),
         Index("ix_kernel_moderation_case_queue", "status", "last_report_at"),
-        Index("ix_kernel_moderation_case_author", "author_id"),
+        Index("ix_kernel_moderation_case_author", "author_id", "opened_at"),
         Index("ix_kernel_moderation_case_closed", "closed_at"),
         CheckConstraint("source IN ('report', 'filter')", name="source_known"),
         CheckConstraint("status IN ('open', 'actioned', 'dismissed')", name="status_known"),
@@ -264,6 +264,11 @@ class ModerationCase(Base):
     author_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     excerpt: Mapped[str] = mapped_column(String(1000))
     link: Mapped[str | None] = mapped_column(String(500))
+    #: The thing in words, as its module said when the case opened: "A comment
+    #: on Catalyst" (decision 0078).
+    what: Mapped[str | None] = mapped_column(String(200))
+    #: A name for an author with no account, such as a guest's (decision 0078).
+    author_name: Mapped[str | None] = mapped_column(String(120))
     report_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_report_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -670,11 +670,12 @@ async def test_an_action_the_kind_doesn_t_list_is_422(site: Site, db: AsyncSessi
     assert (await _case(db, case_id)).outcome == "dismiss"
 
 
-async def test_hide_delete_time_out_and_ban_need_a_reason(site: Site, db: AsyncSession) -> None:
+async def test_an_action_s_reason_is_one_of_the_reasons(site: Site, db: AsyncSession) -> None:
+    """Left out, it's the case's leading one (decision 0078; tested below)."""
     moderator = await _user(db, "admin")
     case_id = await _reported(site, db, await _user(db))
     for action in ["hide", "delete", "time_out", "ban"]:
-        for reason in [None, "filter", "rude"]:
+        for reason in ["filter", "rude"]:
             with pytest.raises(Problem) as refused:
                 await moderation.act(
                     db, case_id, action, actor=moderator, reason=reason, minutes=60
@@ -1400,3 +1401,314 @@ async def test_pruning_removes_only_cases_closed_past_the_keep(
 def test_pruning_is_one_of_the_kernel_s_daily_jobs(site: Site) -> None:
     assert "kernel.prune_moderation" in site.app.state.worker.names
     assert moderation.PRUNE.schedule is not None
+
+
+# --- the queue screen (decision 0078, dev plans/contracts/moderation-queue.md) ----------
+
+
+async def _named(db: AsyncSession, name: str | None, *roles: str) -> User:
+    user = await _user(db, *roles)
+    user.display_name = name
+    await db.commit()
+    return user
+
+
+async def _report(
+    db: AsyncSession, site: Site, ident: str, reason: str = "spam", note: str | None = None
+) -> uuid.UUID:
+    reporter = await _user(db)
+    case_id = await moderation.report(
+        db, (site.post, ident), reporter=reporter.id, reason=reason, note=note
+    )
+    await db.commit()
+    return case_id
+
+
+async def _view(db: AsyncSession, case_id: uuid.UUID, actor: User | None = None) -> dict[str, Any]:
+    return await moderation.case(db, case_id, actor=actor)
+
+
+async def test_a_case_keeps_what_and_a_name_without_an_account_from_its_opening(
+    site: Site, db: AsyncSession
+) -> None:
+    ident = uuid.uuid4().hex[:12]
+    site.store.items[ident] = moderation.Item(
+        None, "Buy now", f"/talk/{ident}", what="A post in #general", author_name="Sam"
+    )
+    case_id = await _report(db, site, ident)
+    site.store.items[ident] = moderation.Item(
+        None, "Changed", f"/talk/{ident}", what="Another place", author_name="Kim"
+    )
+    await _report(db, site, ident)
+    case = await _case(db, case_id)
+    assert (case.what, case.author_name) == ("A post in #general", "Sam")
+    view = await _view(db, case_id)
+    assert view["what"] == "A post in #general"
+    assert view["author"] == {"name": "Sam", "guest": True, "earlier": 0}
+
+
+async def test_what_and_a_name_are_cut_to_their_columns(site: Site, db: AsyncSession) -> None:
+    ident = uuid.uuid4().hex[:12]
+    site.store.items[ident] = moderation.Item(
+        None, "x", None, what="w" * 300 + chr(0), author_name="n" * 200
+    )
+    case = await _case(db, await _report(db, site, ident))
+    assert (len(case.what or ""), len(case.author_name or "")) == (200, 120)
+    assert chr(0) not in (case.what or "")
+
+
+async def test_what_falls_back_to_the_kind_s_label_or_its_entity(
+    site: Site, db: AsyncSession
+) -> None:
+    case_id = await _reported(site, db, await _user(db))
+    assert (await _view(db, case_id))["what"] == "A post"
+    reporter = await _user(db)
+    ident = site.thing(await _user(db))
+    profile = await moderation.report(db, (site.profile, ident), reporter=reporter.id, reason="spam")
+    await db.commit()
+    assert (await _view(db, profile))["what"] == "A profile"
+    assert moderation.label_of("blog.entry") == "An entry"
+    assert moderation.label_of("community.dm_thread") == "A dm thread"
+
+
+async def test_a_case_names_its_author_by_account(site: Site, db: AsyncSession) -> None:
+    named = await _named(db, "J Tone")
+    unnamed = await _named(db, None)
+    assert (await _view(db, await _reported(site, db, named)))["author"] == {
+        "name": "J Tone",
+        "guest": False,
+        "earlier": 0,
+    }
+    assert (await _view(db, await _reported(site, db, unnamed)))["author"]["name"] == "A member"
+    assert (await _view(db, await _reported(site, db, None)))["author"] is None
+    ident = uuid.uuid4().hex[:12]
+    site.store.items[ident] = moderation.Item(uuid.uuid4(), "Gone", None)
+    gone = await _report(db, site, ident)
+    assert (await _view(db, gone))["author"]["name"] == "A former member"
+
+
+async def test_earlier_counts_every_earlier_case_about_the_author(
+    site: Site, db: AsyncSession
+) -> None:
+    author, other = await _user(db), await _user(db)
+    moderator = await _user(db, "admin")
+    first = await _reported(site, db, author)
+    await moderation.act(db, first, "dismiss", actor=moderator)
+    await db.commit()
+    clock.advance(1)
+    second = await _reported(site, db, author)
+    clock.advance(1)
+    third = await _reported(site, db, author)
+    await _reported(site, db, other)
+    assert [
+        (await _view(db, case_id))["author"]["earlier"] for case_id in (first, second, third)
+    ] == [0, 1, 2]
+
+
+async def test_the_leading_reason_the_newest_note_and_what_the_filters_held(
+    site: Site, db: AsyncSession
+) -> None:
+    ident = site.thing(await _user(db))
+    case_id = await _report(db, site, ident, "spam")
+    await _report(db, site, ident, "harassment")
+    assert (await _view(db, case_id))["reason"] == "spam"  # a tie: REASONS' order
+    await _report(db, site, ident, "harassment")
+    await _report(db, site, ident, "other", "Too loud")
+    await _report(db, site, ident, "other", "Rude")
+    await _report(db, site, ident, "other")
+    view = await _view(db, case_id)
+    assert (view["reason"], view["note"], view["held"]) == ("other", "Rude", [])
+    held = await moderation.hold(db, (site.post, site.thing(None)), reasons=("term", "links"))
+    await db.commit()
+    view = await _view(db, held)
+    assert (view["reason"], view["note"], view["held"]) == ("filter", None, ["term", "links"])
+
+
+async def test_actions_are_what_the_person_looking_may_do_now(
+    site: Site, db: AsyncSession
+) -> None:
+    editor, admin = await _user(db, "editor"), await _user(db, "admin")
+    member_s = await _reported(site, db, await _user(db))
+    assert (await _view(db, member_s, editor))["actions"] == [
+        "dismiss",
+        "hide",
+        "delete",
+        "time_out",
+    ]
+    assert (await _view(db, member_s, admin))["actions"] == [
+        "dismiss",
+        "hide",
+        "delete",
+        "time_out",
+        "ban",
+    ]
+    assert (await _view(db, member_s))["actions"] == []
+    nobody_s = await _reported(site, db, None)
+    assert (await _view(db, nobody_s, admin))["actions"] == ["dismiss", "hide", "delete"]
+    staff_s = await _reported(site, db, await _user(db, "admin"))
+    assert (await _view(db, staff_s, admin))["actions"] == ["dismiss", "hide", "delete"]
+    assert (await _view(db, staff_s, editor))["actions"] == ["dismiss"]
+    own = await _reported(site, db, editor)
+    assert (await _view(db, own, editor))["actions"] == []
+    reporter = await _user(db)
+    profile = await moderation.report(
+        db, (site.profile, site.thing(await _user(db))), reporter=reporter.id, reason="spam"
+    )
+    await db.commit()
+    assert (await _view(db, profile, admin))["actions"] == ["dismiss", "time_out", "ban"]
+    await moderation.act(db, member_s, "dismiss", actor=admin)
+    await db.commit()
+    assert (await _view(db, member_s, admin))["actions"] == []
+
+
+async def _listed(db: AsyncSession, site: Site, **query: Any) -> dict[str, Any]:
+    return await moderation.listed(db, kind=site.post, limit=100, **query)
+
+
+async def test_handled_is_every_closed_case_the_newest_closed_first(
+    site: Site, db: AsyncSession
+) -> None:
+    moderator = await _user(db, "admin")
+    first, second, waiting = [await _reported(site, db, await _user(db)) for _ in range(3)]
+    await moderation.act(db, second, "hide", actor=moderator)
+    await db.commit()
+    clock.advance(5)
+    await moderation.act(db, first, "dismiss", actor=moderator)
+    await db.commit()
+    page = await _listed(db, site, status="handled")
+    assert [item["id"] for item in page["items"]] == [str(first), str(second)]
+    assert page["counts"] == {"open": 1, "handled": 2}
+    page = await _listed(db, site, status="handled", order="oldest")
+    assert [item["id"] for item in page["items"]] == [str(second), str(first)]
+    assert [item["id"] for item in (await _listed(db, site))["items"]] == [str(waiting)]
+
+
+async def test_oldest_first_pages_without_repeating_or_skipping(
+    site: Site, db: AsyncSession
+) -> None:
+    made = []
+    for _ in range(5):
+        made.append(await _reported(site, db, await _user(db)))
+        clock.advance(1)
+    seen: list[str] = []
+    cursor: str | None = None
+    while True:
+        page = await moderation.listed(
+            db, kind=site.post, order="oldest", limit=2, cursor=cursor
+        )
+        seen += [item["id"] for item in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert seen == [str(case_id) for case_id in made]
+
+
+async def test_reported_before_counts_the_open_cases_authors_with_an_earlier_case(
+    site: Site, db: AsyncSession
+) -> None:
+    moderator = await _user(db, "admin")
+    again, once = await _user(db), await _user(db)
+    earlier = await _reported(site, db, again)
+    await moderation.act(db, earlier, "dismiss", actor=moderator)
+    await db.commit()
+    clock.advance(1)
+    await _reported(site, db, again)
+    clock.advance(1)
+    await _reported(site, db, again)
+    await _reported(site, db, once)
+    await _reported(site, db, None)
+    assert (await _listed(db, site))["reported_before"] == 1
+
+
+@pytest.mark.parametrize(("reasons", "expected"), [(["harassment", "spam", "harassment"], "harassment"), (["other", "hate"], "hate")])
+async def test_an_action_without_a_reason_takes_the_leading_one(
+    site: Site, db: AsyncSession, reasons: list[str], expected: str
+) -> None:
+    moderator = await _user(db, "admin")
+    author = await _user(db)
+    ident = site.thing(author)
+    case_id = None
+    for reason in reasons:
+        case_id = await _report(db, site, ident, reason)
+    assert case_id is not None
+    await moderation.act(db, case_id, "hide", actor=moderator)
+    await db.commit()
+    assert (await _entries(db, author.id))[-1] == (
+        "kernel.moderation.hidden",
+        {"case": str(case_id), "reason": expected},
+    )
+
+
+async def test_an_action_on_a_hold_without_a_reason_is_for_spam(
+    site: Site, db: AsyncSession
+) -> None:
+    moderator, author = await _user(db, "admin"), await _user(db)
+    held = await moderation.hold(db, (site.post, site.thing(author)), reasons=("links",))
+    await db.commit()
+    await moderation.act(db, held, "delete", actor=moderator)
+    await db.commit()
+    assert (await _entries(db, author.id))[-1][1] == {"case": str(held), "reason": "spam"}
+
+
+def test_the_reports_waiting_item_says_how_many_and_how_long() -> None:
+    from kernel import attention
+
+    one = attention.reports_waiting(1, timedelta(hours=5))
+    assert (one.key, one.tone, one.what, one.to) == (
+        "kernel.reports_waiting",
+        "warning",
+        "1 report is waiting",
+        "/admin/moderation",
+    )
+    assert one.why == "Reported posts stay up until someone acts. The oldest has waited 5 hours."
+    many = attention.reports_waiting(3, timedelta(days=2, hours=3))
+    assert many.what == "3 reports are waiting"
+    assert many.why.endswith("The oldest has waited 2 days.")
+    assert attention.reports_waiting(2, timedelta(minutes=20)).why.endswith(
+        "The oldest has waited less than an hour."
+    )
+    assert attention.reports_waiting(2, timedelta(hours=1)).why.endswith("waited 1 hour.")
+    assert attention.reports_waiting(2, timedelta(days=1)).why.endswith("waited 1 day.")
+
+
+async def test_the_reports_waiting_item_is_for_moderators(site: Site, db: AsyncSession) -> None:
+    from kernel import attention
+
+    await _reported(site, db, await _user(db))
+    keys = {item.key for item in await attention.for_person(db, await _user(db, "editor"))}
+    assert "kernel.reports_waiting" in keys
+    keys = {item.key for item in await attention.for_person(db, await _user(db))}
+    assert "kernel.reports_waiting" not in keys
+
+
+async def test_the_queue_route_answers_the_screen_s_words(site: Site, db: AsyncSession) -> None:
+    editor = await _user(db, "editor", second_factor=True)
+    author = await _named(db, "Moya Brown")
+    case_id = await _reported(site, db, author)
+    async with Client(site.app) as client:
+        headers = await _as(db, editor)
+        response = await client.get(CASES, params={"kind": site.post}, headers=headers)
+        assert response.status_code == 200, response.text
+        page = response.json()
+        assert set(page) >= {"counts", "reported_before"}
+        item = next(item for item in page["items"] if item["id"] == str(case_id))
+        assert {key: item[key] for key in ("what", "author", "reason", "note", "held", "actions")} == {
+            "what": "A post",
+            "author": {"name": "Moya Brown", "guest": False, "earlier": 0},
+            "reason": "spam",
+            "note": None,
+            "held": [],
+            "actions": ["dismiss", "hide", "delete", "time_out"],
+        }
+        for query in [{"status": "handled"}, {"order": "oldest"}]:
+            response = await client.get(CASES, params={"kind": site.post, **query}, headers=headers)
+            assert response.status_code == 200, response.text
+        response = await client.get(CASES, params={"order": "sideways"}, headers=headers)
+        assert (response.status_code, _code(response)) == (422, "kernel.invalid_request")
+        response = await client.get(f"{CASES}/{case_id}", headers=headers)
+        assert response.json()["actions"] == ["dismiss", "hide", "delete", "time_out"]
+        response = await client.post(
+            f"{CASES}/{case_id}/actions", json={"action": "hide"}, headers=headers
+        )
+        assert response.status_code == 200, response.text
+        assert (response.json()["outcome"], response.json()["actions"]) == ("hide", [])

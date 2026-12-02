@@ -3,8 +3,9 @@ owner's lens): what's wrong, why it matters and what fixes it, each item only
 for the people who can act on it.
 
 The kernel's own items are the site's missing description and card image,
-for those who can change the site's settings, and failed background jobs, for
-those who can also open System and retry them. The worst come first: a
+for those who can change the site's settings, failed background jobs, for
+those who can also open System and retry them, and reports waiting in the
+Moderation queue, for moderators (decision 0078). The worst come first: a
 danger, then a warning, then what's only worth knowing.
 
 **Modules add theirs** (hook 8, decision 0052): a module's `dashboard.py`
@@ -21,15 +22,16 @@ from __future__ import annotations
 import inspect
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from datetime import timedelta
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import server_copy
+from kernel import clock, server_copy
 from kernel.auth.permissions import can
-from kernel.models import Job
+from kernel.models import Job, ModerationCase
 
 if TYPE_CHECKING:
     from kernel.auth.models import User
@@ -46,6 +48,8 @@ SETTINGS = "kernel.settings.manage"
 JOBS = "kernel.jobs.manage"
 SITE_PAGE = "/admin/settings"
 SYSTEM_PAGE = "/admin/settings/system"
+MODERATE = "kernel.moderation.act"
+QUEUE_PAGE = "/admin/moderation"
 
 
 @dataclass(frozen=True)
@@ -83,6 +87,43 @@ def _failed(count: int) -> Item:
         label="See failed jobs",
         to=SYSTEM_PAGE,
     )
+
+
+def _waited(waited: timedelta) -> str:
+    hours = int(waited // timedelta(hours=1))
+    if hours < 1:
+        return "less than an hour"
+    if hours < 24:
+        return "1 hour" if hours == 1 else f"{hours} hours"
+    days = hours // 24
+    return "1 day" if days == 1 else f"{days} days"
+
+
+def reports_waiting(count: int, waited: timedelta) -> Item:
+    """The queue's item: how many cases are open, and how long the oldest has."""
+    reports = "1 report is waiting" if count == 1 else f"{count} reports are waiting"
+    return Item(
+        key="kernel.reports_waiting",
+        tone="warning",
+        what=reports,
+        why=(
+            "Reported posts stay up until someone acts. "
+            f"The oldest has waited {_waited(waited)}."
+        ),
+        label="Review reports",
+        to=QUEUE_PAGE,
+    )
+
+
+async def _open_reports(db: AsyncSession) -> tuple[int, timedelta]:
+    count, oldest = (
+        await db.execute(
+            select(func.count(), func.min(ModerationCase.opened_at)).where(
+                ModerationCase.status == "open"
+            )
+        )
+    ).one()
+    return int(count or 0), (clock.now() - oldest) if oldest is not None else timedelta()
 
 
 DESCRIPTION_MISSING = Item(
@@ -193,5 +234,9 @@ async def for_person(db: AsyncSession, user: User, on: Iterable[str] = ()) -> li
         dead = await _dead_jobs(db)
         if dead:
             found.append(_failed(dead))
+    if await can(db, user_id, MODERATE):
+        count, waited = await _open_reports(db)
+        if count:
+            found.append(reports_waiting(count, waited))
     found.extend(await _modules_items(db, user, on))
     return sorted(found, key=lambda item: _RANK[item.tone])
