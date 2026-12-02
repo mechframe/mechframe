@@ -43,4 +43,11 @@ Checked 2026-12-02, about 09:00 Eastern (14:00 UTC): `main` is 7f2dbc0 (#193, ov
 
 ## 9. Result
 
-(The side lane fills this in.)
+2026-12-02, the side lane (worktree `roster-contract-owner-a7eeaa`, branch `claude/community-contract-owner-5461fa`), PR #199, docs only.
+
+- **Two contracts, approved by the owner the same day,** each of twelve questions answered (eight as recommended): `dev plans/contracts/community.md` (channels, 0.1.0) and `community-dms.md` (direct messages, 0.2.0, built second). The site takes community once both are in.
+- **The owner widened the first release** beyond the recommendations: plain DMs; threads, presence and typing; @mentions with a picker; edits within 15 minutes; and paid channels, so community **waits for hook 9** (entitlements), which had been planned just before step 5.
+- **As recommended:** live delivery by Postgres `LISTEN`/`NOTIFY` inside community, amending SPEC 2's Redis line (decision 0085, written with the build); "Anyone can join" shown as the kernel's sign-up mode; no members' messages in the server copy; the kernel's Moderation queue screen built first, as a kernel PR of its own, by whichever lane is free; VM Website draws the new screens first.
+- **Before community's build can start:** hook 9 (kernel; its contract names the function form community needs beside `require_access`); the Moderation queue screen (the AdminModeration board); VM Website's boards for threads, online, typing, the picker, editing, the inbox and a conversation; and the main lane's OK for `moderation.FILTER_REASONS` gaining `new_member` and `repeat`.
+- **VybeMindz, surveyed read only:** one in-process socket hub with the session token in the address, no backfill, slow mode stored but never enforced, no length or message rate cap, invite-only sign-up, no reports or filters. The contracts lift its shapes and fix those.
+- **IDs used:** decision 0085 (named, not yet written); migrations `community_0001` and `community_0002` on community's own branch. 0078, 0079, `kernel_0019`, `embeds_0001` and `discography_0004` are unused.
