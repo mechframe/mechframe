@@ -6,15 +6,15 @@ Run from `C:\DEV\AI-DevKit`, the main checkout, on `main`. Follow this file from
 
 - **You're the main lane** ("Two lanes" in `CLAUDE.md`). Tell the side lane before and after every e2e run. **Never switch the main checkout's branch for anyone else's work**, and expect nobody to switch it under yours: a session that needs another branch uses a worktree.
 - **Yours:** media, featured, comments, the kit and the e2e harness; the kernel apart from what the side lane names.
-- **The side lane's:** discography (M19, #193), then community's contract (M20). Tell it before you edit the kernel's `__init__.py`, `modules.py` or `app.py`, the module schema, or SPEC 4 and 6 to 8.
+- **The side lane's:** community's contract (M20; discography's M19 landed as #193). Tell it before you edit the kernel's `__init__.py`, `modules.py` or `app.py`, the module schema, or SPEC 4 and 6 to 8.
 - **VM Website:** send its newest Dev session (Dev 36, or later) each PR number at the push and the landing. Never edit `C:\DEV\VM Website`.
 - **Ask the owner** before any change to the video contract beyond its "Changes after approval".
 
 ## 3. State (verify it)
 
 Checked 2026-12-02, about 09:00 Eastern (14:00 UTC):
-- **`main`:** ddd7dee (#192, featured 0.2.1), or later if the side lane's #193 (discography 0.1.8) has landed.
-- **Open:** #193 (the side lane's), and this handoff's PR if it isn't on `main`.
+- **`main`:** 7f2dbc0 (#193, discography 0.1.8, over #194's handoff and #192's featured 0.2.1), or later.
+- **Open:** nothing of the main lane's.
 - **Progress:** 83% (52 of 62). Step 2b has media 0.2.1 and the e2e bucket left; Step 3 is done.
 - **Bots:** Codex reviews on its own; CodeRabbit one review an hour; cubic is out until 18 December.
 

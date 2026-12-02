@@ -1,6 +1,6 @@
 # Side lane (M20): community's contract, ported from VybeMindz
 
-Start this in a **worktree** under `.claude/worktrees/`, on its own branch from `main` ("Two lanes" in `CLAUDE.md`). Read this file from the main checkout's `C:\DEV\AI-DevKit\dev plans\`, since the worktree's copy may be older. Follow it from section 4. Start it only once M19 (#193, discography 0.1.8) is landed and its Result is in `2026-11-30-side-lane-m19-link-it.md` section 9; move that prompt to `dev plans/done/`.
+Start this in a **worktree** under `.claude/worktrees/`, on its own branch from `main` ("Two lanes" in `CLAUDE.md`). Read this file from the main checkout's `C:\DEV\AI-DevKit\dev plans\`, since the worktree's copy may be older. Follow it from section 4. M19 (#193, discography 0.1.8) is landed, and its prompt and Result are in `dev plans/done/2026-11-30-side-lane-m19-link-it.md`. The owner confirmed this job on 2026-12-02.
 
 ## 1. Your lane
 
@@ -16,7 +16,7 @@ You're the side lane (the project is in `CLAUDE.md`).
 
 ## 3. State (verify it)
 
-Checked 2026-12-02, about 09:00 Eastern (14:00 UTC): `main` is ddd7dee (#192); #193 is open, merged with `main`, checks running. The kernel has notifications, moderation, reactions' `content.reactions` slot, comments' `content.comments` slot and hooks 1 to 8, 11 and 12. Step 3 is done; Step 4 is `todo` in `docs/progress.json`. `docs/private/inventory.md` (not in git) says where VybeMindz's chat can be lifted from.
+Checked 2026-12-02, about 09:00 Eastern (14:00 UTC): `main` is 7f2dbc0 (#193, over #194 and #192). The kernel has notifications, moderation, reactions' `content.reactions` slot, comments' `content.comments` slot and hooks 1 to 8, 11 and 12. Step 3 is done; Step 4 is `todo` in `docs/progress.json`. `docs/private/inventory.md` (not in git) says where VybeMindz's chat can be lifted from.
 
 ## 4. The job, in order
 

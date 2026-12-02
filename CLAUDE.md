@@ -23,11 +23,11 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | --- | --- |
   | media | 0.2.0 |
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
-  | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.7 |
+  | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.1, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.3, 0.1.3 |
 
-  Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it", is #193 (the side lane's), open.
+  Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
   - It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed.
   - Its steps 1 to 3 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
@@ -35,7 +35,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - In: #178, #179, #183, #186, #187, #188 and #192 (featured 0.2.1: the picker's uploads, kinds on items, `USES`; decision 0084).
   - Left: media 0.2.1 (the video player) and the e2e bucket.
 - **Next, main lane** (`dev plans/2026-12-02-next-session-m4t-media-player.md`): media 0.2.1, then the e2e bucket PR.
-- **Side lane**, in a worktree: M19, discography's "Link it" (#193), then M20, community's contract for the owner (`dev plans/2026-12-02-side-lane-m20-community-contract.md`). Two lanes run at once ("Two lanes", below).
+- **Side lane**, in a worktree: M19, discography's "Link it", landed (#193, 7f2dbc0); M20, community's contract for the owner, is next (the owner confirmed it, 2026-12-02; `dev plans/2026-12-02-side-lane-m20-community-contract.md`). Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
@@ -48,7 +48,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - Kinds on items; hook 11's `USES` for Media's "Used in"; VM Website's Players F1, F2 and F4 (`modules/featured/tests/e2e/boards.spec.ts`).
   - Two review fixes from CodeRabbit (a dropped kind refused though a save leaves it out; a save re-reads the player); its third point, a gate on downgrades, it withdrew.
 - **Step 3 is done:** VM Website measured comments 0.1.3's E2 and E3 exact (comments 0.1.2 and 0.1.3, #190 and #191, were on `main` before the session).
-- **The side lane** has #193 (discography 0.1.8, Link it) open and green.
+- **The side lane** landed #193 (discography 0.1.8, Link it; 7f2dbc0) while the handoff was written.
 - **A second session switched this checkout's branch** under the work for step 3's docs; nothing was lost. Other work goes in a worktree.
 
 ## Read order

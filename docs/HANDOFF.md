@@ -2,8 +2,8 @@
 
 Overwritten every session. This one: 2026-12-01 about 09:00 to 2026-12-02 about 09:00 Eastern, Claude Code on the owner's machine, session M4s, the main lane.
 - **Landed:** #192, featured 0.2.1 (ddd7dee; decision 0084). #188, #189 and comments 0.1.2 and 0.1.3 (#190, #191) were on `main` when the session started.
-- **Open:** this handoff, and the side lane's #193 (discography 0.1.8, Link it), green and its own to land.
-- **`main`** is ddd7dee, the head of #192, unless #193 landed since.
+- **Open:** nothing of the main lane's. The side lane's #193 (discography 0.1.8, Link it) landed after #192, at 7f2dbc0.
+- **`main`** is 7f2dbc0 (#193, over #194's handoff at 12fa8a6 and #192's ddd7dee).
 
 ## State
 
@@ -14,21 +14,20 @@ Overwritten every session. This one: 2026-12-01 about 09:00 to 2026-12-02 about 
   - **VM Website's Players F1, F2 and F4:** the strip at 16px, the head's lines at the font's own line, the settings' foot right under the Dashboard row (the kit's admin look pads a switch row below too). F3 was the board's.
   - `modules/featured/tests/e2e/boards.spec.ts` measures them, with featured's reads answered by stand-ins (the harness's test app names no players).
 - **comments 0.1.3 (#191)** closed Step 3: VM Website Dev 36 measured E2 and E3 exact. **Progress:** v1.0 is at 83% (52 of 62). Step 2b has media 0.2.1 and the e2e bucket left.
-- **The side lane's Result** (M19, #193, discography 0.1.8 "Link it"; contract `dev plans/contracts/discography-link-it.md`, approved 2026-12-01; its §9 in `dev plans/2026-11-30-side-lane-m19-link-it.md`): a credited name, not each credit, links to a roster member through hook 11 (`roster.profile`), with no migration and no kernel, SPEC or roster change. Public credits gain `path`; the Credits board gets the note's "Link it" and a member search; a listener on `roster.profile.deleted` unlinks; `discography.public.link_member` is for a site's seed. It's merged with `main` and runs its checks before landing. A linked release doesn't show on the member's page by itself (the owner's choice; the alternatives are a hook 11 amendment or hook 10).
+- **The side lane's Result** (M19, #193, discography 0.1.8 "Link it"; contract `dev plans/contracts/discography-link-it.md`, approved 2026-12-01; its §9 in `dev plans/done/2026-11-30-side-lane-m19-link-it.md`): a credited name, not each credit, links to a roster member through hook 11 (`roster.profile`), with no migration and no kernel, SPEC or roster change. Public credits gain `path`; the Credits board gets the note's "Link it" and a member search; a listener on `roster.profile.deleted` unlinks; `discography.public.link_member` is for a site's seed. It landed with CI, end-to-end and Codex clear. A linked release doesn't show on the member's page by itself (the owner's choice; the alternatives are a hook 11 amendment or hook 10).
 - **Suites:** CI took 20 minutes for the Python job, 2.5 for web and 6 for the end-to-end run. Review bots: Codex reviews each PR by itself; CodeRabbit's included allowance is one review an hour, so push once and batch fixes; cubic is out until 18 December.
 
 ## Next
 
 1. **Main lane:** `dev plans/2026-12-02-next-session-m4t-media-player.md`: media 0.2.1 (`useVideo`), then the e2e bucket PR.
-2. **Side lane:** `dev plans/2026-12-02-side-lane-m20-community-contract.md`: community's contract, for the owner, after #193.
-3. **VM Website** (Dev 36) takes media 0.2.0, discography 0.1.7 and 0.1.8, blog 0.1.10, roster 0.1.3 and featured 0.2.1 together, and measures Media's Video tab and Players. Tell it when #193 and the next PRs land.
+2. **Side lane:** `dev plans/2026-12-02-side-lane-m20-community-contract.md`: community's contract, for the owner (the owner confirmed it, 2026-12-02).
+3. **VM Website** (Dev 36) takes media 0.2.0, discography 0.1.7 and 0.1.8, blog 0.1.10, roster 0.1.3 and featured 0.2.1 together, and measures Media's Video tab and Players. #193 has landed; tell it when the next PRs do.
 
 ## Open questions for the owner
 
 - **The bucket's CORS at Cloudflare** (decision 0080) before the first real video upload: R2 › the public bucket › Settings › CORS policy, as the contract's §2 A gives it, with each site address that uploads.
 - **Removing the worktrees** `discography-0-1-0`, `roster-contract-owner-a7eeaa` and `discography-single-from-file-2fee24` (each `node_modules` junction needs `cmd /c rmdir` first).
 - **Dates:** whether other modules' dates follow TimeAgo's US order.
-- **The side lane's next job:** community's contract (recommended), or the entitlements hook, which wait until just before Step 5.
 
 ## Notes
 
