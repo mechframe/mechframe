@@ -279,10 +279,10 @@ describe("the Video tab", () => {
     expect(await screen.findByText("1 video has no captions")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Fix it" })).toHaveAttribute("href", "/admin/media?tab=video&no_captions=1");
     expect(screen.getByText("MP4 or WebM, up to 500 MB each.")).toBeInTheDocument();
-    const bare = screen.getByRole("button", { name: "video-4.webm: Cypher, 3:12, no captions" });
+    const bare = screen.getByRole("button", { name: "3:12 video-4.webm No captions, Cypher" });
     expect(within(bare).getByText("No captions")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "video-2.mp4: Live at the Paradise, 3:12" }));
+    await userEvent.click(screen.getByRole("button", { name: "3:12 video-2.mp4, Live at the Paradise" }));
 
     expect(await screen.findByRole("link", { name: "Videos player" })).toHaveAttribute("href", "/admin/featured?slot=videos");
     expect(screen.getByText("MP4: H.264 and AAC")).toBeInTheDocument();

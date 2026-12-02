@@ -10,9 +10,8 @@
 // Player docked at the window's foot, with SoundCloud's credit (0.1.1, audio-player's
 // contract §7), and its track's page with the player's bar. Nothing loads from
 // SoundCloud until Play is pressed. Each board and page has nothing serious for axe,
-// in both themes, at 1440 and at a phone's 390. The e2e server runs with storage
-// off (harness.e2e), so no track is uploaded here: the contract suite uploads one
-// through the job, and audio-player's own spec plays a real file.
+// in both themes, at 1440 and at a phone's 390. No track is uploaded here: featured's spec uploads one from its picker,
+// the contract suite uploads one through the job, and audio-player's own spec plays a real file.
 import { randomBytes } from "node:crypto";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";

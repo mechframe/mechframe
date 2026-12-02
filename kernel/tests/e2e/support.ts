@@ -94,5 +94,93 @@ export async function axe(page: Page): Promise<string[]> {
     await Promise.all(landing.map((animation) => animation.finished.catch(() => undefined)));
   });
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  return violations.filter((each) => each.impact === "serious" || each.impact === "critical").map((each) => `${each.id}: ${each.help}`);
+  return violations
+    .filter((each) => each.impact === "serious" || each.impact === "critical")
+    .map((each) => `${each.id}: ${each.help}${each.nodes[0] ? ` (${each.nodes[0].target.join(" ")})` : ""}`);
+}
+
+/** A PNG of one random colour, drawn in the page: media keeps one image for the same bytes, so
+ * a test that uploads one and looks for its name needs bytes of its own. */
+export async function drawPng(page: Page, size = 16): Promise<Buffer> {
+  const bytes = await page.evaluate(
+    async ([width, hue]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = width;
+      const drawing = canvas.getContext("2d");
+      if (!drawing) throw new Error("No canvas to draw on.");
+      drawing.fillStyle = `hsl(${String(hue)} 70% 50%)`;
+      drawing.fillRect(0, 0, width, width);
+      const blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(resolve, "image/png");
+      });
+      if (!blob) throw new Error("The canvas gave no PNG.");
+      return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    },
+    [size, Math.floor(Math.random() * 360)] as const,
+  );
+  return Buffer.from(bytes);
+}
+
+/**
+ * A WebM of a few coloured frames, recorded in the page from a canvas it draws (MediaRecorder).
+ * Playwright's Chromium has no H.264, so an MP4 can't stand in, and no tool is needed to make
+ * this one. Like a screen recording it names no length: the upload reads it to its end.
+ */
+export async function recordWebm(page: Page, milliseconds = 1200): Promise<Buffer> {
+  const bytes = await page.evaluate(async (length: number) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 180;
+    const drawing = canvas.getContext("2d");
+    if (!drawing) throw new Error("No canvas to draw on.");
+    const recorder = new MediaRecorder(canvas.captureStream(25), { mimeType: "video/webm" });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => {
+      chunks.push(event.data);
+    };
+    const stopped = new Promise<void>((resolve) => {
+      recorder.onstop = () => {
+        resolve();
+      };
+    });
+    recorder.start();
+    const began = performance.now();
+    await new Promise<void>((resolve) => {
+      const draw = () => {
+        const elapsed = performance.now() - began;
+        drawing.fillStyle = `hsl(${String(Math.round(elapsed / 4) % 360)} 70% 45%)`;
+        drawing.fillRect(0, 0, canvas.width, canvas.height);
+        drawing.fillStyle = "#fff";
+        drawing.fillRect(20 + ((elapsed / 8) % 240), 70, 40, 40);
+        if (elapsed < length) requestAnimationFrame(draw);
+        else resolve();
+      };
+      draw();
+    });
+    recorder.stop();
+    await stopped;
+    return Array.from(new Uint8Array(await new Blob(chunks, { type: "video/webm" }).arrayBuffer()));
+  }, milliseconds);
+  return Buffer.from(bytes);
+}
+
+/** A WAV of silence, `seconds` long: the header and zeroed 16-bit mono samples at 8 kHz. */
+export function silentWav(seconds = 1): Buffer {
+  const rate = 8000;
+  const data = Buffer.alloc(rate * 2 * seconds);
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16); // the format chunk's size
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
 }

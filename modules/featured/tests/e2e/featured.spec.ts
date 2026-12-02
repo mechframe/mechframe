@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
+import { THEMES, axe, makeUser, recordWebm, signInTo, silentWav, theme } from "../../../../kernel/tests/e2e/support";
 
 const VIDEO = "https://youtu.be/aBcDeFgHiJk";
 
@@ -133,4 +133,73 @@ test("a note added, given a start and saved shows on the page once it starts", a
   await later.goto(`/featured.html?slot=${key}`);
   await expect(later.getByRole("list", { name: `Live in the Releases ${tag}` })).toContainText(`Gather Around ${tag}`);
   await after.close();
+});
+
+// Players' Add video and Add track offer an upload where the picker adds those types
+// (`video-and-players.md` §2 B and G): the file goes to the module that makes the type (a video
+// straight to the bucket through Media, a track through Music's checks), and what's made is added
+// to the player's list. The e2e server's bucket is moto's, behind the site's own address.
+
+/** A new player taking `types` (the checkboxes' names), made and open on its tab. */
+async function playerTaking(page: Page, label: string, types: string[]): Promise<void> {
+  await page.getByRole("button", { name: "New player" }).click();
+  const dialog = page.getByRole("dialog", { name: "New player" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill(label);
+  for (const type of types) await dialog.getByRole("checkbox", { name: type }).check();
+  await dialog.getByRole("button", { name: "Make the player" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("tab", { name: new RegExp(`^${label}`) })).toHaveAttribute("aria-selected", "true");
+}
+
+test("Add video: a video uploaded from the picker goes into Media and the player, and is saved", async ({ page }) => {
+  test.setTimeout(120_000);
+  const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
+  const tag = randomBytes(3).toString("hex");
+  const title = `Cypher ${tag}`;
+  await signInTo(page, admin, "/admin/featured");
+  await playerTaking(page, `Videos ${tag}`, ["Videos"]);
+
+  await page.getByRole("button", { name: "Add video" }).click();
+  const picker = page.getByRole("dialog", { name: "Add video" });
+  await expect(picker.getByText("MP4 or WebM, up to 500 MB. It goes into Media too.")).toBeVisible();
+  await picker.getByLabel("Upload a video: choose a file").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page) });
+  await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible({ timeout: 45_000 });
+  expect(await axe(page)).toEqual([]);
+  await picker.getByRole("button", { name: "Done" }).click();
+
+  const bar = page.getByRole("region", { name: "Changes not saved" });
+  await expect(bar).toHaveText(new RegExp(`${title} added`));
+  await bar.getByRole("button", { name: "Save and go live" }).click();
+  await expect(bar).toBeHidden();
+  await expect(page.getByText(`Now playing: ${title}`)).toBeVisible();
+
+  // It's in Media too, as the hint said.
+  await page.goto("/admin/media?tab=video");
+  await expect(page.getByRole("button", { name: new RegExp(`${title}\\.webm.*, ${title}$`) })).toBeVisible();
+});
+
+test("Add track: a track uploaded from the picker is a single in Music and is added", async ({ page }) => {
+  test.setTimeout(120_000);
+  const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
+  const tag = randomBytes(3).toString("hex");
+  const title = `Catalyst ${tag}`;
+  await signInTo(page, admin, "/admin/featured");
+  await playerTaking(page, `Tracks ${tag}`, ["Tracks"]);
+
+  await page.getByRole("button", { name: "Add track" }).click();
+  const picker = page.getByRole("dialog", { name: "Add track" });
+  await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: `${title}.wav`, mimeType: "audio/wav", buffer: silentWav() });
+  await expect(picker.getByText(/A new single in Music/)).toBeVisible({ timeout: 45_000 });
+  await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  await picker.getByRole("button", { name: "Done" }).click();
+
+  const bar = page.getByRole("region", { name: "Changes not saved" });
+  await expect(bar).toHaveText(new RegExp(`${title} added`));
+  await bar.getByRole("button", { name: "Save and go live" }).click();
+  await expect(bar).toBeHidden();
+
+  // It's a draft single in Music's own list, named for its file.
+  await page.goto("/admin/music");
+  await expect(page.getByText(title).first()).toBeVisible();
 });
