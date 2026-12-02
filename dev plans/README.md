@@ -2,7 +2,7 @@
 
 Session prompts and working plans, the owner's convention across `C:\DEV`. Each session ends with two starting prompts saved here (`CLAUDE.md`, "Two lanes", since 2026-11-22): `<date>-next-session-<topic>.md` for the main lane and `<date>-side-lane-<topic>.md` for the side lane, in a worktree. When a prompt's session is done, it moves to `done/`, so the ones left here are the jobs. Durable decisions go in `docs/decisions/`, not here.
 
-Step 3 is done, and Step 2b has media 0.2.1 and the e2e bucket left (`contracts/video-and-players.md`; featured 0.2.1 is #192). The main lane's job now is `2026-12-02-next-session-m4t-media-player.md`. The side lane works from `2026-11-30-side-lane-m19-link-it.md` (discography's "Link it", #193), then `2026-12-02-side-lane-m20-community-contract.md` (community's contract), each in a worktree. M4s's prompt is in `done/`.
+Step 3 is done, and Step 2b has media 0.2.1 and the e2e bucket left (`contracts/video-and-players.md`; featured 0.2.1 is #192). The main lane's job now is `2026-12-02-next-session-m4t-media-player.md`. The side lane works from `2026-12-02-side-lane-m20-community-contract.md` (community's contract), in a worktree. M4s's and M19's (discography's "Link it", #193) prompts are in `done/`.
 
 `progress-ledger/` is the source of the visual progress ledger, https://claude.ai/artifact/48auLkb7Ajmyn2SNAni9rm: its page (`index.html`) and the rows `python -m tools.progress` makes from `docs/progress.json` (`rows.json`); its README says how to republish it.
 

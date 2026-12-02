@@ -2,7 +2,7 @@
 feature: discography's "Link it", a credited name linked to one of the site's members, so release and track pages link the name to the member's page (the side lane's M19)
 status: approved
 approved: 2026-12-01 (the owner: "Approve as recommended", the six answers in §8 as recommended)
-plan: `dev plans/2026-11-30-side-lane-m19-link-it.md`; `discography.md` ("no Link it until roster") and `roster.md` §2 (`refs.py`) and §8, 7; VM Website's `design/site/AdminCredits.dc.html`; progress step 3
+plan: `dev plans/done/2026-11-30-side-lane-m19-link-it.md`; `discography.md` ("no Link it until roster") and `roster.md` §2 (`refs.py`) and §8, 7; VM Website's `design/site/AdminCredits.dc.html`; progress step 3
 pr: #193, discography 0.1.8
 ---
 
