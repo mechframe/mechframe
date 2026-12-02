@@ -99,7 +99,8 @@ Staff holding `kernel.moderation.act` open Admin › Community › Moderation qu
 - **2026-12-02, as built:**
   - **The queue's answer gains `filters`** (how many words and sites the filters hold, and the link limit): editors moderate but can't read the settings section, so the Filters card counts from the queue's own read. Only Edit needs `kernel.settings.manage`.
   - **The moderators' log gains `people`,** each by their name alone, so its page can say who did what: K3's log had ids only.
-  - **With no `what` and no `label`,** a case shows its entity with an article (`label_of`: "A comment", "An entry"), not "Something reported". A guest's comment shows no name until comments 0.1.4 gives `author_name`.
+  - **With no `what` and no `label`,** a case shows its entity with an article (`label_of`: "A comment", "An entry"), not "Something reported".
+  - **Comments 0.1.4 is in this PR,** with the main lane's word: its `describe` gives `what` and a guest's `author_name`.
   - **A hold's pill** names what the filters found ("A blocked word, too many links") and its line says "Held by the filters"; §2 had "Held by the filters: …" on the pill too.
   - **The Dashboard card's line** is "The oldest came in [time ago]", from the kit's `timeAgo`.
   - **The styles** are in `admin.css`, as the kernel's other admin screens' are, not a `moderation.css` of their own; the reason words in `moderationWords.ts`, which the log shares.

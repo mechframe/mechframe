@@ -19,7 +19,7 @@
   - Reading the filters for the card through the settings section. Not taken: editors moderate but don't hold `kernel.settings.manage`.
   - Linking "Activity log" to the full Activity page. Not taken: it needs `auth.audit.read`, which editors don't hold, and shows addresses.
 - **Consequences:**
-  - A module's `describe` may now give `what` and `author_name`; comments' does once it's 0.1.4 (until then "A comment", and a guest's comment shows no name).
+  - A module's `describe` may now give `what` and `author_name`; comments 0.1.4's does, in the same PR ("A comment on [its thing's title]", and a guest's name), with the main lane's word.
   - Community adds its two holds' rows to the Filters card through a props slot, `admin.moderation.filters`, which comes with it (answer 4); `moderation.FILTER_REASONS` gains `new_member` and `repeat` then.
   - `kernel_0018` is the main lane's and unwritten: `kernel_0019` follows `kernel_0017`, and whichever comes second follows the other.
 - **See:** `dev plans/contracts/moderation-queue.md`; decisions 0031, 0037, 0039 and 0040; `dev plans/contracts/community.md` §8, 9.

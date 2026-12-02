@@ -34,7 +34,15 @@ class Reportable(moderation.Kind):
         if ref is None or not ref.live:  # its thing is gone or hidden (cubic on #175)
             return None
         link = f"{ref.path}#comment-{row.id}" if ref.path else None
-        return moderation.Item(author_id=row.author_id, excerpt=row.body[:1000], link=link)
+        # The Moderation queue's words (0.1.4, decision 0078): what it's on, and a guest's
+        # name, since a guest has no account the kernel could name.
+        return moderation.Item(
+            author_id=row.author_id,
+            excerpt=row.body[:1000],
+            link=link,
+            what=f"A comment on {ref.title}",
+            author_name=row.guest_name if row.author_id is None else None,
+        )
 
     async def apply(self, db: AsyncSession, id: str, action: str) -> None:
         ident = _ident(id)
