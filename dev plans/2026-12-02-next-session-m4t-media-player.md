@@ -20,7 +20,7 @@ Checked 2026-12-02, about 09:00 Eastern (14:00 UTC):
 
 ## 4. The job, in order
 
-0. **Land the handoff's PR** if it isn't on `main`, by fast-forward once "CI result" and "End to end" are green on its head and no thread is open. CI's Python job takes about 20 minutes: ask the owner for "land it" at the expected time.
+0. **Land the handoff's PR** if it isn't on `main`, by fast-forward once "CI result" is green on its head and no thread is open ("End to end" runs only for a PR that touches code, so a docs-only PR gets none). CI's Python job takes about 20 minutes: ask the owner for "land it" at the expected time.
 1. **media 0.2.1, the player** (`dev plans/contracts/video-and-players.md` §2 E; patch bump, no dependent to widen):
    - `public.ts` gives `useVideo(video: PublicVideo | null, {onPlay?}) -> VideoControls`: the callback refs, the `<video>`'s props (`crossOrigin="anonymous"`, a hidden captions `<track>`), `state`, `toggle`, `position_ms`, `seek` and `seekProps`, `captions`, `cue`, `muted`, full screen, and `onPlay` at each start for `useExclusive` (`audio-player/web/hooks.ts`).
    - Read the keys and words from `audio-player/web/components/parts.tsx`'s `seekProps`, and the turns from `embeds/web/VideoPlaylist.tsx`; media must not require either.
