@@ -34,18 +34,19 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
-- **Next, main lane** (`dev plans/2026-12-02-next-session-m4u-entitlements.md`): what VM Website sends, then the owner's pick: hook 9 (entitlements) toward step 5, or building community once its contract is approved.
-- **Side lane**, in a worktree: M19, discography's "Link it", landed (#193); M20, community's contract for the owner (`dev plans/2026-12-02-side-lane-m20-community-contract.md`), is under way with no PR yet. Two lanes run at once ("Two lanes", below).
+- **Next, main lane** (`dev plans/2026-12-02-next-session-m4v-step-5.md`): what VM Website found in #196 and #197, then the owner's pick: step 5's contract (payments, shop, downloads: `downloads` is hook 9's first user), or community's build once the Moderation queue screen and VM Website's boards are in.
+- **Side lane**, in a worktree: M19, discography's "Link it", landed (#193); M20, community's two contracts, landed (#199, approved). It now builds the kernel's Moderation queue screen (`dev plans/contracts/moderation-queue.md`, branch `feat/moderation-queue`, no PR yet; comments 0.1.4 for it), which community's build waits for. Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-02, about 10:00 to 13:00 Eastern (Claude Code, the owner's machine): session M4t, the main lane.
+2026-12-02, about 13:00 to 17:15 Eastern (Claude Code, the owner's machine): session M4u, the main lane.
 
-- **#196, media 0.2.1, landed (9c094ac):** `useVideo` in `public.ts`, the logic of an uploaded video for a site to draw its own player around (controls, seek bar words and keys, captions with the cue's tags removed, sound, full screen, `onPlay` for taking turns). Three CodeRabbit findings fixed: a video taken away is paused and let go, native captions in a video-only full screen, the ledger's PR count.
-- **#197, the e2e bucket, landed (894fa5e):** `harness.e2e` runs moto's bucket behind the site's own address (`BucketDoor`; the CSP allows only https or same-origin), with `moto[server]` re-pinned. New specs upload an image and a video on Media, Add video and Add track on Players, and play the video on `/featured.html` through `useVideo`. axe found the Video tab's tiles not named by their visible words: media 0.2.2.
-- **Step 2b has every PR in;** the owner's CORS and VM Website's measures are left. The side lane's M20 (community's contract) is still under way.
+- **#200, hook 9, entitlements, landed (dec50f2; decision 0052's item 12):** the contract (`dev plans/contracts/entitlements.md`) approved by the owner "as recommended" on all three questions, then built. `entitlements.py`'s `GRANTS` (a tuple of `entitlements.Source`) and module.json's `grants`, the start refusing a mismatch; `kernel.require_access(kind, param=, permission=)`; `entitlements.check`, `granted` and `subject_of` in code (for community's channel list and socket); `GET /api/kernel/access`; the web's `useAccess`. Owners and the named permission's holders pass; the first grant of the modules on wins; a failing source is no grant; an address counts only once confirmed. No table, migration or permission.
+- **Tests first, then 26 mutants** (18 Python, 8 web), each caught by a named test; two were alive at first and got tests. CodeRabbit's four findings were fixed in one push (the probe's export and erase hold grants, the owner's pass for any kind said in the route's text, the tests restore the registration that stood before, `useAccess` asks only once the session is known). Codex found nothing.
+- **#199 (the side lane's, M20) landed first:** community's two contracts, approved. Community's build now waits for the kernel's Moderation queue screen (the side lane's `dev plans/contracts/moderation-queue.md`) and VM Website's boards.
+- **Docs PR #201 and the ledger** carry this handoff; Step 2b still waits for the owner's CORS and VM Website's measures.
 
 ## Read order
 
