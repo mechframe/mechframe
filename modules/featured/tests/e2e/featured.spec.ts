@@ -151,7 +151,7 @@ async function playerTaking(page: Page, label: string, types: string[]): Promise
   await expect(page.getByRole("tab", { name: new RegExp(`^${label}`) })).toHaveAttribute("aria-selected", "true");
 }
 
-test("Add video: a video uploaded from the picker goes into Media and the player, and is saved", async ({ page }) => {
+test("Add video: a video uploaded from the picker goes into Media and the player, is saved, and plays on the page", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
   const tag = randomBytes(3).toString("hex");
@@ -162,7 +162,7 @@ test("Add video: a video uploaded from the picker goes into Media and the player
   await page.getByRole("button", { name: "Add video" }).click();
   const picker = page.getByRole("dialog", { name: "Add video" });
   await expect(picker.getByText("MP4 or WebM, up to 500 MB. It goes into Media too.")).toBeVisible();
-  await picker.getByLabel("Upload a video: choose a file").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page) });
+  await picker.getByLabel("Upload a video: choose a file").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page, 5000) });
   await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible({ timeout: 45_000 });
   expect(await axe(page)).toEqual([]);
   await picker.getByRole("button", { name: "Done" }).click();
@@ -172,6 +172,27 @@ test("Add video: a video uploaded from the picker goes into Media and the player
   await bar.getByRole("button", { name: "Save and go live" }).click();
   await expect(bar).toBeHidden();
   await expect(page.getByText(`Now playing: ${title}`)).toBeVisible();
+
+  // The harness's page reads the player and plays its video from the bucket on media's useVideo:
+  // a press on Play, then the state and the clock go on.
+  const key = new URL(page.url()).searchParams.get("slot") ?? "";
+  const visitor = await browser.newContext();
+  const live = await visitor.newPage();
+  const refused: string[] = [];
+  live.on("console", (message) => {
+    if (/Content Security Policy|violates the following/.test(message.text())) refused.push(message.text());
+  });
+  await live.goto(`/featured.html?slot=${key}`);
+  await expect(live.getByRole("list", { name: `Live in the Videos ${tag}` })).toContainText(title);
+  await expect(live.getByText("State: idle")).toBeVisible();
+  await live.getByRole("button", { name: "Play" }).click();
+  await expect(live.getByText("State: playing")).toBeVisible({ timeout: 20_000 });
+  await expect(live.getByText(/^Seconds in: [1-9]/)).toBeVisible({ timeout: 20_000 });
+  await live.getByRole("button", { name: "Pause" }).click();
+  await expect(live.getByText("State: paused")).toBeVisible();
+  expect(await axe(live)).toEqual([]);
+  expect(refused).toEqual([]);
+  await visitor.close();
 
   // It's in Media too, as the hint said.
   await page.goto("/admin/media?tab=video");

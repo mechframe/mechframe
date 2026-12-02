@@ -1,5 +1,9 @@
 # Changelog: media
 
+## 0.2.2
+
+- The Video tab's tiles are named by the words they show, in their order: "3:12 file.webm No captions, Title" (the length, the file, the pill, then the title), where the name was "file.webm: Title, 3:12, no captions". A name has to hold its visible words (WCAG 2.5.3), which axe's `label-content-name-mismatch` found in a browser once the e2e server had a bucket to upload a video to; the Vitest suite couldn't see it. The tile's own text now has the space between the length and the file's name that the name has. No other change.
+
 ## 0.2.1
 
 - The player (`dev plans/contracts/video-and-players.md` §2 E): `useVideo(video, {onPlay?})` in `public.ts`, the logic of an uploaded video for the site to draw its own player around, with no look of its own. It gives the callback refs `videoRef` and `stageRef`, the `<video>`'s `props` (`src`, `poster`, `preload="metadata"`, `playsInline`, `crossOrigin="anonymous"` and a hidden captions `<track>`), its `state` (`idle`, `loading`, `playing`, `paused`, `ended`, `failed`), `toggle`, `pause`, `position_ms`, `duration_ms`, `seek` and `seekProps` (audio-player's slider words and keys, copied so media requires neither it nor embeds' player), `captions`, `captionsOn`, `toggleCaptions`, `cue` (the caption showing, its tags removed), `muted`, `toggleMute`, `fullScreen` and `toggleFullScreen` (an iPhone's own full screen for the video alone). `onPlay` is called at each start, so the site's `useExclusive(() => controls.pause())` gives it audio-player's turns. A video taken away (`null`) while the `<video>` stays is paused and its file let go, and the element's last events change nothing; in a full screen of the video alone (no `stageRef`, or an iPhone's) the browser draws the captions, as the site's own cue isn't there to be seen (CodeRabbit on #196). No route, table or migration changes.
