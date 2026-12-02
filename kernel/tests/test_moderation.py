@@ -1583,6 +1583,28 @@ async def test_handled_is_every_closed_case_the_newest_closed_first(
     assert [item["id"] for item in (await _listed(db, site))["items"]] == [str(waiting)]
 
 
+async def test_the_oldest_open_case_is_by_its_opening_not_its_last_report(
+    site: Site, db: AsyncSession
+) -> None:
+    """Codex on #202: an older case reported again after a newer one opened is still
+    the one that has waited longest."""
+    older = await _reported(site, db, await _user(db))
+    opened = (await _case(db, older)).opened_at
+    clock.advance(60)
+    await _reported(site, db, await _user(db))
+    clock.advance(60)
+    reporter = await _user(db)
+    case = await _case(db, older)
+    await moderation.report(
+        db, (case.target_type, case.target_id), reporter=reporter.id, reason="spam"
+    )
+    await db.commit()
+    page = await moderation.listed(db, kind=site.post, order="oldest", limit=1)
+    assert page["items"][0]["id"] != str(older)  # by its last report, it's no longer first
+    assert page["oldest_open_at"] == opened.isoformat()
+    assert (await _listed(db, site, status="handled"))["oldest_open_at"] == opened.isoformat()
+
+
 async def test_oldest_first_pages_without_repeating_or_skipping(
     site: Site, db: AsyncSession
 ) -> None:

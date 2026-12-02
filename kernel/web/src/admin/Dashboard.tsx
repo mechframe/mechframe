@@ -98,17 +98,18 @@ function SetUp() {
 /** The board's Moderation card: clear, or how many reports wait and since when. */
 function ModerationCard() {
   const summary = useApiQuery("get", "/api/kernel/admin/moderation/cases", {
-    params: { query: { status: "open", order: "oldest", limit: 1 } },
+    params: { query: { status: "open", limit: 1 } },
   });
   if (!summary.data) return null;
   const open = summary.data.counts.open;
-  const oldest = summary.data.items[0];
+  // When the longest-waiting case opened, not the first by its last report (Codex on #202).
+  const oldest = summary.data.oldest_open_at;
   return (
     <StatCard
       label="Moderation"
       state={open ? { tone: "warning", label: "Waiting" } : { tone: "success", label: "Clear" }}
       value={`${String(open)} open report${open === 1 ? "" : "s"}`}
-      line={open && oldest ? `The oldest came in ${timeAgo(new Date(oldest.opened_at))}` : "Nothing waiting in the queue"}
+      line={open && oldest ? `The oldest came in ${timeAgo(new Date(oldest))}` : "Nothing waiting in the queue"}
       link={{ label: "Community", to: "/admin/moderation" }}
     />
   );

@@ -1077,7 +1077,8 @@ async def listed(
     """A page of the queue (SPEC 7's list shape): by the latest report, or for
     `handled` by when it closed; the newest first unless `order` is `oldest`.
     With the counts of the open and the handled, and `reported_before`, the
-    open cases' authors who have an earlier case."""
+    open cases' authors who have an earlier case, and `oldest_open_at`, when
+    the open case waiting longest opened."""
     narrow: list[ColumnElement[bool]] = []
     if kind is not None:
         narrow.append(ModerationCase.target_type == kind)
@@ -1127,6 +1128,10 @@ async def listed(
         )
     )
     last = page[-1] if page else None
+    # When the oldest open case opened, whatever its last report (Codex on #202).
+    oldest = await db.scalar(
+        select(func.min(ModerationCase.opened_at)).where(ModerationCase.status == "open", *narrow)
+    )
     filters = cast(Filters, await settings.for_module(db, SECTION))
     return {
         "items": [_view(case, actor, seen) for case in page],
@@ -1137,6 +1142,7 @@ async def listed(
             "max_links": filters.max_links,
         },
         "reported_before": int(before or 0),
+        "oldest_open_at": _iso(oldest),
         "next_cursor": (
             _cursor_of(last, status) if last is not None and len(found) > limit else None
         ),

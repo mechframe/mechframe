@@ -6165,6 +6165,18 @@
             "type": "integer",
             "title": "Reported Before"
           },
+          "oldest_open_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Open At"
+          },
           "next_cursor": {
             "anyOf": [
               {
@@ -6184,6 +6196,7 @@
           "counts",
           "filters",
           "reported_before",
+          "oldest_open_at",
           "next_cursor"
         ],
         "title": "Cases"

@@ -70,8 +70,9 @@ const GUEST = made("c2", {
 
 const FILTERS = { terms: 12, domains: 1, max_links: 2 };
 
-function cases(items: Case[], counts = { open: items.length, handled: 0 }, before = 1): Answer {
-  return { status: 200, body: { items, counts, reported_before: before, filters: FILTERS, next_cursor: null } };
+function cases(items: Case[], counts = { open: items.length, handled: 0 }, before = 1, filters = FILTERS): Answer {
+  const oldest = items.find((item) => item.status === "open")?.opened_at ?? null;
+  return { status: 200, body: { items, counts, reported_before: before, filters, oldest_open_at: oldest, next_cursor: null } };
 }
 
 const BASE = {
@@ -219,16 +220,20 @@ describe("the Moderation queue", () => {
     expect(screen.getByRole("link", { name: "Activity log" })).toHaveAttribute("href", "/admin/moderation/log");
   });
 
-  it("edits the filters, a word or a site a line", async () => {
+  it("edits the filters, a word or a site a line, and the card counts them again (Codex on #202)", async () => {
+    let saved = false;
     const { sent } = routedFetch({
       ...BASE,
-      [CASES]: byStatus(cases([MESSAGE])),
+      [CASES]: () => cases([MESSAGE], undefined, 1, saved ? { terms: 2, domains: 1, max_links: 2 } : FILTERS),
       "GET /api/kernel/admin/settings/kernel.moderation": {
         status: 200,
         body: { version: 3, values: { held_terms: ["scam"], blocked_domains: [], max_links: 2 } },
       },
       "GET /api/kernel/admin/settings/kernel.moderation/history": { status: 200, body: { items: [], names: {}, next_cursor: null } },
-      "PUT /api/kernel/admin/settings/kernel.moderation": { status: 200, body: { version: 4, changed: ["held_terms"], merged: [] } },
+      "PUT /api/kernel/admin/settings/kernel.moderation": () => {
+        saved = true;
+        return { status: 200, body: { version: 4, changed: ["held_terms"], merged: [] } };
+      },
     });
     await opened(admin);
     await userEvent.click(screen.getByRole("button", { name: "Edit the filters" }));
@@ -242,6 +247,7 @@ describe("the Moderation queue", () => {
     });
     const put = sent.find((request) => request.method === "PUT");
     expect(await put?.json()).toEqual({ version: 3, changes: { held_terms: ["scam", "fake tickets"] } });
+    expect(await within(screen.getByRole("region", { name: "Filters" })).findByText("2 words")).toBeInTheDocument();
   });
 });
 
@@ -320,6 +326,20 @@ describe("where it sits", () => {
     expect(card.getByText("0 open reports")).toBeInTheDocument();
     expect(card.getByText("Nothing waiting in the queue")).toBeInTheDocument();
     expect(card.getByRole("link", { name: /Community/ })).toHaveAttribute("href", "/admin/moderation");
+  });
+
+  it("says how many wait and when the longest-waiting one came in", async () => {
+    routedFetch({
+      ...BASE,
+      [CASES]: byStatus(cases([made("c9", { opened_at: new Date(Date.now() - 3 * 86_400_000).toISOString() })])),
+      "GET /api/kernel/admin/attention": { status: 200, body: { items: [] } },
+      "GET /api/kernel/admin/setup": { status: 200, body: { items: [] } },
+    });
+    renderApp({ path: "/admin", session: editor });
+    const card = within(await screen.findByRole("region", { name: "Moderation" }));
+    expect(card.getByText("Waiting")).toBeInTheDocument();
+    expect(card.getByText("1 open report")).toBeInTheDocument();
+    expect(card.getByText("The oldest came in 3 days ago")).toBeInTheDocument();
   });
 
   it("leaves the card off for someone who doesn't moderate", async () => {

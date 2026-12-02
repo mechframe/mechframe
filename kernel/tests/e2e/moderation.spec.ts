@@ -71,7 +71,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect(comment).toBeDefined();
     const approved = await page.request.post(`/api/comments/admin/${comment?.id ?? ""}/approve`, { headers: same(page), data: {} });
     expect(approved.status(), await approved.text()).toBe(200);
-    const reporter = await playwright.request.newContext({ baseURL });
+    const reporter = await playwright.request.newContext(baseURL === undefined ? {} : { baseURL });
     await report(reporter, new URL(page.url()).origin, comment?.id ?? "");
     await reporter.dispose();
 

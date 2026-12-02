@@ -259,6 +259,8 @@ class Cases(Answer):
     filters: CaseFilters
     #: The open cases' authors who have an earlier case.
     reported_before: int
+    #: When the open case waiting longest opened: the Dashboard's card.
+    oldest_open_at: When | None
     next_cursor: str | None
 
 

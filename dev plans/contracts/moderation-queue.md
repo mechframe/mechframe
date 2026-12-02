@@ -104,4 +104,5 @@ Staff holding `kernel.moderation.act` open Admin › Community › Moderation qu
   - **A hold's pill** names what the filters found ("A blocked word, too many links") and its line says "Held by the filters"; §2 had "Held by the filters: …" on the pill too.
   - **The Dashboard card's line** is "The oldest came in [time ago]", from the kit's `timeAgo`.
   - **The styles** are in `admin.css`, as the kernel's other admin screens' are, not a `moderation.css` of their own; the reason words in `moderationWords.ts`, which the log shares.
+  - **Codex on #202:** the queue's answer gains `oldest_open_at`, when the longest-waiting open case opened, which the Dashboard's card reads (the first case by last report isn't it once an older case is reported again); the Filters card reads the queue again after a save.
   - **`kernel_0019` follows `kernel_0017`:** `kernel_0018` is the main lane's and unwritten.

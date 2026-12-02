@@ -281,6 +281,7 @@ function sayOutcome(outcome: SaveOutcome): string | null {
 
 function FiltersDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast();
+  const queryClient = useQueryClient();
   const form = useSettings("kernel.moderation");
   const save = useRef<HTMLButtonElement>(null);
   const [terms, setTerms] = useState<string | null>(null);
@@ -294,6 +295,8 @@ function FiltersDialog({ onClose }: { onClose: () => void }) {
       if (outcome.status !== "conflict") toast({ tone: "danger", text: problem });
       return;
     }
+    // The card counts from the queue's read: read it again (Codex on #202).
+    void queryClient.invalidateQueries({ queryKey: ["get", CASES] });
     toast({ tone: "success", text: "Filters saved." });
     onClose();
   };

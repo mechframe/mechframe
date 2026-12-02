@@ -2133,6 +2133,8 @@ export interface components {
             filters: components["schemas"]["CaseFilters"];
             /** Reported Before */
             reported_before: number;
+            /** Oldest Open At */
+            oldest_open_at: string | null;
             /** Next Cursor */
             next_cursor: string | null;
         };
