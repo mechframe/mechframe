@@ -24,7 +24,7 @@ A signed-in member with a verified address opens a private conversation with ano
 |---|---|---|
 | `GET /dms?cursor=` | `current_user` | `Inbox {items: [ConversationCard], next_cursor}`, newest first, 30 a page |
 | `POST /dms` | `moderation.can_post`, a verified address | `{to: account id}` → `ConversationCard`: the one conversation between the two, made the first time |
-| `GET /dms/{id}/messages?before=&after=` | a participant | `Messages`, as a channel's |
+| `GET /dms/{id}/messages?before=` | a participant | `Messages`, as a channel's, read again in full on a reconnect |
 | `POST /dms/{id}/messages` | a participant, `moderation.can_post`, verified, `COMMUNITY_RATE_LIMIT` (the channels' budget) | `NewDm {body, reply_to?}` → 201 `MessageView` |
 | `PATCH`, `DELETE /dms/{id}/messages/{mid}` | the author | As a channel message's: edit within 15 minutes, delete any time |
 | `POST /dms/{id}/read` | a participant | 204: read up to now |
@@ -36,7 +36,7 @@ A signed-in member with a verified address opens a private conversation with ano
 - **The refusals:** `community.dms_off` 404; `community.not_found` 404 (no such account or conversation, or not a participant); `community.dm_blocked` 403; and the channels' `community.email_unverified`, `community.too_late`, `community.not_yours`, the kernel's 401, 403 `kernel.timed_out` and 429.
 - **Reports:** `{type: "community.dm", id}` through the kernel's route. The kind's `describe` gives that message alone as the excerpt, so a report shows staff nothing else; actions `hide` and `delete`.
 - **Notices:** `community.dm`, in the site by default (email by the person's own choice in their notification settings), for a conversation's first unread message only: none again until they've read it.
-- **Live,** on the channels' socket: a signed-in socket gets its account's DM events without a `watch`: `dm.new {conversation, message}`, `dm.changed`, `dm.gone`, `dm.read {conversation}`; `{"typing": "dm", "conversation": id}` sends `typing` to the other participant. The `NOTIFY` names ids only, and each process sends to the participants' sockets it holds.
+- **Live,** on the channels' socket: a signed-in socket gets its account's DM events without a `watch`: `dm.new {conversation, message}`, `dm.changed`, `dm.gone`, `dm.read {conversation}`; `{"typing": "dm", "conversation": id}` sends `typing` to the other participant, and is dropped with no answer while either has blocked the other, so typing never tells of a block. A held DM goes to its author's sockets alone; an edit that holds one sends the other participant `dm.gone`, and a dismissal `dm.new`. The `NOTIFY` names ids only, and each process sends to the participants' sockets it holds.
 - **The web:** member pages `/community/messages` (the inbox) and `/community/messages/:id`, drawn to VM Website's boards (§8, 10); "Message" on a member's name; Block and Unblock in a conversation's menu, and the list on the inbox.
 - **Export and erase:** a person's own DMs, never the other's words; erase deletes them, and a conversation goes once neither side has a message left. Deleting an account leaves the other's side as above.
 
@@ -77,7 +77,7 @@ A signed-in member with a verified address opens a private conversation with ano
 
 ## 7. Acceptance
 
-- `tests/backend/test_dms.py`: one conversation per pair, whichever opens it; each route's access (a stranger to the conversation gets 404); blocking each way, both answered the same; the switch off; holds, edits and deletes as a channel's; the first-unread notice only; read marks; a report's case holds that message alone; the departed side; the socket sends a DM to its participants only; export and erase; the migration's round trip.
+- `tests/backend/test_dms.py`: one conversation per pair, whichever opens it; each route's access (a stranger to the conversation gets 404); blocking each way, both answered the same; the switch off; holds, edits and deletes as a channel's; the first-unread notice only; read marks; a report's case holds that message alone; the departed side; the socket sends a DM to its participants only, a held one to its author alone, and an edit held as `dm.gone` to the other; typing dropped under a block either way; export and erase; the migration's round trip.
 - `tests/contract/`: the routes over HTTP alone. Web: the inbox (unread, empty, off), a conversation (live, typing, online, blocked, held), both themes, axe clean.
 - E2e: two browsers, one member messages the other, who sees it arrive and the inbox mark it.
 
@@ -89,3 +89,5 @@ A signed-in member with a verified address opens a private conversation with ano
 4. **Built second,** as community 0.2.0, after the channels (community.md §8, 12).
 
 ## Changes after approval
+
+- **2026-12-02, CodeRabbit on #199:** typing is dropped silently under a block; a held DM, and an edit that holds one, reach its author alone, the other participant getting `dm.gone`; a reconnect reads the conversation again in full, as a channel's.
