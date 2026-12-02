@@ -217,9 +217,21 @@ describe("the admin sidebar's order", () => {
       ["Shop", "shop", ["orders"]],
       ["Content", "document", ["posts", "pages"]],
       ["Other", undefined, ["odd"]],
+      ["Community", undefined, ["Moderation queue"]],
       ["People and access", "lock", ["People", "Roles", "Activity"]],
       ["Settings", "settings", ["Site", "Features", "System"]],
     ]);
+  });
+
+  it("puts the kernel's Moderation queue in Community, between Channels and Comments to approve (decision 0078)", () => {
+    const entries = [entry("Comments to approve", "Community"), entry("Channels", "Community")].map((each, at) => ({
+      ...each,
+      to: at === 0 ? "/admin/comments" : "/admin/community",
+    }));
+    const community = (can: (permission: string) => boolean) =>
+      adminSidebar(entries, ADMIN_SECTIONS, can).find((group) => group.label === "Community")?.items.map((item) => item.label);
+    expect(community(() => true)).toEqual(["Channels", "Moderation queue", "Comments to approve"]);
+    expect(community((permission) => permission !== "kernel.moderation.act")).toEqual(["Channels", "Comments to approve"]);
   });
 
   it("drops the kernel's links the person can't open, and an empty group", () => {

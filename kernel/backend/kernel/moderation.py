@@ -917,12 +917,9 @@ async def _seen(db: AsyncSession, cases: Sequence[ModerationCase], actor: User |
     names: dict[uuid.UUID, str | None] = {}
     staff: set[uuid.UUID] = set()
     if authors:
-        names = {
-            person: name
-            for person, name in await db.execute(
-                select(User.id, User.display_name).where(User.id.in_(authors))
-            )
-        }
+        names = dict(
+            (await db.execute(select(User.id, User.display_name).where(User.id.in_(authors)))).all()
+        )
         staff = set(
             await db.scalars(
                 select(UserRole.user_id)
@@ -933,22 +930,26 @@ async def _seen(db: AsyncSession, cases: Sequence[ModerationCase], actor: User |
     other = aliased(ModerationCase)
     earlier: dict[uuid.UUID, int] = {}
     if ids:
-        earlier = {
-            case_id: count
-            for case_id, count in await db.execute(
-                select(ModerationCase.id, func.count(other.id))
-                .join(
-                    other,
-                    (other.author_id == ModerationCase.author_id)
-                    & (
-                        (other.opened_at < ModerationCase.opened_at)
-                        | ((other.opened_at == ModerationCase.opened_at) & (other.id < ModerationCase.id))
-                    ),
+        earlier = dict(
+            (
+                await db.execute(
+                    select(ModerationCase.id, func.count(other.id))
+                    .join(
+                        other,
+                        (other.author_id == ModerationCase.author_id)
+                        & (
+                            (other.opened_at < ModerationCase.opened_at)
+                            | (
+                                (other.opened_at == ModerationCase.opened_at)
+                                & (other.id < ModerationCase.id)
+                            )
+                        ),
+                    )
+                    .where(ModerationCase.id.in_(ids))
+                    .group_by(ModerationCase.id)
                 )
-                .where(ModerationCase.id.in_(ids))
-                .group_by(ModerationCase.id)
-            )
-        }
+            ).all()
+        )
     notes: dict[uuid.UUID, str] = {}
     held: dict[uuid.UUID, tuple[str, ...]] = {}
     if ids:
@@ -962,6 +963,8 @@ async def _seen(db: AsyncSession, cases: Sequence[ModerationCase], actor: User |
             .order_by(ModerationReport.id.desc())
         )
         for case_id, reason, note in rows:
+            if note is None:
+                continue
             if reason == FILTER:
                 held.setdefault(case_id, tuple(note.split(", ")))
             else:
@@ -988,10 +991,7 @@ async def _seen(db: AsyncSession, cases: Sequence[ModerationCase], actor: User |
 def _author(case: ModerationCase, seen: _Seen) -> dict[str, Any] | None:
     person = case.author_id
     if person is not None:
-        if person in seen.names:
-            name = seen.names[person] or "A member"
-        else:
-            name = "A former member"
+        name = (seen.names[person] or "A member") if person in seen.names else "A former member"
         return {"name": name, "guest": False, "earlier": seen.earlier.get(case.id, 0)}
     if case.author_name:
         return {"name": case.author_name, "guest": True, "earlier": 0}
@@ -1127,15 +1127,25 @@ async def listed(
         )
     )
     last = page[-1] if page else None
+    filters = cast(Filters, await settings.for_module(db, SECTION))
     return {
         "items": [_view(case, actor, seen) for case in page],
         "counts": counts,
+        "filters": {
+            "terms": len(filters.held_terms),
+            "domains": len(filters.blocked_domains),
+            "max_links": filters.max_links,
+        },
         "reported_before": int(before or 0),
-        "next_cursor": _cursor_of(last, status) if last is not None and len(found) > limit else None,
+        "next_cursor": (
+            _cursor_of(last, status) if last is not None and len(found) > limit else None
+        ),
     }
 
 
-async def case(db: AsyncSession, case_id: uuid.UUID, *, actor: User | None = None) -> dict[str, Any]:
+async def case(
+    db: AsyncSession, case_id: uuid.UUID, *, actor: User | None = None
+) -> dict[str, Any]:
     """One case, with every report on it, oldest first, and what `actor` may
     do to it now. Problem 404 for none."""
     found = await db.scalar(
@@ -1172,6 +1182,26 @@ LOGGED: ColumnElement[bool] = or_(
     AuditEvent.action.startswith("kernel.moderation."),
     AuditEvent.action.in_(("auth.user.suspended", "auth.user.restored")),
 )
+
+
+async def names(db: AsyncSession, ids: Iterable[uuid.UUID | None]) -> dict[str, dict[str, str]]:
+    """The people a page of the moderators' log names, by id: each account's
+    display name, "A member" with none, "A former member" once it's gone. No
+    address: moderators needn't hold `auth.user.manage` (decision 0078)."""
+    wanted = {person for person in ids if person is not None}
+    found: dict[uuid.UUID, str | None] = (
+        dict(
+            (await db.execute(select(User.id, User.display_name).where(User.id.in_(wanted)))).all()
+        )
+        if wanted
+        else {}
+    )
+    return {
+        str(person): {
+            "name": (found[person] or "A member") if person in found else "A former member"
+        }
+        for person in wanted
+    }
 
 
 def log_item(entry: AuditEvent) -> dict[str, Any]:

@@ -203,6 +203,16 @@
       "access": "admin"
     },
     {
+      "path": "/admin/moderation",
+      "title": "Moderation queue",
+      "access": "admin"
+    },
+    {
+      "path": "/admin/moderation/log",
+      "title": "Moderation log",
+      "access": "admin"
+    },
+    {
       "path": "/admin/settings",
       "title": "Settings",
       "access": "admin"

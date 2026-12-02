@@ -1464,7 +1464,9 @@ async def test_what_falls_back_to_the_kind_s_label_or_its_entity(
     assert (await _view(db, case_id))["what"] == "A post"
     reporter = await _user(db)
     ident = site.thing(await _user(db))
-    profile = await moderation.report(db, (site.profile, ident), reporter=reporter.id, reason="spam")
+    profile = await moderation.report(
+        db, (site.profile, ident), reporter=reporter.id, reason="spam"
+    )
     await db.commit()
     assert (await _view(db, profile))["what"] == "A profile"
     assert moderation.label_of("blog.entry") == "An entry"
@@ -1524,9 +1526,7 @@ async def test_the_leading_reason_the_newest_note_and_what_the_filters_held(
     assert (view["reason"], view["note"], view["held"]) == ("filter", None, ["term", "links"])
 
 
-async def test_actions_are_what_the_person_looking_may_do_now(
-    site: Site, db: AsyncSession
-) -> None:
+async def test_actions_are_what_the_person_looking_may_do_now(site: Site, db: AsyncSession) -> None:
     editor, admin = await _user(db, "editor"), await _user(db, "admin")
     member_s = await _reported(site, db, await _user(db))
     assert (await _view(db, member_s, editor))["actions"] == [
@@ -1593,9 +1593,7 @@ async def test_oldest_first_pages_without_repeating_or_skipping(
     seen: list[str] = []
     cursor: str | None = None
     while True:
-        page = await moderation.listed(
-            db, kind=site.post, order="oldest", limit=2, cursor=cursor
-        )
+        page = await moderation.listed(db, kind=site.post, order="oldest", limit=2, cursor=cursor)
         seen += [item["id"] for item in page["items"]]
         cursor = page["next_cursor"]
         if cursor is None:
@@ -1620,7 +1618,10 @@ async def test_reported_before_counts_the_open_cases_authors_with_an_earlier_cas
     assert (await _listed(db, site))["reported_before"] == 1
 
 
-@pytest.mark.parametrize(("reasons", "expected"), [(["harassment", "spam", "harassment"], "harassment"), (["other", "hate"], "hate")])
+@pytest.mark.parametrize(
+    ("reasons", "expected"),
+    [(["harassment", "spam", "harassment"], "harassment"), (["other", "hate"], "hate")],
+)
 async def test_an_action_without_a_reason_takes_the_leading_one(
     site: Site, db: AsyncSession, reasons: list[str], expected: str
 ) -> None:
@@ -1692,7 +1693,9 @@ async def test_the_queue_route_answers_the_screen_s_words(site: Site, db: AsyncS
         page = response.json()
         assert set(page) >= {"counts", "reported_before"}
         item = next(item for item in page["items"] if item["id"] == str(case_id))
-        assert {key: item[key] for key in ("what", "author", "reason", "note", "held", "actions")} == {
+        assert {
+            key: item[key] for key in ("what", "author", "reason", "note", "held", "actions")
+        } == {
             "what": "A post",
             "author": {"name": "Moya Brown", "guest": False, "earlier": 0},
             "reason": "spam",
@@ -1712,3 +1715,43 @@ async def test_the_queue_route_answers_the_screen_s_words(site: Site, db: AsyncS
         )
         assert response.status_code == 200, response.text
         assert (response.json()["outcome"], response.json()["actions"]) == ("hide", [])
+
+
+async def test_the_moderators_log_names_its_people(site: Site, db: AsyncSession) -> None:
+    editor = await _user(db, "editor", second_factor=True)
+    editor.display_name = "Ann Editor"
+    await db.commit()
+    member = await _named(db, None)
+    await moderation.time_out(db, member.id, actor=editor, minutes=60, reason="spam")
+    await db.commit()
+    async with Client(site.app) as client:
+        response = await client.get(
+            LOG, params={"subject": str(member.id)}, headers=await _as(db, editor)
+        )
+    assert response.status_code == 200, response.text
+    assert response.json()["people"] == {
+        str(editor.id): {"name": "Ann Editor"},
+        str(member.id): {"name": "A member"},
+    }
+
+
+async def test_the_queue_says_how_much_the_filters_hold(site: Site, db: AsyncSession) -> None:
+    editor = await _user(db, "editor", second_factor=True)
+    form = await settings.form(db, moderation.SECTION)
+    changes = {"held_terms": ["spam words", "scam"], "blocked_domains": ["spam.example"]}
+    await settings.save(
+        db, moderation.SECTION, {**changes, "max_links": 3}, version=form["version"]
+    )
+    try:
+        async with Client(site.app) as client:
+            response = await client.get(CASES, params={"limit": "1"}, headers=await _as(db, editor))
+        assert response.status_code == 200, response.text
+        assert response.json()["filters"] == {"terms": 2, "domains": 1, "max_links": 3}
+    finally:
+        form = await settings.form(db, moderation.SECTION)
+        await settings.save(
+            db,
+            moderation.SECTION,
+            {"held_terms": [], "blocked_domains": [], "max_links": 2},
+            version=form["version"],
+        )

@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kernel import clock, server_copy
 from kernel.auth import sessions
 from kernel.auth.models import Role, RolePermission, Totp, User, UserRole
-from kernel.models import Job
+from kernel.models import Job, ModerationCase
 from kernel.server_copy import SiteSettings
 from kernel.settings import settings
 
@@ -78,8 +78,11 @@ async def site(db: AsyncSession, app_factory: AppFactory) -> AsyncIterator[None]
     await _save_site(db, SiteSettings().model_dump(mode="json"))
 
 
-async def _no_failed_jobs(db: AsyncSession) -> None:
+async def _nothing_waiting(db: AsyncSession) -> None:
+    """No failed jobs and no open reports: both are the whole site's, and other
+    tests leave them behind."""
     await db.execute(delete(Job).where(Job.state == "dead"))
+    await db.execute(delete(ModerationCase).where(ModerationCase.status == "open"))
     await db.commit()
 
 
@@ -133,7 +136,7 @@ async def test_the_list_is_for_staff_with_a_second_factor(
 async def test_an_admin_is_told_what_the_site_lacks_and_how_to_fix_it(
     db: AsyncSession, app_factory: AppFactory, site: None
 ) -> None:
-    await _no_failed_jobs(db)
+    await _nothing_waiting(db)
     admin = await _user(db, "admin")
     async with Client(app_factory()) as client:
         response = await client.get(ROUTE, headers=await _as(db, admin))
@@ -154,7 +157,7 @@ async def test_an_admin_is_told_what_the_site_lacks_and_how_to_fix_it(
 async def test_each_item_leaves_once_it_s_fixed(
     db: AsyncSession, app_factory: AppFactory, site: None
 ) -> None:
-    await _no_failed_jobs(db)
+    await _nothing_waiting(db)
     admin = await _user(db, "admin")
     async with Client(app_factory()) as client:
         headers = await _as(db, admin)
@@ -168,7 +171,7 @@ async def test_failed_jobs_come_first_with_their_count(
     db: AsyncSession, app_factory: AppFactory, site: None
 ) -> None:
     await _save_site(db, SITE_FIXED)
-    await _no_failed_jobs(db)
+    await _nothing_waiting(db)
     admin = await _user(db, "admin")
     async with Client(app_factory()) as client:
         headers = await _as(db, admin)
@@ -188,7 +191,7 @@ async def test_failed_jobs_come_first_with_their_count(
 async def test_each_item_reaches_only_those_who_can_act_on_it(
     db: AsyncSession, app_factory: AppFactory, site: None
 ) -> None:
-    await _no_failed_jobs(db)
+    await _nothing_waiting(db)
     await _failed_job(db)
     editor = await _user(db, "editor")  # moderation only
     settings_only = await _user(db, await _role(db, "kernel.settings.manage"))

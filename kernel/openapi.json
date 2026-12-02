@@ -737,7 +737,7 @@
           "kernel"
         ],
         "summary": "Cases",
-        "description": "The queue, the latest report first, in pages: by status (`open` by\ndefault, `actioned`, `dismissed`), kind and source.",
+        "description": "The queue in pages, the newest first or `oldest`: by status (`open` by\ndefault, `handled` for every closed case, `actioned`, `dismissed`), kind\nand source; with the counts, and what the person asking may do.",
         "operationId": "cases_api_kernel_admin_moderation_cases_get",
         "parameters": [
           {
@@ -748,6 +748,16 @@
               "type": "string",
               "default": "open",
               "title": "Status"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "newest",
+              "title": "Order"
             }
           },
           {
@@ -851,7 +861,7 @@
           "kernel"
         ],
         "summary": "One Case",
-        "description": "A case with every report on it.",
+        "description": "A case with every report on it, and what the person asking may do.",
         "operationId": "one_case_api_kernel_admin_moderation_cases__case_id__get",
         "parameters": [
           {
@@ -5113,7 +5123,7 @@
           "action"
         ],
         "title": "Action",
-        "description": "`{action, reason?, note?, minutes?}`: a reason for all but dismiss,\nminutes for a time-out."
+        "description": "`{action, reason?, note?, minutes?}`: minutes for a time-out; with no\nreason, the case's leading one, `spam` for a hold (decision 0078)."
       },
       "AiKey": {
         "properties": {
@@ -5749,6 +5759,56 @@
               }
             ],
             "title": "Outcome"
+          },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseAuthor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "held": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Held"
+          },
+          "actions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "dismiss",
+                "hide",
+                "delete",
+                "time_out",
+                "ban"
+              ]
+            },
+            "type": "array",
+            "title": "Actions"
           }
         },
         "additionalProperties": false,
@@ -5767,9 +5827,84 @@
           "last_report_at",
           "closed_at",
           "closed_by",
-          "outcome"
+          "outcome",
+          "what",
+          "author",
+          "reason",
+          "note",
+          "held",
+          "actions"
         ],
         "title": "Case"
+      },
+      "CaseAuthor": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "guest": {
+            "type": "boolean",
+            "title": "Guest"
+          },
+          "earlier": {
+            "type": "integer",
+            "title": "Earlier"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "guest",
+          "earlier"
+        ],
+        "title": "CaseAuthor",
+        "description": "Who wrote it: an account's name (\"A member\" with none, \"A former\nmember\" once it's gone), or a guest's; with their earlier cases."
+      },
+      "CaseCounts": {
+        "properties": {
+          "open": {
+            "type": "integer",
+            "title": "Open"
+          },
+          "handled": {
+            "type": "integer",
+            "title": "Handled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "open",
+          "handled"
+        ],
+        "title": "CaseCounts"
+      },
+      "CaseFilters": {
+        "properties": {
+          "terms": {
+            "type": "integer",
+            "title": "Terms"
+          },
+          "domains": {
+            "type": "integer",
+            "title": "Domains"
+          },
+          "max_links": {
+            "type": "integer",
+            "title": "Max Links"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "terms",
+          "domains",
+          "max_links"
+        ],
+        "title": "CaseFilters",
+        "description": "How much the kernel's filters hold: the Filters card (decision 0078)."
       },
       "CaseReport": {
         "properties": {
@@ -5926,6 +6061,56 @@
             ],
             "title": "Outcome"
           },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseAuthor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "held": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Held"
+          },
+          "actions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "dismiss",
+                "hide",
+                "delete",
+                "time_out",
+                "ban"
+              ]
+            },
+            "type": "array",
+            "title": "Actions"
+          },
           "reports": {
             "items": {
               "$ref": "#/components/schemas/CaseReport"
@@ -5951,6 +6136,12 @@
           "closed_at",
           "closed_by",
           "outcome",
+          "what",
+          "author",
+          "reason",
+          "note",
+          "held",
+          "actions",
           "reports"
         ],
         "title": "CaseWithReports"
@@ -5963,6 +6154,16 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CaseCounts"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/CaseFilters"
+          },
+          "reported_before": {
+            "type": "integer",
+            "title": "Reported Before"
           },
           "next_cursor": {
             "anyOf": [
@@ -5980,6 +6181,9 @@
         "type": "object",
         "required": [
           "items",
+          "counts",
+          "filters",
+          "reported_before",
           "next_cursor"
         ],
         "title": "Cases"
@@ -6615,6 +6819,21 @@
         ],
         "title": "JobCounts"
       },
+      "LogPerson": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "LogPerson",
+        "description": "A person the moderators' log names: their name alone (decision 0078)."
+      },
       "ModelInUse": {
         "properties": {
           "id": {
@@ -6742,6 +6961,13 @@
             "type": "array",
             "title": "Items"
           },
+          "people": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LogPerson"
+            },
+            "type": "object",
+            "title": "People"
+          },
           "next_cursor": {
             "anyOf": [
               {
@@ -6758,6 +6984,7 @@
         "type": "object",
         "required": [
           "items",
+          "people",
           "next_cursor"
         ],
         "title": "ModerationLog"
