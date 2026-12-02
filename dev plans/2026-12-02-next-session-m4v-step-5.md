@@ -32,9 +32,9 @@ Checked 2026-12-02, about 17:15 Eastern (22:15 UTC):
 
 ## 6. Environment and traps
 
-- **Suites:** no full local suite before a push. Changed modules' tests, `tests/`, `kernel/tests/contract/` (about 12 minutes), lint, types, Vitest (1 minute); CI's full suite gates landing.
+- **Suites:** no full local suite before a push: changed modules' tests, `tests/`, `kernel/tests/contract/` (about 12 minutes), lint, types, Vitest; CI gates landing.
 - **Tools (met this session):** a `( ... ) &` subshell inside a background Bash call dies with it: use a `run_in_background` call each. A Python script with quotes and backslashes: Write it, then run it (a heredoc failed). `npm run api:types` rewrites every module's `web/schema.ts` with line endings only: `git checkout --` them and keep the kernel's. A subprocess's output on Windows: `encoding="utf-8", errors="replace"`.
-- **Mutants:** a script that changes one line, runs the tests and restores the file in `finally`; wait for it before committing. An alive one is a missing test (two were).
+- **Mutants:** one line changed, the tests run, the file restored in `finally`; wait before committing. An alive one is a missing test.
 
 ## 7. IDs
 
@@ -44,5 +44,4 @@ Checked 2026-12-02, about 17:15 Eastern (22:15 UTC):
 
 - A test that installs a process-wide registry puts back the one that stood before, never an empty one (CodeRabbit on #200; `refs` and `search` tests still install empty).
 - Where a denial is promised, say who bypasses it (an owner), in the route's text, the contract and the spec.
-- A cache key that holds the person, and no question while the person is unknown, is what keeps one person's answer from standing for the next.
-- A mutant run finds defensive lines no test needs (a re-sort after `build` sorted): pass the test unsorted input.
+- Key a cached answer by the person, and ask nothing while the person is unknown.
