@@ -64,6 +64,10 @@ async def _zip(api: Api, location: str) -> zipfile.ZipFile:
 async def test_the_copy_holds_the_kernels_file_and_the_probes_only(api: Api) -> None:
     browser, person = await _signed_in(api)
     note = await _note(browser)
+    # Ways in held for the person (hook 9), by account and by address, are theirs to export.
+    for who in ({"user_id": person.id}, {"email": person.email.upper()}):
+        granted = await api.http.put("/api/probe/things/shown/grants", json=who)
+        assert granted.status_code == 204, granted.text
     link = await _asked(api, browser, person.email)
 
     sent = await browser.http.get(link, follow_redirects=False)
@@ -82,6 +86,10 @@ async def test_the_copy_holds_the_kernels_file_and_the_probes_only(api: Api) -> 
     assert kernel["activity"][0]["action"] == "auth.data_export_requested"  # newest first
     probe = json.loads(found.read("probe.json"))
     assert [item["id"] for item in probe["notes"]] == [note]
+    assert [(item["thing"], item["by"]) for item in probe["grants"]] == [
+        ("shown", "account"),
+        ("shown", "address"),
+    ]
 
 
 async def test_another_account_gets_404_and_a_visitor_401(api: Api) -> None:

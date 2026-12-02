@@ -974,7 +974,8 @@ async def access_to(
     `kind`, and how to get in until they can: what `useAccess` reads to decide
     what to draw. Only that; the locked route checks again every time. A visitor
     is never granted but sees the offers; a kind no module on opens is denied
-    with none. Never cached: it names the person."""
+    with none, to anyone but an owner, who passes every lock. Never cached: it
+    names the person."""
     if not entitlements.is_kind(kind):
         raise _invalid("kind", "A kind is <module id>.<name>.")
     if not entitlements.is_id(resource):

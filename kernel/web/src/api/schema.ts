@@ -455,7 +455,8 @@ export interface paths {
          *     `kind`, and how to get in until they can: what `useAccess` reads to decide
          *     what to draw. Only that; the locked route checks again every time. A visitor
          *     is never granted but sees the offers; a kind no module on opens is denied
-         *     with none. Never cached: it names the person.
+         *     with none, to anyone but an owner, who passes every lock. Never cached: it
+         *     names the person.
          */
         get: operations["access_to_api_kernel_access_get"];
         put?: never;

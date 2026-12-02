@@ -41,7 +41,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import DateTime, MetaData, String, Text, delete, func, or_, select
+from sqlalchemy import ColumnElement, DateTime, MetaData, String, Text, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -568,12 +568,28 @@ BOT_PROVIDER = ProbeBotCheck()
 # --- hook 7, export and erase ------------------------------------------------------------
 
 
+def _grants_of(subject: privacy.Subject) -> ColumnElement[bool]:
+    """The grants held for the person: by account, or by address (kept lowercase)."""
+    return or_(ProbeGrant.user_id == subject.user_id, ProbeGrant.email == subject.email.casefold())
+
+
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:
-    """The person's notes, by slug."""
+    """The person's notes, by slug, and the ways in held for them (hook 9), by thing."""
     notes = await db.scalars(
         select(ProbeNote).where(ProbeNote.author_id == subject.user_id).order_by(ProbeNote.slug)
     )
+    grants = await db.scalars(
+        select(ProbeGrant).where(_grants_of(subject)).order_by(ProbeGrant.thing, ProbeGrant.id)
+    )
     return {
+        "grants": [
+            {
+                "id": str(grant.id),
+                "thing": grant.thing,
+                "by": "account" if grant.user_id is not None else "address",
+            }
+            for grant in grants
+        ],
         "notes": [
             {
                 "id": str(note.id),
@@ -583,16 +599,17 @@ async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privac
                 "status": note.status,
             }
             for note in notes
-        ]
+        ],
     }
 
 
 async def delete_user_data(db: AsyncSession, subject: privacy.Subject) -> None:
-    """A person's notes stay, theirs no longer: the author goes."""
+    """A person's notes stay, theirs no longer: the author goes. Their grants go (hook 9)."""
     for note in await db.scalars(
         select(ProbeNote).where(ProbeNote.author_id == subject.user_id).with_for_update()
     ):
         note.author_id = None
+    await db.execute(delete(ProbeGrant).where(_grants_of(subject)))
 
 
 # --- hook 8, dashboard cards ----------------------------------------------------------------

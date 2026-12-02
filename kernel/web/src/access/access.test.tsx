@@ -87,6 +87,17 @@ describe("useAccess (hook 9, entitlements)", () => {
     expect(result.current).toEqual({ granted: false, offers: [], loading: false });
   });
 
+  it("asks nothing while the session can't be read, so no answer is kept under the wrong person (CodeRabbit on #200)", async () => {
+    // No answer for the session read: it fails, and the person asking stays unknown.
+    const { sent } = routedFetch({ [ACCESS]: { status: 200, body: { granted: true, offers: [] } } });
+    const { result } = renderHook(() => useAccess("media.video", "v-1"), { wrapper: setUp("loading").wrapper });
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current).toEqual({ granted: false, offers: [], loading: false });
+    expect(asked(sent)).toEqual([]);
+  });
+
   it("asks nothing for a kind or an id that is empty", async () => {
     const { sent } = routedFetch({ [ACCESS]: { status: 200, body: { granted: true, offers: [] } } });
     const { result } = renderHook(() => useAccess("media.video", ""), { wrapper: setUp(member).wrapper });

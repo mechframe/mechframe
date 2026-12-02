@@ -171,6 +171,9 @@ async def test_an_owner_passes_with_no_grant_and_so_does_the_named_permissions_h
 
     # The access route is the same question: an owner is granted, an admin isn't without the permission.
     assert (await _access(owner, "probe.thing", thing))["granted"] is True
+    # An owner passes every lock, a kind no module opens included; no one else does.
+    assert await _access(owner, "nobody.thing", thing) == {"granted": True, "offers": []}
+    assert (await _access(admin, "nobody.thing", thing))["granted"] is False
     assert (await _access(admin, "probe.thing", thing))["granted"] is False
 
 

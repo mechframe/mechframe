@@ -14,7 +14,8 @@ import logging
 import sys
 import textwrap
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -118,14 +119,28 @@ class Switches:
         return self.on_now
 
 
+@contextmanager
+def _registered(
+    sources: Iterable[tuple[str, entitlements.Source]], switches: Switches
+) -> Iterator[None]:
+    """`sources` installed for a block, and the registration that stood before put back
+    after: an app built earlier in the session (the probe's, in the contract suite's) keeps
+    its own, whichever tests ran in between (CodeRabbit on #200)."""
+    before = (entitlements._sources, entitlements._switches)
+    entitlements.install(sources, switches)
+    try:
+        yield
+    finally:
+        entitlements.install(*before)
+
+
 @pytest.fixture
 def pair() -> Iterator[tuple[Opens, Opens]]:
     """`aa`'s source and `bb`'s, both on, given in the other order: they're asked `aa` first."""
     first, second = Opens("first"), Opens("second")
     built = entitlements.build([_module("bb", second), _module("aa", first), _module("blog")])
-    entitlements.install(built, Switches("aa", "bb", "blog"))
-    yield first, second
-    entitlements.install((), None)
+    with _registered(built, Switches("aa", "bb", "blog")):
+        yield first, second
 
 
 async def _person(db: AsyncSession, *roles: str) -> User:
@@ -261,13 +276,10 @@ async def test_the_first_module_in_id_order_to_grant_wins(
 
 async def test_install_asks_in_module_id_order_whatever_order_it_is_given(db: AsyncSession) -> None:
     first, second = Opens("first", users=(PERSON,)), Opens("second", users=(PERSON,))
-    entitlements.install([("bb", second), ("aa", first)], Switches("aa", "bb"))
-    try:
+    with _registered([("bb", second), ("aa", first)], Switches("aa", "bb")):
         found = await entitlements.check(db, KIND, "r1", entitlements.Subject(PERSON, None))
         assert found == entitlements.Grant("first")
         assert second.asked == []
-    finally:
-        entitlements.install((), None)
 
 
 async def test_a_module_that_doesnt_grant_leaves_it_to_the_next(
@@ -355,13 +367,10 @@ async def test_a_database_error_in_a_source_leaves_the_transaction_readable(
 ) -> None:
     after = Opens("after", users=(PERSON,))
     built = entitlements.build([_module("aa", Divides(), grants=[KIND]), _module("bb", after)])
-    entitlements.install(built, Switches("aa", "bb"))
-    try:
+    with _registered(built, Switches("aa", "bb")):
         found = await entitlements.check(db, KIND, "r1", entitlements.Subject(PERSON, None))
         assert found == entitlements.Grant("after")
         assert await db.scalar(text("SELECT 1")) == 1  # not "current transaction is aborted"
-    finally:
-        entitlements.install((), None)
 
 
 @pytest.mark.parametrize("wrong", [True, "yes", {"reason": "x"}])
