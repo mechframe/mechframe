@@ -1,45 +1,46 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-01 about 09:00 to 2026-12-02 about 09:00 Eastern, Claude Code on the owner's machine, session M4s, the main lane.
-- **Landed:** #192, featured 0.2.1 (ddd7dee; decision 0084). #188, #189 and comments 0.1.2 and 0.1.3 (#190, #191) were on `main` when the session started.
-- **Open:** nothing of the main lane's. The side lane's #193 (discography 0.1.8, Link it) landed after #192, at 7f2dbc0.
-- **`main`** is 7f2dbc0 (#193, over #194's handoff at 12fa8a6 and #192's ddd7dee).
+Overwritten every session. This one: 2026-12-02, about 10:00 to 13:00 Eastern, Claude Code on the owner's machine, session M4t, the main lane.
+- **Landed:** #196, media 0.2.1 (`useVideo`; 9c094ac), and #197, the e2e bucket with media 0.2.2 (894fa5e). Both are Step 2b's last PRs.
+- **Open:** nothing of the main lane's but this handoff's docs PR (`docs/m4t-handoff`). The side lane has no PR yet.
+- **`main`** was 894fa5e (#197) when this was written.
 
 ## State
 
-- **featured 0.2.1 (#192, decision 0084):**
-  - **The picker's uploads.** Add track and Add video draw the `refs.upload` entries of the type they add ("Upload a track", "Upload a video"), for a person holding the entry's permission and `featured.placement.manage`. A row per file, one file at a time: its percent and Cancel (off once every byte is in), then the thing made added to the list, its words from the entry's `readiness` until that answers null. **Players holds the uploads**, so closing the picker stops nothing; leaving the page asks first ("A file is still going up"). What lands while a save is on its way stays a change for the next save, and a save re-reads the player.
-  - **Kinds on items** (`featured_0003`): `RefIn.kind`, `RefShown.kind`. A `ref` that leaves `kind` out keeps the placement's own, while the player still has it.
-  - **`USES`** (`refs.py`): one use for each player that holds an item, whatever its dates, so Media's "Used in" and its held delete answer for Players.
-  - **VM Website's Players F1, F2 and F4:** the strip at 16px, the head's lines at the font's own line, the settings' foot right under the Dashboard row (the kit's admin look pads a switch row below too). F3 was the board's.
-  - `modules/featured/tests/e2e/boards.spec.ts` measures them, with featured's reads answered by stand-ins (the harness's test app names no players).
-- **comments 0.1.3 (#191)** closed Step 3: VM Website Dev 36 measured E2 and E3 exact. **Progress:** v1.0 is at 83% (52 of 62). Step 2b has media 0.2.1 and the e2e bucket left.
-- **The side lane's Result** (M19, #193, discography 0.1.8 "Link it"; contract `dev plans/contracts/discography-link-it.md`, approved 2026-12-01; its §9 in `dev plans/done/2026-11-30-side-lane-m19-link-it.md`): a credited name, not each credit, links to a roster member through hook 11 (`roster.profile`), with no migration and no kernel, SPEC or roster change. Public credits gain `path`; the Credits board gets the note's "Link it" and a member search; a listener on `roster.profile.deleted` unlinks; `discography.public.link_member` is for a site's seed. It landed with CI, end-to-end and Codex clear. A linked release doesn't show on the member's page by itself (the owner's choice; the alternatives are a hook 11 amendment or hook 10).
-- **Suites:** CI took 20 minutes for the Python job, 2.5 for web and 6 for the end-to-end run. Review bots: Codex reviews each PR by itself; CodeRabbit's included allowance is one review an hour, so push once and batch fixes; cubic is out until 18 December.
+- **media 0.2.1, `useVideo` (#196):** `useVideo(video, { onPlay })` in `public.ts`, the logic of an uploaded video for a site to draw its own player around: `videoRef` and `stageRef`, the `<video>`'s `props` (poster, `crossOrigin="anonymous"`, a captions `<track>`), `state`, `toggle`, `pause`, `position_ms`, `duration_ms`, `seek`, `seekProps` (audio-player's words and keys, copied), `captions`, `captionsOn`, `cue` (tags removed), `muted`, full screen and `onPlay` for `useExclusive`.
+  - After CodeRabbit: given `null` it pauses the element and lets its file go; captions are `showing` in a full screen of the video alone (no `stageRef`, or an iPhone's), `hidden` otherwise.
+  - The contract's "Changes after approval" has the names as built. A site destructures the controls: `react-hooks/refs` reads `controls.videoRef` as a ref read in render.
+- **The e2e bucket (#197):**
+  - `harness.e2e` starts moto's `ThreadedMotoServer` (`moto[server]`, re-pinned) with a private and a public bucket. The kernel's CSP allows connect, images and media only from an https origin or the page's own, and moto is http, so `BucketDoor` hands `/e2e-private/` and `/e2e-public/` on to it at the site's address. The bucket's CORS (the owner's step) is not exercised.
+  - **Specs:** an image and a video uploaded on Media (the poster and file load, the video plays); Add video and Add track on Players; `/featured.html` playing the video through `useVideo`. Each checks the CSP refused nothing and axe finds nothing. Helpers `recordWebm`, `drawPng`, `silentWav` are in `kernel/tests/e2e/support.ts`; `tests/test_e2e_bucket.py` covers the door.
+  - **media 0.2.2:** the Video tab's tiles are named "3:12 file.webm No captions, Title": axe's `label-content-name-mismatch` found the old name in a browser.
+- **Step 2b has every PR in** (#178, #179, #183, #186, #187, #188, #192, #196, #197). It closes when the owner sets the bucket's CORS and uploads a video on staging and VM Website measures the states (the contract's §7 Live). Progress is 83% (52 of 62).
+- **The side lane's M20** (community's contract, for the owner) is under way in its worktree with no PR. M19 (#193, discography 0.1.8) landed earlier.
 
 ## Next
 
-1. **Main lane:** `dev plans/2026-12-02-next-session-m4t-media-player.md`: media 0.2.1 (`useVideo`), then the e2e bucket PR.
-2. **Side lane:** `dev plans/2026-12-02-side-lane-m20-community-contract.md`: community's contract, for the owner (the owner confirmed it, 2026-12-02).
-3. **VM Website** (Dev 36) takes media 0.2.0, discography 0.1.7 and 0.1.8, blog 0.1.10, roster 0.1.3 and featured 0.2.1 together, and measures Media's Video tab and Players. #193 has landed; tell it when the next PRs do.
+1. **Main lane:** `dev plans/2026-12-02-next-session-m4u-entitlements.md`: land this PR, ask VM Website's Dev 36 what it found, then the owner's pick: hook 9 (entitlements) toward step 5, or community's build once its contract is approved.
+2. **Side lane:** its M20 prompt stands (`dev plans/2026-12-02-side-lane-m20-community-contract.md`); it is mid-job, so no new one was written.
+3. **VM Website** (Dev 36) has the numbers of #196 and #197 and takes media 0.2.x, the Players changes and the e2e results.
 
 ## Open questions for the owner
 
-- **The bucket's CORS at Cloudflare** (decision 0080) before the first real video upload: R2 › the public bucket › Settings › CORS policy, as the contract's §2 A gives it, with each site address that uploads.
-- **Removing the worktrees** `discography-0-1-0`, `roster-contract-owner-a7eeaa` and `discography-single-from-file-2fee24` (each `node_modules` junction needs `cmd /c rmdir` first).
-- **Dates:** whether other modules' dates follow TimeAgo's US order.
+- **The bucket's CORS at Cloudflare** (decision 0080) before the first real video upload, as the contract's §2 A gives it, then a ~400 MB upload on staging.
+- **Removing the worktrees** `discography-0-1-0`, `discography-single-from-file-2fee24` and `remote-control-standby-7caa13` (each `node_modules` junction needs `cmd /c rmdir` first).
+- **Dates:** whether other modules' dates follow TimeAgo's US order. **Which is next** after Step 2b: hook 9, community's build, or VM Website's items.
 
 ## Notes
 
-- **IDs:** decision 0084 is used. **The main lane has** 0086 to 0089; `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003`. **The side lane has** 0085, 0078 and 0079; `discography_0004`, `kernel_0019`, `embeds_0001`. `featured_0003` is used.
+- **IDs:** none used this session. **The main lane has** decisions 0086 to 0089; `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003`. **The side lane has** 0085, 0078, 0079; `discography_0004`, `kernel_0019`, `embeds_0001`.
+- **Review bots:** Codex and CodeRabbit each found real things in #196 and #197 (a taken-away video still playing, native captions in a bare full screen, a 1-in-360 fixture collision); cubic is out until 18 December.
 - **Traps met:**
-  - **Another session switched the main checkout's branch** under uncommitted work (Dev 61, for step 3's docs). Both branches were at one commit, so nothing was lost. Anything outside the main lane's job goes in a worktree.
-  - **An `aria-label` must hold its visible words** (WCAG 2.5.3): "Added" with the name "Catalyst is in the list" failed axe's `label-content-name-mismatch`, only once a spec opened the picker.
-  - **A fake module in a Vitest test** (`defineModule`) may only give types of its own id: `refs.upload`'s `probe.track`, not `discography.track`.
-  - **A test double must answer what a real server would after a save:** the saved list, not the old one, now that a save re-reads the player.
-  - **From the side lane:** the kit's `Attention` action is a link only (open a dialog from a note with a query); answer models forbid extra keys, so strip internal fields from admin lists; `mechframe add` on a fresh site needs embeds, then media, then discography.
-  - **Cross-session messages cross.** The side lane said it would land #193 first while #192 was already on `main`: say the head you mean.
-- **Still true:** the full Python suite takes about 30 minutes and the whole e2e suite about 10; write patch scripts with the Write tool and run them with `python -I`.
+  - **A plain-http bucket is refused by the CSP** (https origins or the page's own only): reach it at the site's address.
+  - **moto** answers an anonymous GET of the public bucket only with a policy, and an anonymous HEAD 403 even then. A WebM recorded with MediaRecorder names no length; media's `measure` reads it to the end.
+  - **Media keeps one image for the same bytes:** a spec that looks for its own file name needs bytes of its own (256 random pixels).
+  - **A button's name holds its visible words in order** (WCAG 2.5.3), with the space a flex column doesn't draw; found only in a browser.
+  - **The Bash tool turns `\\` into `\` in a heredoc:** a template-literal regex lost its backslashes; use the Edit tool.
+  - **I waited for CI with a background `gh run list` loop**, which the app's rule forbids: ask the owner for "land it" instead.
+- **Still true:** the full Python suite takes 20 to 30 minutes and the whole e2e suite about 10; no full local suite before a push (the owner).
 
 ## Warnings
 
