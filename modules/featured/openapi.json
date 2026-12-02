@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Featured",
-    "version": "0.2.0"
+    "version": "0.2.1"
   },
   "paths": {
     "/api/featured/slots/{key}": {
@@ -621,6 +621,17 @@
             ],
             "title": "Path"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
           "live": {
             "type": "boolean",
             "title": "Live"
@@ -635,6 +646,7 @@
           "line",
           "image",
           "path",
+          "kind",
           "live"
         ],
         "title": "AdminRef"
@@ -892,7 +904,7 @@
           "label"
         ],
         "title": "Kind",
-        "description": "A kind a slot's links may be: `{key: \"music-video\", label: \"Music video\"}`."
+        "description": "A kind a slot's things may be: `{key: \"music-video\", label: \"Music video\"}`."
       },
       "KindIn": {
         "properties": {
@@ -1373,6 +1385,18 @@
             "type": "string",
             "maxLength": 36,
             "title": "Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
           }
         },
         "additionalProperties": false,
@@ -1423,6 +1447,17 @@
               }
             ],
             "title": "Path"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
           }
         },
         "additionalProperties": false,
@@ -1433,7 +1468,8 @@
           "title",
           "line",
           "image",
-          "path"
+          "path",
+          "kind"
         ],
         "title": "RefShown",
         "description": "Another module's item as the site draws it."

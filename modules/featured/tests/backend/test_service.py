@@ -108,6 +108,7 @@ async def test_whats_live_at_the_edges_of_its_dates(db: AsyncSession, sources: S
         "line": "Catalyst, petro and J Tone",
         "image": "https://files.test/cover.jpg",
         "path": f"/music/{ids[0].hex[:8]}",
+        "kind": None,
     }
 
 
@@ -683,3 +684,114 @@ def test_days_left_counts_whole_days() -> None:
     assert service.days_left(NOW + timedelta(hours=1)) == 1
     assert service.days_left(NOW + timedelta(hours=25)) == 2
     assert service.days_left(NOW + timedelta(hours=48)) == 2
+
+
+# --- kinds on items (0.2.1) ------------------------------------------------------------------
+
+
+def _item_with(ident: uuid.UUID, **ref: Any) -> PlacementIn:
+    return PlacementIn.model_validate({"ref": {"type": "music.track", "id": str(ident), **ref}})
+
+
+async def _kept(placement: dict[str, Any], **ref: Any) -> PlacementIn:
+    return PlacementIn.model_validate(
+        {
+            "id": placement["id"],
+            "ref": {"type": placement["item"]["type"], "id": placement["item"]["id"], **ref},
+        }
+    )
+
+
+async def test_an_item_takes_one_of_the_players_kinds(db: AsyncSession, sources: Sources) -> None:
+    slot = await _slot(db, kinds=KINDS)
+    ident = sources.tracks.add()
+    problem = await _refused(
+        "featured.unknown_kind",
+        service.save_placements(
+            db, slot.key, slot.version, [_item_with(ident, kind="rap-battle")], by=None
+        ),
+    )
+    assert list(problem.errors) == ["items.0.ref.kind"]
+    full = await _save(db, slot, _item_with(ident, kind="poetry"))
+    assert full["items"][0]["ref"]["kind"] == "poetry"
+    live = await service.live_slot(db, slot.key)
+    assert live is not None
+    assert live["items"][0]["ref"]["kind"] == "poetry"
+    assert (live["items"][0]["link"]) is None
+
+
+async def test_a_kept_items_kind_stays_unless_a_save_sends_one(
+    db: AsyncSession, sources: Sources
+) -> None:
+    slot = await _slot(db, kinds=KINDS)
+    ident = sources.tracks.add()
+    full = await _save(db, slot, _item_with(ident, kind="poetry"))
+    # Left out: kept as it is. A client that knows no kinds loses none.
+    full = await _save(db, slot, await _kept(full["items"][0]))
+    assert full["items"][0]["ref"]["kind"] == "poetry"
+    full = await _save(db, slot, await _kept(full["items"][0], kind="music-video"))
+    assert full["items"][0]["ref"]["kind"] == "music-video"
+    full = await _save(db, slot, await _kept(full["items"][0], kind=None))
+    assert full["items"][0]["ref"]["kind"] is None
+    row = await db.get(Placement, uuid.UUID(full["items"][0]["id"]))
+    assert row is not None
+    assert row.kind is None
+
+
+async def test_a_kept_item_whose_module_is_off_keeps_its_kind(
+    db: AsyncSession, sources: Sources
+) -> None:
+    slot = await _slot(db, kinds=KINDS)
+    ident = sources.tracks.add()
+    await _save(db, slot, _item_with(ident, kind="poetry"))
+    sources.switches.off.add("music")
+    off = await service.full_slot(db, slot)
+    assert off["items"][0]["ref"] is None
+    await _save(db, slot, await _kept(off["items"][0]))
+    sources.switches.off.discard("music")
+    again = await service.full_slot(db, slot)
+    assert again["items"][0]["ref"]["kind"] == "poetry"
+
+
+async def test_a_kind_an_item_has_cant_leave_the_player(db: AsyncSession, sources: Sources) -> None:
+    slot = await _slot(db, kinds=KINDS)
+    await _save(db, slot, _item_with(sources.tracks.add(), kind="poetry"))
+    await _refused(
+        "featured.in_use",
+        service.change_slot(
+            db,
+            slot.key,
+            slot.version,
+            {"kinds": [{"key": "music-video", "label": "Music video"}]},
+            by=None,
+        ),
+    )
+
+
+async def test_a_kind_the_site_dropped_is_refused_though_a_save_leaves_it_out(
+    db: AsyncSession, sources: Sources
+) -> None:
+    """The site's code may stop naming a kind that placements hold (decision
+    0082): the next save refuses it by name, sent or left out (CodeRabbit on
+    #192). An item that's gone is left out of the save, whatever its kind."""
+    slot = await _slot(db, kinds=KINDS)
+    ident = sources.tracks.add()
+    full = await _save(db, slot, _item_with(ident, kind="poetry"))
+    slot.kinds = [{"key": "music-video", "label": "Music video"}]
+    await db.flush()
+    problem = await _refused(
+        "featured.unknown_kind",
+        service.save_placements(
+            db, slot.key, slot.version, [await _kept(full["items"][0])], by=None
+        ),
+    )
+    assert list(problem.errors) == ["items.0.ref.kind"]
+    sources.tracks.drop(ident)
+    left = await _save(db, slot, await _kept(full["items"][0]))
+    assert left["items"] == []
+    again = sources.tracks.add()
+    full = await _save(db, slot, _item_with(again, kind="music-video"))
+    slot.kinds = [{"key": "poetry", "label": "Poetry"}]
+    await db.flush()
+    cleared = await _save(db, slot, await _kept(full["items"][0], kind=None))
+    assert cleared["items"][0]["ref"]["kind"] is None

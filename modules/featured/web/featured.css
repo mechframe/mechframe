@@ -1,6 +1,7 @@
 /* featured's Players (`dev plans/contracts/featured.md`; VM Website `AdminPlayers.dc.html`),
    on the theme's tokens only. Every control is at least 24px each way (WCAG 2.2's
-   target size); a row wraps onto a second line on a phone. */
+   target size); a row wraps onto a second line on a phone. Its lines take the font's
+   own height, as the boards' do (VM Website's board check of 0.2.0, F1 and F2). */
 
 .mf-featured-panel,
 .mf-featured-stack {
@@ -20,6 +21,8 @@
   border-radius: var(--mf-radius-card);
   background: var(--mf-color-surface);
   font: var(--mf-type-body);
+  font-size: 1rem;
+  line-height: normal;
 }
 
 .mf-featured-strip b {
@@ -52,6 +55,7 @@
   margin: 0;
   max-width: 34rem;
   font: var(--mf-type-small);
+  line-height: normal;
   color: var(--mf-color-text-muted);
 }
 
@@ -70,6 +74,7 @@
   gap: var(--mf-space-2);
   margin: 0;
   font: var(--mf-type-small);
+  line-height: normal;
 }
 
 .mf-featured-shows > .mf-icon {
@@ -90,10 +95,13 @@
 
 .mf-featured-fact-value {
   font: var(--mf-type-small);
+  line-height: normal;
 }
 
+/* The mark's row, ruled off, with the dialog's foot right under it (F4): the kit's
+   admin look pads a switch's row below too. */
 .mf-featured-ruled {
-  padding-top: var(--mf-space-3);
+  padding: var(--mf-space-3) 0 0;
   border-top: 1px solid var(--mf-color-border);
 }
 
@@ -183,6 +191,7 @@
 }
 
 .mf-featured-title {
+  font-size: 1rem;
   font-weight: 600;
   overflow: hidden;
   white-space: nowrap;
@@ -191,10 +200,44 @@
 
 .mf-featured-line {
   font: var(--mf-type-small);
+  line-height: normal;
   color: var(--mf-color-text-muted);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* A video's poster, 16 by 9 (a type named `<module>.video`). */
+.mf-featured-cover--wide {
+  width: 78px;
+}
+
+/* An upload's offer at the picker's top: its button, then what it takes and where it goes. */
+.mf-featured-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+/* A file's row: its name, how far it is, and the words, which may wrap. */
+.mf-featured-words.mf-featured-going {
+  gap: 6px;
+}
+
+.mf-featured-progress {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-color-border);
+}
+
+.mf-featured-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-color-accent);
 }
 
 .mf-featured-kind {
@@ -210,6 +253,7 @@
 .mf-featured-hint {
   margin: 0;
   font: var(--mf-type-small);
+  line-height: normal;
   color: var(--mf-color-text-muted);
 }
 
@@ -221,6 +265,7 @@
 .mf-featured-error {
   margin: 0;
   font: var(--mf-type-small);
+  line-height: normal;
   color: var(--mf-color-danger);
 }
 

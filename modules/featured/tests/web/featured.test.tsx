@@ -33,7 +33,7 @@ const TYPES = [{ type: TRACK, label: "Tracks" }];
 const ids = { catalyst: "11111111-1111-4111-8111-111111111111", gather: "21111111-1111-4111-8111-111111111111", hook: "31111111-1111-4111-8111-111111111111" };
 
 function ref(id: string, title: string, live = true) {
-  return { type: TRACK, id, title, line: "Unified Vibration, Vibrant Mindz", image: "https://files.test/uv.jpg", path: live ? `/music/uv/${id}` : null, live };
+  return { type: TRACK, id, title, line: "Unified Vibration, Vibrant Mindz", image: "https://files.test/uv.jpg", path: live ? `/music/uv/${id}` : null, kind: null, live };
 }
 
 function placement(id: string, title: string, state: AdminPlacement["state"], starts: string | null = null, ends: string | null = null): AdminPlacement {
@@ -277,7 +277,7 @@ describe("Players", () => {
     const list = await players();
     await userEvent.click(screen.getByRole("button", { name: "Add track" }));
     const picker = await screen.findByRole("dialog", { name: "Add track" });
-    expect(await within(picker).findByRole("button", { name: "Catalyst (full album) is in the list" })).toBeDisabled();
+    expect(await within(picker).findByRole("button", { name: "Added: Catalyst (full album) is in the list" })).toBeDisabled();
     await userEvent.click(within(picker).getByRole("button", { name: "Load more" }));
     expect(await within(picker).findByText(/Not on the site yet/)).toBeInTheDocument();
     await userEvent.type(within(picker).getByRole("searchbox", { name: "Search tracks" }), "hook");
@@ -306,9 +306,9 @@ describe("Players", () => {
     const body = (await put?.json()) as { version: number; items: Record<string, unknown>[] };
     expect(body.version).toBe(4);
     expect(body.items).toEqual([
-      { id: `p-${ids.catalyst}`, ref: { type: TRACK, id: ids.catalyst }, starts_at: at(-120), ends_at: at(48) },
-      { id: `p-${ids.gather}`, ref: { type: TRACK, id: ids.gather }, starts_at: at(48), ends_at: isoOf(localOf(at(96))) },
-      { ref: { type: TRACK, id: ids.hook }, starts_at: null, ends_at: null },
+      { id: `p-${ids.catalyst}`, ref: { type: TRACK, id: ids.catalyst, kind: null }, starts_at: at(-120), ends_at: at(48) },
+      { id: `p-${ids.gather}`, ref: { type: TRACK, id: ids.gather, kind: null }, starts_at: at(48), ends_at: isoOf(localOf(at(96))) },
+      { ref: { type: TRACK, id: ids.hook, kind: null }, starts_at: null, ends_at: null },
     ]);
     expect(await screen.findByText("Saved. It's live on the site.")).toBeInTheDocument();
   });
@@ -545,7 +545,7 @@ describe("useFeatured", () => {
     routed({
       "GET /api/featured/slots/spotlight": {
         status: 200,
-        body: { key: "spotlight", label: "Spotlight", kinds: [], items: [{ id: "p-1", ref: { type: TRACK, id: ids.catalyst, title: "Catalyst (full album)", line: "Catalyst", image: null, path: "/music/catalyst" }, link: null }] },
+        body: { key: "spotlight", label: "Spotlight", kinds: [], items: [{ id: "p-1", ref: { type: TRACK, id: ids.catalyst, title: "Catalyst (full album)", line: "Catalyst", image: null, path: "/music/catalyst", kind: null }, link: null }] },
       },
     });
     function Spotlight() {

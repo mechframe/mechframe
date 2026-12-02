@@ -1,13 +1,13 @@
 // One row of a player's list (VM Website `AdminPlayers.dc.html`, `placement`): the
 // drag grip, with Move up and Move down for the keyboard; the picture (an item's
-// cover, or YouTube's mark for a video: nothing loads from YouTube here); the title
-// and its line; a video's kind; the dates, which open the dates dialog; the pill;
-// and Remove.
+// cover or a video's poster, or YouTube's mark for a link: nothing loads from
+// YouTube here); the title and its line; the kind of a link, or of an item in a
+// player with kinds; the dates, which open the dates dialog; the pill; and Remove.
 import type { DragEvent } from "react";
 
 import { Button, Icon, Pill, Select } from "@/kernel";
 
-import { PILLS, datesWords, titleOf, type Kind, type Row, type State } from "../api";
+import { PILLS, datesWords, titleOf, wide, type Kind, type Row, type State } from "../api";
 
 export type PlacementRowProps = {
   row: Row;
@@ -39,6 +39,9 @@ function lineOf(row: Row, typeLabel: string): string {
 export function PlacementRow({ row, state, index, count, kinds, typeLabel, onMove, onRemove, onDates, onKind, dragging, onDragging, disabled = false }: PlacementRowProps) {
   const title = titleOf(row);
   const pill = PILLS[state];
+  const video = row.item ? wide(row.item.type) : false;
+  // A link's kind always shows; an item's where its player has kinds and it's there to be shown.
+  const kinded = Boolean(row.link) || (Boolean(row.ref) && kinds.length > 0);
   const drop = (event: DragEvent<HTMLLIElement>) => {
     event.preventDefault();
     if (dragging !== null && dragging !== index) onMove(index);
@@ -77,21 +80,21 @@ export function PlacementRow({ row, state, index, count, kinds, typeLabel, onMov
           <Icon name="play" />
         </span>
       ) : row.ref?.image ? (
-        <img className="mf-featured-cover" src={row.ref.image} alt="" width={44} height={44} loading="lazy" />
+        <img className={video ? "mf-featured-cover mf-featured-cover--wide" : "mf-featured-cover"} src={row.ref.image} alt="" width={video ? 78 : 44} height={44} loading="lazy" />
       ) : (
-        <span className="mf-featured-cover mf-featured-cover--none" aria-hidden="true">
-          <Icon name="music" />
+        <span className={video ? "mf-featured-cover mf-featured-cover--wide mf-featured-cover--none" : "mf-featured-cover mf-featured-cover--none"} aria-hidden="true">
+          <Icon name={video ? "play" : "music"} />
         </span>
       )}
       <span className="mf-featured-words">
         <span className="mf-featured-title">{title}</span>
         <span className="mf-featured-line">{lineOf(row, typeLabel)}</span>
       </span>
-      {row.link ? (
+      {kinded ? (
         <Select
           className="mf-featured-kind"
           aria-label={`Kind of ${title}`}
-          value={row.link.kind ?? ""}
+          value={(row.link ? row.link.kind : row.kind) ?? ""}
           disabled={disabled}
           onChange={(event) => {
             onKind(event.target.value || null);

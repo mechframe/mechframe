@@ -11,6 +11,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kernel import refs
 
 from .conftest import Browser, key
 
@@ -377,3 +380,39 @@ async def test_pasted_links_are_titled_by_youtube_while_the_setting_is_on(browse
     assert back.status_code == 200, back.text
     too_many = await browser.http.post(f"{API}/admin/youtube", json={"urls": urls[:1] * 21})
     assert too_many.status_code == 422
+
+
+async def test_an_items_kind_goes_in_and_comes_back(browser: Browser) -> None:
+    await browser.as_new("admin")
+    slot = await _slot(browser)
+    ident = await browser.note("Catalyst")
+    wrong = {"ref": {"type": "probe.note", "id": ident, "kind": "rap-battle"}}
+    refused = await _put(browser, slot, wrong)
+    assert (refused.status_code, refused.json()["code"]) == (422, "featured.unknown_kind")
+    assert "items.0.ref.kind" in refused.json()["errors"]
+    saved = await _saved(
+        browser, slot, {"ref": {"type": "probe.note", "id": ident, "kind": "poetry"}}
+    )
+    assert saved["items"][0]["ref"]["kind"] == "poetry"
+    picked = (
+        await browser.http.get(f"{SLOTS}/{slot['key']}/pick", params={"type": "probe.note"})
+    ).json()
+    assert {each["kind"] for each in picked["items"]} == {None}
+    browser.forget()
+    live = (await browser.http.get(f"{API}/slots/{slot['key']}")).json()
+    assert live["items"][0]["ref"]["kind"] == "poetry"
+
+
+async def test_what_featured_places_is_a_use_for_its_owner(
+    browser: Browser, db: AsyncSession
+) -> None:
+    """Hook 11's `USES` (decision 0081), as a module that owns a thing asks:
+    the app's assembly takes featured's pointer from its `refs.py`."""
+    await browser.as_new("admin")
+    slot = await _slot(browser, label="Videos")
+    ident = await browser.note("Catalyst")
+    await _saved(browser, slot, _note(ident, starts_at="2030-01-01T00:00:00+00:00"))
+    found = await refs.uses(db, "probe.note", [uuid.UUID(ident)])
+    assert (
+        refs.Use("Videos player", f"/admin/featured?slot={slot['key']}") in found[uuid.UUID(ident)]
+    )

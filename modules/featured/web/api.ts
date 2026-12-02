@@ -72,6 +72,17 @@ export const PILLS: Record<State, { label: string; tone: "neutral" | "success" |
   removed: { label: "This item was removed", tone: "danger" },
 };
 
+/** A type whose things are videos, by its name (`media.video`): their pictures are 16 by 9. */
+export function wide(type: string): boolean {
+  return type.endsWith(".video");
+}
+
+/** A file's size as an upload's row says it: "12 MB", or "350 KB" under one. */
+export function sizeOf(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${String(Math.round(bytes / (1024 * 1024)))} MB`;
+  return `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
+}
+
 /** "Tracks" as one: "track"; "Stories" as "story". */
 export function singular(label: string): string {
   const word = label.toLowerCase();
@@ -133,6 +144,8 @@ export type Row = {
   ref: AdminRef | null;
   removed: boolean;
   link: { url: string; video_id: string; title: string; kind: string | null } | null;
+  /** An item's kind, one of its player's; a link's is in `link`. */
+  kind: string | null;
   starts_at: string | null;
   ends_at: string | null;
 };
@@ -145,6 +158,7 @@ export function rowOf(placement: AdminPlacement): Row {
     ref: placement.ref,
     removed: placement.removed,
     link: placement.link ? { ...placement.link } : null,
+    kind: placement.ref?.kind ?? null,
     starts_at: placement.starts_at,
     ends_at: placement.ends_at,
   };
@@ -180,7 +194,8 @@ export function statesOf(rows: readonly Row[], now: number = Date.now()): State[
 export function bodyOf(rows: readonly Row[]) {
   return rows.map((row) => ({
     ...(row.id ? { id: row.id } : {}),
-    ...(row.item ? { ref: { type: row.item.type, id: row.item.id } } : {}),
+    // An item that isn't there to be shown says nothing of its kind: the site keeps the one it has.
+    ...(row.item ? { ref: { type: row.item.type, id: row.item.id, ...(row.ref ? { kind: row.kind } : {}) } } : {}),
     ...(row.link ? { link: { url: row.link.url, title: row.link.title, kind: row.link.kind } } : {}),
     starts_at: row.starts_at,
     ends_at: row.ends_at,
@@ -200,7 +215,7 @@ export function changesOf(saved: readonly Row[], rows: readonly Row[]): string[]
     }
     if (was.starts_at !== row.starts_at || was.ends_at !== row.ends_at) changed.push(row.starts_at || row.ends_at ? `${titleOf(row)} scheduled` : `${titleOf(row)}'s dates cleared`);
     if (was.link && row.link && was.link.title !== row.link.title) changed.push(`${titleOf(was)} renamed`);
-    if (was.link && row.link && was.link.kind !== row.link.kind) changed.push(`${titleOf(row)}'s kind changed`);
+    if ((was.link && row.link && was.link.kind !== row.link.kind) || (was.item && was.kind !== row.kind)) changed.push(`${titleOf(row)}'s kind changed`);
   }
   const kept = new Set(rows.map((row) => row.id));
   const removed = saved.filter((row) => !kept.has(row.id)).map((row) => `${titleOf(row)} removed`);

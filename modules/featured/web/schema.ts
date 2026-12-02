@@ -191,6 +191,8 @@ export interface components {
             image: string | null;
             /** Path */
             path: string | null;
+            /** Kind */
+            kind: string | null;
             /** Live */
             live: boolean;
         };
@@ -270,7 +272,7 @@ export interface components {
         };
         /**
          * Kind
-         * @description A kind a slot's links may be: `{key: "music-video", label: "Music video"}`.
+         * @description A kind a slot's things may be: `{key: "music-video", label: "Music video"}`.
          */
         Kind: {
             /** Key */
@@ -426,6 +428,8 @@ export interface components {
             type: string;
             /** Id */
             id: string;
+            /** Kind */
+            kind?: string | null;
         };
         /**
          * RefShown
@@ -447,6 +451,8 @@ export interface components {
             image: string | null;
             /** Path */
             path: string | null;
+            /** Kind */
+            kind: string | null;
         };
         /** RefusedLink */
         RefusedLink: {

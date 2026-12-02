@@ -6,7 +6,8 @@ another module gives through `kernel.refs`, or `"youtube"` for links), a
 video's kinds, whether the Dashboard shows it, and for a player the site's
 code names (decision 0082) where it shows. `featured_placement` is one
 thing in a slot's list, in order: another module's item, `{ref_type, ref_id}`,
-or a YouTube link with its title and kind, each with optional dates.
+or a YouTube link with its title, each with optional dates and one of its
+player's kinds.
 
 No foreign key reaches another module (SPEC 10): an item that's gone shows as
 removed on Players, and a save leaves it out.
@@ -92,7 +93,7 @@ class Placement(Base):
         UniqueConstraint("slot_key", "position", deferrable=True, initially="DEFERRED"),
         CheckConstraint(
             "(ref_type IS NOT NULL AND ref_id IS NOT NULL AND url IS NULL AND video_id IS NULL "
-            "AND title IS NULL AND kind IS NULL) OR (ref_type IS NULL AND ref_id IS NULL "
+            "AND title IS NULL) OR (ref_type IS NULL AND ref_id IS NULL "
             "AND url IS NOT NULL AND video_id IS NOT NULL AND title IS NOT NULL)",
             name="an_item_or_a_link",
         ),
@@ -113,10 +114,11 @@ class Placement(Base):
     position: Mapped[int] = mapped_column(Integer)
     ref_type: Mapped[str | None] = mapped_column(String(MAX_TYPE), default=None)
     ref_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None)
-    #: A link: the video's watch address, its id, its title and its kind's key.
+    #: A link: the video's watch address, its id and its title.
     url: Mapped[str | None] = mapped_column(String(MAX_URL), default=None)
     video_id: Mapped[str | None] = mapped_column(CHAR(11), default=None)
     title: Mapped[str | None] = mapped_column(String(MAX_TITLE), default=None)
+    #: One of its player's kinds, by its key: an item's too (featured_0003).
     kind: Mapped[str | None] = mapped_column(String(MAX_KIND), default=None)
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
