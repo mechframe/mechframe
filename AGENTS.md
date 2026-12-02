@@ -10,9 +10,9 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-11-30)
+## Current state (2026-12-02)
 
-- **v1.0 is at 82%** (51 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
+- **v1.0 is at 83%** (52 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029).
   - `mechframe upgrade kernel` is in (#111, #114; decision 0053).
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
@@ -24,38 +24,32 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | media | 0.2.0 |
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.7 |
-  | audio-player, featured, social | 0.1.2, 0.2.0, 0.1.0 |
-  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.2, 0.1.3 |
+  | audio-player, featured, social | 0.1.2, 0.2.1, 0.1.0 |
+  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.3, 0.1.3 |
 
-  Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`.
+  Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it", is #193 (the side lane's), open.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
   - It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed.
-  - Its steps 1 and 2 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
-- **Step 3** (roster, portfolio, reactions, comments): VM Website's checks pass but for comments' E2 and E3, which comments 0.1.2 (#190) answers. It closes once those are measured.
+  - Its steps 1 to 3 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
-  - In: #178, #179, #183, #186, #187 and #188 (media 0.2.0's videos).
-  - Left: featured 0.2.1 and media 0.2.1.
-- **Next, main lane** (`dev plans/2026-11-30-next-session-m4s-featured-picker.md`):
-  - land #189 (this handoff) if it isn't on `main`;
-  - then featured 0.2.1 with VM Website's Players F1, F2 and F4;
-  - then media 0.2.1, then the e2e bucket.
-- **Side lane**, in a worktree: M19, discography's "Link it", contract first (`dev plans/2026-11-30-side-lane-m19-link-it.md`). Two lanes run at once ("Two lanes", below).
+  - In: #178, #179, #183, #186, #187, #188 and #192 (featured 0.2.1: the picker's uploads, kinds on items, `USES`; decision 0084).
+  - Left: media 0.2.1 (the video player) and the e2e bucket.
+- **Next, main lane** (`dev plans/2026-12-02-next-session-m4t-media-player.md`): media 0.2.1, then the e2e bucket PR.
+- **Side lane**, in a worktree: M19, discography's "Link it" (#193), then M20, community's contract for the owner (`dev plans/2026-12-02-side-lane-m20-community-contract.md`). Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-11-30, about 15:30 to 19:45 Eastern (Claude Code, the owner's machine): session M4r, the main lane.
+2026-12-01, about 09:00 Eastern, to 2026-12-02, about 09:00 (Claude Code, the owner's machine): session M4s, the main lane.
 
-- **Landed** #184 (comments 0.1.1, reactions 0.2.1) and #185 (M4q's handoff). The ledger is republished.
-- **#188, media 0.2.0's videos, landed (ecbb621; decision 0083):**
-  - Media's Video tab; uploads straight to the bucket after the browser checks an MP4's codecs; the first frame as the video's own poster; captions and a YouTube link; `media.video` in hook 11 and "Upload a video" in `refs.upload`.
-  - `Landed` gains the file's name, and `media-src` may take `blob:` (SPEC 6 and 15).
-  - The modules that require media take 0.2, and every recipe with media gains embeds.
-  - Three review rounds from Codex and CodeRabbit: every finding fixed but one, which is documented.
-- **comments 0.1.2** (E2, E3), #190, landed the next morning (423e503), with CodeRabbit's underline fix.
-- **The owner's calls on CI and suites:** decision 0009 is amended (CI once per session in private repos; the full local suite once per session at most, and none before a push where CI is free, as here). CI now prints its 30 slowest tests: none is worth a `slow` mark (the thirty sum to about 2.7 minutes).
-- **The side lane** landed #186 (featured 0.2.0) and #187 (discography 0.1.6).
+- **#192, featured 0.2.1, landed (ddd7dee; decision 0084; `featured_0003`):**
+  - The picker draws the `refs.upload` entries of the type it adds; Players holds each file until the thing it makes is in the list and ready, one at a time, and asks before the page is left while one goes.
+  - Kinds on items; hook 11's `USES` for Media's "Used in"; VM Website's Players F1, F2 and F4 (`modules/featured/tests/e2e/boards.spec.ts`).
+  - Two review fixes from CodeRabbit (a dropped kind refused though a save leaves it out; a save re-reads the player); its third point, a gate on downgrades, it withdrew.
+- **Step 3 is done:** VM Website measured comments 0.1.3's E2 and E3 exact (comments 0.1.2 and 0.1.3, #190 and #191, were on `main` before the session).
+- **The side lane** has #193 (discography 0.1.8, Link it) open and green.
+- **A second session switched this checkout's branch** under the work for step 3's docs; nothing was lost. Other work goes in a worktree.
 
 ## Read order
 
