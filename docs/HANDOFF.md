@@ -13,9 +13,9 @@ Overwritten every session. This one: 2026-12-02, about 13:00 to 17:15 Eastern, C
 
 ## Next
 
-1. **Main lane:** `dev plans/2026-12-02-next-session-m4v-step-5.md`: land this PR, ask VM Website's Dev 36 what it found in #196 and #197, then the owner's pick: step 5's contract (payments, shop, downloads; `downloads` is hook 9's first user), community's build, or VM Website's items.
+1. **Main lane:** `dev plans/2026-12-02-next-session-m4v-step-5.md`: land this PR, then VM Website's V1 to V3 on media's Video tab (Dev 36's measures arrived at the close: V2 and V3 are CSS fixes, V1 a Replace for a video that needs a contract change), then the owner's pick: step 5's contract (payments, shop, downloads; `downloads` is hook 9's first user), community's build, or VM Website's items.
 2. **Side lane:** it is mid-job (the Moderation queue screen), so no new prompt was written; M20's prompt moved to `dev plans/done/` with its Result.
-3. **VM Website** (Dev 36) has #196, #197 and #200's numbers; hook 9 is a kernel PR it needn't take unless a page locks something.
+3. **VM Website** (Dev 36) has #196, #197 and #200's numbers and was told its V1 to V3 are queued (its record: `C:\DEV\VM Website\dev plans\2026-12-02-adminmedia-video-tab-parity.md`); hook 9 needs nothing of it unless a page locks something.
 
 ## Open questions for the owner
 

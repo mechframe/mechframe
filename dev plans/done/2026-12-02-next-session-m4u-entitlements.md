@@ -52,5 +52,5 @@ Checked 2026-12-02, about 13:00 Eastern (18:00 UTC):
 2026-12-02, M4u (the main lane): the owner picked hook 9, entitlements.
 
 - **#200, hook 9** (dec50f2): the contract approved as recommended, then built with tests first and 26 mutants; CodeRabbit's four findings fixed in the same PR, Codex clear. SPEC 5, 6, 7 and 14.8; decision 0052's item 12.
-- **Not done:** asking VM Website's Dev 36 what it found in #196 and #197 (carried to the next prompt).
+- **Carried over:** VM Website's Dev 36 sent its measures of media's Video tab as the session closed (V1 Replace for a video, V2 a 2 px gap, V3 a 1 px text shift): the next prompt's second job.
 - Suites: no full local suite, per the owner. Targeted: 953 Python tests, 1417 Vitest. CI took about 20 minutes (Python job 19:32, e2e 6:17).

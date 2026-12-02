@@ -20,7 +20,7 @@ Checked 2026-12-02, about 17:15 Eastern (22:15 UTC):
 ## 4. The job, in order
 
 1. **Land the handoff PR**, then republish the ledger (`dev plans/progress-ledger/README.md`; the classifier refuses its last step, deleting the old asset: do 2 to 4 and tell the owner).
-2. **Ask what VM Website's Dev 36 found** in #196 and #197 (still unasked): fix what's ours, one PR, tests first.
+2. **VM Website's Dev 36 sent its measures** of media 0.2.2's Video tab against its board (read `C:\DEV\VM Website\dev plans\2026-12-02-adminmedia-video-tab-parity.md`; the stage C pages found nothing of ours). **V2** (16 px under the preview, the board 14) and **V3** (the Title and YouTube link text 1 px low) are CSS fixes, media 0.2.3, a parity spec first. **V1**, Replace for a video (a new file in place keeping its id, as the Images panel's does), needs a contract change for the owner first: say whether title, poster, captions and the YouTube link carry over. Send Dev 36 the PR number at each push and landing.
 3. **Ask the owner which is next:** (a) **step 5's contract** (payments, shop, downloads), which I recommend: `downloads` is hook 9's first user (`downloads.file` through `entitlements.py`, guests' purchases kept by address, counted uses spent in its own transaction: `dev plans/contracts/entitlements.md` §2, `docs/plans/vibrant-mindz-module-plan.md` §5, `extraction/downloads.md`); (b) **community's build**, which waits for the Moderation queue screen (side lane) and VM Website's boards; (c) something from VM Website.
 4. **Contract first** (`_templates/feature-CONTRACT.md`, decision 0008) for the owner, then PRs, each `module-contract-lint`ed, tests first, and a mutant check.
 
