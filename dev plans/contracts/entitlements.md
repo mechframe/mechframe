@@ -10,7 +10,7 @@ pr: one PR, the next number from GitHub just before the push (the kernel, the pr
 
 ## 1. Goal
 
-A module can lock a thing (a paid file, a member-only video, a paid channel) without importing the module that sells or grants the way in. Any module that can open it (`downloads` and its purchases at step 5, `memberships`, `ai-studio` later) says so the same way, so a site holds any mix of them and none of them knows another. Step 5's `downloads` is the first to fill it.
+A module can lock a thing (a paid file, a member-only video, a paid channel) without importing the module that sells or grants the way in. Any module that can open it (`downloads` and its purchases at step 5, `memberships`, `ai-studio` later) says so the same way, so a site holds any mix of them and none of them knows another. Step 5's `downloads` is the first to fill it, and community's paid channels (M20's contracts, approved 2026-12-02) wait for it.
 
 ## 2. Interfaces
 
@@ -33,7 +33,7 @@ GRANTS = (PaidFiles(),)
 **A module that locks a thing** (any module, in its own routes):
 
 - `kernel.require_access(kind: str, *, param: str = "id", permission: str | None = None)`, a route dependency giving the `entitlements.Grant`. 401 `kernel.not_signed_in` signed out; 403 `kernel.no_access` unless a source on grants it. **Owners pass** (reason `owner`), and so does anyone holding `permission` when given, so an editor previews what they manage. The route audit counts it as an access mark (`entitlement`).
-- `await entitlements.check(db, kind, resource_id, subject) -> Grant | None`, the same question in code: the modules that are on, in id order, the first grant wins, and a source that raises is no grant (logged by its error's type, never its message). Deny by default.
+- **The same question in code**, for a list or a socket, which have no route dependency (community's channel list and its socket, M20): `await entitlements.check(db, kind, resource_id, subject, *, permission=None) -> Grant | None`, with the same owner and `permission` passes; `await entitlements.granted(db, user, kind, resource_ids, *, permission=None) -> set[str]`, which of these ids the person may open; and `entitlements.subject_of(user) -> Subject`, the account's id and its address only if confirmed. The modules that are on are asked in id order, the first grant wins, and a source that raises is no grant (logged by its error's type, never its message). Deny by default.
 - **A grant is a check, never a spend.** A module that counts uses (a download's "3 left") spends in its own transaction and checks there again.
 
 **HTTP**, one route: `GET /api/kernel/access?kind=&id=` (public, `rate_limit("60/1m")`) answers `{granted: bool, offers: [{module, label, link}]}`; signed out, `granted` is false and the offers still show, so a locked thing can say how to get it; `offers` is empty once granted. 422 `kernel.invalid_request` for a `kind` that isn't `<id>.<name>` or an `id` over 200 characters. A link that isn't a path on the site is dropped and logged.
@@ -67,7 +67,7 @@ Tests seen failing first; `kernel/tests/test_entitlements.py`, the schema test, 
 1. A locked probe route is 403 `kernel.no_access` until the probe's source grants (a row for the person), then 200; signed out is 401.
 2. A grant by address opens only for a confirmed address: the same row never opens for an unconfirmed one.
 3. `GET /api/kernel/access`: `granted` and `offers` for `probe.thing`, nothing from `probe-addon`; offers empty once granted; 422 for a bad kind; an offer's off-site link is dropped.
-4. An owner passes with no grant; a holder of `permission` passes; a member without it doesn't.
+4. An owner passes with no grant; a holder of `permission` passes; a member without it doesn't. `granted` answers only the ids the person may open, and `subject_of` leaves an unconfirmed address out.
 5. A source that raises is no grant and the next source still answers; the module's switch off takes its grants away.
 6. The start refuses a source whose kind the manifest lacks, and a kind with no source.
 7. Vitest: `useAccess` is false while loading and after a sign out, true once granted.
