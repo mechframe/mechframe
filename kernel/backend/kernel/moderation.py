@@ -1009,7 +1009,9 @@ def _actions(case: ModerationCase, actor: User | None, seen: _Seen) -> list[str]
     staff = author in seen.staff
     if not staff or author in seen.outranked:
         allowed += [action for action in CONTENT_ACTIONS if action in found.actions]
-    if author is not None and not staff:
+    # An account since removed can't be timed out or banned; its words can still go
+    # (CodeRabbit on #202).
+    if author is not None and not staff and author in seen.names:
         allowed.append("time_out")
         if seen.may_ban:
             allowed.append("ban")

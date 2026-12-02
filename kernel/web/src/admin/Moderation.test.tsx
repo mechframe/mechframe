@@ -134,6 +134,8 @@ describe("the Moderation queue", () => {
     const list = await opened();
     await userEvent.click(list.getByRole("button", { name: "Hide" }));
     expect(await list.findByRole("status")).toHaveTextContent("Hidden. The author can still see it.");
+    // The button pressed is gone, so focus goes to the line that took its place (CodeRabbit on #202).
+    expect(list.getByRole("status")).toHaveFocus();
     expect(list.queryByRole("button", { name: "Delete" })).toBeNull();
     const posted = sent.find((request) => request.method === "POST");
     expect(await posted?.json()).toEqual({ action: "hide" });
@@ -172,6 +174,9 @@ describe("the Moderation queue", () => {
     await userEvent.click(list.getByRole("button", { name: "Ban" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Ban" }));
     expect(await list.findByRole("status")).toHaveTextContent("Banned and signed out.");
+    await waitFor(() => {
+      expect(list.getByRole("status")).toHaveFocus();
+    });
   });
 
   it("says why an action didn't go through, and reads the queue again", async () => {

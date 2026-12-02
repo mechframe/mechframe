@@ -11,7 +11,7 @@
  * action does.
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useSearchParams } from "react-router";
 
 import { ApiProblem, api, useApiQuery } from "../api/client";
@@ -111,9 +111,18 @@ export function waiting(before: number): string {
   return `${lead} ${before === 1 ? "One member has" : `${String(before)} members have`} been reported before.`;
 }
 
-function BanDialog({ name, onBan, onClose, busy }: { name: string; onBan: () => void; onClose: () => void; busy: boolean }) {
+type BanDialogProps = {
+  name: string;
+  onBan: () => void;
+  onClose: () => void;
+  busy: boolean;
+  /** Where focus goes once a ban has gone through and the Ban button with it. */
+  returnTo: RefObject<HTMLElement | null>;
+};
+
+function BanDialog({ name, onBan, onClose, busy, returnTo }: BanDialogProps) {
   return (
-    <Dialog title={`Ban ${name}?`} onClose={onClose}>
+    <Dialog title={`Ban ${name}?`} onClose={onClose} returnTo={returnTo}>
       <p className="mf-moderation-ask">They&apos;re signed out everywhere and can&apos;t sign in again until an admin restores them.</p>
       <div className="mf-moderation-actions">
         <Button variant="primary" disabled={busy} onClick={onBan}>
@@ -134,6 +143,13 @@ function Row({ item, first, onDone }: { item: Case; first: boolean; onDone: () =
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const banButton = useRef<HTMLButtonElement>(null);
+  const line = useRef<HTMLParagraphElement>(null);
+
+  // The button pressed is gone once an action goes through: focus the line that took its
+  // place, so a keyboard or screen reader user isn't left at the page's top (CodeRabbit on #202).
+  useEffect(() => {
+    if (done) line.current?.focus();
+  }, [done]);
 
   const act = async (action: Action) => {
     setBusy(true);
@@ -178,7 +194,7 @@ function Row({ item, first, onDone }: { item: Case; first: boolean; onDone: () =
         <span className="mf-moderation-words">{item.excerpt}</span>
       </div>
       {outcome ? (
-        <p className="mf-moderation-done" role="status">
+        <p ref={line} className="mf-moderation-done" role="status" tabIndex={-1}>
           {DONE[outcome]}
           {!done && item.closed_at ? (
             <>
@@ -213,6 +229,7 @@ function Row({ item, first, onDone }: { item: Case; first: boolean; onDone: () =
         <BanDialog
           name={item.author?.name ?? "the author"}
           busy={busy}
+          returnTo={line}
           onBan={() => void act("ban")}
           onClose={() => {
             setAsking(false);

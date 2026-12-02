@@ -1545,6 +1545,12 @@ async def test_actions_are_what_the_person_looking_may_do_now(site: Site, db: As
     assert (await _view(db, member_s))["actions"] == []
     nobody_s = await _reported(site, db, None)
     assert (await _view(db, nobody_s, admin))["actions"] == ["dismiss", "hide", "delete"]
+    # An account since removed: its words can go, but it can't be timed out or banned
+    # (CodeRabbit on #202).
+    ident = uuid.uuid4().hex[:12]
+    site.store.items[ident] = moderation.Item(uuid.uuid4(), "Gone", None)
+    gone_s = await _report(db, site, ident)
+    assert (await _view(db, gone_s, admin))["actions"] == ["dismiss", "hide", "delete"]
     staff_s = await _reported(site, db, await _user(db, "admin"))
     assert (await _view(db, staff_s, admin))["actions"] == ["dismiss", "hide", "delete"]
     assert (await _view(db, staff_s, editor))["actions"] == ["dismiss"]
