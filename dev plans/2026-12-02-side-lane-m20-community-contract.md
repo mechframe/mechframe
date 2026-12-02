@@ -43,4 +43,12 @@ Checked 2026-12-02, about 09:00 Eastern (14:00 UTC): `main` is 7f2dbc0 (#193, ov
 
 ## 9. Result
 
-(The side lane fills this in.)
+2026-12-02, the side lane (worktree `roster-contract-owner-a7eeaa`, branch `claude/community-contract-owner-5461fa`), PR #199, docs only.
+
+- **Two contracts, approved by the owner the same day,** each of twelve questions answered (eight as recommended): `dev plans/contracts/community.md` (channels, 0.1.0) and `community-dms.md` (direct messages, 0.2.0, built second). The site takes community once both are in.
+- **The owner widened the first release** beyond the recommendations: plain DMs; threads, presence and typing; @mentions with a picker; edits within 15 minutes; and paid channels, so community **waits for hook 9** (entitlements), which had been planned just before step 5.
+- **As recommended:** live delivery by Postgres `LISTEN`/`NOTIFY` inside community, amending SPEC 2's Redis line (decision 0085, written with the build); "Anyone can join" shown as the kernel's sign-up mode; no members' messages in the server copy; the kernel's Moderation queue screen built first, as a kernel PR of its own, by whichever lane is free; VM Website draws the new screens first.
+- **Before community's build can start:** hook 9 (the main lane's M4u; its draft contract, `dev plans/contracts/entitlements.md` on `docs/hook-9-entitlements-contract`, names `entitlements.granted(db, user, kind, resource_ids)` for community's list and socket); the Moderation queue screen (the AdminModeration board; either lane, the main lane said, keeping out of `kernel/__init__.py`, `modules.py`, `app.py`, the module schema and `kernel/web/index.ts` unless it's told first); VM Website's boards for threads, online, typing, the picker, editing, the inbox and a conversation (VM Website Dev 36 has the list). The main lane cleared `moderation.FILTER_REASONS` gaining `new_member` and `repeat` for community's own PR, tests first.
+- **CodeRabbit on #199** found four gaps in the live rules, all fixed in one push: an edit held leaves other readers' views; a reconnect reads the newest page again rather than `after`; DM typing is dropped under a block; a held DM reaches its author alone.
+- **VybeMindz, surveyed read only:** one in-process socket hub with the session token in the address, no backfill, slow mode stored but never enforced, no length or message rate cap, invite-only sign-up, no reports or filters. The contracts lift its shapes and fix those.
+- **IDs used:** decision 0085 (named, not yet written); migrations `community_0001` and `community_0002` on community's own branch. 0078, 0079, `kernel_0019`, `embeds_0001` and `discography_0004` are unused.
