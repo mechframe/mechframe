@@ -5,7 +5,7 @@
  * only for those who can act on it (`GET /api/kernel/admin/attention`), the
  * Set up card while any of the modules' setup steps is open (hook 8,
  * `GET /api/kernel/admin/setup`), then the modules' cards
- * (`admin.dashboard.widget`), each a `StatCard` most often, after the
+ * (`admin.dashboard.widget`), each a `StatCard` most often, then the
  * kernel's own Moderation card for those who moderate (decision 0078).
  */
 import { useId } from "react";
@@ -122,8 +122,9 @@ function Cards() {
   if (cards.length === 0 && !moderates) return null;
   return (
     <div className="mf-dashboard-cards">
-      {moderates ? <ModerationCard /> : null}
       <SlotOutlet name="admin.dashboard.widget" />
+      {/* After the modules' cards, as the board draws it (VM Website's Q12). */}
+      {moderates ? <ModerationCard /> : null}
     </div>
   );
 }

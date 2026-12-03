@@ -888,10 +888,13 @@
  * column of Filters and what each action does, one column on a narrow screen.
  */
 @layer mf.kit {
+  /* The board's spacing (VM Website's Q5): 22px from the attention to the tabs, 46px
+     from the lead with no attention (the page's header leaves 28), and the side
+     column's top level with the tabs, or with the oldest-first line above them. */
   .mf-moderation-page {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 4px;
   }
 
   .mf-moderation-grid {
@@ -899,7 +902,10 @@
     grid-template-columns: minmax(0, 1fr) 300px;
     gap: 20px;
     align-items: start;
-    margin-top: 4px;
+  }
+
+  .mf-moderation-main {
+    margin-top: 18px;
   }
 
   .mf-moderation-main .mf-tab-panel {
@@ -1035,11 +1041,13 @@
     margin: 0;
   }
 
+  /* A rule above each filter and each action, the first under the heading (Q7). */
   .mf-moderation-filters > div {
     display: flex;
     justify-content: space-between;
     gap: 12px;
     padding: 10px 0;
+    border-top: 1px solid var(--mf-color-border);
     font-size: 14px;
   }
 
@@ -1067,6 +1075,7 @@
 
   .mf-moderation-legend > div {
     padding: 8px 0;
+    border-top: 1px solid var(--mf-color-border);
     font-size: 13px;
   }
 
@@ -1085,13 +1094,11 @@
     gap: 16px;
   }
 
+  /* One column: the side column keeps its 18px over the grid's 20, 38 from the
+     reports' card (Q6). */
   @media (max-width: 960px) {
     .mf-moderation-grid {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .mf-moderation-aside {
-      margin-top: 0;
     }
   }
 }

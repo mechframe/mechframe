@@ -59,6 +59,9 @@ const BUTTONS: Readonly<Record<Action, string>> = {
   dismiss: "Dismiss",
 };
 
+/** A row's buttons in the board's order, Hide first and Dismiss last (VM Website's Q1). */
+const ORDER: readonly Action[] = ["hide", "delete", "time_out", "ban", "dismiss"];
+
 /** The board's line for each outcome, where the row's buttons stood. */
 export const DONE: Readonly<Record<Action, string>> = {
   hide: "Hidden. The author can still see it.",
@@ -196,16 +199,10 @@ function Row({ item, first, onDone }: { item: Case; first: boolean; onDone: () =
       {outcome ? (
         <p ref={line} className="mf-moderation-done" role="status" tabIndex={-1}>
           {DONE[outcome]}
-          {!done && item.closed_at ? (
-            <>
-              {" "}
-              <TimeAgo at={item.closed_at} />
-            </>
-          ) : null}
         </p>
       ) : item.actions.length ? (
         <div className="mf-moderation-actions">
-          {item.actions.map((action) =>
+          {ORDER.filter((action) => item.actions.includes(action)).map((action) =>
             action === "ban" ? (
               <Button
                 key={action}
@@ -218,7 +215,7 @@ function Row({ item, first, onDone }: { item: Case; first: boolean; onDone: () =
                 {BUTTONS.ban}
               </Button>
             ) : (
-              <Button key={action} disabled={busy} onClick={() => void act(action)}>
+              <Button key={action} variant={action === "hide" ? "primary" : "secondary"} disabled={busy} onClick={() => void act(action)}>
                 {BUTTONS[action]}
               </Button>
             ),

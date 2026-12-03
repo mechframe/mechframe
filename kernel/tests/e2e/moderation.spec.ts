@@ -50,6 +50,35 @@ async function report(request: APIRequestContext, origin: string, id: string): P
   expect(reported.status(), await reported.text()).toBe(202);
 }
 
+/** Where an element sits, in CSS pixels. */
+async function box(page: Page, selector: string): Promise<{ top: number; bottom: number }> {
+  const found = await page.locator(selector).first().boundingBox();
+  expect(found, selector).not.toBeNull();
+  return { top: found?.y ?? 0, bottom: (found?.y ?? 0) + (found?.height ?? 0) };
+}
+
+/** VM Website's board check of #202 (Q5 to Q7), measured: 22px from the attention to the
+ * tabs, the side column's top level with the tabs, a rule above each filter and each action,
+ * and at 390 the reports' card 38px above Filters. */
+async function boardSpacing(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const attention = await box(page, ".mf-moderation-page > .mf-attention");
+  const tabs = await box(page, ".mf-moderation-main [role=tablist]");
+  const filters = await box(page, ".mf-moderation-aside .mf-card");
+  expect(Math.round(tabs.top - attention.bottom)).toBe(22);
+  expect(Math.round(filters.top)).toBe(Math.round(tabs.top));
+  for (const rows of [".mf-moderation-filters > div", ".mf-moderation-legend > div"]) {
+    const widths = await page.locator(rows).evaluateAll((each) => each.map((row) => getComputedStyle(row).borderTopWidth));
+    expect(widths.length).toBeGreaterThan(0);
+    expect(new Set(widths)).toEqual(new Set(["1px"]));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = await box(page, ".mf-moderation-main .mf-card");
+  const side = await box(page, ".mf-moderation-aside .mf-card");
+  expect(Math.round(side.top - card.bottom)).toBe(38);
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`a reported comment is hidden from the Moderation queue (${name})`, async ({ page, playwright, baseURL }) => {
     const path = await livePost(page);
@@ -87,6 +116,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(row.getByText(/^Reported by 1 person,/)).toBeVisible();
     await expect(page.getByRole("region", { name: "What each action does" })).toBeVisible();
     expect(await axe(page)).toEqual([]);
+    await boardSpacing(page);
 
     await row.getByRole("button", { name: "Hide" }).click();
     await expect(row.getByText("Hidden. The author can still see it.")).toBeVisible();
