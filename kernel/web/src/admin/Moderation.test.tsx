@@ -8,6 +8,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { renderApp, testUser } from "../../testing";
+import { defineModule } from "../modules";
+import { StatCard } from "../ui/StatCard";
 import type { components } from "../api/schema";
 import { problem, routedFetch, type Answer } from "../test-fetch";
 import { by, waiting, who, why } from "./Moderation";
@@ -101,7 +103,10 @@ describe("the Moderation queue", () => {
     expect(row.getByText(/^Reported by 3 people,/)).toBeInTheDocument();
     expect(row.getByText("Moya Brown, 2 earlier reports")).toBeInTheDocument();
     expect(row.getByText("[What they posted]")).toBeInTheDocument();
-    expect(row.getAllByRole("button").map((button) => button.textContent)).toEqual(["Dismiss", "Hide", "Delete", "Time out for a day"]);
+    // The board's order, filtered by what the server allows; Hide the primary (VM Website's Q1 and Q2).
+    expect(row.getAllByRole("button").map((button) => button.textContent)).toEqual(["Hide", "Delete", "Time out for a day", "Dismiss"]);
+    expect(row.getByRole("button", { name: "Hide" })).toHaveClass("mf-button--primary");
+    expect(row.getByRole("button", { name: "Dismiss" })).toHaveClass("mf-button--secondary");
     const guest = within(second as HTMLElement);
     expect(guest.getByText("Sam, a guest, No earlier reports")).toBeInTheDocument();
     expect(guest.queryByRole("button", { name: "Time out for a day" })).toBeNull();
@@ -216,6 +221,7 @@ describe("the Moderation queue", () => {
       [ACT("c3")]: { status: 200, body: { ...banned, status: "actioned", outcome: "ban", actions: [], reports: [] } },
     });
     const list = await opened(admin);
+    expect(list.getAllByRole("button").map((button) => button.textContent)).toEqual(["Hide", "Delete", "Time out for a day", "Ban", "Dismiss"]);
     await userEvent.click(list.getByRole("button", { name: "Ban" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Ban Moya Brown?" }));
     expect(dialog.getByText("They're signed out everywhere and can't sign in again until an admin restores them.")).toBeInTheDocument();
@@ -245,12 +251,12 @@ describe("the Moderation queue", () => {
     });
   });
 
-  it("keeps what was decided on Handled, with its line and when", async () => {
+  it("keeps what was decided on Handled, with its line alone (VM Website's Q10)", async () => {
     const hidden = made("c4", { status: "actioned", outcome: "hide", closed_at: "2026-12-02T11:00:00Z", actions: [] });
     routedFetch({ ...BASE, [CASES]: byStatus(cases([MESSAGE], { open: 1, handled: 1 }), cases([hidden], { open: 1, handled: 1 })) });
     const list = await opened(editor, "/admin/moderation?tab=handled");
     expect(screen.getByRole("tab", { name: "Handled (1)" })).toHaveAttribute("aria-selected", "true");
-    expect(list.getByRole("status")).toHaveTextContent(/^Hidden\. The author can still see it\. /);
+    expect(list.getByRole("status").textContent).toBe("Hidden. The author can still see it.");
     expect(list.getByText("A message in #general").tagName).toBe("SPAN");
     expect(list.queryAllByRole("button")).toHaveLength(0);
   });
@@ -399,6 +405,27 @@ describe("where it sits", () => {
     expect(card.getByText("Waiting")).toBeInTheDocument();
     expect(card.getByText("1 open report")).toBeInTheDocument();
     expect(card.getByText("The oldest came in 3 days ago")).toBeInTheDocument();
+  });
+
+  it("comes after the modules' cards (VM Website's Q12)", async () => {
+    routedFetch({
+      ...BASE,
+      [CASES]: byStatus(cases([], { open: 0, handled: 0 }, 0)),
+      "GET /api/kernel/admin/attention": { status: 200, body: { items: [] } },
+      "GET /api/kernel/admin/setup": { status: 200, body: { items: [] } },
+    });
+    const music = defineModule({
+      id: "music",
+      routes: { public: [], member: [], admin: [] },
+      slots: {
+        "admin.dashboard.widget": [{ lazy: () => Promise.resolve({ default: () => <StatCard label="Plays this week" value="1,284" /> }) }],
+      },
+    });
+    const { container } = renderApp({ path: "/admin", session: editor, modules: [music] });
+    await screen.findByRole("region", { name: "Plays this week" });
+    await screen.findByRole("region", { name: "Moderation" });
+    const cards = [...(container.querySelector(".mf-dashboard-cards")?.querySelectorAll(".mf-stat") ?? [])];
+    expect(cards.map((card) => card.querySelector(".mf-stat-label")?.textContent)).toEqual(["Plays this week", "Moderation"]);
   });
 
   it("leaves the card off for someone who doesn't moderate", async () => {
