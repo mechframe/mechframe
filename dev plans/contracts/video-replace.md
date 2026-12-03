@@ -22,9 +22,9 @@ V6 rides along (VM Website Dev 39, 2026-12-02, on the owner's OK): a tile's leng
 |---|---|---|
 | `POST /admin/videos/{id}/uploads` | `media.video.manage` | `{filename, content_type, size}` → 201 `VideoTicket` whose file lands at `media/videos/<id>/<uuid>.<mp4\|webm>`: under the video's own id. 404 `media.video_not_found`; 413 `media.video_too_large`, 415 `media.not_video`, 503 `media.storage_off`, as an upload's |
 | `PUT /admin/videos/{id}/file` | `media.video.manage`; multipart, `BODY_LIMITS` 5 MB | `upload_id`, `duration_ms`, `width`, `height` and the `frame` file → 200 `Video`, with `used_in`. 404 `media.video_not_found`; the ticket's refusals from `uploads.finish` (404 `kernel.upload_not_found`, 409 `kernel.upload_missing`); 422 `kernel.upload_mismatch` for bytes that aren't MP4 or WebM, or a ticket begun for another video or for a new one, the landed file deleted |
-| `DELETE /admin/videos/uploads/{id}` | `media.video.upload` **or** `media.video.manage` | Cancel, as now: only the person's own ticket |
+| `DELETE /admin/videos/{id}/uploads/{upload_id}` | `media.video.manage` | Cancel a replace's ticket: only the person's own, and only one begun for this video (404 `kernel.upload_not_found` otherwise). An upload's cancel, `DELETE /admin/videos/uploads/{id}`, is as it was |
 
-No `version` on the replace, as an image's has none: it changes none of the fields the panel edits, so a Save already open is refused by its own `version` (409 `media.changed`) only if someone saved a field in between; two replaces at once, the later wins.
+No `version` on the replace, as an image's has none: two replaces at once, the later wins. A replace moves the video's `version` on, as any change does, so a title or link typed in another panel before it is refused on Save (409 `media.changed`), kept, and saved over it on the next Save, as after anyone's change; the panel that replaced carries its own draft to the new version (Web, below).
 
 **Python** (`modules/media/backend/media/videos.py`):
 - `begin(db, *, filename, content_type, size, by, video_id: uuid.UUID | None = None) -> uploads.Ticket`: with `video_id`, the key is under that video's id, after `get(db, video_id)`.
@@ -59,7 +59,7 @@ One PR, media 0.2.4 (a patch: routes added, none changed): `backend/media/videos
 ## 7. Acceptance
 
 - **Service** (`tests/backend/test_videos.py`, moto): a replace keeps the id, title, poster pick, captions and link, and sets the new key, measures, file name and a new frame; `version` goes up one; the old files stay until `media.delete_files` runs, enqueued a day on, and are gone after it; a rollback keeps the old files and deletes the new; a ticket begun for another video or for a new one is 422 with its file gone; bytes that aren't MP4 or WebM 422.
-- **Contract** (`tests/contract/test_videos_contract.py`): each new route anonymous 401, member 403, editor allowed; `upload`-only refused both; cancel taken by `manage` alone.
+- **Contract** (`tests/contract/test_videos_contract.py`): each new route anonymous 401, member 403, editor allowed; `upload`-only refused all three; the replace's cancel taken by `manage` alone, and 404 on another video's path.
 - **Vitest** (`tests/web/videos.test.tsx`): Replace shown to manage only; the row, its progress and Cancel; the refused file's words; unsaved edits kept and saved after.
 - **E2E** (`tests/e2e/media.spec.ts`): an editor uploads a WebM recorded in the page, replaces it with another of a different size, and the panel reads the new size with the same id, title and captions, the new file loading from the bucket; the CSP refuses nothing, axe finds nothing. The tile's length chip measures the well at 86% over the tile (V6).
 - **Live:** VM Website takes media 0.2.4 and measures the video panel's buttons and the chip against AdminMedia at 1440 and 390.
@@ -72,3 +72,6 @@ One PR, media 0.2.4 (a patch: routes added, none changed): `backend/media/videos
 4. **Permission?** *Recommended:* `media.video.manage`, as an image's Replace takes `media.image.manage`: it changes a video every page plays. *The other way:* `media.video.upload`, like a new upload.
 
 ## Changes after approval
+
+- **The replace's own cancel** (the build, 2026-12-02): §2 had a replace's ticket cancelled at the upload's route, answering to `media.video.upload` or `media.video.manage`. The kernel can mark a route with one permission, not either of two, so the replace has its own `DELETE /admin/videos/{id}/uploads/{upload_id}` (`media.video.manage`, the ticket's key under that video), and an upload's cancel keeps the access it had.
+- **A replace and a draft's version** (CodeRabbit on #207): §2 said an open Save was refused only if someone saved a field in between, but a replace moves `version` on. It now says what happens: another panel's draft meets 409 `media.changed` once and saves over it on the next Save; the replacing panel's own draft is carried to the new version.
