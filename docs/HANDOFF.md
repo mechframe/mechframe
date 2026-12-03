@@ -1,9 +1,9 @@
 # Handoff
 
 Overwritten every session. This one: 2026-12-02, about 21:40 to 23:55 Eastern, Claude Code on the owner's machine, session M4v, the main lane.
-- **Landed:** #207, the two contracts (35936eb): V1's, Replace for a video (`dev plans/contracts/video-replace.md`), and step 5's, the Marketplace (`dev plans/contracts/marketplace.md`), approved by the owner "as recommended". The side lane landed #208 (featured 0.2.2, VM Website's F5 and F6; e38a439) and is free.
-- **Open:** #209, media 0.2.4 (V1 and V6), CI running at the close; then this handoff's docs PR. Each lands by `CLAUDE.md`'s rule.
-- **`main`** was 35936eb (#207) when this was written. Progress is 85% (53 of 62); step 5 (the Marketplace) is "next", its contract done.
+- **Landed:** #207, the two contracts (35936eb): V1's, Replace for a video (`dev plans/contracts/video-replace.md`), and step 5's, the Marketplace (`dev plans/contracts/marketplace.md`), approved by the owner "as recommended". #209, media 0.2.4 (V1 and V6; c149f1a), after the bots' one finding was fixed. The side lane landed #208 (featured 0.2.2, VM Website's F5 and F6; e38a439) and is free.
+- **Open:** only this handoff's docs PR, which lands by `CLAUDE.md`'s rule.
+- **`main`** was c149f1a (#209) when this was written. Progress is 85% (53 of 62); step 5 (the Marketplace) is "next", its contract done.
 
 ## State
 

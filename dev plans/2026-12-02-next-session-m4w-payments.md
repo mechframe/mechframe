@@ -14,7 +14,7 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 3. The state (verified at the close)
 
-See `docs/HANDOFF.md` for what landed. At the close: `main` held #207 (both contracts) and #209 (media 0.2.4, V1 and V6); the docs PR for this close was the only one open. The side lane's job is `2026-12-02-side-lane-community-build.md`. If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
+See `docs/HANDOFF.md` for what landed. At the close: `main` held #207 (both contracts) and #209 (media 0.2.4, V1 and V6; c149f1a); the docs PR for this close was the only one open. The side lane's job is `2026-12-02-side-lane-community-build.md`. If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
 
 ## 4. The job, in order
 
