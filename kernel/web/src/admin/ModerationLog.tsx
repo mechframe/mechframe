@@ -67,6 +67,8 @@ export default function ModerationLog() {
   return (
     <AdminPage
       page="Moderation log"
+      // The sidebar names the queue; the breadcrumb ends in this page's own name (VM Website's Q14).
+      crumb="Moderation log"
       title="Moderation log"
       lead="Every action taken on a report, and every suspension, newest first."
       actions={

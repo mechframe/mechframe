@@ -351,6 +351,11 @@ describe("the moderators' log", () => {
     });
     renderApp({ path: "/admin/moderation/log", session: editor });
     await screen.findByRole("heading", { level: 1, name: "Moderation log" });
+    // The breadcrumb ends in the page's own name, as other sub-pages' do (VM Website's Q14).
+    const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    await waitFor(() => {
+      expect(crumbs.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Admin", "Community", "Moderation log"]);
+    });
     const table = within(await screen.findByRole("table", { name: "Moderation actions, newest first" }));
     await waitFor(() => {
       expect(table.getAllByRole("row")).toHaveLength(3);
