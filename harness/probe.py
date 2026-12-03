@@ -574,12 +574,15 @@ def _grants_of(subject: privacy.Subject) -> ColumnElement[bool]:
 
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:
-    """The person's notes, by slug, and the ways in held for them (hook 9), by thing."""
+    """The person's notes, by slug, and the ways in held for them (hook 9), by thing, the account's
+    before the address's (a random id alone left two on one thing in any order: #202)."""
     notes = await db.scalars(
         select(ProbeNote).where(ProbeNote.author_id == subject.user_id).order_by(ProbeNote.slug)
     )
     grants = await db.scalars(
-        select(ProbeGrant).where(_grants_of(subject)).order_by(ProbeGrant.thing, ProbeGrant.id)
+        select(ProbeGrant)
+        .where(_grants_of(subject))
+        .order_by(ProbeGrant.thing, ProbeGrant.user_id.is_(None), ProbeGrant.id)
     )
     return {
         "grants": [

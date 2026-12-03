@@ -86,9 +86,8 @@ async def test_the_copy_holds_the_kernels_file_and_the_probes_only(api: Api) -> 
     assert kernel["activity"][0]["action"] == "auth.data_export_requested"  # newest first
     probe = json.loads(found.read("probe.json"))
     assert [item["id"] for item in probe["notes"]] == [note]
-    # Both grants are on "shown", and the probe orders by (thing, id), a random UUID: compare
-    # them sorted, or the test fails about half the time (found in the side lane, #202).
-    assert sorted((item["thing"], item["by"]) for item in probe["grants"]) == [
+    # Both are on "shown": the probe lists the account's, then the address's, whatever their ids.
+    assert [(item["thing"], item["by"]) for item in probe["grants"]] == [
         ("shown", "account"),
         ("shown", "address"),
     ]
