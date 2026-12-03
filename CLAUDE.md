@@ -21,10 +21,10 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.2.3 |
+  | media | 0.2.4 |
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
-  | audio-player, featured, social | 0.1.2, 0.2.1, 0.1.0 |
+  | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
@@ -34,20 +34,19 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
-- **Next, main lane** (`dev plans/2026-12-02-next-session-m4v-step-5.md`): VM Website's V1 (Replace for a video: a contract for the owner first), then the owner's pick: step 5's contract (payments, shop, downloads; `downloads` is hook 9's first user), or community's build once VM Website's boards are in.
-- **Side lane**, in a worktree: M19, discography's "Link it", landed (#193); M20, community's two contracts (#199, approved) and the kernel's Moderation queue (#202, #204, #205; decision 0078; comments 0.1.4) landed. It is free: its next job is `dev plans/2026-12-02-side-lane-f5-f6-featured.md`. Two lanes run at once ("Two lanes", below).
+- **Next, main lane** (`dev plans/2026-12-02-next-session-m4w-payments.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`): payments 0.1.0 first (decision 0086), then shop (0087), then downloads, hook 9's first user.
+- **Side lane**, in a worktree: M19, discography's "Link it" (#193); M20, community's two contracts (#199) and the kernel's Moderation queue (#202, #204, #205; decision 0078; comments 0.1.4); F5 and F6, featured's Players to VM Website's board (#208, featured 0.2.2). Its next job is `dev plans/2026-12-02-side-lane-community-build.md`: community 0.1.0, the backend now, the new screens once VM Website draws them. Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-02, about 13:00 to 21:10 Eastern (Claude Code, the owner's machine): session M4u, the main lane.
+2026-12-02, about 21:40 to 23:55 Eastern (Claude Code, the owner's machine): session M4v, the main lane.
 
-- **#200, hook 9, entitlements, landed (dec50f2; decision 0052's item 12):** the contract (`dev plans/contracts/entitlements.md`) approved by the owner "as recommended", then built: `entitlements.py`'s `GRANTS` and module.json's `grants`, `kernel.require_access`, `entitlements.check`, `granted` and `subject_of`, `GET /api/kernel/access`, `useAccess`. Tests first, then 26 mutants, each caught; CodeRabbit's four findings fixed in the same PR.
-- **#203, media 0.2.3, landed (44027de):** VM Website's asks V2 to V5, each measured in a browser first: a video's preview 14 px above the Title (the poster carried the image preview's 2 px margin), the video fields' words 1 px up, the lead naming videos, Only decoration a plain row (the picker's too). The e2e spec measures each; six mutants caught. V1, Replace for a video, waits for a contract.
-- **The side lane landed meanwhile:** #199 (community's two contracts, approved), #202 (the kernel's Moderation queue and its log, decision 0078, comments 0.1.4), #204 (VM Website's board-check items) and #205 (the log's breadcrumb). Each landing merged into #203 and restarted its CI; the privacy contract test's random-order flake (mine, in hook 9's probe) failed #203's CI once and is fixed.
-- **A slip:** landing #203, `main` had moved, the ancestor check failed and nothing was pushed, but the branch cleanup ran after it (joined with `;`) and closed the PR. Restored from the local commit and reopened; cleanup now chains with `&&` after the push.
-- **Docs PRs:** #201 (the first handoff) and this one; the ledger is republished.
+- **#207, two contracts, landed (35936eb):** V1's, Replace for a video (`dev plans/contracts/video-replace.md`), and step 5's, the Marketplace (`dev plans/contracts/marketplace.md`: payments, shop and downloads), each approved by the owner "as recommended". CodeRabbit's findings fixed in a temporary worktree in the scratchpad (Auto-fix says not to switch branches) and noted under each contract's "Changes after approval".
+- **#209, media 0.2.4 (V1 and V6):** Replace in a video's panel: a new file under the same id, its title, poster choice, captions and uses kept, through a ticket under the video's own key and three new routes (the cancel its own, since a route takes one permission); the old files go a day later by the new job `media.delete_files`; a draft moves to the new version only when the replace was the one change since. V6: the length chip on the well colour. Tests first, mutants caught, `module-contract-lint` clean; Codex's and CodeRabbit's one finding fixed (a replace cancelled while its ticket was asked for, ending late, cleared the next one's row).
+- **The side lane** landed #208 (featured 0.2.2, VM Website's F5 and F6) meanwhile and is free.
+- **Docs PR:** this one; the ledger is republished.
 
 ## Read order
 
