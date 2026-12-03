@@ -199,6 +199,15 @@ class CaseReport(Answer):
     at: When
 
 
+class CaseAuthor(Answer):
+    """Who wrote it: an account's name ("A member" with none, "A former
+    member" once it's gone), or a guest's; with their earlier cases."""
+
+    name: str
+    guest: bool
+    earlier: int
+
+
 class Case(Answer):
     id: Id
     target: TargetRef
@@ -214,14 +223,44 @@ class Case(Answer):
     closed_at: When | None
     closed_by: Id | None
     outcome: str | None
+    #: The thing in words: "A comment on Catalyst" (decision 0078).
+    what: str
+    author: CaseAuthor | None
+    #: The reason most reported; `filter` for what the filters held.
+    reason: str
+    #: The newest note on an `other` report: "Something else: [note]".
+    note: str | None
+    #: Why the filters held it: `term`, `domain`, `links`.
+    held: list[str]
+    #: What the person asking may do to it now, in this order.
+    actions: list[Literal["dismiss", "hide", "delete", "time_out", "ban"]]
 
 
 class CaseWithReports(Case):
     reports: list[CaseReport]
 
 
+class CaseCounts(Answer):
+    open: int
+    handled: int
+
+
+class CaseFilters(Answer):
+    """How much the kernel's filters hold: the Filters card (decision 0078)."""
+
+    terms: int
+    domains: int
+    max_links: int
+
+
 class Cases(Answer):
     items: list[Case]
+    counts: CaseCounts
+    filters: CaseFilters
+    #: The open cases' authors who have an earlier case.
+    reported_before: int
+    #: When the open case waiting longest opened: the Dashboard's card.
+    oldest_open_at: When | None
     next_cursor: str | None
 
 
@@ -242,8 +281,16 @@ class ModerationLogEntry(Answer):
     details: dict[str, Any]
 
 
+class LogPerson(Answer):
+    """A person the moderators' log names: their name alone (decision 0078)."""
+
+    name: str
+
+
 class ModerationLog(Answer):
     items: list[ModerationLogEntry]
+    #: Each actor and subject on the page, by id.
+    people: dict[str, LogPerson]
     next_cursor: str | None
 
 
@@ -622,45 +669,53 @@ async def report(
     return {}
 
 
-@router.get(
-    "/admin/moderation/cases",
-    dependencies=[Depends(require_permission(ACT))],
-    response_model=Cases,
-)
+@router.get("/admin/moderation/cases", response_model=Cases)
 async def cases(
+    user: User = Depends(require_permission(ACT)),
     db: AsyncSession = Depends(get_db),
     status: str = "open",
+    order: str = "newest",
     kind: str | None = None,
     source: str | None = None,
     cursor: str | None = None,
     limit: int = Query(default=50, ge=1, le=100),
 ) -> dict[str, Any]:
-    """The queue, the latest report first, in pages: by status (`open` by
-    default, `actioned`, `dismissed`), kind and source."""
-    if status not in moderation.STATUSES:
-        raise _invalid("status", f"One of {', '.join(moderation.STATUSES)}.")
+    """The queue in pages, the newest first or `oldest`: by status (`open` by
+    default, `handled` for every closed case, `actioned`, `dismissed`), kind
+    and source; with the counts, and what the person asking may do."""
+    if status not in moderation.LIST_STATUSES:
+        raise _invalid("status", f"One of {', '.join(moderation.LIST_STATUSES)}.")
+    if order not in moderation.ORDERS:
+        raise _invalid("order", f"One of {', '.join(moderation.ORDERS)}.")
     if source is not None and source not in moderation.SOURCES:
         raise _invalid("source", f"One of {', '.join(moderation.SOURCES)}.")
     if kind is not None and not moderation.KIND.fullmatch(kind):
         raise _invalid("kind", "A kind: <module id>.<entity>, lowercase.")
     return await moderation.listed(
-        db, status=status, kind=kind, source=source, cursor=cursor, limit=limit
+        db,
+        status=status,
+        order=order,
+        kind=kind,
+        source=source,
+        cursor=cursor,
+        limit=limit,
+        actor=user,
     )
 
 
-@router.get(
-    "/admin/moderation/cases/{case_id}",
-    dependencies=[Depends(require_permission(ACT))],
-    response_model=CaseWithReports,
-)
-async def one_case(case_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    """A case with every report on it."""
-    return await moderation.case(db, case_id)
+@router.get("/admin/moderation/cases/{case_id}", response_model=CaseWithReports)
+async def one_case(
+    case_id: uuid.UUID,
+    user: User = Depends(require_permission(ACT)),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """A case with every report on it, and what the person asking may do."""
+    return await moderation.case(db, case_id, actor=user)
 
 
 class Action(BaseModel):
-    """`{action, reason?, note?, minutes?}`: a reason for all but dismiss,
-    minutes for a time-out."""
+    """`{action, reason?, note?, minutes?}`: minutes for a time-out; with no
+    reason, the case's leading one, `spam` for a hold (decision 0078)."""
 
     model_config = ConfigDict(strict=True, extra="forbid")
 
@@ -695,7 +750,7 @@ async def act(
         on=await _modules_on(request),
     )
     await db.commit()
-    return await moderation.case(db, case_id)
+    return await moderation.case(db, case_id, actor=user)
 
 
 class TimeOut(BaseModel):
@@ -752,8 +807,12 @@ async def moderation_log(
     if subject is not None:
         where.append(AuditEvent.subject_id == subject)
     page = await audit.read(db, where=where, cursor=cursor, limit=limit)
+    named = [entry.actor_id for entry in page.entries] + [
+        entry.subject_id for entry in page.entries
+    ]
     return {
         "items": [moderation.log_item(entry) for entry in page.entries],
+        "people": await moderation.names(db, named),
         "next_cursor": page.next,
     }
 

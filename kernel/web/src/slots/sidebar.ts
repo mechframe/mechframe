@@ -3,7 +3,9 @@
  * entries grouped by `section` in `adminSections` order (sections it doesn't
  * list after, as they appear) and each section's pages in its `pages` order
  * (pages it doesn't list after, as they appear), then People and access, then
- * Settings. An entry with no section sits under Dashboard. A group with nothing
+ * Settings. An entry with no section sits under Dashboard. The kernel's own
+ * pages that belong to a module's section sit in it (`SECTIONED`): the
+ * Moderation queue under Community (decision 0078). A group with nothing
  * the person may open isn't shown. The kernel's own carry the boards' icons (VM
  * Website `AdminDashboard.dc.html`): Dashboard's grid, People and access's
  * lock, Settings' gear. A site that gives no sections of its own gets the
@@ -26,7 +28,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { label: "Beats", icon: "beats" },
   { label: "Marketplace", icon: "shop" },
   { label: "Collective", icon: "people" },
-  { label: "Community", icon: "chat" },
+  { label: "Community", icon: "chat", pages: ["/admin/community", "/admin/moderation", "/admin/comments"] },
   {
     label: "Content",
     icon: "document",
@@ -38,6 +40,11 @@ const PEOPLE: KernelItem[] = [
   { label: "People", to: "/admin/people", permission: "auth.user.manage" },
   { label: "Roles", to: "/admin/roles", permission: "auth.user.manage" },
   { label: "Activity", to: "/admin/activity", permission: "auth.audit.read" },
+];
+
+/** The kernel's pages that sit in a module's section, as the boards draw them. */
+const SECTIONED: readonly (KernelItem & { section: string })[] = [
+  { label: "Moderation queue", to: "/admin/moderation", permission: "kernel.moderation.act", section: "Community" },
 ];
 
 const SETTINGS: KernelItem[] = [
@@ -71,6 +78,10 @@ export function adminSidebar(
   for (const entry of entries) {
     if (entry.section === undefined) continue;
     named.set(entry.section, [...(named.get(entry.section) ?? []), item(entry)]);
+  }
+  for (const { section, permission, label, to } of SECTIONED) {
+    if (permission !== undefined && !can(permission)) continue;
+    named.set(section, [...(named.get(section) ?? []), { label, to }]);
   }
   // Each section once, at its first place and with its first icon (cubic on #79).
   const listed = [...new Set(sections.map((section) => section.label))];

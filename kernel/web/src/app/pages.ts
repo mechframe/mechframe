@@ -33,6 +33,8 @@ export const KERNEL_PAGES: readonly KernelPage[] = [
   { path: "/admin/people", title: "People", access: "admin", permission: "auth.user.manage" },
   { path: "/admin/roles", title: "Roles", access: "admin", permission: "auth.user.manage" },
   { path: "/admin/activity", title: "Activity", access: "admin", permission: "auth.audit.read" },
+  { path: "/admin/moderation", title: "Moderation queue", access: "admin", permission: "kernel.moderation.act" },
+  { path: "/admin/moderation/log", title: "Moderation log", access: "admin", permission: "kernel.moderation.act" },
   { path: "/admin/settings", title: "Settings", access: "admin", permission: "kernel.settings.manage" },
   { path: "/admin/settings/features", title: "Features", access: "admin", permission: "kernel.module.manage" },
   { path: "/admin/settings/system", title: "System", access: "admin", permission: "kernel.settings.manage" },

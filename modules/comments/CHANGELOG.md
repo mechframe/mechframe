@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- A reported comment tells the kernel's Moderation queue what it is, "A comment on [its thing's title]", and a guest's name (`moderation.Item.what` and `author_name`, decision 0078).
+
 ## 0.1.3
 
 - VM Website's take of 0.1.2 (Dev 36, against canvas 137's Post board): the form note's Sign in in the words' colour (`--mf-color-text`, the board's #C8CEDD), not the note's muted one (E2). E3 closed.

@@ -566,3 +566,22 @@ async def test_a_removed_comment_keeps_its_place_in_the_copy_and_its_words_out_o
     shown = await _approved(db, who, thing, "Shown")
     tracks.items.pop(thing)
     assert await moderation.Reportable().describe(db, shown) is None
+
+
+async def test_a_reported_comment_says_what_it_is_and_a_guest_s_name(
+    db: AsyncSession, tracks: Things, sent: Sent
+) -> None:
+    """The kernel's Moderation queue draws a case by these words (comments 0.1.4,
+    decision 0078): what it's on, and a guest's name, since a guest has no account."""
+    thing = tracks.add()
+    who = await member(db, name="Kofi")
+    mine = await _approved(db, who, thing, "Mine.")
+    item = await moderation.Reportable().describe(db, mine)
+    assert item is not None
+    assert (item.what, item.author_name, item.author_id) == ("A comment on Catalyst", None, who.id)
+    guest = await service.post(db, None, _guest(thing, "As a guest."), None)  # type: ignore[arg-type]
+    await service.decide(db, uuid.UUID(guest["id"]), "approve")
+    await db.commit()
+    item = await moderation.Reportable().describe(db, guest["id"])
+    assert item is not None
+    assert (item.what, item.author_name, item.author_id) == ("A comment on Catalyst", "Ama", None)

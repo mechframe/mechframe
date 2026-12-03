@@ -5,17 +5,21 @@
  * only for those who can act on it (`GET /api/kernel/admin/attention`), the
  * Set up card while any of the modules' setup steps is open (hook 8,
  * `GET /api/kernel/admin/setup`), then the modules' cards
- * (`admin.dashboard.widget`), each a `StatCard` most often.
+ * (`admin.dashboard.widget`), each a `StatCard` most often, after the
+ * kernel's own Moderation card for those who moderate (decision 0078).
  */
 import { useId } from "react";
 
 import { useApiQuery } from "../api/client";
+import { useSession } from "../session/session";
 import { SlotOutlet, useSlot } from "../slots/slots";
 import { Attention } from "../ui/Attention";
 import { LinkButton } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { LoadError } from "../ui/LoadError";
+import { StatCard } from "../ui/StatCard";
+import { timeAgo } from "../ui/TimeAgo";
 import { AdminPage } from "./AdminPage";
 
 /** "Good morning" to noon, "Good afternoon" to six, else "Good evening", by the reader's clock. */
@@ -91,11 +95,34 @@ function SetUp() {
   );
 }
 
+/** The board's Moderation card: clear, or how many reports wait and since when. */
+function ModerationCard() {
+  const summary = useApiQuery("get", "/api/kernel/admin/moderation/cases", {
+    params: { query: { status: "open", limit: 1 } },
+  });
+  if (!summary.data) return null;
+  const open = summary.data.counts.open;
+  // When the longest-waiting case opened, not the first by its last report (Codex on #202).
+  const oldest = summary.data.oldest_open_at;
+  return (
+    <StatCard
+      label="Moderation"
+      state={open ? { tone: "warning", label: "Waiting" } : { tone: "success", label: "Clear" }}
+      value={`${String(open)} open report${open === 1 ? "" : "s"}`}
+      line={open && oldest ? `The oldest came in ${timeAgo(new Date(oldest))}` : "Nothing waiting in the queue"}
+      link={{ label: "Community", to: "/admin/moderation" }}
+    />
+  );
+}
+
 function Cards() {
   const cards = useSlot("admin.dashboard.widget");
-  if (cards.length === 0) return null;
+  const session = useSession();
+  const moderates = session.status === "signed-in" && session.can("kernel.moderation.act");
+  if (cards.length === 0 && !moderates) return null;
   return (
     <div className="mf-dashboard-cards">
+      {moderates ? <ModerationCard /> : null}
       <SlotOutlet name="admin.dashboard.widget" />
     </div>
   );

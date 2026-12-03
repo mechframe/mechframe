@@ -881,3 +881,217 @@
     line-height: normal;
   }
 }
+
+/*
+ * The Moderation queue and its log (decision 0078), drawn from VM Website
+ * `AdminModeration.dc.html` on the theme's tokens: the list beside a 300px
+ * column of Filters and what each action does, one column on a narrow screen.
+ */
+@layer mf.kit {
+  .mf-moderation-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .mf-moderation-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px;
+    align-items: start;
+    margin-top: 4px;
+  }
+
+  .mf-moderation-main .mf-tab-panel {
+    padding-top: 18px;
+  }
+
+  .mf-moderation-main .mf-card {
+    padding: 18px;
+  }
+
+  .mf-moderation-aside {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 18px;
+  }
+
+  /* The rows edge to edge in their card, each with a line above. */
+  .mf-moderation-list {
+    display: flex;
+    flex-direction: column;
+    margin: -18px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mf-moderation-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 20px;
+    border-top: 1px solid var(--mf-color-border);
+  }
+
+  .mf-moderation-row:first-child {
+    border-top: 0;
+  }
+
+  .mf-moderation-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .mf-moderation-what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mf-moderation-thing {
+    font-weight: 600;
+    color: var(--mf-color-text-strong);
+  }
+
+  a.mf-moderation-thing {
+    text-decoration: underline;
+  }
+
+  .mf-moderation-why {
+    padding: 2px 8px;
+    border: 1px solid var(--mf-color-border-strong);
+    border-radius: var(--mf-radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mf-color-warning);
+  }
+
+  .mf-moderation-by {
+    font-size: 13px;
+    color: var(--mf-color-text-muted);
+  }
+
+  /* What they posted, in a well: who wrote it above, muted. */
+  .mf-moderation-post {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    border: 1px solid var(--mf-color-border);
+    border-radius: 10px;
+    background: var(--mf-color-canvas);
+  }
+
+  .mf-moderation-who {
+    font-size: 13px;
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-moderation-words {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--mf-color-text);
+  }
+
+  .mf-moderation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mf-moderation-done {
+    margin: 0;
+    font-size: 13px;
+    color: var(--mf-color-text);
+  }
+
+  .mf-moderation-order {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-moderation-ask {
+    margin: 0 0 18px;
+    color: var(--mf-color-text);
+  }
+
+  .mf-moderation-more {
+    display: flex;
+    justify-content: center;
+    padding: 14px;
+  }
+
+  .mf-moderation-filters,
+  .mf-moderation-legend {
+    margin: 0;
+  }
+
+  .mf-moderation-filters > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    font-size: 14px;
+  }
+
+  .mf-moderation-filters dt {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--mf-color-text-strong);
+  }
+
+  .mf-moderation-filters dt span {
+    font-size: 13px;
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-moderation-filters dd,
+  .mf-moderation-legend dd {
+    margin: 0;
+  }
+
+  .mf-moderation-filters dd {
+    color: var(--mf-color-text);
+    white-space: nowrap;
+  }
+
+  .mf-moderation-legend > div {
+    padding: 8px 0;
+    font-size: 13px;
+  }
+
+  .mf-moderation-legend dt {
+    font-weight: 600;
+    color: var(--mf-color-text-strong);
+  }
+
+  .mf-moderation-legend dd {
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-moderation-filters-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  @media (max-width: 960px) {
+    .mf-moderation-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mf-moderation-aside {
+      margin-top: 0;
+    }
+  }
+}

@@ -848,11 +848,11 @@
    "gate": "not passed",
    "step_order": 6,
    "step": "Step 4: community",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "next",
+   "status_label": "Next",
+   "prs": "#199 #202",
+   "decisions": "0078",
+   "note": "The side lane's (M20): community's two contracts, approved by the owner 2026-12-02 with each of twelve questions answered (dev plans/contracts/community.md, the channels, 0.1.0; community-dms.md, direct messages, 0.2.0; #199): plain DMs, threads, presence, typing, @mentions and 15-minute edits in the first release, live through Postgres LISTEN/NOTIFY, and paid channels through hook 9 (#200). First, as the owner chose, the kernel's Moderation queue (#202, decision 0078): /admin/moderation drawn to the AdminModeration board, one click with Ban asking first, Handled, the Filters card, the moderators' log with names, the Dashboard's card and Needs you item. Community's build waits for VM Website's boards of threads, online, typing, the mention picker, editing, the inbox and a conversation"
   },
   {
    "milestone": "MechFrame v1.0",

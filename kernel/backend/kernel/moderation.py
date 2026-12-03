@@ -35,6 +35,14 @@ permission the person holds.
 
 **Pruning:** `kernel.prune_moderation`, daily, deletes cases closed more than
 AUDIT_KEEP_DAYS ago, with their reports.
+
+**The queue screen** (decision 0078; contract dev plans/contracts/
+moderation-queue.md): a case keeps the thing in words (`Item.what`, else the
+kind's `label`) and a name for an author with no account (`Item.author_name`)
+from its opening. Its view names its author, counts their earlier cases,
+leads with the reason most reported, and lists the actions the person looking
+may take now; `listed` gives the Handled tab, oldest first, and the counts.
+An action with no reason takes the case's leading one, `spam` for a hold.
 """
 
 from __future__ import annotations
@@ -54,11 +62,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from sqlalchemy import ColumnElement, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from kernel import audit, clock, email, events, jobs, notifications
 from kernel.auth.dependencies import current_user
 from kernel.auth.mails import when
-from kernel.auth.models import User
+from kernel.auth.models import User, UserRole
 from kernel.auth.permissions import can, outranks, roles_of
 from kernel.errors import Problem
 from kernel.models import AuditEvent, ModerationCase, ModerationReport
@@ -74,12 +83,17 @@ FILTER_REASONS = ("term", "domain", "links")
 CONTENT_ACTIONS = ("hide", "delete")
 ACTIONS = ("dismiss", "hide", "delete", "time_out", "ban")
 STATUSES = ("open", "actioned", "dismissed")
+#: What the queue lists by: a status, or `handled`, every closed case.
+LIST_STATUSES = (*STATUSES, "handled")
+ORDERS = ("newest", "oldest")
 SOURCES = ("report", "filter")
 
 MAX_ID = 64
 MAX_EXCERPT = 1000
 MAX_NOTE = 1000
 MAX_LINK = 500
+MAX_WHAT = 200
+MAX_AUTHOR_NAME = 120
 #: A time-out runs an hour to 30 days, in minutes.
 MIN_TIME_OUT = 60
 MAX_TIME_OUT = 43_200
@@ -151,11 +165,17 @@ NOTIFICATIONS: list[dict[str, str]] = [
 
 @dataclass(frozen=True)
 class Item:
-    """What a kind says of one thing: who wrote it, its text, and where it is."""
+    """What a kind says of one thing: who wrote it, its text, and where it is;
+    for the queue, the thing in words and a name for an author with no account
+    (decision 0078)."""
 
     author_id: uuid.UUID | None
     excerpt: str
     link: str | None = None
+    #: "A comment on Catalyst"; the kind's label when it's None.
+    what: str | None = None
+    #: A name for an author with no account, such as a guest's.
+    author_name: str | None = None
 
 
 class Kind(abc.ABC):
@@ -164,6 +184,9 @@ class Kind(abc.ABC):
 
     name: ClassVar[str] = ""
     actions: ClassVar[frozenset[str]] = frozenset()
+    #: The thing in words when `describe` gives no `what`: "A comment". Empty,
+    #: it's the entity with an article (`label_of`).
+    label: ClassVar[str] = ""
 
     @property
     def owner(self) -> str:
@@ -250,6 +273,16 @@ def named(name: str) -> Kind | None:
 # --- small checks --------------------------------------------------------------------
 
 
+def label_of(name: str) -> str:
+    """A kind in words: its label, else its entity with an article
+    ("comments.comment": "A comment"; "blog.entry": "An entry")."""
+    found = _kinds.get(name)
+    if found is not None and found.label:
+        return found.label
+    entity = name.partition(".")[2].replace("_", " ")
+    return f"{'An' if entity[:1] in tuple('aeiou') else 'A'} {entity}"
+
+
 def no_target() -> Problem:
     return Problem("kernel.report_target_unknown", 404, "There's nothing like that to report.")
 
@@ -285,14 +318,28 @@ def _note(note: str | None) -> None:
         raise ValueError(f"A note is text of at most {MAX_NOTE} characters.")
 
 
-def _item(item: Item) -> tuple[str, str | None]:
-    """The excerpt and link a case keeps."""
+def _words(value: str | None, limit: int) -> str | None:
+    """Words a case keeps for the queue, cut to their column; None when empty."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("A thing's words are text.")
+    return value.replace(chr(0), "").strip()[:limit] or None
+
+
+def _item(item: Item) -> dict[str, str | None]:
+    """The excerpt, link, words and name a case keeps."""
     link = item.link
     if link is not None and not (
         isinstance(link, str) and link.startswith("/") and len(link) <= MAX_LINK
     ):
         raise ValueError(f"A thing's link is a path on this site of at most {MAX_LINK} characters.")
-    return item.excerpt.replace(chr(0), "")[:MAX_EXCERPT], link
+    return {
+        "excerpt": item.excerpt.replace(chr(0), "")[:MAX_EXCERPT],
+        "link": link,
+        "what": _words(item.what, MAX_WHAT),
+        "author_name": _words(item.author_name, MAX_AUTHOR_NAME),
+    }
 
 
 # --- reporting -----------------------------------------------------------------------
@@ -302,7 +349,7 @@ async def _open_case(db: AsyncSession, found: Kind, ident: str, source: str) -> 
     item = await found.describe(db, ident)
     if item is None:
         raise no_target()
-    excerpt, link = _item(item)
+    kept = _item(item)
     now = clock.now()
     statement = insert(ModerationCase).values(
         id=uuid.uuid4(),
@@ -311,8 +358,7 @@ async def _open_case(db: AsyncSession, found: Kind, ident: str, source: str) -> 
         source=source,
         status="open",
         author_id=item.author_id,
-        excerpt=excerpt,
-        link=link,
+        **kept,
         report_count=0,
         opened_at=now,
         last_report_at=now,
@@ -727,7 +773,9 @@ async def act(
         raise _invalid(
             "action", f"One of {', '.join(sorted(found.actions | {'dismiss', 'time_out', 'ban'}))}."
         )
-    if reason is not None or action != "dismiss":
+    if reason is None and action != "dismiss":
+        reason = _for_action(_leading((await _reasons(db, [case.id])).get(case.id, {})))
+    if reason is not None:
         _check_reason(reason)
     try:
         _note(note)
@@ -812,8 +860,9 @@ _DIGITS = re.compile(r"[0-9]{1,19}")
 _HEX = re.compile(r"[0-9a-f]{32}")
 
 
-def _cursor_of(case: ModerationCase) -> str:
-    micros = (case.last_report_at - _EPOCH) // timedelta(microseconds=1)
+def _cursor_of(case: ModerationCase, status: str = "open") -> str:
+    at = case.closed_at if status == "handled" and case.closed_at else case.last_report_at
+    micros = (at - _EPOCH) // timedelta(microseconds=1)
     return f"{micros}.{case.id.hex}"
 
 
@@ -831,7 +880,146 @@ def _iso(moment: datetime | None) -> str | None:
     return moment.isoformat() if moment is not None else None
 
 
-def _view(case: ModerationCase, reasons: Mapping[str, int]) -> dict[str, Any]:
+_ORDER = (*REASONS, FILTER)
+
+
+def _leading(reasons: Mapping[str, int]) -> str:
+    """The reason most reported, ties in REASONS' order; the filters' last."""
+    if not reasons:
+        return FILTER
+    return min(reasons, key=lambda reason: (-reasons[reason], _ORDER.index(reason)))
+
+
+def _for_action(leading: str) -> str:
+    """The reason an action takes when it's given none: `spam` for a hold."""
+    return "spam" if leading == FILTER else leading
+
+
+@dataclass(frozen=True)
+class _Seen:
+    """What a page of cases needs beyond its rows, read once for the page."""
+
+    reasons: Mapping[uuid.UUID, Mapping[str, int]]
+    #: Each author found, by id: their display name, or None.
+    names: Mapping[uuid.UUID, str | None]
+    earlier: Mapping[uuid.UUID, int]
+    notes: Mapping[uuid.UUID, str]
+    held: Mapping[uuid.UUID, tuple[str, ...]]
+    staff: frozenset[uuid.UUID]
+    #: The staff authors the person looking holds every permission of.
+    outranked: frozenset[uuid.UUID]
+    may_ban: bool
+
+
+async def _seen(db: AsyncSession, cases: Sequence[ModerationCase], actor: User | None) -> _Seen:
+    ids = [case.id for case in cases]
+    authors = {case.author_id for case in cases if case.author_id is not None}
+    names: dict[uuid.UUID, str | None] = {}
+    staff: set[uuid.UUID] = set()
+    if authors:
+        names = dict(
+            (await db.execute(select(User.id, User.display_name).where(User.id.in_(authors)))).all()
+        )
+        staff = set(
+            await db.scalars(
+                select(UserRole.user_id)
+                .where(UserRole.user_id.in_(authors), UserRole.role_id != "member")
+                .distinct()
+            )
+        )
+    other = aliased(ModerationCase)
+    earlier: dict[uuid.UUID, int] = {}
+    if ids:
+        earlier = dict(
+            (
+                await db.execute(
+                    select(ModerationCase.id, func.count(other.id))
+                    .join(
+                        other,
+                        (other.author_id == ModerationCase.author_id)
+                        & (
+                            (other.opened_at < ModerationCase.opened_at)
+                            | (
+                                (other.opened_at == ModerationCase.opened_at)
+                                & (other.id < ModerationCase.id)
+                            )
+                        ),
+                    )
+                    .where(ModerationCase.id.in_(ids))
+                    .group_by(ModerationCase.id)
+                )
+            ).all()
+        )
+    notes: dict[uuid.UUID, str] = {}
+    held: dict[uuid.UUID, tuple[str, ...]] = {}
+    if ids:
+        rows = await db.execute(
+            select(ModerationReport.case_id, ModerationReport.reason, ModerationReport.note)
+            .where(
+                ModerationReport.case_id.in_(ids),
+                ModerationReport.reason.in_(("other", FILTER)),
+                ModerationReport.note.is_not(None),
+            )
+            .order_by(ModerationReport.id.desc())
+        )
+        for case_id, reason, note in rows:
+            if note is None:
+                continue
+            if reason == FILTER:
+                held.setdefault(case_id, tuple(note.split(", ")))
+            else:
+                notes.setdefault(case_id, note)
+    outranked: set[uuid.UUID] = set()
+    may_ban = False
+    if actor is not None:
+        may_ban = await can(db, actor.id, "auth.user.suspend")
+        for person in staff:
+            if person != actor.id and await outranks(db, actor.id, person):
+                outranked.add(person)
+    return _Seen(
+        reasons=await _reasons(db, ids),
+        names=names,
+        earlier=earlier,
+        notes=notes,
+        held=held,
+        staff=frozenset(staff),
+        outranked=frozenset(outranked),
+        may_ban=may_ban,
+    )
+
+
+def _author(case: ModerationCase, seen: _Seen) -> dict[str, Any] | None:
+    person = case.author_id
+    if person is not None:
+        name = (seen.names[person] or "A member") if person in seen.names else "A former member"
+        return {"name": name, "guest": False, "earlier": seen.earlier.get(case.id, 0)}
+    if case.author_name:
+        return {"name": case.author_name, "guest": True, "earlier": 0}
+    return None
+
+
+def _actions(case: ModerationCase, actor: User | None, seen: _Seen) -> list[str]:
+    """What `actor` may do to an open case now, in ACTIONS' order: what `act`
+    would let through, as far as the case alone can tell."""
+    found = _kinds.get(case.target_type)
+    author = case.author_id
+    if actor is None or found is None or case.status != "open" or author == actor.id:
+        return []
+    allowed = ["dismiss"]
+    staff = author in seen.staff
+    if not staff or author in seen.outranked:
+        allowed += [action for action in CONTENT_ACTIONS if action in found.actions]
+    # An account since removed can't be timed out or banned; its words can still go
+    # (CodeRabbit on #202).
+    if author is not None and not staff and author in seen.names:
+        allowed.append("time_out")
+        if seen.may_ban:
+            allowed.append("ban")
+    return allowed
+
+
+def _view(case: ModerationCase, actor: User | None, seen: _Seen) -> dict[str, Any]:
+    reasons = seen.reasons.get(case.id, {})
     return {
         "id": str(case.id),
         "target": {"type": case.target_type, "id": case.target_id},
@@ -847,10 +1035,18 @@ def _view(case: ModerationCase, reasons: Mapping[str, int]) -> dict[str, Any]:
         "closed_at": _iso(case.closed_at),
         "closed_by": str(case.closed_by) if case.closed_by else None,
         "outcome": case.outcome,
+        "what": case.what or label_of(case.target_type),
+        "author": _author(case, seen),
+        "reason": _leading(reasons),
+        "note": seen.notes.get(case.id),
+        "held": list(seen.held.get(case.id, ())),
+        "actions": _actions(case, actor, seen),
     }
 
 
 async def _reasons(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, dict[str, int]]:
+    if not ids:
+        return {}
     rows = await db.execute(
         select(ModerationReport.case_id, ModerationReport.reason, func.count())
         .where(ModerationReport.case_id.in_(ids))
@@ -863,45 +1059,103 @@ async def _reasons(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID
     return out
 
 
+def _closed(status: str) -> ColumnElement[bool]:
+    if status == "handled":
+        return ModerationCase.status.in_(("actioned", "dismissed"))
+    return ModerationCase.status == status
+
+
 async def listed(
     db: AsyncSession,
     *,
     status: str = "open",
+    order: str = "newest",
     kind: str | None = None,
     source: str | None = None,
     cursor: str | None = None,
     limit: int = 50,
+    actor: User | None = None,
 ) -> dict[str, Any]:
-    """A page of the queue, the latest report first (SPEC 7's list shape)."""
-    where: list[ColumnElement[bool]] = [ModerationCase.status == status]
+    """A page of the queue (SPEC 7's list shape): by the latest report, or for
+    `handled` by when it closed; the newest first unless `order` is `oldest`.
+    With the counts of the open and the handled, and `reported_before`, the
+    open cases' authors who have an earlier case, and `oldest_open_at`, when
+    the open case waiting longest opened."""
+    narrow: list[ColumnElement[bool]] = []
     if kind is not None:
-        where.append(ModerationCase.target_type == kind)
+        narrow.append(ModerationCase.target_type == kind)
     if source is not None:
-        where.append(ModerationCase.source == source)
+        narrow.append(ModerationCase.source == source)
+    key = ModerationCase.closed_at if status == "handled" else ModerationCase.last_report_at
+    oldest = order == "oldest"
+    where = [_closed(status), *narrow]
     if cursor is not None:
         at, ident = _after(cursor)
-        where.append(
-            (ModerationCase.last_report_at < at)
-            | ((ModerationCase.last_report_at == at) & (ModerationCase.id < ident))
-        )
+        if oldest:
+            where.append((key > at) | ((key == at) & (ModerationCase.id > ident)))
+        else:
+            where.append((key < at) | ((key == at) & (ModerationCase.id < ident)))
     query = (
         select(ModerationCase)
         .where(*where)
-        .order_by(ModerationCase.last_report_at.desc(), ModerationCase.id.desc())
+        .order_by(*((key, ModerationCase.id) if oldest else (key.desc(), ModerationCase.id.desc())))
         .limit(limit + 1)
         .execution_options(populate_existing=True)
     )
     found = list((await db.scalars(query)).all())
     page = found[:limit]
-    reasons = await _reasons(db, [case.id for case in page])
+    seen = await _seen(db, page, actor)
+    counts = {
+        name: int(
+            await db.scalar(
+                select(func.count()).select_from(ModerationCase).where(_closed(name), *narrow)
+            )
+            or 0
+        )
+        for name in ("open", "handled")
+    }
+    other = aliased(ModerationCase)
+    before = await db.scalar(
+        select(func.count(func.distinct(ModerationCase.author_id))).where(
+            ModerationCase.status == "open",
+            *narrow,
+            ModerationCase.author_id.is_not(None),
+            select(other.id)
+            .where(
+                other.author_id == ModerationCase.author_id,
+                (other.opened_at < ModerationCase.opened_at)
+                | ((other.opened_at == ModerationCase.opened_at) & (other.id < ModerationCase.id)),
+            )
+            .exists(),
+        )
+    )
+    last = page[-1] if page else None
+    # When the oldest open case opened, whatever its last report (Codex on #202).
+    oldest = await db.scalar(
+        select(func.min(ModerationCase.opened_at)).where(ModerationCase.status == "open", *narrow)
+    )
+    filters = cast(Filters, await settings.for_module(db, SECTION))
     return {
-        "items": [_view(case, reasons.get(case.id, {})) for case in page],
-        "next_cursor": _cursor_of(page[-1]) if len(found) > limit else None,
+        "items": [_view(case, actor, seen) for case in page],
+        "counts": counts,
+        "filters": {
+            "terms": len(filters.held_terms),
+            "domains": len(filters.blocked_domains),
+            "max_links": filters.max_links,
+        },
+        "reported_before": int(before or 0),
+        "oldest_open_at": _iso(oldest),
+        "next_cursor": (
+            _cursor_of(last, status) if last is not None and len(found) > limit else None
+        ),
     }
 
 
-async def case(db: AsyncSession, case_id: uuid.UUID) -> dict[str, Any]:
-    """One case, with every report on it, oldest first. Problem 404 for none."""
+async def case(
+    db: AsyncSession, case_id: uuid.UUID, *, actor: User | None = None
+) -> dict[str, Any]:
+    """One case, with every report on it, oldest first, and what `actor` may
+    do to it now. Problem 404 for none."""
     found = await db.scalar(
         select(ModerationCase)
         .where(ModerationCase.id == case_id)
@@ -918,7 +1172,7 @@ async def case(db: AsyncSession, case_id: uuid.UUID) -> dict[str, Any]:
             )
         ).all()
     )
-    view = _view(found, (await _reasons(db, [case_id])).get(case_id, {}))
+    view = _view(found, actor, await _seen(db, [found], actor))
     view["reports"] = [
         {
             "reporter_id": str(report.reporter_id) if report.reporter_id else None,
@@ -936,6 +1190,26 @@ LOGGED: ColumnElement[bool] = or_(
     AuditEvent.action.startswith("kernel.moderation."),
     AuditEvent.action.in_(("auth.user.suspended", "auth.user.restored")),
 )
+
+
+async def names(db: AsyncSession, ids: Iterable[uuid.UUID | None]) -> dict[str, dict[str, str]]:
+    """The people a page of the moderators' log names, by id: each account's
+    display name, "A member" with none, "A former member" once it's gone. No
+    address: moderators needn't hold `auth.user.manage` (decision 0078)."""
+    wanted = {person for person in ids if person is not None}
+    found: dict[uuid.UUID, str | None] = (
+        dict(
+            (await db.execute(select(User.id, User.display_name).where(User.id.in_(wanted)))).all()
+        )
+        if wanted
+        else {}
+    )
+    return {
+        str(person): {
+            "name": (found[person] or "A member") if person in found else "A former member"
+        }
+        for person in wanted
+    }
 
 
 def log_item(entry: AuditEvent) -> dict[str, Any]:

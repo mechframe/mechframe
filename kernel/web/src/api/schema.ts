@@ -255,8 +255,9 @@ export interface paths {
         };
         /**
          * Cases
-         * @description The queue, the latest report first, in pages: by status (`open` by
-         *     default, `actioned`, `dismissed`), kind and source.
+         * @description The queue in pages, the newest first or `oldest`: by status (`open` by
+         *     default, `handled` for every closed case, `actioned`, `dismissed`), kind
+         *     and source; with the counts, and what the person asking may do.
          */
         get: operations["cases_api_kernel_admin_moderation_cases_get"];
         put?: never;
@@ -276,7 +277,7 @@ export interface paths {
         };
         /**
          * One Case
-         * @description A case with every report on it.
+         * @description A case with every report on it, and what the person asking may do.
          */
         get: operations["one_case_api_kernel_admin_moderation_cases__case_id__get"];
         put?: never;
@@ -1764,8 +1765,8 @@ export interface components {
         };
         /**
          * Action
-         * @description `{action, reason?, note?, minutes?}`: a reason for all but dismiss,
-         *     minutes for a time-out.
+         * @description `{action, reason?, note?, minutes?}`: minutes for a time-out; with no
+         *     reason, the case's leading one, `spam` for a hold (decision 0078).
          */
         Action: {
             /** Action */
@@ -2006,6 +2007,49 @@ export interface components {
             closed_by: string | null;
             /** Outcome */
             outcome: string | null;
+            /** What */
+            what: string;
+            author: components["schemas"]["CaseAuthor"] | null;
+            /** Reason */
+            reason: string;
+            /** Note */
+            note: string | null;
+            /** Held */
+            held: string[];
+            /** Actions */
+            actions: ("dismiss" | "hide" | "delete" | "time_out" | "ban")[];
+        };
+        /**
+         * CaseAuthor
+         * @description Who wrote it: an account's name ("A member" with none, "A former
+         *     member" once it's gone), or a guest's; with their earlier cases.
+         */
+        CaseAuthor: {
+            /** Name */
+            name: string;
+            /** Guest */
+            guest: boolean;
+            /** Earlier */
+            earlier: number;
+        };
+        /** CaseCounts */
+        CaseCounts: {
+            /** Open */
+            open: number;
+            /** Handled */
+            handled: number;
+        };
+        /**
+         * CaseFilters
+         * @description How much the kernel's filters hold: the Filters card (decision 0078).
+         */
+        CaseFilters: {
+            /** Terms */
+            terms: number;
+            /** Domains */
+            domains: number;
+            /** Max Links */
+            max_links: number;
         };
         /** CaseReport */
         CaseReport: {
@@ -2067,6 +2111,17 @@ export interface components {
             closed_by: string | null;
             /** Outcome */
             outcome: string | null;
+            /** What */
+            what: string;
+            author: components["schemas"]["CaseAuthor"] | null;
+            /** Reason */
+            reason: string;
+            /** Note */
+            note: string | null;
+            /** Held */
+            held: string[];
+            /** Actions */
+            actions: ("dismiss" | "hide" | "delete" | "time_out" | "ban")[];
             /** Reports */
             reports: components["schemas"]["CaseReport"][];
         };
@@ -2074,6 +2129,12 @@ export interface components {
         Cases: {
             /** Items */
             items: components["schemas"]["Case"][];
+            counts: components["schemas"]["CaseCounts"];
+            filters: components["schemas"]["CaseFilters"];
+            /** Reported Before */
+            reported_before: number;
+            /** Oldest Open At */
+            oldest_open_at: string | null;
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -2329,6 +2390,14 @@ export interface components {
              */
             worker: "ok" | "behind";
         };
+        /**
+         * LogPerson
+         * @description A person the moderators' log names: their name alone (decision 0078).
+         */
+        LogPerson: {
+            /** Name */
+            name: string;
+        };
         /** ModelInUse */
         ModelInUse: {
             /** Id */
@@ -2373,6 +2442,10 @@ export interface components {
         ModerationLog: {
             /** Items */
             items: components["schemas"]["ModerationLogEntry"][];
+            /** People */
+            people: {
+                [key: string]: components["schemas"]["LogPerson"];
+            };
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -3976,6 +4049,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string;
+                order?: string;
                 kind?: string | null;
                 source?: string | null;
                 cursor?: string | null;
