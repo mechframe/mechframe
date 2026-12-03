@@ -32,7 +32,7 @@ Checked 2026-12-02, about 21:10 Eastern (02:10 UTC):
 ## 6. Environment and traps
 
 - **Suites:** no full local suite before a push: changed modules' tests, `tests/`, `kernel/tests/contract/` (about 20 minutes with the e2e DB shared), lint, types, Vitest; CI gates landing.
-- **Tools:** a `( ... ) &` subshell in a background Bash call dies with it: one `run_in_background` call each. A Python script with quotes and backslashes: Write it, then run it. `npm run api:types` rewrites every module's `web/schema.ts` with line endings only: `git checkout --` them. A version bump: `tools.openapi`, `mechframe catalog` (`PYTHONPATH=cli`), `tools.host_variables`.
+- **Tools:** a `( ... ) &` subshell in a background Bash call dies with it: one `run_in_background` call each. A Python script with quotes and backslashes: Write it, then run it. `npm run api:types` rewrites every module's `web/schema.ts`: `git checkout --` only a file whose change is line endings alone, and keep any other change (V1's new route's types, for one). A version bump: `tools.openapi`, `mechframe catalog` (`PYTHONPATH=cli`), `tools.host_variables`.
 - **Browser first:** measure a board's number in the e2e browser before changing CSS (the 16 px was a margin on the poster's image class, not the stage's). Mutants: one line changed, the tests run, the file restored in `finally`; an alive one is a missing test.
 
 ## 7. IDs
