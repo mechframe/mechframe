@@ -21,11 +21,11 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.2.2 |
+  | media | 0.2.3 |
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.1, 0.1.0 |
-  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.3, 0.1.3 |
+  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -34,19 +34,20 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
-- **Next, main lane** (`dev plans/2026-12-02-next-session-m4v-step-5.md`): what VM Website found in #196 and #197, then the owner's pick: step 5's contract (payments, shop, downloads: `downloads` is hook 9's first user), or community's build once the Moderation queue screen and VM Website's boards are in.
-- **Side lane**, in a worktree: M19, discography's "Link it", landed (#193); M20, community's two contracts, landed (#199, approved). It now builds the kernel's Moderation queue screen (`dev plans/contracts/moderation-queue.md`, branch `feat/moderation-queue`, no PR yet; comments 0.1.4 for it), which community's build waits for. Two lanes run at once ("Two lanes", below).
+- **Next, main lane** (`dev plans/2026-12-02-next-session-m4v-step-5.md`): VM Website's V1 (Replace for a video: a contract for the owner first), then the owner's pick: step 5's contract (payments, shop, downloads; `downloads` is hook 9's first user), or community's build once VM Website's boards are in.
+- **Side lane**, in a worktree: M19, discography's "Link it", landed (#193); M20, community's two contracts (#199, approved) and the kernel's Moderation queue (#202, #204, #205; decision 0078; comments 0.1.4) landed. It is free: its next job is `dev plans/2026-12-02-side-lane-f5-f6-featured.md`. Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-02, about 13:00 to 17:15 Eastern (Claude Code, the owner's machine): session M4u, the main lane.
+2026-12-02, about 13:00 to 21:10 Eastern (Claude Code, the owner's machine): session M4u, the main lane.
 
-- **#200, hook 9, entitlements, landed (dec50f2; decision 0052's item 12):** the contract (`dev plans/contracts/entitlements.md`) approved by the owner "as recommended" on all three questions, then built. `entitlements.py`'s `GRANTS` (a tuple of `entitlements.Source`) and module.json's `grants`, the start refusing a mismatch; `kernel.require_access(kind, param=, permission=)`; `entitlements.check`, `granted` and `subject_of` in code (for community's channel list and socket); `GET /api/kernel/access`; the web's `useAccess`. Owners and the named permission's holders pass; the first grant of the modules on wins; a failing source is no grant; an address counts only once confirmed. No table, migration or permission.
-- **Tests first, then 26 mutants** (18 Python, 8 web), each caught by a named test; two were alive at first and got tests. CodeRabbit's four findings were fixed in one push (the probe's export and erase hold grants, the owner's pass for any kind said in the route's text, the tests restore the registration that stood before, `useAccess` asks only once the session is known). Codex found nothing.
-- **#199 (the side lane's, M20) landed first:** community's two contracts, approved. Community's build now waits for the kernel's Moderation queue screen (the side lane's `dev plans/contracts/moderation-queue.md`) and VM Website's boards.
-- **Docs PR #201 and the ledger** carry this handoff; Step 2b still waits for the owner's CORS and VM Website's measures.
+- **#200, hook 9, entitlements, landed (dec50f2; decision 0052's item 12):** the contract (`dev plans/contracts/entitlements.md`) approved by the owner "as recommended", then built: `entitlements.py`'s `GRANTS` and module.json's `grants`, `kernel.require_access`, `entitlements.check`, `granted` and `subject_of`, `GET /api/kernel/access`, `useAccess`. Tests first, then 26 mutants, each caught; CodeRabbit's four findings fixed in the same PR.
+- **#203, media 0.2.3, landed (44027de):** VM Website's asks V2 to V5, each measured in a browser first: a video's preview 14 px above the Title (the poster carried the image preview's 2 px margin), the video fields' words 1 px up, the lead naming videos, Only decoration a plain row (the picker's too). The e2e spec measures each; six mutants caught. V1, Replace for a video, waits for a contract.
+- **The side lane landed meanwhile:** #199 (community's two contracts, approved), #202 (the kernel's Moderation queue and its log, decision 0078, comments 0.1.4), #204 (VM Website's board-check items) and #205 (the log's breadcrumb). Each landing merged into #203 and restarted its CI; the privacy contract test's random-order flake (mine, in hook 9's probe) failed #203's CI once and is fixed.
+- **A slip:** landing #203, `main` had moved, the ancestor check failed and nothing was pushed, but the branch cleanup ran after it (joined with `;`) and closed the PR. Restored from the local commit and reopened; cleanup now chains with `&&` after the push.
+- **Docs PRs:** #201 (the first handoff) and this one; the ledger is republished.
 
 ## Read order
 

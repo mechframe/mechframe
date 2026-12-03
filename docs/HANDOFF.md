@@ -1,37 +1,37 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-02, about 13:00 to 17:15 Eastern, Claude Code on the owner's machine, session M4u, the main lane.
-- **Landed:** #200, hook 9, entitlements (dec50f2; decision 0052's item 12), after the side lane's #199 (community's two contracts, approved).
-- **Open:** this handoff's docs PR (`docs/m4u-handoff`, #201). The side lane has no PR yet: its Moderation queue screen is under way in its worktree.
-- **`main`** was dec50f2 (#200) when this was written. Progress is 85% (53 of 62); only hook 10, profile tabs, waits (wave 2b).
+Overwritten every session. This one: 2026-12-02, about 13:00 to 21:10 Eastern, Claude Code on the owner's machine, session M4u, the main lane.
+- **Landed:** #200, hook 9, entitlements (dec50f2), and #203, media 0.2.3, VM Website's V2 to V5 (44027de). The side lane landed #199 (community's contracts), #202, #204 and #205 (the kernel's Moderation queue and its log) in between.
+- **Open:** this handoff's docs PR. The side lane has nothing open and is free.
+- **`main`** was 44027de (#203) when this was written. Progress is 85% (53 of 62); step 4 (community) is "next".
 
 ## State
 
-- **Hook 9 (#200):** `entitlements.py`'s `GRANTS` (a tuple of `entitlements.Source`, one per kind) and module.json's `grants`; `kernel.require_access(kind, param=, permission=)` on a route; `entitlements.check`, `granted` and `subject_of` in code; `GET /api/kernel/access` (public, 60 a minute, never cached); the web's `useAccess`. Owners and the named permission's holders pass every lock, the first grant of the modules on wins, a kind nobody opens is denied, a source that fails is no grant, and an address counts only once confirmed. No kernel table, migration or permission. The probe fills it (`probe.thing`); the template has `grants: []` and an empty `entitlements.py`.
-- **Checks:** unit 53 (and 1 for the probe's erase), contract 17 (HTTP only), Vitest 8, schema 9; 26 mutants, each caught. Local: 953 Python tests (targeted), 1417 Vitest. CodeRabbit's four findings were fixed in dec50f2; Codex found nothing.
-- **Community** waits for the kernel's Moderation queue screen (the side lane's `dev plans/contracts/moderation-queue.md`, with comments 0.1.4) and VM Website's boards; hook 9 is no longer in its way. **Step 2b** has every PR in and waits for the owner's CORS and VM Website's measures.
+- **Hook 9 (#200):** `entitlements.py`'s `GRANTS` and module.json's `grants`; `kernel.require_access`; `entitlements.check`, `granted` and `subject_of`; `GET /api/kernel/access`; `useAccess`. Owners and the named permission's holders pass; the first grant of the modules on wins; a failing source is no grant. No kernel table, migration or permission.
+- **media 0.2.3 (#203):** the admin to VM Website's board: a video's preview 14 px above the Title (the poster's own 2 px margin made 16), the video form's fields 8 px above the text and 10 below (the words 1 px up), the lead "Every image and video the site uses.", Only decoration a plain row in an image's panel and the picker. `modules/media/tests/e2e/media.spec.ts` measures each.
+- **The kernel's Moderation queue** (the side lane, decision 0078; comments 0.1.4) is on main, measured exact by VM Website against its board. **Community's build** now waits only for VM Website's boards. **Step 2b** has every PR in and waits for the owner's CORS and VM Website's measures.
+- **VM Website's queue for us:** **V1**, Replace for a video (a new route: a contract for the owner first: whether title, poster, captions and the YouTube link carry over), and **F5 and F6** on featured's Players (the side lane's next job). Their records: `C:\DEV\VM Website\dev plans\2026-12-02-adminmedia-video-tab-parity.md` and `2026-12-02-board-calls.md`. VM Website takes media 0.2.3 and the kernel when the owner says.
 
 ## Next
 
-1. **Main lane:** `dev plans/2026-12-02-next-session-m4v-step-5.md`: VM Website's V1 (Replace for a video, a contract first) and F5 and F6 (featured's Players); V2 to V5 landed in media 0.2.3 (#203). Then the owner's pick: step 5's contract (payments, shop, downloads; `downloads` is hook 9's first user), community's build, or VM Website's items.
-2. **Side lane:** it is mid-job (the Moderation queue screen), so no new prompt was written; M20's prompt moved to `dev plans/done/` with its Result.
-3. **VM Website** (Dev 36 and Dev 37) has #196, #197 and #200's numbers; its V2 to V5 are in #203, and V1, F5 and F6 are queued (its records: `C:\DEV\VM Website\dev plans\2026-12-02-adminmedia-video-tab-parity.md` and `2026-12-02-board-calls.md`).
+1. **Main lane:** `dev plans/2026-12-02-next-session-m4v-step-5.md`: land this PR, V1's contract for the owner, then the owner's pick: step 5's contract (payments, shop, downloads), or community's build.
+2. **Side lane:** `dev plans/2026-12-02-side-lane-f5-f6-featured.md` (featured's F5 and F6, a patch of its own).
 
 ## Open questions for the owner
 
-- **The bucket's CORS at Cloudflare** (decision 0080) before the first real video upload, then a ~400 MB staging upload.
-- **Removing the worktrees** `discography-0-1-0`, `discography-single-from-file-2fee24` and `remote-control-standby-7caa13` (each `node_modules` junction needs `cmd /c rmdir` first), and **the ledger's old assets** (`/_blob/003d8ec2802a8e583d2eb07342fe72f4` and the one this republish replaced).
+- **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
+- **Removing the worktrees** `discography-0-1-0`, `discography-single-from-file-2fee24`, `remote-control-standby-7caa13` (each `node_modules` junction needs `cmd /c rmdir` first), and **the ledger's old assets** (`/_blob/003d8ec2802a8e583d2eb07342fe72f4`, `/_blob/5bfc910419be751b91599098d2c5ffe9`; the classifier refuses the delete).
 - **Dates:** whether other modules' dates follow TimeAgo's US order. **Which is next:** step 5, community's build, or VM Website's items.
 
 ## Notes
 
-- **IDs:** none used this session (hook 9 needed no decision of its own, no migration). **The main lane has** decisions 0086 to 0089; `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003`. **The side lane has** 0085, 0078, 0079; `discography_0004`, `kernel_0019`, `embeds_0001`.
+- **IDs:** none used by the main lane this session. **The main lane has** decisions 0086 to 0089; `comments_0002`, `blog_0002`, `kernel_0018` (it follows the side lane's `kernel_0019`, now used), `media_0003`. **The side lane has** 0085, 0079; `discography_0004`, `embeds_0001`.
 - **Traps met:**
-  - A `( ... ) &` subshell inside a background Bash call dies with it: one `run_in_background` call each.
-  - A Python script with quotes and backslashes in a Bash heredoc broke: Write it, then run it.
-  - `npm run api:types` rewrites every module's `web/schema.ts` with line endings only: `git checkout --` them.
-  - A test that installs a process-wide registry must put back the one that stood before (CodeRabbit on #200); `refs` and `search` tests still install an empty one.
-  - A mutant that survives is a missing test: two did (the order `install` asks in, and the person in `useAccess`'s query key).
+  - A landing is one chain: fetch, ancestor check, push to main, and only then delete the branches. A `;` after a failed check closed #203.
+  - Another lane landing during a CI run costs a merge, a push and a 20-minute rerun: ask it to land nothing until yours is on main.
+  - A test's random-uuid order (two grants on one thing) made a contract test fail about half the time: order by something fixed.
+  - A margin on an image class carried over to the video poster inside a flex item (so it didn't collapse): measure in a browser before changing CSS.
+  - A `( ... ) &` subshell in a background Bash call dies with it; a Python script with quotes and backslashes: Write it, then run it.
 - **Still true:** no full local suite before a push; CI's full suite (about 20 minutes) gates landing and Auto-fix doesn't wake on success: ask the owner for "land it".
 
 ## Warnings
