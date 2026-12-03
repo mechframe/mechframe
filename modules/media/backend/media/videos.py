@@ -11,6 +11,12 @@ beside it, never listed in Images. A poster picked from Images is a use of
 that image, so the image can't go while the video shows it. A video can't be
 deleted while another module places it: they say where through hook 11's
 `USES` (decision 0081), which `kernel.refs.uses` asks.
+
+A replace (media 0.2.4, `dev plans/contracts/video-replace.md`) takes a
+ticket begun under the video's own id, so its file lands at the video's own
+key, and keeps everything staff set: only the file, its measures and its
+first frame change. The old files go a day later (`media.delete_files`), so
+a page already playing them plays to the end.
 """
 
 from __future__ import annotations
@@ -27,9 +33,9 @@ from embeds.public import recognise
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, refs, storage, uploads
+from kernel import Problem, audit, clock, jobs, refs, storage, uploads
 from media import pictures, public, service
-from media.models import MAX_TITLE, VIDEO_TYPES, MediaImage, MediaVideo
+from media.models import FILE_VERSIONS, MAX_TITLE, VIDEO_TYPES, MediaImage, MediaVideo
 
 MB = 1024 * 1024
 #: The largest video taken (the contract's 500 MB).
@@ -42,6 +48,18 @@ PAGE = 40
 MAX_PUBLIC_IDS = 50
 #: A thing of media's, as hook 11 names it.
 TYPE = "media.video"
+#: The job that deletes a replaced video's old files (`jobs.py`).
+DELETE_FILES = "media.delete_files"
+#: How long a replaced video's old files stay: a page already playing one plays to the end.
+KEEP_REPLACED = timedelta(days=1)
+#: The kernel's tickets, read only to see which video a replace's ticket was begun for.
+_tickets = sa.table(
+    "kernel_upload",
+    sa.column("id"),
+    sa.column("module"),
+    sa.column("key"),
+    sa.column("uploaded_by"),
+)
 WATCH = "https://www.youtube.com/watch?v="
 
 _KEY = re.compile(r"media/videos/([0-9a-f-]{36})/[0-9a-f]{32}\.(?:mp4|webm)")
@@ -344,11 +362,21 @@ def _title(title: str) -> str:
 
 
 async def begin(
-    db: AsyncSession, *, filename: str, content_type: str, size: int, by: uuid.UUID
+    db: AsyncSession,
+    *,
+    filename: str,
+    content_type: str,
+    size: int,
+    by: uuid.UUID,
+    video_id: uuid.UUID | None = None,
 ) -> uploads.Ticket:
     """A ticket to PUT one video straight to the public bucket: 415
     `media.not_video` for a type that isn't MP4 or WebM, 413
-    `media.video_too_large` past 500 MB, 503 `media.storage_off`."""
+    `media.video_too_large` past 500 MB, 503 `media.storage_off`. With
+    `video_id`, a replace's: its file lands under that video's id (404
+    `media.video_not_found`)."""
+    if video_id is not None:
+        await get(db, video_id)
     if content_type not in VIDEO_TYPES:
         raise Problem(
             "media.not_video",
@@ -365,7 +393,7 @@ async def begin(
     if not service.storage_on():
         raise service._storage_off()
     extension = VIDEO_TYPES[content_type][0]
-    key = f"media/videos/{uuid.uuid4()}/{uuid.uuid4().hex}.{extension}"
+    key = f"media/videos/{video_id or uuid.uuid4()}/{uuid.uuid4().hex}.{extension}"
     return await uploads.begin(
         db,
         module="media",
@@ -379,7 +407,21 @@ async def begin(
     )
 
 
-async def cancel(db: AsyncSession, ticket_id: uuid.UUID, *, by: uuid.UUID) -> None:
+async def cancel(
+    db: AsyncSession, ticket_id: uuid.UUID, *, by: uuid.UUID, video_id: uuid.UUID | None = None
+) -> None:
+    """The upload given up. With `video_id`, only a replace's ticket begun for
+    that video: any other is 404 `kernel.upload_not_found`, as the kernel answers."""
+    if video_id is not None:
+        key = await db.scalar(
+            select(_tickets.c.key).where(
+                _tickets.c.id == ticket_id,
+                _tickets.c.module == "media",
+                _tickets.c.uploaded_by == by,
+            )
+        )
+        if key is None or not str(key).startswith(f"media/videos/{video_id}/"):
+            raise Problem("kernel.upload_not_found", 404, "There's no such upload.")
     await uploads.cancel(db, ticket_id, module="media", by=by)
 
 
@@ -399,6 +441,45 @@ async def _frame_files(video: MediaVideo, prepared: pictures.Prepared) -> list[s
     return stored
 
 
+async def _landed(
+    db: AsyncSession, upload_id: uuid.UUID, *, by: uuid.UUID
+) -> tuple[uploads.Landed, uuid.UUID]:
+    """The ticket finished: its file copied to the video's key and checked to
+    start as the MP4 or WebM it said (422 `kernel.upload_mismatch`, the file
+    gone). Gives what landed and the video id its key is under."""
+    seen: dict[str, str | None] = {}
+
+    def looks_like(head: bytes) -> bool:
+        seen["kind"] = kind_of(head)
+        return seen["kind"] is not None
+
+    landed = await uploads.finish(db, upload_id, module="media", by=by, looks_like=looks_like)
+    matched = _KEY.fullmatch(landed.key)
+    if seen.get("kind") != landed.content_type or matched is None:
+        await service._delete([landed.key])
+        raise _mismatch()
+    return landed, uuid.UUID(matched[1])
+
+
+def _mismatch() -> Problem:
+    return Problem(
+        "kernel.upload_mismatch",
+        422,
+        "What arrived isn't the file this upload was for, so it was deleted.",
+    )
+
+
+def _prepared_frame(frame_data: bytes, width: int, height: int) -> pictures.Prepared:
+    try:
+        return pictures.prepare_frame(frame_data, width, height)
+    except pictures.Refused as refused:
+        raise Problem(
+            refused.code,
+            refused.status,
+            f"The video's first frame couldn't be kept: {refused}",
+        ) from None
+
+
 async def create(
     db: AsyncSession,
     *,
@@ -415,33 +496,12 @@ async def create(
     ticket's file is copied to the video's key and checked to be the MP4 or
     WebM it said (422 `kernel.upload_mismatch`, the file gone)."""
     said = _title(title)
-    try:
-        prepared = await asyncio.to_thread(pictures.prepare_frame, frame_data, width, height)
-    except pictures.Refused as refused:
-        raise Problem(
-            refused.code,
-            refused.status,
-            f"The video's first frame couldn't be kept: {refused}",
-        ) from None
-    seen: dict[str, str | None] = {}
-
-    def looks_like(head: bytes) -> bool:
-        seen["kind"] = kind_of(head)
-        return seen["kind"] is not None
-
-    landed = await uploads.finish(db, upload_id, module="media", by=by, looks_like=looks_like)
-    matched = _KEY.fullmatch(landed.key)
-    if seen.get("kind") != landed.content_type or matched is None:
-        await service._delete([landed.key])
-        raise Problem(
-            "kernel.upload_mismatch",
-            422,
-            "What arrived isn't the file this upload was for, so it was deleted.",
-        )
+    prepared = await asyncio.to_thread(_prepared_frame, frame_data, width, height)
+    landed, video_id = await _landed(db, upload_id, by=by)
     service.until_committed(db, [landed.key])
     at = now()
     video = MediaVideo(
-        id=uuid.UUID(matched[1]),
+        id=video_id,
         version=1,
         key=landed.key,
         content_type=landed.content_type,
@@ -467,6 +527,58 @@ async def create(
     db.add(video)
     await db.flush()
     audit.record(db, "media.video.uploaded", actor=by, target=(TYPE, video.id))
+    return video
+
+
+async def replace(
+    db: AsyncSession,
+    video_id: uuid.UUID,
+    *,
+    upload_id: uuid.UUID,
+    duration_ms: int,
+    width: int,
+    height: int,
+    frame_data: bytes,
+    by: uuid.UUID,
+) -> MediaVideo:
+    """The video with a new file under the same id: every player that places
+    it plays the new one. The frame is checked first, then the ticket's file,
+    which must have been begun for this video (422 `kernel.upload_mismatch`
+    otherwise, the file gone). Its title, poster pick, captions and YouTube
+    link stay; its first frame is made again from the new file. The old file
+    and frame go a day after the commit (`media.delete_files`)."""
+    await get(db, video_id)
+    prepared = await asyncio.to_thread(_prepared_frame, frame_data, width, height)
+    landed, landed_for = await _landed(db, upload_id, by=by)
+    if landed_for != video_id:
+        await service._delete([landed.key])
+        raise _mismatch()
+    service.until_committed(db, [landed.key])
+    video = await get(db, video_id, lock=True)
+    old = [
+        video.key,
+        *(
+            [frame_key(video, each) for each in frame_widths(video)]
+            if video.frame_version is not None
+            else []
+        ),
+    ]
+    # A version no try has had, rolled back or not, as an image's replace takes.
+    video.frame_version = int(await db.scalar(select(FILE_VERSIONS.next_value())) or 0)
+    video.width, video.height, video.duration_ms = width, height, duration_ms
+    stored = await _frame_files(video, prepared)
+    service.until_committed(db, stored)
+    video.key = landed.key
+    video.content_type = landed.content_type
+    video.byte_count = landed.size
+    video.filename = service.clean_filename(
+        landed.filename or f"video.{VIDEO_TYPES[landed.content_type][0]}"
+    )
+    video.version += 1
+    video.updated_at = now()
+    await db.flush()
+    await jobs.enqueue(db, DELETE_FILES, {"keys": old}, run_at=clock.now() + KEEP_REPLACED)
+    audit.record(db, "media.video.replaced", actor=by, target=(TYPE, video.id))
     return video
 
 

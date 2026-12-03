@@ -28,12 +28,14 @@ Use it when the site's editors upload images that more than one module places, o
   - `PATCH /admin/videos/{id}` its title, poster and YouTube link, with `version` (409 `media.changed`, 422 `media.not_youtube`);
   - `PUT` and `DELETE /admin/videos/{id}/captions`, a WebVTT file of up to 1 MB (422 `media.not_webvtt`);
   - `DELETE /admin/videos/{id}` (409 `media.in_use` naming the places while another module places it);
+  - `POST /admin/videos/{id}/uploads` a ticket to replace a video's file, its key under the video's own id, and `DELETE /admin/videos/{id}/uploads/{upload_id}` gives it up; `PUT /admin/videos/{id}/file` the new file a ticket landed, with its length, size and first frame (422 `kernel.upload_mismatch` for a ticket begun for another video or a new one). The id, title, poster, captions and link stay; the old file and frame are deleted a day later (0.2.4, `dev plans/contracts/video-replace.md`);
   - `GET /videos?ids=`, public, what the site plays, at most 50, cached a minute.
 - **The admin page** at `/admin/media`, under Content in the sidebar, with its Images and Video tabs (`?tab=video`).
 - **Tables:** `media_image` and `media_use` (migration `media_0001`); `media_video` (`media_0002`).
+- **Jobs:** `media.delete_files`, a replaced video's old files deleted a day after the replace (0.2.4).
 - **Permissions:**
   - `media.image.upload` (upload and pick) and `media.image.manage` (alt text, replace, delete);
-  - `media.video.upload` (upload and pick) and `media.video.manage` (title, poster, captions, link, delete);
+  - `media.video.upload` (upload and pick) and `media.video.manage` (title, poster, captions, link, replace, delete);
   - both go to admin and editor, granted in the migration; an owner holds every permission.
 - **Hooks:**
   - seed: three images with alt text;
@@ -57,10 +59,11 @@ None of its own. Uploads need the kernel's public bucket: `STORAGE_PUBLIC_BUCKET
 
 ## Known limits
 
-- No audio or documents. Videos are kept as uploaded: no transcoding, resizing, live streams or resumable uploads; a video's file isn't replaced (delete it and upload again); one captions file each, in the site's language.
+- No audio or documents. Videos are kept as uploaded: no transcoding, resizing, live streams or resumable uploads; one captions file each, in the site's language.
 - No crops, focal points or sizes made on request.
 - No folders or tags in the library.
-- A replace's old files are deleted after its commit. One whose delete fails stays in the bucket, unreachable.
+- An image's replace deletes its old files after its commit; a video's, a day later, so a page already open plays the old file to its end. One whose delete fails stays in the bucket, unreachable.
+- A video's replace still sending when its panel closes is cancelled.
 
 ## Source and license
 

@@ -21,5 +21,6 @@ BODY_LIMITS = (
     # A video's first frame and what the browser read of it, the video itself going
     # straight to the bucket (decision 0080); and a captions file of up to 1 MB.
     ("POST", "/admin/videos", 5 * 1024 * 1024),
+    ("PUT", "/admin/videos/{video_id}/file", 5 * 1024 * 1024),
     ("PUT", "/admin/videos/{video_id}/captions", 2 * 1024 * 1024),
 )

@@ -240,13 +240,14 @@ textarea.mf-input.mf-media-alt {
   background: var(--mf-color-canvas);
 }
 
+/* A tile's length chip mixes the theme's well, as the board's does, not the canvas (VM Website's ask V6). */
 .mf-media-length {
   position: absolute;
   right: 6px;
   bottom: 6px;
   padding: 2px 6px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--mf-color-canvas) 86%, transparent);
+  background: color-mix(in srgb, var(--mf-color-well) 86%, transparent);
   color: var(--mf-color-text-strong);
   font-size: 0.75rem;
 }

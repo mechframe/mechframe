@@ -102,6 +102,9 @@ async def a_video(browser: Browser, data: bytes = MP4, **kwargs: Any) -> dict[st
         ("PUT", f"{VIDEOS}/{SOME}/captions"),
         ("DELETE", f"{VIDEOS}/{SOME}/captions"),
         ("DELETE", f"{VIDEOS}/{SOME}"),
+        ("POST", f"{VIDEOS}/{SOME}/uploads"),
+        ("PUT", f"{VIDEOS}/{SOME}/file"),
+        ("DELETE", f"{VIDEOS}/{SOME}/uploads/{SOME}"),
     ],
 )
 async def test_signed_out_is_401_and_a_member_is_403(
@@ -457,3 +460,210 @@ async def test_the_sites_policy_lets_the_video_tab_play_a_picked_file(browser: B
     assert "blob:" in media_src.split()
     others = [part for part in policy.split(";") if not part.strip().startswith("media-src")]
     assert not [part for part in others if "blob:" in part]
+
+
+# --- replace (media 0.2.4, `dev plans/contracts/video-replace.md`) ------------------------
+
+
+async def replace_ticket(
+    browser: Browser,
+    video_id: str,
+    data: bytes = WEBM,
+    *,
+    name: str = "Recut.webm",
+    kind: str = "video/webm",
+) -> Any:
+    return await browser.http.post(
+        f"{VIDEOS}/{video_id}/uploads",
+        json={"filename": name, "content_type": kind, "size": len(data)},
+    )
+
+
+async def replace(
+    browser: Browser,
+    video_id: str,
+    upload_id: str,
+    *,
+    sizes: Sequence[int] = (95_000, 1920, 1080),
+) -> Any:
+    duration, width, height = sizes
+    return await browser.http.put(
+        f"{VIDEOS}/{video_id}/file",
+        data={
+            "upload_id": upload_id,
+            "duration_ms": str(duration),
+            "width": str(width),
+            "height": str(height),
+        },
+        files={"frame": ("frame.webp", unique_image("WEBP", (width, height)), "image/webp")},
+    )
+
+
+async def _role(admin: Browser, *permissions: str) -> str:
+    role = f"videos-{uuid.uuid4().hex[:8]}"
+    made = await admin.http.post(
+        "/api/auth/admin/roles",
+        json={"id": role, "name": f"Videos {role[-8:]}", "permissions": list(permissions)},
+    )
+    assert made.status_code == 201, made.text
+    return role
+
+
+async def test_a_replace_keeps_the_id_and_what_staff_set_and_takes_the_new_file(
+    browser: Browser,
+) -> None:
+    await browser.as_new("member", "editor")
+    video = await a_video(browser)
+    one = f"{VIDEOS}/{video['id']}"
+    image = (await browser.upload(unique_image("JPEG", (1600, 900)))).json()
+    changed = await browser.http.patch(
+        one,
+        json={
+            "version": video["version"],
+            "title": "Live at the Paradise (recut)",
+            "youtube_url": "https://youtu.be/dQw4w9WgXcQ",
+            "poster_image_id": image["id"],
+        },
+    )
+    assert changed.status_code == 200, changed.text
+    captioned = await browser.http.put(
+        f"{one}/captions", files={"file": ("live.vtt", VTT, "text/vtt")}
+    )
+    assert captioned.status_code == 200, captioned.text
+    before = captioned.json()
+    old = stored(f"media/videos/{video['id']}/")
+
+    given = await replace_ticket(browser, video["id"])
+    assert given.status_code == 201, given.text
+    await put(given.json(), WEBM)
+    replaced = await replace(browser, video["id"], given.json()["id"])
+    assert replaced.status_code == 200, replaced.text
+    after = replaced.json()
+
+    assert after["id"] == video["id"]
+    assert after["version"] == before["version"] + 1
+    for kept in ("title", "youtube_url", "youtube_id", "poster_image_id", "captions", "created_at"):
+        assert after[kept] == before[kept], kept
+    assert after["uploaded_by"] == before["uploaded_by"]
+    assert (after["content_type"], after["filename"]) == ("video/webm", "Recut.webm")
+    assert (after["duration_ms"], after["width"], after["height"]) == (95_000, 1920, 1080)
+    assert after["bytes"] == len(WEBM)
+    assert after["src"] != before["src"]
+    assert after["src"].endswith(".webm")
+    assert after["used_in"] == []
+
+    # The old file and its first frame stay a day, so a page already playing it finishes.
+    now = stored(f"media/videos/{video['id']}/")
+    assert set(old) <= set(now)
+    await browser.run_jobs()
+    assert set(old) <= set(stored(f"media/videos/{video['id']}/"))
+
+    await browser.advance(24 * 60 * 60 + 1)
+    await browser.run_jobs()
+    left = stored(f"media/videos/{video['id']}/")
+    gone = set(old) - set(left)
+    assert gone, "the old files outlived their day"
+    assert all(not key.endswith(".vtt") for key in gone), "the captions went with the old file"
+    assert any(after["src"].endswith(key) for key in left)
+    assert set(left) == set(now) - gone
+
+
+async def test_a_video_with_its_first_frame_shows_the_new_files_frame(browser: Browser) -> None:
+    await browser.as_new("member", "editor")
+    video = await a_video(browser)
+    given = await replace_ticket(browser, video["id"])
+    await put(given.json(), WEBM)
+    replaced = await replace(browser, video["id"], given.json()["id"])
+    assert replaced.status_code == 200, replaced.text
+    assert replaced.json()["poster_image_id"] is None
+    assert replaced.json()["poster"]["url"] != video["poster"]["url"]
+    assert replaced.json()["poster"]["width"] == 1920
+
+
+async def test_a_ticket_for_another_video_or_a_new_one_is_422_and_its_file_gone(
+    browser: Browser,
+) -> None:
+    await browser.as_new("member", "editor")
+    first = await a_video(browser)
+    second = await a_video(browser)
+    held = stored(f"media/videos/{second['id']}/")
+
+    for_second = await replace_ticket(browser, second["id"])
+    await put(for_second.json(), WEBM)
+    crossed = await replace(browser, first["id"], for_second.json()["id"])
+    assert crossed.status_code == 422, crossed.text
+    assert crossed.json()["code"] == "kernel.upload_mismatch"
+    for _ in range(50):
+        if stored(f"media/videos/{second['id']}/") == held:
+            break
+        await asyncio.sleep(0.02)
+    assert stored(f"media/videos/{second['id']}/") == held
+
+    new_one = await ticket(browser)
+    await put(new_one)
+    refused = await replace(browser, first["id"], new_one["id"])
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "kernel.upload_mismatch"
+
+    unchanged = await browser.http.get(f"{VIDEOS}/{first['id']}")
+    assert (unchanged.json()["version"], unchanged.json()["src"]) == (
+        first["version"],
+        first["src"],
+    )
+
+
+async def test_bytes_that_arent_video_leave_the_video_as_it_was(browser: Browser) -> None:
+    await browser.as_new("member", "editor")
+    video = await a_video(browser)
+    data = b"%PDF-1.7 not a video" + b"\x00" * 64
+    given = await replace_ticket(browser, video["id"], data, name="Recut.mp4", kind="video/mp4")
+    await put(given.json(), data)
+    refused = await replace(browser, video["id"], given.json()["id"])
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "kernel.upload_mismatch"
+    read = await browser.http.get(f"{VIDEOS}/{video['id']}")
+    assert (read.json()["version"], read.json()["src"]) == (video["version"], video["src"])
+
+
+async def test_a_replace_of_no_such_video_is_404_and_its_ticket_checked_as_an_uploads(
+    browser: Browser,
+) -> None:
+    await browser.as_new("member", "editor")
+    missing = await replace_ticket(browser, str(uuid.uuid4()))
+    assert missing.status_code == 404, missing.text
+    assert missing.json()["code"] == "media.video_not_found"
+
+    video = await a_video(browser)
+    too_big = await browser.http.post(
+        f"{VIDEOS}/{video['id']}/uploads",
+        json={"filename": "Huge.mp4", "content_type": "video/mp4", "size": 500 * MB + 1},
+    )
+    assert too_big.status_code == 413, too_big.text
+    assert too_big.json()["code"] == "media.video_too_large"
+    not_video = await replace_ticket(browser, video["id"], name="Song.mp3", kind="audio/mpeg")
+    assert not_video.status_code == 415, not_video.text
+    assert not_video.json()["code"] == "media.not_video"
+
+
+async def test_replace_takes_manage_and_its_ticket_is_cancelled_there(
+    browser: Browser,
+) -> None:
+    await browser.as_new("member", "admin")
+    video = await a_video(browser)
+    uploader = browser.stranger()
+    await uploader.as_new("member", await _role(browser, "media.video.upload"))
+    refused = await replace_ticket(uploader, video["id"])
+    assert refused.status_code == 403, refused.text
+    nothing = await uploader.http.put(f"{VIDEOS}/{video['id']}/file")
+    assert nothing.status_code == 403, nothing.text
+
+    manager = browser.stranger()
+    await manager.as_new("member", await _role(browser, "media.video.manage"))
+    given = await replace_ticket(manager, video["id"])
+    assert given.status_code == 201, given.text
+    elsewhere = await manager.http.delete(f"{VIDEOS}/{SOME}/uploads/{given.json()['id']}")
+    assert elsewhere.status_code == 404, elsewhere.text
+    cancelled = await manager.http.delete(f"{VIDEOS}/{video['id']}/uploads/{given.json()['id']}")
+    assert cancelled.status_code == 204, cancelled.text
+    again = await manager.http.delete(f"{VIDEOS}/{video['id']}/uploads/{given.json()['id']}")
+    assert again.status_code == 404, again.text
