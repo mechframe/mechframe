@@ -1,0 +1,109 @@
+---
+feature: Step 5, the Marketplace: payments, shop and downloads (Vibrant Mindz's launch; MechFrame's v1.0 gate)
+status: approved
+approved: 2026-12-02, as recommended ("Approve as recommended": §8's nine answers); §8, 3's "where does it ship at launch?" stays the owner's to enter as rates on the admin
+plan: `dev plans/2026-12-02-next-session-m4v-step-5.md` §4, 3; `docs/plans/vibrant-mindz-module-plan.md` §5; `dev plans/contracts/entitlements.md` §2
+pr: — (each read from GitHub just before its push)
+---
+
+# Contract: the Marketplace
+
+## 1. Goal
+
+The Vibrified Marketplace opens: a fan buys a CD, vinyl, a poetry book, a one-of-one painting or a shirt, and it's shipped; or an exclusive video or rap battle, and downloads it. They pay on Stripe's own page, signed in or as a guest. Staff list products, ship and refund orders, and see who downloaded what, on VM Website's boards AdminProducts, AdminOrders, AdminDownloads and AdminPayments (`C:\DEV\VM Website\design\site\`). The site's own Shop, Product, Cart and Downloads pages (already built on stand-ins) read the modules' `public.ts`. Three modules, each usable alone where it can be: `payments` takes money for any module, `shop` sells, `downloads` delivers files, also to whoever another module grants them (hook 9).
+
+VM Website's recorded calls (`design\specs\backend-plan.md`), taken as given: cards, Apple Pay and Google Pay on hosted Stripe Checkout, PayPal later; USD with no sales tax at launch, Stripe Tax a switch for later; a painting has stock 1 and links to `portfolio`; the permissions `shop.product.manage`, `shop.order.manage` and `payments.settings.manage` (owner only).
+
+## 2. Interfaces
+
+**A. payments 0.1.0** (decision 0086). Settings (sealed `SecretStr`): `stripe_secret_key`, `stripe_webhook_secret`; plain: `currency` (`usd`, fixed once a checkout exists), `collect_tax` (false: Stripe Tax), `open` (false: §8, 4), `seller_name`, `seller_address`, `policies_url` (on receipts and Stripe's page). Permission `payments.settings.manage` (owner only).
+
+- **`payments.public`**, for modules that list it in `requires`:
+  - `await start(db, *, purpose: str, lines: Sequence[Line], user_id, email: str | None, success_path, cancel_path, shipping: Shipping | None) -> Checkout {id, url, expires_at}`: a Stripe Checkout Session, mode `payment`, card only (Apple Pay and Google Pay come with it on Stripe's page, so a completed session is paid), each line's `price_data` from the caller's own rows (§8, 2), expiring in 30 minutes. `purpose` is `<module>.<thing>:<id>`. `Line {name, amount (minor units, > 0), quantity, image: str | None}`; `Shipping {countries: tuple[str, ...], rates: tuple[Rate, ...]}`, at most 5 rates, `Rate {label, amount, min_days, max_days}`. 503 `payments.not_connected`; 503 `payments.closed` unless `open` or the person holds `payments.settings.manage` (a test order).
+  - `await checkout(db, id) -> Paid {id, purpose, status, live, currency, subtotal, shipping, tax, total, paid_at}`; `await details(db, id) -> Buyer {email, name, address, rate_label, card_last4}`, read from Stripe when asked, so payments keeps no one's address.
+  - `await refund(db, id, *, by) -> Refund {id, status, amount}`: the whole payment.
+  - `await connected(db) -> bool`, `await is_open(db) -> bool`, `await currency(db) -> str`, `await seller(db) -> Seller`.
+- **Events:** `payments.checkout.completed` `{checkout_id, purpose}`, `payments.checkout.expired` `{checkout_id, purpose}`, `payments.refund.issued` `{refund_id, checkout_id, purpose, amount, full}` (a refund made in Stripe's dashboard too).
+- **HTTP** (`/api/payments`): `POST /webhooks/stripe` (exempt from the cross-site check, as SPEC 15 has it): the signature checked with the sealed secret and Stripe's 300 s window (400 otherwise), the event's id kept once (a repeat is 200 and nothing), `checkout.session.completed`, `.expired` and `charge.refunded` handled in one transaction. `GET /admin/payments` → the board's page: the five steps (§8, 4), the provider, mode (test or live, from the key), the last verified event, the money settings. `PUT /admin/payments/stripe` `{secret_key, webhook_secret}`, `require_recent_auth()`, the key checked with Stripe before it's sealed (422 `payments.key_refused`); `DELETE` the same; `POST /admin/payments/check`: Stripe lists an enabled endpoint at this site's address with the three events.
+- **Dashboard** (hook 8): `SETUP` `payments.connect` ("Connect Stripe"); `ATTENTION` when checkouts lapse with no event from Stripe (its notices may be failing).
+
+**B. shop 0.1.0** (decision 0087; requires `payments ^0.1`, `media ^0.2`). Permissions `shop.product.manage` (admin, editor), `shop.order.manage` (admin). `SITE_OPTIONS = shop.public.Options(path="/shop")` (hook 12; VM Website's `"/marketplace"`): the pages' base for links, server copy and Stripe's return addresses.
+
+- **Products:** `Publishable` (hook 1); a category (`shop.category`, one) and tags (`shop.tag`: "CD", "Parental Advisory") through taxonomy (hook 2); pictures through `media.public` uses; `about` (hook 11: the release behind "Listen first", the painting in `portfolio`); one or more variants, each `{label, price, stock (null: unlimited), preorder, ships, delivers: [{type, id}]}`. A variant that doesn't ship sells one at a time. **Delivers** picks, through hook 11's `pick`, a thing of a type given by a module that's on and lists `shop.order.paid` in `events.listens`: so `downloads.file` now, licensing's and print-on-demand's later, and shop imports none of them.
+- **Public HTTP** (`/api/shop`): `GET /status` `{open, currency}`; `GET /products?category=&about=&cursor=` (published, 40 a page, `max-age=60`); `GET /products/{slug}`; `POST /quote` `{lines: [{variant_id, quantity 1-10}]}` (25 lines at most) → the lines at today's prices, stock and totals, gone ones flagged; `POST /checkout` `{lines, country?}` (`rate_limit("10/10m")`) → 201 `{url}`: the order made `pending` with its stock held, then `payments.start`, in one transaction (409 `shop.sold_out` naming the variants, 503 `shop.closed`). Whatever `start` refuses with (503 `payments.not_connected` or `payments.closed`, or an error from Stripe) rolls that transaction back: no order is kept and nothing stays held. A session Stripe made before a failed commit expires unanswered, its `.expired` finding no order; `GET /orders/mine` (signed in: the account's Orders and Downloads' "Things on their way", with "Track it"); `GET /orders/view/{key}` (the thank-you page's order, the key in Stripe's return address).
+- **Listens:** `payments.checkout.completed` → the order `paid` with Stripe's amounts and `details`, the receipt (`shop.receipt`), staff told (`shop.order_paid`), `shop.order.paid` emitted `{order_id, number, user_id, email, name, lines: [{line_id, title, quantity, delivers}]}`; `.expired` → stock given back; `payments.refund.issued` (full) → `refunded`, unshipped stock back, `shop.order.refunded` `{order_id, line_ids}`.
+- **Admin HTTP:** products `GET /admin/products?q=&category=&cursor=`, `POST`, `GET`/`PATCH`/`DELETE /admin/products/{id}` (`version`, 409 `shop.changed`; delete held while an order names it: unpublish instead), publish and unpublish; `GET`/`PUT /admin/rates`; orders `GET /admin/orders?q=&view=to_ship|shipped|digital|refunded&cursor=`, `GET /admin/orders/{id}`, `POST .../ship` `{tracking}` (emails `shop.shipped`), `POST .../refund` (409 `shop.already_shipped`, as the board offers Refund only before shipping), `POST .../receipt`, `GET /admin/orders.csv`.
+- **Hooks:** `ATTENTION` "2 orders are waiting to ship"; `SETUP` `shop.product` and `shop.publish`; `USES` (the products delivering each thing, so downloads shows "sold as" and holds a delete); `SEARCH` and `server_copy` (each product's page with Product JSON-LD, `/shop` itself); `privacy.py` (an erased person's orders keep their amounts, lose name, email and address); the web slot `shop.order.actions`, filled by a module that delivers (downloads' "Resend download links").
+- **Web:** Marketplace › Products, its editor and Orders, to the boards; `public.ts`: `useShopStatus`, `useProducts`, `useProduct`, `useCart` (the cart in the browser, as the site's stand-in keeps it), `useQuote`, `useCheckout`, `useMyOrders`, `useOrderView`.
+
+**C. downloads 0.1.0** (hook 9's first user). Permissions `downloads.file.manage` (admin, editor), `downloads.access.manage` (admin). Settings: `per_purchase` (5), `link_minutes` (5, at most 360), `email_guests` (true), `in_account` (true): the board's Rules.
+
+- **Files** in the private bucket at `downloads/<id>/<uuid>`, up to 2 GiB, straight from the browser through `kernel.uploads` (`public=False`): `POST /admin/files/uploads` → ticket, `POST /admin/files` `{upload_id, title}`, `GET /admin/files`, `PATCH` / `DELETE /admin/files/{id}` (409 `downloads.in_use` naming shop's `USES`). `REFS` gives `downloads.file`.
+- **Grants:** `GRANTS = (Purchases(),)` for `downloads.file`: a grant row not revoked whose `user_id` is the person's, or whose address is their confirmed one (a guest's purchase, joined on `auth.user.verified`).
+- **Listens:** `shop.order.paid` → a grant per delivered file (unique by file and order: a repeat delivery makes none), `per_purchase` uses, and `downloads.ready` mailed with a key per file (guests while `email_guests`; members too); `shop.order.refunded` → those lines' grants revoked (§8, 6); `auth.user.deleted` → theirs deleted.
+- **HTTP:** `GET /mine` (signed in, `in_account`) → each grant's file, size, bought, order and uses left; `POST /files/{id}/link` under `require_access("downloads.file", param="id", permission="downloads.file.manage")` → `{url, expires_at}`, a signed link of `link_minutes`: a grant of its own spends a use in its own transaction, checked again under a row lock (409 `downloads.used_up`); any other grant (an owner, staff, `memberships` later) spends none. `GET /keys/{key}` and `POST /keys/{key}/link` (public, `rate_limit("20/10m")`): the same for the emailed key's one grant (§8, 7). Admin: `GET /admin/grants?file=&q=&cursor=`, `POST /admin/grants/{id}/more` `{uses}`, `.../revoke`, `.../resend`, `POST /admin/orders/{order}/resend`.
+- **Hooks:** `ATTENTION` "Someone used all their downloads"; `privacy.py`; the slot `shop.order.actions`.
+- **Web:** Marketplace › Downloads to its board; `public.ts`: `useMyDownloads`, `useDownloadLink`, `useKey`.
+
+## 3. Data
+
+Money in integer minor units with the order's `currency`; every personal field under `privacy.py`. No row-level security: each route checks its permission.
+
+| Table (migration) | Columns |
+|---|---|
+| `payments_checkout` (`payments_0001`) | `id` PK; `provider_id` unique; `purpose` (indexed), `live`, `status` (`open`, `paid`, `expired`); `currency`; `subtotal`, `shipping`, `tax`, `total` (null until paid); `payment_ref`; `user_id` FK `auth_user` SET NULL; `created_at`, `expires_at`, `paid_at` |
+| `payments_refund` | `id`; `checkout_id` FK; `provider_id` unique; `amount`; `status` (`pending`, `succeeded`, `failed`); `by` FK SET NULL; `created_at`, `settled_at` |
+| `payments_event` | `provider_id` PK; `type`, `live`, `received_at`; kept 30 days (the job `payments.prune_events`) |
+| `shop_product` (`shop_0001`) | `id`; `slug` unique; `title`, `line`, `description_md`, `description_html`; `about_type`, `about_id` (both or neither); `Publishable`'s columns; `version`; times |
+| `shop_variant` | `id`; `product_id` FK CASCADE; `label`, `price` > 0, `stock` ≥ 0 or null, `held` ≥ 0, `preorder`, `ships`, `delivers` jsonb (≤ 10), `position`; `held <= stock` |
+| `shop_product_image` | `product_id`, `image_id`, `position`; PK the first two |
+| `shop_rate` | `id`, `label`, `amount`, `countries` char(2)[], `min_days`, `max_days`, `position` |
+| `shop_order` | `id`; `number` unique from 1001; `view_hash`; `status` (`pending`, `paid`, `expired`, `refunded`), `fulfilment` (`none`, `to_ship`, `shipped`); `checkout_id` unique; `user_id` FK SET NULL; `email`, `name`, `address` jsonb, `rate_label`, `card_last4`, `live`; the four amounts, `currency`; `tracking`; `created_at`, `paid_at`, `receipt_at`, `shipped_at`, `refunded_at` |
+| `shop_order_line` | `id`; `order_id` FK CASCADE; `variant_id` FK SET NULL; `product_title`, `variant_label`, `unit_price`, `quantity` 1-10, `ships`, `delivers` |
+| `downloads_file` (`downloads_0001`) | `id`; `key` unique; `title`, `filename`, `content_type`, `bytes`; `version`; `created_by` FK SET NULL; times |
+| `downloads_grant` | `id`; `file_id` FK RESTRICT; `source` (`shop.order:<id>`); `user_id` FK SET NULL, `email`; `uses_left`, `uses`; `key_hash` unique; `revoked_at`; `created_at`; unique (`file_id`, `source`) |
+
+## 4. Files, in four PRs, each `module-contract-lint`ed, tests first, a mutant each
+
+1. **payments 0.1.0** (decision 0086): `modules/payments/`; the `stripe` package with hashes in `requirements.txt` (`CLAUDE.md`'s Stack, `docs/TESTING.md`); `harness/stripe_fake.py`, a fake Stripe with its own hosted page that posts signed webhooks, so no suite calls Stripe.
+2. **shop 0.1.0** (decision 0087). 3. **downloads 0.1.0**. Each with its catalog row, OpenAPI, event schemas and host variables made again, and the recipes that sell (`collective-with-store`, `shop`).
+4. **The v1.0 gate** (SPEC 19): `dev plans/<date>-v1-gate-evidence.md`, once community's build (chat) is in too (§8, 9).
+
+No kernel change. VM Website gets each PR's number at its push and landing.
+
+## 5. Conventions this follows
+
+`CLAUDE.md` (Rules, Two lanes); SPEC 5 to 8, 11, 14.7, 15 and 19; `contracts/entitlements.md`, `featured.md` (hook 11), `video-and-players.md` (uploads, hook 12); the skills `stripe-shop-fulfillment` (the webhook writes orders; amounts from Stripe; idempotent), `module-contract-lint`, `alembic-multi-module-migrations`, `verify-real-pass`; comments' guest tokens (`token_hash`), discography's `delete_files` job.
+
+## 6. Non-goals
+
+- PayPal; subscriptions (`memberships`); discounts, gift cards, tips; partial refunds; delayed payment methods (bank debits, buy now pay later).
+- Weight- or carrier-priced shipping, labels, a carrier's tracking read back; taxes other than Stripe Tax's switch.
+- Licensing and the beat store (step 6), print-on-demand (step 7), artists' splits beyond the Payments page's line.
+- Importing products (the board's Import: WooCommerce holds only its samples); a cart kept on the server or across devices.
+- A file replaced in place; streaming instead of downloading; a manual "give access".
+
+## 7. Acceptance
+
+- **payments:** a bad or stale signature 400 and nothing written; one event twice changes once; paid, expired and a dashboard refund each emit once; a key Stripe refuses 422 and nothing sealed; the keys' save needs a recent sign-in and `payments.settings.manage` (anonymous 401, admin 403); closed refuses all but the owner's test order.
+- **shop:** prices and totals from the rows and Stripe, never the browser; a checkout whose `start` is refused keeps no order and holds no stock; two checkouts for a painting's last one, the second 409 `shop.sold_out` (a real race, `NOWAIT`), its stock back on expiry; a paid order's receipt, staff note and event once each; refund refused once shipped; Delivers offers only listening modules' types; each route's access; Vitest for the cart and the editor.
+- **downloads:** a grant per delivered file, once; a member's link spends one use, a guest's key one, the last 409; a guest's grant opens for an account only once its address is confirmed; a refund revokes; an owner's or editor's preview spends none; the file never public (a signed GET, `attachment`).
+- **E2E:** a guest buys a CD and a video on the fake Stripe page; the order is to ship; the video downloads by its emailed key and in the account; staff mark the CD shipped. A second order, the video alone, is refunded, and its key stops working. axe clean.
+- **Live:** test keys on staging, a test order end to end; VM Website measures the four admin boards at 1440 and 390; then live keys and the owner's first real order.
+
+## 8. Open questions
+
+1. **Connecting Stripe?** *Recommended:* you paste a restricted key and the webhook's signing secret on Payments ("Connect Stripe" opens that dialog, with the key's permissions listed). *The other way:* Stripe Connect's sign-in, which needs a VybeCode platform account at Stripe first.
+2. **Prices?** *Recommended:* sent with each checkout from the site's own rows, so nothing is copied into Stripe and staff never see a Stripe id. *The other way:* each variant synced to a Stripe Product and Price on save, as the `stripe-shop-fulfillment` skill does.
+3. **Shipping by region?** Stripe's page shows one fixed list of rates whatever the address. *Recommended:* each rate covers a set of countries; with more than one region the cart asks "Ships to" first (a picker VM Website draws), and Stripe takes an address only there. *The other way:* every rate shown on Stripe's page for every country shipped to, the buyer picking. And where does it ship at launch?
+4. **Opening the Marketplace?** *Recommended:* payments' own switch (the board's step 5, "Open it"), since the shop module must already be on for products and the test order; until it's on, the site says it's opening soon and only you can check out. *The other way:* the Features switch the board names, with the test order run some other way.
+5. **Stock during checkout?** *Recommended:* held for Stripe's 30 minutes, so a painting can't sell twice. *The other way:* taken at payment, and a second buyer refunded.
+6. **Refunds?** *Recommended:* the whole order, before it ships, as the board offers; unshipped stock goes back and the order's downloads stop. *The other way:* downloads kept after a refund.
+7. **Guests' downloads?** *Recommended:* the emailed link opens a small page (`<path>/downloads/<key>`, for VM Website to draw) with Download, counting uses as the account does, for as long as the purchase stands. *The other way:* no key page: a guest signs up with that address to download.
+8. **Defaults?** *Recommended:* 5 downloads a purchase, links of 5 minutes (SPEC's default), files up to 2 GB.
+9. **Order?** *Recommended:* these three PRs now, and community's build when VM Website's boards are in; the v1.0 gate after both. The product editor, the thank-you, closed and sold-out states, a variant picker and an empty Downloads aren't on a board: MechFrame draws its admin ones on the kit, the site's are VM Website's.
+
+## Changes after approval
+
+- **A refused checkout start** (CodeRabbit on #207): §2 B made the order `pending` and held its stock before `payments.start` but named no release if `start` refused, so a one-of-one could stay held. The order, its hold and `start` are now one transaction, rolled back on any refusal; §7 checks it.
+- **The refund in the e2e** (CodeRabbit on #207): §7's e2e refunded the video from the order whose CD had shipped, which §2 B refuses (a refund is the whole order, before shipping). The refund is now a second order's, the video alone.
