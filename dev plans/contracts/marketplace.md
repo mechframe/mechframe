@@ -1,7 +1,7 @@
 ---
 feature: Step 5, the Marketplace: payments, shop and downloads (Vibrant Mindz's launch; MechFrame's v1.0 gate)
-status: draft
-approved: —
+status: approved
+approved: 2026-12-02, as recommended ("Approve as recommended": §8's nine answers); §8, 3's "where does it ship at launch?" stays the owner's to enter as rates on the admin
 plan: `dev plans/2026-12-02-next-session-m4v-step-5.md` §4, 3; `docs/plans/vibrant-mindz-module-plan.md` §5; `dev plans/contracts/entitlements.md` §2
 pr: — (each read from GitHub just before its push)
 ---
