@@ -1,6 +1,7 @@
 // Players measured against VM Website's AdminPlayers board (featured 0.2.0's board
 // check: F1, F2 and F4) and the picker's upload rows it draws for 0.2.1 ("Add
-// track" and "Uploading track"), in both themes at 1440 and at a phone's 390.
+// track" and "Uploading track"), and 0.2.2's pictures (F5 and F6: the mark 78 by 44 with its
+// border inside, 8px corners, the fill night), in both themes at 1440 and at a phone's 390.
 // featured's admin reads are answered here with the board's own rows, so nothing is
 // seeded; the upload is left on its way. Sizes the boards fix in code are compared
 // as numbers; a height that rides on the font is its own line (the harness has no
@@ -55,6 +56,67 @@ async function standIns(page: Page): Promise<void> {
     },
   );
 }
+
+// featured 0.2.2's board check (F5 and F6): a video player's rows, each picture the board draws.
+const VIDEO = "media.video";
+const COVER = "/stand-in/cover.png";
+const VIDEO_TITLE = "[Video title]";
+const film = (n: number, title: string, image: string | null) => ({ type: VIDEO, id: ID(n), title, line: "Video", image, path: `/videos/${String(n)}`, kind: null, live: true });
+const filmed = (n: number, title: string, image: string | null) => ({ ...placed(n, title, ""), item: { type: VIDEO, id: ID(n) }, ref: film(n, title, image) });
+const VIDEO_ROWS = [
+  { ...placed(10, VIDEO_TITLE, ""), item: null, ref: null, link: { url: "https://youtu.be/aaaaaaaaaaa", video_id: "aaaaaaaaaaa", title: VIDEO_TITLE, kind: null } },
+  filmed(11, "[Video with a poster]", COVER),
+  filmed(12, "[Video with no poster]", null),
+  { ...placed(13, "[Track with a cover]", "Unified Vibration, Vibrant Mindz"), ref: { ...ref(13, "[Track with a cover]", "Unified Vibration, Vibrant Mindz"), image: COVER } },
+];
+const VIDEOS = slot("videos", "Videos", [VIDEO, TRACK, "youtube"], "the homepage, in the Videos bar", VIDEO_ROWS.length);
+
+/** A video player's reads answered with the board's rows, and its pictures with one PNG. */
+async function videoStandIns(page: Page): Promise<void> {
+  await page.route(`**${COVER}`, (route) => route.fulfill({ contentType: "image/png", body: Buffer.from(PNG, "base64") }));
+  await page.route(
+    (url) => url.pathname.startsWith("/api/featured/admin/slots"),
+    async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.fallback();
+        return;
+      }
+      if (new URL(route.request().url()).pathname.endsWith("/videos")) await route.fulfill({ json: { ...VIDEOS, items: VIDEO_ROWS } });
+      else await route.fulfill({ json: { items: [VIDEOS], types: [{ type: VIDEO, label: "Videos" }, { type: TRACK, label: "Tracks" }], site_names: true } });
+    },
+  );
+}
+
+/** A 1 by 1 PNG. */
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+/** `value` for `property` as the page computes it: a token's colour. */
+async function computed(page: Page, property: string, value: string): Promise<string> {
+  return page.evaluate(
+    ([name, given]) => {
+      const probe = document.createElement("span");
+      probe.style.setProperty(name, given);
+      document.body.append(probe);
+      const got = getComputedStyle(probe).getPropertyValue(name);
+      probe.remove();
+      return got;
+    },
+    [property, value] as const,
+  );
+}
+
+/** The board's picture fill in each theme: night where the theme has it (Vibrant Mindz), else the well. */
+const FILL: Record<keyof typeof THEMES, string> = {
+  "vibrant-mindz": "var(--mf-color-palette-night)",
+  "machined-light": "var(--mf-color-well)",
+};
+
+const pictureOf = (locator: Locator) =>
+  locator.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const box = node.getBoundingClientRect();
+    return { width: box.width, height: box.height, corners: style.borderRadius };
+  });
 
 const styleOf = (locator: Locator) =>
   locator.evaluate((node) => {
@@ -124,6 +186,41 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(sideways, `sideways in the picker ${at}`).toBeLessThanOrEqual(0);
       await going.getByRole("button", { name: "Cancel the upload of [file name 2].wav" }).click();
       await picker.getByRole("button", { name: "Done" }).click();
+    }
+  });
+}
+
+for (const [name, canvas] of Object.entries(THEMES)) {
+  test(`A video player's pictures sit as VM Website's board draws them: 8px corners, the mark 78 by 44 (${name})`, async ({ page }) => {
+    const admin = await makeUser(page.request, "players-pictures", { totp: true, roles: ["member", "admin"] });
+    await videoStandIns(page);
+    await signInTo(page, admin, "/admin/featured");
+
+    for (const size of WIDTHS) {
+      await page.setViewportSize(size);
+      await page.goto("/admin/featured");
+      await theme(page, name, canvas);
+      const at = `${String(size.width)}px`;
+      const list = page.getByRole("list", { name: "The Videos, in order" });
+      await expect(list.getByText("[Track with a cover]")).toBeVisible();
+      const fill = await computed(page, "background-color", FILL[name as keyof typeof THEMES]);
+
+      // F5: YouTube's mark 78 by 44 with its border inside, so a video row is the board's 69 at 1440.
+      // F6: the mark's corners 8px, and its fill the board's night (the well where there's no night).
+      const mark = list.getByRole("img", { name: "YouTube" });
+      expect.soft(await pictureOf(mark), `the mark ${at}`).toEqual({ width: 78, height: 44, corners: "8px" });
+      expect.soft(await mark.evaluate((node) => getComputedStyle(node).backgroundColor), `the mark's fill ${at}`).toBe(fill);
+      if (size.width === 1440) {
+        const row = list.getByRole("listitem").filter({ hasText: VIDEO_TITLE });
+        expect.soft((await boxOf(row, "the video's row")).height, `the video's row ${at}`).toBeCloseTo(69, 0);
+      }
+
+      // F6: a poster, a video with none, and a cover, each at 8px; the one with no poster filled as the mark.
+      const pictures = list.locator(".mf-featured-cover");
+      expect.soft(await pictureOf(pictures.nth(0)), `the poster ${at}`).toEqual({ width: 78, height: 44, corners: "8px" });
+      expect.soft(await pictureOf(pictures.nth(1)), `no poster ${at}`).toEqual({ width: 78, height: 44, corners: "8px" });
+      expect.soft(await pictures.nth(1).evaluate((node) => getComputedStyle(node).backgroundColor), `no poster's fill ${at}`).toBe(fill);
+      expect.soft(await pictureOf(pictures.nth(2)), `the cover ${at}`).toEqual({ width: 44, height: 44, corners: "8px" });
     }
   });
 }
