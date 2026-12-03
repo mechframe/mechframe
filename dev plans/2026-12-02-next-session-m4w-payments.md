@@ -19,7 +19,7 @@ See `docs/HANDOFF.md` for what landed. At the close: `main` held #207 (both cont
 ## 4. The job, in order
 
 1. **payments 0.1.0**, `marketplace.md` §2 A and §4's first PR:
-   - the `stripe` package added to `requirements.in`, re-pinned with hashes (`docs/COMMANDS.md`), and `docs/TESTING.md`'s and `CLAUDE.md`'s Stack lines;
+   - the `stripe` package added to `requirements.in`, re-pinned with hashes (`docs/COMMANDS.md`), and the Stack line in `CLAUDE.md` and `AGENTS.md` (they hold the same text);
    - `harness/stripe_fake.py`: the Checkout Session, a fake hosted page for the e2e, and signed webhook events;
    - the module: its sealed settings, `payments.public`, the three events, the webhook (signature, Stripe's 300 s window, each event id once, one transaction), the admin page and its five steps, the dashboard's `SETUP` and `ATTENTION`.
    Write decision 0086 with it. The `stripe-shop-fulfillment` skill has the traps: amounts from Stripe, never the browser; integer minor units.
