@@ -21,3 +21,10 @@ One PR: featured 0.2.2 (patch), `modules/featured/CHANGELOG.md`, then the versio
 - Suites: the changed module's tests, `tests/`, `kernel/tests/contract/`, lint, types, Vitest, featured's e2e specs locally; CI's full suite gates landing. PR number from GitHub just before the push; send it to VM Website's newest Dev session at the push and the landing.
 - Landing is one chain: fetch, ancestor check, push to main, and only then delete the branches (never a `;` before the cleanup). Ask the main lane before landing if it is waiting on CI.
 - Report in the PR and in a "Result" section here; the main lane writes the handoff.
+
+## Result (side lane, 2026-12-02)
+
+- **#208, featured 0.2.2** (branch `claude/featured-f5-f6-players-44be67`): F5 and F6 in `featured.css`. `.mf-featured-cover--none, .mf-featured-mark` are `border-box` and filled `var(--mf-color-palette-night, var(--mf-color-well))`; `.mf-featured-cover` and `.mf-featured-mark` take `--mf-radius-sm`. The empty picture shares the mark's rule and the board draws it the same (78 x 44, night, border inside), so it took both.
+- **Tests first:** a second test in `modules/featured/tests/e2e/boards.spec.ts` (a video player stood in: a link, a poster, no poster, a cover), both themes at 1440 and 390. Before the fix it read VM Website's numbers (the mark 80 x 46 at 12 px, the row 71, the fill `rgb(4, 6, 13)`); after it, featured's 9 specs pass. Five mutants (no border-box, covers at md, the mark at md, night without its fallback, the well only), each caught.
+- **Local:** featured's tests, `tests/` and `kernel/tests/contract/` (837 passed), Vitest (1438), ruff, black, mypy, ESLint, tsc. The regenerated files changed only the version; `api:check` differs from main on line endings alone.
+- **For the main lane:** CLAUDE.md's module table still says featured 0.2.1; fold 0.2.2 in at the handoff once #208 lands.

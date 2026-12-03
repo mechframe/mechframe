@@ -1,5 +1,9 @@
 # Changelog: featured
 
+## 0.2.2
+
+- VM Website's board check of 0.2.1's Players (`AdminPlayers.dc.html`), with the owner's calls: YouTube's mark and a picture with nothing to show keep their 1 px border inside the box, so the mark is the board's 78 by 44 and a video's row 69 px at 1440, not 71 (F5); covers, posters and the mark take `--mf-radius-sm`, 8 px in both themes, and the mark and an empty picture are filled night where the theme has it (`--mf-color-palette-night`, Vibrant Mindz), the kit's well elsewhere (F6). The boards spec measures each in both themes at 1440 and 390.
+
 ## 0.2.1
 
 - The picker's uploads (`dev plans/contracts/video-and-players.md` §2 G, decision 0084): it draws the `refs.upload` entries of the type it adds (decision 0081) for a person holding the entry's permission and `featured.placement.manage`: the button and hint at its top, a row per file with its percent and Cancel, then the thing made added to the list, its words from the entry's `readiness` until that answers null. Files go one at a time, go on after the picker closes, and the page asks before it's left while one is going.

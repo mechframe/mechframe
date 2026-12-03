@@ -159,17 +159,20 @@
   width: 44px;
   height: 44px;
   flex: none;
-  border-radius: var(--mf-radius-md);
+  border-radius: var(--mf-radius-sm);
   object-fit: cover;
   display: block;
 }
 
+/* A picture with nothing to show: its border inside the box, filled as VM Website's boards
+ * draw it (night, which only Vibrant Mindz has; elsewhere the kit's well). */
 .mf-featured-cover--none,
 .mf-featured-mark {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--mf-color-well);
+  background: var(--mf-color-palette-night, var(--mf-color-well));
   border: 1px solid var(--mf-color-border);
   color: var(--mf-color-text-muted);
 }
@@ -179,7 +182,7 @@
   width: 78px;
   height: 44px;
   flex: none;
-  border-radius: var(--mf-radius-md);
+  border-radius: var(--mf-radius-sm);
 }
 
 .mf-featured-words {
