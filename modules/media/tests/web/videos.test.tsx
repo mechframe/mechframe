@@ -755,6 +755,54 @@ describe("Replace in the video's panel", () => {
     expect(screen.queryByText(/didn't go through/)).toBeNull();
   });
 
+  it("keeps a second replace's row when the first, cancelled while its ticket was asked for, ends after it starts (Codex and CodeRabbit on #209)", async () => {
+    playable();
+    const asked = library({
+      "GET /api/media/admin/videos": listed,
+      [`GET /api/media/admin/videos/${BARE.id}`]: opened,
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      [`DELETE /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}`]: { status: 204 },
+    });
+    // The first ticket's answer waits until the second replace is sending.
+    const answer = globalThis.fetch;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    let first = true;
+    vi.stubGlobal("fetch", async (request: Request) => {
+      if (first && request.method === "POST" && new URL(request.url).pathname.endsWith("/uploads")) {
+        first = false;
+        await held;
+      }
+      return answer(request);
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+
+    await userEvent.upload(await screen.findByLabelText("Replace the file"), RECUT());
+    await screen.findByRole("progressbar", { name: "Replacing Recut.webm" });
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.upload(screen.getByLabelText("Replace the file"), new File([new Uint8Array(4096)], "Second.webm", { type: "video/webm" }));
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+
+    // The first's ticket comes back now: it was cancelled, so its ticket goes and it ends.
+    release();
+    await vi.waitFor(() => {
+      expect(asked.filter((entry) => entry.method === "DELETE")).toHaveLength(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+
+    expect(screen.getByRole("progressbar", { name: "Replacing Second.webm" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Replace" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(Bucket.puts[0]?.aborted).toBe(true);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
   it("says so once replaced, reads the new file's facts, and keeps a title typed to save on the new version", async () => {
     playable();
     const saved: number[] = [];

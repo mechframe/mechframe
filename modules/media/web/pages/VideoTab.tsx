@@ -527,8 +527,12 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     } catch (error) {
       if (!controller.signal.aborted) toast({ tone: "danger", text: failure(error) });
     } finally {
-      if (replaceSignal.current === controller) replaceSignal.current = null;
-      setReplacing(null);
+      // A replace cancelled while its ticket was asked for ends after the next one starts:
+      // only the replace still sending may clear the row and the panel's buttons.
+      if (replaceSignal.current === controller) {
+        replaceSignal.current = null;
+        setReplacing(null);
+      }
     }
   }
 
