@@ -67,6 +67,28 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     // Opened and played, it plays from the bucket: the file's metadata loads with the picture's
     // own size, and the clock moves.
     await video.click();
+
+    // The panel against its board (VM Website's AdminMedia, its Video states; asks V2 and V3,
+    // `2026-12-02-adminmedia-video-tab-parity.md`): the board's preview is 14px above its first
+    // field, and the poster's own margin made the site's 16; the Title's words sit 1px higher in
+    // the field (9px above and below the line became 8px and 10px; the box stays 40px).
+    const panel = await page.evaluate(() => {
+      const preview = document.querySelector(".mf-media-stage img");
+      const form = document.querySelector(".mf-media-describe");
+      const input = form?.querySelector("input.mf-input");
+      const label = form?.querySelector("label");
+      if (!preview || !input || !label) throw new Error("the video's panel isn't drawn");
+      const drawn = getComputedStyle(input);
+      return {
+        gap: label.getBoundingClientRect().top - preview.getBoundingClientRect().bottom,
+        padding: [drawn.paddingTop, drawn.paddingBottom],
+        height: input.getBoundingClientRect().height,
+      };
+    });
+    expect(panel.gap).toBeCloseTo(14, 1);
+    expect(panel.padding).toEqual(["8px", "10px"]);
+    expect(panel.height).toBe(40);
+
     await page.getByRole("button", { name: `Play ${title}` }).click();
     const player = page.getByLabel(title, { exact: true }).and(page.locator("video"));
     await expect(player).toHaveAttribute("src", /\/e2e-public\/media\/videos\/[0-9a-f-]+\/[0-9a-f-]+\.webm$/);
@@ -141,7 +163,18 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const tiled = getComputedStyle(tile);
       const pill = one(".mf-media-thumb .mf-pill");
       const decoration = getComputedStyle(one(".mf-media-describe .mf-switch-label"));
+      const row = getComputedStyle(one(".mf-media-describe .mf-switch-row"));
       return {
+        // Ask V4: the lead's words name the videos too. Ask V5: Only decoration is the board's plain row.
+        lead: one(".mf-admin-page-lead").textContent,
+        row: {
+          display: row.display,
+          justify: row.justifyContent,
+          align: row.alignItems,
+          gap: row.gap,
+          padding: [row.paddingTop, row.paddingBottom],
+          rule: row.borderTopWidth,
+        },
         panelTop: one(".mf-media-panel").getBoundingClientRect().top,
         gridTop: one(".mf-media-grid").getBoundingClientRect().top,
         tileCorner: tiled.borderTopLeftRadius,
@@ -175,6 +208,15 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect(drawn.alertWhat).toBe("16px");
     expect(drawn.hintWeight).toBe("400");
     expect(drawn.decoration).toEqual({ size: "16px", weight: "400" });
+    expect(drawn.lead).toBe("Every image and video the site uses. Upload once, use it anywhere.");
+    expect(drawn.row).toEqual({
+      display: "flex",
+      justify: "space-between",
+      align: "center",
+      gap: "16px",
+      padding: ["0px", "0px"],
+      rule: "0px",
+    });
     expect(drawn.usedIn).toBe(drawn.info);
     expect(drawn.lines).toEqual([
       ".mf-admin-page-lead normal",

@@ -1,5 +1,15 @@
 # Changelog: media
 
+## 0.2.3
+
+- The admin drawn to VM Website's AdminMedia board (its asks V2 to V5, measured on the Video tab and the image panel):
+  - **V2:** a video's preview is 14px above the Title, not 16: the poster `<img>` carried the image preview's 2px margin inside the stage, on top of the stage's own 2px and the panel's 12px.
+  - **V3:** the Title and YouTube link words sit 1px higher in their fields (the video form's one-line fields take 8px above the line and 10px below, not 9 and 9; the box stays 40px).
+  - **V4:** the page's lead reads "Every image and video the site uses. Upload once, use it anywhere."
+  - **V5:** Only decoration is the board's plain row (no rule above it, no 12px above and below) in an image's panel and in the picker, which share the form.
+- The e2e spec measures each: the preview's gap and the fields' padding on an uploaded video's panel, and the lead and the row on the image panel.
+- Not done here: V1, Replace for a video, a new route that waits for a contract.
+
 ## 0.2.2
 
 - The Video tab's tiles are named by the words they show, in their order: "3:12 file.webm No captions, Title" (the length, the file, the pill, then the title), where the name was "file.webm: Title, 3:12, no captions". A name has to hold its visible words (WCAG 2.5.3), which axe's `label-content-name-mismatch` found in a browser once the e2e server had a bucket to upload a video to; the Vitest suite couldn't see it. The tile's own text now has the space between the length and the file's name that the name has. No other change.

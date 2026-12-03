@@ -13,9 +13,9 @@ Overwritten every session. This one: 2026-12-02, about 13:00 to 17:15 Eastern, C
 
 ## Next
 
-1. **Main lane:** `dev plans/2026-12-02-next-session-m4v-step-5.md`: land this PR, then VM Website's V1 to V3 on media's Video tab (Dev 36's measures arrived at the close: V2 and V3 are CSS fixes, V1 a Replace for a video that needs a contract change), then the owner's pick: step 5's contract (payments, shop, downloads; `downloads` is hook 9's first user), community's build, or VM Website's items.
+1. **Main lane:** `dev plans/2026-12-02-next-session-m4v-step-5.md`: VM Website's V1 (Replace for a video, a contract first) and F5 and F6 (featured's Players); V2 to V5 landed in media 0.2.3 (#203). Then the owner's pick: step 5's contract (payments, shop, downloads; `downloads` is hook 9's first user), community's build, or VM Website's items.
 2. **Side lane:** it is mid-job (the Moderation queue screen), so no new prompt was written; M20's prompt moved to `dev plans/done/` with its Result.
-3. **VM Website** (Dev 36) has #196, #197 and #200's numbers and was told its V1 to V3 are queued (its record: `C:\DEV\VM Website\dev plans\2026-12-02-adminmedia-video-tab-parity.md`); hook 9 needs nothing of it unless a page locks something.
+3. **VM Website** (Dev 36 and Dev 37) has #196, #197 and #200's numbers; its V2 to V5 are in #203, and V1, F5 and F6 are queued (its records: `C:\DEV\VM Website\dev plans\2026-12-02-adminmedia-video-tab-parity.md` and `2026-12-02-board-calls.md`).
 
 ## Open questions for the owner
 

@@ -124,6 +124,13 @@ textarea.mf-input.mf-media-alt {
   font-weight: normal;
 }
 
+/* And the board's plain row, not the kit's admin row with its rule and 12px above and below
+   (VM Website's ask V5): the board draws a flex row, space between, centred, 16px apart. */
+.mf-media-describe .mf-switch-row {
+  padding: 0;
+  border-top: 0;
+}
+
 .mf-media-facts {
   display: flex;
   flex-direction: column;
@@ -190,6 +197,13 @@ textarea.mf-input.mf-media-alt {
 .mf-media-describe {
   display: grid;
   gap: 0.75rem;
+}
+
+/* The video panel's one-line fields: the words 1px higher than the kit's 9px above and below, as
+   the board's fields draw them (VM Website's ask V3); the box stays 40px. */
+.mf-media-describe--video input.mf-input {
+  padding-top: 0.5rem;
+  padding-bottom: 0.625rem;
 }
 
 /* The Video tab (VM Website's AdminMedia board, its Video states; the video
@@ -262,9 +276,12 @@ textarea.mf-input.mf-media-alt {
   margin-bottom: 0.125rem;
 }
 
+/* No margin of the image preview's own: the stage's 2px and the panel's 12px make the board's 14px
+   under a video's preview (VM Website's ask V2; the poster's 2px made 16). */
 .mf-media-preview--video,
 .mf-media-player {
   display: block;
+  margin-bottom: 0;
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;

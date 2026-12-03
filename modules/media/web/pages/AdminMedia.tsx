@@ -121,7 +121,7 @@ export default function AdminMedia() {
     <AdminPage
       page="Media"
       title="Media"
-      lead="Every image the site uses. Upload once, use it anywhere."
+      lead="Every image and video the site uses. Upload once, use it anywhere."
       actions={
         <>
           <input ref={input} type="file" accept={ACCEPT} className="mf-media-file" aria-label="Upload an image" tabIndex={-1} onChange={(event) => void upload(event)} />

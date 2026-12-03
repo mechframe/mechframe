@@ -504,7 +504,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
           </>
         )}
       </div>
-      <form className="mf-media-describe" onSubmit={(event) => void save(event)} noValidate>
+      <form className="mf-media-describe mf-media-describe--video" onSubmit={(event) => void save(event)} noValidate>
         <Field id={`${fields}-title`} label="Title: what the site calls it" error={problem.title ?? problem.form}>
           <Input
             value={shownTitle}
