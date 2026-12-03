@@ -1,5 +1,13 @@
 # Changelog: media
 
+## 0.2.4
+
+- **Replace for a video** (VM Website's ask V1, `dev plans/contracts/video-replace.md`): the open video's panel has Replace between Copy link and Delete, for `media.video.manage`. The new file gets an upload's checks in the browser (MP4 or WebM, 500 MB, H.264 and AAC, that it plays, its first frame) and goes straight to the bucket under the video's own id; its row ("Replacing video-4.webm", the bar, Cancel until the file is in the bucket) holds the preview's place while the panel's buttons wait. The id, title, poster, captions and YouTube link stay, so every page that places it plays the new file; a title or link typed and not saved stays and saves on the new version.
+  - Routes: `POST /admin/videos/{id}/uploads` and `DELETE /admin/videos/{id}/uploads/{upload_id}` (the ticket, and its cancel, under the video's id), `PUT /admin/videos/{id}/file` (the new file, 422 `kernel.upload_mismatch` for a ticket begun for another video or for a new one, its landed file deleted). All three take `media.video.manage`; the replace has its own cancel route, so an upload's cancel keeps the access it had.
+  - The old file and its frame go to a new job, `media.delete_files`, a day after the replace, so a page already open plays the old file to its end. The new first frame takes the next of `media_file_version_seq`. Audit `media.video.replaced`. No table, column or migration.
+  - `replaceVideo(id, file, sent, signal, finishing?)` in `components/videos.ts`, sharing `uploadVideo`'s checks and its PUT to the bucket.
+- **V6:** a tile's length chip mixes the theme's well at 86%, not the canvas, as the board's does.
+
 ## 0.2.3
 
 - The admin drawn to VM Website's AdminMedia board (its asks V2 to V5, measured on the Video tab and the image panel):
@@ -8,7 +16,7 @@
   - **V4:** the page's lead reads "Every image and video the site uses. Upload once, use it anywhere."
   - **V5:** Only decoration is the board's plain row (no rule above it, no 12px above and below) in an image's panel and in the picker, which share the form.
 - The e2e spec measures each: the preview's gap and the fields' padding on an uploaded video's panel, and the lead and the row on the image panel.
-- Not done here: V1, Replace for a video, a new route that waits for a contract.
+- Not done here: V1, Replace for a video, a new route that waited for a contract (0.2.4).
 
 ## 0.2.2
 

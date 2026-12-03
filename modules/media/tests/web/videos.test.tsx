@@ -5,7 +5,7 @@
  * `refs.upload` entry, and the Video tab's states. Every answer comes from a
  * fetch that answers by method and path.
  */
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -14,7 +14,7 @@ import { renderWithKernel, testUser } from "@/kernel/testing";
 
 import type { Video } from "../../web/api";
 import uploader from "../../web/components/videoUploader";
-import { FRAME_WIDTH, VideoRefused, check, codecProblem, firstFrame, measure, mp4Codecs, titleOf, videoType } from "../../web/components/videos";
+import { FRAME_WIDTH, VideoRefused, check, codecProblem, firstFrame, measure, mp4Codecs, replaceVideo, titleOf, videoType } from "../../web/components/videos";
 import media from "../../web/module.web";
 import AdminMedia from "../../web/pages/AdminMedia";
 import { VideoTab, length, size } from "../../web/pages/VideoTab";
@@ -531,5 +531,372 @@ describe("reading an MP4 after a cancel (CodeRabbit on #188)", () => {
     controller.abort();
 
     await expect(mp4Codecs(mp4([track("vide", "avc1")]), controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+// --- Replace for a video (V1, `dev plans/contracts/video-replace.md`) ---------------------------
+
+/** The bucket's side of an XMLHttpRequest PUT: held until the test lands it, aborted as the browser would. */
+class Bucket {
+  static puts: Bucket[] = [];
+  upload: { onprogress: ((event: { loaded: number }) => void) | null } = { onprogress: null };
+  status = 0;
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  url = "";
+  aborted = false;
+  open(_method: string, url: string) {
+    this.url = url;
+  }
+  setRequestHeader() {
+    return undefined;
+  }
+  send() {
+    Bucket.puts.push(this);
+  }
+  abort() {
+    this.aborted = true;
+    this.onabort?.();
+  }
+  progress(loaded: number) {
+    this.upload.onprogress?.({ loaded });
+  }
+  land() {
+    this.status = 200;
+    this.onload?.();
+  }
+}
+
+const PLAYED = ["videoWidth", "videoHeight", "duration", "currentTime", "load", "src"] as const;
+let saved: [string, PropertyDescriptor | undefined][] = [];
+
+/** A browser that plays a 4-second 1280 × 720 WebM and draws its first frame, and a bucket that holds each PUT. */
+function playable() {
+  Bucket.puts = [];
+  vi.stubGlobal("XMLHttpRequest", Bucket);
+  Object.assign(URL, { createObjectURL: vi.fn(() => "blob:local/2"), revokeObjectURL: vi.fn() });
+  saved = PLAYED.map((key) => [key, Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, key)]);
+  Object.defineProperties(HTMLVideoElement.prototype, {
+    videoWidth: { configurable: true, get: () => 1280 },
+    videoHeight: { configurable: true, get: () => 720 },
+    duration: { configurable: true, get: () => 4 },
+    currentTime: { configurable: true, get: () => 0, set: () => undefined },
+    load: { configurable: true, value: () => undefined },
+    src: {
+      configurable: true,
+      get: () => "",
+      set(this: HTMLVideoElement, value: string) {
+        if (value) queueMicrotask(() => this.dispatchEvent(new Event("loadeddata")));
+      },
+    },
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done: BlobCallback, type?: string) => {
+    done(new Blob(["frame"], type ? { type } : {}));
+  });
+}
+
+const TICKET = { id: "77777777-7777-4777-8777-777777777777", url: "https://bucket.test/uploads/7", headers: { "content-type": "video/webm" }, expires_at: "2026-12-02T23:00:00+00:00" };
+const RECUT = () => new File([new Uint8Array(2048)], "Recut.webm", { type: "video/webm" });
+
+type Asked = { method: string; path: string; fields?: string[] };
+
+/** The video element as jsdom has it, after `playable`. */
+function unplayable() {
+  for (const [key, descriptor] of saved) {
+    if (descriptor) Object.defineProperty(HTMLVideoElement.prototype, key, descriptor);
+    else Reflect.deleteProperty(HTMLVideoElement.prototype, key);
+  }
+  saved = [];
+}
+
+/** The library's answers by method and path, and every request asked of it, a form's field names with it. */
+function library(answers: Record<string, Answer>): Asked[] {
+  const asked: Asked[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      const entry: Asked = { method: request.method, path };
+      // The form's field names from its raw body: undici can't parse back a form jsdom's File went into.
+      if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+        entry.fields = [...(await request.clone().text()).matchAll(/; name="([^"]+)"/g)].map((found) => found[1] ?? "").sort();
+      }
+      asked.push(entry);
+      const found = answers[`${request.method} ${path}`];
+      if (!found) throw new TypeError("Failed to fetch");
+      return new Response(found.body === undefined ? null : JSON.stringify(found.body), {
+        status: found.status,
+        headers: { "content-type": found.status >= 400 ? "application/problem+json" : "application/json" },
+      });
+    }),
+  );
+  return asked;
+}
+
+const MISMATCH = { type: "urn:mechframe:problem:kernel.upload_mismatch", title: "Unprocessable", status: 422, detail: "That file isn't the video it says it is.", code: "kernel.upload_mismatch" };
+
+describe("a video's file replaced", () => {
+  afterEach(() => {
+    unplayable();
+    vi.restoreAllMocks();
+  });
+
+  it("goes to the bucket on the video's own ticket and is made on its own path, with no title", async () => {
+    playable();
+    const asked = library({
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      [`PUT /api/media/admin/videos/${BARE.id}/file`]: { status: 200, body: { ...BARE, version: 2, filename: "Recut.webm", used_in: [] } },
+    });
+
+    const replaced = replaceVideo(BARE.id, RECUT(), () => undefined, new AbortController().signal);
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    Bucket.puts[0]?.land();
+
+    await expect(replaced).resolves.toMatchObject({ id: BARE.id, version: 2, filename: "Recut.webm" });
+    expect(Bucket.puts[0]?.url).toBe(TICKET.url);
+    expect(asked).toEqual([
+      { method: "POST", path: `/api/media/admin/videos/${BARE.id}/uploads` },
+      { method: "PUT", path: `/api/media/admin/videos/${BARE.id}/file`, fields: ["duration_ms", "frame", "height", "upload_id", "width"] },
+    ]);
+  });
+
+  it("cancels its ticket on the video's own path when the library refuses the file", async () => {
+    playable();
+    const asked = library({
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      [`PUT /api/media/admin/videos/${BARE.id}/file`]: { status: 422, body: MISMATCH },
+      [`DELETE /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}`]: { status: 204 },
+    });
+
+    const replaced = replaceVideo(BARE.id, RECUT(), () => undefined, new AbortController().signal);
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    Bucket.puts[0]?.land();
+
+    await expect(replaced).rejects.toMatchObject({ code: "kernel.upload_mismatch" });
+    await vi.waitFor(() => {
+      expect(asked.at(-1)).toEqual({ method: "DELETE", path: `/api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}` });
+    });
+  });
+
+  it("refuses a file that isn't MP4 or WebM before it asks for a ticket", async () => {
+    const asked = library({});
+
+    await expect(replaceVideo(BARE.id, new File(["x"], "Clip.mov", { type: "video/quicktime" }), () => undefined, new AbortController().signal)).rejects.toBeInstanceOf(VideoRefused);
+    expect(asked).toEqual([]);
+  });
+});
+
+describe("Replace in the video's panel", () => {
+  afterEach(() => {
+    unplayable();
+    vi.restoreAllMocks();
+  });
+
+  const listed = { status: 200, body: { items: [BARE], next_cursor: null, no_captions: 1 } };
+  const opened = { status: 200, body: { ...BARE, used_in: [] } };
+
+  it("sits between Copy link and Delete, for who may manage videos only", async () => {
+    library({ "GET /api/media/admin/videos": listed, [`GET /api/media/admin/videos/${BARE.id}`]: opened });
+    const shown = renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+
+    const actions = (await screen.findByRole("button", { name: "Delete" })).parentElement as HTMLElement;
+    expect(within(actions).getAllByRole("button").map((button) => button.textContent)).toEqual(["Copy link", "Replace", "Delete"]);
+    expect(within(actions).getByLabelText("Replace the file")).toHaveAttribute("accept", "video/mp4,video/webm");
+    shown.unmount();
+
+    const uploader = testUser({ roles: ["member", "editor"], second_factor: true, permissions: ["media.image.upload", "media.video.upload"] });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: uploader });
+    await screen.findByRole("button", { name: "Delete" });
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+  });
+
+  it("puts the replace's row in the preview's place, holds the panel's buttons, and Cancel stops it", async () => {
+    playable();
+    const asked = library({
+      "GET /api/media/admin/videos": listed,
+      [`GET /api/media/admin/videos/${BARE.id}`]: opened,
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      [`DELETE /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}`]: { status: 204 },
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+
+    await userEvent.upload(await screen.findByLabelText("Replace the file"), RECUT());
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    act(() => {
+      Bucket.puts[0]?.progress(819);
+    });
+
+    const bar = await screen.findByRole("progressbar", { name: "Replacing Recut.webm" });
+    expect(bar).toHaveAttribute("aria-valuenow", "40");
+    expect(screen.getByText("Replacing Recut.webm")).toBeInTheDocument();
+    expect(screen.getByText("40% of 2 KB")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Play Cypher" })).toBeNull();
+    for (const name of ["Copy link", "Replace", "Delete", "Save", "Pick from Media", "Add captions"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(Bucket.puts[0]?.aborted).toBe(true);
+    expect(await screen.findByRole("button", { name: "Play Cypher" })).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByRole("button", { name: "Replace" })).toBeEnabled();
+    await vi.waitFor(() => {
+      expect(asked.at(-1)).toEqual({ method: "DELETE", path: `/api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}` });
+    });
+    expect(screen.queryByText(/didn't go through/)).toBeNull();
+  });
+
+  it("keeps a second replace's row when the first, cancelled while its ticket was asked for, ends after it starts (Codex and CodeRabbit on #209)", async () => {
+    playable();
+    const asked = library({
+      "GET /api/media/admin/videos": listed,
+      [`GET /api/media/admin/videos/${BARE.id}`]: opened,
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      [`DELETE /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}`]: { status: 204 },
+    });
+    // The first ticket's answer waits until the second replace is sending.
+    const answer = globalThis.fetch;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    let first = true;
+    vi.stubGlobal("fetch", async (request: Request) => {
+      if (first && request.method === "POST" && new URL(request.url).pathname.endsWith("/uploads")) {
+        first = false;
+        await held;
+      }
+      return answer(request);
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+
+    await userEvent.upload(await screen.findByLabelText("Replace the file"), RECUT());
+    await screen.findByRole("progressbar", { name: "Replacing Recut.webm" });
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.upload(screen.getByLabelText("Replace the file"), new File([new Uint8Array(4096)], "Second.webm", { type: "video/webm" }));
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+
+    // The first's ticket comes back now: it was cancelled, so its ticket goes and it ends.
+    release();
+    await vi.waitFor(() => {
+      expect(asked.filter((entry) => entry.method === "DELETE")).toHaveLength(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+
+    expect(screen.getByRole("progressbar", { name: "Replacing Second.webm" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Replace" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(Bucket.puts[0]?.aborted).toBe(true);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("says so once replaced, reads the new file's facts, and keeps a title typed to save on the new version", async () => {
+    playable();
+    const saved: number[] = [];
+    const asked = library({
+      "GET /api/media/admin/videos": listed,
+      [`GET /api/media/admin/videos/${BARE.id}`]: opened,
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      [`PUT /api/media/admin/videos/${BARE.id}/file`]: { status: 200, body: { ...BARE, version: 2, filename: "Recut.webm", bytes: 2048, duration_ms: 4000, width: 1280, height: 720, used_in: [] } },
+      [`PATCH /api/media/admin/videos/${BARE.id}`]: { status: 200, body: { ...BARE, version: 3, filename: "Recut.webm", title: "Cypher (recut)", used_in: [] } },
+    });
+    const patch = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input as Request;
+      if (request.method === "PATCH") saved.push(((await request.clone().json()) as { version: number }).version);
+      return (patch as (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>)(input, init);
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title: what the site calls it" }), " (recut)");
+
+    await userEvent.upload(screen.getByLabelText("Replace the file"), RECUT());
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    act(() => {
+      Bucket.puts[0]?.land();
+    });
+
+    expect(await screen.findByText("Replaced: every page that places it plays the new file.")).toBeInTheDocument();
+    expect(await screen.findByText("Recut.webm", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByText("0:04, 1280 × 720, 2 KB")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Title: what the site calls it" })).toHaveValue("Cypher (recut)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => {
+      expect(saved).toEqual([2]);
+    });
+    expect(asked.some((each) => each.method === "DELETE")).toBe(false);
+  });
+
+  it("leaves a draft on its own version when someone saved meanwhile, so its Save meets their change (CodeRabbit on #207)", async () => {
+    playable();
+    const saved: number[] = [];
+    library({
+      "GET /api/media/admin/videos": listed,
+      [`GET /api/media/admin/videos/${BARE.id}`]: opened,
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      // Version 2 was another editor's title; the replace made 3.
+      [`PUT /api/media/admin/videos/${BARE.id}/file`]: { status: 200, body: { ...BARE, version: 3, title: "Cypher (live)", filename: "Recut.webm", used_in: [] } },
+      [`PATCH /api/media/admin/videos/${BARE.id}`]: { status: 200, body: { ...BARE, version: 4, title: "Cypher (recut)", used_in: [] } },
+    });
+    const answer = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input as Request;
+      if (request.method === "PATCH") saved.push(((await request.clone().json()) as { version: number }).version);
+      return (answer as (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>)(input, init);
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title: what the site calls it" }), " (recut)");
+
+    await userEvent.upload(screen.getByLabelText("Replace the file"), RECUT());
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    act(() => {
+      Bucket.puts[0]?.land();
+    });
+    expect(await screen.findByText("Replaced: every page that places it plays the new file.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => {
+      expect(saved).toEqual([1]);
+    });
+  });
+
+  it("says what was refused, in the problem's words, and leaves the video as it was", async () => {
+    playable();
+    library({
+      "GET /api/media/admin/videos": listed,
+      [`GET /api/media/admin/videos/${BARE.id}`]: opened,
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      [`PUT /api/media/admin/videos/${BARE.id}/file`]: { status: 422, body: MISMATCH },
+      [`DELETE /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}`]: { status: 204 },
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+
+    await userEvent.upload(await screen.findByLabelText("Replace the file"), RECUT());
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    act(() => {
+      Bucket.puts[0]?.land();
+    });
+
+    expect(await screen.findByText(MISMATCH.detail)).toBeInTheDocument();
+    expect(screen.getByText(BARE.filename, { selector: "dd" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Play Cypher" })).toBeInTheDocument();
   });
 });

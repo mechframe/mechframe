@@ -100,6 +100,75 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
+// Replace for a video (VM Website's V1, `dev plans/contracts/video-replace.md`) and the tile's
+// length chip on the well (V6), both in media 0.2.4.
+for (const [name, canvas] of Object.entries(THEMES)) {
+  test(`an editor replaces a video's file and its id, title and captions stay, the new file playing from the bucket (${name})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const refused = refusals(page);
+    const editor = await makeUser(page.request, "media", { totp: true, roles: ["member", "editor"] });
+    await signInTo(page, editor, "/admin/media?tab=video");
+    await theme(page, name, canvas);
+
+    const title = `Cypher ${randomBytes(4).toString("hex")}`;
+    await page.getByLabel("Upload a video").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page) });
+    const tile = page.getByRole("button", { name: new RegExp(`^\\d+:\\d\\d ${title}\\.webm No captions, ${title}$`) });
+    await expect(tile).toBeVisible({ timeout: 45_000 });
+
+    // V6: the chip mixes the theme's well at 86%, as the board's does, where it mixed the canvas.
+    const chip = await tile.locator(".mf-media-length").evaluate((element) => {
+      const probe = (background: string) => {
+        const made = document.createElement("span");
+        made.style.background = background;
+        element.parentElement?.append(made);
+        const color = getComputedStyle(made).backgroundColor;
+        made.remove();
+        return color;
+      };
+      return {
+        drawn: getComputedStyle(element).backgroundColor,
+        well: probe("color-mix(in srgb, var(--mf-color-well) 86%, transparent)"),
+        canvas: probe("color-mix(in srgb, var(--mf-color-canvas) 86%, transparent)"),
+      };
+    });
+    expect(chip.well).not.toBe(chip.canvas);
+    expect(chip.drawn).toBe(chip.well);
+
+    // The video's id, from its poster's address in the bucket (`media/videos/<id>/...`).
+    const poster = tile.locator("img");
+    await expect(poster).toHaveAttribute("src", /\/media\/videos\/[0-9a-f-]{36}\//);
+    const id = /\/media\/videos\/([0-9a-f-]{36})\//.exec((await poster.getAttribute("src")) ?? "")?.[1];
+    expect(id).toBeDefined();
+    await tile.click();
+    await page.getByLabel("Captions file").setInputFiles({ name: "cypher.vtt", mimeType: "text/vtt", buffer: Buffer.from("WEBVTT\n\n00:00.000 --> 00:01.000\nOne, two\n") });
+    await expect(page.getByText("The captions are added.")).toBeVisible();
+    const facts = page.locator(".mf-media-facts");
+    const before = await facts.locator("div", { hasText: "Length and size" }).locator("dd").innerText();
+
+    // A longer recording, so a larger file: the panel reads its facts, under the same id.
+    await page.getByLabel("Replace the file").setInputFiles({ name: `Recut ${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page, 2400) });
+    await expect(page.getByText("Replaced: every page that places it plays the new file.")).toBeVisible({ timeout: 45_000 });
+    await expect(facts.locator("div", { hasText: /^File/ }).locator("dd")).toHaveText(`Recut ${title}.webm`);
+    await expect(facts.locator("div", { hasText: "Length and size" }).locator("dd")).not.toHaveText(before);
+    // The library's tile is the same video, named by its new file.
+    await expect(page.getByRole("button", { name: new RegExp(`Recut ${title}.webm`) }).locator(`img[src*="/media/videos/${String(id)}/"]`)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Title: what the site calls it" })).toHaveValue(title);
+    await expect(page.getByRole("button", { name: "Remove" })).toBeVisible();
+    // The panel's own Replace, beside Copy link and Delete (the captions row has one for its file).
+    await expect(page.locator(".mf-media-panel > .mf-media-actions").getByRole("button", { name: "Replace", exact: true })).toBeEnabled();
+
+    // It plays the new file from the bucket, under the video's own id, with its captions.
+    await page.getByRole("button", { name: `Play ${title}` }).click();
+    const player = page.getByLabel(title, { exact: true }).and(page.locator("video"));
+    await expect(player).toHaveAttribute("src", new RegExp(`/e2e-public/media/videos/${String(id)}/[0-9a-f]+\\.webm$`));
+    await expect(player.locator("track")).toHaveAttribute("src", /\.vtt$/);
+    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.duration)).toBeGreaterThan(2);
+    expect(await axe(page)).toEqual([]);
+    expect(refused).toEqual([]);
+  });
+}
+
 // The page against its board (VM Website's AdminMedia, canvas version 82; media's rounds 2 and 3,
 // `dev plans/done/2026-11-22-media-round-2.md` and `-round-3.md`). The library's
 // answers and its pictures are stubbed here; the layout is the browser's own.

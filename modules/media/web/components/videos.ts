@@ -6,7 +6,7 @@
 // Every refusal is a sentence for the person.
 import { ApiProblem } from "@/kernel";
 
-import { api, type Video } from "../api";
+import { api, type Video, type VideoTicket } from "../api";
 
 export const VIDEO_ACCEPT = "video/mp4,video/webm";
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
@@ -368,14 +368,20 @@ export function titleOf(file: File): string {
   return (name || "Video").slice(0, 200);
 }
 
-/** One video, checked, sent straight to the bucket and made: what the library now has. */
-export async function uploadVideo(file: File, sent: (bytes: number) => void, signal: AbortSignal, finishing?: () => void): Promise<Video> {
+/** The steps that differ between a new video and a replaced one: its ticket, what makes the video from the
+ * landed file, and the ticket's cancel. */
+type Steps = {
+  ticket: (type: "video/mp4" | "video/webm") => Promise<VideoTicket | undefined>;
+  make: (form: FormData) => Promise<Video | undefined>;
+  cancel: (uploadId: string) => Promise<unknown>;
+};
+
+/** A file checked, sent straight to the bucket on a ticket and made into a video by `make`. */
+async function send(file: File, sent: (bytes: number) => void, signal: AbortSignal, finishing: (() => void) | undefined, steps: Steps): Promise<Video> {
   const { type, measured, frame } = await check(file, signal);
   // Cancelled while the file was being read: no ticket is asked for (CodeRabbit on #188).
   if (signal.aborted) throw cancelled();
-  const { data: ticket } = await api.POST("/api/media/admin/videos/uploads", {
-    body: { filename: file.name, content_type: type, size: file.size },
-  });
+  const ticket = await steps.ticket(type);
   if (!ticket) throw new Error("The library answered without a ticket.");
   try {
     await putFile(ticket.url, ticket.headers, file, sent, signal);
@@ -383,22 +389,43 @@ export async function uploadVideo(file: File, sent: (bytes: number) => void, sig
     finishing?.();
     const form = new FormData();
     form.append("upload_id", ticket.id);
-    form.append("title", titleOf(file));
     form.append("duration_ms", String(measured.duration_ms));
     form.append("width", String(measured.width));
     form.append("height", String(measured.height));
     form.append("frame", frame, frame.type === "image/webp" ? "frame.webp" : "frame.png");
-    const { data } = await api.POST("/api/media/admin/videos", {
-      body: form as never,
-      bodySerializer: () => form,
-    });
-    if (!data) throw new Error("The library answered without the video.");
-    return data;
+    const video = await steps.make(form);
+    if (!video) throw new Error("The library answered without the video.");
+    return video;
   } catch (error) {
     // A cancel, or anything refused after the ticket: the ticket and what landed go.
-    void api.DELETE("/api/media/admin/videos/uploads/{upload_id}", { params: { path: { upload_id: ticket.id } } }).catch(() => undefined);
+    void steps.cancel(ticket.id).catch(() => undefined);
     throw error;
   }
+}
+
+/** One video, checked, sent straight to the bucket and made: what the library now has. */
+export async function uploadVideo(file: File, sent: (bytes: number) => void, signal: AbortSignal, finishing?: () => void): Promise<Video> {
+  return send(file, sent, signal, finishing, {
+    ticket: async (type) => (await api.POST("/api/media/admin/videos/uploads", { body: { filename: file.name, content_type: type, size: file.size } })).data,
+    make: async (form) => {
+      form.append("title", titleOf(file));
+      return (await api.POST("/api/media/admin/videos", { body: form as never, bodySerializer: () => form })).data;
+    },
+    cancel: (uploadId) => api.DELETE("/api/media/admin/videos/uploads/{upload_id}", { params: { path: { upload_id: uploadId } } }),
+  });
+}
+
+/** A video's file replaced by another (`dev plans/contracts/video-replace.md`): the same checks as an
+ * upload, the file sent under the video's own id, and the video as it now is. Its id, title, poster,
+ * captions and link stay. */
+export async function replaceVideo(id: string, file: File, sent: (bytes: number) => void, signal: AbortSignal, finishing?: () => void): Promise<Video> {
+  const path = { video_id: id };
+  return send(file, sent, signal, finishing, {
+    ticket: async (type) =>
+      (await api.POST("/api/media/admin/videos/{video_id}/uploads", { params: { path }, body: { filename: file.name, content_type: type, size: file.size } })).data,
+    make: async (form) => (await api.PUT("/api/media/admin/videos/{video_id}/file", { params: { path }, body: form as never, bodySerializer: () => form })).data,
+    cancel: (uploadId) => api.DELETE("/api/media/admin/videos/{video_id}/uploads/{upload_id}", { params: { path: { video_id: id, upload_id: uploadId } } }),
+  });
 }
 
 /** The words for a failed upload. */

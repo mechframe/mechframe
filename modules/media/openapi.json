@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Media library",
-    "version": "0.2.3"
+    "version": "0.2.4"
   },
   "paths": {
     "/api/media/admin/images": {
@@ -427,6 +427,182 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/admin/videos/{video_id}/uploads": {
+      "post": {
+        "summary": "Begin Video Replace",
+        "description": "A ticket to PUT a new file for this video straight to the bucket, under\nits own id: 404 `media.video_not_found`, and an upload's 413 and 415.",
+        "operationId": "begin_video_replace_api_media_admin_videos__video_id__uploads_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoUploadStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoTicket"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/admin/videos/{video_id}/uploads/{upload_id}": {
+      "delete": {
+        "summary": "Cancel Video Replace",
+        "description": "A replace given up: what landed, if anything, gone.",
+        "operationId": "cancel_video_replace_api_media_admin_videos__video_id__uploads__upload_id__delete",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/admin/videos/{video_id}/file": {
+      "put": {
+        "summary": "Replace Video",
+        "description": "A new file under the same id, from a ticket begun for this video: every\nplayer that places it plays the new one. Its title, poster pick, captions\nand YouTube link stay (422 `kernel.upload_mismatch` for a ticket begun for\nanother, or bytes that aren't MP4 or WebM).",
+        "operationId": "replace_video_api_media_admin_videos__video_id__file_put",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_video_api_media_admin_videos__video_id__file_put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Video"
+                }
+              }
+            }
           },
           "422": {
             "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
@@ -957,6 +1133,47 @@
           "file"
         ],
         "title": "Body_replace_image_api_media_admin_images__image_id__file_put"
+      },
+      "Body_replace_video_api_media_admin_videos__video_id__file_put": {
+        "properties": {
+          "upload_id": {
+            "type": "string",
+            "maxLength": 36,
+            "title": "Upload Id"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Duration Ms"
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 16384.0,
+            "minimum": 1.0,
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "maximum": 16384.0,
+            "minimum": 1.0,
+            "title": "Height"
+          },
+          "frame": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Frame"
+          }
+        },
+        "type": "object",
+        "required": [
+          "upload_id",
+          "duration_ms",
+          "width",
+          "height",
+          "frame"
+        ],
+        "title": "Body_replace_video_api_media_admin_videos__video_id__file_put"
       },
       "Body_set_captions_api_media_admin_videos__video_id__captions_put": {
         "properties": {

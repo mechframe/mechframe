@@ -93,6 +93,8 @@ class Browser:
     """One cookie jar, same-origin headers, and the test-support routes."""
 
     def __init__(self, transport: httpx.AsyncBaseTransport) -> None:
+        self._transport = transport
+        self._others: list[Browser] = []
         self.http = httpx.AsyncClient(
             transport=transport,
             base_url=SITE,
@@ -138,6 +140,26 @@ class Browser:
         await self.sign_in(person)
         return person
 
+    def stranger(self) -> Browser:
+        """Another visitor to the same site, signed out, with no cookies of this one's."""
+        other = Browser(self._transport)
+        self._others.append(other)
+        return other
+
+    async def close(self) -> None:
+        for other in self._others:
+            await other.http.aclose()
+        await self.http.aclose()
+
+    async def advance(self, seconds: int) -> None:
+        """The app's clock moved on; the next test's reset puts it back."""
+        response = await self.http.post("/api/_test/clock", json={"advance": seconds})
+        assert response.status_code == 204, response.text
+
+    async def run_jobs(self) -> None:
+        response = await self.http.post("/api/_test/jobs/run")
+        assert response.status_code == 204, response.text
+
     async def upload(self, data: bytes, name: str = "photo.png", **kwargs: Any) -> httpx.Response:
         return await self.http.post(
             "/api/media/admin/images", files={"file": (name, data, "image/png")}, **kwargs
@@ -151,7 +173,7 @@ async def browser(media_server: httpx.AsyncBaseTransport) -> AsyncIterator[Brows
         reset = await client.http.post("/api/_test/reset")
         assert reset.status_code == 204, reset.text
         yield client
-        await client.http.aclose()
+        await client.close()
 
 
 def unique_image(kind: str = "PNG", size: tuple[int, int] = (600, 360)) -> bytes:

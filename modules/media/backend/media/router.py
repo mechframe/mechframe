@@ -180,6 +180,76 @@ async def cancel_video_upload(
     return Response(status_code=204)
 
 
+@router.post("/admin/videos/{video_id}/uploads", response_model=VideoTicket, status_code=201)
+async def begin_video_replace(
+    video_id: uuid.UUID,
+    body: VideoUploadStart,
+    user: Any = Depends(VIDEO_MANAGE),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """A ticket to PUT a new file for this video straight to the bucket, under
+    its own id: 404 `media.video_not_found`, and an upload's 413 and 415."""
+    ticket = await videos.begin(
+        db,
+        filename=body.filename,
+        content_type=body.content_type,
+        size=body.size,
+        by=user.id,
+        video_id=video_id,
+    )
+    await db.commit()
+    shown = {
+        "id": str(ticket.id),
+        "url": ticket.url,
+        "headers": ticket.headers,
+        "expires_at": ticket.expires_at.isoformat(),
+    }
+    return answer(VideoTicket, shown, status_code=201)
+
+
+@router.delete("/admin/videos/{video_id}/uploads/{upload_id}", status_code=204)
+async def cancel_video_replace(
+    video_id: uuid.UUID,
+    upload_id: uuid.UUID,
+    user: Any = Depends(VIDEO_MANAGE),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """A replace given up: what landed, if anything, gone."""
+    await videos.cancel(db, upload_id, by=user.id, video_id=video_id)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.put("/admin/videos/{video_id}/file", response_model=Video)
+async def replace_video(
+    video_id: uuid.UUID,
+    upload_id: Annotated[str, Form(max_length=36)],
+    duration_ms: Annotated[int, Form(ge=1, le=MAX_DURATION_MS)],
+    width: Annotated[int, Form(ge=1, le=MAX_SIDE)],
+    height: Annotated[int, Form(ge=1, le=MAX_SIDE)],
+    frame: Annotated[UploadFile, File()],
+    user: Any = Depends(VIDEO_MANAGE),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """A new file under the same id, from a ticket begun for this video: every
+    player that places it plays the new one. Its title, poster pick, captions
+    and YouTube link stay (422 `kernel.upload_mismatch` for a ticket begun for
+    another, or bytes that aren't MP4 or WebM)."""
+    video = await videos.replace(
+        db,
+        video_id,
+        upload_id=_uuid(upload_id, "upload_id"),
+        duration_ms=duration_ms,
+        width=width,
+        height=height,
+        frame_data=await _read(frame),
+        by=user.id,
+    )
+    shown = await _video_shown(db, video, uses=True)
+    await db.commit()
+    return shown
+
+
 @router.post("/admin/videos", response_model=Video, status_code=201)
 async def add_video(
     upload_id: Annotated[str, Form(max_length=36)],

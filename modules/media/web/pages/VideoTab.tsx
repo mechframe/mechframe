@@ -2,10 +2,11 @@
 // Website's AdminMedia board, its Video states): the videos without captions
 // called out, a file over 500 MB refused before it's sent, each upload's
 // progress with Cancel, and one video at a time in a side panel: its title,
-// poster, captions and YouTube link, where it's placed, and Delete once
-// nothing places it. Uploads go straight to the bucket (`components/videos`).
+// poster, captions and YouTube link, where it's placed, Replace for its file
+// (`dev plans/contracts/video-replace.md`), and Delete once nothing places
+// it. Uploads go straight to the bucket (`components/videos`).
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState, type ChangeEvent, type RefObject, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type RefObject, type SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -23,13 +24,14 @@ import {
   Pill,
   SearchBox,
   UnsavedDialog,
+  useSession,
   useToast,
   useUnsavedGuard,
 } from "@/kernel";
 
 import { VIDEOS, api, useApiQuery, type Video, type VideoPage } from "../api";
 import { ImagePicker } from "../components/ImagePicker";
-import { failure, tooBig, uploadVideo } from "../components/videos";
+import { VIDEO_ACCEPT, failure, replaceVideo, tooBig, uploadVideo } from "../components/videos";
 
 const ONE = "/api/media/admin/videos/{video_id}";
 
@@ -116,6 +118,32 @@ export function useVideoUploads(onMade: (video: Video) => void) {
   }
 
   return { uploads, tooLarge, start };
+}
+
+/** An upload's row: its name, its bar, how far it's got, and Cancel until its file is in the bucket.
+ * `doing` names a replace in the panel ("Replacing video-4.webm"); the grid's rows say the name alone. */
+function UploadRow({ upload, doing }: { upload: VideoUpload; doing?: string }) {
+  const percent = upload.bytes ? Math.min(100, Math.round((upload.sent / upload.bytes) * 100)) : 0;
+  return (
+    <div className="mf-media-thumb mf-media-uploading">
+      <span aria-hidden="true" className="mf-media-blank" />
+      <span className="mf-media-thumb-name">{doing ? `${doing} ${upload.name}` : upload.name}</span>
+      <span role="progressbar" aria-label={`${doing ?? "Uploading"} ${upload.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mf-media-progress">
+        <span style={{ width: `${String(percent)}%` }} />
+      </span>
+      <span className="mf-media-muted">
+        {percent}% of {size(upload.bytes)}
+      </span>
+      {/* Once the file is in the bucket the video is being made, and a cancel can't stop that (CodeRabbit on #188). */}
+      {!upload.finishing ? (
+        <Button size="small" onClick={upload.cancel}>
+          Cancel
+        </Button>
+      ) : (
+        <span className="mf-media-muted">Finishing…</span>
+      )}
+    </div>
+  );
 }
 
 type VideoQuery = { q?: string; no_captions?: boolean };
@@ -217,31 +245,11 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: Vi
             </EmptyState>
           ) : (
             <ul role="list" className="mf-media-grid mf-media-grid--video">
-              {uploads.map((upload) => {
-                const percent = upload.bytes ? Math.min(100, Math.round((upload.sent / upload.bytes) * 100)) : 0;
-                return (
-                  <li key={upload.key}>
-                    <div className="mf-media-thumb mf-media-uploading">
-                      <span aria-hidden="true" className="mf-media-blank" />
-                      <span className="mf-media-thumb-name">{upload.name}</span>
-                      <span role="progressbar" aria-label={`Uploading ${upload.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mf-media-progress">
-                        <span style={{ width: `${String(percent)}%` }} />
-                      </span>
-                      <span className="mf-media-muted">
-                        {percent}% of {size(upload.bytes)}
-                      </span>
-                      {/* Once the file is in the bucket the video is being made, and a cancel can't stop that (CodeRabbit on #188). */}
-                      {!upload.finishing ? (
-                        <Button size="small" onClick={upload.cancel}>
-                          Cancel
-                        </Button>
-                      ) : (
-                        <span className="mf-media-muted">Finishing…</span>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
+              {uploads.map((upload) => (
+                <li key={upload.key}>
+                  <UploadRow upload={upload} />
+                </li>
+              ))}
               {items.map((video) => (
                 <li key={video.id}>
                   <button
@@ -343,9 +351,24 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
   const [base, setBase] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const session = useSession();
+  const mayReplace = session.status === "signed-in" && session.can("media.video.manage");
+  const replaceInput = useRef<HTMLInputElement>(null);
+  const [replacing, setReplacing] = useState<VideoUpload | null>(null);
+  const replaceSignal = useRef<AbortController | null>(null);
   const video = one.data;
   const dirty = title !== null || link !== null;
   const guard = useUnsavedGuard(dirty, saveDraft);
+  // While a replace is sending, the panel's other buttons wait for it.
+  const locked = busy || replacing !== null;
+
+  // A replace still sending when the panel closes is cancelled: its ticket and what landed go.
+  useEffect(
+    () => () => {
+      replaceSignal.current?.abort();
+    },
+    [],
+  );
 
   /** The video as it's saved now. A title or link typed but not saved stays, unless this was their save:
    * a poster or captions change answers the video without them (Codex on #188). */
@@ -466,6 +489,53 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     }
   }
 
+  async function replace(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !video || replacing) return;
+    const controller = new AbortController();
+    replaceSignal.current = controller;
+    const sent = video.version;
+    setPlaying(false);
+    setReplacing({
+      key: file.name,
+      name: file.name,
+      bytes: file.size,
+      sent: 0,
+      finishing: false,
+      cancel: () => {
+        controller.abort();
+        setReplacing(null);
+      },
+    });
+    try {
+      const fresh = await replaceVideo(
+        video.id,
+        file,
+        (bytes) => {
+          setReplacing((now) => (now ? { ...now, sent: bytes } : now));
+        },
+        controller.signal,
+        () => {
+          setReplacing((now) => (now ? { ...now, finishing: true } : now));
+        },
+      );
+      // A title or link typed meanwhile stays, and saves on the version the replace gave.
+      carry(sent, fresh);
+      await settle(fresh, true);
+      toast({ tone: "success", text: "Replaced: every page that places it plays the new file." });
+    } catch (error) {
+      if (!controller.signal.aborted) toast({ tone: "danger", text: failure(error) });
+    } finally {
+      // A replace cancelled while its ticket was asked for ends after the next one starts:
+      // only the replace still sending may clear the row and the panel's buttons.
+      if (replaceSignal.current === controller) {
+        replaceSignal.current = null;
+        setReplacing(null);
+      }
+    }
+  }
+
   async function remove() {
     if (!video) return;
     try {
@@ -483,7 +553,9 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
   return (
     <Card className="mf-media-panel">
       <div className="mf-media-stage">
-        {playing ? (
+        {replacing ? (
+          <UploadRow upload={replacing} doing="Replacing" />
+        ) : playing ? (
           // crossOrigin: the captions may be at the bucket's own address, which a <track> reads only with CORS (Codex on #188).
           <video className="mf-media-player" src={video.src} poster={video.poster?.url} crossOrigin="anonymous" controls autoPlay playsInline preload="metadata" aria-label={video.title}>
             {video.captions ? <track kind="captions" src={video.captions} srcLang="en" label="Captions" /> : null}
@@ -524,14 +596,14 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
             <span className="mf-media-actions">
               <Button
                 size="small"
-                disabled={busy}
+                disabled={locked}
                 onClick={() => {
                   setPicking(true);
                 }}
               >
                 Pick from Media
               </Button>
-              <Button size="small" disabled={busy || video.poster_image_id === null} onClick={() => void change({ poster_image_id: null }, true)}>
+              <Button size="small" disabled={locked || video.poster_image_id === null} onClick={() => void change({ poster_image_id: null }, true)}>
                 Use the first frame
               </Button>
             </span>
@@ -544,10 +616,10 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
             <div className="mf-media-captions">
               <span>{captionsName(video)}</span>
               <span className="mf-media-actions">
-                <Button size="small" disabled={busy} onClick={() => captionsInput.current?.click()}>
+                <Button size="small" disabled={locked} onClick={() => captionsInput.current?.click()}>
                   Replace
                 </Button>
-                <Button size="small" disabled={busy} onClick={() => void removeCaptions()}>
+                <Button size="small" disabled={locked} onClick={() => void removeCaptions()}>
                   Remove
                 </Button>
               </span>
@@ -555,7 +627,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
           ) : (
             <>
               <div>
-                <Button size="small" icon="upload" disabled={busy} onClick={() => captionsInput.current?.click()}>
+                <Button size="small" icon="upload" disabled={locked} onClick={() => captionsInput.current?.click()}>
                   Add captions
                 </Button>
               </div>
@@ -577,7 +649,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
           />
         </Field>
         <div>
-          <Button type="submit" variant="primary" disabled={busy}>
+          <Button type="submit" variant="primary" disabled={locked}>
             {busy ? "Saving…" : "Save"}
           </Button>
         </div>
@@ -623,6 +695,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
       </dl>
       <div className="mf-media-actions">
         <Button
+          disabled={replacing !== null}
           onClick={() => {
             void navigator.clipboard.writeText(video.src).then(() => {
               toast({ tone: "success", text: "The link is copied." });
@@ -631,7 +704,15 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
         >
           Copy link
         </Button>
-        <Button disabled={uses.length > 0 || busy} onClick={() => void remove()}>
+        {mayReplace ? (
+          <>
+            <input ref={replaceInput} type="file" accept={VIDEO_ACCEPT} className="mf-media-file" aria-label="Replace the file" tabIndex={-1} onChange={(event) => void replace(event)} />
+            <Button disabled={locked} onClick={() => replaceInput.current?.click()}>
+              Replace
+            </Button>
+          </>
+        ) : null}
+        <Button disabled={uses.length > 0 || locked} onClick={() => void remove()}>
           Delete
         </Button>
       </div>
