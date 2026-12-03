@@ -539,6 +539,20 @@ async def test_held_text_opens_a_filter_case(site: Site, db: AsyncSession) -> No
     assert (held.reporter_id, held.reason, held.note) == (None, "filter", "term, links")
 
 
+async def test_a_module_holds_for_a_new_members_link_or_a_repeat(
+    site: Site, db: AsyncSession
+) -> None:
+    """community's own holds (decision 0085): a link from a new account, and the same
+    words again, go to the queue as the filters' do."""
+    author = await _user(db)
+    case_id = await moderation.hold(
+        db, (site.post, site.thing(author, "see https://a.test")), reasons=("new_member", "repeat")
+    )
+    await db.commit()
+    [held] = await _reports(db, case_id)
+    assert (held.reason, held.note) == ("filter", "new_member, repeat")
+
+
 @pytest.mark.parametrize("reasons", [(), ("term", "rude")])
 async def test_a_hold_needs_the_filters_reasons(
     site: Site, db: AsyncSession, reasons: tuple[str, ...]

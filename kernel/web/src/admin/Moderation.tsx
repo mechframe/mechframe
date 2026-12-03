@@ -49,6 +49,9 @@ const HELD: Readonly<Record<string, string>> = {
   term: "a blocked word",
   domain: "a blocked site",
   links: "too many links",
+  // community's own holds (decision 0085)
+  new_member: "a new member's link",
+  repeat: "the same words again",
 };
 
 const BUTTONS: Readonly<Record<Action, string>> = {
