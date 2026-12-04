@@ -1203,6 +1203,17 @@
             ],
             "title": "Html"
           },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "reply_to": {
             "anyOf": [
               {
@@ -1262,6 +1273,7 @@
           "edited",
           "author",
           "html",
+          "source",
           "reply_to",
           "thread",
           "thread_id",

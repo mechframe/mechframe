@@ -227,6 +227,8 @@ class MessageView(Answer):
     edited: bool
     author: Author | None
     html: str | None
+    #: The reader's own words as stored, mentions as `<@id>`, for editing; None on anyone else's.
+    source: str | None
     reply_to: ReplyTo | None
     #: A channel message's thread, once it has one.
     thread: ThreadInfo | None

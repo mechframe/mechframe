@@ -414,6 +414,8 @@ export interface components {
             author: components["schemas"]["Author"] | null;
             /** Html */
             html: string | null;
+            /** Source */
+            source: string | null;
             reply_to: components["schemas"]["ReplyTo"] | null;
             thread: components["schemas"]["ThreadInfo"] | null;
             /** Thread Id */

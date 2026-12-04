@@ -135,8 +135,10 @@ async def test_an_author_edits_within_15_minutes_and_deletes_any_time(browser: B
     edited = await browser.http.patch(path, json={"body": "first"})
     assert edited.status_code == 200, edited.text
     assert edited.json()["edited"]
+    assert (posted["source"], edited.json()["source"]) == ("frist", "first")
     other = browser.stranger()
     await other.as_new()
+    assert (await _page(other, channel["slug"])).json()["items"][0]["source"] is None
     answer = await other.http.patch(path, json={"body": "mine now"})
     assert (answer.status_code, answer.json()["code"]) == (403, "community.not_yours")
     assert (await other.http.delete(path)).status_code == 403

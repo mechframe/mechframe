@@ -468,6 +468,7 @@ def drawn(
         "edited": row.edited_at is not None,
         "author": author,
         "html": html,
+        "source": row.body if html is not None and _mine(row, who) else None,
         "reply_to": reply_to,
         "thread": (
             {"count": thread[0], "last_at": thread[1].isoformat()} if thread is not None else None
