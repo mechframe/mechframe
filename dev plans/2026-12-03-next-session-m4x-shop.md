@@ -14,7 +14,7 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 3. The state (verified at the close)
 
-See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5), #212 (the close's docs) and #213 (payments 0.1.1, VM Website's board parity), and no PR was open. The side lane is mid-job on community 0.1.0 (`2026-12-03-side-lane-community-continue.md`). If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
+See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5), #212 (the close's docs), #213 and #215 (payments 0.1.1 and 0.1.2, VM Website's board parity). The side lane's #214, community 0.1.0, was open while it fixed CodeRabbit's findings; it lands itself (`2026-12-03-side-lane-community-continue.md`). If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
 
 ## 4. The job, in order
 
