@@ -591,6 +591,20 @@ describe("the Community page", () => {
     expect(await within(aside).findByRole("status")).toHaveTextContent("Reconnecting…");
   });
 
+  it("says Reconnecting… in a thread still loading, or whose read failed (CodeRabbit's second look at #218)", async () => {
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([root]),
+      "GET /api/community/messages/m1/thread": problem(503, "kernel.unavailable"),
+      "POST /api/community/live/ticket": problem(503, "kernel.unavailable"),
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+    const aside = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(aside).findByText("The thread couldn't be loaded.")).toBeInTheDocument();
+    expect(within(aside).getByRole("status")).toHaveTextContent("Reconnecting…");
+  });
+
   it("keeps asking whether a time-out past its end has ended, till the server says so (CodeRabbit on #218)", async () => {
     const until = new Date(Date.now() + 300).toISOString();
     let reads = 0;
@@ -1602,13 +1616,13 @@ describe("the Channels screen", () => {
     expect(within(await card("Edit channel")).getByRole("textbox", { name: "Topic" })).toHaveValue("A draft");
   });
 
-  it("asks nothing for a card that took a gone channel's place, which has no draft (CodeRabbit on #218)", async () => {
+  it("keeps a draft for a channel archived elsewhere till it's dropped, then asks nothing more (CodeRabbit's second look at #218)", async () => {
     let reads = 0;
     routed({
       [`GET ${CHANNELS}`]: () => {
         reads += 1;
         // #general archived elsewhere by the second read.
-        return { status: 200, body: reads === 1 ? listed : { ...listed, items: [listed.items[0], channel("general", { archived: true }), listed.items[2]] } };
+        return { status: 200, body: reads === 1 ? listed : { ...listed, items: [listed.items[0], channel("general", { archived: true, version: 2 }), listed.items[2]] } };
       },
     });
     const user = userEvent.setup();
@@ -1620,12 +1634,40 @@ describe("the Channels screen", () => {
     await act(async () => {
       await queryClient.refetchQueries({ predicate: (query) => JSON.stringify(query.queryKey).includes("/admin/channels") });
     });
+    const form = await card("Edit channel");
+    expect(await within(form).findByText(/^#general was archived meanwhile/)).toBeInTheDocument();
+    expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue("general");
+    expect(within(form).getByRole("textbox", { name: "Topic" })).toHaveValue("Talk about anything and more");
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.click(within(form).getByRole("button", { name: "Drop them" }));
     await waitFor(() => {
       expect(within(screen.getByRole("region", { name: "Edit channel" })).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
     });
     await user.click(screen.getByRole("button", { name: "New channel" }));
     expect(screen.queryByText(/^Drop your changes/)).toBeNull();
     expect(await card("New channel")).toBeInTheDocument();
+  });
+
+  it("moves the card to the first channel when the one it shows is archived elsewhere with no draft", async () => {
+    let reads = 0;
+    routed({
+      [`GET ${CHANNELS}`]: () => {
+        reads += 1;
+        return { status: 200, body: reads === 1 ? listed : { ...listed, items: [listed.items[0], channel("general", { archived: true, version: 2 }), listed.items[2]] } };
+      },
+    });
+    const user = userEvent.setup();
+    const { queryClient } = renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    await card("Edit channel");
+    await user.click(pick("general"));
+    await act(async () => {
+      await queryClient.refetchQueries({ predicate: (query) => JSON.stringify(query.queryKey).includes("/admin/channels") });
+    });
+    await waitFor(() => {
+      expect(within(screen.getByRole("region", { name: "Edit channel" })).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+    });
+    expect(screen.queryByText(/was archived meanwhile/)).toBeNull();
   });
 
   it("puts focus in the card's first field each time it opens again, not as the page loads (CodeRabbit on #218)", async () => {

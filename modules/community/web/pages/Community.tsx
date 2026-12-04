@@ -503,32 +503,32 @@ export default function Community() {
                 </div>
                 <TypingLine typing={typingThread} />
               </div>
-              {threadHere ? (
-                <div className="mf-community-thread-foot">
-                  {live.status === "reconnecting" ? (
-                    // Shown only where the thread takes the messages' place, under 1100px (CodeRabbit on #218).
-                    <p className="mf-community-status mf-community-status--thread" role="status">
-                      <span className="mf-community-status-dot" aria-hidden="true" />
-                      Reconnecting…
-                    </p>
-                  ) : null}
-                  {canWrite && threadHere.root.html !== null ? (
-                    <Composer
-                      key={threadId}
-                      channel={channel}
-                      thread={threadId}
-                      replyTo={threadReplyTo}
-                      artists={artists}
-                      onCancelReply={(sent) => {
-                        setThreadReply((now) => (sent === undefined || (now !== null && now.message.id === sent) ? null : now));
-                      }}
-                      onTyping={live.typed}
-                    />
-                  ) : (
-                    cantWrite("thread")
-                  )}
-                </div>
-              ) : null}
+              {/* The foot's there while the thread loads or can't be read too, for its Reconnecting… line;
+                  empty, it isn't drawn (CodeRabbit's second look at #218). */}
+              <div className="mf-community-thread-foot">
+                {live.status === "reconnecting" ? (
+                  // Shown only where the thread takes the messages' place, under 1100px (CodeRabbit on #218).
+                  <p className="mf-community-status mf-community-status--thread" role="status">
+                    <span className="mf-community-status-dot" aria-hidden="true" />
+                    Reconnecting…
+                  </p>
+                ) : null}
+                {!threadHere ? null : canWrite && threadHere.root.html !== null ? (
+                  <Composer
+                    key={threadId}
+                    channel={channel}
+                    thread={threadId}
+                    replyTo={threadReplyTo}
+                    artists={artists}
+                    onCancelReply={(sent) => {
+                      setThreadReply((now) => (sent === undefined || (now !== null && now.message.id === sent) ? null : now));
+                    }}
+                    onTyping={live.typed}
+                  />
+                ) : (
+                  cantWrite("thread")
+                )}
+              </div>
             </aside>
           ) : overview.data ? (
             <aside className="mf-community-people" aria-label="People">

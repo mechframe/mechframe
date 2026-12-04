@@ -282,9 +282,12 @@ type EditProps = {
   onSaved: (id: string) => void;
   onArchived: () => void;
   onCancelNew: () => void;
+  /** The channel was archived elsewhere while this card had changes: kept to copy from, not saved. */
+  gone: boolean;
+  onDrop: () => void;
 };
 
-function EditChannel({ channel, announceable, roles, leaving, onChanged, onLeave, onSaved, onArchived, onCancelNew }: EditProps) {
+function EditChannel({ channel, announceable, roles, leaving, onChanged, onLeave, onSaved, onArchived, onCancelNew, gone, onDrop }: EditProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [opened] = useState<Draft>(() => (channel ? draftOf(channel) : BLANK));
@@ -317,6 +320,7 @@ function EditChannel({ channel, announceable, roles, leaving, onChanged, onLeave
 
   const save = (event?: SubmitEvent<HTMLFormElement>, over?: number) => {
     event?.preventDefault();
+    if (gone) return;
     if (!draft.slug.trim()) {
       setErrors({ slug: "A channel needs a name." });
       return;
@@ -534,6 +538,16 @@ function EditChannel({ channel, announceable, roles, leaving, onChanged, onLeave
             </div>
           </div>
         ) : null}
+        {gone && channel ? (
+          <div className="mf-channels-question" role="alert">
+            <p>#{channel.slug} was archived meanwhile, so these changes can&rsquo;t be saved to it. Copy what you need, then drop them.</p>
+            <div className="mf-channels-row-actions">
+              <Button size="small" onClick={onDrop}>
+                Drop them
+              </Button>
+            </div>
+          </div>
+        ) : null}
         {leaving !== null ? (
           <div className="mf-channels-question" role="alert">
             <p>Drop your changes to {channel ? `#${channel.slug}` : "the new channel"}?</p>
@@ -558,10 +572,10 @@ function EditChannel({ channel, announceable, roles, leaving, onChanged, onLeave
           </div>
         ) : null}
         <div className="mf-channels-actions">
-          <Button type="submit" variant="primary" disabled={busy !== null}>
+          <Button type="submit" variant="primary" disabled={busy !== null || gone}>
             {busy === "save" ? (channel ? "Saving…" : "Opening…") : channel ? "Save" : "Open the channel"}
           </Button>
-          {channel ? (
+          {gone ? null : channel ? (
             <Button disabled={busy !== null} onClick={archive}>
               {busy === "archive" ? "Archiving…" : "Archive channel"}
             </Button>
@@ -753,7 +767,7 @@ export default function AdminChannels() {
   const opened = useRef(0);
   // The card with changes not saved, by its key: a card put in another's place starts with none
   // (CodeRabbit on #218).
-  const changed = useRef<string | null>(null);
+  const [dirty, setDirty] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [moved, setMoved] = useState<AdminChannel[] | null>(null);
   const roles: Role[] | undefined = rolesRead.data?.roles.map((role) => ({ id: role.id, name: role.name }));
@@ -781,20 +795,24 @@ export default function AdminChannels() {
   // that puts another first leaves the card and its draft where they are (Codex on #218).
   const first = open[0]?.id ?? null;
   if (chosen.id === null && first !== null) setChosen({ id: first, key: chosen.key });
+  // A channel archived elsewhere while its card has changes not saved keeps the card, which says
+  // so and keeps the words to copy until they're dropped (CodeRabbit's second look at #218).
+  const mine = chosen.id === null || chosen.id === "new" ? undefined : listed.data.items.find((each) => each.id === chosen.id);
+  const kept = mine?.archived && dirty === `${mine.id}-${String(chosen.key)}` ? mine : undefined;
   // The card's channel: the one chosen while it's open, else the first; none for a new one.
-  const editing = chosen.id === "new" ? null : (open.find((each) => each.id === chosen.id) ?? open[0] ?? null);
+  const editing = chosen.id === "new" ? null : (kept ?? open.find((each) => each.id === chosen.id) ?? open[0] ?? null);
   const cardKey = `${editing?.id ?? "new"}-${String(chosen.key)}`;
 
   const go = (id: string | null) => {
     opened.current += 1;
-    changed.current = null;
+    setDirty(null);
     setLeaving(null);
     setChosen({ id, key: opened.current });
   };
   // The row the card already shows asks nothing and opens nothing again (CodeRabbit on #218).
   const choose = (id: string) => {
     if (id === (editing?.id ?? "new")) return;
-    if (changed.current === cardKey) setLeaving(id);
+    if (dirty === cardKey) setLeaving(id);
     else go(id);
   };
 
@@ -935,7 +953,7 @@ export default function AdminChannels() {
             roles={roles}
             leaving={leaving}
             onChanged={(now) => {
-              changed.current = now ? cardKey : null;
+              setDirty(now ? cardKey : null);
             }}
             onLeave={(drop) => {
               if (drop && leaving !== null) go(leaving);
@@ -948,6 +966,10 @@ export default function AdminChannels() {
               go(null);
             }}
             onCancelNew={() => {
+              go(null);
+            }}
+            gone={kept !== undefined}
+            onDrop={() => {
               go(null);
             }}
           />
