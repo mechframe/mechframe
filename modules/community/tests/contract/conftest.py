@@ -6,6 +6,7 @@ be made unverified, and blog's routes publish the posts a channel announces.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -47,6 +48,26 @@ async def community_server(migrated_url: str) -> AsyncIterator[httpx.AsyncBaseTr
         app = build_test_app(migrated_url)
     async with app.router.lifespan_context(app):
         yield httpx.ASGITransport(app=app, raise_app_exceptions=False)
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def live_server(community_server: httpx.ASGITransport) -> AsyncIterator[int]:
+    """The same app behind a real server on this loop, for its socket: the port.
+    ASGI in process speaks no WebSocket, and the app's lifespan is already in."""
+    import uvicorn
+
+    config = uvicorn.Config(
+        community_server.app, host="127.0.0.1", port=0, lifespan="off", log_level="warning"
+    )
+    server = uvicorn.Server(config)
+    task = asyncio.create_task(server.serve(sockets=None))
+    while not server.started:
+        if task.done():
+            task.result()
+        await asyncio.sleep(0.02)
+    yield server.servers[0].sockets[0].getsockname()[1]
+    server.should_exit = True
+    await task
 
 
 @dataclass
