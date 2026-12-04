@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from types import SimpleNamespace
 from typing import Any
 
@@ -137,6 +137,16 @@ async def hub(database: Database) -> AsyncIterator[live.Hub]:
 _serving: set[asyncio.Task[None]] = set()
 
 
+async def until(check: Callable[[], bool]) -> None:
+    """Waits for `check` to hold, as long as WAIT: never a fixed sleep for what must happen."""
+
+    for _ in range(int(WAIT / 0.02)):
+        if check():
+            return
+        await asyncio.sleep(0.02)
+    raise AssertionError(f"Still not so after {WAIT} seconds.")
+
+
 async def open_socket(
     hub: live.Hub, who: Who | None = None, *, watch: Channel | None = None, **socket: Any
 ) -> FakeSocket:
@@ -148,7 +158,12 @@ async def open_socket(
     await fake.heard("online")
     if watch is not None:
         fake.say({"watch": watch.slug})
-        await asyncio.sleep(0.1)
+        await until(
+            lambda: any(
+                each.socket is fake and each.channel is not None and each.channel.id == watch.id
+                for each in hub.sockets
+            )
+        )
     return fake
 
 
@@ -269,8 +284,7 @@ async def test_typing_goes_to_the_others_watching_at_most_every_3_seconds(
     assert len([each for each in watching.sent if each["type"] == "typing"]) == 1
     later.by(seconds=3)
     typing.say({"typing": channel.slug})
-    await asyncio.sleep(0.3)
-    assert len([each for each in watching.sent if each["type"] == "typing"]) == 2
+    await until(lambda: len([each for each in watching.sent if each["type"] == "typing"]) == 2)
     assert not [each for each in typing.sent if each["type"] == "typing"]
 
 
@@ -315,6 +329,4 @@ async def test_a_frame_it_cant_read_closes_the_socket_and_the_last_stops_the_hub
         fake = await open_socket(hub)
         fake.say(frame)
         assert await fake.closes() == live.CANT_READ
-    await asyncio.sleep(0.1)
-    assert not hub.sockets
-    assert not hub.running
+    await until(lambda: not hub.sockets and not hub.running)

@@ -1,0 +1,203 @@
+"""Community over HTTP only (`dev plans/contracts/community.md` §2, §7): who may
+call each route, each refusal, slow mode, a thread, edits within 15 minutes,
+deletes, a report into the kernel's queue, the admin's channels, a published
+post's card in a channel that announces it, and the server copy. Blog's posts
+are the things. Nothing here imports community."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from .conftest import Browser, unique
+
+pytestmark = pytest.mark.db
+
+API = "/api/community"
+ADMIN = f"{API}/admin/channels"
+POSTS = "/api/blog/admin/posts"
+
+
+async def _staff(browser: Browser) -> Browser:
+    """An editor, who runs the channels, in a browser of its own."""
+    editor = browser.stranger()
+    await editor.as_new("member", "editor")
+    return editor
+
+
+async def _channel(editor: Browser, **fields: Any) -> dict[str, Any]:
+    made = await editor.http.post(ADMIN, json={"slug": unique("c"), **fields})
+    assert made.status_code == 201, made.text
+    found: dict[str, Any] = made.json()
+    return found
+
+
+async def _post(browser: Browser, slug: str, body: str = "Hello", **extra: Any) -> Any:
+    return await browser.http.post(f"{API}/channels/{slug}/messages", json={"body": body, **extra})
+
+
+async def _page(browser: Browser, slug: str) -> Any:
+    return await browser.http.get(f"{API}/channels/{slug}/messages")
+
+
+async def test_who_may_call_each_route(browser: Browser) -> None:
+    editor = await _staff(browser)
+    channel = await _channel(editor)
+    slug, ident = channel["slug"], channel["id"]
+    visitor = browser.stranger()
+    assert (await visitor.http.get(API)).status_code == 200
+    assert (await _page(visitor, slug)).status_code == 200
+    message = "00000000-0000-4000-8000-000000000000"
+    for method, path, body in (
+        ("POST", f"{API}/channels/{slug}/messages", {"body": "x"}),
+        ("PATCH", f"{API}/messages/{message}", {"body": "x"}),
+        ("DELETE", f"{API}/messages/{message}", None),
+        ("GET", f"{API}/channels/{slug}/people", None),
+        ("POST", f"{API}/live/ticket", None),
+        ("GET", ADMIN, None),
+        ("POST", ADMIN, {"slug": unique("c")}),
+        ("PUT", f"{ADMIN}/order", {"ids": [ident]}),
+        ("PUT", f"{ADMIN}/{ident}", {"slug": slug}),
+        ("POST", f"{ADMIN}/{ident}/archive", None),
+        ("POST", f"{ADMIN}/{ident}/restore", None),
+    ):
+        answer = await visitor.http.request(method, path, json=body)
+        assert answer.status_code == 401, (method, path, answer.text)
+    await browser.as_new()
+    assert (await browser.http.get(ADMIN)).status_code == 403
+    assert (await browser.http.post(f"{API}/live/ticket")).status_code == 200
+
+
+async def test_a_member_posts_replies_in_a_thread_and_a_visitor_reads(browser: Browser) -> None:
+    editor = await _staff(browser)
+    channel = await _channel(editor, topic="Talk")
+    await browser.as_new()
+    root = await _post(browser, channel["slug"], "First")
+    assert root.status_code == 201, root.text
+    reply = await _post(browser, channel["slug"], "In the thread", thread=root.json()["id"])
+    assert reply.status_code == 201, reply.text
+    visitor = browser.stranger()
+    page = (await _page(visitor, channel["slug"])).json()
+    assert [each["html"] for each in page["items"]] == ["<p>First</p>"]
+    assert page["items"][0]["thread"]["count"] == 1
+    thread = await visitor.http.get(f"{API}/messages/{root.json()['id']}/thread")
+    assert [each["html"] for each in thread.json()["items"]] == ["<p>In the thread</p>"]
+    overview = (await visitor.http.get(API)).json()
+    card = next(each for each in overview["channels"] if each["slug"] == channel["slug"])
+    assert card["topic"] == "Talk"
+    assert card["can_read"]
+    assert not card["can_post"]
+
+
+async def test_each_refusal_answers_its_code(browser: Browser) -> None:
+    editor = await _staff(browser)
+    members = await _channel(editor, read="members")
+    closed = await _channel(editor, post="nobody")
+    open_ = await _channel(editor)
+    visitor = browser.stranger()
+    assert (await _page(visitor, members["slug"])).json()["code"] == "community.members_only"
+    assert (await _page(visitor, unique("missing"))).status_code == 404
+    unverified = browser.stranger()
+    await unverified.as_new(verified=False)
+    answer = await _post(unverified, open_["slug"])
+    assert answer.status_code == 403
+    assert answer.json()["code"] == "community.email_unverified"
+    await browser.as_new()
+    answer = await _post(browser, closed["slug"])
+    assert (answer.status_code, answer.json()["code"]) == (403, "community.may_not_post")
+    elsewhere = await _post(browser, members["slug"], "elsewhere")
+    answer = await _post(browser, open_["slug"], "x", reply_to=elsewhere.json()["id"])
+    assert (answer.status_code, answer.json()["code"]) == (422, "community.bad_reply")
+    assert (await _post(browser, open_["slug"], "")).status_code == 422
+
+
+async def test_slow_mode_answers_429_with_the_wait(browser: Browser) -> None:
+    editor = await _staff(browser)
+    channel = await _channel(editor, slow_seconds=60)
+    await browser.as_new()
+    assert (await _post(browser, channel["slug"], "one")).status_code == 201
+    again = await _post(browser, channel["slug"], "two")
+    assert again.status_code == 429
+    assert again.json()["code"] == "community.slow"
+    assert 0 < again.json()["wait_seconds"] <= 60
+    assert again.headers["Retry-After"] == str(again.json()["wait_seconds"])
+    await browser.advance(61)
+    assert (await _post(browser, channel["slug"], "three")).status_code == 201
+
+
+async def test_an_author_edits_within_15_minutes_and_deletes_any_time(browser: Browser) -> None:
+    editor = await _staff(browser)
+    channel = await _channel(editor)
+    await browser.as_new()
+    posted = (await _post(browser, channel["slug"], "frist")).json()
+    path = f"{API}/messages/{posted['id']}"
+    edited = await browser.http.patch(path, json={"body": "first"})
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["edited"]
+    other = browser.stranger()
+    await other.as_new()
+    answer = await other.http.patch(path, json={"body": "mine now"})
+    assert (answer.status_code, answer.json()["code"]) == (403, "community.not_yours")
+    assert (await other.http.delete(path)).status_code == 403
+    await browser.advance(16 * 60)
+    late = await browser.http.patch(path, json={"body": "too late"})
+    assert (late.status_code, late.json()["code"]) == (409, "community.too_late")
+    assert (await browser.http.delete(path)).status_code == 204
+    assert (await _page(browser, channel["slug"])).json()["items"] == []
+
+
+async def test_a_message_can_be_reported_to_the_kernels_queue(browser: Browser) -> None:
+    editor = await _staff(browser)
+    channel = await _channel(editor)
+    await browser.as_new()
+    posted = (await _post(browser, channel["slug"], "rude words")).json()
+    reporter = browser.stranger()
+    await reporter.as_new()
+    reported = await reporter.http.post(
+        "/api/kernel/moderation/reports",
+        json={"target": {"type": "community.message", "id": posted["id"]}, "reason": "spam"},
+    )
+    assert reported.status_code == 202, reported.text
+
+
+async def test_staff_order_archive_and_restore_the_channels(browser: Browser) -> None:
+    editor = await _staff(browser)
+    channel = await _channel(editor)
+    listed = (await editor.http.get(ADMIN)).json()
+    open_ids = [each["id"] for each in listed["items"] if not each["archived"]]
+    ordered = await editor.http.put(
+        f"{ADMIN}/order",
+        json={"ids": [channel["id"], *[i for i in open_ids if i != channel["id"]]]},
+    )
+    assert ordered.status_code == 200, ordered.text
+    assert ordered.json()["items"][0]["id"] == channel["id"]
+    taken = await editor.http.post(ADMIN, json={"slug": channel["slug"]})
+    assert (taken.status_code, taken.json()["code"]) == (409, "community.slug_taken")
+    archived = await editor.http.post(f"{ADMIN}/{channel['id']}/archive")
+    assert archived.json()["archived"]
+    assert (await _page(browser.stranger(), channel["slug"])).status_code == 404
+    restored = await editor.http.post(f"{ADMIN}/{channel['id']}/restore")
+    assert not restored.json()["archived"]
+
+
+async def test_a_published_post_is_announced_and_crawlers_read_the_card(browser: Browser) -> None:
+    editor = await _staff(browser)
+    channel = await _channel(editor, announces=["blog.post"], topic="What's new")
+    title = f"Catalyst {unique('t')}"
+    made = await editor.http.post(
+        POSTS, json={"title": title, "slug": unique("p"), "body": "Some words."}
+    )
+    assert made.status_code == 201, made.text
+    published = await editor.http.post(f"{POSTS}/{made.json()['id']}/publish", json={})
+    assert published.status_code == 200, published.text
+    await browser.run_jobs()
+    page = (await _page(browser.stranger(), channel["slug"])).json()
+    cards = [each for each in page["items"] if each["card"]]
+    assert [each["card"]["title"] for each in cards] == [title]
+    assert cards[0]["card"]["heading"] == "New on the blog"
+    assert cards[0]["author"]["badge"] == "Automatic"
+    crawled = await browser.stranger().http.get(f"/community/{channel['slug']}")
+    assert crawled.status_code == 200
+    assert title in crawled.text
+    assert "What's new" in crawled.text or "What&#x27;s new" in crawled.text
