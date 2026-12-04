@@ -6,7 +6,7 @@
  * money settings saved at the page's version. Every answer comes from a fetch
  * that answers by method and path.
  */
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -66,7 +66,7 @@ function view(over: Partial<PaymentsPage> = {}): PaymentsPage {
     mode: null,
     key_hint: null,
     webhook_url: "https://site.test/api/payments/webhooks/stripe",
-    events: ["checkout.session.completed", "checkout.session.expired", "charge.refunded"],
+    events: ["checkout.session.completed", "checkout.session.expired", "charge.refunded", "refund.updated", "refund.failed"],
     open: false,
     currency: "usd",
     currency_fixed: false,
@@ -183,6 +183,153 @@ describe("the Payments page", () => {
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     const [put] = sentTo(sent, "PUT", MONEY);
     expect(await put?.json()).toEqual({ version: 4, changes: { collect_tax: true } });
+  });
+
+  it("keeps a dialog open while its request is out, Escape and Cancel included", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    routed({
+      [`GET ${PAGE}`]: { status: 200, body: view() },
+      [`PUT ${STRIPE}`]: () =>
+        new Promise<Answer>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments?connect" });
+    const dialog = await screen.findByRole("dialog", { name: "Connect Stripe" });
+    await user.type(within(dialog).getByLabelText("Restricted key"), KEY);
+    await user.type(within(dialog).getByLabelText("Signing secret"), SECRET);
+    await user.click(within(dialog).getByRole("button", { name: "Connect Stripe" }));
+    expect(await within(dialog).findByRole("button", { name: "Checking with Stripe…" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Connect Stripe" })).toBeInTheDocument();
+    answer({ status: 200, body: CONNECTED });
+    expect(await screen.findByText("Stripe is connected in test mode.")).toBeInTheDocument();
+    // Opened by `?connect`, it closes as the address drops it: a navigation, a moment later.
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("reads the page again after a details conflict, keeping what was typed", async () => {
+    let reads = 0;
+    let saves = 0;
+    const sent = routed({
+      [`GET ${PAGE}`]: () => {
+        reads += 1;
+        return { status: 200, body: reads === 1 ? CONNECTED : { ...CONNECTED, version: 5 } };
+      },
+      [`PUT ${MONEY}`]: () => {
+        saves += 1;
+        return saves === 1
+          ? problem(409, "kernel.settings_conflict", "These settings changed since you opened them.")
+          : { status: 200, body: { ...CONNECTED, version: 6, seller_name: "Vibrant Mindz", seller_address: "Boston", steps: steps(2) } };
+      },
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments" });
+    await user.click(await screen.findByRole("button", { name: "Add details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Your business details" });
+    await user.type(within(dialog).getByLabelText("Business name"), "Vibrant Mindz");
+    await user.type(within(dialog).getByLabelText("Business address"), "Boston");
+    await user.click(within(dialog).getByRole("button", { name: "Save the details" }));
+    expect(await screen.findByText(/Someone else changed these settings meanwhile/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    expect(within(dialog).getByLabelText("Business name")).toHaveValue("Vibrant Mindz");
+    await user.click(within(dialog).getByRole("button", { name: "Save the details" }));
+    expect(await screen.findByText("Your business details are saved.")).toBeInTheDocument();
+    const [first, second] = sentTo(sent, "PUT", MONEY);
+    expect(((await first?.json()) as { version: number }).version).toBe(4);
+    expect(((await second?.json()) as { version: number }).version).toBe(5);
+  });
+
+  it("holds a details save until the page is read again, and offers the read again when it fails", async () => {
+    let reads = 0;
+    let saves = 0;
+    let answer: (value: Answer) => void = () => undefined;
+    const sent = routed({
+      [`GET ${PAGE}`]: () => {
+        reads += 1;
+        if (reads === 1) return { status: 200, body: CONNECTED };
+        if (reads === 2)
+          return new Promise<Answer>((resolve) => {
+            answer = resolve;
+          });
+        return { status: 200, body: { ...CONNECTED, version: 5 } };
+      },
+      [`PUT ${MONEY}`]: () => {
+        saves += 1;
+        return saves === 1
+          ? problem(409, "kernel.settings_conflict", "These settings changed since you opened them.")
+          : { status: 200, body: { ...CONNECTED, version: 6, seller_name: "Vibrant Mindz", seller_address: "Boston", steps: steps(2) } };
+      },
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments" });
+    await user.click(await screen.findByRole("button", { name: "Add details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Your business details" });
+    await user.type(within(dialog).getByLabelText("Business name"), "Vibrant Mindz");
+    await user.type(within(dialog).getByLabelText("Business address"), "Boston");
+    await user.click(within(dialog).getByRole("button", { name: "Save the details" }));
+    expect(await within(dialog).findByRole("button", { name: "Reading the settings again…" })).toBeDisabled();
+    answer(problem(503, "kernel.unavailable", "Down for a moment."));
+    expect(await screen.findByText(/couldn't be read again/)).toBeInTheDocument();
+    expect(screen.queryByText(/Save again to keep yours/)).toBeNull();
+    // Reading again saves nothing, so an emptied required field doesn't hold it.
+    await user.clear(within(dialog).getByLabelText("Business name"));
+    await user.click(await within(dialog).findByRole("button", { name: "Read the settings again" }));
+    await waitFor(() => {
+      expect(reads).toBe(3);
+    });
+    await user.type(within(dialog).getByLabelText("Business name"), "Vibrant Mindz");
+    await user.click(await within(dialog).findByRole("button", { name: "Save the details" }));
+    expect(await screen.findByText("Your business details are saved.")).toBeInTheDocument();
+    const puts = sentTo(sent, "PUT", MONEY);
+    expect(puts).toHaveLength(2);
+    expect(((await puts[1]?.json()) as { version: number }).version).toBe(5);
+  });
+
+  it("says a money conflict's page couldn't be read again, rather than that it shows theirs", async () => {
+    let reads = 0;
+    routed({
+      [`GET ${PAGE}`]: () => {
+        reads += 1;
+        return reads === 1 ? { status: 200, body: CONNECTED } : problem(503, "kernel.unavailable", "Down for a moment.");
+      },
+      [`PUT ${MONEY}`]: problem(409, "kernel.settings_conflict", "These settings changed since you opened them."),
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments" });
+    await user.click(await screen.findByRole("switch", { name: "Sales tax" }));
+    expect(await screen.findByText(/couldn't read them/)).toBeInTheDocument();
+    expect(screen.queryByText(/The page shows theirs now/)).toBeNull();
+  });
+
+  it("keeps showing a save when the page can't be read again after it", async () => {
+    let reads = 0;
+    routed({
+      [`GET ${PAGE}`]: () => {
+        reads += 1;
+        return reads === 1 ? { status: 200, body: CONNECTED } : problem(503, "kernel.unavailable", "Down for a moment.");
+      },
+      [`PUT ${MONEY}`]: { status: 200, body: { ...CONNECTED, collect_tax: true, version: 5 } },
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments" });
+    const tax = await screen.findByRole("switch", { name: "Sales tax" });
+    expect(tax).not.toBeChecked();
+    await user.click(tax);
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.getByRole("switch", { name: "Sales tax" })).toBeChecked();
   });
 
   it("is the owner's page under Marketplace", () => {

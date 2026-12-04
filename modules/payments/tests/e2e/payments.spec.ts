@@ -68,12 +68,16 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       },
     });
     expect(started.status(), await started.text()).toBe(201);
-    const { url } = (await started.json()) as { url: string };
+    const { id, url } = (await started.json()) as { id: string; url: string };
     await page.goto(url);
     await expect(page.getByText("Night Drive (CD) × 1")).toBeVisible();
     await page.getByLabel("Email").fill("owner-test@mechframe.test");
     await page.getByRole("button", { name: "Pay" }).click();
     await page.waitForURL("**/probe/paid");
+    // This run's own checkout is paid, not one an earlier run left: the steps count any.
+    const shown = await page.request.get(`/api/probe-buyer/checkouts/${id}`);
+    expect(shown.status(), await shown.text()).toBe(200);
+    expect(((await shown.json()) as { checkout: { status: string } }).checkout.status).toBe("paid");
 
     await page.goto("/admin/payments");
     await theme(page, name, canvas);

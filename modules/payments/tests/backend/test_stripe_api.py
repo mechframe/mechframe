@@ -22,6 +22,7 @@ from harness.stripe_fake import (
     _nest,
     sign,
 )
+from kernel import clock
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
 SECRET = "whsec_" + "signingSecretForTheUnitTests01"
@@ -75,6 +76,11 @@ def test_a_header_that_isnt_stripes_is_refused() -> None:
         f"t=abc,{signature}",
         f"{stamp},v0={signature.removeprefix('v1=')}",
         good + "," + "x" * 2_000,
+        f"t={'9' * 400},{signature}",  # a time too large for a float
+        f"t={chr(0xB2)},{signature}",  # a digit int() can't read
+        f"t={chr(0xFF11)}{chr(0xFF12)},{signature}",  # digits, but not ASCII ones
+        f"{stamp},v1={chr(0xE9) * 64}",  # a signature compare_digest can't take
+        f"{stamp},v1={signature.removeprefix('v1=').upper()}",
     ):
         assert not stripe_api.verified(BODY, header, SECRET, now=NOW, tolerance=300), header
 
@@ -142,19 +148,25 @@ def _params() -> dict[str, object]:
         ],
         "success_url": "https://site.test/paid",
         "cancel_url": "https://site.test/cart",
-        "expires_at": int(datetime.now(UTC).timestamp()) + 31 * 60,
+        # The fake reads the kernel's clock, which another suite may have moved.
+        "expires_at": int(clock.now().timestamp()) + 31 * 60,
         "metadata": {"checkout_id": "c-1", "purpose": "shop.order:1"},
     }
 
 
 async def test_a_session_is_made_once_under_its_idempotency_key(fake: FakeStripe) -> None:
-    first = await stripe_api.create_session(
-        TEST_KEY, _params(), idempotency_key="payments-checkout-1"
-    )
-    again = await stripe_api.create_session(
-        TEST_KEY, _params(), idempotency_key="payments-checkout-1"
-    )
+    params = _params()
+    first = await stripe_api.create_session(TEST_KEY, params, idempotency_key="payments-checkout-1")
+    again = await stripe_api.create_session(TEST_KEY, params, idempotency_key="payments-checkout-1")
     assert again == first
+    assert len(fake.sessions) == 1
+    # Stripe refuses the key with other parameters rather than replay the first answer.
+    with pytest.raises(stripe_api.Failed):
+        await stripe_api.create_session(
+            TEST_KEY,
+            {**params, "cancel_url": "https://site.test/other"},
+            idempotency_key="payments-checkout-1",
+        )
     assert len(fake.sessions) == 1
     assert first.live is False
     assert first.url.endswith(first.id)
@@ -167,6 +179,19 @@ async def test_a_session_is_made_once_under_its_idempotency_key(fake: FakeStripe
     )
     assert live.live is True
     assert live.id.startswith("cs_live_")
+
+
+async def test_an_idempotency_key_is_kept_apart_by_mode(fake: FakeStripe) -> None:
+    # Stripe keeps test and live apart (CodeRabbit on #211): the same key and
+    # parameters with a live key make a live session, never the test one.
+    params = _params()
+    test = await stripe_api.create_session(TEST_KEY, params, idempotency_key="payments-checkout-9")
+    live = await stripe_api.create_session(LIVE_KEY, params, idempotency_key="payments-checkout-9")
+    assert (test.live, live.live) == (False, True)
+    assert live.id != test.id
+    assert len(fake.sessions) == 2
+    again = await stripe_api.create_session(LIVE_KEY, params, idempotency_key="payments-checkout-9")
+    assert again == live
 
 
 async def test_stripes_refusal_is_invalid_with_its_code(fake: FakeStripe) -> None:
@@ -251,3 +276,20 @@ def test_the_fake_reads_nested_and_listed_fields() -> None:
         "expand": ["payment_intent", "shipping_cost.shipping_rate"],
         "metadata": {"purpose": "shop.order:1"},
     }
+
+
+async def test_a_refund_and_a_payments_session_read_back(fake: FakeStripe) -> None:
+    made = await stripe_api.create_session(TEST_KEY, _params(), idempotency_key="payments-c-5")
+    assert await stripe_api.session_of_payment(TEST_KEY, "pi_test_none") is None
+    fake.pay(made.id)
+    payment = fake.sessions[made.id]["payment_intent"]
+    found = await stripe_api.session_of_payment(TEST_KEY, payment)
+    assert found is not None
+    assert (found["id"], found["payment_status"]) == (made.id, "paid")
+    fake.trouble.append("pending_refund")
+    pending = await stripe_api.refund(TEST_KEY, payment=payment, idempotency_key="r-3", metadata={})
+    assert pending.status == "pending"
+    fake.settle_refund(pending.id, "failed")
+    assert await stripe_api.refund_of(TEST_KEY, pending.id) == stripe_api.MadeRefund(
+        pending.id, "failed", 3000
+    )

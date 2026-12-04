@@ -334,7 +334,7 @@ Takes money for any module through Stripe's own hosted Checkout, with signed not
 
 No host variables of its own.
 
-Set in the site's admin (Admin → Settings), not on the host:
+Set in the site's admin on Marketplace → Payments, not on the host (Admin → Settings can't save them):
 
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |

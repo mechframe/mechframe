@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -157,6 +158,25 @@ async def refunds_of(key: str, charge: str) -> list[MadeRefund]:
     return [MadeRefund(each.id, str(each.status), int(each.amount)) for each in listed.data]
 
 
+async def refund_of(key: str, refund_id: str) -> MadeRefund:
+    """One refund as Stripe has it now."""
+    async with _client(key) as client:
+        found = await client.v1.refunds.retrieve_async(refund_id)
+    return MadeRefund(found.id, str(found.status), int(found.amount))
+
+
+async def session_of_payment(key: str, payment: str) -> dict[str, Any] | None:
+    """The Checkout Session that took `payment`, as plain data, or None."""
+    async with _client(key) as client:
+        listed = await client.v1.checkout.sessions.list_async(
+            params={"payment_intent": payment, "limit": 1}
+        )
+    if not listed.data:
+        return None
+    plain: dict[str, Any] = listed.data[0].to_dict()
+    return plain
+
+
 async def check_key(key: str) -> None:
     """Whether Stripe takes the key for checkouts: a list of one. Raises `Failed`."""
     async with _client(key) as client:
@@ -176,6 +196,12 @@ async def endpoints(key: str) -> list[dict[str, Any]]:
 # --- a notice's signature -------------------------------------------------------------------
 
 
+#: A signature's time, ASCII digits only (`str.isdigit` takes others int() can't read),
+#: and a `v1` signature, an HMAC-SHA256 in lower-case hex as Stripe writes it.
+_STAMP = re.compile(r"[0-9]{1,12}")
+_SIGNATURE = re.compile(r"[0-9a-f]{64}")
+
+
 def verified(
     payload: bytes, header: str | None, secret: str, *, now: datetime, tolerance: int
 ) -> bool:
@@ -188,13 +214,14 @@ def verified(
     signatures: list[str] = []
     for part in header.split(","):
         name, _, value = part.strip().partition("=")
-        if name == "t" and value.isdigit() and stamp is None:
+        if name == "t" and _STAMP.fullmatch(value) and stamp is None:
             stamp = int(value)
-        elif name == "v1":
+        elif name == "v1" and _SIGNATURE.fullmatch(value):
             signatures.append(value)
     if stamp is None or not signatures:
         return False
-    if abs(now.timestamp() - stamp) > tolerance:
+    # Whole seconds both sides: a float could overflow, and an int can't.
+    if abs(int(now.timestamp()) - stamp) > tolerance:
         return False
     expected = hmac.new(secret.encode(), f"{stamp}.".encode() + payload, hashlib.sha256).hexdigest()
     return any(hmac.compare_digest(expected, each) for each in signatures)
