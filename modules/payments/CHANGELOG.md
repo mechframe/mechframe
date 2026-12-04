@@ -1,5 +1,9 @@
 # Changelog: payments
 
+## 0.1.2
+
+- Fixed (VM Website's board check of 0.1.1, PY7): a provider's name, Stripe and PayPal, is in the page's own text colour again, as the AdminPayments board draws it; 0.1.1 set it to the softer `--mf-color-text`. It keeps 0.1.1's 14px.
+
 ## 0.1.1
 
 - Fixed (VM Website's board check of 0.1.0, PY1 and PY2): Marketplace › Payments matches its AdminPayments board. The small text is the theme's `type.small` set as a whole `font`, no longer an invalid `font-size` that left it at 16px: a step's line and a provider's name 14px, the steps' count, a step's mark and a provider's line 13px, the money settings' note 12px. The spacing: the grid's columns 20px apart, a step's mark 14px from its words, a step's title 3px above its line, a provider's name 2px above its line, 4px below the progress bar, and the side column's cards 18px inside and 16px apart. Then the owner's yes to one more: the money settings' note 10px under its form.

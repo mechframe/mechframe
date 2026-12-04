@@ -122,8 +122,8 @@
   gap: 0.125rem;
 }
 
+/* A provider's name keeps the page's text colour, as the board draws it (PY7). */
 .mf-payments-row-name {
-  color: var(--mf-color-text);
   font: var(--mf-type-small);
   letter-spacing: var(--mf-type-small-tracking);
 }
