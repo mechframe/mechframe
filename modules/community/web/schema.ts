@@ -320,6 +320,8 @@ export interface components {
             can_read: boolean;
             /** Can Post */
             can_post: boolean;
+            /** Post */
+            post: string;
             /** Offers */
             offers: components["schemas"]["Offer"][];
             /** Slow Seconds */

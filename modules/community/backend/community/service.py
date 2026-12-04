@@ -1037,6 +1037,7 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
                 "announces": list(channel.announces),
                 "can_read": may[channel.id],
                 "can_post": may[channel.id] and post_scope(channel, who),
+                "post": channel.post,
                 "offers": offers,
                 "slow_seconds": channel.slow_seconds,
                 "wait_seconds": await _wait(db, who, channel) if may[channel.id] else 0,

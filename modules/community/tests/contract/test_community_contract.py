@@ -88,6 +88,7 @@ async def test_a_member_posts_replies_in_a_thread_and_a_visitor_reads(browser: B
     assert card["topic"] == "Talk"
     assert card["can_read"]
     assert not card["can_post"]
+    assert card["post"] == "members"  # so a visitor is asked to join, not told nobody posts
 
 
 async def test_each_refusal_answers_its_code(browser: Browser) -> None:

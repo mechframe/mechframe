@@ -270,6 +270,8 @@ class ChannelCard(Answer):
     can_read: bool
     #: Whether its scope lets the reader post: their address and a time-out are theirs.
     can_post: bool
+    #: Who posts there: members, roles or nobody, so a visitor is asked to join only where members post.
+    post: str
     offers: list[Offer]
     slow_seconds: int
     #: Seconds before the reader may post again there.

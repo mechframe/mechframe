@@ -962,6 +962,10 @@
             "type": "boolean",
             "title": "Can Post"
           },
+          "post": {
+            "type": "string",
+            "title": "Post"
+          },
           "offers": {
             "items": {
               "$ref": "#/components/schemas/Offer"
@@ -987,6 +991,7 @@
           "announces",
           "can_read",
           "can_post",
+          "post",
           "offers",
           "slow_seconds",
           "wait_seconds"
