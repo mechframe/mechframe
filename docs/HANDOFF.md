@@ -1,9 +1,9 @@
 # Handoff
 
 Overwritten every session. This one: 2026-12-03, Claude Code on the owner's machine, session M4w, the main lane (one context compaction partway through).
-- **Landed:** #211, payments 0.1.0 (MAIN_HEAD), the Marketplace's first PR.
+- **Landed:** #211, payments 0.1.0 (9aa46d5), the Marketplace's first PR.
 - **Open:** only this handoff's docs PR, which lands by `CLAUDE.md`'s rule. The side lane is mid-job on community 0.1.0 (`claude/community-backend-0-1-0-b2a4bd`, in its worktree, not pushed when this was written).
-- **`main`** was MAIN_HEAD when this was written. Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
+- **`main`** was `9aa46d5` when this was written. Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
 
 ## State
 

@@ -8,7 +8,7 @@ Written 2026-12-03 at the main lane's M4w close. Start in the side lane's worktr
 
 ## What changed since that prompt (verified at the close)
 
-- **payments 0.1.0 is on `main`** (#211, MAIN_HEAD). It adds a kernel change in `kernel/backend/kernel/modules.py` (`InstalledModule.own_route`, `load_module`) and a check in `kernel/tests/test_modules.py`'s `test_load_module_builds_a_module_from_its_fixed_names`.
+- **payments 0.1.0 is on `main`** (#211, 9aa46d5). It adds a kernel change in `kernel/backend/kernel/modules.py` (`InstalledModule.own_route`, `load_module`) and a check in `kernel/tests/test_modules.py`'s `test_load_module_builds_a_module_from_its_fixed_names`.
   - Merge `main` into the branch before the push.
   - Make the generated files again (`catalog.json`, the OpenAPI specs and `schema.ts`, `package.json`'s `api:*`, `docs/HOST-VARIABLES.md`, `docs/progress.json` then `python -m tools.progress`).
 - **The main lane OK'd one kernel change in community's PR:** `get_db` and `module_is_on` take `HTTPConnection`, so a module's socket opens, with a kernel test, commit 55e2126.
