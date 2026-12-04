@@ -76,9 +76,11 @@ from kernel.settings import settings
 
 #: Why a person reports something, and why staff act on it.
 REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "illegal", "other")
-#: The reason on the filters' own report, and why the filters held text.
+#: The reason on the filters' own report, and why the filters held text: the
+#: kernel's three, then a module's own (community's, decision 0085): a link from
+#: an account younger than its setting, and the same words again soon after.
 FILTER = "filter"
-FILTER_REASONS = ("term", "domain", "links")
+FILTER_REASONS = ("term", "domain", "links", "new_member", "repeat")
 #: The actions a kind may carry out itself; the kernel does the rest.
 CONTENT_ACTIONS = ("hide", "delete")
 ACTIONS = ("dismiss", "hide", "delete", "time_out", "ban")

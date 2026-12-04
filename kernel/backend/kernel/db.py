@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Any, TypeVar
 
-from fastapi import Request
+from fastapi.requests import HTTPConnection
 from sqlalchemy import Index, MetaData, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import (
@@ -84,8 +84,8 @@ class Database:
         await self.engine.dispose()
 
 
-async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
-    """FastAPI dependency: one session for this request, closed after it."""
+async def get_db(request: HTTPConnection) -> AsyncIterator[AsyncSession]:
+    """FastAPI dependency: one session for this request or socket, closed after it."""
     database: Database = request.app.state.database
     async with database.sessions() as session:
         yield session

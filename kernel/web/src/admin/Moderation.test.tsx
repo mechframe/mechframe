@@ -320,6 +320,9 @@ describe("its words", () => {
   it("say why, by whom and who wrote it", () => {
     expect(why(made("x", { reason: "other", note: "Too loud" }))).toBe("Something else: Too loud");
     expect(why(made("x", { reason: "filter", held: ["term", "links"] }))).toBe("A blocked word, too many links");
+    expect(why(made("x", { reason: "filter", held: ["new_member", "repeat"] }))).toBe(
+      "A new member's link, the same words again",
+    );
     expect(by(made("x", { report_count: 1 }))).toBe("Reported by 1 person");
     expect(by(made("x", { source: "filter", report_count: 1 }))).toBe("Held by the filters");
     expect(by(made("x", { source: "filter", report_count: 3 }))).toBe("Reported by 2 people");

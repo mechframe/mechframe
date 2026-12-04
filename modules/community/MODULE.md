@@ -1,0 +1,64 @@
+# community
+
+Live channels where members talk: anyone reads the channels open to them, a signed-in member with a verified address writes, replies, starts a thread, @mentions someone and edits their own message for 15 minutes, and new messages, edits and who's typing arrive while the page is open. A channel announces releases and posts by itself as they go live, and one can be for a role or a paid plan's members. Reports and held messages go to the kernel's Moderation queue. The contract is `dev plans/contracts/community.md`; the decision is 0085. Direct messages are 0.2.0's (`dev plans/contracts/community-dms.md`).
+
+## What it does
+
+- **Channels**, in the order staff give them. Who reads: `everyone`, `members`, a role's holders (`roles`) or a plan's members (`entitled`, hook 9's kind `community.channel`). Who posts: `members`, a role's holders, or `nobody` (only what posts by itself). A channel the reader may not open shows locked, with a paid one's offers; a roles-only one is left out. An owner reads and posts everywhere.
+- **Messages:** 1 to 2,000 characters of plain words, links made links (`rel="ugc nofollow noopener"`), drawn per read and cleaned by nh3; 50 a page, oldest first. A reply names a message in the same channel ("Replying to"); a thread hangs on a channel message. Up to 10 @mentions, each of someone who may read the channel, stored by account and drawn with the name they have now.
+- **Edits and deletes:** an author edits within 15 minutes (marked edited, screened again) and deletes any time; a deleted message a thread hangs on reads "This message was deleted.".
+- **Held, never dropped:** the kernel's word and link filters, a link from an account younger than `new_member_days`, and the same words as one of the author's last 3 there within 10 minutes. Its author sees it marked; staff see it in the queue, and a dismissal shows it to everyone.
+- **Slow mode:** up to 6 hours between one person's messages in a channel (`community.slow` 429 with the wait); staff aren't slowed.
+- **Announcements:** when a release, a blog post or any type a channel lists goes live (`kernel.content.published`), one card in each open channel that announces it, drawn through `kernel.refs` and left out while the thing isn't live; its author is the site, badge "Automatic". A blog post is announced only when its writer chose "Post to community" (blog's `blog.post.published`).
+- **Live:** a socket watches one channel and hears new messages, edits, deletes, threads, typing and who's online; the writes go over HTTP. Each web process holds one Postgres `LISTEN` connection while it has sockets, so a change reaches every process after it commits. A suspension, a change of roles or a deleted account closes that person's sockets at once.
+- **Notices:** `community.reply` to the author replied to, in place or in their thread; `community.mention` to each person mentioned, once, when the message shows.
+- **The page** (`/community`, the first channel, and `/community/:slug`): a visitor's view as VM Website's Community board draws it (the heading, Join free, the channels, the feed with its announcement cards, who posts there, the Artists and the fans' count); signed in, the composer with the @mention picker, Reply, a thread beside the feed (`?thread=`), Fire, Edit and Delete on one's own and Report on anyone else's, who's typing and who's online. The signed-in parts follow the contract's words in the kit's look until VM Website draws them.
+- **Admin › Community › Channels** (`/admin/community`), as the AdminChannels board draws it: the channels dragged (or moved from the keyboard) into order, each one's kind and who posts, New channel and Edit channel, Archive and Restore, and, for those who may save settings, community's settings with a line naming the kernel's sign-up mode.
+- **Search engines** read `/community` and each channel everyone reads: its name, topic and the newest announcement cards. Members' messages are left out.
+
+## Use when / avoid when
+
+- Use when members and fans should talk to each other live, new releases and posts should announce themselves, or a channel should be for a role or a plan's members.
+- Avoid when people discuss one post or work under it (use comments), or only staff talk to visitors (use contact).
+
+## What it adds
+
+- **Routes**, under `/api/community`:
+  - `GET /` (public): the channels as the reader sees them, the artists, the fans' count, who's online, the sign-up mode.
+  - `GET /channels/{slug}/messages?before=` and `GET /messages/{id}/thread` (as the channel): a page, a thread. The reader's own message carries its stored words (`source`) to edit from, and each channel card says who posts there (`post`).
+  - `POST /channels/{slug}/messages`, `PATCH` and `DELETE /messages/{id}` (a member who may post, verified; `COMMUNITY_RATE_LIMIT`): post, edit, delete.
+  - `GET /channels/{slug}/people?q=` (signed in, verified; 30 a minute): the mention picker, up to 8.
+  - `POST /live/ticket` (signed in): a 60-second ticket; `WEBSOCKET /live?ticket=` (public): the socket.
+  - `GET`, `POST /admin/channels`, `PUT /admin/channels/order` and `/{id}`, `POST /admin/channels/{id}/archive` and `/restore` (`community.channel.manage`).
+- **Pages:** `/community` and `/community/:slug`, and `/admin/community` (Channels, under Community in the sidebar).
+- **Permission:** `community.channel.manage` (admins and editors).
+- **Tables:** `community_channel`, `community_message`, `community_last_post` (when each person last posted in each channel, which slow mode counts from) and `community_presence`, migration `community_0001` on the branch `community`.
+- **Hooks:** `community.message` through item references and moderation (hide and delete); the listeners to `kernel.content.published`, `blog.post.published`, `auth.user.suspended`, `auth.user.role_changed` and `auth.user.deleted`; the notifications `community.reply` and `community.mention`; the server copy; export and erase; the seed's five channels (development only).
+
+## Settings and env vars
+
+- **The settings section `community`:** `hold_new_member_links` (true), `new_member_days` (7, 1 to 90), `hold_repeats` (true), `badges` (`["artist"]`, the roles whose name shows beside a member's; their holders are the Artists) and `member_badge` ("Fan"). Saved through the kernel's `PUT /api/kernel/admin/settings/community` under `kernel.settings.manage`.
+- **`COMMUNITY_RATE_LIMIT`** (optional): how many messages an account may post, as count/period; `20/1m` by default (`docs/HOST-VARIABLES.md`).
+
+## Install notes
+
+`mechframe add community`. It requires no module; a channel announces another module's type once that module gives it through `refs.py` and `kernel.lifecycle`. The socket needs nothing new on the host: each web process opens one more Postgres connection while it has sockets. In development the site's Vite proxy carries the socket (`ws: true`, in the template since 0.1.0); a site made before then adds it.
+
+## Extension points
+
+- A module's type is announceable once it gives it through `refs.py` and publishes it through `kernel.lifecycle`.
+- A plan's members open an `entitled` channel once a module grants the kind `community.channel` (hook 9).
+- `public.py` holds nothing in 0.1.0.
+
+## Known limits
+
+- The socket's limits (5 an account, 20 an address) are per process.
+- No direct messages (0.2.0), pins, unread counts, uploads, pictures, polls, search, push or mail per message, or a retention job (the contract's §6).
+
+## Its tests
+
+`tests/backend` holds the rules on the database: each scope and refusal, holds and dismissals, slow mode with two posts at once, replies, threads and mentions, edits and deletes, announcements, the moderation kind, refs, the server copy, export and erase, and the live hub on the real Postgres (a change after commit, per-reader views, tickets, origins, suspensions, typing, presence, limits). `tests/contract` every route over HTTP with blog's posts as the things, and the socket through a real server. `tests/web` the page and the Channels screen with a fake socket: a visitor's view, a locked channel, posting, the picker, slow mode, what the socket hears, held, edit, delete, Report, a thread, the order, new, edit, archive, restore and the settings.
+
+## Source and license
+
+The behaviour of VybeMindz's channels, messages and socket (read only), with its gaps fixed (fan-out across processes, the ticket instead of a token in the address, slow mode enforced, length and rate caps, sockets closed on a ban, mentions on the server, typing that expires); VM Website's Community, AdminChannels and AdminModeration boards. The owner's code, proprietary.

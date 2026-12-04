@@ -38,7 +38,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
+from fastapi.requests import HTTPConnection
 from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -46,7 +47,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import audit, events
-from kernel.db import get_db
+from kernel.db import Database, get_db
 from kernel.email import Template
 from kernel.errors import Problem
 from kernel.events import Listener, Payload
@@ -514,9 +515,18 @@ def require_module(module_id: str) -> Callable[..., Awaitable[None]]:
     dependencies, so nothing else is read for a module that's off. It reads
     the shared cache, so most requests cost no query."""
 
-    async def module_is_on(request: Request, db: AsyncSession = Depends(get_db)) -> None:
+    async def module_is_on(request: HTTPConnection, db: AsyncSession = Depends(get_db)) -> None:
         registry: ModuleRegistry = request.app.state.modules
-        if module_id not in await registry.on(db):
+        if request.scope["type"] == "websocket":
+            # A socket is served for minutes or hours, and the request's session lives as long:
+            # its check reads through a session of its own, closed at once, so no connection
+            # stays out of the pool for it (Codex on #214).
+            database: Database = request.app.state.database
+            async with database.sessions() as own:
+                on = await registry.on(own)
+        else:
+            on = await registry.on(db)
+        if module_id not in on:
             raise Problem("kernel.module_off", 404, OFF)
 
     module_is_on.__name__ = f"require_module_{module_id.replace('-', '_')}"

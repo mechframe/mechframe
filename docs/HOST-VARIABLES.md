@@ -263,6 +263,24 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
+### `community` 0.1.0 (experimental)
+
+Live channels where members talk, reply in threads and mention each other
+
+| Variable | Needed | On Railway | What it's for |
+| --- | --- | --- | --- |
+| `COMMUNITY_RATE_LIMIT` | Optional · Environment only | You type it (`mechframe add` lists it) | How many messages an account may post, as count/period; 20/1m by default |
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `hold_new_member_links` | bool | `true` | Hold a message with a link from an account younger than new_member_days |
+| `new_member_days` | int | `7` | How many days an account counts as new, 1 to 90 |
+| `hold_repeats` | bool | `true` | Hold the same words as one of the author's last 3 in that channel within 10 minutes |
+| `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a member's; their holders are the page's Artists |
+| `member_badge` | string | `Fan` | The badge of a member who holds none of those roles |
+
 ### `contact` 0.1.2 (experimental)
 
 The site's contact form, and an Inbox where its people read each message, reply from their own email and set spam aside.

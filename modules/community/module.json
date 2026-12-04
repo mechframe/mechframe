@@ -1,0 +1,135 @@
+{
+  "id": "community",
+  "name": "Community",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "community",
+  "summary": "Live channels where members talk, reply in threads and mention each other",
+  "use_when": [
+    "Members and fans should talk to each other in channels, live",
+    "New releases and posts should announce themselves in a channel",
+    "A channel should be for a role, or for a paid plan's members"
+  ],
+  "avoid_when": [
+    "People discuss one post or work under it: that's comments",
+    "Only staff talk to visitors: that's contact"
+  ],
+  "requires": {
+    "kernel": "^0.1",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "community.channel.manage",
+      "description": "Make, change, order and archive the channels, and change community's settings",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "hold_new_member_links",
+      "type": "bool",
+      "default": true,
+      "secret": false,
+      "description": "Hold a message with a link from an account younger than new_member_days"
+    },
+    {
+      "key": "new_member_days",
+      "type": "int",
+      "default": 7,
+      "secret": false,
+      "description": "How many days an account counts as new, 1 to 90"
+    },
+    {
+      "key": "hold_repeats",
+      "type": "bool",
+      "default": true,
+      "secret": false,
+      "description": "Hold the same words as one of the author's last 3 in that channel within 10 minutes"
+    },
+    {
+      "key": "badges",
+      "type": "json",
+      "default": [
+        "artist"
+      ],
+      "secret": false,
+      "description": "The roles, by key, whose name shows beside a member's; their holders are the page's Artists"
+    },
+    {
+      "key": "member_badge",
+      "type": "string",
+      "default": "Fan",
+      "secret": false,
+      "description": "The badge of a member who holds none of those roles"
+    }
+  ],
+  "env": [
+    {
+      "name": "COMMUNITY_RATE_LIMIT",
+      "required": false,
+      "description": "How many messages an account may post, as count/period; 20/1m by default"
+    }
+  ],
+  "routes": {
+    "api": "/api/community",
+    "public": [
+      "/community",
+      "/community/:slug"
+    ],
+    "member": [],
+    "admin": [
+      "/admin/community"
+    ]
+  },
+  "tables": [
+    "community_channel",
+    "community_message",
+    "community_presence"
+  ],
+  "events": {
+    "emits": [],
+    "listens": [
+      "auth.user.deleted",
+      "auth.user.role_changed",
+      "auth.user.suspended",
+      "blog.post.published",
+      "kernel.content.published"
+    ]
+  },
+  "slots": [
+    "nav.public",
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [
+    {
+      "key": "community.reply",
+      "description": "Someone replied to your message, or in your thread",
+      "default": "in_site"
+    },
+    {
+      "key": "community.mention",
+      "description": "Someone mentioned you in a channel",
+      "default": "in_site"
+    }
+  ],
+  "vocabularies": [],
+  "content_types": [],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "VybeMindz backend/app/routers/channels.py, messages.py, ws.py, ws/manager.py and models (read only, the behavior ported); VM Website design/site Community, AdminChannels and AdminModeration boards",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

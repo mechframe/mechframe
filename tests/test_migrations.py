@@ -310,6 +310,23 @@ _SEED = [
     "'00000000-0000-0000-0000-00000000000c')",
     "INSERT INTO roster_slug_move (slug, profile_id, created_at) VALUES "
     "('jtone', '00000000-0000-0000-0000-0000000000d1', now())",
+    "INSERT INTO community_channel (id, slug, topic, position, read, post, read_roles, "
+    "post_roles, slow_seconds, announces) VALUES ('00000000-0000-0000-0000-0000000000e1', "
+    "'general', 'Talk about anything', 0, 'roles', 'roles', '{artist}', '{artist}', 30, "
+    "'{blog.post}')",
+    "INSERT INTO community_message (id, channel_id, author_id, body, reply_to_id, thread_id, "
+    "ref_type, ref_id, status, reason, created_at, edited_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e1', :user, "
+    "'Hi <@00000000-0000-0000-0000-000000000001>', NULL, NULL, NULL, NULL, 'held', 'repeat', "
+    "now(), now()), "
+    "(gen_random_uuid(), '00000000-0000-0000-0000-0000000000e1', NULL, NULL, NULL, NULL, "
+    "'blog.post', '00000000-0000-0000-0000-00000000000f', 'shown', NULL, now(), NULL), "
+    "(gen_random_uuid(), '00000000-0000-0000-0000-0000000000e1', :user, 'In the thread', "
+    "'00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e2', NULL, NULL, "
+    "'shown', NULL, now(), NULL)",
+    "INSERT INTO community_last_post (channel_id, user_id, posted_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000e1', :user, now())",
+    "INSERT INTO community_presence (user_id, seen_at) VALUES (:user, now())",
     "INSERT INTO payments_checkout (id, provider_id, purpose, live, status, currency, subtotal, "
     "shipping, tax, total, payment_ref, user_id, created_at, expires_at, paid_at) VALUES "
     "('00000000-0000-0000-0000-0000000000e1', 'cs_test_1', 'shop.order:1', false, 'paid', 'usd', "

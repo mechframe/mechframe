@@ -32,5 +32,5 @@ export default defineConfig({
       { find: /^@\/modules\/([a-z][a-z0-9-]*)\/public$/, replacement: `${modules}$1/web/public.ts` },
     ],
   },
-  server: { port: 5173, proxy: { "/api": "http://localhost:8000" } },
+  server: { port: 5173, proxy: { "/api": { target: "http://localhost:8000", ws: true } } },
 });
