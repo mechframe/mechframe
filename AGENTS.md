@@ -10,7 +10,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-03)
+## Current state (2026-12-04)
 
 - **v1.0 is at 85%** (53 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029).
@@ -27,7 +27,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
-  | payments | 0.1.3 |
+  | payments | 0.1.4 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -36,14 +36,14 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
-- **Next, main lane** (`dev plans/2026-12-03-next-session-m4x-shop.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`). payments 0.1.0 is in (#211, decision 0086), with 0.1.1 to 0.1.3, VM Website's board parity (#213, #215, #216); shop 0.1.0 (decision 0087) is next, then downloads, hook 9's first user.
+- **Next, main lane** (`dev plans/2026-12-03-next-session-m4x-shop.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`). payments 0.1.0 is in (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217); shop 0.1.0 (decision 0087) is next, then downloads, hook 9's first user.
 - **Side lane**, in a worktree: M21, community 0.1.0, #214 (`claude/community-backend-0-1-0-b2a4bd`), open while CodeRabbit's findings on it are fixed, carried on by `dev plans/2026-12-03-side-lane-community-continue.md`. Its PR also takes the kernel's `get_db` and `module_is_on` on `HTTPConnection`, so a module's socket opens (the main lane's OK). Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-03, evening Eastern (Claude Code, the owner's machine): session M4w, the main lane.
+2026-12-03 evening to 2026-12-04, Eastern (Claude Code, the owner's machine): session M4w, the main lane.
 
 - **#211, payments 0.1.0, landed (9aa46d5):** the Marketplace's first PR (`dev plans/contracts/marketplace.md` §2 A, decision 0086).
   - Stripe's hosted Checkout for any module through `payments.public`, and the signed webhook: each event once, in one transaction, five Stripe events heard and three emitted.
@@ -54,7 +54,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - The review's threads in three fix pushes: refunds in part or failed, the notices' order, a currency lock, an index on `payments_refund.by`, and Save waiting for the read after a conflict.
 - **#213, payments 0.1.1:** VM Website's board check of 0.1.0 (its Dev 39, PY1 and PY2, the owner's OK). The small text is the theme's `type.small` set as a whole `font` (it was an invalid `font-size`, so 16px), and the board's spacing, the money note's 10px with it (the owner's yes). Board checks in `payments.spec.ts`, both themes at 1440 and 390.
 - **#215, payments 0.1.2:** VM Website's PY7 (the owner's OK). A provider's name is in the page's own text colour again, inherited from the admin frame, at 14px; `payments.spec.ts` checks it. PY8, `type.small`'s 150% line height, stays: the owner redraws the board to it.
-- **#216, payments 0.1.3:** the owner's picks on PY3 to PY6 (all as recommended) and PY9, through VM Website. Open it is outlined until it's the next step (PY3); Sales tax's switch is labelled as Currency (PY5); the cards sit 20px under the alert (PY9). PY4, PY6 and Check are the board's side. VM Website then finds no difference left on AdminPayments.
+- **#216, payments 0.1.3:** the owner's picks on PY3 to PY6 (all as recommended) and PY9, through VM Website. Open it is outlined until it's the next step (PY3); Sales tax's switch is labelled as Currency (PY5); the cards sit 20px under the alert (PY9). PY4, PY6 and Check are the board's side. VM Website's take of it measured these closed.
+- **#217, payments 0.1.4:** VM Website's board check of 0.1.3, PY10 to PY13 (the owner's word). A provider's words run to its pill (PY10); Sales tax's row has no rule above it (PY11); a step's mark is 26px with its border inside (PY12); the grid is 20px both ways and stacks at 960px, as every admin board (PY13).
 - **The side lane** pushed community 0.1.0 as #214 and is fixing CodeRabbit's 18 findings on it.
 - **Docs PR:** this one. The ledger is republished.
 

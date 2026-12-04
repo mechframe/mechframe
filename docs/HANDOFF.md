@@ -1,7 +1,7 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-03, Claude Code on the owner's machine, session M4w, the main lane (one context compaction partway through).
-- **Landed:** #211, payments 0.1.0 (9aa46d5), the Marketplace's first PR; then #213, payments 0.1.1, VM Website's board parity (PY1, PY2 and the money note's 10px; b2d3157); then #215, payments 0.1.2 (PY7, 0666240); then #216, payments 0.1.3 (PY3, PY5, PY9), with this handoff's changes.
+Overwritten every session. This one: 2026-12-03 to 12-04, Claude Code on the owner's machine, session M4w, the main lane (one context compaction partway through).
+- **Landed:** #211, payments 0.1.0 (9aa46d5), the Marketplace's first PR; then #213, payments 0.1.1, VM Website's board parity (PY1, PY2 and the money note's 10px; b2d3157); then #215, payments 0.1.2 (PY7, 0666240); then #216, payments 0.1.3 (PY3, PY5, PY9; 744b38c); then #217, payments 0.1.4 (PY10 to PY13), with this handoff's changes.
 - **Open:** nothing of the main lane's. The side lane's #214, community 0.1.0 (`claude/community-backend-0-1-0-b2a4bd`), was green once and is fixing CodeRabbit's 18 findings (tests first, one push, then CI); it merges `main` and lands itself.
 - **`main`** holds #216 (payments 0.1.3) on top of #215 (0666240). Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
 
@@ -21,6 +21,7 @@ Overwritten every session. This one: 2026-12-03, Claude Code on the owner's mach
 - **payments 0.1.2 (#215):** VM Website took 0.1.1 (its 4f64ed3, on staging) and measured PY1, PY2 and the note as the board's. PY7: 0.1.1 set a provider's name to the softer `--mf-color-text`; it inherits the admin frame's `--mf-color-text-strong` again, as the board draws it, at 14px. PY8: `type.small`'s 150% line height stays, and the owner redraws the board to it.
 - **payments 0.1.3 (#216):** the owner picked every recommended option on PY3 to PY6, and added PY9. PY3: Open it is the secondary button until every earlier step is done, then primary, so the page's one primary is the next step's. PY5: in payments' form, Sales tax's switch label takes the field label's style (the theme's meta size, muted, 400), as Currency's. PY9: the page's stack is 20px, so the cards sit 20px under the alert. PY4 (the words), PY6 (no Dashboard warning row) and Check disabled until connected are the board's side. `payments.spec.ts` checks all three, each seen failing first.
 - **The side lane** asked for, and got, one kernel change in community's PR: `get_db` and `module_is_on` take `HTTPConnection`, so a module's WebSocket route works. It overlaps #211 only in `kernel/tests/test_modules.py`, in different functions.
+- **payments 0.1.4 (#217):** VM Website took 0.1.3 (its 5960be1, on staging) and measured PY3, PY5 and PY9 closed, then four more, there since 0.1.2; the owner asked for all four. PY10: no gap between a provider's words and its pill, so Stripe's line wraps as the board's. PY11: no rule above Sales tax's row in payments' form (the kit's admin switch keeps its rule elsewhere). PY12: a step's mark 26px with its border inside. PY13: the grid 20px both ways, stacking at 960px, where every admin board stacks. `payments.spec.ts` checks each, seen failing first.
 - **Step 2b** has every PR in and waits for the owner's CORS and VM Website's measures.
 
 ## Next
