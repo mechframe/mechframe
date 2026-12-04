@@ -81,7 +81,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await theme(page, name, canvas);
       await expect(page.getByText("Not connected")).toBeVisible();
       const muted = await computed(page, "color", "var(--mf-color-text-muted)");
-      const text = await computed(page, "color", "var(--mf-color-text)");
+      // The page's own text colour, which the admin frame sets and a provider's name keeps (PY7).
+      const strong = await computed(page, "color", "var(--mf-color-text-strong)");
       const at = `${name} at ${String(size.width)}`;
 
       // PY1: the small text at the board's sizes (the theme's `type.small` was written as
@@ -102,7 +103,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         ["a step's line", line, "14px", "400", muted],
         ["a step's mark", mark, "13px", "600", muted],
         ["the count", count, "13px", "400", muted],
-        ["a provider's name", stripe, "14px", "400", text],
+        ["a provider's name", stripe, "14px", "400", strong],
         ["Stripe's line", stripeLine, "13px", "400", muted],
         ["PayPal's line", paypalLine, "13px", "400", muted],
         ["the money settings' note", note, "12px", "400", muted],
