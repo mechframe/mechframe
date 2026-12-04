@@ -23,7 +23,8 @@ from kernel import refs, server_copy
 
 #: The most announcement cards a page names.
 CARDS = 20
-DESCRIPTION = "Talk with the artists and fans: the channels, and what's new."
+#: The page's line, the Community board's lead (VM Website's CM6).
+DESCRIPTION = "Talk music, art and battles with the collective and other fans. Free to join."
 
 
 def _title(heading: str, site: str) -> str:

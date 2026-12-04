@@ -64,3 +64,23 @@ export function sentLength(text: string, mentions: Mention[]): number {
   // Code points, as the server's Python counts them.
   return Array.from(toMentions(text, mentions)).length;
 }
+
+/** A person's initials, as the board's marks draw them: "J Tone" JT, "N33kNow" N3. */
+export function initials(name: string): string {
+  // By code point, so a character outside the basic plane isn't cut in half (CodeRabbit on #218).
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const first = (word: string | undefined) => (word === undefined ? "" : (Array.from(word)[0] ?? ""));
+  const letters = words.length > 1 ? `${first(words[0])}${first(words[1])}` : Array.from(words[0] ?? "").slice(0, 2).join("");
+  return letters.toUpperCase();
+}
+
+/** A moment as the reader's own locale writes it, as the kit's `when` does: "4 Dec 2026, 3:15 PM". */
+export function whenWords(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** CW3 (VM Website's Community board): while a time-out runs, the line in the composer's place. */
+export function timedOutWords(until: string): string {
+  return `You can't post until your time-out ends: ${whenWords(until)}.`;
+}

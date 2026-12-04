@@ -2,18 +2,22 @@
 // characters; "Replying to" with a way out; and the @mention picker, which looks up to 8
 // people who may read the channel by name as the person types "@" and a few letters
 // (a combobox: arrows move, Enter or Tab picks, Escape closes). Enter sends, Shift+Enter
-// starts a new line. Slow mode's wait, the unverified and timed-out lines, and any
+// starts a new line. The count near the limit (and past it, CW1), slow mode's wait and any
 // refusal show under it. The box stays a textbox, its picker tied to it by
-// `aria-controls` and `aria-activedescendant`: a textarea takes no combobox role.
+// `aria-controls` and `aria-activedescendant`: a textarea takes no combobox role. Drawn as
+// VM Website's Community board draws it (canvas 149): one row of words at a 14px radius,
+// Send beside it with its icon (its icon only on a phone), the picker over the words.
+// Only a reader who may write now gets one: the page says why not in its place.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "react-router";
 
-import { ApiProblem, Button, TextArea } from "@/kernel";
+import { ApiProblem, TextArea } from "@/kernel";
 
 import { MOST, PAGE, PEOPLE, api, keys, type Author, type ChannelCard, type Community, type MessageView } from "./api";
+import { Mark } from "./icons";
 import { apply } from "./live";
-import { mentionAt, sentLength, toMentions, type Mention } from "./words";
+import { Act, Badge } from "./Message";
+import { mentionAt, sentLength, timedOutWords, toMentions, type Mention } from "./words";
 
 type Props = {
   channel: ChannelCard;
@@ -27,7 +31,8 @@ type Props = {
   onCancelReply: (sent?: string | null) => void;
   /** The reader is typing: the live socket says so to the others. */
   onTyping: (thread: string | null) => void;
-  verified: boolean;
+  /** The Artists' accounts, for the picker's badges. */
+  artists: ReadonlySet<string>;
 };
 
 /** Slow mode's end in a channel, and when it was set. */
@@ -39,7 +44,7 @@ function waitWords(seconds: number): string {
   return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
 }
 
-export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, verified }: Props) {
+export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, artists }: Props) {
   const client = useQueryClient();
   const ids = useId();
   const box = useRef<HTMLTextAreaElement>(null);
@@ -105,7 +110,7 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
       const { data } = await api.GET(PEOPLE, { params: { path: { slug: channel.slug }, query: query ? { q: query } : {} } });
       return data?.items ?? [];
     },
-    enabled: lookup !== null && verified,
+    enabled: lookup !== null,
     staleTime: 30_000,
     retry: false,
   });
@@ -135,10 +140,8 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
       setFailed("Write a message first.");
       return;
     }
-    if (sentLength(text, mentions) > MOST) {
-      setFailed(`A message is at most ${MOST.toLocaleString()} characters.`);
-      return;
-    }
+    // Too long: the line under the words says so (CW1), and nothing goes.
+    if (sentLength(text, mentions) > MOST) return;
     setBusy(true);
     setFailed(null);
     const sentText = text;
@@ -169,6 +172,10 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
         const seconds = Number(error.extra.wait_seconds ?? channel.slow_seconds);
         setWaitUntil(Date.now() + seconds * 1000);
         setNow(Date.now());
+      } else if (error instanceof ApiProblem && error.code === "kernel.timed_out" && typeof error.extra.until === "string") {
+        // A time-out that began meanwhile: the page reads it again and says so in the composer's place.
+        setFailed(timedOutWords(error.extra.until));
+        void client.invalidateQueries({ queryKey: keys.overview });
       } else if (error instanceof ApiProblem && error.code === "community.email_unverified") {
         setFailed("Confirm your email address to post: the link is in the mail we sent you.");
       } else if (error instanceof ApiProblem && error.status === 422 && error.errors["body.body"]) {
@@ -212,38 +219,44 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
     }
   };
 
-  if (!verified) {
-    return (
-      <p className="mf-community-note">
-        Confirm your email address to post: the link is in the mail we sent you. <Link to="/account">Your account</Link>
-      </p>
-    );
-  }
-
   const length = sentLength(text, mentions);
   const where = thread ? "the thread" : `#${channel.slug}`;
+  const count =
+    length > MOST
+      ? `${(length - MOST).toLocaleString()} characters too long: a message is at most ${MOST.toLocaleString()}.`
+      : length > MOST - 200
+        ? `${String(MOST - length)} characters left`
+        : "";
+  const slow = channel.slow_seconds
+    ? waiting
+      ? `Slow mode: you can post again in ${waitWords(waiting)}.`
+      : `Slow mode: one message every ${waitWords(channel.slow_seconds)}.`
+    : "";
+  const quiet = busy || waiting > 0;
   return (
     <form
       className="mf-community-composer"
+      aria-label={thread ? "Write in the thread" : "Write a message"}
       onSubmit={(event) => {
         event.preventDefault();
-        void send();
+        if (!quiet) void send();
       }}
     >
       {replyTo ? (
-        <p className="mf-community-replying mf-community-replying--composer">
-          Replying to {replyTo.author?.name ?? "a message"}
-          <button
-            type="button"
-            className="mf-community-action"
+        <div className="mf-community-replying-to">
+          <span className="mf-community-replying-mark" aria-hidden="true">
+            <Mark name="reply" />
+          </span>
+          <span>Replying to {replyTo.author?.name ?? "a message"}</span>
+          <Act
+            label="Cancel"
+            wide
+            aria-label="Stop replying"
             onClick={() => {
               onCancelReply();
             }}
-            aria-label="Stop replying"
-          >
-            Cancel
-          </button>
-        </p>
+          />
+        </div>
       ) : null}
       <div className="mf-community-composer-row">
         <label className="mf-visually-hidden" htmlFor={`${ids}-words`}>
@@ -252,12 +265,14 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
         <TextArea
           id={`${ids}-words`}
           ref={box}
-          rows={2}
+          rows={1}
+          className="mf-community-box"
           value={text}
           placeholder={`Message ${where}`}
           aria-autocomplete="list"
           aria-controls={listId}
           aria-activedescendant={open ? `${listId}-${String(active)}` : undefined}
+          aria-describedby={count || slow ? `${ids}-foot` : undefined}
           onChange={(event) => {
             setText(event.target.value);
             setLookup(mentionAt(event.target.value, event.target.selectionStart));
@@ -274,40 +289,35 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
             setLookup(null);
           }}
         />
-        <Button type="submit" variant="primary" disabled={busy || waiting > 0}>
-          {busy ? "Sending…" : "Send"}
-        </Button>
+        <button type="submit" className="mf-community-send" aria-disabled={quiet ? "true" : undefined}>
+          <Mark name="send" size={18} />
+          <span className="mf-community-send-label">{busy ? "Sending…" : "Send"}</span>
+        </button>
+        <ul id={listId} role="listbox" aria-label="People to mention" className="mf-community-picker" hidden={!open}>
+          {choices.map((person, index) => (
+            <li
+              key={person.id ?? person.name}
+              id={`${listId}-${String(index)}`}
+              role="option"
+              aria-selected={index === active}
+              className="mf-community-picker-option"
+              onMouseDown={(event) => {
+                event.preventDefault();
+                pick(person);
+              }}
+            >
+              <span className="mf-community-name">{person.name}</span>
+              <Badge author={person} artists={artists} />
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul id={listId} role="listbox" aria-label="People to mention" className="mf-community-picker" hidden={!open}>
-        {choices.map((person, index) => (
-          <li
-            key={person.id ?? person.name}
-            id={`${listId}-${String(index)}`}
-            role="option"
-            aria-selected={index === active}
-            className="mf-community-picker-option"
-            onMouseDown={(event) => {
-              event.preventDefault();
-              pick(person);
-            }}
-          >
-            <span className="mf-community-name">{person.name}</span>
-            {person.badge ? <span className="mf-community-badge">{person.badge}</span> : null}
-          </li>
-        ))}
-      </ul>
-      <p className="mf-community-composer-foot">
-        <span className={length > MOST ? "mf-community-error" : undefined}>
-          {length > MOST - 200 ? `${String(MOST - length)} characters left` : ""}
-        </span>
-        {channel.slow_seconds ? (
-          <span>
-            {waiting
-              ? `Slow mode: you can post again in ${waitWords(waiting)}.`
-              : `Slow mode: one message every ${waitWords(channel.slow_seconds)}.`}
-          </span>
-        ) : null}
-      </p>
+      {count || slow ? (
+        <p className="mf-community-composer-foot" id={`${ids}-foot`}>
+          <span className={length > MOST ? "mf-community-over" : undefined}>{count}</span>
+          <span>{slow}</span>
+        </p>
+      ) : null}
       {failed ? (
         <p className="mf-community-error" role="alert">
           {failed}

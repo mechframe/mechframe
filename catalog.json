@@ -101,7 +101,7 @@
     {
       "id": "community",
       "name": "Community",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "community",
       "summary": "Live channels where members talk, reply in threads and mention each other",

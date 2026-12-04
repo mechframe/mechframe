@@ -297,6 +297,8 @@ class Community(Answer):
     online: Online
     #: The kernel's sign-up mode: open, invite or closed.
     sign_up: str
+    #: When the reader's time-out ends, while one runs; None otherwise.
+    timed_out_until: When | None
 
 
 class Mentionable(Answer):

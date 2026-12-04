@@ -1,13 +1,16 @@
 // A message's Report (`dev plans/contracts/community.md` §2, Reports): signed out, it
 // goes to sign-in and back; signed in, a dialog asks why, with the kernel's reasons and
 // an optional note, and sends it to the kernel's moderation queue. A first report and a
-// repeat are answered alike.
+// repeat are answered alike. The button is a message's action (its flag, its name only for
+// screen readers on a phone); the dialog is the kit's, drawn in the page's look by
+// community.css, as the Community board draws it.
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { ApiProblem, Button, Dialog, Field, TextArea, signInFor, useSession, useToast } from "@/kernel";
 
 import { MESSAGE, REPORT, kernelApi } from "./api";
+import { Mark } from "./icons";
 
 /** The kernel's reasons (`kernel.moderation.REASONS`), in words. */
 const REASONS = [
@@ -73,8 +76,9 @@ export function ReportButton({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <button type="button" className="mf-community-action" onClick={press} ref={opener} aria-label={`Report ${name}'s message`}>
-        Report
+      <button type="button" className="mf-community-act" onClick={press} ref={opener} aria-label={`Report ${name}'s message`}>
+        <Mark name="flag" />
+        <span className="mf-community-act-label">Report</span>
       </button>
       {open ? (
         <Dialog
@@ -106,9 +110,10 @@ export function ReportButton({ id, name }: { id: string; name: string }) {
           <Field
             label={
               <>
-                Anything else a moderator should know <span className="mf-community-quiet">(optional)</span>
+                Anything else a moderator should know <span className="mf-community-optional">(optional)</span>
               </>
             }
+            size="large"
           >
             <TextArea
               rows={3}
@@ -125,10 +130,11 @@ export function ReportButton({ id, name }: { id: string; name: string }) {
             </p>
           ) : null}
           <div className="mf-community-dialog-end">
-            <Button variant="primary" disabled={busy} onClick={() => void send()}>
+            <Button variant="primary" className="mf-community-dialog-go" disabled={busy} onClick={() => void send()}>
               {busy ? "Sending…" : "Report"}
             </Button>
             <Button
+              className="mf-community-dialog-stop"
               onClick={() => {
                 setOpen(false);
               }}

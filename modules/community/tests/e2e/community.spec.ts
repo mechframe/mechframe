@@ -1,7 +1,7 @@
 // Community in three browsers (`dev plans/contracts/community.md` §9): an editor opens a
 // channel on Channels; a visitor reading it is asked to join; a member's message reaches the
 // visitor's page through the live socket, with no reload, and so does its edit. The Channels
-// screen, its dialog and both pages have nothing serious for axe, in both themes.
+// screen, its New channel card and both pages have nothing serious for axe, in both themes.
 import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page, type WebSocket } from "@playwright/test";
@@ -29,12 +29,12 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await theme(page, name, canvas);
     await expect(page.getByRole("heading", { name: "Channels", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "New channel" }).click();
-    const dialog = page.getByRole("dialog", { name: "New channel" });
-    await dialog.getByRole("textbox", { name: "Name" }).fill(slug);
-    await dialog.getByRole("textbox", { name: "Topic" }).fill("Say hello");
+    const form = page.getByRole("region", { name: "New channel" });
+    await form.getByRole("textbox", { name: "Name" }).fill(slug);
+    await form.getByRole("textbox", { name: "Topic" }).fill("Say hello");
     expect(await axe(page)).toEqual([]);
-    await dialog.getByRole("button", { name: "Open the channel" }).click();
-    await expect(page.getByRole("list", { name: "Channels, in order" }).getByText(`#${slug}`)).toBeVisible();
+    await form.getByRole("button", { name: "Open the channel" }).click();
+    await expect(page.getByRole("list", { name: "Channels" }).getByText(`#${slug}`)).toBeVisible();
     expect(await axe(page)).toEqual([]);
 
     // A visitor reads it in a browser of their own, and is asked to join.

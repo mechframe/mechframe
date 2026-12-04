@@ -7,8 +7,10 @@ channels."""
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import uuid
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -673,6 +675,23 @@ async def test_the_overview_locks_what_a_reader_cant_open_and_leaves_out_roles_o
     assert visitor["sign_up"] in ("open", "invite", "closed")
 
 
+async def test_the_overview_says_when_a_readers_time_out_ends(db: AsyncSession) -> None:
+    """CW3 (VM Website's Community board): a reader timed out sees when they may post
+    again; one whose time-out has ended, and a visitor, see none."""
+    person = await make_person(db)
+    base = await as_reader(db, person)
+    until = clock.now() + timedelta(hours=2)
+    running = dataclasses.replace(
+        base, user=SimpleNamespace(**vars(base.user), timed_out_until=until)
+    )
+    assert (await service.overview(db, running))["timed_out_until"] == until
+    over = clock.now() - timedelta(minutes=1)
+    ended = dataclasses.replace(base, user=SimpleNamespace(**vars(base.user), timed_out_until=over))
+    assert (await service.overview(db, ended))["timed_out_until"] is None
+    assert (await service.overview(db, base))["timed_out_until"] is None
+    assert (await service.overview(db, await as_reader(db, None)))["timed_out_until"] is None
+
+
 async def test_artists_carry_their_badge_and_fans_are_counted(
     db: AsyncSession, config: Configured
 ) -> None:
@@ -888,6 +907,10 @@ async def test_crawlers_read_channels_and_cards_and_no_members_words(
     assert hub is not None
     assert one is not None
     words = str(hub.words) + str(one.words)
+    # CM6: the page's line is the board's lead, as the page says it.
+    lead = "Talk music, art and battles with the collective and other fans. Free to join."
+    assert hub.description == lead
+    assert lead in str(hub.words)
     assert "Talk about anything" in words
     assert "Catalyst" in words
     assert "private thought" not in words

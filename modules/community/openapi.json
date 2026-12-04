@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Community",
-    "version": "0.1.1"
+    "version": "0.1.2"
   },
   "paths": {
     "/api/community": {
@@ -1142,6 +1142,18 @@
           "sign_up": {
             "type": "string",
             "title": "Sign Up"
+          },
+          "timed_out_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timed Out Until"
           }
         },
         "additionalProperties": false,
@@ -1151,7 +1163,8 @@
           "artists",
           "fans",
           "online",
-          "sign_up"
+          "sign_up",
+          "timed_out_until"
         ],
         "title": "Community"
       },

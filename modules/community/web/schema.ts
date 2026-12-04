@@ -385,6 +385,8 @@ export interface components {
             online: components["schemas"]["Online"];
             /** Sign Up */
             sign_up: string;
+            /** Timed Out Until */
+            timed_out_until: string | null;
         };
         /** Edit */
         Edit: {
