@@ -92,6 +92,17 @@ function Footer({ channel, overview, signedIn, signIn }: { channel: ChannelCard;
   );
 }
 
+/**
+ * Whether the place `one` comes after (is newer than) the place `other`: each a page's `before`,
+ * "microseconds since 1970.message id in hex", as the server writes it and orders by.
+ */
+function newerPlace(one: string, other: string): boolean {
+  const [oneWhen = "", oneWhich = ""] = one.split(".");
+  const [otherWhen = "", otherWhich = ""] = other.split(".");
+  const when = Number(oneWhen) - Number(otherWhen);
+  return when !== 0 ? when > 0 : oneWhich > otherWhich;
+}
+
 function useStickToEnd(count: number, where: string | null) {
   const feed = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -135,13 +146,14 @@ export default function Community() {
     queryFn: async () => {
       const slug = readable ?? "";
       const fresh = await readPage(slug);
-      // Read again (a reconnect), the earlier pages the reader loaded are read again too, as far
-      // back as they went, so none is lost and none is stale (CodeRabbit on #214).
+      // Read again (a reconnect), the earlier pages the reader loaded are read again too, back to
+      // the place the oldest of them started, however many came meanwhile: none is lost and none
+      // is stale (CodeRabbit on #214).
       const had = client.getQueryData<Earlier>(keys.earlier(slug));
-      if (had?.items.length) {
+      if (had) {
         let items: MessageView[] = [];
         let before = fresh.before;
-        while (before && items.length < had.items.length) {
+        while (before && (had.before === null || newerPlace(before, had.before))) {
           const older = await readPage(slug, before);
           items = [...older.items, ...items];
           before = older.before;
@@ -164,8 +176,10 @@ export default function Community() {
     enabled: readable !== null && threadId !== null,
     retry: false,
   });
+  // A thread read again that's gone (404) shows nothing it read before; another failure keeps it (CodeRabbit on #214).
+  const threadGone = thread.isError && thread.error instanceof ApiProblem && thread.error.status === 404;
   // A thread shows only under its own channel: `?thread=` naming another's is not here (CodeRabbit on #214).
-  const threadHere = thread.data && thread.data.channel === readable ? thread.data : null;
+  const threadHere = !threadGone && thread.data && thread.data.channel === readable ? thread.data : null;
   // What's being replied to, with where: another channel or thread on screen replies to nothing.
   const [reply, setReply] = useState<{ where: string; message: MessageView } | null>(null);
   const [threadReply, setThreadReply] = useState<{ where: string; message: MessageView } | null>(null);
@@ -343,7 +357,7 @@ export default function Community() {
               <h2 className="mf-community-label">Thread</h2>
               <Button size="small" icon="close" onClick={closeThread} aria-label="Close the thread" />
             </div>
-            {(thread.isError && thread.error instanceof ApiProblem && thread.error.status === 404) || (thread.data && !threadHere) ? (
+            {threadGone || (thread.data && !threadHere) ? (
               <p className="mf-community-empty">This thread isn&rsquo;t here any more.</p>
             ) : thread.isError ? (
               // Anything else may pass: a way to try again (CodeRabbit on #214).

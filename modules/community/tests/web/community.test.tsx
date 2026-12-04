@@ -159,6 +159,8 @@ function message(id: string, given: Partial<MessageView> = {}): MessageView {
 }
 
 const page = (items: MessageView[], before: string | null = null): Answer => ({ status: 200, body: { items, before } });
+/** A page's place, as the server writes one: microseconds since 1970, then a message id in hex. */
+const place = (n: number) => `${String(1_764_000_000_000_000 + n)}.${n.toString(16).padStart(32, "0")}`;
 const OVERVIEW = "GET /api/community";
 const messagesOf = (slug: string) => `GET /api/community/channels/${slug}/messages`;
 const postTo = (slug: string) => `POST /api/community/channels/${slug}/messages`;
@@ -790,14 +792,14 @@ describe("the Community page", () => {
       [OVERVIEW]: overview([card("general")]),
       [messagesOf("general")]: (request) => {
         const before = new URL(request.url).searchParams.get("before");
-        if (before === "p2") return page([message("m0")]);
-        if (before === "p1") {
+        if (before === place(1)) return page([message("m0")]);
+        if (before === place(3)) {
           return new Promise<Answer>((resolve) => {
             older = resolve;
           });
         }
         reads += 1;
-        return page([message("m3")], "p1");
+        return page([message("m3")], place(3));
       },
     });
     const user = userEvent.setup();
@@ -809,7 +811,7 @@ describe("the Community page", () => {
     await user.click(screen.getByRole("button", { name: "Earlier messages" }));
     live.hear({ type: "message.gone", channel: "general", id: "m1" });
     act(() => {
-      older(page([message("m1"), message("m2")], "p2"));
+      older(page([message("m1"), message("m2")], place(1)));
     });
     expect(await screen.findByText("Words of m2")).toBeInTheDocument();
     // m1 went while its page was on the way: it stays gone (CodeRabbit on #214).
@@ -926,6 +928,74 @@ describe("the Community page", () => {
       expect(asks).toBe(2);
     });
     expect(within(thread).queryByText(/This thread isn.t here any more/)).toBeNull();
+  });
+
+  it("stops showing a thread that's gone when it's read again", async () => {
+    let asks = 0;
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([root]),
+      "GET /api/community/messages/m1/thread": () => {
+        asks += 1;
+        return asks === 1 ? { status: 200, body: { root, items: [message("r1")], channel: "general" } } : problem(404, "community.not_found");
+      },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const { queryClient } = renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(thread).findByText("Words of r1")).toBeInTheDocument();
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["community", "thread", "m1"] });
+    });
+    // A 404 says it's gone: what was read before isn't shown under it (CodeRabbit on #214).
+    expect(await within(thread).findByText(/This thread isn.t here any more/)).toBeInTheDocument();
+    expect(within(thread).queryByText("Words of r1")).toBeNull();
+    expect(within(thread).queryByRole("textbox")).toBeNull();
+  });
+
+  it("reads the page again back to the oldest message it had loaded, however many came meanwhile", async () => {
+    let fresh = false;
+    let reads = 0;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        const before = new URL(request.url).searchParams.get("before");
+        if (before === place(5)) return page([message("m3"), message("m4")], place(3));
+        if (before === place(3)) return page([message("m1"), message("m2")], place(1));
+        if (before === place(1)) return page([message("m0")]);
+        reads += 1;
+        return fresh ? page([message("m5"), message("m6")], place(5)) : page([message("m3"), message("m4")], place(3));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m4")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+
+    // Two came while the socket was away: the read again goes back to m1, not just two messages back.
+    fresh = true;
+    live.close();
+    act(() => {
+      live.onclose?.({ code: 1012 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    (await socket()).open();
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    expect(await screen.findByText("Words of m6")).toBeInTheDocument();
+    expect(screen.getByText("Words of m1")).toBeInTheDocument();
+    expect(screen.getByText("Words of m3")).toBeInTheDocument();
+    expect(screen.queryByText("Words of m0")).toBeNull();
   });
 });
 
@@ -1146,6 +1216,28 @@ describe("the Channels screen", () => {
     expect(await screen.findByText("#general is saved.")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Edit channel" })).toBeInTheDocument();
     expect(within(screen.getByRole("dialog", { name: "Edit channel" })).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+  });
+
+  it("keeps the channel editor and its draft when reading the channels again fails", async () => {
+    let reads = 0;
+    routed({
+      [`GET ${CHANNELS}`]: () => {
+        reads += 1;
+        return reads === 1 ? { status: 200, body: listed } : problem(503, "kernel.unavailable");
+      },
+    });
+    const user = userEvent.setup();
+    const { queryClient } = renderApp({ path: "/admin/community", modules: [community], session: staff });
+    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
+    const topic = within(await screen.findByRole("dialog", { name: "Edit channel" })).getByRole("textbox", { name: "Topic" });
+    await user.clear(topic);
+    await user.type(topic, "Half a new topic");
+    await act(async () => {
+      await queryClient.refetchQueries({ predicate: (query) => JSON.stringify(query.queryKey).includes("/admin/channels") });
+    });
+    // The list stays with a way to read it again, and the editor with its words (CodeRabbit on #214).
+    expect(await screen.findByText("The channels couldn't be loaded.")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog", { name: "Edit channel" })).getByRole("textbox", { name: "Topic" })).toHaveValue("Half a new topic");
   });
 
   it("says when the sign-up mode can't be read, with a retry", async () => {

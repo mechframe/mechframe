@@ -689,7 +689,8 @@ export default function AdminChannels() {
   const [moved, setMoved] = useState<AdminChannel[] | null>(null);
   const roles: Role[] | undefined = rolesRead.data?.roles.map((role) => ({ id: role.id, name: role.name }));
 
-  if (listed.error) {
+  // The whole page only with nothing to show: a read again that fails keeps an open editor and its draft (CodeRabbit on #214).
+  if (listed.error && !listed.data) {
     return (
       <AdminPage page="Channels" title="Channels">
         <LoadError what="The channels" error={listed.error} onRetry={() => void listed.refetch()} />
@@ -766,6 +767,7 @@ export default function AdminChannels() {
         </>
       }
     >
+      {listed.error ? <LoadError what="The channels" error={listed.error} onRetry={() => void listed.refetch()} inline /> : null}
       {shown.length ? (
         <Card flush>
           <div className="mf-channels-table">

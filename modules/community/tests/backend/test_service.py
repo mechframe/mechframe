@@ -611,6 +611,26 @@ async def test_a_published_thing_is_announced_once_in_each_channel_that_announce
     assert await page_of(db, None, announcing) == []
 
 
+async def test_a_page_reads_past_announcements_of_things_gone(
+    db: AsyncSession, tracks: Things, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The newest rows are announcements whose things went: the page reads on
+    until it has a page of what the reader sees (CodeRabbit on #214)."""
+    channel = await make_channel(db, announces=["music.track"])
+    member = await make_person(db)
+    await say(db, member, channel, "Still here")
+    gone = [tracks.add(title=f"Gone {n}") for n in range(3)]
+    for each in gone:
+        await service.announce(db, "music.track", each)
+    await db.commit()
+    for each in gone:
+        tracks.hide(each)
+    monkeypatch.setattr(service, "PAGE", 2)
+    found = await service.page(db, await as_reader(db, None), channel.slug, None)
+    assert [each["html"] for each in found["items"]] == ["<p>Still here</p>"]
+    assert found["before"] is None
+
+
 async def test_announceable_is_what_refs_gives_that_lifecycle_publishes(
     tracks: Things, monkeypatch: pytest.MonkeyPatch, db: AsyncSession
 ) -> None:
@@ -704,10 +724,28 @@ async def test_the_picker_finds_who_may_read_by_name(db: AsyncSession) -> None:
 
 
 async def test_the_picker_looks_past_people_who_cant_read_the_channel(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch, plans: Plans
+) -> None:
+    """The first names it finds can't read a plan's channel: it keeps looking
+    for ones who can (CodeRabbit on #214)."""
+    channel = await make_channel(db, read="entitled", post="members")
+    asking = await make_person(db)
+    plans.allow(asking.id, channel.id)
+    prefix = f"Q{uuid.uuid4().hex[:6]}"
+    await make_person(db, f"{prefix} a")
+    await make_person(db, f"{prefix} b")
+    reader = await make_person(db, f"{prefix} c")
+    plans.allow(reader.id, channel.id)
+    monkeypatch.setattr(service, "PICKER_LOOKS", 2)
+    found = await service.people(db, await as_reader(db, asking), channel.slug, prefix)
+    assert [each["id"] for each in found] == [str(reader.id)]
+
+
+async def test_the_picker_asks_only_for_a_roles_channels_readers(
     db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The first names it finds can't read a roles channel: it keeps looking
-    for ones who can (CodeRabbit on #214)."""
+    """A roles channel's picker asks Postgres for those with a role it names,
+    not every name to check one by one (CodeRabbit on #214)."""
     role = await make_role(db)
     channel = await make_channel(db, read="roles", read_roles=[role], post="members")
     asking = await make_person(db, roles=[role])
@@ -716,6 +754,7 @@ async def test_the_picker_looks_past_people_who_cant_read_the_channel(
     await make_person(db, f"{prefix} b")
     reader = await make_person(db, f"{prefix} c", roles=[role])
     monkeypatch.setattr(service, "PICKER_LOOKS", 2)
+    monkeypatch.setattr(service, "PICKER_BATCHES", 1, raising=False)
     found = await service.people(db, await as_reader(db, asking), channel.slug, prefix)
     assert [each["id"] for each in found] == [str(reader.id)]
 

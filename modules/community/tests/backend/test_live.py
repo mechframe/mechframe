@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kernel import Database
 
 from ..conftest import Who, make_person, make_role
-from .conftest import Later, Sent, as_reader, make_channel
+from .conftest import Later, Plans, Sent, as_reader, make_channel
 
 pytestmark = [pytest.mark.db, pytest.mark.asyncio(loop_scope="session")]
 
@@ -389,6 +389,103 @@ async def test_a_frame_goes_only_to_a_socket_still_on_its_channel(
     posted = await say(db, author, first, "for the first channel")
     await asyncio.sleep(0.5)
     assert moving.about(posted["id"]) == []
+
+
+def serving(hub: live.Hub, fake: FakeSocket, ticket: str | None) -> None:
+    task = asyncio.create_task(hub.serve(fake, ticket))  # type: ignore[arg-type]
+    _serving.add(task)
+    task.add_done_callback(_serving.discard)
+
+
+async def answering(fake: FakeSocket) -> None:
+    """Answers each ping the socket hears, as a page does."""
+    n = 0
+    while True:
+        n += 1
+        await fake.heard("ping", n=n)
+        fake.say({"pong": n})
+
+
+async def test_a_session_past_its_end_closes_its_socket_at_the_next_tick(
+    database: Database, db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The session's end passes while its socket is open: the next ping's check
+    closes it, as the kernel's would refuse the cookie (CodeRabbit on #214)."""
+    member = await make_person(db)
+    fake, ticket = await signed_socket(hub, member)
+    monkeypatch.setattr(live, "PING_EVERY", 0.2)
+    serving(hub, fake, ticket)
+    await fake.heard("online")
+    async with database.sessions() as other:
+        await other.execute(
+            text(
+                "UPDATE auth_session SET expires_at = now() - interval '1 minute'"
+                " WHERE user_id = :id"
+            ),
+            {"id": member.id},
+        )
+        await other.commit()
+    assert await fake.closes() == live.BAD_TICKET
+
+
+async def test_a_plan_that_ends_closes_a_socket_on_its_channel_at_the_next_tick(
+    db: AsyncSession, hub: live.Hub, plans: Plans, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A plan's channel is read again at each ping: once the plan ends, its
+    socket closes 4403, and the same person's socket on an open channel stays
+    (CodeRabbit on #214)."""
+    paid = await make_channel(db, read="entitled")
+    open_ = await make_channel(db)
+    member = await make_person(db)
+    plans.allow(member.id, paid.id)
+    monkeypatch.setattr(live, "PING_EVERY", 0.2)
+    on_paid = await open_socket(hub, member, watch=paid)
+    on_open = await open_socket(hub, member, watch=open_)
+    keeping = asyncio.create_task(answering(on_open))
+    try:
+        plans.members.clear()
+        assert await on_paid.closes() == live.MAY_NOT_READ
+        await asyncio.sleep(0.5)
+        assert on_open.closed is None
+    finally:
+        keeping.cancel()
+        with contextlib.suppress(asyncio.CancelledError, TimeoutError):
+            await keeping
+
+
+async def test_a_channel_refresh_never_takes_a_socket_back_to_the_channel_it_left(
+    db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The channels change, and while the hub reads a socket's channel again the
+    socket watches another: the refresh leaves it on the new one (CodeRabbit on #214)."""
+    first = await make_channel(db)
+    second = await make_channel(db)
+    fake = await open_socket(hub, watch=first)
+    opening = service.open_channel
+    paused, go = asyncio.Event(), asyncio.Event()
+
+    async def slow(session: AsyncSession, who: Any, slug: str) -> Channel:
+        if slug == first.slug and not paused.is_set():
+            paused.set()
+            await go.wait()
+        return await opening(session, who, slug)
+
+    monkeypatch.setattr(service, "open_channel", slow)
+    refresh = asyncio.create_task(hub._channels())
+    await asyncio.wait_for(paused.wait(), WAIT)
+    fake.say({"watch": second.slug})
+    await until(
+        lambda: any(
+            each.socket is fake and each.channel is not None and each.channel.id == second.id
+            for each in hub.sockets
+        )
+    )
+    go.set()
+    await refresh
+    assert [
+        each.channel.id for each in hub.sockets if each.socket is fake and each.channel is not None
+    ] == [second.id]
+    assert fake.closed is None
 
 
 async def test_who_is_online_keeps_going_after_a_database_error(

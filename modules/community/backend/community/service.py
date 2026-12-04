@@ -60,6 +60,8 @@ RATE_VARIABLE = "COMMUNITY_RATE_LIMIT"
 DEFAULT_RATE = "20/1m"
 #: A page of a channel, and the most replies a thread reads.
 PAGE = 50
+#: The most batches of PAGE + 1 rows a page reads looking for what the reader sees.
+PAGE_BATCHES = 10
 THREAD_MOST = 500
 #: An author may edit their message this long after posting it.
 EDIT_WINDOW = timedelta(minutes=15)
@@ -70,9 +72,11 @@ REPEAT_LAST = 3
 ONLINE_WITHIN = timedelta(seconds=75)
 MOST_ONLINE_NAMES = 50
 MOST_ARTISTS = 50
-#: The mention picker's answers, and the names it looks through to find them.
+#: The mention picker's answers, the names it looks through at a time to find
+#: them, and how many times it looks before it answers with what it has.
 PICKER = 8
 PICKER_LOOKS = 60
+PICKER_BATCHES = 5
 MAX_QUERY = 60
 #: The Postgres channel the live sockets hear.
 LIVE = "community_live"
@@ -98,7 +102,11 @@ _users = sa.table(
     sa.column("session_epoch"),
 )
 _sessions = sa.table(
-    "auth_session", sa.column("token_hash"), sa.column("user_id"), sa.column("epoch")
+    "auth_session",
+    sa.column("token_hash"),
+    sa.column("user_id"),
+    sa.column("epoch"),
+    sa.column("expires_at"),
 )
 _user_roles = sa.table("auth_user_role", sa.column("user_id"), sa.column("role_id"))
 _roles = sa.table("auth_role", sa.column("id"), sa.column("name"))
@@ -196,14 +204,17 @@ async def account(db: AsyncSession, user_id: uuid.UUID) -> Reader | None:
 
 async def session_counts(db: AsyncSession, user_id: uuid.UUID, token_hash: str) -> bool:
     """Whether the account's session with the token `token_hash` (its SHA-256, as
-    the kernel keeps it) still counts: its row is there and its epoch is the
-    account's, the account active. Signing out, ending it or every session, or a
-    suspension makes it not (SPEC 14.5)."""
+    the kernel keeps it) still counts: its row is there, its end not passed and
+    its epoch the account's, the account active. Signing out, ending it or every
+    session, its end, or a suspension makes it not (SPEC 14.5). Its idle limit
+    is the kernel's to keep: a signed-in socket lasts 10 minutes, then asks for a
+    ticket over HTTP, where the kernel checks the whole session again."""
     found = await db.scalar(
         select(
             exists().where(
                 _sessions.c.token_hash == token_hash,
                 _sessions.c.user_id == user_id,
+                _sessions.c.expires_at > clock.now(),
                 _users.c.id == _sessions.c.user_id,
                 _users.c.status == "active",
                 _users.c.session_epoch == _sessions.c.epoch,
@@ -503,11 +514,20 @@ def drawn(
     }
 
 
-async def views(db: AsyncSession, rows: Sequence[Message], who: Reader) -> list[dict[str, Any]]:
-    """The rows the reader sees, drawn, in the order given."""
+async def _drawn_rows(
+    db: AsyncSession, rows: Sequence[Message], who: Reader
+) -> list[tuple[Message, dict[str, Any]]]:
+    """The rows the reader sees, each with its drawing, in the order given."""
+    if not rows:
+        return []
     found = await seen(db, rows)
     labels = await refs.types(db) if found.cards else {}
-    return [each for row in rows if (each := drawn(row, who, found, labels)) is not None]
+    return [(row, each) for row in rows if (each := drawn(row, who, found, labels)) is not None]
+
+
+async def views(db: AsyncSession, rows: Sequence[Message], who: Reader) -> list[dict[str, Any]]:
+    """The rows the reader sees, drawn, in the order given."""
+    return [view for _, view in await _drawn_rows(db, rows, who)]
 
 
 # --- reading ----------------------------------------------------------------------------------
@@ -516,10 +536,10 @@ async def views(db: AsyncSession, rows: Sequence[Message], who: Reader) -> list[
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
-def _cursor(row: Message) -> str:
+def _cursor_at(when: datetime, which: uuid.UUID) -> str:
     """Where a page starts, as a place in the channel: when and which message, so
     it still reads once that message goes (CodeRabbit on #214)."""
-    return f"{(row.created_at - _EPOCH) // timedelta(microseconds=1)}.{row.id.hex}"
+    return f"{(when - _EPOCH) // timedelta(microseconds=1)}.{which.hex}"
 
 
 def _place(cursor: str) -> tuple[datetime, uuid.UUID]:
@@ -534,23 +554,39 @@ def _place(cursor: str) -> tuple[datetime, uuid.UUID]:
 
 async def page(db: AsyncSession, who: Reader, slug: str, before: str | None) -> dict[str, Any]:
     """A page of the channel, oldest first, thread replies left out: the newest
-    50, or the 50 before the place `before`."""
+    50 the reader sees, or the 50 before the place `before`. An announcement
+    whose thing has gone isn't seen, so the page reads on past it, a batch at a
+    time and at most PAGE_BATCHES of them (CodeRabbit on #214); a page cut short
+    there still says where the next starts."""
     channel = await open_channel(db, who, slug)
     query = select(Message).where(
         Message.channel_id == channel.id, Message.thread_id.is_(None), visible(who)
     )
-    if before is not None:
-        query = query.where(sa.tuple_(Message.created_at, Message.id) < _place(before))
-    rows = list(
-        await db.scalars(
-            query.order_by(Message.created_at.desc(), Message.id.desc()).limit(PAGE + 1)
+    place = _place(before) if before is not None else None
+    shown: list[tuple[Message, dict[str, Any]]] = []  # newest first
+    after: tuple[datetime, uuid.UUID] | None = None  # where the next page starts, if any
+    for _ in range(PAGE_BATCHES):
+        batch = query
+        if place is not None:
+            batch = batch.where(sa.tuple_(Message.created_at, Message.id) < place)
+        rows = list(
+            await db.scalars(
+                batch.order_by(Message.created_at.desc(), Message.id.desc()).limit(PAGE + 1)
+            )
         )
-    )
-    more = len(rows) > PAGE
-    rows = list(reversed(rows[:PAGE]))
+        found = await _drawn_rows(db, rows, who)
+        if len(shown) + len(found) > PAGE:  # one past the page: there's more
+            shown += found[: PAGE - len(shown)]
+            after = (shown[-1][0].created_at, shown[-1][0].id)
+            break
+        shown += found
+        if len(rows) <= PAGE:  # the channel ran out
+            after = None
+            break
+        place = after = (rows[-1].created_at, rows[-1].id)  # read this far
     return {
-        "items": await views(db, rows, who),
-        "before": _cursor(rows[0]) if more and rows else None,
+        "items": [view for _, view in reversed(shown)],
+        "before": _cursor_at(*after) if after is not None else None,
     }
 
 
@@ -682,9 +718,16 @@ async def _may_read_all(
             )
         )
     )
+    held: dict[uuid.UUID, set[str]] = {}
+    for user_id, role_id in await db.execute(
+        select(_user_roles.c.user_id, _user_roles.c.role_id).where(
+            _user_roles.c.user_id.in_([row.id for row in rows])
+        )
+    ):
+        held.setdefault(user_id, set()).add(role_id)
     found: set[uuid.UUID] = set()
     for row in rows:
-        roles = await roles_of(db, row.id)
+        roles = held.get(row.id, set())
         if OWNER in roles or channel.read in ("everyone", "members"):
             found.add(row.id)
         elif channel.read == "roles":
@@ -1124,6 +1167,17 @@ async def people(db: AsyncSession, who: Reader, slug: str, q: str | None) -> lis
     )
     if who.id is not None:
         query = query.where(_users.c.id != who.id)
+    if (
+        channel.read == "roles"
+    ):  # those holding a role it names, or the owner's (CodeRabbit on #214)
+        query = query.where(
+            select(_user_roles.c.user_id)
+            .where(
+                _user_roles.c.user_id == _users.c.id,
+                _user_roles.c.role_id.in_([*channel.read_roles, OWNER]),
+            )
+            .exists()
+        )
     if words_:
         escaped = words_.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         query = query.where(
@@ -1135,7 +1189,9 @@ async def people(db: AsyncSession, who: Reader, slug: str, q: str | None) -> lis
     # In batches, until 8 who may read the channel are found or the names run out (CodeRabbit on #214).
     chosen: list[Any] = []
     after: tuple[str, uuid.UUID] | None = None
-    while len(chosen) < PICKER:
+    for _ in range(PICKER_BATCHES):
+        if len(chosen) >= PICKER:
+            break
         batch = query
         if after is not None:
             batch = batch.where(sa.tuple_(_users.c.display_name, _users.c.id) > after)

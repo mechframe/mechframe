@@ -360,16 +360,23 @@ class Hub:
 
     async def _channels(self) -> None:
         """The channels changed: each socket hears so, and one watching a channel
-        it may no longer read (or that's archived) closes."""
+        it may no longer read (or that's archived) closes. A socket that watches
+        another channel while its own is read again keeps the new one (CodeRabbit
+        on #214)."""
         async with self.database.sessions() as db:
             for each in list(self.sockets):
                 await each.send({"type": "channels.changed"})
-                if each.channel is None:
+                watched = each.channel
+                if watched is None:
                     continue
                 try:
-                    each.channel = await service.open_channel(db, each.reader, each.channel.slug)
+                    found = await service.open_channel(db, each.reader, watched.slug)
                 except Problem as problem:
-                    await each.close(NOT_THERE if problem.status == 404 else MAY_NOT_READ)
+                    if each.channel is watched:
+                        await each.close(NOT_THERE if problem.status == 404 else MAY_NOT_READ)
+                    continue
+                if each.channel is watched:
+                    each.channel = found
 
     # --- who's online
 
@@ -488,12 +495,16 @@ class Hub:
                 await ticker
 
     async def _tick(self, socket: Socket) -> None:
-        """A ping every 30 seconds; its session no longer counting, no pong to
-        the last one, or a signed-in socket's 10 minutes over, closes it."""
+        """A ping every 30 seconds; its session no longer counting, a plan's
+        channel it no longer holds the plan for, no pong to the last one, or a
+        signed-in socket's 10 minutes over, closes it."""
         while True:
             await asyncio.sleep(PING_EVERY)
             if socket.session is not None and not await self._session_counts(socket):
-                await socket.close(BAD_TICKET)  # signed out, or every session ended
+                await socket.close(BAD_TICKET)  # signed out, its end passed, or every session ended
+                return
+            if not await self._still_reads(socket):
+                await socket.close(MAY_NOT_READ)  # its plan ended: no event says so
                 return
             if socket.ponged < socket.pinged:
                 await socket.close(NO_PONG)
@@ -514,6 +525,22 @@ class Hub:
         except Exception:  # Postgres away a moment: the next tick asks again
             log.exception("community's live hub couldn't check a socket's session")
             return True
+
+    async def _still_reads(self, socket: Socket) -> bool:
+        """Whether a signed-in socket on a plan's channel still holds the plan, as
+        hook 9 says now (CodeRabbit on #214). Every other channel answers True:
+        roles and suspensions close sockets when they change, and an open
+        channel's readers stay."""
+        channel = socket.channel
+        if channel is None or channel.read != "entitled" or socket.reader.id is None:
+            return True
+        try:
+            async with self.database.sessions() as db:
+                may = (await service.readable(db, socket.reader, [channel]))[channel.id]
+        except Exception:  # Postgres away a moment: the next tick asks again
+            log.exception("community's live hub couldn't check a socket's plan")
+            return True
+        return may or socket.channel is not channel
 
     async def _frame(self, socket: Socket, frame: str) -> int | None:
         """What the client sent: None to go on, or the code to close with."""
