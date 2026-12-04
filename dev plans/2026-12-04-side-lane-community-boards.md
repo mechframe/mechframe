@@ -36,3 +36,13 @@ A public `is_live` for modules is a kernel contract change, and it's waiting on 
 - **Pushing:** run the targeted set before the push, not the full suite: community's tests, `tests/`, `kernel/tests/contract/`, lint, types and Vitest. Get the PR number from GitHub just before pushing. Push once, then push review fixes batched: the review bots' quota is shared.
 - **Landing:** one chain: fetch, the ancestor check, push to main, and only then delete the branches (`&&`, never `;`). Ask the main lane before landing if it's waiting on CI.
 - **Reporting:** in the PR and in this file's "Result" section, which you add. The main lane writes the handoff.
+
+## Result (2026-12-04, side lane, AI DevKit Development 72 WT)
+
+- **PR #218**, branch `fix/community-0.1.2`, community 0.1.2: CM1 to CM6, CA1 to CA5 and the Community board's signed-in states with CW1 to CW4 as drawn. CHANGELOG and `MODULE.md` say what changed; the contract's "Changes after approval" has its line.
+- **One shape change:** the overview (`GET /api/community`) gains `timed_out_until`, so CW3 shows the time-out's end in the composer's place; a send that meets a time-out begun meanwhile (`kernel.timed_out`) says the same. A time-out shows before an unconfirmed address. The server copy's description is the board's lead (CM6). The page runs full bleed.
+- **Channels:** Edit channel is a card always shown beside the list, for the row chosen (the first at the start); New channel puts a blank one there and asks before a changed draft goes. Rows have a grip the arrow keys move (no Move or Edit buttons). Badges are chips with Add a role (not the owner's role, not one chosen).
+- **Second accent:** `--mf-color-accent-2` isn't a kernel token, so the page falls back to the theme's link colour (Machined Light has none).
+- **Checks:** `tests/e2e/boards.spec.ts`, 8 board checks (both themes, 1440 and 390), each seen failing first, then green with `community.spec.ts` (10 of 10); Vitest 59; community's backend, `tests/`, the contract suite (817 passed), ruff, black, mypy, lint and types clean. No ID claimed: no decision, no migration.
+- **For the owner (not decided here):** CM3's Artists aren't links: there's no way yet to find a person's page from their account (roster's refs are by profile; hook 10 isn't built). "Only the collective posts here." and the Badges hint's "the Artists" are the board's Vibrant Mindz words, drawn as is in every theme.
+- **For VM Website:** measure 0.1.2 at 390 and each signed-in state against canvas 149.
