@@ -1,5 +1,10 @@
 # Changelog: payments
 
+## 0.1.3
+
+- Fixed (VM Website's board check, PY3 and PY5, the owner's picks): Open it is outlined while it waits and primary once every earlier step is done, so the page's one primary button is the next step's, as the AdminPayments board draws it. Sales tax's switch is labelled as Currency's field is, in the theme's meta size, muted, at 400, so the money settings' card has one label style; the switch and its note are as they were.
+- Fixed (PY9, the owner's pick): the cards sit 20px under the alert, the board's, as the grid's columns are apart; they were 16px.
+
 ## 0.1.2
 
 - Fixed (VM Website's board check of 0.1.1, PY7): a provider's name, Stripe and PayPal, is in the page's own text colour again, as the AdminPayments board draws it; 0.1.1 set it to the softer `--mf-color-text`. It keeps 0.1.1's 14px.

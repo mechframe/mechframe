@@ -140,6 +140,23 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // The owner's yes after PY2: the money settings' note sits 10px under the form.
       const form = await boxOf(cards.nth(1).locator(".mf-payments-form"), "the money settings' form");
       expect((await boxOf(note, "the note")).y - (form.y + form.height), `form to note, ${at}`).toBeCloseTo(10, 0);
+
+      // PY5: the money settings' card has one label style, Sales tax's as Currency's.
+      const label = ["font-size", "font-weight", "line-height", "color"];
+      const currency = await styleOf(cards.nth(1).locator(".mf-field-label").first(), label);
+      // The theme's meta size: the board's 13px in Vibrant Mindz, Machined Light's own 12px.
+      expect(currency["font-size"], `Currency's label, ${at}`).toBe(name === "vibrant-mindz" ? "13px" : "12px");
+      expect(await styleOf(cards.nth(1).locator(".mf-switch-label"), label), `Sales tax's label, ${at}`).toEqual(currency);
+
+      // PY9: the cards 20px under the alert, as the grid's columns are apart.
+      const alert = await boxOf(page.locator(".mf-payments > .mf-attention"), "the alert");
+      expect((await boxOf(page.locator(".mf-payments-grid"), "the grid")).y - (alert.y + alert.height), `alert to grid, ${at}`).toBeCloseTo(20, 0);
+
+      // PY3: the page's one primary button is the next step's; Open it waits, outlined, till it's next.
+      const openIt = steps.getByRole("button", { name: "Open it" });
+      await expect(openIt, `Open it, ${at}`).toBeDisabled();
+      await expect(openIt, `Open it, ${at}`).toHaveClass(/mf-button--secondary/);
+      await expect(page.locator(".mf-payments-grid .mf-button--primary"), `the primary buttons, ${at}`).toHaveText(["Connect Stripe"]);
       if (size.width === 1440) {
         const side = await boxOf(page.locator(".mf-payments-side"), "the side column");
         const stepsBox = await boxOf(steps, "the steps");
@@ -201,6 +218,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByText("3 of 5 done")).toBeVisible();
     await expect(page.getByText(/last notice/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Open it" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Open it" })).toHaveClass(/mf-button--secondary/);
 
     await page.getByRole("button", { name: "Add details" }).click();
     const details = page.getByRole("dialog", { name: "Your business details" });
@@ -211,6 +229,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await details.getByRole("button", { name: "Save the details" }).click();
     await expect(page.getByText("Your business details are saved.")).toBeVisible();
     await expect(page.getByText("4 of 5 done")).toBeVisible();
+    // PY3: every earlier step done, Open it is the next step and the primary one.
+    await expect(page.getByRole("button", { name: "Open it" })).toHaveClass(/mf-button--primary/);
 
     await page.getByRole("button", { name: "Open it" }).click();
     await expect(page.getByText("The Marketplace is open.")).toBeVisible();

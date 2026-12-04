@@ -383,7 +383,8 @@ function StepAction({ step, page, busy, onConnect, onCheck, onDetails, onOpen }:
           Close it
         </Button>
       ) : (
-        <Button variant="primary" disabled={busy || !ready} onClick={() => { onOpen(true); }}>
+        // PY3: primary only once it's the next step; till then outlined, so the page's one primary is the next step's.
+        <Button variant={ready ? "primary" : "secondary"} disabled={busy || !ready} onClick={() => { onOpen(true); }}>
           Open it
         </Button>
       );

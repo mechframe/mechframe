@@ -3,10 +3,12 @@
    the sizes and gaps the board draws off the scales are its own (PY1, PY2). The theme's
    type.small is a whole `font`, so it's set as one, never as a `font-size`. */
 
+/* The alert, then the grid: 20px apart, the board's, as the grid's columns are (PY9).
+   The dialogs open in the top layer, so the gap is only ever the one above the grid. */
 .mf-payments {
   display: flex;
   flex-direction: column;
-  gap: var(--mf-space-4);
+  gap: 1.25rem;
 }
 
 .mf-payments-grid {
@@ -27,6 +29,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--mf-space-3);
+}
+
+/* PY5: one label style in the card. Sales tax's switch labelled as Currency's field is
+   (kit.css's `.mf-field-label` under `.mf-admin-look`), not the kit's admin switch's 16px. */
+.mf-payments-form .mf-switch-label {
+  font: var(--mf-type-meta);
+  font-weight: 400;
+  line-height: normal;
+  color: var(--mf-color-text-muted);
 }
 
 .mf-payments-side {
