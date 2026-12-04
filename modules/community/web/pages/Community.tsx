@@ -1,0 +1,367 @@
+// The Community page, `/community` (the first channel) and `/community/:slug`
+// (`dev plans/contracts/community.md` §2, The web), as VM Website's Community board
+// draws it: the heading and its line, then the channels, the feed with the composer
+// under it, and the Artists, the fans' count and who's online beside it. A thread opens
+// in place of that column (`?thread=`). New messages, edits, deletes, threads and typing
+// arrive through the live socket while the page is open (`live.ts`).
+//
+// The board draws a guest's view; the signed-in composer, threads, typing, who's online,
+// editing and the picker follow the contract's words until VM Website draws them
+// (the owner, 2026-12-03), and a patch matches the drawings then.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
+
+import { Button, Icon, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
+
+import { keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type MessageView } from "../api";
+import { Composer } from "../Composer";
+import { typingWords, useLive, type Typing } from "../live";
+import { Message } from "../Message";
+import "../community.css";
+
+const LEAD = "Talk music, art and battles with the collective and other fans. Free to join.";
+const DESCRIPTION = "Talk with the artists and fans: the channels, and what's new.";
+
+function Locked({ channel, signedIn, signIn }: { channel: ChannelCard; signedIn: boolean; signIn: string }) {
+  return (
+    <div className="mf-community-locked">
+      <Icon name="lock" />
+      {channel.offers.length ? (
+        <>
+          <p>#{channel.slug} is for members of a plan.</p>
+          <div className="mf-community-row">
+            {channel.offers.map((offer) => (
+              <LinkButton key={`${offer.module}-${offer.link}`} to={offer.link} variant="primary">
+                {offer.label}
+              </LinkButton>
+            ))}
+          </div>
+        </>
+      ) : signedIn ? (
+        <p>#{channel.slug} is for some members only.</p>
+      ) : (
+        <p>
+          <Link to={signIn}>Sign in</Link> to read #{channel.slug}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TypingLine({ typing }: { typing: Typing[] }) {
+  const words = typingWords(typing.map((each) => each.name));
+  return (
+    <p className="mf-community-typing" aria-live="polite">
+      {words ?? ""}
+    </p>
+  );
+}
+
+/** What a channel posts by itself, as the board's foot says it: "New releases, posts and drops". */
+const ANNOUNCED: Record<string, string> = { "discography.release": "releases", "blog.post": "posts", "shop.product": "drops" };
+
+function byThemselves(types: readonly string[]): string {
+  const words = [...new Set(types.map((type) => ANNOUNCED[type] ?? "things"))];
+  const last = words.pop() ?? "things";
+  return `New ${words.length ? `${words.join(", ")} and ${last}` : last}`;
+}
+
+/** Who posts there, for a reader who can't: a visitor asked to join, or a line saying who does. */
+function Footer({ channel, overview, signedIn, signIn }: { channel: ChannelCard; overview: Overview; signedIn: boolean; signIn: string }) {
+  const automatic = channel.announces.length ? ` ${byThemselves(channel.announces)} appear by themselves.` : "";
+  if (!signedIn && channel.post === "members") {
+    return (
+      <div className="mf-community-foot">
+        <span className="mf-community-foot-words">Join free to chat in #{channel.slug}.</span>
+        {overview.sign_up === "open" ? (
+          <LinkButton to={`/sign-up?next=${encodeURIComponent(`/community/${channel.slug}`)}`} variant="primary">
+            Join free
+          </LinkButton>
+        ) : null}
+        <LinkButton to={signIn}>Sign in</LinkButton>
+      </div>
+    );
+  }
+  return (
+    <div className="mf-community-foot">
+      <span className="mf-community-quiet">
+        {channel.post === "nobody" ? `Nobody writes here.${automatic}` : `Only some members post here.${automatic}`}
+      </span>
+    </div>
+  );
+}
+
+function useStickToEnd(count: number) {
+  const feed = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  useLayoutEffect(() => {
+    const box = feed.current;
+    if (box && atEnd.current) box.scrollTop = box.scrollHeight;
+  }, [count]);
+  const onScroll = () => {
+    const box = feed.current;
+    if (box) atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  };
+  return { feed, onScroll };
+}
+
+export default function Community() {
+  const { slug: asked } = useParams();
+  const [search, setSearch] = useSearchParams();
+  const threadId = search.get("thread");
+  const { pathname } = useLocation();
+  const session = useSession();
+  const site = useSite();
+  const client = useQueryClient();
+  const signedIn = session.status === "signed-in";
+  const verified = session.status === "signed-in" && session.user.verified;
+  const signIn = signInFor(`${pathname}${threadId ? `?thread=${threadId}` : ""}`);
+
+  const overview = useQuery({ queryKey: keys.overview, queryFn: readOverview, staleTime: 30_000 });
+  const channels = overview.data?.channels ?? [];
+  const channel = asked ? channels.find((each) => each.slug === asked) : channels[0];
+  const readable = channel?.can_read ? channel.slug : null;
+  const live = useLive(readable, threadId);
+
+  const page = useQuery({
+    queryKey: keys.page(readable ?? ""),
+    queryFn: () => readPage(readable ?? ""),
+    enabled: readable !== null,
+  });
+  const thread = useQuery({
+    queryKey: keys.thread(threadId ?? ""),
+    queryFn: () => readThread(threadId ?? ""),
+    enabled: readable !== null && threadId !== null,
+    retry: false,
+  });
+  // What's being replied to, with where: another channel or thread on screen replies to nothing.
+  const [reply, setReply] = useState<{ where: string; message: MessageView } | null>(null);
+  const [threadReply, setThreadReply] = useState<{ where: string; message: MessageView } | null>(null);
+  const replyTo = reply && reply.where === readable ? reply.message : null;
+  const threadReplyTo = threadReply && threadReply.where === threadId ? threadReply.message : null;
+  const setReplyTo = (message: MessageView | null) => {
+    setReply(message && readable ? { where: readable, message } : null);
+  };
+  const setThreadReplyTo = (message: MessageView | null) => {
+    setThreadReply(message && threadId ? { where: threadId, message } : null);
+  };
+  const [older, setOlder] = useState(false);
+  const items = page.data?.items ?? [];
+  const { feed, onScroll } = useStickToEnd(items.length);
+
+  if (overview.isError) {
+    return (
+      <main className="mf-community-page">
+        <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} />
+      </main>
+    );
+  }
+  if (overview.data && asked && !channel) return <NotFound />;
+
+  const openThread = (message: MessageView) => {
+    setSearch({ thread: message.id });
+  };
+  const closeThread = () => {
+    setSearch({});
+  };
+  const loadOlder = async () => {
+    if (!readable || !page.data?.before) return;
+    setOlder(true);
+    try {
+      const earlier = await readPage(readable, page.data.before);
+      client.setQueryData(keys.page(readable), {
+        items: [...earlier.items, ...items.filter((each) => !earlier.items.some((one) => one.id === each.id))],
+        before: earlier.before,
+      });
+    } finally {
+      setOlder(false);
+    }
+  };
+
+  // The tab's title and line as the server copy gives them to crawlers (`server_copy.py`).
+  const heading = asked && channel ? `#${channel.slug}` : "Community";
+  const typingHere = live.typing.filter((each) => each.thread === null);
+  const typingThread = live.typing.filter((each) => each.thread !== null && each.thread === threadId);
+  const canPost = Boolean(channel?.can_post);
+
+  return (
+    <main className="mf-community-page">
+      <Seo
+        title={site ? `${heading} · ${site.name}` : heading}
+        description={asked && channel ? (channel.topic ?? `The #${channel.slug} channel.`) : DESCRIPTION}
+        path={asked ? `/community/${asked}` : "/community"}
+      />
+      <header className="mf-community-hero">
+        <h1 className="mf-community-title">Community</h1>
+        <p className="mf-community-lead">{LEAD}</p>
+        {session.status === "signed-out" ? (
+          <div className="mf-community-row">
+            {overview.data?.sign_up === "open" ? (
+              <LinkButton to="/sign-up?next=%2Fcommunity" variant="primary">
+                Join free
+              </LinkButton>
+            ) : null}
+            <LinkButton to={signIn}>Sign in</LinkButton>
+          </div>
+        ) : null}
+      </header>
+      <section className="mf-community-app" aria-label="Channels and messages">
+        <nav className="mf-community-channels" aria-label="Channels">
+          <span className="mf-community-label">Channels</span>
+          <ul>
+            {channels.map((each) => (
+              <li key={each.id}>
+                <Link
+                  to={`/community/${each.slug}`}
+                  className="mf-community-channel"
+                  aria-current={each.slug === channel?.slug ? "page" : undefined}
+                >
+                  <Icon name={each.can_read ? "chat" : "lock"} />
+                  <span>{each.slug}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="mf-community-feed-column">
+          {channel ? (
+            <>
+              <div className="mf-community-channel-head">
+                <h2 className="mf-community-channel-title">#{channel.slug}</h2>
+                {channel.topic ? <span className="mf-community-quiet">{channel.topic}</span> : null}
+              </div>
+              {!channel.can_read ? (
+                <Locked channel={channel} signedIn={signedIn} signIn={signIn} />
+              ) : (
+                <>
+                  <div className="mf-community-feed" ref={feed} onScroll={onScroll}>
+                    {page.data?.before ? (
+                      <Button size="small" className="mf-community-older" disabled={older} onClick={() => void loadOlder()}>
+                        {older ? "Loading…" : "Earlier messages"}
+                      </Button>
+                    ) : null}
+                    {page.isError ? <LoadError what="The messages" error={page.error} onRetry={() => void page.refetch()} inline /> : null}
+                    {page.data && !items.length ? (
+                      <p className="mf-community-empty">{canPost ? "No messages yet. Say hello." : "No messages yet."}</p>
+                    ) : null}
+                    <ul className="mf-community-messages" aria-label={`Messages in #${channel.slug}`}>
+                      {items.map((message) => (
+                        <Message
+                          key={message.id}
+                          message={message}
+                          slug={channel.slug}
+                          canPost={canPost}
+                          signedIn={signedIn}
+                          onReply={setReplyTo}
+                          onThread={openThread}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                  <TypingLine typing={typingHere} />
+                  {live.status === "reconnecting" ? (
+                    <p className="mf-community-quiet mf-community-status" role="status">
+                      Reconnecting…
+                    </p>
+                  ) : null}
+                  {canPost ? (
+                    <Composer
+                      key={channel.slug}
+                      channel={channel}
+                      thread={null}
+                      replyTo={replyTo}
+                      onCancelReply={() => {
+                        setReplyTo(null);
+                      }}
+                      onTyping={live.typed}
+                      verified={verified}
+                    />
+                  ) : overview.data && session.status !== "loading" ? (
+                    <Footer channel={channel} overview={overview.data} signedIn={signedIn} signIn={signIn} />
+                  ) : null}
+                </>
+              )}
+            </>
+          ) : overview.data ? (
+            <p className="mf-community-empty">No channels yet.</p>
+          ) : (
+            <p className="mf-community-empty">Loading…</p>
+          )}
+        </div>
+        {threadId && channel?.can_read ? (
+          <aside className="mf-community-side mf-community-thread" aria-label="Thread">
+            <div className="mf-community-row mf-community-thread-head">
+              <h2 className="mf-community-label">Thread</h2>
+              <Button size="small" icon="close" onClick={closeThread} aria-label="Close the thread" />
+            </div>
+            {thread.isError ? <p className="mf-community-empty">This thread isn&rsquo;t here any more.</p> : null}
+            {thread.data ? (
+              <>
+                <ul className="mf-community-messages">
+                  <Message message={thread.data.root} slug={channel.slug} canPost={false} signedIn={signedIn} inThread />
+                  {thread.data.items.map((message) => (
+                    <Message
+                      key={message.id}
+                      message={message}
+                      slug={channel.slug}
+                      canPost={canPost}
+                      signedIn={signedIn}
+                      inThread
+                      onReply={setThreadReplyTo}
+                    />
+                  ))}
+                </ul>
+                <TypingLine typing={typingThread} />
+                {canPost && thread.data.root.html !== null ? (
+                  <Composer
+                    key={threadId}
+                    channel={channel}
+                    thread={threadId}
+                    replyTo={threadReplyTo}
+                    onCancelReply={() => {
+                      setThreadReplyTo(null);
+                    }}
+                    onTyping={live.typed}
+                    verified={verified}
+                  />
+                ) : null}
+              </>
+            ) : null}
+          </aside>
+        ) : overview.data ? (
+          <aside className="mf-community-side" aria-label="People">
+            <span className="mf-community-label">Artists</span>
+            <ul className="mf-community-people">
+              {overview.data.artists.map((artist) => (
+                <li key={artist.id ?? artist.name}>{artist.name}</li>
+              ))}
+            </ul>
+            <span className="mf-community-label">Fans</span>
+            <span>{overview.data.fans === 1 ? "1 member" : `${overview.data.fans.toLocaleString()} members`}</span>
+            <OnlineList online={live.online ?? overview.data.online} />
+          </aside>
+        ) : null}
+      </section>
+    </main>
+  );
+}
+
+function OnlineList({ online }: { online: Overview["online"] }) {
+  return (
+    <>
+      <span className="mf-community-label">Online</span>
+      {online.names.length ? (
+        <ul className="mf-community-people">
+          {online.names.map((name) => (
+            <li key={name}>
+              <span className="mf-community-online-dot" aria-hidden="true" />
+              {name}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <span className="mf-community-quiet">{online.count === 1 ? "1 online now" : `${String(online.count)} online now`}</span>
+    </>
+  );
+}
