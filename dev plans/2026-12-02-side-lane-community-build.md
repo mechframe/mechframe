@@ -24,3 +24,13 @@ Build community 0.1.0 to `dev plans/contracts/community.md` (decision 0085, appr
 - Landing is one chain: fetch, ancestor check, push to main, and only then delete the branches. Ask the main lane before landing if it is waiting on CI.
 - Report in the PR and in a "Result" section here; the main lane writes the handoff.
 - Traps: `CLAUDE.md`'s Gotchas, the memory notes (`C:\Users\vybec\.claude\projects\C--DEV-AI-DevKit\memory\MEMORY.md`), and "Race tests that really race" for the slow mode and the 15-minute edit window.
+
+## Result
+
+Written 2026-12-03 (side lane, M21), at the push of #214, community 0.1.0.
+
+- **The drawings:** VM Website Dev 39 answered (the owner's words): only a guest's Community view, AdminChannels and AdminModeration are drawn; threads, who's online, typing, the picker, editing and the composer's states are its next session's first job, the words confirmed then. The owner chose "build now, patch later": the guest view and Channels to the boards, the rest to the contract's words in the kit's look, and a patch when the boards come.
+- **Built:** the backend (channels, messages, replies, threads, mentions, edits, holds, slow mode, announcements, reports, notices, server copy, export and erase, the seed) and the live socket through Postgres LISTEN/NOTIFY; the web (`pages/Community.tsx`, `pages/AdminChannels.tsx`, the composer and picker, `live.ts`); decision 0085 and SPEC's rows. The owner's second call: a blog post is announced only when its writer ticks "Post to community" (blog's `blog.post.published`). `MessageView.source` and `ChannelCard.post` were added for the web (the contract's Changes after approval).
+- **Kernel:** `moderation.FILTER_REASONS` gains `new_member` and `repeat`; `get_db` and `module_is_on` take `HTTPConnection` (55e2126, the main lane's OK). The harness's and the site template's Vite proxies gain `ws: true`.
+- **Checked locally:** community's tests (52, backend coverage 89.7%), `kernel/tests/test_modules.py` and `test_moderation.py`, `kernel/tests/contract/`, `tests/`, ruff, black, mypy (342 files), ESLint, tsc, `api:check`, Vitest (community's 16 and the kernel's admin), community's e2e in both themes (three browsers: a member's message and its edit reach a visitor's page live; axe clean), `module-contract-lint` and the brand check. `main` (aff650f) was merged first and the generated files made again.
+- **Next for community:** VM Website's boards of the signed-in screens, then 0.1.1 to them; 0.2.0's direct messages (`dev plans/contracts/community-dms.md`).
