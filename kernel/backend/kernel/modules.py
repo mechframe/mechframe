@@ -38,7 +38,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
+from fastapi.requests import HTTPConnection
 from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -508,7 +509,7 @@ def require_module(module_id: str) -> Callable[..., Awaitable[None]]:
     dependencies, so nothing else is read for a module that's off. It reads
     the shared cache, so most requests cost no query."""
 
-    async def module_is_on(request: Request, db: AsyncSession = Depends(get_db)) -> None:
+    async def module_is_on(request: HTTPConnection, db: AsyncSession = Depends(get_db)) -> None:
         registry: ModuleRegistry = request.app.state.modules
         if module_id not in await registry.on(db):
             raise Problem("kernel.module_off", 404, OFF)

@@ -7,14 +7,16 @@ import json
 import logging
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
-from fastapi import APIRouter, Depends, FastAPI
-from sqlalchemy import event, select
+from fastapi import APIRouter, Depends, FastAPI, WebSocket
+from sqlalchemy import event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import events, server_copy
 from kernel.access import public
+from kernel.db import get_db
 from kernel.errors import Problem
 from kernel.models import AuditEvent
 from kernel.modules import InstalledModule, ModuleRegistry, load_module, module_jobs
@@ -144,6 +146,72 @@ async def test_a_module_switched_off_answers_404(app_factory: AppFactory) -> Non
         async with app.state.database.sessions() as session:
             await app.state.modules.set_enabled(session, module_id, True)
         assert (await client.get(f"/api/{module_id}/hello")).status_code == 200
+
+
+def _module_with_socket(module_id: str) -> InstalledModule:
+    router = APIRouter()
+
+    @router.websocket("/live", dependencies=[Depends(public)])
+    async def live(websocket: WebSocket, db: AsyncSession = Depends(get_db)) -> None:
+        await websocket.accept()
+        await websocket.send_text(str(await db.scalar(text("SELECT 1"))))
+        await websocket.close()
+
+    return InstalledModule(manifest(module_id), router=router)
+
+
+async def _socket_says(app: FastAPI, path: str) -> list[dict[str, Any]]:
+    """A socket opened on `app` in process, as a server would hand it over: what the app sent."""
+    sent: list[dict[str, Any]] = []
+    asked = iter([{"type": "websocket.connect"}])
+
+    async def receive() -> dict[str, Any]:
+        return next(asked, {"type": "websocket.disconnect", "code": 1000})
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    scope = {
+        "type": "websocket",
+        "asgi": {"version": "3.0"},
+        "scheme": "wss",
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"host", b"mechframe.test"), (b"origin", b"https://mechframe.test")],
+        "client": ("203.0.113.9", 50000),
+        "server": ("mechframe.test", 443),
+        "subprotocols": [],
+        "extensions": {"websocket.http.response": {}},
+    }
+    await app(scope, receive, send)
+    return sent
+
+
+async def test_a_modules_socket_reads_the_database_and_is_off_with_it(
+    app_factory: AppFactory,
+) -> None:
+    """A module's WebSocket route takes `get_db` and the kernel's switch, as its
+    HTTP routes do (community's live socket, decision 0085)."""
+    module_id = unique_id("talk")
+    app = app_factory([_module_with_socket(module_id)])
+    async with Client(app):
+        said = await _socket_says(app, f"/api/{module_id}/live")
+        assert [each["type"] for each in said] == [
+            "websocket.accept",
+            "websocket.send",
+            "websocket.close",
+        ]
+        assert said[1]["text"] == "1"
+        async with app.state.database.sessions() as session:
+            await app.state.modules.set_enabled(session, module_id, False)
+        off = await _socket_says(app, f"/api/{module_id}/live")
+        assert off[0] == {
+            "type": "websocket.http.response.start",
+            "status": 404,
+            "headers": off[0]["headers"],
+        }
 
 
 async def test_modules_left_out_of_MODULES_are_never_mounted_on(app_factory: AppFactory) -> None:
