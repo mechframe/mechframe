@@ -244,6 +244,29 @@
       "conflicts": []
     },
     {
+      "id": "payments",
+      "name": "Payments",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "commerce",
+      "summary": "Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.",
+      "use_when": [
+        "A module sells something (a shop's products, a download, a booking) and the buyer should pay by card, Apple Pay or Google Pay",
+        "Card details should never touch the site: the buyer pays on Stripe's own page, signed in or as a guest",
+        "The owner connects the site's own Stripe account by pasting a restricted key and the webhook's signing secret"
+      ],
+      "avoid_when": [
+        "Subscriptions, PayPal, bank debits or buy now pay later: 0.1.0 takes one card payment a checkout",
+        "Payments should be split between sellers automatically (Stripe Connect): payouts stay the owner's",
+        "Nothing is sold: the module adds nothing on its own"
+      ],
+      "requires": {
+        "kernel": "^0.1",
+        "modules": {}
+      },
+      "conflicts": []
+    },
+    {
       "id": "portfolio",
       "name": "Portfolio",
       "version": "0.1.1",

@@ -1,0 +1,883 @@
+"""payments' work (`dev plans/contracts/marketplace.md` §2 A, decision 0086).
+
+**Starting.** `start` makes a Stripe Checkout Session from the seller's own
+lines, card only, expiring in 31 minutes (Stripe takes 30 at least, counted by
+its own clock), and adds its row to the seller's transaction: a start whose
+transaction is rolled back keeps no checkout, and the session Stripe made then
+lapses with nobody sent to it. It refuses with 503 `payments.not_connected`
+before anything's asked of Stripe, and `payments.closed` unless the
+Marketplace is open or the person may make a test order (the lock
+`payments.test_order`, which only an owner and `payments.settings.manage`
+open: `kernel.entitlements`). Stripe's refusal is 502 `payments.stripe_failed`.
+
+**Notices.** `receive` takes a notice only when its signature is the kept
+signing secret's within 300 s of the kernel's clock, then keeps the event's id:
+a second delivery finds it kept and changes nothing. The three events it acts
+on, in the caller's one transaction:
+
+- `checkout.session.completed`: the checkout `paid`, with Stripe's amounts
+  and payment, and `payments.checkout.completed`;
+- `checkout.session.expired`: an open checkout `expired`, and its event;
+- `charge.refunded`: the charge's refunds read from Stripe, each first seen
+  `succeeded` kept and its `payments.refund.issued` emitted.
+
+A notice about a session this site has no row of (a start rolled back) is kept
+and ignored.
+
+**Refunds.** `refund` refunds the whole payment once: the checkout row is
+locked first, as the notice's handler locks it, so whichever sees a refund
+succeed first emits its event and the other finds it done.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
+
+from pydantic import ValidationError
+from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kernel import Problem, attention, audit, clock, crypto, email, entitlements, events, setup
+from kernel import settings as module_settings
+from payments import stripe_api
+from payments.events import CheckoutCompleted, CheckoutExpired, RefundIssued
+from payments.models import Checkout, Event, Refund
+from payments.schemas import (
+    MONEY_FIELDS,
+    PURPOSE,
+    Buyer,
+    Line,
+    Mode,
+    Paid,
+    Seller,
+    Settings,
+    Shipping,
+    key_problem,
+    mode_of,
+    signing_problem,
+)
+from payments.schemas import Checkout as Started
+from payments.schemas import Refund as Refunded
+
+log = logging.getLogger(__name__)
+
+MODULE = "payments"
+SECRETS = ("stripe_secret_key", "stripe_webhook_secret")
+PERMISSION = "payments.settings.manage"
+#: The lock a checkout passes while the Marketplace is closed: a test order.
+TEST_ORDER = "payments.test_order"
+#: The notices payments acts on: the endpoint at this site must send them.
+EVENTS = ("checkout.session.completed", "checkout.session.expired", "charge.refunded")
+WEBHOOK_PATH = "/api/payments/webhooks/stripe"
+ADMIN_PATH = "/admin/payments"
+#: Stripe's own window for a notice's signature, in seconds.
+TOLERANCE_SECONDS = 300
+#: How long a checkout stays open: Stripe's 30 minutes, and one for the clocks.
+LIFETIME = timedelta(minutes=31)
+#: An open checkout this long past its end with no notice means notices may be failing.
+LAPSED = timedelta(hours=1)
+KEEP_EVENTS = timedelta(days=30)
+
+NOT_CONNECTED = "The Marketplace can't take payments yet: Stripe isn't connected."
+CLOSED = "The Marketplace is opening soon: it isn't taking orders yet."
+UNREADABLE = (
+    "The kept Stripe key can't be read: the site's encryption keys changed. Connect Stripe again."
+)
+
+
+# --- what's kept ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Keys:
+    secret_key: str
+    webhook_secret: str
+
+    @property
+    def mode(self) -> Mode:
+        return mode_of(self.secret_key)
+
+
+@dataclass(frozen=True)
+class State:
+    """Payments' settings: the version, the plain fields, and the keys opened."""
+
+    version: int
+    settings: Settings
+    #: Both the key and the signing secret are kept.
+    kept: bool
+    #: The two, opened; None when not kept or when they can't be opened.
+    keys: Keys | None
+    unreadable: bool
+
+
+def _kept(values: dict[str, Any], name: str) -> bool:
+    return bool((values.get(name) or {}).get("kept"))
+
+
+async def state(db: AsyncSession) -> State:
+    form = await module_settings.form(db, MODULE)
+    values: dict[str, Any] = form["values"]
+    plain = Settings.model_validate_json(
+        json.dumps({name: values[name] for name in MONEY_FIELDS if name in values})
+    )
+    kept = _kept(values, "stripe_secret_key") and _kept(values, "stripe_webhook_secret")
+    keys: Keys | None = None
+    unreadable = False
+    if kept:
+        try:
+            opened = cast(Settings, await module_settings.for_module(db, MODULE))
+        except crypto.SealError:
+            unreadable = True
+        else:
+            if opened.stripe_secret_key is not None and opened.stripe_webhook_secret is not None:
+                keys = Keys(
+                    opened.stripe_secret_key.get_secret_value(),
+                    opened.stripe_webhook_secret.get_secret_value(),
+                )
+    return State(form["version"], plain, kept, keys, unreadable)
+
+
+async def _keys(db: AsyncSession) -> Keys:
+    found = await state(db)
+    if found.keys is None:
+        raise Problem(
+            "payments.not_connected", 503, UNREADABLE if found.unreadable else NOT_CONNECTED
+        )
+    return found.keys
+
+
+def _stripe_failed(error: stripe_api.Failed) -> Problem:
+    if error.kind == "unreachable" or error.kind == "down":
+        return Problem(
+            "payments.stripe_failed", 502, "Stripe didn't answer. Try again in a moment."
+        )
+    return Problem("payments.stripe_failed", 502, f"Stripe refused it: {error}")
+
+
+def _absolute(path: str) -> str:
+    if not path.startswith("/") or path.startswith("//"):
+        raise ValueError(f"{path!r} isn't a path on this site.")
+    return email.site_url().rstrip("/") + path
+
+
+def webhook_url() -> str:
+    return _absolute(WEBHOOK_PATH)
+
+
+# --- the public surface -----------------------------------------------------------------------
+
+
+async def connected(db: AsyncSession) -> bool:
+    return (await state(db)).keys is not None
+
+
+async def is_open(db: AsyncSession) -> bool:
+    return (await state(db)).settings.open
+
+
+async def currency(db: AsyncSession) -> str:
+    return (await state(db)).settings.currency
+
+
+async def seller(db: AsyncSession) -> Seller:
+    found = (await state(db)).settings
+    return Seller(found.seller_name, found.seller_address, found.policies_url)
+
+
+async def _may_test(db: AsyncSession, user_id: uuid.UUID | None) -> bool:
+    if user_id is None:
+        return False
+    subject = entitlements.Subject(user_id, None)
+    return (
+        await entitlements.check(db, TEST_ORDER, "closed", subject, permission=PERMISSION)
+        is not None
+    )
+
+
+def _session_params(
+    checkout_id: uuid.UUID,
+    *,
+    purpose: str,
+    lines: Sequence[Line],
+    email_address: str | None,
+    success_path: str,
+    cancel_path: str,
+    shipping: Shipping | None,
+    settings: Settings,
+    expires_at: datetime,
+) -> dict[str, Any]:
+    money = settings.currency
+    items = []
+    for line in lines:
+        product: dict[str, Any] = {"name": line.name.strip()}
+        if line.image is not None:
+            product["images"] = [line.image]
+        items.append(
+            {
+                "quantity": line.quantity,
+                "price_data": {
+                    "currency": money,
+                    "unit_amount": line.amount,
+                    "product_data": product,
+                },
+            }
+        )
+    params: dict[str, Any] = {
+        "mode": "payment",
+        "payment_method_types": ["card"],
+        "line_items": items,
+        "success_url": _absolute(success_path),
+        "cancel_url": _absolute(cancel_path),
+        "expires_at": int(expires_at.timestamp()),
+        "client_reference_id": str(checkout_id),
+        "metadata": {"checkout_id": str(checkout_id), "purpose": purpose},
+        "payment_intent_data": {"metadata": {"checkout_id": str(checkout_id), "purpose": purpose}},
+        "automatic_tax": {"enabled": settings.collect_tax},
+    }
+    if email_address:
+        params["customer_email"] = email_address
+    if shipping is not None:
+        params["shipping_address_collection"] = {"allowed_countries": list(shipping.countries)}
+        params["shipping_options"] = [
+            {
+                "shipping_rate_data": {
+                    "type": "fixed_amount",
+                    "display_name": rate.label.strip(),
+                    "fixed_amount": {"amount": rate.amount, "currency": money},
+                    "delivery_estimate": {
+                        "minimum": {"unit": "business_day", "value": rate.min_days},
+                        "maximum": {"unit": "business_day", "value": rate.max_days},
+                    },
+                }
+            }
+            for rate in shipping.rates
+        ]
+    if settings.seller_name.strip() and settings.policies_url:
+        params["custom_text"] = {
+            "submit": {
+                "message": (
+                    f"Sold by {settings.seller_name.strip()}. Shipping, returns and refunds: "
+                    f"{_policies(settings.policies_url)}"
+                )[:1200]
+            }
+        }
+    return params
+
+
+def _policies(url: str) -> str:
+    return _absolute(url) if url.startswith("/") else url
+
+
+async def start(
+    db: AsyncSession,
+    *,
+    purpose: str,
+    lines: Sequence[Line],
+    user_id: uuid.UUID | None,
+    email: str | None,
+    success_path: str,
+    cancel_path: str,
+    shipping: Shipping | None = None,
+) -> Started:
+    """A Stripe Checkout Session for `lines`, and its row in the caller's
+    transaction, which the caller commits (or rolls back, keeping none)."""
+    if PURPOSE.fullmatch(purpose) is None:
+        raise ValueError(f"{purpose!r} isn't a purpose: <module>.<thing>:<id>.")
+    if not 1 <= len(lines) <= 100:
+        raise ValueError("A checkout has 1 to 100 lines.")
+    found = await state(db)
+    if found.keys is None:
+        raise Problem(
+            "payments.not_connected", 503, UNREADABLE if found.unreadable else NOT_CONNECTED
+        )
+    if not found.settings.open and not await _may_test(db, user_id):
+        raise Problem("payments.closed", 503, CLOSED)
+    checkout_id = uuid.uuid4()
+    now = clock.now()
+    params = _session_params(
+        checkout_id,
+        purpose=purpose,
+        lines=lines,
+        email_address=email,
+        success_path=success_path,
+        cancel_path=cancel_path,
+        shipping=shipping,
+        settings=found.settings,
+        expires_at=now + LIFETIME,
+    )
+    try:
+        made = await stripe_api.create_session(
+            found.keys.secret_key, params, idempotency_key=f"payments-checkout-{checkout_id}"
+        )
+    except stripe_api.Failed as error:
+        raise _stripe_failed(error) from None
+    expires_at = datetime.fromtimestamp(made.expires_at, UTC)
+    db.add(
+        Checkout(
+            id=checkout_id,
+            provider_id=made.id,
+            purpose=purpose,
+            live=made.live,
+            status="open",
+            currency=found.settings.currency,
+            user_id=user_id,
+            created_at=now,
+            expires_at=expires_at,
+        )
+    )
+    await db.flush()
+    return Started(str(checkout_id), made.url, expires_at)
+
+
+async def _checkout(db: AsyncSession, checkout_id: str, *, lock: bool = False) -> Checkout:
+    try:
+        wanted = uuid.UUID(checkout_id)
+    except ValueError:
+        raise Problem("payments.not_found", 404, "There's no such checkout.") from None
+    statement = select(Checkout).where(Checkout.id == wanted)
+    if lock:
+        statement = statement.with_for_update()
+    found = await db.scalar(statement.execution_options(populate_existing=True))
+    if found is None:
+        raise Problem("payments.not_found", 404, "There's no such checkout.")
+    return found
+
+
+def _paid(row: Checkout) -> Paid:
+    return Paid(
+        id=str(row.id),
+        purpose=row.purpose,
+        status=cast(Any, row.status),
+        live=row.live,
+        currency=row.currency,
+        subtotal=row.subtotal,
+        shipping=row.shipping,
+        tax=row.tax,
+        total=row.total,
+        paid_at=row.paid_at,
+    )
+
+
+async def checkout(db: AsyncSession, checkout_id: str) -> Paid:
+    return _paid(await _checkout(db, checkout_id))
+
+
+async def details(db: AsyncSession, checkout_id: str) -> Buyer:
+    """The buyer, as Stripe has them: payments keeps no one's address."""
+    row = await _checkout(db, checkout_id)
+    keys = await _keys(db)
+    try:
+        found = await stripe_api.session(keys.secret_key, row.provider_id)
+    except stripe_api.Failed as error:
+        raise _stripe_failed(error) from None
+    customer = found.get("customer_details") or {}
+    shipped = (found.get("collected_information") or {}).get("shipping_details") or {}
+    cost = found.get("shipping_cost") or {}
+    rate = cost.get("shipping_rate")
+    payment = found.get("payment_intent")
+    charge = payment.get("latest_charge") if isinstance(payment, dict) else None
+    card = (
+        ((charge or {}).get("payment_method_details") or {}).get("card")
+        if isinstance(charge, dict)
+        else None
+    )
+    return Buyer(
+        email=str(customer.get("email") or found.get("customer_email") or ""),
+        name=str(shipped.get("name") or customer.get("name") or ""),
+        address=shipped.get("address") or customer.get("address"),
+        rate_label=rate.get("display_name") if isinstance(rate, dict) else None,
+        card_last4=(card or {}).get("last4"),
+    )
+
+
+def _refunded(row: Refund) -> Refunded:
+    return Refunded(str(row.id), cast(Any, row.status), row.amount)
+
+
+async def refund(db: AsyncSession, checkout_id: str, *, by: uuid.UUID | None) -> Refunded:
+    """The whole payment back, once: a second call answers the first refund."""
+    row = await _checkout(db, checkout_id, lock=True)
+    if row.status != "paid" or row.payment_ref is None:
+        raise Problem("payments.not_paid", 409, "Only a paid checkout can be refunded.")
+    earlier = list(
+        await db.scalars(
+            select(Refund).where(Refund.checkout_id == row.id).order_by(Refund.created_at)
+        )
+    )
+    standing = [each for each in earlier if each.status != "failed"]
+    if standing:
+        return _refunded(standing[0])
+    keys = await _keys(db)
+    try:
+        made = await stripe_api.refund(
+            keys.secret_key,
+            payment=row.payment_ref,
+            # A failed one may be tried again, under a key of its own.
+            idempotency_key=f"payments-refund-{row.id}-{len(earlier)}",
+            metadata={"checkout_id": str(row.id), "purpose": row.purpose},
+        )
+    except stripe_api.Failed as error:
+        if error.code == "charge_already_refunded":
+            raise Problem(
+                "payments.already_refunded",
+                409,
+                "Stripe says it's already refunded: its notice will show it here in a moment.",
+            ) from None
+        raise _stripe_failed(error) from None
+    status = made.status if made.status in ("pending", "succeeded", "failed") else "pending"
+    kept = Refund(
+        id=uuid.uuid4(),
+        checkout_id=row.id,
+        provider_id=made.id,
+        amount=made.amount,
+        status="pending",
+        by=by,
+        created_at=clock.now(),
+    )
+    db.add(kept)
+    await db.flush()
+    if status == "succeeded":
+        await _settle(db, row, kept)
+    elif status == "failed":
+        kept.status = "failed"
+        kept.settled_at = clock.now()
+    audit.record(db, "payments.refund.made", actor=by, target=("payments.checkout", row.id))
+    return _refunded(kept)
+
+
+async def _settle(db: AsyncSession, row: Checkout, refund_row: Refund) -> None:
+    """The refund succeeded: kept so, and its event emitted, once."""
+    refund_row.status = "succeeded"
+    refund_row.settled_at = clock.now()
+    await db.flush()
+    back = await db.scalar(
+        select(func.coalesce(func.sum(Refund.amount), 0)).where(
+            Refund.checkout_id == row.id, Refund.status == "succeeded"
+        )
+    )
+    await events.emit(
+        db,
+        "payments.refund.issued",
+        RefundIssued(
+            refund_id=str(refund_row.id),
+            checkout_id=str(row.id),
+            purpose=row.purpose,
+            amount=refund_row.amount,
+            full=row.total is not None and int(back or 0) >= row.total,
+        ),
+    )
+
+
+# --- Stripe's notices -------------------------------------------------------------------------
+
+
+async def receive(db: AsyncSession, payload: bytes, signature: str | None) -> str:
+    """A notice from Stripe, checked and handled in the caller's transaction:
+    `handled`, `ignored` (not one payments acts on) or `repeat`. 400
+    `payments.bad_signature` for one not signed by the kept secret in time."""
+    found = await state(db)
+    if found.keys is None or not stripe_api.verified(
+        payload,
+        signature,
+        found.keys.webhook_secret,
+        now=clock.now(),
+        tolerance=TOLERANCE_SECONDS,
+    ):
+        raise Problem(
+            "payments.bad_signature", 400, "This notice isn't signed by Stripe for this site."
+        )
+    try:
+        event = json.loads(payload)
+        event_id, kind = str(event["id"]), str(event["type"])
+        data = event["data"]["object"]
+        if not isinstance(data, dict):
+            raise TypeError
+    except (ValueError, KeyError, TypeError):
+        raise Problem("payments.bad_event", 400, "This notice isn't one Stripe sends.") from None
+    kept = await db.execute(
+        insert(Event)
+        .values(
+            provider_id=event_id[:255],
+            type=kind[:100],
+            live=bool(event.get("livemode")),
+            received_at=clock.now(),
+        )
+        .on_conflict_do_nothing(index_elements=["provider_id"])
+        .returning(Event.provider_id)
+    )
+    if kept.first() is None:
+        return "repeat"
+    if kind == "checkout.session.completed":
+        await _completed(db, data)
+    elif kind == "checkout.session.expired":
+        await _expired(db, data)
+    elif kind == "charge.refunded":
+        await _charge_refunded(db, data, found.keys)
+    else:
+        return "ignored"
+    return "handled"
+
+
+async def _by_session(db: AsyncSession, session_id: Any) -> Checkout | None:
+    if not isinstance(session_id, str):
+        return None
+    found = await db.scalar(
+        select(Checkout)
+        .where(Checkout.provider_id == session_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if found is None:
+        log.warning(
+            "A notice named a checkout this site didn't keep.", extra={"session": session_id[:80]}
+        )
+    return found
+
+
+async def _completed(db: AsyncSession, session: dict[str, Any]) -> None:
+    row = await _by_session(db, session.get("id"))
+    if row is None or row.status != "open":
+        return
+    if session.get("payment_status") != "paid":
+        log.warning("A completed checkout wasn't paid.", extra={"checkout": str(row.id)})
+        return
+    totals = session.get("total_details") or {}
+    row.status = "paid"
+    row.currency = str(session.get("currency") or row.currency)
+    row.subtotal = int(session["amount_subtotal"])
+    row.shipping = int(totals.get("amount_shipping") or 0)
+    row.tax = int(totals.get("amount_tax") or 0)
+    row.total = int(session["amount_total"])
+    row.payment_ref = stripe_api.id_of(session.get("payment_intent"))
+    row.live = bool(session.get("livemode"))
+    row.paid_at = clock.now()
+    await db.flush()
+    await events.emit(
+        db,
+        "payments.checkout.completed",
+        CheckoutCompleted(checkout_id=str(row.id), purpose=row.purpose),
+    )
+
+
+async def _expired(db: AsyncSession, session: dict[str, Any]) -> None:
+    row = await _by_session(db, session.get("id"))
+    if row is None or row.status != "open":
+        return
+    row.status = "expired"
+    await db.flush()
+    await events.emit(
+        db,
+        "payments.checkout.expired",
+        CheckoutExpired(checkout_id=str(row.id), purpose=row.purpose),
+    )
+
+
+async def _charge_refunded(db: AsyncSession, charge: dict[str, Any], keys: Keys) -> None:
+    payment = stripe_api.id_of(charge.get("payment_intent"))
+    charge_id = charge.get("id")
+    if payment is None or not isinstance(charge_id, str):
+        return
+    row = await db.scalar(
+        select(Checkout)
+        .where(Checkout.payment_ref == payment)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None:
+        log.warning("A refund named a payment this site didn't take.")
+        return
+    try:
+        listed = await stripe_api.refunds_of(keys.secret_key, charge_id)
+    except stripe_api.Failed as error:
+        # Raised, so the notice isn't kept and Stripe sends it again later.
+        raise _stripe_failed(error) from None
+    for made in listed:
+        if made.status != "succeeded":
+            continue
+        known = await db.scalar(
+            select(Refund)
+            .where(Refund.provider_id == made.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if known is None:
+            known = Refund(
+                id=uuid.uuid4(),
+                checkout_id=row.id,
+                provider_id=made.id,
+                amount=made.amount,
+                status="pending",
+                by=None,
+                created_at=clock.now(),
+            )
+            db.add(known)
+            await db.flush()
+        if known.status != "succeeded":
+            await _settle(db, row, known)
+
+
+# --- the admin page ---------------------------------------------------------------------------
+
+
+async def _steps(db: AsyncSession, found: State) -> list[dict[str, Any]]:
+    mode = found.keys.mode if found.keys is not None else None
+    tested = await db.scalar(select(exists().where(Checkout.status == "paid")))
+    heard = mode is not None and await db.scalar(
+        select(exists().where(Event.live.is_(mode == "live")))
+    )
+    details_done = bool(
+        found.settings.seller_name.strip() and found.settings.seller_address.strip()
+    )
+    return [
+        {"key": "connect", "done": found.keys is not None},
+        {"key": "test_order", "done": bool(tested)},
+        {"key": "notices", "done": bool(heard)},
+        {"key": "details", "done": details_done},
+        {"key": "open", "done": found.settings.open},
+    ]
+
+
+async def page(db: AsyncSession) -> dict[str, Any]:
+    found = await state(db)
+    cfg = found.settings
+    last = await db.scalar(select(Event).order_by(Event.received_at.desc()).limit(1))
+    fixed = await db.scalar(select(exists().where(Checkout.id.is_not(None))))
+    return {
+        "connected": found.keys is not None,
+        "unreadable": found.unreadable,
+        "mode": found.keys.mode if found.keys is not None else None,
+        "key_hint": found.keys.secret_key[-4:] if found.keys is not None else None,
+        "webhook_url": webhook_url(),
+        "events": list(EVENTS),
+        "open": cfg.open,
+        "currency": cfg.currency,
+        "currency_fixed": bool(fixed),
+        "collect_tax": cfg.collect_tax,
+        "seller_name": cfg.seller_name,
+        "seller_address": cfg.seller_address,
+        "policies_url": cfg.policies_url,
+        "version": found.version,
+        "steps": await _steps(db, found),
+        "last_event": (
+            None
+            if last is None
+            else {"type": last.type, "live": last.live, "received_at": last.received_at.isoformat()}
+        ),
+    }
+
+
+def _invalid(errors: dict[str, list[str]]) -> Problem:
+    return Problem(
+        "kernel.invalid_request", 422, "Some of what was sent isn't valid.", errors=errors
+    )
+
+
+async def connect(db: AsyncSession, *, secret_key: str, webhook_secret: str, by: uuid.UUID) -> None:
+    """The key, once Stripe takes it for checkouts, and the signing secret, sealed."""
+    errors: dict[str, list[str]] = {}
+    if (problem := key_problem(secret_key.strip())) is not None:
+        errors["secret_key"] = [problem]
+    if (problem := signing_problem(webhook_secret.strip())) is not None:
+        errors["webhook_secret"] = [problem]
+    if errors:
+        raise _invalid(errors)
+    try:
+        await stripe_api.check_key(secret_key.strip())
+    except stripe_api.Failed as error:
+        if error.kind == "refused":
+            raise Problem(
+                "payments.key_refused",
+                422,
+                "Stripe doesn't accept this key. Copy it again from Stripe's Developers page.",
+            ) from None
+        if error.kind == "limited":
+            raise Problem(
+                "payments.key_refused",
+                422,
+                "Stripe accepts this key, but it can't make checkouts. Give it the permissions listed here.",
+            ) from None
+        raise _stripe_failed(error) from None
+    found = await state(db)
+    await module_settings.save(
+        db,
+        MODULE,
+        {"stripe_secret_key": secret_key.strip(), "stripe_webhook_secret": webhook_secret.strip()},
+        version=found.version,
+        by=by,
+        via="payments.connect",
+        commit=False,
+    )
+    audit.record(
+        db, "payments.stripe.connected", actor=by, details={"mode": mode_of(secret_key.strip())}
+    )
+
+
+async def disconnect(db: AsyncSession, *, by: uuid.UUID) -> None:
+    found = await state(db)
+    await module_settings.save(
+        db,
+        MODULE,
+        {"stripe_secret_key": "", "stripe_webhook_secret": ""},
+        version=found.version,
+        by=by,
+        via="payments.connect",
+        commit=False,
+    )
+    audit.record(db, "payments.stripe.disconnected", actor=by)
+
+
+async def check(db: AsyncSession) -> dict[str, Any]:
+    """Whether Stripe lists an enabled endpoint at this site's address with the three events."""
+    keys = await _keys(db)
+    url = webhook_url()
+    try:
+        listed = await stripe_api.endpoints(keys.secret_key)
+    except stripe_api.Failed as error:
+        if error.kind == "limited":
+            return {
+                "ok": False,
+                "webhook_url": url,
+                "problem": "The key can't read webhook endpoints: give it Webhook Endpoints, Read.",
+                "missing": list(EVENTS),
+            }
+        raise _stripe_failed(error) from None
+    here = [each for each in listed if each["url"] == url]
+    if not here:
+        return {
+            "ok": False,
+            "webhook_url": url,
+            "problem": "Stripe has no webhook endpoint at this site's address. Add one in Stripe's Developers page.",
+            "missing": list(EVENTS),
+        }
+    best = min(here, key=lambda each: len(_missing(each["events"])) + (each["status"] != "enabled"))
+    missing = _missing(best["events"])
+    if best["status"] != "enabled":
+        problem: str | None = "The endpoint at this site's address is switched off in Stripe."
+    elif missing:
+        problem = "The endpoint at this site's address doesn't send " + ", ".join(missing) + "."
+    else:
+        problem = None
+    return {"ok": problem is None, "webhook_url": url, "problem": problem, "missing": missing}
+
+
+def _missing(sent: list[str]) -> list[str]:
+    return [] if "*" in sent else [each for each in EVENTS if each not in sent]
+
+
+async def save_money(
+    db: AsyncSession, *, version: int, changes: dict[str, Any], by: uuid.UUID
+) -> None:
+    unknown = sorted(set(changes) - set(MONEY_FIELDS))
+    if unknown:
+        raise _invalid({name: ["Not one of the money settings."] for name in unknown})
+    found = await state(db)
+    cfg = found.settings
+    if (
+        "currency" in changes
+        and changes["currency"] != cfg.currency
+        and await db.scalar(select(exists().where(Checkout.id.is_not(None))))
+    ):
+        raise Problem(
+            "payments.currency_fixed",
+            409,
+            "The currency can't change once a checkout has been made in it.",
+        )
+    if changes.get("open") is True and not cfg.open:
+        merged = {**cfg.model_dump(mode="json", exclude=set(SECRETS)), **changes}
+        try:
+            after = Settings.model_validate_json(json.dumps(merged))
+        except (ValidationError, TypeError):
+            after = cfg  # the save below refuses what isn't valid
+        missing = [
+            step["key"]
+            for step in await _steps(
+                db, State(found.version, after, found.kept, found.keys, found.unreadable)
+            )
+            if step["key"] != "open" and not step["done"]
+        ]
+        if missing:
+            raise Problem(
+                "payments.not_ready",
+                409,
+                "Finish the steps before the Marketplace opens: " + ", ".join(missing) + ".",
+                errors={"open": [f"Not done yet: {', '.join(missing)}."]},
+            )
+    await module_settings.save(
+        db, MODULE, changes, version=version, by=by, via="payments.money", commit=False
+    )
+    audit.record(db, "payments.settings.saved", actor=by, details={"changed": sorted(changes)})
+
+
+# --- the Dashboard ----------------------------------------------------------------------------
+
+
+async def lapsed_item(db: AsyncSession) -> attention.Item | None:
+    """Open checkouts an hour past their end: Stripe's notices may not be arriving."""
+    count = await db.scalar(
+        select(func.count())
+        .select_from(Checkout)
+        .where(Checkout.status == "open", Checkout.expires_at < clock.now() - LAPSED)
+    )
+    if not count:
+        return None
+    what = (
+        "A checkout lapsed with no notice from Stripe"
+        if count == 1
+        else f"{count} checkouts lapsed with no notice from Stripe"
+    )
+    return attention.Item(
+        key="payments.notices",
+        tone="warning",
+        what=what,
+        why=(
+            "Stripe tells the site when a checkout is paid or lapses. When it doesn't, orders may be "
+            "paid without the site knowing. Check the payment notices on Payments."
+        ),
+        label="Check the notices",
+        to=ADMIN_PATH,
+        permission=PERMISSION,
+    )
+
+
+CONNECT = setup.Step(
+    key="payments.connect",
+    title="Connect Stripe",
+    why="Stripe takes the Marketplace's payments: card details never touch this site.",
+    link=ADMIN_PATH,
+    permission=PERMISSION,
+    done=connected,
+)
+
+
+# --- upkeep -----------------------------------------------------------------------------------
+
+
+async def prune_events(db: AsyncSession) -> int:
+    """Notices' ids older than 30 days, but the newest of each mode (the page's last notice)."""
+    newest = (
+        select(Event.live, func.max(Event.received_at).label("newest"))
+        .group_by(Event.live)
+        .subquery()
+    )
+    kept = select(Event.provider_id).join(
+        newest, (Event.live == newest.c.live) & (Event.received_at == newest.c.newest)
+    )
+    gone = await db.execute(
+        delete(Event)
+        .where(Event.received_at < clock.now() - KEEP_EVENTS, Event.provider_id.not_in(kept))
+        .execution_options(synchronize_session=False)
+    )
+    return int(getattr(gone, "rowcount", 0) or 0)
+
+
+async def forget(db: AsyncSession, user_id: uuid.UUID) -> None:
+    await db.execute(update(Checkout).where(Checkout.user_id == user_id).values(user_id=None))
+    await db.execute(update(Refund).where(Refund.by == user_id).values(by=None))

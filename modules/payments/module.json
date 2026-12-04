@@ -1,0 +1,135 @@
+{
+  "id": "payments",
+  "name": "Payments",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "commerce",
+  "summary": "Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.",
+  "use_when": [
+    "A module sells something (a shop's products, a download, a booking) and the buyer should pay by card, Apple Pay or Google Pay",
+    "Card details should never touch the site: the buyer pays on Stripe's own page, signed in or as a guest",
+    "The owner connects the site's own Stripe account by pasting a restricted key and the webhook's signing secret"
+  ],
+  "avoid_when": [
+    "Subscriptions, PayPal, bank debits or buy now pay later: 0.1.0 takes one card payment a checkout",
+    "Payments should be split between sellers automatically (Stripe Connect): payouts stay the owner's",
+    "Nothing is sold: the module adds nothing on its own"
+  ],
+  "requires": {
+    "kernel": "^0.1",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "payments.settings.manage",
+      "description": "Connect or disconnect Stripe, change the money settings, open the Marketplace and make a test order while it's closed",
+      "default_roles": []
+    }
+  ],
+  "settings": [
+    {
+      "key": "stripe_secret_key",
+      "type": "string",
+      "default": null,
+      "secret": true,
+      "description": "A Stripe secret or restricted key, checked with Stripe before it's sealed; saved only through Payments, after a recent sign-in"
+    },
+    {
+      "key": "stripe_webhook_secret",
+      "type": "string",
+      "default": null,
+      "secret": true,
+      "description": "The signing secret of the Stripe webhook endpoint that sends this site its notices, sealed"
+    },
+    {
+      "key": "currency",
+      "type": "string",
+      "default": "usd",
+      "secret": false,
+      "description": "Every price's currency, ISO 4217 in lower case; fixed once a checkout exists"
+    },
+    {
+      "key": "collect_tax",
+      "type": "bool",
+      "default": false,
+      "secret": false,
+      "description": "Stripe Tax adds sales tax on Stripe's page (it must be set up in Stripe first)"
+    },
+    {
+      "key": "open",
+      "type": "bool",
+      "default": false,
+      "secret": false,
+      "description": "Anyone can check out; until then only those who hold payments.settings.manage can, for a test order"
+    },
+    {
+      "key": "seller_name",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "Who sells: the name on receipts and on Stripe's page"
+    },
+    {
+      "key": "seller_address",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "The seller's postal address, on receipts"
+    },
+    {
+      "key": "policies_url",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "The page of the site's shipping, returns and refund policies, on receipts and Stripe's page"
+    }
+  ],
+  "env": [],
+  "routes": {
+    "api": "/api/payments",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/payments"
+    ]
+  },
+  "tables": [
+    "payments_checkout",
+    "payments_refund",
+    "payments_event"
+  ],
+  "events": {
+    "emits": [
+      "payments.checkout.completed",
+      "payments.checkout.expired",
+      "payments.refund.issued"
+    ],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "prune_events",
+      "schedule": "40 3 * * *"
+    }
+  ],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/marketplace.md, 2026-12-02)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

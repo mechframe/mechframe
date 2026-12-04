@@ -1,0 +1,73 @@
+# payments
+
+Takes money for any module: a seller hands payments its lines, payments makes a Stripe Checkout Session from them, the buyer pays on Stripe's own page, and Stripe's signed notice tells the site it's paid. The contract is `dev plans/contracts/marketplace.md` (§2 A); decision 0086 records the module, its key and the kernel's `OWN_ROUTE`.
+
+## What it does
+
+**Starting a checkout.** A module that lists `payments` in `requires` calls `payments.public.start` with a purpose of its own (`shop.order:<id>`), its lines (each priced from its own row, in whole minor units), the buyer's email if it knows it, its success and cancel paths, and its shipping rates if it ships. payments makes the session (card only: Apple Pay and Google Pay come with it on Stripe's page; 31 minutes to pay, Stripe's 30 and one for the clocks), keeps its row in the caller's transaction, and answers `{id, url, expires_at}`: send the buyer to `url`. A start whose transaction is rolled back keeps nothing, and its session lapses with nobody sent to it. Nothing is ever copied into Stripe's catalog, and staff never see a Stripe id.
+
+**Closed until it opens.** Until the owner opens the Marketplace, `start` refuses everyone with 503 `payments.closed` but those who hold `payments.settings.manage`: the owner's test order. Without a key it refuses everyone with 503 `payments.not_connected`.
+
+**Stripe's notices.** `POST /api/payments/webhooks/stripe` takes a notice only when it's signed with the kept signing secret within Stripe's 300 s window of the site's clock; otherwise 400 and nothing written. Each event's id is kept once, so a notice Stripe sends twice changes nothing the second time. In one transaction:
+
+- `checkout.session.completed`: the checkout `paid`, with Stripe's subtotal, shipping, tax and total, and `payments.checkout.completed`;
+- `checkout.session.expired`: the checkout `expired`, and `payments.checkout.expired`;
+- `charge.refunded`: the charge's refunds read from Stripe, each first seen succeeded kept and `payments.refund.issued` emitted once, so a refund made in Stripe's dashboard reaches the seller too.
+
+**Refunds.** `payments.public.refund` refunds the whole payment once; a second call answers the first refund, and Stripe's notice that follows emits nothing more.
+
+**The buyer.** `details` reads the buyer's email, name, address, chosen rate and card's last four from Stripe when asked: payments keeps no one's address.
+
+**Payments, the page.** Marketplace › Payments, for the owner, drawn to VM Website's AdminPayments board: a banner while the Marketplace can't take payments, the five steps before it opens (connect Stripe, a test order, the notices confirmed, the business details, open it) counted as they're done, the provider with its mode (test or live, from the key's own words), the key's last four characters and the last notice, and the money settings (currency, Stripe Tax). "Connect Stripe" opens a dialog for a restricted key and the webhook's signing secret, listing the permissions the key needs and the address and events the webhook sends; the key is checked with Stripe before it's kept, and saving or removing it needs a recent sign-in. "Check" asks Stripe for its webhook endpoints and says whether one at this site's address is on and sends the three events.
+
+## Use when / avoid when
+
+- Use when: a module sells something and the buyer should pay by card, Apple Pay or Google Pay on Stripe's own page, signed in or as a guest.
+- Use when: the owner connects their own Stripe account by pasting a restricted key and the webhook's signing secret.
+- Avoid when: subscriptions, PayPal, bank debits or buy now pay later: 0.1.0 takes one card payment a checkout.
+- Avoid when: payouts should split between sellers automatically (Stripe Connect).
+- Avoid when: nothing is sold: the module adds nothing on its own.
+
+## What it adds
+
+- **Routes**, under `/api/payments`:
+  - public: `POST /webhooks/stripe` (exempt from the cross-site check, checked by its signature instead): `{outcome: handled | ignored | repeat}`; 400 `payments.bad_signature` or `payments.bad_event`;
+  - `payments.settings.manage`: `GET /admin/payments` (the page: never a key), `PUT /admin/payments/stripe` `{secret_key, webhook_secret}` and `DELETE /admin/payments/stripe` (both need a recent sign-in, 403 `auth.step_up_required`; the save 422 `payments.key_refused` when Stripe won't take the key), `POST /admin/payments/check`, and `PUT /admin/payments/settings` `{version, changes}` (the money settings and the Open switch: 409 `payments.currency_fixed` once a checkout exists, 409 `payments.not_ready` opening before steps 1 to 4); the key's save and the check spend a budget of 20 calls to Stripe every 10 minutes a person;
+  - refusals from `payments.public`: 503 `payments.not_connected` and `payments.closed`, 502 `payments.stripe_failed`, 404 `payments.not_found`, 409 `payments.not_paid` and `payments.already_refunded`.
+- **Tables:** `payments_checkout`, `payments_refund` and `payments_event` (migration `payments_0001`, branch `payments`).
+- **Web:** `/admin/payments` (Payments, under the sidebar's Marketplace).
+- **Dashboard:** the setup step `payments.connect` ("Connect Stripe"), and the item `payments.notices` while checkouts are an hour past their end with no notice from Stripe (its notices may not be arriving).
+- **Jobs:** `payments.prune_events`, daily at 03:40: notices' ids older than 30 days go, but the newest of each mode stays for the page.
+- **Events:** emits `payments.checkout.completed` (v1 `{checkout_id, purpose}`), `payments.checkout.expired` (v1 `{checkout_id, purpose}`) and `payments.refund.issued` (v1 `{refund_id, checkout_id, purpose, amount, full}`); listens to nothing.
+- **Permissions:** `payments.settings.manage`, granted to no role: the owner holds it.
+- **Export and erase:** a person's checkouts (what each was for, its status and total); erasing keeps the checkouts and refunds, for the books, and forgets whose they were.
+
+## Settings and env vars
+
+- `stripe_secret_key` and `stripe_webhook_secret` (sealed): saved only by Connect Stripe on Payments, never answered or kept in a version.
+- `currency` (string, default `usd`): every price's currency, fixed once a checkout exists.
+- `collect_tax` (bool, default false): Stripe Tax adds sales tax on Stripe's page; set it up in Stripe first.
+- `open` (bool, default false): anyone can check out; until then only the owner can, for a test order.
+- `seller_name`, `seller_address`, `policies_url` (strings, default empty): who sells, on receipts and Stripe's page; the policies a page of the site (`/policies`) or an https address.
+
+Every field is in `schemas.OWN_ROUTE`: the kernel's Settings form can't change any of them, so a `kernel.settings.manage` holder can't swap where the payouts go or open the Marketplace past its steps. No env vars: the key is the owner's, typed on Payments.
+
+## Install notes
+
+`mechframe add payments`. Then, as the owner, on Payments:
+
+1. In Stripe, under Developers › API keys, create a restricted key with Checkout Sessions: Write, Refunds: Write, PaymentIntents: Read, Charges: Read, Shipping Rates: Read and Webhook Endpoints: Read.
+2. Under Developers › Webhooks, add an endpoint at `<SITE_URL>/api/payments/webhooks/stripe` sending `checkout.session.completed`, `checkout.session.expired` and `charge.refunded`, and copy its signing secret.
+3. Connect Stripe with both, test keys first; make a test order through the selling module, check the notices, add the business details, and open it. Live keys replace the test ones the same way.
+
+A site's CSP needs nothing more: the buyer leaves for Stripe's page and comes back.
+
+## Extension points
+
+- Backend `public.py`: `start`, `checkout`, `details`, `refund`, `connected`, `is_open`, `currency`, `seller`, and the types `Line`, `Rate`, `Shipping`, `Checkout`, `Paid`, `Buyer`, `Refund` and `Seller`. A seller finds its own thing by an event's `purpose`.
+
+## Known limits
+
+- One card payment a checkout; refunds are of the whole payment.
+- No PayPal yet (the board's "Later"), and no splits between artists: payouts are the owner's.
+- "Run a test order" opens the site: payments has no shop of its own, so the test order is the selling module's.

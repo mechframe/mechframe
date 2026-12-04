@@ -99,6 +99,10 @@ class InstalledModule:
     router: APIRouter | None = None
     #: The module's settings model, stored by `kernel.settings`.
     settings: type[BaseModel] | None = None
+    #: The settings fields only the module's own routes save, each with the
+    #: sentence the settings form's save is refused with (`schemas.py`'s
+    #: `OWN_ROUTE`, decision 0086): a key a route checks before sealing it.
+    own_route: Mapping[str, str] = field(default_factory=dict)
     #: Hosts the module adds to the CSP while it's on: (directive, https
     #: origin), or (directive, https origin, category), the category its
     #: visitors consent to (kernel.consent, decision 0052): `necessary` when
@@ -245,6 +249,7 @@ def load_module(manifest: Path) -> InstalledModule:
 
     - `<id_>/router.py`'s `router`, mounted at /api/<id>;
     - `<id_>/schemas.py`'s `Settings`, the module's settings model;
+    - `<id_>/schemas.py`'s `OWN_ROUTE`, the fields only its own routes save;
     - `<id_>/__init__.py`'s `CSP`, the hosts it adds while it's on, as
       (directive, https origin) pairs, or with a third item, the consent
       category (kernel.consent);
@@ -281,6 +286,7 @@ def load_module(manifest: Path) -> InstalledModule:
         found,
         router=_attribute(f"{package}.router", "router"),
         settings=_attribute(f"{package}.schemas", "Settings"),
+        own_route=dict(_attribute(f"{package}.schemas", "OWN_ROUTE") or {}),
         csp=tuple(_attribute(package, "CSP") or ()),
         body_limits=tuple(_attribute(package, "BODY_LIMITS") or ()),
         emails=dict(_attribute(f"{package}.emails", "EMAILS") or {}),
