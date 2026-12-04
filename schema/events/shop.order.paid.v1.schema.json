@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/events/shop.order.paid.v1.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "order_id": {
+      "format": "uuid",
+      "title": "Order Id",
+      "type": "string"
+    },
+    "number": {
+      "title": "Number",
+      "type": "integer"
+    },
+    "user_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "User Id"
+    },
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "lines": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Lines",
+      "type": "array"
+    }
+  },
+  "required": [
+    "order_id",
+    "number",
+    "user_id",
+    "email",
+    "name",
+    "lines"
+  ],
+  "title": "shop.order.paid (v1)",
+  "type": "object"
+}

@@ -864,9 +864,9 @@
    "step": "Step 5: payments, shop, downloads; the v1.0 gate and the site's launch",
    "status": "next",
    "status_label": "Next",
-   "prs": "#207 #211 #213 #215 #216 #217",
-   "decisions": "0086",
-   "note": "The main lane's (M4v, M4w): the Marketplace's contract, approved by the owner 2026-12-02 as recommended (dev plans/contracts/marketplace.md, #207): payments 0.1.0 (Stripe's hosted Checkout, its webhook the only writer; #211, decision 0086, with the kernel's OWN_ROUTE; 0.1.1 to 0.1.4, VM Website's board parity, #213, #215, #216 and #217), shop 0.1.0 (products and variants, rates, orders) and downloads 0.1.0 (private files granted through hook 9), one PR each in that order, then the v1.0 gate after community's build."
+   "prs": "#207 #211 #213 #215 #216 #217 #219",
+   "decisions": "0086 0087",
+   "note": "The main lane's (M4v, M4w, M4x): the Marketplace's contract, approved by the owner 2026-12-02 as recommended (dev plans/contracts/marketplace.md, #207): payments 0.1.0 (Stripe's hosted Checkout, its webhook the only writer; #211, decision 0086, with the kernel's OWN_ROUTE; 0.1.1 to 0.1.4, VM Website's board parity, #213, #215, #216 and #217), shop 0.1.0 (products and variants held through checkout, rates, orders; #219, decision 0087, with the kernel's events.listeners; its admin pages next, 0.1.1) and downloads 0.1.0 (private files granted through hook 9), one PR each in that order, then the v1.0 gate after community's build."
   },
   {
    "milestone": "After v1.0",

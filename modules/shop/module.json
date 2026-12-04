@@ -1,0 +1,119 @@
+{
+  "id": "shop",
+  "name": "Shop",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "commerce",
+  "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
+  "use_when": [
+    "The site sells things: CDs, vinyl, books, paintings, shirts, or a file delivered by another module",
+    "A one-of-one must never sell twice: stock is held while the buyer is on Stripe's page",
+    "Staff ship orders with a tracking number, refund before shipping, and export the orders"
+  ],
+  "avoid_when": [
+    "Payments recur (subscriptions) or are split between sellers: shop sells once, through payments",
+    "Prices depend on weight or a carrier's rates: shop's shipping rates are fixed amounts by country",
+    "Nothing is sold and products are only shown: use portfolio or pages"
+  ],
+  "requires": {
+    "kernel": "^0.1",
+    "modules": {
+      "payments": "^0.1",
+      "media": "^0.2"
+    }
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "shop.product.manage",
+      "description": "Add, edit, publish and delete products and their variants",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "shop.order.manage",
+      "description": "See orders, ship and refund them, resend receipts, export them, and set the shipping rates",
+      "default_roles": [
+        "admin"
+      ]
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/shop",
+    "public": [
+      "/shop",
+      "/shop/product/:slug"
+    ],
+    "member": [],
+    "admin": []
+  },
+  "tables": [
+    "shop_product",
+    "shop_variant",
+    "shop_product_image",
+    "shop_rate",
+    "shop_order",
+    "shop_order_line"
+  ],
+  "events": {
+    "emits": [
+      "shop.order.paid",
+      "shop.order.refunded"
+    ],
+    "listens": [
+      "payments.checkout.completed",
+      "payments.checkout.expired",
+      "payments.refund.issued"
+    ]
+  },
+  "slots": [],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [
+    {
+      "key": "shop.order_paid",
+      "description": "An order was paid",
+      "default": "both"
+    }
+  ],
+  "vocabularies": [
+    {
+      "key": "shop_category",
+      "label": "Categories",
+      "hierarchical": false
+    },
+    {
+      "key": "shop_tag",
+      "label": "Tags",
+      "hierarchical": false
+    }
+  ],
+  "content_types": [
+    {
+      "key": "shop.product",
+      "label": "Product",
+      "lifecycle": true,
+      "search": true,
+      "taxonomy": [
+        "shop_category",
+        "shop_tag"
+      ]
+    }
+  ],
+  "grants": [],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/marketplace.md, 2026-12-02)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/events/shop.order.refunded.v1.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "order_id": {
+      "format": "uuid",
+      "title": "Order Id",
+      "type": "string"
+    },
+    "line_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Line Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "order_id",
+    "line_ids"
+  ],
+  "title": "shop.order.refunded (v1)",
+  "type": "object"
+}

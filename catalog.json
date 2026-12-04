@@ -360,6 +360,32 @@
       "conflicts": []
     },
     {
+      "id": "shop",
+      "name": "Shop",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "commerce",
+      "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
+      "use_when": [
+        "The site sells things: CDs, vinyl, books, paintings, shirts, or a file delivered by another module",
+        "A one-of-one must never sell twice: stock is held while the buyer is on Stripe's page",
+        "Staff ship orders with a tracking number, refund before shipping, and export the orders"
+      ],
+      "avoid_when": [
+        "Payments recur (subscriptions) or are split between sellers: shop sells once, through payments",
+        "Prices depend on weight or a carrier's rates: shop's shipping rates are fixed amounts by country",
+        "Nothing is sold and products are only shown: use portfolio or pages"
+      ],
+      "requires": {
+        "kernel": "^0.1",
+        "modules": {
+          "payments": "^0.1",
+          "media": "^0.2"
+        }
+      },
+      "conflicts": []
+    },
+    {
       "id": "social",
       "name": "Social",
       "version": "0.1.0",

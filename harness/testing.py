@@ -99,9 +99,10 @@ async def reset(request: Request, body: Reset | None = None) -> Response:
     _fake_buffer(request).forget()
     _fake_youtube(request).forget()
     _fake_stripe(request).forget()
-    from harness import probe_payments
+    from harness import probe_delivery, probe_payments
 
     probe_payments.HEARD.clear()
+    probe_delivery.forget()
     return Response(status_code=204)
 
 
@@ -586,10 +587,10 @@ def build_test_app(
                 lines.append(f"{hexed[5:]}:1")
         return "\n".join(lines)
 
-    from harness import probe_payments
+    from harness import probe_delivery, probe_payments
 
     app = create_app(
-        modules=[*discover(), *probe.MODULES, *probe_payments.MODULES],
+        modules=[*discover(), *probe.MODULES, *probe_payments.MODULES, *probe_delivery.MODULES],
         config=config,
         mailer=captured,
         breach_lookup=fake_range,

@@ -336,6 +336,24 @@ _SEED = [
     "2000, 'succeeded', :user, now(), now())",
     "INSERT INTO payments_event (provider_id, type, live, received_at) VALUES "
     "('evt_test_1', 'checkout.session.completed', false, now())",
+    "INSERT INTO shop_product (id, version, slug, title, created_at, updated_at, status, "
+    "published_at) VALUES ('00000000-0000-0000-0000-0000000000f1', 1, 'night-drive', "
+    "'Night Drive', now(), now(), 'published', now())",
+    "INSERT INTO shop_variant (id, product_id, label, price, stock, held, delivers, position) "
+    "VALUES ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f1', "
+    "'CD', 1500, 10, 1, '[]', 0)",
+    "INSERT INTO shop_product_image (product_id, image_id, position) VALUES "
+    "('00000000-0000-0000-0000-0000000000f1', gen_random_uuid(), 0)",
+    "INSERT INTO shop_rate (id, label, amount, countries, min_days, max_days, position) VALUES "
+    "(gen_random_uuid(), 'Standard', 500, ARRAY['US'], 3, 7, 0)",
+    "INSERT INTO shop_order (id, view_hash, status, fulfilment, checkout_id, user_id, email, "
+    "live, currency, total, created_at, paid_at) VALUES ('00000000-0000-0000-0000-0000000000f3', "
+    "repeat('a', 64), 'paid', 'to_ship', '00000000-0000-0000-0000-0000000000e1', :user, "
+    "'ana@site.test', false, 'usd', 2000, now(), now())",
+    "INSERT INTO shop_order_line (id, order_id, variant_id, product_title, variant_label, "
+    "unit_price, quantity, ships, position) VALUES (gen_random_uuid(), "
+    "'00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000f2', "
+    "'Night Drive', 'CD', 1500, 1, true, 0)",
 ]
 
 

@@ -1,0 +1,65 @@
+# shop
+
+Sells things: products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded. The contract is `dev plans/contracts/marketplace.md` (§2 B); decision 0087 records the module, the stock held through checkout and the kernel's `events.listeners`.
+
+## What it does
+
+**Products.** A product has a title, a line, words in Markdown, pictures from the media library, a category and tags, and one to 50 variants. A variant has a label, a price in minor units, its stock (none set: unlimited), whether it's a pre-order, whether it ships, and what it delivers once paid. A product is a draft, scheduled or live, as every publishable thing is; a live one is at `<the shop's path>/product/<slug>`. A product may be about another module's thing (the release behind "Listen first", a painting in portfolio), and a site lists "in the shop" beside it with `?about=<type>:<id>`.
+
+**Delivers.** A variant may deliver things of another module's (downloads' files now; licensing's and print-on-demand's later) without shop importing it: Delivers offers only the types of modules that hear `shop.order.paid` (the kernel's `events.listeners`), and that module acts on the event. Ten things a variant at most.
+
+**The cart and the quote.** The cart is the buyer's browser's (`useCart`): variants and how many, 1 to 10 of each, 25 lines. `POST /api/shop/quote` reads it back at today's prices and stock, flags gone and short lines, and says where it ships and whether to ask "Ships to" first. Prices never come from the browser.
+
+**Checkout.** `POST /api/shop/checkout` makes the order `pending`, holds its stock and starts Stripe's checkout through payments, in one transaction: a start payments refuses (closed, not connected, Stripe down) keeps no order and holds nothing. Two buyers of a painting's last one: the second waits for the first's hold, then is refused 409 `shop.sold_out` naming the variants; two buyers of a CD with plenty left both go through. A wait past 8 seconds is 503 `shop.busy`. The buyer has Stripe's 31 minutes to pay; if they don't, the hold goes back.
+
+**Once Stripe says so.** payments' events reach shop at least once and in any order, and each is acted on once: paid takes the stock, keeps Stripe's amounts and the buyer's details, mails the receipt, tells staff, and emits `shop.order.paid` with what each line delivers; lapsed gives the hold back; refunded in full (from Orders or Stripe's dashboard) gives unshipped stock back and emits `shop.order.refunded`. A refund heard before its payment settles the payment first. A part refund in Stripe's dashboard changes nothing here.
+
+**Orders.** Numbered from 1001. The thank-you page reads its order by the key in Stripe's return address (`<path>/thanks?order=<key>`), asking again while Stripe's notice is on its way; a signed-in buyer sees their orders. Staff mark an order shipped with a tracking number (mailed to the buyer), refund it before it ships, resend the receipt, and export the orders as CSV.
+
+**Shipping.** Up to 10 fixed rates, each for a set of countries, at most 5 a country (Stripe's page shows 5). With more than one region, the cart asks "Ships to" first and Stripe shows only that country's rates.
+
+## Use when / avoid when
+
+- Use when: the site sells things, physical or delivered by another module, paid by card on Stripe's page, by members or guests.
+- Use when: a one-of-one must never sell twice.
+- Use when: staff ship by hand and want a tracking number on the order.
+- Avoid when: payments recur or split between sellers, or prices depend on weight or a carrier's rates.
+- Avoid when: nothing is sold: use portfolio or pages.
+
+## What it adds
+
+- **Routes**, under `/api/shop`:
+  - public: `GET /status` `{open, currency, path}`; `GET /products?category=&about=&cursor=` (live, 40 a page, `max-age=60`); `GET /products/{slug}` (404 `shop.product_not_found`); `POST /quote` (60 a minute); `POST /checkout` `{lines, country?}` (10 every 10 minutes) → 201 `{url}`, refused 409 `shop.sold_out` (`extra.variants`), 409 `shop.no_shipping`, 422 `shop.country_needed`, 503 `shop.busy`, and payments' 503 `payments.closed` and `payments.not_connected`; `GET /orders/view/{key}` (30 a minute, 404 `shop.order_not_found`);
+  - signed in: `GET /orders/mine?cursor=`;
+  - `shop.product.manage`: `GET /admin/products?q=&category=&cursor=`, `POST /admin/products`, `GET`, `PATCH` and `DELETE /admin/products/{id}` (`version`: 409 `shop.changed` with the product as it is; 409 `shop.in_use` deleting one an order names, 409 `shop.variant_sold` dropping a variant one does, 422 `shop.stock_held` setting stock below what checkouts hold), `POST .../publish` and `.../unpublish`, `GET /admin/refs?for=about|delivers` and `GET /admin/refs/pick` (the things a product may be about or deliver);
+  - `shop.order.manage`: `GET` and `PUT /admin/rates` (422 `shop.too_many_rates`), `GET /admin/orders?q=&view=to_ship|shipped|digital|refunded&cursor=`, `GET /admin/orders/export` → `{filename, csv}`, `GET /admin/orders/{id}`, `POST .../ship` `{tracking}` (409 `shop.not_to_ship`), `POST .../refund` (409 `shop.already_shipped`, `shop.not_paid`), `POST .../receipt`.
+- **Tables:** `shop_product`, `shop_variant`, `shop_product_image`, `shop_rate`, `shop_order` and `shop_order_line`, and the sequence `shop_order_number` (migration `shop_0001`, branch `shop`, after `payments_0001` and `media_0002`).
+- **Events:** emits `shop.order.paid` (v1 `{order_id, number, user_id, email, name, lines: [{line_id, title, quantity, delivers}]}`) and `shop.order.refunded` (v1 `{order_id, line_ids}`); listens to `payments.checkout.completed`, `.expired` and `payments.refund.issued`.
+- **Email:** `shop.receipt`, `shop.shipped`, and `shop.order_paid`, the notice to holders of `shop.order.manage`.
+- **Dashboard:** the item `shop.to_ship` ("2 orders are waiting to ship"); the setup steps `shop.product` and `shop.publish`.
+- **Hooks:** lifecycle (`shop.product`), taxonomy (`shop_category`, `shop_tag`), search, hook 11's `USES` ("<product> in the shop", "Sold as <product>"), server copy, and the site's options (`SITE_OPTIONS`).
+- **Web:** `public.ts`: `useShopStatus`, `useProducts`, `useProduct`, `useCart`, `useQuote`, `useCheckout`, `useMyOrders`, `useOrderView`, with `money`, `productPath` and the answers' types.
+- **Permissions:** `shop.product.manage` (admin, editor), `shop.order.manage` (admin).
+- **Export and erase:** a person's orders (`shop_orders`: what, when, the amounts, the address); erasing keeps the orders and their amounts, for the books, and forgets the name, email, address and card's last four.
+
+## Settings and env vars
+
+None. The money settings (currency, Stripe Tax, the seller's details, the Open switch) are payments'; the shipping rates are shop's own page. The site's option:
+
+- `Options(path="/shop")` in the site's `app/site/options.py` (hook 12): where the site's shop pages are, for links, Stripe's return addresses and server copy. When it isn't `/shop`, shop's server copy at `/shop` moves there, and the site's own server copy answers a product's page with `shop.public.page(db, slug)`.
+
+## Install notes
+
+`mechframe add shop` (it adds payments and media). Connect Stripe on Payments first. Set the shipping rates, add a product, make the owner's test order, then open the Marketplace on Payments. The site draws its own shop, product, cart and thank-you pages from `@/modules/shop/public`.
+
+## Extension points
+
+- Backend `public.py`: `Options`, `base()` and `page(db, slug)`.
+- A module that delivers: give a type through hook 11's `REFS`, listen to `shop.order.paid` (each line's `delivers` names your things) and `shop.order.refunded`, and read `kernel.refs.uses` to hold a delete while a variant delivers it.
+- Web `public.ts`, as above.
+
+## Known limits
+
+- 0.1.0 has no admin pages: Marketplace › Products, its editor and Orders, drawn to VM Website's boards, come with 0.1.1. The Dashboard's setup steps link to them.
+- Refunds are of the whole order, before it ships. No discounts, gift cards or tips; no weight- or carrier-priced shipping; no cart on the server.
+- Every currency payments offers has two decimals; `money` assumes it.
