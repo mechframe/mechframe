@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -149,11 +150,38 @@ async def until(check: Callable[[], bool]) -> None:
     raise AssertionError(f"Still not so after {WAIT} seconds.")
 
 
+async def signed_in(database: Database, who: Who) -> str:
+    """A live kernel session of the person's, committed: its token, as the cookie holds it."""
+    token = f"session-{uuid.uuid4().hex}"
+    async with database.sessions() as db:
+        await db.execute(
+            text(
+                "INSERT INTO auth_session (id, user_id, token_hash, epoch, role_version,"
+                " started_at, last_seen_at, expires_at, authenticated_at) VALUES"
+                " (:id, :user, :hash, 0, 0, now(), now(), now() + interval '1 day', now())"
+            ),
+            {
+                "id": uuid.uuid4(),
+                "user": who.id,
+                "hash": hashlib.sha256(token.encode("utf-8")).hexdigest(),
+            },
+        )
+        await db.commit()
+    return token
+
+
+async def signed_socket(hub: live.Hub, who: Who) -> tuple[FakeSocket, str]:
+    """A socket with the cookie of a live session of the person's, and its ticket."""
+    token = await signed_in(hub.database, who)
+    return FakeSocket(cookies={live.SESSION_COOKIE: token}), live.ticket_for(who.id, token)
+
+
 async def open_socket(
     hub: live.Hub, who: Who | None = None, *, watch: Channel | None = None, **socket: Any
 ) -> FakeSocket:
-    fake = FakeSocket(cookies={live.SESSION_COOKIE: SESSION} if who else None, **socket)
-    ticket = live.ticket_for(who.id, SESSION) if who else None
+    token = await signed_in(hub.database, who) if who else None
+    fake = FakeSocket(cookies={live.SESSION_COOKIE: token} if token else None, **socket)
+    ticket = live.ticket_for(who.id, token) if who and token else None
     task = asyncio.create_task(hub.serve(fake, ticket))  # type: ignore[arg-type]
     _serving.add(task)
     task.add_done_callback(_serving.discard)
@@ -293,13 +321,74 @@ async def test_a_suspension_while_a_socket_is_admitted_still_closes_it(
         await asyncio.sleep(0.2)  # the close is heard while no socket of theirs is in
         return await joining(socket)
 
+    fake, ticket = await signed_socket(hub, member)
     monkeypatch.setattr(hub, "join", suspended_first)
-    fake = FakeSocket(cookies={live.SESSION_COOKIE: SESSION})
-    task = asyncio.create_task(hub.serve(fake, live.ticket_for(member.id, SESSION)))  # type: ignore[arg-type]
+    task = asyncio.create_task(hub.serve(fake, ticket))  # type: ignore[arg-type]
     _serving.add(task)
     task.add_done_callback(_serving.discard)
     assert await fake.closes() == live.BAD_TICKET
     await until(lambda: not any(each.socket is fake for each in hub.sockets))
+
+
+async def test_a_session_that_ends_closes_its_sockets_and_opens_none(
+    database: Database, db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Signing out (the session's row gone) closes its sockets at the next tick,
+    and a ticket from it opens none (CodeRabbit on #214)."""
+    member = await make_person(db)
+    fake, ticket = await signed_socket(hub, member)
+    monkeypatch.setattr(live, "PING_EVERY", 0.05)
+    task = asyncio.create_task(hub.serve(fake, ticket))  # type: ignore[arg-type]
+    _serving.add(task)
+    task.add_done_callback(_serving.discard)
+    await fake.heard("online")
+    async with database.sessions() as db:
+        await db.execute(text("DELETE FROM auth_session WHERE user_id = :id"), {"id": member.id})
+        await db.commit()
+    assert await fake.closes() == live.BAD_TICKET
+    again = FakeSocket(cookies=fake.cookies)
+    await hub.serve(again, ticket)  # type: ignore[arg-type]
+    assert again.closed == live.BAD_TICKET
+
+
+async def test_a_check_that_fails_after_joining_leaves_the_hub(
+    db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    member = await make_person(db)
+    fake, ticket = await signed_socket(hub, member)
+
+    async def broken(reader: Any) -> bool:
+        raise ConnectionError("Postgres went for a moment")
+
+    monkeypatch.setattr(hub, "_still", broken)
+    with pytest.raises(ConnectionError):
+        await hub.serve(fake, ticket)  # type: ignore[arg-type]
+    assert fake.closed is not None
+    assert not any(each.socket is fake for each in hub.sockets)
+
+
+async def test_a_frame_goes_only_to_a_socket_still_on_its_channel(
+    db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A socket that moves to another channel while a message is read for it
+    hears nothing of the first channel's (CodeRabbit on #214)."""
+    first = await make_channel(db)
+    second = await make_channel(db)
+    author = await make_person(db)
+    moving = await open_socket(hub, watch=first)
+    one = service.one
+
+    async def moved_meanwhile(session: AsyncSession, row: Any, who: Any) -> Any:
+        if who.id is None:  # the hub reading it for the visitor's socket, not the post's answer
+            for each in hub.sockets:
+                if each.socket is moving:
+                    each.channel = second
+        return await one(session, row, who)
+
+    monkeypatch.setattr(service, "one", moved_meanwhile)
+    posted = await say(db, author, first, "for the first channel")
+    await asyncio.sleep(0.5)
+    assert moving.about(posted["id"]) == []
 
 
 async def test_who_is_online_keeps_going_after_a_database_error(
@@ -332,7 +421,13 @@ async def test_typing_goes_to_the_others_watching_at_most_every_3_seconds(
     watching = await open_socket(hub, watch=channel)
     typing.say({"typing": channel.slug})
     found = await watching.heard("typing")
-    assert found == {"type": "typing", "channel": channel.slug, "name": "Typist", "thread": None}
+    assert found == {
+        "type": "typing",
+        "channel": channel.slug,
+        "id": str(typist.id),
+        "name": "Typist",
+        "thread": None,
+    }
     typing.say({"typing": channel.slug, "thread": str(uuid.uuid4())})
     await asyncio.sleep(0.3)
     assert len([each for each in watching.sent if each["type"] == "typing"]) == 1
@@ -371,8 +466,8 @@ async def test_past_5_sockets_for_an_account_the_next_is_refused(
     member = await make_person(db)
     for _ in range(live.MOST_PER_ACCOUNT):
         await open_socket(hub, member)
-    fake = FakeSocket(cookies={live.SESSION_COOKIE: SESSION})
-    await hub.serve(fake, live.ticket_for(member.id, SESSION))  # type: ignore[arg-type]
+    fake, ticket = await signed_socket(hub, member)
+    await hub.serve(fake, ticket)  # type: ignore[arg-type]
     assert fake.closed == live.TOO_MANY
 
 

@@ -18,6 +18,7 @@ from community.models import (
     MAX_SLOW,
     MAX_SLUG,
     MAX_TOPIC,
+    MOST_OPEN,
     RESERVED_SLUGS,
     SLUG,
 )
@@ -138,6 +139,8 @@ class ChannelIn(BaseModel):
     post_roles: list[str] = Field(default_factory=list, max_length=MAX_ROLES)
     slow_seconds: int = Field(default=0, ge=0, le=MAX_SLOW)
     announces: list[str] = Field(default_factory=list, max_length=MAX_ANNOUNCES)
+    #: The version the editor opened, on a change: a newer one saved since is refused.
+    version: int | None = Field(default=None, ge=1)
 
     _read_roles = field_validator("read_roles")(_roles)
     _post_roles = field_validator("post_roles")(_roles)
@@ -175,7 +178,7 @@ class ChannelOrder(BaseModel):
 
     model_config = ConfigDict(strict=True, extra="forbid")
 
-    ids: list[str] = Field(min_length=1, max_length=200)
+    ids: list[str] = Field(min_length=1, max_length=MOST_OPEN)
 
     @field_validator("ids")
     @classmethod
@@ -242,10 +245,11 @@ class MessageView(Answer):
 
 
 class Messages(Answer):
-    """A page of a channel, oldest first; `before` reads the page older than it."""
+    """A page of a channel, oldest first; `before` reads the page older than it:
+    a place in the channel, so it reads though the message it came from went."""
 
     items: list[MessageView]
-    before: Id | None
+    before: str | None
 
 
 class ThreadView(Answer):
@@ -321,6 +325,7 @@ class AdminChannel(Answer):
     announces: list[str]
     archived: bool
     messages: int
+    version: int
 
 
 class Announceable(Answer):

@@ -63,6 +63,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("archived_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("version", sa.Integer(), server_default=sa.text("1"), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -83,6 +84,7 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "slow_seconds BETWEEN 0 AND 21600", name=op.f("ck_community_channel_slow_range")
         ),
+        sa.CheckConstraint("version >= 1", name=op.f("ck_community_channel_version_positive")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_community_channel")),
         sa.UniqueConstraint("slug", name=op.f("uq_community_channel_slug")),
     )
@@ -106,6 +108,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("edited_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("told_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint("length(body) <= 2000", name=op.f("ck_community_message_body_short")),
         sa.CheckConstraint(
             "status IN ('shown', 'held', 'hidden', 'removed')",

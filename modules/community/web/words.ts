@@ -50,6 +50,8 @@ export function fromMentions(source: string, html: string): { text: string; ment
 
 /** The "@word" the caret is at the end of, if any: what the picker looks up. */
 export function mentionAt(text: string, caret: number): { start: number; query: string } | null {
+  // In front of a word ("@an|abel"), it isn't a name being typed (CodeRabbit on #214).
+  if (/^[^\s]/.test(text.slice(caret))) return null;
   const before = text.slice(0, caret);
   const found = /(^|\s)@([^\s@<>]{0,30})$/.exec(before);
   if (!found) return null;

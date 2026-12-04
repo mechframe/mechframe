@@ -52,8 +52,19 @@ export const EDIT_WINDOW = 15 * 60 * 1000;
 export const keys = {
   overview: ["community", "overview"] as const,
   page: (slug: string) => ["community", "page", slug] as const,
+  /** The earlier pages the reader loaded, kept apart from the newest so reading it again keeps them. */
+  earlier: (slug: string) => ["community", "earlier", slug] as const,
+  /** The messages the socket said went, and when: a page on its way leaves them out. */
+  gone: (slug: string) => ["community", "gone", slug] as const,
+  /** When slow mode lets the reader post again in the channel, shared by its composers. */
+  wait: (slug: string) => ["community", "wait", slug] as const,
   thread: (id: string) => ["community", "thread", id] as const,
 };
+
+/** The earlier pages loaded: their messages, oldest first, and where the next one starts. */
+export type Earlier = { items: MessageView[]; before: string | null };
+/** A message the socket said went, and when it heard so. */
+export type Gone = { id: string; at: number };
 
 export async function readOverview(): Promise<Community> {
   const { data } = await api.GET(OVERVIEW);

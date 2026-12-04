@@ -77,7 +77,7 @@ async def overview(
 @router.get("/channels/{slug}/messages", response_model=Messages)
 async def messages(
     slug: Slug,
-    before: Annotated[uuid.UUID | None, Query()] = None,
+    before: Annotated[str | None, Query(max_length=80)] = None,
     person: Any = Depends(optional_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:

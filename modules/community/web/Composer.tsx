@@ -3,7 +3,8 @@
 // people who may read the channel by name as the person types "@" and a few letters
 // (a combobox: arrows move, Enter or Tab picks, Escape closes). Enter sends, Shift+Enter
 // starts a new line. Slow mode's wait, the unverified and timed-out lines, and any
-// refusal show under it.
+// refusal show under it. The box stays a textbox, its picker tied to it by
+// `aria-controls` and `aria-activedescendant`: a textarea takes no combobox role.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
@@ -19,7 +20,11 @@ type Props = {
   /** The channel message whose thread this composer writes in. */
   thread: string | null;
   replyTo: MessageView | null;
-  onCancelReply: () => void;
+  /**
+   * No more "Replying to": with nothing, the reader's Cancel; with `sent`, the reply a
+   * message just went with (null: none), cleared only while it's still the one chosen.
+   */
+  onCancelReply: (sent?: string | null) => void;
   /** The reader is typing: the live socket says so to the others. */
   onTyping: (thread: string | null) => void;
   verified: boolean;
@@ -41,14 +46,31 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [waitUntil, setWaitUntil] = useState(() => (channel.wait_seconds ? Date.now() + channel.wait_seconds * 1000 : 0));
+  // Slow mode's end, one per channel: the thread's composer and the channel's share it (CodeRabbit on #214).
+  const wait = useQuery({
+    queryKey: keys.wait(channel.slug),
+    queryFn: () => 0,
+    enabled: false,
+    initialData: () => (channel.wait_seconds ? Date.now() + channel.wait_seconds * 1000 : 0),
+  });
+  const waitUntil = wait.data;
+  const setWaitUntil = (until: number) => {
+    client.setQueryData(keys.wait(channel.slug), until);
+  };
   const [now, setNow] = useState(() => Date.now());
+  // The words as they stand, for a send that ends after more were typed.
+  const typed = useRef(text);
+  useEffect(() => {
+    typed.current = text;
+  });
 
   const waiting = Math.max(0, Math.ceil((waitUntil - now) / 1000));
   useEffect(() => {
     if (waitUntil <= Date.now()) return undefined;
     const timer = setInterval(() => {
-      setNow(Date.now());
+      const at = Date.now();
+      setNow(at);
+      if (at >= waitUntil) clearInterval(timer); // over: no more ticks (CodeRabbit on #214)
     }, 1000);
     return () => {
       clearInterval(timer);
@@ -75,7 +97,12 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
   const open = choices.length > 0;
 
   const pick = (person: Author) => {
-    if (!lookup || !person.id) return;
+    // Still the name being typed where the caret is, or nothing to complete (CodeRabbit on #214).
+    const here = box.current ? mentionAt(text, box.current.selectionStart) : null;
+    if (!lookup || !person.id || !here || here.start !== lookup.start) {
+      setLookup(null);
+      return;
+    }
     const before = text.slice(0, lookup.start);
     const after = text.slice(lookup.start + 1 + lookup.query.length);
     const next = `${before}@${person.name} ${after}`;
@@ -100,14 +127,19 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
     }
     setBusy(true);
     setFailed(null);
+    const sentText = text;
+    const sentReply = replyTo?.id;
     try {
       const { data } = await api.POST(PAGE, {
         params: { path: { slug: channel.slug } },
-        body: { body, reply_to: replyTo?.id ?? null, thread },
+        body: { body, reply_to: sentReply ?? null, thread },
       });
-      setText("");
-      setMentions([]);
-      onCancelReply();
+      // Words typed while it went stay; so does a reply chosen meanwhile (CodeRabbit on #214).
+      if (typed.current === sentText) {
+        setText("");
+        setMentions([]);
+      }
+      onCancelReply(sentReply ?? null);
       if (data) apply(client, channel.slug, { type: "message.new", message: data });
       if (channel.slow_seconds) {
         // Slow mode's wait starts now, as the channel read again says: none for a manager (CodeRabbit on #214).
@@ -140,12 +172,14 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
   };
 
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // An input method's Enter confirms its own words: nothing here sees it (CodeRabbit on #214).
+    if (event.nativeEvent.isComposing) return;
     if (open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       setActive((now) => (now + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
       return;
     }
-    if (open && (event.key === "Enter" || event.key === "Tab")) {
+    if (open && (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey))) {
       const chosen = choices[active];
       if (chosen) {
         event.preventDefault();
@@ -158,7 +192,7 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
       setLookup(null);
       return;
     }
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       if (!busy && !waiting) void send();
     }
@@ -185,7 +219,14 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
       {replyTo ? (
         <p className="mf-community-replying mf-community-replying--composer">
           Replying to {replyTo.author?.name ?? "a message"}
-          <button type="button" className="mf-community-action" onClick={onCancelReply} aria-label="Stop replying">
+          <button
+            type="button"
+            className="mf-community-action"
+            onClick={() => {
+              onCancelReply();
+            }}
+            aria-label="Stop replying"
+          >
             Cancel
           </button>
         </p>
@@ -200,9 +241,7 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
           rows={2}
           value={text}
           placeholder={`Message ${where}`}
-          role="combobox"
           aria-autocomplete="list"
-          aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={open ? `${listId}-${String(active)}` : undefined}
           onChange={(event) => {
@@ -212,6 +251,11 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
             if (event.target.value) onTyping(thread);
           }}
           onKeyDown={keyDown}
+          onSelect={(event) => {
+            // The caret moved: the name being typed is where it is now, or none.
+            const here = mentionAt(event.currentTarget.value, event.currentTarget.selectionStart);
+            setLookup((was) => (here && was && here.start === was.start && here.query === was.query ? was : here));
+          }}
           onBlur={() => {
             setLookup(null);
           }}

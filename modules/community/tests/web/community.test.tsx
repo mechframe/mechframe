@@ -176,6 +176,9 @@ describe("community's words", () => {
     expect(fromMentions(`Hey <@${ANA}>`, '<p>Hey <span class="mention">@Ana</span></p>')).toEqual({ text: "Hey @Ana", mentions });
     expect(mentionAt("Hey @an", 7)).toEqual({ start: 4, query: "an" });
     expect(mentionAt("mail@an", 7)).toBeNull();
+    // "@an" typed in front of "abel": not a name being typed (CodeRabbit on #214).
+    expect(mentionAt("@anabel", 3)).toBeNull();
+    expect(mentionAt("@an abel", 3)).toEqual({ start: 0, query: "an" });
     expect(sentLength("😀😀", [])).toBe(2);
     expect(typingWords(["Ana"])).toBe("Ana is typing…");
     expect(typingWords(["Ana", "Bo"])).toBe("Ana and Bo are typing…");
@@ -208,7 +211,7 @@ describe("the Community page", () => {
     expect(screen.getByText("Only some members post here. New releases and posts appear by themselves.")).toBeInTheDocument();
     expect(screen.getByText("J Tone")).toBeInTheDocument();
     expect(screen.getByText("120 members")).toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
 
     // Signed out, the socket opens without a ticket and watches the channel on screen.
     const live = await socket();
@@ -247,10 +250,10 @@ describe("the Community page", () => {
     renderApp({ path: "/community/general", modules: [community], session: member });
 
     expect(await screen.findByText("No messages yet. Say hello.")).toBeInTheDocument();
-    await user.type(screen.getByRole("combobox", { name: "Message #general" }), "Hello there{Enter}");
+    await user.type(screen.getByRole("textbox", { name: "Message #general" }), "Hello there{Enter}");
     expect(await screen.findByText("Hello there")).toBeInTheDocument();
     expect(await json(sentTo(sent, "POST", "/api/community/channels/general/messages")[0])).toEqual({ body: "Hello there", reply_to: null, thread: null });
-    expect(screen.getByRole("combobox", { name: "Message #general" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Message #general" })).toHaveValue("");
   });
 
   it("looks people up after @, picks one with Enter and sends the mention as stored", async () => {
@@ -264,7 +267,7 @@ describe("the Community page", () => {
     const user = userEvent.setup();
     renderApp({ path: "/community/general", modules: [community], session: member });
 
-    const box = await screen.findByRole("combobox", { name: "Message #general" });
+    const box = await screen.findByRole("textbox", { name: "Message #general" });
     await user.type(box, "@an");
     const option = await screen.findByRole("option", { name: /Ana/ });
     expect(option).toHaveAttribute("aria-selected", "true");
@@ -289,7 +292,7 @@ describe("the Community page", () => {
     renderApp({ path: "/community/general", modules: [community], session: member });
 
     expect(await screen.findByText("Slow mode: one message every 30 seconds.")).toBeInTheDocument();
-    await user.type(screen.getByRole("combobox", { name: "Message #general" }), "Again{Enter}");
+    await user.type(screen.getByRole("textbox", { name: "Message #general" }), "Again{Enter}");
     expect(await screen.findByText(/Slow mode: you can post again in (30|29) seconds\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
@@ -298,7 +301,7 @@ describe("the Community page", () => {
     routed({ [OVERVIEW]: overview([card("general", { can_post: true })]), [messagesOf("general")]: page([]), "POST /api/community/live/ticket": TICKET });
     renderApp({ path: "/community/general", modules: [community], session: testUser({ name: "Me", verified: false }) });
     expect(await screen.findByText(/Confirm your email address to post/)).toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("shows what the socket hears at once: a new message, typing, an edit and a delete", async () => {
@@ -313,11 +316,13 @@ describe("the Community page", () => {
     live.hear({ type: "ping", n: 4 });
     expect(live.sent).toContainEqual({ pong: 4 });
 
-    live.hear({ type: "typing", channel: "general", name: "Bo", thread: null });
-    expect(screen.getByText("Bo is typing…")).toBeInTheDocument();
+    live.hear({ type: "typing", channel: "general", id: "b9", name: "Bo", thread: null });
+    live.hear({ type: "typing", channel: "general", id: "b8", name: "Bo", thread: null });
+    // Two people called Bo: each is someone typing (CodeRabbit on #214).
+    expect(screen.getByText("Bo and Bo are typing…")).toBeInTheDocument();
     live.hear({ type: "message.new", channel: "general", message: message("m9", { author: { id: "b9", name: "Bo", badge: "Fan" } }) });
     expect(await screen.findByText("Words of m9")).toBeInTheDocument();
-    expect(screen.queryByText("Bo is typing…")).toBeNull();
+    expect(screen.getByText("Bo is typing…")).toBeInTheDocument();
     live.hear({ type: "message.changed", channel: "general", message: message("m9", { html: "<p>Fixed it</p>", edited: true }) });
     expect(await screen.findByText("Fixed it")).toBeInTheDocument();
     live.hear({ type: "message.gone", channel: "general", id: "m9" });
@@ -467,7 +472,7 @@ describe("the Community page", () => {
     const user = userEvent.setup();
     renderApp({ path: "/community/general", modules: [community], session: member });
 
-    await user.type(await screen.findByRole("combobox", { name: "Message #general" }), "First{Enter}");
+    await user.type(await screen.findByRole("textbox", { name: "Message #general" }), "First{Enter}");
     expect(await screen.findByText(/Slow mode: you can post again in (30|29) seconds\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
@@ -506,10 +511,14 @@ describe("the Community page", () => {
 
   it("watches a refused channel again once a fresh read says it's open", async () => {
     let reads = 0;
+    let answer: (found: Answer) => void = () => undefined;
     routed({
       [OVERVIEW]: () => {
         reads += 1;
-        return overview([card("general")]);
+        if (reads === 1) return overview([card("general")]);
+        return new Promise<Answer>((resolve) => {
+          answer = resolve;
+        });
       },
       [messagesOf("general")]: page([message("m1")]),
     });
@@ -533,7 +542,52 @@ describe("the Community page", () => {
     );
     const second = await socket();
     second.open();
-    expect(second.sent).toContainEqual({ watch: "general" });
+    // The reconnect reads the channels again too: that read is the one to answer.
+    await waitFor(() => {
+      expect(reads).toBe(3);
+    });
+    // Not until the read newer than the refusal says it's open (CodeRabbit on #214).
+    expect(second.sent).not.toContainEqual({ watch: "general" });
+    act(() => {
+      answer(overview([card("general")]));
+    });
+    await waitFor(() => {
+      expect(second.sent).toContainEqual({ watch: "general" });
+    });
+  });
+
+  it("holds a refusal against the channel it watched, not the one on screen now", async () => {
+    let reads = 0;
+    routed({
+      // Only the first read answers: no read settles the refusal, so only where it points counts.
+      [OVERVIEW]: () => {
+        reads += 1;
+        return reads === 1 ? overview([card("general"), card("art")]) : new Promise<Answer>(() => undefined);
+      },
+      [messagesOf("general")]: page([message("m1")]),
+      [messagesOf("art")]: page([message("m2")]),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const first = await socket();
+    first.open();
+    first.close();
+    await user.click(screen.getByRole("link", { name: /art/ }));
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    // The server refuses the watch it last heard, general's: art isn't refused.
+    act(() => {
+      first.onclose?.({ code: 4403 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    const second = await socket();
+    second.open();
+    expect(second.sent).toContainEqual({ watch: "art" });
   });
 
   it("shows no thread from another channel under this one", async () => {
@@ -549,7 +603,7 @@ describe("the Community page", () => {
     const thread = await screen.findByRole("complementary", { name: "Thread" });
     expect(await within(thread).findByText(/This thread isn.t here any more\./)).toBeInTheDocument();
     expect(within(thread).queryByText("Words of m1")).toBeNull();
-    expect(within(thread).queryByRole("combobox")).toBeNull();
+    expect(within(thread).queryByRole("textbox")).toBeNull();
   });
 
   it("keeps what's heard while earlier messages load, and offers a retry when they don't", async () => {
@@ -589,6 +643,233 @@ describe("the Community page", () => {
     expect(screen.getByText("Words of m9")).toBeInTheDocument();
     expect(screen.queryByText("Earlier messages couldn't be loaded.")).toBeNull();
   });
+
+  it("keeps words typed while a message sends, and leaves a reply chosen meanwhile", async () => {
+    let done: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([message("m1"), message("m2")]),
+      "POST /api/community/live/ticket": TICKET,
+      [postTo("general")]: () =>
+        new Promise<Answer>((resolve) => {
+          done = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+
+    const box = await screen.findByRole("textbox", { name: "Message #general" });
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    const rows = within(screen.getByRole("list", { name: "Messages in #general" })).getAllByRole("listitem");
+    await user.click(within(rows[0] as HTMLElement).getByRole("button", { name: "Reply" }));
+    await user.type(box, "First{Enter}");
+    await user.click(within(rows[1] as HTMLElement).getByRole("button", { name: "Reply" }));
+    await user.type(box, " and more");
+    act(() => {
+      done({ status: 201, body: message("m3", { mine: true, html: "<p>First</p>" }) });
+    });
+    expect(await screen.findByText("First")).toBeInTheDocument();
+    // What was typed after Send stays, and so does the reply chosen after it (CodeRabbit on #214).
+    expect(box).toHaveValue("First and more");
+    expect(screen.getByText(/Replying to Ana/)).toBeInTheDocument();
+  });
+
+  it("picks with Enter and Tab, but Shift+Enter and an input method's Enter don't pick", async () => {
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+      "GET /api/community/channels/general/people": { status: 200, body: { items: [{ id: ANA, name: "Ana", badge: "Fan" }] } },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+
+    const box = await screen.findByRole("textbox", { name: "Message #general" });
+    await user.type(box, "@an");
+    await screen.findByRole("option", { name: /Ana/ });
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(box).toHaveValue("@an");
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
+    expect(box).not.toHaveValue("@Ana ");
+    // The caret leaves the name being typed: the picker lets it go (CodeRabbit on #214).
+    await user.clear(box);
+    await user.type(box, "hi @an");
+    await screen.findByRole("option", { name: /Ana/ });
+    (box as HTMLTextAreaElement).setSelectionRange(0, 0);
+    fireEvent.select(box);
+    await waitFor(() => {
+      expect(screen.queryByRole("option", { name: /Ana/ })).toBeNull();
+    });
+  });
+
+  it("starts the wait in both composers when one of them sends in slow mode", async () => {
+    let reads = 0;
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return overview([card("general", { can_post: true, slow_seconds: 30, wait_seconds: reads > 1 ? 30 : 0 })]);
+      },
+      [messagesOf("general")]: page([root]),
+      "POST /api/community/live/ticket": TICKET,
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [], channel: "general" } },
+      [postTo("general")]: { status: 201, body: message("r1", { mine: true, thread_id: "m1", html: "<p>In the thread</p>" }) },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    await user.type(await within(thread).findByRole("textbox", { name: "Message the thread" }), "Hi{Enter}");
+    await waitFor(() => {
+      expect(screen.getAllByText(/Slow mode: you can post again in (30|29) seconds\./)).toHaveLength(2);
+    });
+    for (const send of screen.getAllByRole("button", { name: "Send" })) expect(send).toBeDisabled();
+  });
+
+  it("keeps the earlier messages it loaded when the page is read again, and drops one deleted meanwhile", async () => {
+    let older: (answer: Answer) => void = () => undefined;
+    let reads = 0;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        const before = new URL(request.url).searchParams.get("before");
+        if (before === "p2") return page([message("m0")]);
+        if (before === "p1") {
+          return new Promise<Answer>((resolve) => {
+            older = resolve;
+          });
+        }
+        reads += 1;
+        return page([message("m3")], "p1");
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    live.hear({ type: "message.gone", channel: "general", id: "m1" });
+    act(() => {
+      older(page([message("m1"), message("m2")], "p2"));
+    });
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    // m1 went while its page was on the way: it stays gone (CodeRabbit on #214).
+    expect(screen.queryByText("Words of m1")).toBeNull();
+
+    // A reconnect reads the page again, and as far back as the reader had loaded.
+    live.close();
+    act(() => {
+      live.onclose?.({ code: 1012 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    (await socket()).open();
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    expect(screen.getByText("Words of m3")).toBeInTheDocument();
+  });
+
+  it("keeps the page and its words when reading the channels again fails", async () => {
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return reads === 1 ? overview([card("general", { can_post: true })]) : problem(503, "kernel.unavailable");
+      },
+      [messagesOf("general")]: page([message("m1")]),
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    const box = await screen.findByRole("textbox", { name: "Message #general" });
+    await user.type(box, "half a thought");
+    const live = await socket();
+    live.open();
+    live.hear({ type: "channels.changed" });
+    expect(await screen.findByText("The community couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Message #general" })).toHaveValue("half a thought");
+  });
+
+  it("puts a message let through in its place in time, and drops a deleted root's last reply's placeholder", async () => {
+    const early = new Date(Date.now() - 60_000).toISOString();
+    const late = new Date().toISOString();
+    const placeholder = message("m0", { author: null, html: null, at: early, thread: { count: 1, last_at: late } });
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: page([placeholder, message("m2", { at: late })]),
+    });
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    live.hear({ type: "message.new", channel: "general", message: message("m1", { at: new Date(Date.now() - 30_000).toISOString() }) });
+    await waitFor(() => {
+      expect(within(screen.getByRole("list", { name: "Messages in #general" })).getAllByRole("listitem").map((each) => each.id)).toEqual([
+        "message-m0",
+        "message-m1",
+        "message-m2",
+      ]);
+    });
+    live.hear({ type: "thread.changed", channel: "general", id: "m0", count: 0, last_at: null });
+    await waitFor(() => {
+      expect(screen.queryByText("This message was deleted.")).toBeNull();
+    });
+  });
+
+  it("starts each channel at its newest message, however far the last was scrolled", async () => {
+    routed({
+      [OVERVIEW]: overview([card("general"), card("art")]),
+      [messagesOf("general")]: page([message("m1")]),
+      [messagesOf("art")]: page([message("m5")]),
+    });
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
+    const scrolled = vi.spyOn(Element.prototype, "scrollTop", "set");
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const feed = screen.getByRole("list", { name: "Messages in #general" }).parentElement as HTMLElement;
+    vi.spyOn(feed, "scrollTop", "get").mockReturnValue(0);
+    fireEvent.scroll(feed); // read back up in #general
+    scrolled.mockClear();
+    await user.click(screen.getByRole("link", { name: /art/ }));
+    expect(await screen.findByText("Words of m5")).toBeInTheDocument();
+    // Another channel starts at its newest (CodeRabbit on #214).
+    await waitFor(() => {
+      expect(scrolled).toHaveBeenCalledWith(1000);
+    });
+    vi.restoreAllMocks();
+  });
+
+  it("offers a retry when a thread doesn't load", async () => {
+    let asks = 0;
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general"), card("art")]),
+      [messagesOf("general")]: page([root]),
+      [messagesOf("art")]: page([message("m5")]),
+      "GET /api/community/messages/m1/thread": () => {
+        asks += 1;
+        return asks === 1 ? problem(503, "kernel.unavailable") : { status: 200, body: { root, items: [], channel: "general" } };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general?thread=m1", modules: [community] });
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    await user.click(await within(thread).findByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(asks).toBe(2);
+    });
+    expect(within(thread).queryByText(/This thread isn.t here any more/)).toBeNull();
+  });
 });
 
 describe("the Channels screen", () => {
@@ -606,6 +887,7 @@ describe("the Channels screen", () => {
       announces: [],
       archived: false,
       messages: 4,
+      version: 1,
       ...given,
     };
   }
@@ -829,6 +1111,62 @@ describe("the Channels screen", () => {
     expect(screen.queryByText("Reading the sign-up mode…")).toBeNull();
     await user.click(within(failed.closest("[role=alert]") as HTMLElement).getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/Nobody can make an account: sign-up is closed\./)).toBeInTheDocument();
+  });
+
+  it("asks before a changed draft is dropped, names what's saving, and lists a type no longer offered", async () => {
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [`GET ${CHANNELS}`]: { status: 200, body: { ...listed, items: [channel("general", { announces: ["shop.product"] })] } },
+      [`PUT ${CHANNELS}/id-general`]: () =>
+        new Promise<Answer>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit channel" });
+    expect(within(dialog).getByRole("checkbox", { name: "Something new in shop.product" })).toBeChecked();
+    await user.type(within(dialog).getByRole("textbox", { name: "Topic" }), "New words");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(within(dialog).getByText("Drop your changes to #general?")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Keep editing" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Something new in shop.product" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByRole("button", { name: "Saving…" })).toBeDisabled();
+    act(() => {
+      finish({ status: 200, body: channel("general") });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("sends the version it opened, and offers theirs or yours when someone saved since", async () => {
+    let saves = 0;
+    const theirs = channel("general", { topic: "Their topic", version: 3 });
+    const sent = routed({
+      [`GET ${CHANNELS}`]: { status: 200, body: listed },
+      [`PUT ${CHANNELS}/id-general`]: () => {
+        saves += 1;
+        return saves === 1 ? problem(409, "community.channel_changed", { channel: theirs }) : { status: 200, body: channel("general", { version: 4 }) };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit channel" });
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Who can read" }), "members");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByText(/Someone saved #general since you opened it\./)).toBeInTheDocument();
+    expect(await json(sentTo(sent, "PUT", `${CHANNELS}/id-general`)[0])).toMatchObject({ version: 1 });
+    await user.click(within(dialog).getByRole("button", { name: "Save mine over theirs" }));
+    await waitFor(() => {
+      expect(sentTo(sent, "PUT", `${CHANNELS}/id-general`)).toHaveLength(2);
+    });
+    expect(await json(sentTo(sent, "PUT", `${CHANNELS}/id-general`)[1])).toMatchObject({ version: 3, read: "members" });
   });
 
   it("names the sign-up mode and saves community's settings through the kernel", async () => {

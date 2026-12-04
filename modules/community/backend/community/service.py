@@ -27,7 +27,7 @@ import uuid
 import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import sqlalchemy as sa
@@ -36,7 +36,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from community import text as words
-from community.models import Channel, LastPost, Message, Presence
+from community.models import MOST_OPEN, Channel, LastPost, Message, Presence
 from community.schemas import ChannelIn, NewMessage, Settings
 from kernel import (
     Problem,
@@ -95,6 +95,10 @@ _users = sa.table(
     sa.column("email"),
     sa.column("email_verified_at"),
     sa.column("created_at"),
+    sa.column("session_epoch"),
+)
+_sessions = sa.table(
+    "auth_session", sa.column("token_hash"), sa.column("user_id"), sa.column("epoch")
 )
 _user_roles = sa.table("auth_user_role", sa.column("user_id"), sa.column("role_id"))
 _roles = sa.table("auth_role", sa.column("id"), sa.column("name"))
@@ -188,6 +192,25 @@ async def account(db: AsyncSession, user_id: uuid.UUID) -> Reader | None:
         found.created_at,
         found,
     )
+
+
+async def session_counts(db: AsyncSession, user_id: uuid.UUID, token_hash: str) -> bool:
+    """Whether the account's session with the token `token_hash` (its SHA-256, as
+    the kernel keeps it) still counts: its row is there and its epoch is the
+    account's, the account active. Signing out, ending it or every session, or a
+    suspension makes it not (SPEC 14.5)."""
+    found = await db.scalar(
+        select(
+            exists().where(
+                _sessions.c.token_hash == token_hash,
+                _sessions.c.user_id == user_id,
+                _users.c.id == _sessions.c.user_id,
+                _users.c.status == "active",
+                _users.c.session_epoch == _sessions.c.epoch,
+            )
+        )
+    )
+    return bool(found)
 
 
 async def manages(db: AsyncSession, who: Reader) -> bool:
@@ -490,22 +513,34 @@ async def views(db: AsyncSession, rows: Sequence[Message], who: Reader) -> list[
 # --- reading ----------------------------------------------------------------------------------
 
 
-async def page(
-    db: AsyncSession, who: Reader, slug: str, before: uuid.UUID | None
-) -> dict[str, Any]:
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def _cursor(row: Message) -> str:
+    """Where a page starts, as a place in the channel: when and which message, so
+    it still reads once that message goes (CodeRabbit on #214)."""
+    return f"{(row.created_at - _EPOCH) // timedelta(microseconds=1)}.{row.id.hex}"
+
+
+def _place(cursor: str) -> tuple[datetime, uuid.UUID]:
+    when, _, which = cursor.partition(".")
+    try:
+        if not when.lstrip("-").isdigit() or len(which) != 32:
+            raise ValueError(cursor)
+        return _EPOCH + timedelta(microseconds=int(when)), uuid.UUID(hex=which)
+    except (ValueError, OverflowError):
+        raise Problem("community.bad_cursor", 422, "That isn't a page of this channel.") from None
+
+
+async def page(db: AsyncSession, who: Reader, slug: str, before: str | None) -> dict[str, Any]:
     """A page of the channel, oldest first, thread replies left out: the newest
-    50, or the 50 before the message `before`."""
+    50, or the 50 before the place `before`."""
     channel = await open_channel(db, who, slug)
     query = select(Message).where(
         Message.channel_id == channel.id, Message.thread_id.is_(None), visible(who)
     )
     if before is not None:
-        anchor = await db.get(Message, before)
-        if anchor is None or anchor.channel_id != channel.id or anchor.thread_id is not None:
-            raise Problem("community.bad_cursor", 422, "That isn't a page of this channel.")
-        query = query.where(
-            sa.tuple_(Message.created_at, Message.id) < (anchor.created_at, anchor.id)
-        )
+        query = query.where(sa.tuple_(Message.created_at, Message.id) < _place(before))
     rows = list(
         await db.scalars(
             query.order_by(Message.created_at.desc(), Message.id.desc()).limit(PAGE + 1)
@@ -515,7 +550,7 @@ async def page(
     rows = list(reversed(rows[:PAGE]))
     return {
         "items": await views(db, rows, who),
-        "before": str(rows[0].id) if more and rows else None,
+        "before": _cursor(rows[0]) if more and rows else None,
     }
 
 
@@ -794,6 +829,8 @@ async def shown(
         await _thread_changed(db, row.thread_id, row.channel_id)
     if row.author_id is None or row.body is None:
         return
+    if answered:
+        row.told_at = clock.now()
     told = {row.author_id}
     name = (await names(db, [row.author_id])).get(row.author_id, "A member")
     place = where(channel, row)
@@ -805,8 +842,10 @@ async def shown(
         target = await db.get(Message, ident)
         if target is not None and target.status == "shown" and target.author_id is not None:
             repliers.append(target.author_id)
+    # Only those who still read the channel: a notice names it (CodeRabbit on #214).
+    readers = await _may_read_all(db, channel, repliers)
     for person in dict.fromkeys(repliers):
-        if person not in told:
+        if person in readers and person not in told:
             told.add(person)
             await notifications.notify(db, person, "community.reply", context, link=place)
     wanted = words.mentions(row.body) if mentioned is None else list(mentioned)
@@ -826,7 +865,8 @@ async def _own(db: AsyncSession, who: Reader, ident: uuid.UUID) -> tuple[Message
         raise _not_found()
     if row.author_id != who.id:
         threaded = row.id in await threads(db, [row.id])
-        if not may_see(row, who, threaded):
+        # One in a channel they can't open answers as a missing one does (CodeRabbit on #214).
+        if not may_see(row, who, threaded) or not (await readable(db, who, [channel]))[channel.id]:
             raise _not_found()
         raise Problem("community.not_yours", 403, "That's someone else's message.")
     return row, channel
@@ -922,8 +962,9 @@ async def release(db: AsyncSession, row: Message) -> None:
     row.status, row.reason = "shown", None
     await db.flush()
     channel = await db.get(Channel, row.channel_id)
-    if channel is not None and row.edited_at is None:
-        await shown(db, row, channel)  # its notices go now, as a new message's would
+    if channel is not None and row.told_at is None:
+        # Never shown before, edited while held or not: its notices go now, as a new message's would.
+        await shown(db, row, channel)
     elif row.thread_id is not None:
         await _thread_changed(db, row.thread_id, row.channel_id)
     await _changed(db, row, "again")
@@ -1091,11 +1132,23 @@ async def people(db: AsyncSession, who: Reader, slug: str, q: str | None) -> lis
                 _users.c.display_name.ilike(f"% {escaped}%", escape="\\"),
             )
         )
-    rows = list(
-        await db.execute(query.order_by(_users.c.display_name, _users.c.id).limit(PICKER_LOOKS))
-    )
-    allowed = await _may_read_all(db, channel, [row.id for row in rows])
-    chosen = [row for row in rows if row.id in allowed][:PICKER]
+    # In batches, until 8 who may read the channel are found or the names run out (CodeRabbit on #214).
+    chosen: list[Any] = []
+    after: tuple[str, uuid.UUID] | None = None
+    while len(chosen) < PICKER:
+        batch = query
+        if after is not None:
+            batch = batch.where(sa.tuple_(_users.c.display_name, _users.c.id) > after)
+        rows = list(
+            await db.execute(batch.order_by(_users.c.display_name, _users.c.id).limit(PICKER_LOOKS))
+        )
+        if not rows:
+            break
+        allowed = await _may_read_all(db, channel, [row.id for row in rows])
+        chosen += [row for row in rows if row.id in allowed][: PICKER - len(chosen)]
+        if len(rows) < PICKER_LOOKS:
+            break
+        after = (rows[-1].display_name, rows[-1].id)
     held = await badges(db, [row.id for row in chosen])
     return [
         {"id": str(row.id), "name": row.display_name, "badge": held.get(row.id)} for row in chosen
@@ -1118,6 +1171,7 @@ def admin_view(channel: Channel, count: int) -> dict[str, Any]:
         "slow_seconds": channel.slow_seconds,
         "announces": list(channel.announces),
         "archived": channel.archived_at is not None,
+        "version": channel.version,
         "messages": count,
     }
 
@@ -1175,8 +1229,22 @@ async def _lock_channels(db: AsyncSession) -> None:
     await db.execute(text("SELECT pg_advisory_xact_lock(:kind, 0)"), {"kind": LOCK_CLASS})
 
 
+async def _room(db: AsyncSession) -> None:
+    """409 once MOST_OPEN channels are open: the order names every open one."""
+    open_now = await db.scalar(
+        select(func.count()).select_from(Channel).where(Channel.archived_at.is_(None))
+    )
+    if int(open_now or 0) >= MOST_OPEN:
+        raise Problem(
+            "community.too_many_channels",
+            409,
+            f"At most {MOST_OPEN} channels can be open: archive one first.",
+        )
+
+
 async def create_channel(db: AsyncSession, given: ChannelIn) -> dict[str, Any]:
     await _lock_channels(db)
+    await _room(db)
     last = await db.scalar(select(func.max(Channel.position)))
     channel = Channel(id=uuid.uuid4(), position=(last + 1) if last is not None else 0)
     await _apply(db, channel, given)
@@ -1204,8 +1272,22 @@ async def _count(db: AsyncSession, channel: Channel) -> int:
 
 
 async def update_channel(db: AsyncSession, ident: uuid.UUID, given: ChannelIn) -> dict[str, Any]:
+    """Saves staff's change; 409 `community.channel_changed` on a `version` older
+    than the channel's, with the channel as it is now (CodeRabbit on #214)."""
     channel = await _channel(db, ident)
+    if given.version is None:
+        raise Problem(
+            "community.version_needed", 422, "Send the version of the channel you opened."
+        )
+    if given.version != channel.version:
+        raise Problem(
+            "community.channel_changed",
+            409,
+            "Someone saved this channel since you opened it.",
+            extra={"channel": admin_view(channel, await _count(db, channel))},
+        )
     await _apply(db, channel, given)
+    channel.version += 1
     await db.flush()
     await channels_changed(db)
     return admin_view(channel, await _count(db, channel))
@@ -1232,7 +1314,10 @@ async def archive(db: AsyncSession, ident: uuid.UUID, *, archived: bool) -> dict
     channel = await _channel(db, ident)
     if archived and channel.archived_at is None:
         channel.archived_at = clock.now()
+        channel.version += 1
     elif not archived and channel.archived_at is not None:
+        await _room(db)
+        channel.version += 1
         last = await db.scalar(
             select(func.max(Channel.position)).where(Channel.archived_at.is_(None))
         )

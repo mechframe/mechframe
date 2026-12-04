@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSession } from "@/kernel";
 
-import { LIVE, TICKET, api, keys, type MessageView, type Messages, type Online, type ThreadView } from "./api";
+import { LIVE, TICKET, api, keys, type Earlier, type Gone, type MessageView, type Messages, type Online, type ThreadView } from "./api";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -30,12 +30,14 @@ const READ_AGAIN = 20_000;
 const TYPING_EVERY = 3_000;
 /** How long a "typing" stays on screen without another. */
 const TYPING_SHOWS = 5_000;
+/** How many deletes the socket heard are kept, for a page on its way. */
+const GONE_KEPT = 200;
 
 type Heard =
   | { type: "message.new" | "message.changed"; channel?: string; message: MessageView }
   | { type: "message.gone"; channel?: string; id: string }
   | { type: "thread.changed"; channel?: string; id: string; count: number; last_at: string | null }
-  | { type: "typing"; channel?: string; name: string; thread: string | null }
+  | { type: "typing"; channel?: string; id?: string; name: string; thread: string | null }
   | ({ type: "online" } & Online)
   | { type: "channels.changed" }
   | { type: "ping"; n: number };
@@ -44,14 +46,31 @@ function replace(items: MessageView[], message: MessageView): MessageView[] {
   return items.map((each) => (each.id === message.id ? message : each));
 }
 
-/** `message` in its place among `items` when one has its id (a placeholder a dismissal lets through), else at the end. */
+/** Whether `a` comes before `b` as the server orders them: by when, then by id. */
+function sooner(a: MessageView, b: MessageView): boolean {
+  const at = Date.parse(a.at) - Date.parse(b.at);
+  return at < 0 || (at === 0 && a.id < b.id);
+}
+
+/**
+ * `message` in its place among `items`: where one has its id (a placeholder a dismissal
+ * lets through), else in time, so an older one let through late isn't put last (CodeRabbit on #214).
+ */
 function upsert(items: MessageView[], message: MessageView): MessageView[] {
-  return items.some((each) => each.id === message.id) ? replace(items, message) : [...items, message];
+  if (items.some((each) => each.id === message.id)) return replace(items, message);
+  const at = items.findIndex((each) => sooner(message, each));
+  return at < 0 ? [...items, message] : [...items.slice(0, at), message, ...items.slice(at)];
+}
+
+/** A deleted channel message whose thread is empty now: nothing is left to keep it for. */
+function bare(message: MessageView): boolean {
+  return message.author === null && message.html === null && message.card === null;
 }
 
 /** Puts what the socket heard in place in the queries of `slug`'s page and its threads. */
 export function apply(client: QueryClient, slug: string, heard: Heard): void {
   const page = keys.page(slug);
+  const earlier = keys.earlier(slug);
   if (heard.type === "message.new") {
     const { message } = heard;
     // A message held after an edit reads as deleted to the others; a dismissal sends it as new,
@@ -67,6 +86,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   if (heard.type === "message.changed") {
     const { message } = heard;
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
+    client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
       if (!now) continue;
       client.setQueryData<ThreadView>(key, {
@@ -79,6 +99,9 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   }
   if (heard.type === "message.gone") {
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
+    client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
+    // Kept a while: an earlier page on its way when it went leaves it out (CodeRabbit on #214).
+    client.setQueryData<Gone[]>(keys.gone(slug), (now) => [...(now ?? []), { id: heard.id, at: Date.now() }].slice(-GONE_KEPT));
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
       if (now) client.setQueryData<ThreadView>(key, { ...now, items: now.items.filter((each) => each.id !== heard.id) });
     }
@@ -87,9 +110,11 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   }
   if (heard.type === "thread.changed") {
     const thread = heard.count > 0 && heard.last_at ? { count: heard.count, last_at: heard.last_at } : null;
-    client.setQueryData<Messages>(page, (now) =>
-      now ? { ...now, items: now.items.map((each) => (each.id === heard.id ? { ...each, thread } : each)) } : now,
-    );
+    // A deleted message whose last reply went goes too, as a read of the page would leave it out (CodeRabbit on #214).
+    const changed = (items: MessageView[]) =>
+      items.flatMap((each) => (each.id !== heard.id ? [each] : thread === null && bare(each) ? [] : [{ ...each, thread }]));
+    client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: changed(now.items) } : now));
+    client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: changed(now.items) } : now));
     return;
   }
   if (heard.type === "channels.changed") {
@@ -115,7 +140,8 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
   const [status, setStatus] = useState<LiveStatus>("connecting");
   const [online, setOnline] = useState<Online | null>(null);
   // Each one typing with the channel they were heard in, so another channel on screen shows none of them.
-  const [typing, setTyping] = useState<(Typing & { until: number; slug: string | null })[]>([]);
+  // Each by their account: two people with one name are two people typing (CodeRabbit on #214).
+  const [typing, setTyping] = useState<(Typing & { id: string; until: number; slug: string | null })[]>([]);
   // A new account (signed in or out) is a new socket: connecting again, set while rendering as React asks.
   const [socketFor, setSocketFor] = useState(account);
   if (socketFor !== account) {
@@ -126,6 +152,8 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
   const watching = useRef<string | null>(slug);
   // The channel the server last refused, and when: not watched again until a newer read has it.
   const refused = useRef<{ slug: string; at: number } | null>(null);
+  // The channel this socket last asked to watch: a refusal is of that one, wherever the page is now (#214).
+  const asked = useRef<string | null>(null);
   const threadRef = useRef<string | null>(thread);
   const lastTyped = useRef(0);
   useEffect(() => {
@@ -185,7 +213,11 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
         tries = 0;
         stopReading();
         setStatus("live");
-        if (watching.current && watching.current !== refused.current?.slug) opened.send(JSON.stringify({ watch: watching.current }));
+        asked.current = null;
+        if (watching.current && watching.current !== refused.current?.slug) {
+          asked.current = watching.current;
+          opened.send(JSON.stringify({ watch: watching.current }));
+        }
       };
       opened.onmessage = (event: MessageEvent<string>) => {
         let heard: Heard;
@@ -206,10 +238,12 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
         } else if (heard.type === "typing") {
           const until = Date.now() + TYPING_SHOWS;
           const where = watching.current;
-          setTyping((now) => [...now.filter((each) => each.name !== heard.name), { name: heard.name, thread: heard.thread, until, slug: where }]);
+          const who = heard.id ?? heard.name;
+          setTyping((now) => [...now.filter((each) => each.id !== who), { id: who, name: heard.name, thread: heard.thread, until, slug: where }]);
         } else {
           if (heard.type === "message.new") {
-            setTyping((now) => now.filter((each) => each.name !== heard.message.author?.name));
+            const author = heard.message.author?.id;
+            setTyping((now) => now.filter((each) => each.id !== author));
           }
           apply(client, watching.current, heard);
         }
@@ -219,7 +253,7 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
         if (over) return;
         if (event.code === MAY_NOT_READ || event.code === NOT_THERE) {
           // Read again at once: the page learns it's closed, or a newer read lets it be watched again (CodeRabbit on #214).
-          refused.current = watching.current ? { slug: watching.current, at: Date.now() } : null;
+          refused.current = asked.current ? { slug: asked.current, at: Date.now() } : null;
           readAgain();
         }
         // A signed-in socket's 10 minutes: a new ticket at once, nothing missed to read.
@@ -251,6 +285,7 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
     if (settled) refused.current = null;
     const now = socket.current;
     if ((moved || settled) && slug && slug !== refused.current?.slug && now && now.readyState === WebSocket.OPEN) {
+      asked.current = slug;
       now.send(JSON.stringify({ watch: slug }));
     }
   }, [slug, readAt]);

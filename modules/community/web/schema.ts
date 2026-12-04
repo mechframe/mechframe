@@ -263,6 +263,8 @@ export interface components {
             archived: boolean;
             /** Messages */
             messages: number;
+            /** Version */
+            version: number;
         };
         /** AdminChannels */
         AdminChannels: {
@@ -361,6 +363,8 @@ export interface components {
             slow_seconds?: number;
             /** Announces */
             announces?: string[];
+            /** Version */
+            version?: number | null;
         };
         /**
          * ChannelOrder
@@ -430,7 +434,8 @@ export interface components {
         };
         /**
          * Messages
-         * @description A page of a channel, oldest first; `before` reads the page older than it.
+         * @description A page of a channel, oldest first; `before` reads the page older than it:
+         *     a place in the channel, so it reads though the message it came from went.
          */
         Messages: {
             /** Items */

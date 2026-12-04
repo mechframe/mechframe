@@ -3,14 +3,17 @@
 `community_channel`: a channel, by its slug, in its place on the page, with who
 reads it (`everyone`, `members`, `roles` or `entitled`), who posts (`members`,
 `roles` or `nobody`), its slow mode and the content types it announces. An
-archived one leaves the page and keeps its messages.
+archived one leaves the page and keeps its messages. `version` goes up with
+each change staff save, so an editor opened on an older one is refused.
 
 `community_message`: a message, a reply (`reply_to_id`, any shown message in the
 channel) or a thread reply (`thread_id`, a channel message). An announcement
 names a thing by its content type and id (`ref_type`, `ref_id`) with no foreign
 key, the thing being another module's row (SPEC 10), and has no words: it's
 drawn per read through `kernel.refs`. A message's words are stored as typed, a
-mention as `<@account id>`, and made HTML per read (`text.py`).
+mention as `<@account id>`, and made HTML per read (`text.py`). `told_at` is
+when its notices went, the first time it showed: one held, edited and then let
+through still tells as a new message would.
 
 `community_last_post`: when each account last posted in each channel, which
 slow mode counts from; it stays when the message goes, so deleting one doesn't
@@ -53,6 +56,8 @@ READS = ("everyone", "members", "roles", "entitled")
 POSTS = ("members", "roles", "nobody")
 #: Slow mode's longest wait, six hours, in seconds.
 MAX_SLOW = 21_600
+#: The most channels open at once: the order names each of them.
+MOST_OPEN = 200
 
 MAX_BODY = 2000
 #: Where a message stands: shown; held for a moderator (its author sees it);
@@ -74,6 +79,7 @@ class Channel(Base):
         CheckConstraint(f"read IN ({_listed(READS)})", name="read_known"),
         CheckConstraint(f"post IN ({_listed(POSTS)})", name="post_known"),
         CheckConstraint(f"slow_seconds BETWEEN 0 AND {MAX_SLOW}", name="slow_range"),
+        CheckConstraint("version >= 1", name="version_positive"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -94,6 +100,7 @@ class Channel(Base):
         ARRAY(String(refs.MAX_TYPE)), server_default=text("'{}'")
     )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -135,6 +142,7 @@ class Message(Base):
     reason: Mapped[str | None] = mapped_column(String(MAX_REASON))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LastPost(Base):

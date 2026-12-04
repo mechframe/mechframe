@@ -57,6 +57,23 @@ def mention(who: Who) -> str:
     return f"<@{who.id}>"
 
 
+async def blocked_on_a_lock(database: Database) -> None:
+    """Waits, up to 5 seconds, until a statement on this database waits on a row lock."""
+    async with database.sessions() as probe:
+        for _ in range(250):
+            waiting = await probe.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+                    " AND wait_event_type = 'Lock'"
+                )
+            )
+            await probe.rollback()
+            if waiting:
+                return
+            await asyncio.sleep(0.02)
+    raise AssertionError("Nothing waited on a lock.")
+
+
 # --- who reads and posts where -----------------------------------------------------------------
 
 
@@ -171,12 +188,16 @@ async def test_a_page_is_the_newest_50_oldest_first_and_before_reads_the_older(
     first = await service.page(db, who, channel.slug, None)
     assert next(each["html"] for each in first["items"]) == "<p>number 5</p>"
     assert len(first["items"]) == 50
-    assert first["before"] == str(rows[5].id)
-    older = await service.page(db, who, channel.slug, rows[5].id)
+    cursor = first["before"]
+    assert cursor is not None
+    # The message the cursor came from goes: the cursor is a place, and still reads (CodeRabbit on #214).
+    await service.delete_own(db, who, rows[5].id)
+    await db.commit()
+    older = await service.page(db, who, channel.slug, cursor)
     assert [each["html"] for each in older["items"]] == [f"<p>number {n}</p>" for n in range(5)]
     assert older["before"] is None
-    other = await make_channel(db)
-    await refused("community.bad_cursor", service.page(db, who, other.slug, rows[5].id))
+    for bad in ("nonsense", "12.zz", "1." + "0" * 32 + "1"):
+        await refused("community.bad_cursor", service.page(db, who, channel.slug, bad))
 
 
 async def test_words_are_escaped_linked_and_mentions_drawn_by_name_now(db: AsyncSession) -> None:
@@ -355,6 +376,21 @@ async def test_a_reply_and_a_thread_reply_tell_whom_they_answer_once(
     assert sent.to("community.reply") == [root_author.id, root_author.id]
 
 
+async def test_a_reply_tells_an_author_only_while_they_read_the_channel(
+    db: AsyncSession, sent: Sent
+) -> None:
+    role = await make_role(db)
+    channel = await make_channel(db, read="roles", read_roles=[role], post="members")
+    author = await make_person(db, "Author", roles=[role])
+    replier = await make_person(db, "Replier", roles=[role])
+    root = await say(db, author, channel, "Root message")
+    await db.execute(text("DELETE FROM auth_user_role WHERE user_id = :id"), {"id": author.id})
+    await db.commit()
+    await say(db, replier, channel, "A reply", reply_to=root["id"])
+    await say(db, replier, channel, "In the thread", thread=root["id"])
+    assert sent.to("community.reply") == []  # it would name the channel they can't open (#214)
+
+
 async def test_a_reply_names_a_shown_message_in_the_same_place(db: AsyncSession) -> None:
     channel = await make_channel(db)
     other = await make_channel(db)
@@ -427,6 +463,29 @@ async def test_an_edit_the_filters_hold_leaves_every_other_readers_view(
     assert [each["held"] for each in await page_of(db, author, channel)] == [True]
 
 
+async def test_a_held_message_edited_then_let_through_tells_as_a_new_one_would(
+    db: AsyncSession, sent: Sent
+) -> None:
+    channel = await make_channel(db)
+    author = await make_person(db, "Author")
+    replier = await make_person(db, "Replier")
+    root = await say(db, author, channel, "Root message")
+    sent.held_words = ("spoiler",)
+    held = await say(db, replier, channel, "a spoiler", reply_to=root["id"])
+    assert held["held"]
+    sent.held_words = ()
+    await service.edit(db, await as_reader(db, replier), uuid.UUID(held["id"]), "fixed words")
+    await db.commit()
+    row = await db.get(Message, uuid.UUID(held["id"]))
+    assert row is not None
+    assert row.status == "held"
+    await service.release(db, row)
+    await db.commit()
+    assert sent.to("community.reply") == [
+        author.id
+    ]  # never shown before: its notice goes now (#214)
+
+
 async def test_deleting_a_thread_root_leaves_a_placeholder_until_its_last_reply_goes(
     db: AsyncSession,
 ) -> None:
@@ -476,7 +535,7 @@ async def test_erasing_a_root_while_a_reply_is_written_keeps_the_reply(
         row = await erasing.get(Message, uuid.UUID(root["id"]))
         assert row is not None
         taking = asyncio.create_task(service.remove(erasing, row))
-        await asyncio.sleep(0.5)
+        await blocked_on_a_lock(database)  # the erase waits on the writer: then the reply commits
         await writing.commit()
         await taking
         await erasing.commit()
@@ -484,6 +543,19 @@ async def test_erasing_a_root_while_a_reply_is_written_keeps_the_reply(
     assert kept is not None
     assert kept.status == "removed"
     assert await db.get(Message, uuid.UUID(reply["id"]), populate_existing=True) is not None
+
+
+async def test_someone_elses_message_in_a_channel_one_cant_read_is_missing(
+    db: AsyncSession,
+) -> None:
+    role = await make_role(db)
+    channel = await make_channel(db, read="roles", read_roles=[role], post="members")
+    author = await make_person(db, roles=[role])
+    outsider = await make_person(db)
+    posted = await say(db, author, channel, "for the role")
+    who = await as_reader(db, outsider)
+    await refused("community.not_found", service.delete_own(db, who, uuid.UUID(posted["id"])))
+    await db.rollback()
 
 
 # --- moderation ---------------------------------------------------------------------------------
@@ -631,7 +703,53 @@ async def test_the_picker_finds_who_may_read_by_name(db: AsyncSession) -> None:
     ]
 
 
+async def test_the_picker_looks_past_people_who_cant_read_the_channel(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first names it finds can't read a roles channel: it keeps looking
+    for ones who can (CodeRabbit on #214)."""
+    role = await make_role(db)
+    channel = await make_channel(db, read="roles", read_roles=[role], post="members")
+    asking = await make_person(db, roles=[role])
+    prefix = f"Q{uuid.uuid4().hex[:6]}"
+    await make_person(db, f"{prefix} a")
+    await make_person(db, f"{prefix} b")
+    reader = await make_person(db, f"{prefix} c", roles=[role])
+    monkeypatch.setattr(service, "PICKER_LOOKS", 2)
+    found = await service.people(db, await as_reader(db, asking), channel.slug, prefix)
+    assert [each["id"] for each in found] == [str(reader.id)]
+
+
 # --- the admin's channels -----------------------------------------------------------------------
+
+
+async def test_no_more_channels_open_than_the_order_can_name(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One limit both ways: past MOST_OPEN open channels, a new one or a restore
+    is refused, so the order can always name each (CodeRabbit on #214)."""
+    open_now = int(
+        await db.scalar(text("SELECT count(*) FROM community_channel WHERE archived_at IS NULL"))
+        or 0
+    )
+    monkeypatch.setattr(service, "MOST_OPEN", open_now + 1)
+    last = await service.create_channel(db, ChannelIn(slug=f"z-{uuid.uuid4().hex[:8]}"))
+    await db.commit()
+    await refused(
+        "community.too_many_channels",
+        service.create_channel(db, ChannelIn(slug=f"z-{uuid.uuid4().hex[:8]}")),
+    )
+    await db.rollback()
+    await service.archive(db, uuid.UUID(last["id"]), archived=True)
+    await db.commit()
+    other = await service.create_channel(db, ChannelIn(slug=f"z-{uuid.uuid4().hex[:8]}"))
+    await db.commit()
+    await refused(
+        "community.too_many_channels", service.archive(db, uuid.UUID(last["id"]), archived=False)
+    )
+    await db.rollback()
+    await service.archive(db, uuid.UUID(other["id"]), archived=True)
+    await db.commit()
 
 
 async def test_staff_make_change_order_archive_and_restore_channels(db: AsyncSession) -> None:
@@ -646,12 +764,29 @@ async def test_staff_make_change_order_archive_and_restore_channels(db: AsyncSes
         await service.create_channel(db, ChannelIn(slug=name))
     assert caught.value.code == "community.slug_taken"
     await db.rollback()
+    assert made["version"] == 1
     changed = await service.update_channel(
-        db, uuid.UUID(made["id"]), ChannelIn(slug=name, read="everyone", read_roles=["artist"])
+        db,
+        uuid.UUID(made["id"]),
+        ChannelIn(slug=name, read="everyone", read_roles=["artist"], version=1),
     )
     await db.commit()
     assert changed["read"] == "everyone"
     assert changed["read_roles"] == []
+    assert changed["version"] == 2
+    # Another admin's save from the version before: refused, with the channel as it is (#214).
+    stale = await refused(
+        "community.channel_changed",
+        service.update_channel(db, uuid.UUID(made["id"]), ChannelIn(slug=name, version=1)),
+    )
+    assert stale.status == 409
+    assert stale.extra["channel"]["version"] == 2
+    await db.rollback()
+    await refused(
+        "community.version_needed",
+        service.update_channel(db, uuid.UUID(made["id"]), ChannelIn(slug=name)),
+    )
+    await db.rollback()
     listed = await service.admin_channels(db)
     open_ids = [each["id"] for each in listed["items"] if not each["archived"]]
     reordered = await service.order_channels(
@@ -659,6 +794,9 @@ async def test_staff_make_change_order_archive_and_restore_channels(db: AsyncSes
     )
     await db.commit()
     assert reordered["items"][0]["id"] == made["id"]
+    await make_channel(
+        db
+    )  # another open channel, so naming one isn't every one (CodeRabbit on #214)
     await refused("community.bad_order", service.order_channels(db, [made["id"]]))
     await db.rollback()
     archived = await service.archive(db, uuid.UUID(made["id"]), archived=True)

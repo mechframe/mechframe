@@ -16,13 +16,16 @@ cookie the socket arrives with) and when it ends, sealed with the kernel's key
 (`kernel.crypto`), good for 60 seconds. A signed-in socket lives 10 minutes,
 then closes 4401 for a new ticket, which checks the session again; the
 kernel's suspension, role change and deletion close the person's sockets on
-every process at once (`events.py`).
+every process at once (`events.py`). The session itself is checked as the
+socket opens and at each ping: signed out, or every session ended, closes it
+4401 within 30 seconds.
 
 **What a client sends:** `{"watch": slug}`, `{"typing": slug, "thread"?: id}`
 at most every 3 seconds, `{"pong": n}`. **What it gets:** `message.new`,
 `message.changed` (`message`), `message.gone` (`id`), `thread.changed` (`id`,
-`count`, `last_at`), `typing` (`name`, `thread`), each naming the `channel` it's
-from, so a page that has moved on drops what was on its way; `online` (`names`,
+`count`, `last_at`), `typing` (`id`, `name`, `thread`), each naming the `channel` it's
+from, and going only to a socket still on it, so a page that has moved on
+drops what was on its way; `online` (`names`,
 `count`), `channels.changed`, and `ping` (`n`) every 30 seconds; no pong by the next
 ping closes it. **Closes:** 4401 a ticket that's bad, ended or another
 session's, or a signed-in socket's 10 minutes; 4403 a channel it may not read;
@@ -138,6 +141,8 @@ class Socket:
     name: str
     address: str
     ends: datetime | None
+    #: The SHA-256 of its session's token, as the kernel keeps it: None for a visitor.
+    session: str | None = None
     channel: Channel | None = None
     typed: datetime | None = None
     pinged: int = 0
@@ -158,9 +163,12 @@ class Socket:
             await self.socket.close(code=code)
 
 
-def _slug(socket: Socket) -> str | None:
-    """The channel a socket watches, which each frame about one names."""
-    return socket.channel.slug if socket.channel is not None else None
+def _on(socket: Socket, channel_id: str) -> str | None:
+    """The slug of the channel `channel_id` while the socket still watches it,
+    else None: a frame about one channel goes only to a socket still on it, and
+    names it (CodeRabbit on #214)."""
+    channel = socket.channel
+    return channel.slug if channel is not None and str(channel.id) == channel_id else None
 
 
 # --- the hub ----------------------------------------------------------------------------------
@@ -276,51 +284,59 @@ class Hub:
         if kind == "channels":
             await self._channels()
             return
-        watchers = self._watching(cast(str | None, what.get("c")))
+        source = str(what.get("c"))
+        watchers = self._watching(source)
         if not watchers:
             return
         if kind == "typing":
             for each in watchers:
-                if str(each.reader.id) != what.get("u"):
+                slug = _on(each, source)
+                if slug is not None and str(each.reader.id) != what.get("u"):
                     await each.send(
                         {
                             "type": "typing",
-                            "channel": _slug(each),
+                            "channel": slug,
+                            "id": what.get("u"),
                             "name": what.get("n"),
                             "thread": what.get("t"),
                         }
                     )
         elif kind == "gone":
             for each in watchers:
-                await each.send(
-                    {"type": "message.gone", "channel": _slug(each), "id": what.get("m")}
-                )
+                slug = _on(each, source)
+                if slug is not None:
+                    await each.send({"type": "message.gone", "channel": slug, "id": what.get("m")})
         elif kind == "thread":
-            await self._thread(watchers, str(what.get("r")))
+            await self._thread(watchers, source, str(what.get("r")))
         elif kind == "message":
-            await self._message(watchers, str(what.get("m")), str(what.get("e")))
+            await self._message(watchers, source, str(what.get("m")), str(what.get("e")))
 
-    async def _thread(self, watchers: list[Socket], root: str) -> None:
+    async def _thread(self, watchers: list[Socket], source: str, root: str) -> None:
         async with self.database.sessions() as db:
             found = await service.threads(db, [uuid.UUID(root)])
         count, last = found.get(uuid.UUID(root), (0, None))
         for each in watchers:
+            slug = _on(each, source)
+            if slug is None:
+                continue
             await each.send(
                 {
                     "type": "thread.changed",
-                    "channel": _slug(each),
+                    "channel": slug,
                     "id": root,
                     "count": count,
                     "last_at": last.isoformat() if last else None,
                 }
             )
 
-    async def _message(self, watchers: list[Socket], ident: str, event: str) -> None:
+    async def _message(self, watchers: list[Socket], source: str, ident: str, event: str) -> None:
         async with self.database.sessions() as db:
             row = await db.get(Message, uuid.UUID(ident))
             if row is None:
                 for each in watchers:
-                    await each.send({"type": "message.gone", "channel": _slug(each), "id": ident})
+                    slug = _on(each, source)
+                    if slug is not None:
+                        await each.send({"type": "message.gone", "channel": slug, "id": ident})
                 return
             drawn: dict[uuid.UUID | None, dict[str, Any] | None] = {}
             for each in watchers:
@@ -329,7 +345,9 @@ class Hub:
                     drawn[key] = await service.one(db, row, each.reader)
         for each in watchers:
             view = drawn[each.reader.id]
-            slug = _slug(each)
+            slug = _on(each, source)
+            if slug is None:  # it moved to another channel while this was read
+                continue
             if event == "new":
                 if view is not None:
                     await each.send({"type": "message.new", "channel": slug, "message": view})
@@ -395,34 +413,52 @@ class Hub:
             await self.leave(found)
 
     async def _arrive(self, socket: WebSocket, ticket: str | None) -> Socket | None:
-        reader, name, ends = service.VISITOR, "", None
+        reader, name, ends, session = service.VISITOR, "", None, None
         if ticket:
-            account = read_ticket(ticket, socket.cookies.get(SESSION_COOKIE))
-            if account is not None:
+            token = socket.cookies.get(SESSION_COOKIE)
+            account = read_ticket(ticket, token)
+            found: service.Reader | None = None
+            if account is not None and token:
+                session = hashlib.sha256(token.encode("utf-8")).hexdigest()
                 async with self.database.sessions() as db:
-                    found = await service.account(db, account)
+                    # The ticket's session must still count: signed out, it opens nothing (#214).
+                    if await service.session_counts(db, account, session):
+                        found = await service.account(db, account)
                     names = await service.names(db, [account]) if found else {}
             if account is None or found is None:
                 await socket.close(code=BAD_TICKET)
                 return None
             reader, name, ends = found, names.get(account, "A member"), clock.now() + SIGNED_IN_LIFE
         address = client_address(cast(Request, socket))
-        joined = Socket(socket, reader, name, address, ends)
+        joined = Socket(socket, reader, name, address, ends, session)
         if not await self.join(joined):
             await socket.close(code=TOO_MANY)
             return None
-        if reader.id is not None and not await self._still(reader):
-            # A suspension or role change told while the socket was joining found
-            # no socket to close; it's committed, so this read sees it.
+        try:
+            if reader.id is not None and not await self._still(joined):
+                # A suspension or role change told while the socket was joining found
+                # no socket to close; it's committed, so this read sees it.
+                await self.leave(joined)
+                await socket.close(code=BAD_TICKET)
+                return None
+        except BaseException:
+            # Until `serve` has it, the socket is this method's to let go (CodeRabbit on #214).
             await self.leave(joined)
-            await socket.close(code=BAD_TICKET)
-            return None
+            await joined.close(RESTART)
+            raise
         return joined
 
-    async def _still(self, reader: service.Reader) -> bool:
-        """Whether the account is still active with the roles the socket read."""
+    async def _still(self, socket: Socket) -> bool:
+        """Whether the account is still active with the roles the socket read,
+        and its session still counts."""
+        reader = socket.reader
+        account = cast(uuid.UUID, reader.id)
         async with self.database.sessions() as db:
-            now = await service.account(db, cast(uuid.UUID, reader.id))
+            if socket.session is not None and not await service.session_counts(
+                db, account, socket.session
+            ):
+                return False
+            now = await service.account(db, account)
         return now is not None and now.roles == reader.roles
 
     async def presence_for(self, socket: Socket) -> None:
@@ -452,10 +488,13 @@ class Hub:
                 await ticker
 
     async def _tick(self, socket: Socket) -> None:
-        """A ping every 30 seconds; no pong to the last one, or a signed-in
-        socket's 10 minutes over, closes it."""
+        """A ping every 30 seconds; its session no longer counting, no pong to
+        the last one, or a signed-in socket's 10 minutes over, closes it."""
         while True:
             await asyncio.sleep(PING_EVERY)
+            if socket.session is not None and not await self._session_counts(socket):
+                await socket.close(BAD_TICKET)  # signed out, or every session ended
+                return
             if socket.ponged < socket.pinged:
                 await socket.close(NO_PONG)
                 return
@@ -465,6 +504,16 @@ class Hub:
             socket.pinged += 1
             if not await socket.send({"type": "ping", "n": socket.pinged}):
                 return
+
+    async def _session_counts(self, socket: Socket) -> bool:
+        try:
+            async with self.database.sessions() as db:
+                return await service.session_counts(
+                    db, cast(uuid.UUID, socket.reader.id), cast(str, socket.session)
+                )
+        except Exception:  # Postgres away a moment: the next tick asks again
+            log.exception("community's live hub couldn't check a socket's session")
+            return True
 
     async def _frame(self, socket: Socket, frame: str) -> int | None:
         """What the client sent: None to go on, or the code to close with."""

@@ -60,7 +60,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "format": "uuid"
+                  "maxLength": 80
                 },
                 {
                   "type": "null"
@@ -773,6 +773,10 @@
           "messages": {
             "type": "integer",
             "title": "Messages"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
           }
         },
         "additionalProperties": false,
@@ -789,7 +793,8 @@
           "slow_seconds",
           "announces",
           "archived",
-          "messages"
+          "messages",
+          "version"
         ],
         "title": "AdminChannel"
       },
@@ -1069,6 +1074,18 @@
             "type": "array",
             "maxItems": 20,
             "title": "Announces"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "additionalProperties": false,
@@ -1301,8 +1318,7 @@
           "before": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "uuid"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1318,7 +1334,7 @@
           "before"
         ],
         "title": "Messages",
-        "description": "A page of a channel, oldest first; `before` reads the page older than it."
+        "description": "A page of a channel, oldest first; `before` reads the page older than it:\na place in the channel, so it reads though the message it came from went."
       },
       "NewMessage": {
         "properties": {

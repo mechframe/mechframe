@@ -293,8 +293,20 @@ type EditProps = {
 function EditChannel({ channel, announceable, roles, onClose }: EditProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [draft, setDraft] = useState<Draft>(channel ? draftOf(channel) : BLANK);
-  const [busy, setBusy] = useState(false);
+  const [opened] = useState<Draft>(() => (channel ? draftOf(channel) : BLANK));
+  const [draft, setDraft] = useState<Draft>(opened);
+  // The version the draft edits: a save sends it; someone else's save since is offered back (CodeRabbit on #214).
+  const [version, setVersion] = useState(channel?.version ?? null);
+  const [theirs, setTheirs] = useState<AdminChannel | null>(null);
+  // What's on its way, named on its button (CodeRabbit on #214).
+  const [busy, setBusy] = useState<"save" | "archive" | null>(null);
+  // Dropping a changed draft asks first.
+  const [dropping, setDropping] = useState(false);
+  const changed = JSON.stringify(draft) !== JSON.stringify(opened);
+  const leave = () => {
+    if (changed && !busy) setDropping(true);
+    else onClose();
+  };
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const change = (patch: Partial<Draft>) => {
@@ -305,8 +317,8 @@ function EditChannel({ channel, announceable, roles, onClose }: EditProps) {
     await Promise.all([queryClient.invalidateQueries({ queryKey: ["get", CHANNELS] }), queryClient.invalidateQueries({ queryKey: keys.overview })]);
   };
 
-  const save = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const save = (event?: SubmitEvent<HTMLFormElement>, over?: number) => {
+    event?.preventDefault();
     if (!draft.slug.trim()) {
       setErrors({ slug: "A channel needs a name." });
       return;
@@ -320,10 +332,13 @@ function EditChannel({ channel, announceable, roles, onClose }: EditProps) {
       post_roles: draft.post === "roles" ? draft.post_roles : [],
       slow_seconds: draft.slow_seconds,
       announces: draft.announces,
+      ...(channel ? { version: over ?? version } : {}),
     };
-    setBusy(true);
+    setBusy("save");
     setErrors({});
     setProblem(null);
+    setTheirs(null);
+    setDropping(false);
     void (async () => {
       try {
         if (channel) await api.PUT(CHANNEL, { params: { path: { id: channel.id } }, body });
@@ -332,7 +347,9 @@ function EditChannel({ channel, announceable, roles, onClose }: EditProps) {
         toast({ tone: "success", text: channel ? `#${body.slug} is saved.` : `#${body.slug} is open.` });
         onClose();
       } catch (error) {
-        if (error instanceof ApiProblem && error.code === "community.slug_taken") {
+        if (error instanceof ApiProblem && error.code === "community.channel_changed") {
+          setTheirs(error.extra.channel as AdminChannel);
+        } else if (error instanceof ApiProblem && error.code === "community.slug_taken") {
           setErrors({ slug: error.detail || "Another channel has that name." });
         } else if (error instanceof ApiProblem && Object.keys(error.errors).length) {
           const found: Record<string, string> = {};
@@ -344,14 +361,14 @@ function EditChannel({ channel, announceable, roles, onClose }: EditProps) {
         } else {
           setProblem(error instanceof ApiProblem && error.detail ? error.detail : failureWords(error));
         }
-        setBusy(false);
+        setBusy(null);
       }
     })();
   };
 
   const archive = () => {
     if (!channel) return;
-    setBusy(true);
+    setBusy("archive");
     void (async () => {
       try {
         await api.POST(ARCHIVE, { params: { path: { id: channel.id } } });
@@ -360,14 +377,19 @@ function EditChannel({ channel, announceable, roles, onClose }: EditProps) {
         onClose();
       } catch (error) {
         setProblem(failureWords(error));
-        setBusy(false);
+        setBusy(null);
       }
     })();
   };
 
   return (
-    <Dialog title={channel ? "Edit channel" : "New channel"} onClose={onClose} wide>
-      <form onSubmit={save} className="mf-channels-form">
+    <Dialog title={channel ? "Edit channel" : "New channel"} onClose={leave} wide>
+      <form
+        onSubmit={(event) => {
+          save(event);
+        }}
+        className="mf-channels-form"
+      >
         <Field label="Name" hint="Lowercase, words joined by dashes. It's the channel's address too." error={errors.slug}>
           <Input
             value={draft.slug}
@@ -452,10 +474,14 @@ function EditChannel({ channel, announceable, roles, onClose }: EditProps) {
             ))}
           </Select>
         </Field>
-        {announceable.length ? (
+        {announceable.length || draft.announces.length ? (
           <fieldset className="mf-channels-ticks">
             <legend className="mf-field-label">Posts by itself when there is</legend>
-            {announceable.map((each) => (
+            {[
+              ...announceable,
+              // A type it announces that's no longer offered stays in sight, to untick (CodeRabbit on #214).
+              ...draft.announces.filter((type) => !announceable.some((each) => each.type === type)).map((type) => ({ type, label: type })),
+            ].map((each) => (
               <label key={each.type} className="mf-channels-tick">
                 <input
                   type="checkbox"
@@ -478,15 +504,59 @@ function EditChannel({ channel, announceable, roles, onClose }: EditProps) {
             {problem}
           </p>
         ) : null}
+        {theirs ? (
+          <div className="mf-community-error" role="alert">
+            <p>Someone saved #{theirs.slug} since you opened it.</p>
+            <div className="mf-channels-row-actions">
+              <Button
+                size="small"
+                onClick={() => {
+                  setDraft(draftOf(theirs));
+                  setVersion(theirs.version);
+                  setTheirs(null);
+                }}
+              >
+                Start from theirs
+              </Button>
+              <Button
+                size="small"
+                onClick={() => {
+                  setVersion(theirs.version);
+                  save(undefined, theirs.version);
+                }}
+              >
+                Save mine over theirs
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        {dropping ? (
+          <div className="mf-community-note" role="alert">
+            <p>Drop your changes to {channel ? `#${channel.slug}` : "the new channel"}?</p>
+            <div className="mf-channels-row-actions">
+              <Button size="small" onClick={onClose}>
+                Drop them
+              </Button>
+              <Button
+                size="small"
+                onClick={() => {
+                  setDropping(false);
+                }}
+              >
+                Keep editing
+              </Button>
+            </div>
+          </div>
+        ) : null}
         <div className="mf-dialog-actions mf-channels-actions">
           {channel ? (
-            <Button className="mf-channels-archive" disabled={busy} onClick={archive}>
-              Archive channel
+            <Button className="mf-channels-archive" disabled={busy !== null} onClick={archive}>
+              {busy === "archive" ? "Archiving…" : "Archive channel"}
             </Button>
           ) : null}
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={busy}>
-            {channel ? "Save" : "Open the channel"}
+          <Button onClick={leave}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={busy !== null}>
+            {busy === "save" ? (channel ? "Saving…" : "Opening…") : channel ? "Save" : "Open the channel"}
           </Button>
         </div>
       </form>

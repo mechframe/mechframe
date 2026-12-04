@@ -57,7 +57,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect(signed.status(), await signed.text()).toBe(200);
     await watching(member, `/community/${slug}`, slug);
     await theme(member, name, canvas);
-    const box = member.getByRole("combobox", { name: `Message #${slug}` });
+    const box = member.getByRole("textbox", { name: `Message #${slug}` });
     await box.fill(words);
     await box.press("Enter");
     await expect(member.getByText(words, { exact: true })).toBeVisible();

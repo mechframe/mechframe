@@ -12,9 +12,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
-import { Button, Icon, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
+import { ApiProblem, Button, Icon, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
-import { keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type MessageView, type Messages } from "../api";
+import { keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type Gone, type MessageView } from "../api";
 import { Composer } from "../Composer";
 import { typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
@@ -92,13 +92,19 @@ function Footer({ channel, overview, signedIn, signIn }: { channel: ChannelCard;
   );
 }
 
-function useStickToEnd(count: number) {
+function useStickToEnd(count: number, where: string | null) {
   const feed = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const shown = useRef(where);
   useLayoutEffect(() => {
     const box = feed.current;
+    // Another channel starts at its newest, wherever the last was read (CodeRabbit on #214).
+    if (shown.current !== where) {
+      shown.current = where;
+      atEnd.current = true;
+    }
     if (box && atEnd.current) box.scrollTop = box.scrollHeight;
-  }, [count]);
+  }, [count, where]);
   const onScroll = () => {
     const box = feed.current;
     if (box) atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -126,8 +132,31 @@ export default function Community() {
 
   const page = useQuery({
     queryKey: keys.page(readable ?? ""),
-    queryFn: () => readPage(readable ?? ""),
+    queryFn: async () => {
+      const slug = readable ?? "";
+      const fresh = await readPage(slug);
+      // Read again (a reconnect), the earlier pages the reader loaded are read again too, as far
+      // back as they went, so none is lost and none is stale (CodeRabbit on #214).
+      const had = client.getQueryData<Earlier>(keys.earlier(slug));
+      if (had?.items.length) {
+        let items: MessageView[] = [];
+        let before = fresh.before;
+        while (before && items.length < had.items.length) {
+          const older = await readPage(slug, before);
+          items = [...older.items, ...items];
+          before = older.before;
+        }
+        client.setQueryData<Earlier>(keys.earlier(slug), { items, before });
+      }
+      return fresh;
+    },
     enabled: readable !== null,
+  });
+  // The earlier pages loaded, apart from the newest: set by Earlier messages and the socket.
+  const earlier = useQuery<Earlier | null>({
+    queryKey: keys.earlier(readable ?? ""),
+    queryFn: () => null,
+    enabled: false,
   });
   const thread = useQuery({
     queryKey: keys.thread(threadId ?? ""),
@@ -152,10 +181,14 @@ export default function Community() {
   // Earlier messages that didn't load, with the channel they were for.
   const [olderFailed, setOlderFailed] = useState<{ where: string; error: unknown } | null>(null);
   const olderError = olderFailed && olderFailed.where === readable ? olderFailed : null;
-  const items = page.data?.items ?? [];
-  const { feed, onScroll } = useStickToEnd(items.length);
+  const newest = page.data?.items ?? [];
+  const loaded = earlier.data?.items ?? [];
+  const items = loaded.length ? [...loaded.filter((each) => !newest.some((one) => one.id === each.id)), ...newest] : newest;
+  const before = earlier.data ? earlier.data.before : (page.data?.before ?? null);
+  const { feed, onScroll } = useStickToEnd(items.length, readable);
 
-  if (overview.isError) {
+  // Only with nothing to show: a read again that fails keeps the page, and what's typed in it (CodeRabbit on #214).
+  if (overview.isError && !overview.data) {
     return (
       <main className="mf-community-page">
         <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} />
@@ -171,15 +204,19 @@ export default function Community() {
     setSearch({});
   };
   const loadOlder = async () => {
-    if (!readable || !page.data?.before) return;
+    if (!readable || !before) return;
     setOlder(true);
     setOlderFailed(null);
+    const asked = Date.now();
     try {
-      const earlier = await readPage(readable, page.data.before);
-      // Against the page as it is now: what the socket put there meanwhile stays (CodeRabbit on #214).
-      client.setQueryData<Messages>(keys.page(readable), (now) => ({
-        items: [...earlier.items, ...(now?.items ?? []).filter((each) => !earlier.items.some((one) => one.id === each.id))],
-        before: earlier.before,
+      const found = await readPage(readable, before);
+      // What the socket said went while this was on its way stays gone (CodeRabbit on #214).
+      const went = new Set((client.getQueryData<Gone[]>(keys.gone(readable)) ?? []).filter((each) => each.at >= asked).map((each) => each.id));
+      const kept = found.items.filter((each) => !went.has(each.id));
+      // Against the earlier pages as they are now, apart from the newest, which a read again replaces.
+      client.setQueryData<Earlier>(keys.earlier(readable), (now) => ({
+        items: [...kept, ...(now?.items ?? []).filter((each) => !kept.some((one) => one.id === each.id))],
+        before: found.before,
       }));
     } catch (error) {
       setOlderFailed({ where: readable, error });
@@ -215,6 +252,7 @@ export default function Community() {
           </div>
         ) : null}
       </header>
+      {overview.isError ? <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} inline /> : null}
       <section className="mf-community-app" aria-label="Channels and messages">
         <nav className="mf-community-channels" aria-label="Channels">
           <span className="mf-community-label">Channels</span>
@@ -245,7 +283,7 @@ export default function Community() {
               ) : (
                 <>
                   <div className="mf-community-feed" ref={feed} onScroll={onScroll}>
-                    {page.data?.before ? (
+                    {before ? (
                       <Button size="small" className="mf-community-older" disabled={older} onClick={() => void loadOlder()}>
                         {older ? "Loading…" : "Earlier messages"}
                       </Button>
@@ -281,8 +319,8 @@ export default function Community() {
                       channel={channel}
                       thread={null}
                       replyTo={replyTo}
-                      onCancelReply={() => {
-                        setReplyTo(null);
+                      onCancelReply={(sent) => {
+                        setReply((now) => (sent === undefined || (now !== null && now.message.id === sent) ? null : now));
                       }}
                       onTyping={live.typed}
                       verified={verified}
@@ -305,7 +343,12 @@ export default function Community() {
               <h2 className="mf-community-label">Thread</h2>
               <Button size="small" icon="close" onClick={closeThread} aria-label="Close the thread" />
             </div>
-            {thread.isError || (thread.data && !threadHere) ? <p className="mf-community-empty">This thread isn&rsquo;t here any more.</p> : null}
+            {(thread.isError && thread.error instanceof ApiProblem && thread.error.status === 404) || (thread.data && !threadHere) ? (
+              <p className="mf-community-empty">This thread isn&rsquo;t here any more.</p>
+            ) : thread.isError ? (
+              // Anything else may pass: a way to try again (CodeRabbit on #214).
+              <LoadError what="The thread" error={thread.error} onRetry={() => void thread.refetch()} inline />
+            ) : null}
             {threadHere ? (
               <>
                 <ul className="mf-community-messages">
@@ -329,8 +372,8 @@ export default function Community() {
                     channel={channel}
                     thread={threadId}
                     replyTo={threadReplyTo}
-                    onCancelReply={() => {
-                      setThreadReplyTo(null);
+                    onCancelReply={(sent) => {
+                      setThreadReply((now) => (sent === undefined || (now !== null && now.message.id === sent) ? null : now));
                     }}
                     onTyping={live.typed}
                     verified={verified}
