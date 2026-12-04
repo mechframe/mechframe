@@ -17,6 +17,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - `mechframe upgrade kernel` is in (#111, #114; decision 0053).
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
   - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
+  - `events.listeners(name)` names the modules that hear an event (#219, decision 0087).
 - **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses and uploads (#153, #179; decisions 0072 and 0081); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
@@ -27,8 +28,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
-  | payments | 0.1.4 |
-  | community | 0.1.1 |
+  | payments, shop | 0.1.4, 0.1.0 |
+  | community | 0.1.2 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -37,27 +38,29 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
-- **Next, main lane** (`dev plans/2026-12-03-next-session-m4x-shop.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`). payments 0.1.0 is in (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217); shop 0.1.0 (decision 0087) is next, then downloads, hook 9's first user.
-- **Side lane:** community 0.1.0 is in (#214, ab6eb63, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`, with the kernel's `get_db` and `module_is_on` on `HTTPConnection`. community 0.1.1 sets a picked mention's caret before the next key (#217). VM Website took 0.1.0; next, community 0.1.2 to its boards (its take's CM1 to CM6 and CA1 to CA5, then canvas 149's signed-in states), `dev plans/2026-12-04-side-lane-community-boards.md`. Two lanes run at once ("Two lanes", below).
+- **Next, main lane** (`dev plans/2026-12-04-next-session-m4y-shop-admin.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`).
+  - payments 0.1.0 is in (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217).
+  - shop 0.1.0 is in (#219, 74d8f9c, decision 0087): products held through checkout, orders and rates, with no admin pages yet.
+  - Next is shop 0.1.1: Marketplace › Products, its editor and Orders, to VM Website's boards. VM Website takes shop only after that.
+- **Side lane** (`dev plans/2026-12-04-side-lane-downloads.md`): downloads 0.1.0, hook 9's first user, in a worktree.
+  - community 0.1.0 is in (#214, ab6eb63, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`.
+  - community 0.1.2 is in (#218, 987d410): VM Website's boards, the signed-in states and Channels. VM Website measures it next.
+  - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-03 evening to 2026-12-04, Eastern (Claude Code, the owner's machine): session M4w, the main lane.
+2026-12-04, Eastern (Claude Code, the owner's machine, the owner away on Remote Control): session M4x, the main lane.
 
-- **#211, payments 0.1.0, landed (9aa46d5):** the Marketplace's first PR (`dev plans/contracts/marketplace.md` §2 A, decision 0086).
-  - Stripe's hosted Checkout for any module through `payments.public`, and the signed webhook: each event once, in one transaction, five Stripe events heard and three emitted.
-  - Marketplace › Payments, drawn to VM Website's AdminPayments board, and the Dashboard's step and item.
-  - The kernel's `OWN_ROUTE`, the owner's choice: the Settings form can't save the Stripe key or open the Marketplace.
-  - `stripe` 17.1.0 with hashes. A fake Stripe and a probe seller in the harness, so no suite calls Stripe.
-  - Tests first: contract, backend, Vitest, and e2e in both themes; coverage 92%; `module-contract-lint` clean.
-  - The review's threads in three fix pushes: refunds in part or failed, the notices' order, a currency lock, an index on `payments_refund.by`, and Save waiting for the read after a conflict.
-- **#213, payments 0.1.1:** VM Website's board check of 0.1.0 (its Dev 39, PY1 and PY2, the owner's OK). The small text is the theme's `type.small` set as a whole `font` (it was an invalid `font-size`, so 16px), and the board's spacing, the money note's 10px with it (the owner's yes). Board checks in `payments.spec.ts`, both themes at 1440 and 390.
-- **#215, payments 0.1.2:** VM Website's PY7 (the owner's OK). A provider's name is in the page's own text colour again, inherited from the admin frame, at 14px; `payments.spec.ts` checks it. PY8, `type.small`'s 150% line height, stays: the owner redraws the board to it.
-- **#216, payments 0.1.3:** the owner's picks on PY3 to PY6 (all as recommended) and PY9, through VM Website. Open it is outlined until it's the next step (PY3); Sales tax's switch is labelled as Currency (PY5); the cards sit 20px under the alert (PY9). PY4, PY6 and Check are the board's side. VM Website's take of it measured these closed.
-- **#217, payments 0.1.4:** VM Website's board check of 0.1.3, PY10 to PY13 (the owner's word). A provider's words run to its pill (PY10); Sales tax's row has no rule above it (PY11); a step's mark is 26px with its border inside (PY12); the grid is 20px both ways and stacks at 960px, as every admin board (PY13). With it, community 0.1.1: its Web check failed once on a race, a picked mention's caret set a frame late, so "hi" went as "ih"; the caret is set as the words commit now, with a test that holds the frame.
-- **The side lane** landed community 0.1.0 (#214, ab6eb63) after Codex's and CodeRabbit's three looks, each finding fixed with a test seen failing first.
+- **#219, shop 0.1.0, landed (74d8f9c):** the Marketplace's second PR (`dev plans/contracts/marketplace.md` §2 B, decision 0087).
+  - Products and variants, the cart's quote, checkout holding stock in one transaction with payments' start, payments' three events each acted on once, orders, rates, receipts and the CSV.
+  - The kernel's `events.listeners(name)`, the owner's pick: Delivers offers only the types of modules that hear `shop.order.paid`.
+  - The web is `public.ts`'s reads, the cart and checkout. The admin pages are 0.1.1's.
+  - Tests first: contract and backend (39), Vitest (10), a real race for the last one's second buyer; `module-contract-lint` clean.
+  - The review (Codex's 3 findings, CodeRabbit's 20, then its second look) was answered in two pushes, each fix with a test seen failing first: versions on sales, held lines, what a payment took, limits set during checkouts, a RESTRICT key, refunds holding shipping, erasure kept, a rates lock. Four findings were kept as they were, with reasons given on their threads.
+  - CI's first run met hook 11's `USES` through media's video page: the query's column is typed JSONB now, with its own test.
+- **The side lane** landed community 0.1.2 (#218, 987d410): VM Website's board patch and canvas 149's signed-in states.
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order

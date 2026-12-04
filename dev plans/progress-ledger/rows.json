@@ -850,9 +850,9 @@
    "step": "Step 4: community",
    "status": "next",
    "status_label": "Next",
-   "prs": "#199 #202 #214 #217",
+   "prs": "#199 #202 #214 #217 #218",
    "decisions": "0078 0085",
-   "note": "The side lane's (M20): community's two contracts, approved by the owner 2026-12-02 with each of twelve questions answered (dev plans/contracts/community.md, the channels, 0.1.0; community-dms.md, direct messages, 0.2.0; #199): plain DMs, threads, presence, typing, @mentions and 15-minute edits in the first release, live through Postgres LISTEN/NOTIFY, and paid channels through hook 9 (#200). First, as the owner chose, the kernel's Moderation queue (#202, decision 0078): /admin/moderation drawn to the AdminModeration board, one click with Ban asking first, Handled, the Filters card, the moderators' log with names, the Dashboard's card and Needs you item. Community 0.1.0 (#214, decision 0085), the owner's call 2026-12-03 to build now and patch later: channels read and posted by scope, replies, threads, @mentions, 15-minute edits, holds, slow mode, announcements (a blog post when its writer sends it to the community), reports to the kernel's queue, notices, and the live socket fanned out by Postgres LISTEN/NOTIFY; the Community page to the board's guest view and the Channels screen to AdminChannels, the signed-in parts in the kit's look until 0.1.1 matches VM Website's boards of them, drawn 2026-12-04 (its canvas 149). DMs are 0.2.0's"
+   "note": "The side lane's (M20): community's two contracts, approved by the owner 2026-12-02 with each of twelve questions answered (dev plans/contracts/community.md, the channels, 0.1.0; community-dms.md, direct messages, 0.2.0; #199): plain DMs, threads, presence, typing, @mentions and 15-minute edits in the first release, live through Postgres LISTEN/NOTIFY, and paid channels through hook 9 (#200). First, as the owner chose, the kernel's Moderation queue (#202, decision 0078): /admin/moderation drawn to the AdminModeration board, one click with Ban asking first, Handled, the Filters card, the moderators' log with names, the Dashboard's card and Needs you item. Community 0.1.0 (#214, decision 0085), the owner's call 2026-12-03 to build now and patch later: channels read and posted by scope, replies, threads, @mentions, 15-minute edits, holds, slow mode, announcements (a blog post when its writer sends it to the community), reports to the kernel's queue, notices, and the live socket fanned out by Postgres LISTEN/NOTIFY; the Community page to the board's guest view and the Channels screen to AdminChannels. Community 0.1.2 (#218), the side lane's: VM Website's take of 0.1.0 (CM1 to CM6, CA1 to CA5) and canvas 149's signed-in states (CW1 to CW4); VM Website measures it next. DMs are 0.2.0's"
   },
   {
    "milestone": "MechFrame v1.0",
@@ -2128,11 +2128,11 @@
   },
   {
    "label": "Updated",
-   "value": "2026-11-29"
+   "value": "2026-12-04"
   },
   {
    "label": "main",
-   "value": "8e48530"
+   "value": "74d8f9c"
   }
  ]
 }
