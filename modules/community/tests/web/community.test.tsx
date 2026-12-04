@@ -605,6 +605,22 @@ describe("the Community page", () => {
     expect(within(aside).getByRole("status")).toHaveTextContent("Reconnecting…");
   });
 
+  it("says Reconnecting… in a thread whose read hasn't answered yet (CodeRabbit's third look at #218)", async () => {
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([root]),
+      // The thread's read never answers.
+      "GET /api/community/messages/m1/thread": () => new Promise<Answer>(() => undefined),
+      "POST /api/community/live/ticket": problem(503, "kernel.unavailable"),
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+    const aside = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(aside).findByRole("status")).toHaveTextContent("Reconnecting…");
+    expect(within(aside).queryByRole("list", { name: "Messages in the thread" })).toBeNull();
+    expect(within(aside).queryByText("The thread couldn't be loaded.")).toBeNull();
+  });
+
   it("keeps asking whether a time-out past its end has ended, till the server says so (CodeRabbit on #218)", async () => {
     const until = new Date(Date.now() + 300).toISOString();
     let reads = 0;
