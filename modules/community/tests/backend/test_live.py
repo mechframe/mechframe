@@ -1,0 +1,320 @@
+"""The live hub on real Postgres (`dev plans/contracts/community.md` §2, Live; §7):
+a change's NOTIFY reaches the hub's LISTEN connection once it commits and goes
+to each socket as its reader may see it; a socket that may not read is
+refused; tickets are checked; a suspension closes the person's sockets;
+typing and who's online go out, and online expires. The sockets here are
+stand-ins for Starlette's, so the hub is tested without a server; the route
+itself is in the contract suite."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import uuid
+from collections.abc import AsyncIterator
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+import pytest_asyncio
+from community import live, service
+from community.models import Channel
+from community.schemas import NewMessage
+from fastapi import WebSocketDisconnect
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kernel import Database
+
+from ..conftest import Who, make_person, make_role
+from .conftest import Later, Sent, as_reader, make_channel
+
+pytestmark = [pytest.mark.db, pytest.mark.asyncio(loop_scope="session")]
+
+SESSION = "a-session-token-of-the-test"
+#: How long a test waits for what a socket should hear.
+WAIT = 5.0
+
+
+class FakeSocket:
+    """What the hub uses of Starlette's WebSocket, recording what it's sent."""
+
+    def __init__(
+        self,
+        *,
+        cookies: dict[str, str] | None = None,
+        origin: str | None = None,
+        address: str = "203.0.113.7",
+    ) -> None:
+        self.cookies = cookies or {}
+        self.headers = {"host": "mechframe.test", **({"origin": origin} if origin else {})}
+        self.client = SimpleNamespace(host=address)
+        self.app = SimpleNamespace(state=SimpleNamespace(client_ip_header=""))
+        self.accepted = False
+        self.closed: int | None = None
+        self.sent: list[dict[str, Any]] = []
+        self._incoming: asyncio.Queue[str | None] = asyncio.Queue()
+        self._arrived = asyncio.Event()
+
+    async def accept(self) -> None:
+        self.accepted = True
+
+    async def close(self, code: int = 1000) -> None:
+        if self.closed is None:
+            self.closed = code
+        self._incoming.put_nowait(None)
+        self._arrived.set()
+
+    async def send_text(self, data: str) -> None:
+        if self.closed is not None:
+            raise RuntimeError("closed")
+        self.sent.append(json.loads(data))
+        self._arrived.set()
+
+    async def receive_text(self) -> str:
+        found = await self._incoming.get()
+        if found is None:
+            raise WebSocketDisconnect(1000)
+        return found
+
+    def say(self, what: Any) -> None:
+        self._incoming.put_nowait(what if isinstance(what, str) else json.dumps(what))
+
+    async def heard(self, kind: str, **where: Any) -> dict[str, Any]:
+        """The first message of `kind` (matching `where`), waiting for it."""
+
+        def found() -> dict[str, Any] | None:
+            for each in self.sent:
+                if each.get("type") == kind and all(each.get(k) == v for k, v in where.items()):
+                    return each
+            return None
+
+        async def wait() -> dict[str, Any]:
+            while (each := found()) is None:
+                self._arrived.clear()
+                await self._arrived.wait()
+            return each
+
+        return await asyncio.wait_for(wait(), WAIT)
+
+    async def message(self, kind: str, ident: str) -> dict[str, Any]:
+        """The first `kind` about the message `ident`."""
+
+        async def wait() -> dict[str, Any]:
+            while True:
+                for each in self.sent:
+                    if each.get("type") == kind and each.get("message", {}).get("id") == ident:
+                        return each
+                self._arrived.clear()
+                await self._arrived.wait()
+
+        return await asyncio.wait_for(wait(), WAIT)
+
+    def about(self, ident: str) -> list[dict[str, Any]]:
+        return [each for each in self.sent if each.get("message", {}).get("id") == ident]
+
+    async def closes(self) -> int:
+        async def wait() -> int:
+            while self.closed is None:
+                self._arrived.clear()
+                await self._arrived.wait()
+            return self.closed
+
+        return await asyncio.wait_for(wait(), WAIT)
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def hub(database: Database) -> AsyncIterator[live.Hub]:
+    found = live.Hub(database)
+    yield found
+    for each in list(found.sockets):
+        await each.close(1000)
+    await asyncio.sleep(0.05)
+    if found.running:
+        async with found._lock:
+            await found._stop()
+
+
+_serving: set[asyncio.Task[None]] = set()
+
+
+async def open_socket(
+    hub: live.Hub, who: Who | None = None, *, watch: Channel | None = None, **socket: Any
+) -> FakeSocket:
+    fake = FakeSocket(cookies={live.SESSION_COOKIE: SESSION} if who else None, **socket)
+    ticket = live.ticket_for(who.id, SESSION) if who else None
+    task = asyncio.create_task(hub.serve(fake, ticket))  # type: ignore[arg-type]
+    _serving.add(task)
+    task.add_done_callback(_serving.discard)
+    await fake.heard("online")
+    if watch is not None:
+        fake.say({"watch": watch.slug})
+        await asyncio.sleep(0.1)
+    return fake
+
+
+async def say(
+    db: AsyncSession, who: Who, channel: Channel, body: str, **extra: Any
+) -> dict[str, Any]:
+    found = await service.post(
+        db, await as_reader(db, who), channel.slug, NewMessage(body=body, **extra)
+    )
+    await db.commit()
+    return found
+
+
+async def test_a_committed_message_reaches_each_watching_socket_as_its_reader_sees_it(
+    db: AsyncSession, hub: live.Hub, sent: Sent
+) -> None:
+    channel = await make_channel(db)
+    author = await make_person(db, "Ada")
+    visitor = await open_socket(hub, watch=channel)
+    mine = await open_socket(hub, author, watch=channel)
+    posted = await say(db, author, channel, "Hello, live")
+    assert not (await visitor.message("message.new", posted["id"]))["message"]["mine"]
+    assert (await mine.message("message.new", posted["id"]))["message"]["mine"]
+    sent.held_words = ("spoiler",)
+    held = await say(db, author, channel, "a spoiler")
+    assert (await mine.message("message.new", held["id"]))["message"]["held"]
+    await asyncio.sleep(0.3)
+    assert visitor.about(held["id"]) == []
+
+
+async def test_an_edit_deletes_and_threads_go_out(db: AsyncSession, hub: live.Hub) -> None:
+    channel = await make_channel(db)
+    author = await make_person(db)
+    visitor = await open_socket(hub, watch=channel)
+    root = await say(db, author, channel, "root")
+    await visitor.message("message.new", root["id"])
+    reply = await say(db, author, channel, "in the thread", thread=root["id"])
+    changed = await visitor.heard("thread.changed", id=root["id"])
+    assert changed["count"] == 1
+    await service.edit(db, await as_reader(db, author), uuid.UUID(root["id"]), "root, edited")
+    await db.commit()
+    assert (await visitor.message("message.changed", root["id"]))["message"]["edited"]
+    await service.delete_own(db, await as_reader(db, author), uuid.UUID(reply["id"]))
+    await db.commit()
+    await visitor.heard("message.gone", id=reply["id"])
+
+
+async def test_a_socket_that_may_not_read_a_channel_is_refused(
+    db: AsyncSession, hub: live.Hub
+) -> None:
+    role = await make_role(db)
+    members = await make_channel(db, read="members")
+    roles = await make_channel(db, read="roles", read_roles=[role])
+    visitor = await open_socket(hub)
+    visitor.say({"watch": members.slug})
+    assert await visitor.closes() == live.MAY_NOT_READ
+    other = await open_socket(hub)
+    other.say({"watch": roles.slug})
+    assert await other.closes() == live.NOT_THERE
+    member = await make_person(db)
+    signed_in = await open_socket(hub, member)
+    signed_in.say({"watch": members.slug})
+    signed_in.say({"pong": 0})
+    await asyncio.sleep(0.2)
+    assert signed_in.closed is None
+
+
+async def test_a_ticket_thats_altered_expired_or_another_sessions_is_refused(
+    db: AsyncSession, hub: live.Hub, later: Later
+) -> None:
+    member = await make_person(db)
+    good = live.ticket_for(member.id, SESSION)
+    assert live.read_ticket(good, SESSION) == member.id
+    assert live.read_ticket(good, "another-session") is None
+    assert live.read_ticket(good, None) is None
+    assert live.read_ticket(good[:-4] + "AAAA", SESSION) is None
+    assert live.read_ticket("é" * 10, SESSION) is None
+    fake = FakeSocket(cookies={live.SESSION_COOKIE: "another-session"})
+    await hub.serve(fake, good)  # type: ignore[arg-type]
+    assert fake.closed == live.BAD_TICKET
+    later.by(seconds=61)
+    assert live.read_ticket(good, SESSION) is None
+
+
+async def test_another_sites_page_cant_open_a_socket(hub: live.Hub) -> None:
+    fake = FakeSocket(origin="https://evil.example")
+    await hub.serve(fake, None)  # type: ignore[arg-type]
+    assert fake.closed == live.MAY_NOT_READ
+    assert not fake.accepted
+
+
+async def test_a_suspension_closes_the_persons_sockets_on_every_process(
+    db: AsyncSession, hub: live.Hub
+) -> None:
+    member = await make_person(db)
+    other = await make_person(db)
+    theirs = await open_socket(hub, member)
+    staying = await open_socket(hub, other)
+    await service.close_sockets(db, member.id)
+    await db.commit()
+    assert await theirs.closes() == live.BAD_TICKET
+    await asyncio.sleep(0.2)
+    assert staying.closed is None
+
+
+async def test_typing_goes_to_the_others_watching_at_most_every_3_seconds(
+    db: AsyncSession, hub: live.Hub, later: Later
+) -> None:
+    channel = await make_channel(db)
+    typist = await make_person(db, "Typist")
+    typing = await open_socket(hub, typist, watch=channel)
+    watching = await open_socket(hub, watch=channel)
+    typing.say({"typing": channel.slug})
+    found = await watching.heard("typing")
+    assert found == {"type": "typing", "name": "Typist", "thread": None}
+    typing.say({"typing": channel.slug, "thread": str(uuid.uuid4())})
+    await asyncio.sleep(0.3)
+    assert len([each for each in watching.sent if each["type"] == "typing"]) == 1
+    later.by(seconds=3)
+    typing.say({"typing": channel.slug})
+    await asyncio.sleep(0.3)
+    assert len([each for each in watching.sent if each["type"] == "typing"]) == 2
+    assert not [each for each in typing.sent if each["type"] == "typing"]
+
+
+async def test_who_is_online_goes_out_when_it_changes_and_expires(
+    db: AsyncSession, hub: live.Hub, later: Later
+) -> None:
+    def last(socket: FakeSocket) -> dict[str, Any]:
+        return [each for each in socket.sent if each["type"] == "online"][-1]
+
+    member = await make_person(db, f"Online {uuid.uuid4().hex[:6]}")
+    signed_in = await open_socket(hub, member)
+    other = await make_person(db, f"Also {uuid.uuid4().hex[:6]}")
+    await service.mark_seen(db, [other.id])
+    await db.commit()
+    await hub.presence()
+    assert {"Online", "Also"} <= {name.split()[0] for name in last(signed_in)["names"]}
+    visitor = await open_socket(hub)
+    assert last(visitor)["names"] == []
+    assert last(visitor)["count"] >= 2
+    later.by(seconds=76)
+    await hub.presence()
+    names = last(signed_in)["names"]
+    assert any(name.startswith("Online") for name in names)
+    assert not any(name.startswith("Also") for name in names)
+
+
+async def test_past_5_sockets_for_an_account_the_next_is_refused(
+    db: AsyncSession, hub: live.Hub
+) -> None:
+    member = await make_person(db)
+    for _ in range(live.MOST_PER_ACCOUNT):
+        await open_socket(hub, member)
+    fake = FakeSocket(cookies={live.SESSION_COOKIE: SESSION})
+    await hub.serve(fake, live.ticket_for(member.id, SESSION))  # type: ignore[arg-type]
+    assert fake.closed == live.TOO_MANY
+
+
+async def test_a_frame_it_cant_read_closes_the_socket_and_the_last_stops_the_hub(
+    hub: live.Hub,
+) -> None:
+    for frame in ("not json", json.dumps({"shout": 1}), "x" * 600, json.dumps([1])):
+        fake = await open_socket(hub)
+        fake.say(frame)
+        assert await fake.closes() == live.CANT_READ
+    await asyncio.sleep(0.1)
+    assert not hub.sockets
+    assert not hub.running
