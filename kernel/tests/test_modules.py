@@ -160,6 +160,19 @@ def _module_with_socket(module_id: str) -> InstalledModule:
     return InstalledModule(manifest(module_id), router=router)
 
 
+def _module_with_a_quiet_socket(module_id: str) -> InstalledModule:
+    router = APIRouter()
+
+    @router.websocket("/live", dependencies=[Depends(public)])
+    async def live(websocket: WebSocket, db: AsyncSession = Depends(get_db)) -> None:
+        # The request's session, as the socket starts to be served: the switch's own.
+        await websocket.accept()
+        await websocket.send_text("holding" if db.in_transaction() else "free")
+        await websocket.close()
+
+    return InstalledModule(manifest(module_id), router=router)
+
+
 async def _socket_says(app: FastAPI, path: str) -> list[dict[str, Any]]:
     """A socket opened on `app` in process, as a server would hand it over: what the app sent."""
     sent: list[dict[str, Any]] = []
@@ -212,6 +225,21 @@ async def test_a_modules_socket_reads_the_database_and_is_off_with_it(
             "status": 404,
             "headers": off[0]["headers"],
         }
+
+
+async def test_a_modules_socket_holds_no_connection_for_the_switchs_read(
+    app_factory: AppFactory,
+) -> None:
+    """A socket is served for minutes or hours, and the request's session lives as long: the
+    switch reads the modules on through a session of its own, closed before the socket is
+    served, so no connection stays out of the pool for it (Codex on #214)."""
+    module_id = unique_id("quiet")
+    app = app_factory([_module_with_a_quiet_socket(module_id)])
+    async with Client(app):
+        app.state.modules.ttl = 0  # every handshake reads the switch from the database
+        said = await _socket_says(app, f"/api/{module_id}/live")
+        assert said[0]["type"] == "websocket.accept"
+        assert said[1]["text"] == "free"
 
 
 async def test_modules_left_out_of_MODULES_are_never_mounted_on(app_factory: AppFactory) -> None:

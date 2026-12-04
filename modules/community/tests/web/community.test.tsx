@@ -325,6 +325,52 @@ describe("the Community page", () => {
     expect(screen.getByText("2 online now")).toBeInTheDocument();
   });
 
+  it("puts a message back in place of its placeholder when a moderator lets it through", async () => {
+    // Held after an edit, a message its thread hangs on reads as deleted for everyone else; a
+    // dismissal sends it again as new, which takes the placeholder's place (Codex on #214).
+    const placeholder = message("m1", { author: null, html: null, thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: page([placeholder]),
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root: placeholder, items: [message("r1", { thread_id: "m1", html: "<p>A reply</p>" })] } },
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community] });
+    expect(await screen.findByText("A reply")).toBeInTheDocument();
+    expect(screen.getAllByText("This message was deleted.")).toHaveLength(2);
+
+    const live = await socket();
+    live.open();
+    live.hear({ type: "message.new", message: message("m1", { html: "<p>Back again</p>", thread: placeholder.thread }) });
+    await waitFor(() => {
+      expect(screen.getAllByText("Back again")).toHaveLength(2);
+    });
+    expect(screen.queryByText("This message was deleted.")).toBeNull();
+  });
+
+  it("never opens a signed-in reader's socket without a ticket: it waits and asks again", async () => {
+    let asked = 0;
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([message("m1")]),
+      "POST /api/community/live/ticket": () => {
+        asked += 1;
+        return asked === 1 ? problem(503, "kernel.unavailable") : TICKET;
+      },
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+
+    expect(await screen.findByText("Reconnecting…")).toBeInTheDocument();
+    expect(FakeSocket.made).toHaveLength(0);
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(1);
+      },
+      { timeout: 3000 },
+    );
+    expect(FakeSocket.made[0]?.url).toMatch(/\?ticket=t$/);
+    expect(sentTo(sent, "POST", "/api/community/live/ticket")).toHaveLength(2);
+  });
+
   it("marks my held message, edits mine with its mention kept, and asks before deleting", async () => {
     const mine = message("m1", {
       author: { id: ME, name: "Me", badge: "Fan" },

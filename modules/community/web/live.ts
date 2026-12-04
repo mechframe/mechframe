@@ -41,19 +41,23 @@ function replace(items: MessageView[], message: MessageView): MessageView[] {
   return items.map((each) => (each.id === message.id ? message : each));
 }
 
+/** `message` in its place among `items` when one has its id (a placeholder a dismissal lets through), else at the end. */
+function upsert(items: MessageView[], message: MessageView): MessageView[] {
+  return items.some((each) => each.id === message.id) ? replace(items, message) : [...items, message];
+}
+
 /** Puts what the socket heard in place in the queries of `slug`'s page and its threads. */
 export function apply(client: QueryClient, slug: string, heard: Heard): void {
   const page = keys.page(slug);
   if (heard.type === "message.new") {
     const { message } = heard;
+    // A message held after an edit reads as deleted to the others; a dismissal sends it as new,
+    // and it takes its placeholder's place, in the feed and as an open thread's root (Codex on #214).
     if (message.thread_id === null) {
-      client.setQueryData<Messages>(page, (now) =>
-        now && !now.items.some((each) => each.id === message.id) ? { ...now, items: [...now.items, message] } : now,
-      );
+      client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: upsert(now.items, message) } : now));
+      client.setQueryData<ThreadView>(keys.thread(message.id), (now) => (now ? { ...now, root: message } : now));
     } else {
-      client.setQueryData<ThreadView>(keys.thread(message.thread_id), (now) =>
-        now && !now.items.some((each) => each.id === message.id) ? { ...now, items: [...now.items, message] } : now,
-      );
+      client.setQueryData<ThreadView>(keys.thread(message.thread_id), (now) => (now ? { ...now, items: upsert(now.items, message) } : now));
     }
     return;
   }
@@ -141,6 +145,15 @@ export function useLive(slug: string | null, thread: string | null) {
       reading = undefined;
     };
 
+    // Another try after 1, 2, 4… up to 30 seconds, reading the page again meanwhile.
+    const later = (code?: number) => {
+      tries += 1;
+      setStatus("reconnecting");
+      if (reading === undefined) reading = setInterval(readAgain, READ_AGAIN);
+      const wait = code === TOO_MANY ? MOST_WAIT : Math.min(1000 * 2 ** (tries - 1), MOST_WAIT);
+      timer = setTimeout(() => void open(), wait);
+    };
+
     const open = async () => {
       let ticket: string | null = null;
       if (account) {
@@ -149,6 +162,13 @@ export function useLive(slug: string | null, thread: string | null) {
           ticket = data?.ticket ?? null;
         } catch {
           ticket = null;
+        }
+        if (over) return;
+        // Signed in, never a socket without a ticket: it would miss the reader's own held
+        // messages and be refused their channels (Codex on #214). It tries again instead.
+        if (ticket === null) {
+          later();
+          return;
         }
       }
       if (over) return;
@@ -192,11 +212,7 @@ export function useLive(slug: string | null, thread: string | null) {
           void open();
           return;
         }
-        tries += 1;
-        setStatus("reconnecting");
-        if (reading === undefined) reading = setInterval(readAgain, READ_AGAIN);
-        const wait = event.code === TOO_MANY ? MOST_WAIT : Math.min(1000 * 2 ** (tries - 1), MOST_WAIT);
-        timer = setTimeout(() => void open(), wait);
+        later(event.code);
       };
     };
 
