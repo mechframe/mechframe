@@ -1111,7 +1111,8 @@ async def _sign_up(db: AsyncSession) -> str:
 
 async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
     """What the Community page reads first: the channels, the artists, how many
-    fans, who's online and the site's sign-up mode."""
+    fans, who's online, the site's sign-up mode and when the reader's time-out
+    ends."""
     channels = list(
         await db.scalars(
             select(Channel)
@@ -1154,7 +1155,15 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
         "fans": fans,
         "online": online_for(await online(db), who),
         "sign_up": await _sign_up(db),
+        "timed_out_until": timed_out_until(who),
     }
+
+
+def timed_out_until(who: Reader) -> datetime | None:
+    """When the reader's time-out ends, while one runs (the kernel's `can_post`
+    refuses them till then): the page says it in the composer's place."""
+    until = getattr(who.user, "timed_out_until", None)
+    return until if isinstance(until, datetime) and until > clock.now() else None
 
 
 async def people(db: AsyncSession, who: Reader, slug: str, q: str | None) -> list[dict[str, Any]]:

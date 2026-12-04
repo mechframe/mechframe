@@ -1,20 +1,23 @@
-// One message as its reader sees it (`dev plans/contracts/community.md` §2), drawn as
-// the Community board draws the feed: the author's mark, name, badge and time, "Replying
-// to", the words or an announcement's card, and the Fire pill (reactions, through the
-// kernel's `ReactionParts`, so community requires no module). The reader's own message
-// says when it's held for a moderator, and may be edited for 15 minutes and deleted any
-// time; anyone else's may be reported. A deleted message a thread hangs on reads "This
-// message was deleted.", its thread kept.
+// One message as its reader sees it (`dev plans/contracts/community.md` §2), drawn as the
+// Community board draws the feed (canvas 149): the author's mark (the site's initials in the
+// accent's circle, or a member's dashed ring with the person in it), name, badge and time,
+// "Replying to", the words or an announcement's card, and a row of actions: the Fire pill
+// (reactions, through the kernel's `ReactionParts`, so community requires no module), the
+// thread's link, Reply, Reply in thread, and on the reader's own Edit (for 15 minutes) and
+// Delete, on anyone else's Report. Under 560px the actions are their icons, their names kept
+// for screen readers. A held message says so under a lock, with Edit and Delete only. A
+// deleted message a thread hangs on reads "This message was deleted.", its thread kept.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ApiProblem, Button, Dialog, ReactionParts, TextArea, TimeAgo, useToast } from "@/kernel";
 
-import { MESSAGE, MOST, ONE, api, editable, type MessageView } from "./api";
+import { MESSAGE, MOST, ONE, api, editable, type Author, type MessageView } from "./api";
+import { Mark, type MarkName } from "./icons";
 import { apply } from "./live";
 import { ReportButton } from "./Report";
-import { fromMentions, toMentions, type Mention } from "./words";
+import { fromMentions, initials, toMentions, type Mention } from "./words";
 
 export const HELD = "Waiting for a moderator. Only you can see this.";
 export const DELETED = "This message was deleted.";
@@ -22,22 +25,40 @@ export const DELETED = "This message was deleted.";
 type Props = {
   message: MessageView;
   slug: string;
-  /** Whether the reader may post here: Reply shows only then. */
+  /** Whether the reader may write here now: Reply and Reply in thread show only then. */
   canPost: boolean;
   signedIn: boolean;
+  /** The Artists' accounts: their badge's dot is the accent's. */
+  artists: ReadonlySet<string>;
   /** In a thread's panel, where a message has no thread of its own. */
   inThread?: boolean;
   onReply?: (message: MessageView) => void;
   onThread?: (message: MessageView) => void;
 };
 
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/);
-  const letters = words.length > 1 ? `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}` : name.slice(0, 2);
-  return letters.toUpperCase();
+/** A message's action: its icon and its name, the name only for screen readers on a phone. */
+export function Act({ icon, label, wide = false, onClick, ...rest }: { icon?: MarkName; label: ReactNode; wide?: boolean; onClick: () => void; "aria-label"?: string }) {
+  return (
+    <button type="button" className={wide ? "mf-community-act mf-community-act--wide" : "mf-community-act"} onClick={onClick} {...rest}>
+      {icon ? <Mark name={icon} /> : null}
+      <span className="mf-community-act-label">{label}</span>
+    </button>
+  );
 }
 
-export function Message({ message, slug, canPost, signedIn, inThread = false, onReply, onThread }: Props) {
+/** An author's badge, its dot the accent's for an Artist, the second accent's for the site's own. */
+export function Badge({ author, artists }: { author: Author; artists: ReadonlySet<string> }) {
+  if (!author.badge) return null;
+  const tone = author.id === null ? " mf-community-badge-dot--site" : artists.has(author.id) ? " mf-community-badge-dot--artist" : "";
+  return (
+    <span className="mf-community-badge">
+      <span className={`mf-community-badge-dot${tone}`} aria-hidden="true" />
+      {author.badge}
+    </span>
+  );
+}
+
+export function Message({ message, slug, canPost, signedIn, artists, inThread = false, onReply, onThread }: Props) {
   const client = useQueryClient();
   const toast = useToast();
   const ids = useId();
@@ -51,16 +72,21 @@ export function Message({ message, slug, canPost, signedIn, inThread = false, on
   if (message.html === null && card === null) {
     return (
       <li className="mf-community-message mf-community-message--gone" id={`message-${message.id}`}>
-        <span className="mf-community-mark mf-community-mark--empty" aria-hidden="true" />
+        <span className="mf-community-mark mf-community-mark--gone" aria-hidden="true" />
         <div className="mf-community-main">
           <p className="mf-community-deleted">{DELETED}</p>
-          {!inThread && message.thread ? <ThreadLink message={message} onThread={onThread} /> : null}
+          {!inThread && message.thread ? (
+            <div className="mf-community-actions">
+              <ThreadLink message={message} onThread={onThread} />
+            </div>
+          ) : null}
         </div>
       </li>
     );
   }
 
   const name = author?.name ?? "";
+  const site = author !== null && author.id === null;
   const save = async () => {
     if (!editing) return;
     const body = toMentions(editing.text, editing.mentions);
@@ -104,20 +130,25 @@ export function Message({ message, slug, canPost, signedIn, inThread = false, on
     }
   };
 
+  const startEditing = () => {
+    setEditing(fromMentions(message.source ?? "", message.html ?? ""));
+  };
+
   return (
-    <li className={message.held ? "mf-community-message mf-community-message--held" : "mf-community-message"} id={`message-${message.id}`}>
-      <span className={author?.id ? "mf-community-mark" : "mf-community-mark mf-community-mark--site"} aria-hidden="true">
-        {initials(name)}
-      </span>
+    <li className={card ? "mf-community-message mf-community-message--card" : "mf-community-message"} id={`message-${message.id}`}>
+      {site ? (
+        <span className="mf-community-mark mf-community-mark--site" aria-hidden="true">
+          {initials(name)}
+        </span>
+      ) : (
+        <span className="mf-community-mark" aria-hidden="true">
+          <Mark name="person" size={20} />
+        </span>
+      )}
       <div className="mf-community-main">
         <p className="mf-community-head">
           <span className="mf-community-name">{name}</span>
-          {author?.badge ? (
-            <span className="mf-community-badge">
-              <span className="mf-community-badge-dot" aria-hidden="true" />
-              {author.badge}
-            </span>
-          ) : null}
+          {author ? <Badge author={author} artists={artists} /> : null}
           <TimeAgo at={message.at} className="mf-community-time" />
           {message.edited ? <span className="mf-community-time">(edited)</span> : null}
         </p>
@@ -133,6 +164,7 @@ export function Message({ message, slug, canPost, signedIn, inThread = false, on
             </label>
             <TextArea
               id={`${ids}-edit`}
+              className="mf-community-edit-box"
               rows={3}
               maxLength={MOST * 2}
               value={editing.text}
@@ -146,11 +178,11 @@ export function Message({ message, slug, canPost, signedIn, inThread = false, on
               </p>
             ) : null}
             <div className="mf-community-edit-end">
-              <Button variant="primary" size="small" disabled={busy} onClick={() => void save()}>
+              <Button variant="primary" className="mf-community-save" disabled={busy} onClick={() => void save()}>
                 {busy ? "Saving…" : "Save"}
               </Button>
               <Button
-                size="small"
+                className="mf-community-cancel"
                 onClick={() => {
                   setEditing(null);
                   setFailed(null);
@@ -173,60 +205,49 @@ export function Message({ message, slug, canPost, signedIn, inThread = false, on
           // The words are drawn on the server for each read: escaped, links made links and cleaned by nh3.
           <div className="mf-community-words" dangerouslySetInnerHTML={{ __html: message.html ?? "" }} />
         )}
-        {message.held ? <p className="mf-community-held">{HELD}</p> : null}
-        {!editing ? (
+        {message.held ? (
+          <p className="mf-community-held">
+            <Mark name="lock" size={14} />
+            {HELD}
+          </p>
+        ) : null}
+        {!editing && !card ? (
           <div className="mf-community-actions">
-            {!message.held && !card ? <ReactionParts type={MESSAGE} id={message.id} keys={["fire"]} small /> : null}
+            {!message.held ? <ReactionParts type={MESSAGE} id={message.id} keys={["fire"]} small /> : null}
+            {!inThread && !message.held && message.thread ? <ThreadLink message={message} onThread={onThread} /> : null}
             {canPost && !message.held && onReply ? (
-              <button
-                type="button"
-                className="mf-community-action"
+              <Act
+                icon="reply"
+                label="Reply"
                 onClick={() => {
                   onReply(message);
                 }}
-              >
-                Reply
-              </button>
+              />
             ) : null}
-            {!inThread && !message.held && !card && onThread && (canPost || message.thread) ? (
-              message.thread ? (
-                <ThreadLink message={message} onThread={onThread} />
-              ) : (
-                <button
-                  type="button"
-                  className="mf-community-action"
-                  onClick={() => {
-                    onThread(message);
-                  }}
-                >
-                  Reply in thread
-                </button>
-              )
-            ) : null}
-            {editable(message) ? (
-              <button
-                type="button"
-                className="mf-community-action"
+            {canPost && !inThread && !message.held && onThread ? (
+              <Act
+                icon="thread"
+                label="Reply in thread"
                 onClick={() => {
-                  setEditing(fromMentions(message.source ?? "", message.html ?? ""));
+                  onThread(message);
                 }}
-              >
-                Edit
-              </button>
+              />
             ) : null}
+            {editable(message) ? <Act icon="pencil" label="Edit" onClick={startEditing} /> : null}
             {message.mine ? (
               <button
                 type="button"
-                className="mf-community-action"
+                className="mf-community-act"
                 ref={deleteRef}
                 onClick={() => {
                   setAsking(true);
                 }}
               >
-                Delete
+                <Mark name="trash" />
+                <span className="mf-community-act-label">Delete</span>
               </button>
             ) : null}
-            {!message.mine && !card && signedIn ? <ReportButton id={message.id} name={name} /> : null}
+            {!message.mine && signedIn ? <ReportButton id={message.id} name={name} /> : null}
           </div>
         ) : null}
       </div>
@@ -238,12 +259,13 @@ export function Message({ message, slug, canPost, signedIn, inThread = false, on
             setAsking(false);
           }}
         >
-          <p>It goes for everyone, and this can&rsquo;t be undone.</p>
+          <p className="mf-community-dialog-words">It goes for everyone, and this can&rsquo;t be undone.</p>
           <div className="mf-community-dialog-end">
-            <Button variant="primary" disabled={busy} onClick={() => void remove()}>
+            <Button variant="primary" className="mf-community-dialog-go" disabled={busy} onClick={() => void remove()}>
               {busy ? "Deleting…" : "Delete"}
             </Button>
             <Button
+              className="mf-community-dialog-stop"
               onClick={() => {
                 setAsking(false);
               }}
@@ -257,27 +279,34 @@ export function Message({ message, slug, canPost, signedIn, inThread = false, on
   );
 }
 
+/** "[n] replies · last [time]", in the second accent: opens the thread. */
 function ThreadLink({ message, onThread }: { message: MessageView; onThread?: ((message: MessageView) => void) | undefined }) {
   const thread = message.thread;
   if (!thread) return null;
   const words = thread.count === 1 ? "1 reply" : `${String(thread.count)} replies`;
+  const last = (
+    <span className="mf-community-last">
+      {" · last "}
+      <TimeAgo at={thread.last_at} />
+    </span>
+  );
   return onThread ? (
     <button
       type="button"
-      className="mf-community-thread-link"
+      className="mf-community-act mf-community-act--wide mf-community-thread-link"
       onClick={() => {
         onThread(message);
       }}
     >
+      <Mark name="thread" />
       {words}
-      <span className="mf-community-time">
-        {" · last "}
-        <TimeAgo at={thread.last_at} />
-      </span>
+      {last}
     </button>
   ) : (
-    <Link className="mf-community-thread-link" to={`?thread=${message.id}`}>
+    <Link className="mf-community-act mf-community-act--wide mf-community-thread-link" to={`?thread=${message.id}`}>
+      <Mark name="thread" />
       {words}
+      {last}
     </Link>
   );
 }

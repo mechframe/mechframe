@@ -1,38 +1,45 @@
 // The Community page, `/community` (the first channel) and `/community/:slug`
-// (`dev plans/contracts/community.md` §2, The web), as VM Website's Community board
-// draws it: the heading and its line, then the channels, the feed with the composer
-// under it, and the Artists, the fans' count and who's online beside it. A thread opens
-// in place of that column (`?thread=`). New messages, edits, deletes, threads and typing
-// arrive through the live socket while the page is open (`live.ts`).
-//
-// The board draws a guest's view; the signed-in composer, threads, typing, who's online,
-// editing and the picker follow the contract's words until VM Website draws them
-// (the owner, 2026-12-03), and a patch matches the drawings then.
+// (`dev plans/contracts/community.md` §2, The web), as VM Website's Community board draws
+// it (canvas 149, its 23 states): the display heading, its lead and Join free beside it;
+// then the chat's box, the channels, the feed with its foot under it (the composer, or what
+// the reader may do instead), and the people beside it: the Artists, the fans' count and
+// who's online. A thread opens in the people's place (`?thread=`), 380px wide, and takes the
+// messages' place below 1100px. New messages, edits, deletes, threads and typing arrive
+// through the live socket while the page is open (`live.ts`).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
-import { ApiProblem, Button, Icon, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
+import { ApiProblem, Button, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
 import { SAID_FOR, keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type MessageView, type Said } from "../api";
 import { Composer } from "../Composer";
+import { Mark } from "../icons";
 import { caughtUp, typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
+import { initials, timedOutWords } from "../words";
 import "../community.css";
 
 const LEAD = "Talk music, art and battles with the collective and other fans. Free to join.";
-const DESCRIPTION = "Talk with the artists and fans: the channels, and what's new.";
+/** The page's line, as the server copy says it (`server_copy.py`): the board's lead. */
+const DESCRIPTION = LEAD;
 
-function Locked({ channel, signedIn, signIn }: { channel: ChannelCard; signedIn: boolean; signIn: string }) {
+function joinPath(slug: string): string {
+  return `/sign-up?next=${encodeURIComponent(`/community/${slug}`)}`;
+}
+
+function Locked({ channel, signedIn, signIn, open }: { channel: ChannelCard; signedIn: boolean; signIn: string; open: boolean }) {
   return (
     <div className="mf-community-locked">
-      <Icon name="lock" />
+      <span className="mf-community-lock" aria-hidden="true">
+        <Mark name="lock" size={28} />
+      </span>
       {channel.offers.length ? (
         <>
           <p>#{channel.slug} is for members of a plan.</p>
           <div className="mf-community-row">
             {channel.offers.map((offer) => (
-              <LinkButton key={`${offer.module}-${offer.link}`} to={offer.link} variant="primary">
+              <LinkButton key={`${offer.module}-${offer.link}`} to={offer.link} variant="primary" className="mf-community-button">
                 {offer.label}
               </LinkButton>
             ))}
@@ -41,18 +48,30 @@ function Locked({ channel, signedIn, signIn }: { channel: ChannelCard; signedIn:
       ) : signedIn ? (
         <p>#{channel.slug} is for some members only.</p>
       ) : (
-        <p>
-          <Link to={signIn}>Sign in</Link> to read #{channel.slug}.
-        </p>
+        // CW4: the words, with Sign in and Join free.
+        <>
+          <p>Sign in to read #{channel.slug}.</p>
+          <div className="mf-community-row">
+            <LinkButton to={signIn} variant="primary" className="mf-community-button">
+              Sign in
+            </LinkButton>
+            {open ? (
+              <LinkButton to={joinPath(channel.slug)} className="mf-community-button">
+                Join free
+              </LinkButton>
+            ) : null}
+          </div>
+        </>
       )}
     </div>
   );
 }
 
+/** Who's typing, in the feed's foot over its padding, so nothing moves. */
 function TypingLine({ typing }: { typing: Typing[] }) {
   const words = typingWords(typing.map((each) => each.name));
   return (
-    <p className="mf-community-typing" aria-live="polite">
+    <p className="mf-community-typing" aria-live="polite" data-typing={words ? "true" : undefined}>
       {words ?? ""}
     </p>
   );
@@ -71,24 +90,40 @@ function byThemselves(types: readonly string[]): string {
 function Footer({ channel, overview, signedIn, signIn }: { channel: ChannelCard; overview: Overview; signedIn: boolean; signIn: string }) {
   const automatic = channel.announces.length ? ` ${byThemselves(channel.announces)} appear by themselves.` : "";
   if (!signedIn && channel.post === "members") {
-    return (
-      <div className="mf-community-foot">
+    // CM5: Join free alone; Sign in where nobody may join.
+    return overview.sign_up === "open" ? (
+      <>
         <span className="mf-community-foot-words">Join free to chat in #{channel.slug}.</span>
-        {overview.sign_up === "open" ? (
-          <LinkButton to={`/sign-up?next=${encodeURIComponent(`/community/${channel.slug}`)}`} variant="primary">
-            Join free
-          </LinkButton>
-        ) : null}
-        <LinkButton to={signIn}>Sign in</LinkButton>
-      </div>
+        <LinkButton to={joinPath(channel.slug)} variant="primary" className="mf-community-button">
+          Join free
+        </LinkButton>
+      </>
+    ) : (
+      <>
+        <span className="mf-community-foot-words">Sign in to chat in #{channel.slug}.</span>
+        <LinkButton to={signIn} variant="primary" className="mf-community-button">
+          Sign in
+        </LinkButton>
+      </>
     );
   }
+  // CM4: "Only the collective posts here." under a channel only its roles post in.
   return (
-    <div className="mf-community-foot">
-      <span className="mf-community-quiet">
-        {channel.post === "nobody" ? `Nobody writes here.${automatic}` : `Only some members post here.${automatic}`}
-      </span>
-    </div>
+    <span className="mf-community-quiet">
+      {channel.post === "nobody" ? `Nobody writes here.${automatic}` : channel.post === "roles" ? `Only the collective posts here.${automatic}` : `Only some members post here.${automatic}`}
+    </span>
+  );
+}
+
+/** What a signed-in reader who may post sees in the composer's place while they can't yet. */
+function Unverified() {
+  return (
+    <p className="mf-community-cant">
+      Confirm your email address to post: the link is in the mail we sent you.{" "}
+      <Link className="mf-community-link" to="/account">
+        Your account
+      </Link>
+    </p>
   );
 }
 
@@ -212,13 +247,26 @@ export default function Community() {
   const items = loaded.length ? [...loaded.filter((each) => !newest.some((one) => one.id === each.id)), ...newest] : newest;
   const before = earlier.data ? earlier.data.before : (page.data?.before ?? null);
   const { feed, onScroll } = useStickToEnd(items.length, readable);
+  // A time-out the server says runs: when it ends, the overview is read again and the composer
+  // comes back (the timer's longest wait is the browser's, about 24 days).
+  const until = overview.data?.timed_out_until ?? null;
+  useEffect(() => {
+    if (until === null) return;
+    const wait = Math.min(Math.max(Date.parse(until) - Date.now(), 0) + 500, 2_147_483_647);
+    const timer = window.setTimeout(() => void client.invalidateQueries({ queryKey: keys.overview }), wait);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [until, client]);
 
   // Only with nothing to show: a read again that fails keeps the page, and what's typed in it (CodeRabbit on #214).
   if (overview.isError && !overview.data) {
     return (
-      <main className="mf-community-page">
-        <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} />
-      </main>
+      <div className="mf-community-page">
+        <div className="mf-community-hero">
+          <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} />
+        </div>
+      </div>
     );
   }
   if (overview.data && asked && !channel) return <NotFound />;
@@ -258,193 +306,243 @@ export default function Community() {
   const heading = asked && channel ? `#${channel.slug}` : "Community";
   const typingHere = live.typing.filter((each) => each.thread === null);
   const typingThread = live.typing.filter((each) => each.thread !== null && each.thread === threadId);
+  const timedOut = until;
+  // Whether the reader may write here now: Reply and the composer show only then.
   const canPost = Boolean(channel?.can_post);
+  const canWrite = canPost && verified && timedOut === null;
+  const artists = new Set((overview.data?.artists ?? []).flatMap((each) => (each.id ? [each.id] : [])));
+  const open = overview.data?.sign_up === "open";
+  const threadOpen = Boolean(threadId && channel?.can_read);
+
+  /** The composer's place when the reader may post but can't yet, or can't here at all. */
+  const cantWrite = (where: "channel" | "thread") => {
+    // A time-out first: confirming the address wouldn't let them post until it ends.
+    if (canPost && timedOut) return <p className="mf-community-cant">{timedOutWords(timedOut)}</p>;
+    if (canPost && !verified) return <Unverified />;
+    if (where === "thread") return !signedIn && session.status !== "loading" ? <p className="mf-community-cant">Join free to reply in the thread.</p> : null;
+    return overview.data && channel && session.status !== "loading" ? <Footer channel={channel} overview={overview.data} signedIn={signedIn} signIn={signIn} /> : null;
+  };
 
   return (
-    <main className="mf-community-page">
+    <div className="mf-community-page">
       <Seo
         title={site ? `${heading} · ${site.name}` : heading}
         description={asked && channel ? (channel.topic ?? `The #${channel.slug} channel.`) : DESCRIPTION}
         path={asked ? `/community/${asked}` : "/community"}
       />
-      <header className="mf-community-hero">
-        <h1 className="mf-community-title">Community</h1>
-        <p className="mf-community-lead">{LEAD}</p>
+      <section className="mf-community-hero">
+        <div className="mf-community-heading">
+          <h1 className="mf-community-title">Community</h1>
+          <p className="mf-community-lead">{LEAD}</p>
+        </div>
         {session.status === "signed-out" ? (
           <div className="mf-community-row">
-            {overview.data?.sign_up === "open" ? (
-              <LinkButton to="/sign-up?next=%2Fcommunity" variant="primary">
+            {open ? (
+              <LinkButton to="/sign-up?next=%2Fcommunity" variant="primary" className="mf-community-button">
                 Join free
               </LinkButton>
             ) : null}
-            <LinkButton to={signIn}>Sign in</LinkButton>
+            <LinkButton to={signIn} className="mf-community-button">
+              Sign in
+            </LinkButton>
           </div>
         ) : null}
-      </header>
-      {overview.isError ? <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} inline /> : null}
-      <section className="mf-community-app" aria-label="Channels and messages">
-        <nav className="mf-community-channels" aria-label="Channels">
-          <span className="mf-community-label">Channels</span>
-          <ul>
-            {channels.map((each) => (
-              <li key={each.id}>
-                <Link
-                  to={`/community/${each.slug}`}
-                  className="mf-community-channel"
-                  aria-current={each.slug === channel?.slug ? "page" : undefined}
-                >
-                  <Icon name={each.can_read ? "chat" : "lock"} />
-                  <span>{each.slug}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="mf-community-feed-column">
-          {channel ? (
-            <>
-              <div className="mf-community-channel-head">
-                <h2 className="mf-community-channel-title">#{channel.slug}</h2>
-                {channel.topic ? <span className="mf-community-quiet">{channel.topic}</span> : null}
+      </section>
+      <section className="mf-community-chat" aria-label="Chat">
+        {overview.isError ? <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} inline /> : null}
+        <div className="mf-community-app" data-thread={threadOpen ? "true" : "false"}>
+          <nav className="mf-community-channels" aria-label="Channels">
+            <span className="mf-community-label">Channels</span>
+            <ul>
+              {channels.map((each) => (
+                <li key={each.id}>
+                  <Link
+                    to={`/community/${each.slug}`}
+                    className="mf-community-channel"
+                    aria-current={each.slug === channel?.slug ? "page" : undefined}
+                  >
+                    <Mark name={!each.can_read ? "lock" : each.announces.length ? "megaphone" : "hash"} size={18} />
+                    <span>{each.slug}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="mf-community-msgs">
+            {channel ? (
+              <>
+                <div className="mf-community-channel-head">
+                  <h2 className="mf-community-channel-title">#{channel.slug}</h2>
+                  {channel.topic ? <span className="mf-community-topic">{channel.topic}</span> : null}
+                </div>
+                {!channel.can_read ? (
+                  <Locked channel={channel} signedIn={signedIn} signIn={signIn} open={open} />
+                ) : (
+                  <>
+                    <div className="mf-community-body">
+                      <div className="mf-community-feed" ref={feed} onScroll={onScroll}>
+                        {before ? (
+                          <Button size="small" className="mf-community-older" disabled={older} onClick={() => void loadOlder()}>
+                            {older ? "Loading…" : "Earlier messages"}
+                          </Button>
+                        ) : null}
+                        {olderError ? <LoadError what="Earlier messages" error={olderError.error} onRetry={() => void loadOlder()} inline /> : null}
+                        {page.isError ? <LoadError what="The messages" error={page.error} onRetry={() => void page.refetch()} inline /> : null}
+                        {/* None to show but more before them (announcements of things gone): Earlier messages, not "no messages" (CodeRabbit on #214). */}
+                        {page.data && !items.length && !before ? (
+                          <p className="mf-community-empty">{canPost ? "No messages yet. Say hello." : "No messages yet."}</p>
+                        ) : null}
+                        <ul className="mf-community-messages" aria-label={`Messages in #${channel.slug}`}>
+                          {items.map((message) => (
+                            <Message
+                              key={message.id}
+                              message={message}
+                              slug={channel.slug}
+                              canPost={canWrite}
+                              signedIn={signedIn}
+                              artists={artists}
+                              onReply={setReplyTo}
+                              onThread={openThread}
+                            />
+                          ))}
+                        </ul>
+                      </div>
+                      <TypingLine typing={typingHere} />
+                    </div>
+                    <div className="mf-community-foot">
+                      {live.status === "reconnecting" ? (
+                        <p className="mf-community-status" role="status">
+                          <span className="mf-community-status-dot" aria-hidden="true" />
+                          Reconnecting…
+                        </p>
+                      ) : null}
+                      {canWrite ? (
+                        <Composer
+                          key={channel.slug}
+                          channel={channel}
+                          thread={null}
+                          replyTo={replyTo}
+                          artists={artists}
+                          onCancelReply={(sent) => {
+                            setReply((now) => (sent === undefined || (now !== null && now.message.id === sent) ? null : now));
+                          }}
+                          onTyping={live.typed}
+                        />
+                      ) : (
+                        cantWrite("channel")
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
+            ) : overview.data ? (
+              <p className="mf-community-none">No channels yet.</p>
+            ) : (
+              <p className="mf-community-none">Loading…</p>
+            )}
+          </div>
+          {threadOpen && channel ? (
+            <aside className="mf-community-thread" aria-label="Thread">
+              <div className="mf-community-thread-head">
+                <div className="mf-community-thread-title">
+                  <h2>Thread</h2>
+                  <span className="mf-community-topic">#{channel.slug}</span>
+                </div>
+                <button type="button" className="mf-community-close" onClick={closeThread} aria-label="Close the thread">
+                  <Mark name="close" size={18} />
+                </button>
               </div>
-              {!channel.can_read ? (
-                <Locked channel={channel} signedIn={signedIn} signIn={signIn} />
-              ) : (
-                <>
-                  <div className="mf-community-feed" ref={feed} onScroll={onScroll}>
-                    {before ? (
-                      <Button size="small" className="mf-community-older" disabled={older} onClick={() => void loadOlder()}>
-                        {older ? "Loading…" : "Earlier messages"}
-                      </Button>
-                    ) : null}
-                    {olderError ? <LoadError what="Earlier messages" error={olderError.error} onRetry={() => void loadOlder()} inline /> : null}
-                    {page.isError ? <LoadError what="The messages" error={page.error} onRetry={() => void page.refetch()} inline /> : null}
-                    {/* None to show but more before them (announcements of things gone): Earlier messages, not "no messages" (CodeRabbit on #214). */}
-                    {page.data && !items.length && !before ? (
-                      <p className="mf-community-empty">{canPost ? "No messages yet. Say hello." : "No messages yet."}</p>
-                    ) : null}
-                    <ul className="mf-community-messages" aria-label={`Messages in #${channel.slug}`}>
-                      {items.map((message) => (
+              <div className="mf-community-body">
+                <div className="mf-community-thread-feed">
+                  {threadGone || (thread.data && !threadHere) ? (
+                    <p className="mf-community-none">This thread isn&rsquo;t here any more.</p>
+                  ) : thread.isError ? (
+                    // Anything else may pass: a way to try again (CodeRabbit on #214).
+                    <LoadError what="The thread" error={thread.error} onRetry={() => void thread.refetch()} inline />
+                  ) : null}
+                  {threadHere ? (
+                    <ul className="mf-community-messages" aria-label="Messages in the thread">
+                      <Message message={threadHere.root} slug={channel.slug} canPost={false} signedIn={signedIn} artists={artists} inThread />
+                      <li className="mf-community-rule" aria-hidden="true">
+                        {(threadHere.root.thread?.count ?? threadHere.items.length) === 1 ? "1 reply" : `${String(threadHere.root.thread?.count ?? threadHere.items.length)} replies`}
+                        <span />
+                      </li>
+                      {threadHere.items.map((message) => (
                         <Message
                           key={message.id}
                           message={message}
                           slug={channel.slug}
-                          canPost={canPost}
+                          canPost={canWrite}
                           signedIn={signedIn}
-                          onReply={setReplyTo}
-                          onThread={openThread}
+                          artists={artists}
+                          inThread
+                          onReply={setThreadReplyTo}
                         />
                       ))}
                     </ul>
-                  </div>
-                  <TypingLine typing={typingHere} />
-                  {live.status === "reconnecting" ? (
-                    <p className="mf-community-quiet mf-community-status" role="status">
-                      Reconnecting…
-                    </p>
                   ) : null}
-                  {canPost ? (
+                </div>
+                <TypingLine typing={typingThread} />
+              </div>
+              {threadHere ? (
+                <div className="mf-community-thread-foot">
+                  {canWrite && threadHere.root.html !== null ? (
                     <Composer
-                      key={channel.slug}
+                      key={threadId}
                       channel={channel}
-                      thread={null}
-                      replyTo={replyTo}
+                      thread={threadId}
+                      replyTo={threadReplyTo}
+                      artists={artists}
                       onCancelReply={(sent) => {
-                        setReply((now) => (sent === undefined || (now !== null && now.message.id === sent) ? null : now));
+                        setThreadReply((now) => (sent === undefined || (now !== null && now.message.id === sent) ? null : now));
                       }}
                       onTyping={live.typed}
-                      verified={verified}
                     />
-                  ) : overview.data && session.status !== "loading" ? (
-                    <Footer channel={channel} overview={overview.data} signedIn={signedIn} signIn={signIn} />
-                  ) : null}
-                </>
-              )}
-            </>
+                  ) : (
+                    cantWrite("thread")
+                  )}
+                </div>
+              ) : null}
+            </aside>
           ) : overview.data ? (
-            <p className="mf-community-empty">No channels yet.</p>
-          ) : (
-            <p className="mf-community-empty">Loading…</p>
-          )}
+            <aside className="mf-community-people" aria-label="People">
+              <span className="mf-community-label">Artists</span>
+              <ul className="mf-community-artists" aria-label="Artists">
+                {overview.data.artists.map((artist, index) => (
+                  <li key={artist.id ?? artist.name}>
+                    <span className={index % 2 ? "mf-community-initials mf-community-initials--2" : "mf-community-initials"} aria-hidden="true">
+                      {initials(artist.name)}
+                    </span>
+                    <span className="mf-community-person">{artist.name}</span>
+                  </li>
+                ))}
+              </ul>
+              <span className="mf-community-label mf-community-label--later">Fans</span>
+              <span className="mf-community-count">{overview.data.fans === 1 ? "1 member" : `${overview.data.fans.toLocaleString()} members`}</span>
+              <OnlineList online={live.online ?? overview.data.online} />
+            </aside>
+          ) : null}
         </div>
-        {threadId && channel?.can_read ? (
-          <aside className="mf-community-side mf-community-thread" aria-label="Thread">
-            <div className="mf-community-row mf-community-thread-head">
-              <h2 className="mf-community-label">Thread</h2>
-              <Button size="small" icon="close" onClick={closeThread} aria-label="Close the thread" />
-            </div>
-            {threadGone || (thread.data && !threadHere) ? (
-              <p className="mf-community-empty">This thread isn&rsquo;t here any more.</p>
-            ) : thread.isError ? (
-              // Anything else may pass: a way to try again (CodeRabbit on #214).
-              <LoadError what="The thread" error={thread.error} onRetry={() => void thread.refetch()} inline />
-            ) : null}
-            {threadHere ? (
-              <>
-                <ul className="mf-community-messages">
-                  <Message message={threadHere.root} slug={channel.slug} canPost={false} signedIn={signedIn} inThread />
-                  {threadHere.items.map((message) => (
-                    <Message
-                      key={message.id}
-                      message={message}
-                      slug={channel.slug}
-                      canPost={canPost}
-                      signedIn={signedIn}
-                      inThread
-                      onReply={setThreadReplyTo}
-                    />
-                  ))}
-                </ul>
-                <TypingLine typing={typingThread} />
-                {canPost && threadHere.root.html !== null ? (
-                  <Composer
-                    key={threadId}
-                    channel={channel}
-                    thread={threadId}
-                    replyTo={threadReplyTo}
-                    onCancelReply={(sent) => {
-                      setThreadReply((now) => (sent === undefined || (now !== null && now.message.id === sent) ? null : now));
-                    }}
-                    onTyping={live.typed}
-                    verified={verified}
-                  />
-                ) : null}
-              </>
-            ) : null}
-          </aside>
-        ) : overview.data ? (
-          <aside className="mf-community-side" aria-label="People">
-            <span className="mf-community-label">Artists</span>
-            <ul className="mf-community-people">
-              {overview.data.artists.map((artist) => (
-                <li key={artist.id ?? artist.name}>{artist.name}</li>
-              ))}
-            </ul>
-            <span className="mf-community-label">Fans</span>
-            <span>{overview.data.fans === 1 ? "1 member" : `${overview.data.fans.toLocaleString()} members`}</span>
-            <OnlineList online={live.online ?? overview.data.online} />
-          </aside>
-        ) : null}
       </section>
-    </main>
+    </div>
   );
 }
 
 function OnlineList({ online }: { online: Overview["online"] }) {
   return (
     <>
-      <span className="mf-community-label">Online</span>
+      <span className="mf-community-label mf-community-label--later">Online</span>
       {online.names.length ? (
-        <ul className="mf-community-people">
+        <ul className="mf-community-online" aria-label="Online">
           {online.names.map((name) => (
             <li key={name}>
               <span className="mf-community-online-dot" aria-hidden="true" />
-              {name}
+              <span>{name}</span>
             </li>
           ))}
         </ul>
       ) : null}
-      <span className="mf-community-quiet">{online.count === 1 ? "1 online now" : `${String(online.count)} online now`}</span>
+      <span className="mf-community-count">{online.count === 1 ? "1 online now" : `${String(online.count)} online now`}</span>
     </>
   );
 }

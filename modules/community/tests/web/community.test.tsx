@@ -16,7 +16,7 @@ import { renderApp, testUser } from "@/kernel/testing";
 import type { AdminChannel, ChannelCard, Community, MessageView } from "../../web/api";
 import { typingWords } from "../../web/live";
 import community from "../../web/module.web";
-import { fromMentions, mentionAt, sentLength, toMentions } from "../../web/words";
+import { fromMentions, mentionAt, sentLength, toMentions, whenWords } from "../../web/words";
 
 type Answer = { status: number; body?: unknown };
 type Answers = Record<string, Answer | ((request: Request) => Answer | Promise<Answer>)>;
@@ -135,6 +135,7 @@ function overview(channels: ChannelCard[], given: Partial<Community> = {}): Answ
     fans: 120,
     online: { names: [], count: 3 },
     sign_up: "open",
+    timed_out_until: null,
     ...given,
   };
   return { status: 200, body };
@@ -210,7 +211,7 @@ describe("the Community page", () => {
     expect(within(channels).getByRole("link", { name: "vip" })).toBeInTheDocument();
     expect(await screen.findByText("Catalyst")).toBeInTheDocument();
     expect(screen.getByText("New release").closest("a")).toHaveAttribute("href", "/music/catalyst");
-    expect(screen.getByText("Only some members post here. New releases and posts appear by themselves.")).toBeInTheDocument();
+    expect(screen.getByText("Only the collective posts here. New releases and posts appear by themselves.")).toBeInTheDocument();
     expect(screen.getByText("J Tone")).toBeInTheDocument();
     expect(screen.getByText("120 members")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -327,7 +328,7 @@ describe("the Community page", () => {
     expect(await screen.findByText("Slow mode: one message every 30 seconds.")).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Message #general" }), "Again{Enter}");
     expect(await screen.findByText(/Slow mode: you can post again in (30|29) seconds\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("tells a member who hasn't confirmed their address how to post", async () => {
@@ -335,6 +336,55 @@ describe("the Community page", () => {
     renderApp({ path: "/community/general", modules: [community], session: testUser({ name: "Me", verified: false }) });
     expect(await screen.findByText(/Confirm your email address to post/)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("says when a member's time-out ends in the composer's place", async () => {
+    const until = "2030-01-02T15:04:00Z";
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })], { timed_out_until: until }),
+      [messagesOf("general")]: page([message("m1")]),
+      "POST /api/community/live/ticket": TICKET,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    expect(await screen.findByText(`You can't post until your time-out ends: ${whenWords(until)}.`)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    // Nor Reply, while they can't write.
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  });
+
+  it("says a time-out before an unconfirmed address: confirming it wouldn't let them post yet", async () => {
+    const until = "2030-01-02T15:04:00Z";
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })], { timed_out_until: until }),
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: testUser({ name: "Me", verified: false }) });
+    expect(await screen.findByText(`You can't post until your time-out ends: ${whenWords(until)}.`)).toBeInTheDocument();
+    expect(screen.queryByText(/Confirm your email address to post/)).toBeNull();
+  });
+
+  it("says when a time-out that began meanwhile ends, when a send meets it", async () => {
+    const until = "2030-01-02T15:04:00Z";
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+      [postTo("general")]: problem(403, "kernel.timed_out", { until }),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await user.type(await screen.findByRole("textbox", { name: "Message #general" }), "Hello{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(`You can't post until your time-out ends: ${whenWords(until)}.`);
+  });
+
+  it("asks a visitor to sign in on a members' channel they can't read, with Join free beside it", async () => {
+    routed({ [OVERVIEW]: overview([card("general"), card("crew", { can_read: false })]), [messagesOf("general")]: page([]) });
+    renderApp({ path: "/community/crew", modules: [community] });
+    expect(await screen.findByText("Sign in to read #crew.")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Sign in" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Join free" }).at(-1)).toHaveAttribute("href", "/sign-up?next=%2Fcommunity%2Fcrew");
   });
 
   it("shows what the socket hears at once: a new message, typing, an edit and a delete", async () => {
@@ -507,7 +557,7 @@ describe("the Community page", () => {
 
     await user.type(await screen.findByRole("textbox", { name: "Message #general" }), "First{Enter}");
     expect(await screen.findByText(/Slow mode: you can post again in (30|29) seconds\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("reads the channels again when they change, with no channel on screen", async () => {
@@ -788,7 +838,7 @@ describe("the Community page", () => {
     await waitFor(() => {
       expect(screen.getAllByText(/Slow mode: you can post again in (30|29) seconds\./)).toHaveLength(2);
     });
-    for (const send of screen.getAllByRole("button", { name: "Send" })) expect(send).toBeDisabled();
+    for (const send of screen.getAllByRole("button", { name: "Send" })) expect(send).toHaveAttribute("aria-disabled", "true");
   });
 
   it("starts the thread composer's wait too when the channel's composer sends", async () => {
@@ -813,7 +863,7 @@ describe("the Community page", () => {
     await waitFor(() => {
       expect(within(thread).getByText(/Slow mode: you can post again in (30|29) seconds\./)).toBeInTheDocument();
     });
-    expect(within(thread).getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(within(thread).getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("keeps the earlier messages it loaded when the page is read again, and drops one deleted meanwhile", async () => {
@@ -1174,7 +1224,7 @@ describe("the Community page", () => {
     });
     // An admin turned slow mode off: the wait it had is over (CodeRabbit on #214).
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Send" })).not.toHaveAttribute("aria-disabled");
     });
   });
 
@@ -1201,7 +1251,7 @@ describe("the Community page", () => {
       clock += 60_000; // the thread's composer sits a minute
       await user.type(screen.getByRole("textbox", { name: "Message #general" }), "Hi{Enter}");
       await waitFor(() => {
-        expect(within(thread).getByRole("button", { name: "Send" })).toBeDisabled();
+        expect(within(thread).getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
       });
       // From when the wait began, not from the idle composer's last tick (CodeRabbit on #214).
       expect(within(thread).getByText(/Slow mode: you can post again in 30 seconds\./)).toBeInTheDocument();
@@ -1405,8 +1455,17 @@ describe("the Channels screen", () => {
   };
   const CHANNELS = "/api/community/admin/channels";
   const staff = testUser({ name: "Staff", roles: ["member", "editor"], second_factor: true, permissions: [MANAGE] });
+  const SETTINGS_READ = {
+    status: 200,
+    body: { version: 2, values: { hold_new_member_links: true, new_member_days: 7, hold_repeats: true, badges: ["artist"], member_badge: "Fan" } },
+  };
+  const owner = testUser({ name: "Owner", roles: ["member", "admin"], second_factor: true, permissions: [MANAGE, "kernel.settings.manage"] });
+  /** The standing card, by its title: "Edit channel" or "New channel". */
+  const card = (title: string) => screen.findByRole("region", { name: title });
+  /** A row's pick button: its name starts with the channel's. */
+  const pick = (slug: string) => screen.getByRole("button", { name: new RegExp(`^#${slug}(?![\\w-])`) });
 
-  it("lists the channels with their kind and who posts, and moves one down", async () => {
+  it("lists the channels with their kind and who posts, edits the first, and moves one down from its grip", async () => {
     const sent = routed({
       [`GET ${CHANNELS}`]: { status: 200, body: listed },
       [`PUT ${CHANNELS}/order`]: { status: 200, body: { ...listed, items: [listed.items[1], listed.items[0], listed.items[2]] } },
@@ -1414,7 +1473,7 @@ describe("the Channels screen", () => {
     const user = userEvent.setup();
     renderApp({ path: "/admin/community", modules: [community], session: staff });
 
-    const list = await screen.findByRole("list", { name: "Channels, in order" });
+    const list = await screen.findByRole("list", { name: "Channels" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("#announcements");
@@ -1422,15 +1481,27 @@ describe("the Channels screen", () => {
     expect(rows[0]).toHaveTextContent("The collective only");
     expect(rows[1]).toHaveTextContent("Chat");
     expect(rows[1]).toHaveTextContent("Signed-in members");
+    // No move buttons and no Edit buttons: the grip moves a row, the row itself opens it.
+    expect(screen.queryByRole("button", { name: /^Move #announcements (up|down)$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit #general" })).toBeNull();
+    expect(pick("announcements")).toHaveAttribute("aria-pressed", "true");
+    expect(within(await card("Edit channel")).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
     expect(screen.getByText("#old")).toBeInTheDocument();
     expect(screen.getByText("12 messages")).toBeInTheDocument();
     expect(screen.queryByText("Community settings")).toBeNull();
+    expect(screen.getByRole("link", { name: "View Community" })).toHaveAttribute("href", "/community");
 
-    await user.click(screen.getByRole("button", { name: "Move #announcements down" }));
+    // The top row's grip goes no higher.
+    const grip = screen.getByRole("button", { name: "Move #announcements" });
+    grip.focus();
+    await user.keyboard("{ArrowUp}");
+    expect(sentTo(sent, "PUT", `${CHANNELS}/order`)).toHaveLength(0);
+    await user.keyboard("{ArrowDown}");
     await waitFor(() => {
       expect(sentTo(sent, "PUT", `${CHANNELS}/order`)).toHaveLength(1);
     });
     expect(await json(sentTo(sent, "PUT", `${CHANNELS}/order`)[0])).toEqual({ ids: ["id-general", "id-announcements"] });
+    expect(await screen.findByText("#announcements is number 2 now.")).toBeInTheDocument();
   });
 
   it("opens a new channel, saves an edit, archives one and restores one", async () => {
@@ -1444,17 +1515,19 @@ describe("the Channels screen", () => {
     const user = userEvent.setup();
     renderApp({ path: "/admin/community", modules: [community], session: staff });
 
-    await user.click(await screen.findByRole("button", { name: "New channel" }));
-    let dialog = await screen.findByRole("dialog", { name: "New channel" });
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Art");
-    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Who can post" }), "roles");
-    await user.type(within(dialog).getByRole("textbox", { name: "The roles that post in it" }), "artist, moderator");
-    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Slow mode: time between someone's messages" }), "60");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Something new in Music" }));
-    await user.click(within(dialog).getByRole("button", { name: "Open the channel" }));
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
+    await card("Edit channel");
+    await user.click(screen.getByRole("button", { name: "New channel" }));
+    let form = await card("New channel");
+    expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue("");
+    await user.type(within(form).getByRole("textbox", { name: "Name" }), "Art");
+    await user.selectOptions(within(form).getByRole("combobox", { name: "Who can post" }), "roles");
+    await user.type(within(form).getByRole("textbox", { name: "The roles that post in it" }), "artist, moderator");
+    await user.selectOptions(within(form).getByRole("combobox", { name: "Slow mode: time between someone's messages" }), "60");
+    // The board's words for what a channel posts by itself.
+    expect(within(form).getByRole("switch", { name: "A new blog post" })).not.toBeChecked();
+    await user.click(within(form).getByRole("switch", { name: "A new release" }));
+    await user.click(within(form).getByRole("button", { name: "Open the channel" }));
+    expect(await screen.findByText("#art is open.")).toBeInTheDocument();
     expect(await json(sentTo(sent, "POST", CHANNELS)[0])).toEqual({
       slug: "art",
       topic: null,
@@ -1466,19 +1539,21 @@ describe("the Channels screen", () => {
       announces: ["discography.release"],
     });
 
-    await user.click(screen.getByRole("button", { name: "Edit #general" }));
-    dialog = await screen.findByRole("dialog", { name: "Edit channel" });
-    expect(within(dialog).getByRole("textbox", { name: "Topic" })).toHaveValue("Talk about anything");
-    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Who can read" }), "members");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(pick("general"));
+    expect(pick("general")).toHaveAttribute("aria-pressed", "true");
+    form = await card("Edit channel");
+    expect(within(form).getByRole("textbox", { name: "Topic" })).toHaveValue("Talk about anything");
+    await user.selectOptions(within(form).getByRole("combobox", { name: "Who can read" }), "members");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(sentTo(sent, "PUT", `${CHANNELS}/id-general`)).toHaveLength(1);
     });
     expect(await json(sentTo(sent, "PUT", `${CHANNELS}/id-general`)[0])).toMatchObject({ slug: "general", read: "members", topic: "Talk about anything" });
 
-    await user.click(screen.getByRole("button", { name: "Edit #general" }));
-    dialog = await screen.findByRole("dialog", { name: "Edit channel" });
-    await user.click(within(dialog).getByRole("button", { name: "Archive channel" }));
+    // Still #general's card once it's saved.
+    form = await card("Edit channel");
+    expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue("general");
+    await user.click(within(form).getByRole("button", { name: "Archive channel" }));
     await waitFor(() => {
       expect(sentTo(sent, "POST", `${CHANNELS}/id-general/archive`)).toHaveLength(1);
     });
@@ -1497,11 +1572,12 @@ describe("the Channels screen", () => {
     const user = userEvent.setup();
     renderApp({ path: "/admin/community", modules: [community], session: staff });
 
-    await user.click(await screen.findByRole("button", { name: "New channel" }));
-    const dialog = await screen.findByRole("dialog", { name: "New channel" });
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "general");
-    await user.click(within(dialog).getByRole("button", { name: "Open the channel" }));
-    expect(await within(dialog).findByText("Another channel is called general.")).toBeInTheDocument();
+    await card("Edit channel");
+    await user.click(screen.getByRole("button", { name: "New channel" }));
+    const form = await card("New channel");
+    await user.type(within(form).getByRole("textbox", { name: "Name" }), "general");
+    await user.click(within(form).getByRole("button", { name: "Open the channel" }));
+    expect(await within(form).findByText("Another channel is called general.")).toBeInTheDocument();
   });
 
   it("moves the channel dragged, by its id, though the list changed during the drag", async () => {
@@ -1521,7 +1597,7 @@ describe("the Channels screen", () => {
     const user = userEvent.setup();
     renderApp({ path: "/admin/community", modules: [community], session: staff });
 
-    const list = await screen.findByRole("list", { name: "Channels, in order" });
+    const list = await screen.findByRole("list", { name: "Channels" });
     const row = (slug: string) => within(list).getAllByRole("listitem").find((each) => each.textContent.includes(`#${slug}`)) as HTMLElement;
     fireEvent.dragStart(row("b"), { dataTransfer: { setData: () => undefined, effectAllowed: "" } });
     await user.click(screen.getByRole("button", { name: "Restore #old" }));
@@ -1552,20 +1628,19 @@ describe("the Channels screen", () => {
       session: testUser({ name: "Staff", roles: ["member", "admin"], second_factor: true, permissions: [MANAGE, "auth.user.manage"] }),
     });
 
-    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit channel" });
-    const stored = await within(dialog).findByRole("checkbox", { name: "Member" });
+    const form = await card("Edit channel");
+    const stored = await within(form).findByRole("checkbox", { name: "Member" });
     expect(stored).toBeChecked();
     await user.click(stored);
-    await user.click(within(dialog).getByRole("checkbox", { name: "Artist" }));
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(form).getByRole("checkbox", { name: "Artist" }));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(sentTo(sent, "PUT", `${CHANNELS}/id-general`)).toHaveLength(1);
     });
     expect(await json(sentTo(sent, "PUT", `${CHANNELS}/id-general`)[0])).toMatchObject({ read_roles: ["artist"] });
   });
 
-  it("lets a save that ends late close only its own dialog", async () => {
+  it("lets a save that ends late leave the card on the channel chosen since", async () => {
     let finish: (answer: Answer) => void = () => undefined;
     routed({
       [`GET ${CHANNELS}`]: { status: 200, body: listed },
@@ -1577,22 +1652,20 @@ describe("the Channels screen", () => {
     const user = userEvent.setup();
     renderApp({ path: "/admin/community", modules: [community], session: staff });
 
-    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
-    let dialog = await screen.findByRole("dialog", { name: "Edit channel" });
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await user.click(screen.getByRole("button", { name: "Edit #announcements" }));
-    dialog = await screen.findByRole("dialog", { name: "Edit channel" });
-    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+    await card("Edit channel");
+    await user.click(pick("general"));
+    await user.click(within(await card("Edit channel")).getByRole("button", { name: "Save" }));
+    await user.click(pick("announcements"));
+    expect(within(await card("Edit channel")).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
     act(() => {
       finish({ status: 200, body: channel("general") });
     });
     expect(await screen.findByText("#general is saved.")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Edit channel" })).toBeInTheDocument();
-    expect(within(screen.getByRole("dialog", { name: "Edit channel" })).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+    expect(within(await card("Edit channel")).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+    expect(pick("announcements")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("keeps the channel editor and its draft when reading the channels again fails", async () => {
+  it("keeps the channel card and its draft when reading the channels again fails", async () => {
     let reads = 0;
     routed({
       [`GET ${CHANNELS}`]: () => {
@@ -1602,16 +1675,17 @@ describe("the Channels screen", () => {
     });
     const user = userEvent.setup();
     const { queryClient } = renderApp({ path: "/admin/community", modules: [community], session: staff });
-    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
-    const topic = within(await screen.findByRole("dialog", { name: "Edit channel" })).getByRole("textbox", { name: "Topic" });
+    await card("Edit channel");
+    await user.click(pick("general"));
+    const topic = within(await card("Edit channel")).getByRole("textbox", { name: "Topic" });
     await user.clear(topic);
     await user.type(topic, "Half a new topic");
     await act(async () => {
       await queryClient.refetchQueries({ predicate: (query) => JSON.stringify(query.queryKey).includes("/admin/channels") });
     });
-    // The list stays with a way to read it again, and the editor with its words (CodeRabbit on #214).
+    // The list stays with a way to read it again, and the card with its words (CodeRabbit on #214).
     expect(await screen.findByText("The channels couldn't be loaded.")).toBeInTheDocument();
-    expect(within(screen.getByRole("dialog", { name: "Edit channel" })).getByRole("textbox", { name: "Topic" })).toHaveValue("Half a new topic");
+    expect(within(await card("Edit channel")).getByRole("textbox", { name: "Topic" })).toHaveValue("Half a new topic");
   });
 
   it("says when the sign-up mode can't be read, with a retry", async () => {
@@ -1622,13 +1696,10 @@ describe("the Channels screen", () => {
         reads += 1;
         return reads === 1 ? problem(503, "kernel.unavailable") : overview([], { sign_up: "closed" });
       },
-      "GET /api/kernel/admin/settings/community": {
-        status: 200,
-        body: { version: 2, values: { hold_new_member_links: true, new_member_days: 7, hold_repeats: true, badges: ["artist"], member_badge: "Fan" } },
-      },
+      "GET /api/kernel/admin/settings/community": SETTINGS_READ,
     });
     const user = userEvent.setup();
-    renderApp({ path: "/admin/community", modules: [community], session: testUser({ name: "Owner", roles: ["member", "admin"], second_factor: true, permissions: [MANAGE, "kernel.settings.manage"] }) });
+    renderApp({ path: "/admin/community", modules: [community], session: owner });
 
     const failed = await screen.findByText("The sign-up mode couldn't be loaded.");
     expect(screen.queryByText("Reading the sign-up mode…")).toBeNull();
@@ -1648,22 +1719,29 @@ describe("the Channels screen", () => {
     const user = userEvent.setup();
     renderApp({ path: "/admin/community", modules: [community], session: staff });
 
-    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit channel" });
-    expect(within(dialog).getByRole("checkbox", { name: "Something new in shop.product" })).toBeChecked();
-    await user.type(within(dialog).getByRole("textbox", { name: "Topic" }), "New words");
-    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(within(dialog).getByText("Drop your changes to #general?")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Keep editing" }));
-    await user.click(within(dialog).getByRole("checkbox", { name: "Something new in shop.product" }));
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(within(dialog).getByRole("button", { name: "Saving…" })).toBeDisabled();
+    let form = await card("Edit channel");
+    const marketplace = within(form).getByRole("switch", { name: "Something new in the Marketplace" });
+    expect(marketplace).toBeChecked();
+    await user.type(within(form).getByRole("textbox", { name: "Topic" }), "New words");
+    await user.click(screen.getByRole("button", { name: "New channel" }));
+    expect(within(form).getByText("Drop your changes to #general?")).toBeInTheDocument();
+    await user.click(within(form).getByRole("button", { name: "Keep editing" }));
+    expect(within(form).queryByText("Drop your changes to #general?")).toBeNull();
+    expect(within(form).getByRole("textbox", { name: "Topic" })).toHaveValue("New words");
+    await user.click(within(form).getByRole("switch", { name: "Something new in the Marketplace" }));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(within(form).getByRole("button", { name: "Saving…" })).toBeDisabled();
     act(() => {
       finish({ status: 200, body: channel("general") });
     });
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
+    expect(await screen.findByText("#general is saved.")).toBeInTheDocument();
+
+    // Dropped when the person says so: the card starts a new channel.
+    form = await card("Edit channel");
+    await user.type(within(form).getByRole("textbox", { name: "Topic" }), "More");
+    await user.click(screen.getByRole("button", { name: "New channel" }));
+    await user.click(within(form).getByRole("button", { name: "Drop them" }));
+    expect(within(await card("New channel")).getByRole("textbox", { name: "Name" })).toHaveValue("");
   });
 
   it("sends the version it opened, and offers theirs or yours when someone saved since", async () => {
@@ -1679,13 +1757,14 @@ describe("the Channels screen", () => {
     const user = userEvent.setup();
     renderApp({ path: "/admin/community", modules: [community], session: staff });
 
-    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit channel" });
-    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Who can read" }), "members");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(await within(dialog).findByText(/Someone saved #general since you opened it\./)).toBeInTheDocument();
+    await card("Edit channel");
+    await user.click(pick("general"));
+    const form = await card("Edit channel");
+    await user.selectOptions(within(form).getByRole("combobox", { name: "Who can read" }), "members");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByText(/Someone saved #general since you opened it\./)).toBeInTheDocument();
     expect(await json(sentTo(sent, "PUT", `${CHANNELS}/id-general`)[0])).toMatchObject({ version: 1 });
-    await user.click(within(dialog).getByRole("button", { name: "Save mine over theirs" }));
+    await user.click(within(form).getByRole("button", { name: "Save mine over theirs" }));
     await waitFor(() => {
       expect(sentTo(sent, "PUT", `${CHANNELS}/id-general`)).toHaveLength(2);
     });
@@ -1696,23 +1775,65 @@ describe("the Channels screen", () => {
     const sent = routed({
       [`GET ${CHANNELS}`]: { status: 200, body: listed },
       [OVERVIEW]: overview([], { sign_up: "invite" }),
-      "GET /api/kernel/admin/settings/community": {
-        status: 200,
-        body: { version: 2, values: { hold_new_member_links: true, new_member_days: 7, hold_repeats: true, badges: ["artist"], member_badge: "Fan" } },
-      },
+      "GET /api/kernel/admin/settings/community": SETTINGS_READ,
       "PUT /api/kernel/admin/settings/community": { status: 200, body: { version: 3, changed: ["hold_repeats"], merged: [] } },
     });
     const user = userEvent.setup();
-    renderApp({ path: "/admin/community", modules: [community], session: testUser({ name: "Owner", roles: ["member", "admin"], second_factor: true, permissions: [MANAGE, "kernel.settings.manage"] }) });
+    renderApp({ path: "/admin/community", modules: [community], session: owner });
 
-    expect(await screen.findByText(/Only someone with an invite can make an account\./)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Change it in Settings › Site" })).toHaveAttribute("href", "/admin/settings");
-    expect(screen.getByText("Until they've been around for 7 days.")).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: /Repeated messages wait for a moderator/ }));
-    await user.click(await screen.findByRole("button", { name: "Save" }));
+    const settings = await card("Community settings");
+    expect(within(settings).getByText("Anyone can join")).toBeInTheDocument();
+    expect(await within(settings).findByText(/Only someone with an invite can make an account\./)).toBeInTheDocument();
+    expect(within(settings).getByRole("link", { name: "Change it in Settings › Site" })).toHaveAttribute("href", "/admin/settings");
+    expect(within(settings).getByText("Until they've been around for 7 days.")).toBeInTheDocument();
+    await user.click(within(settings).getByRole("switch", { name: /Repeated messages wait for a moderator/ }));
+    await user.click(within(screen.getByRole("region", { name: "Changes not saved" })).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(sentTo(sent, "PUT", "/api/kernel/admin/settings/community")).toHaveLength(1);
     });
     expect(await json(sentTo(sent, "PUT", "/api/kernel/admin/settings/community")[0])).toEqual({ version: 2, changes: { hold_repeats: false } });
+  });
+
+  it("draws Badges as chips to take off, with Add a role for the roles not chosen", async () => {
+    const sent = routed({
+      [`GET ${CHANNELS}`]: { status: 200, body: listed },
+      [OVERVIEW]: overview([], { sign_up: "open" }),
+      "GET /api/kernel/admin/settings/community": SETTINGS_READ,
+      "GET /api/auth/admin/roles": {
+        status: 200,
+        body: {
+          roles: [
+            { id: "owner", name: "Owner", builtin: true, permissions: [] },
+            { id: "admin", name: "Admin", builtin: true, permissions: [] },
+            { id: "artist", name: "Artist", builtin: true, permissions: [] },
+            { id: "member", name: "Member", builtin: true, permissions: [] },
+          ],
+        },
+      },
+      "PUT /api/kernel/admin/settings/community": { status: 200, body: { version: 3, changed: ["badges"], merged: [] } },
+    });
+    const user = userEvent.setup();
+    renderApp({
+      path: "/admin/community",
+      modules: [community],
+      session: testUser({ name: "Owner", roles: ["member", "admin"], second_factor: true, permissions: [MANAGE, "kernel.settings.manage", "auth.user.manage"] }),
+    });
+
+    const settings = await card("Community settings");
+    const badges = await within(settings).findByRole("group", { name: "Badges" });
+    expect(badges).toHaveAccessibleDescription("The roles whose name shows beside a member's. Their holders are the Artists.");
+    expect(within(badges).getByText("Artist")).toBeInTheDocument();
+    const add = within(badges).getByRole("combobox", { name: "Add a role" });
+    // Not the owner's role, and not one already chosen.
+    expect(within(add).getAllByRole("option").map((each) => each.textContent)).toEqual(["Add a role", "Admin", "Member"]);
+    await user.selectOptions(add, "admin");
+    await user.click(within(badges).getByRole("button", { name: "Remove Artist" }));
+    expect(within(badges).queryByRole("button", { name: "Remove Artist" })).toBeNull();
+    expect(within(badges).getByRole("button", { name: "Remove Admin" })).toBeInTheDocument();
+    await user.click(within(screen.getByRole("region", { name: "Changes not saved" })).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sentTo(sent, "PUT", "/api/kernel/admin/settings/community")).toHaveLength(1);
+    });
+    expect(await json(sentTo(sent, "PUT", "/api/kernel/admin/settings/community")[0])).toEqual({ version: 2, changes: { badges: ["admin"] } });
   });
 });
