@@ -2,8 +2,8 @@
 
 Overwritten every session. This one: 2026-12-03 to 12-04, Claude Code on the owner's machine, session M4w, the main lane (one context compaction partway through).
 - **Landed:** #211, payments 0.1.0 (9aa46d5), the Marketplace's first PR; then #213, payments 0.1.1, VM Website's board parity (PY1, PY2 and the money note's 10px; b2d3157); then #215, payments 0.1.2 (PY7, 0666240); then #216, payments 0.1.3 (PY3, PY5, PY9; 744b38c); then #217, payments 0.1.4 (PY10 to PY13), with this handoff's changes.
-- **Open:** nothing of the main lane's. The side lane's #214, community 0.1.0 (`claude/community-backend-0-1-0-b2a4bd`), was green once and is fixing CodeRabbit's 18 findings (tests first, one push, then CI); it merges `main` and lands itself.
-- **`main`** holds #216 (payments 0.1.3) on top of #215 (0666240). Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
+- **Open:** nothing. The side lane landed #214, community 0.1.0 (ab6eb63), and removed its worktree.
+- **`main`** holds #217 (payments 0.1.4) on top of #214 (community 0.1.0, ab6eb63) and #216 (744b38c). Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
 
 ## State
 
@@ -20,17 +20,18 @@ Overwritten every session. This one: 2026-12-03 to 12-04, Claude Code on the own
 - **payments 0.1.1 (#213):** VM Website took 0.1.0 (its 129fa3a, on staging, Stripe not connected) and measured AdminPayments against its board. PY1: payments' small text was `font-size: var(--mf-type-small)`, invalid because the token is a whole `font`, so 16px; it's `font:` now, at the board's 14, 13 and 12px. PY2: the board's gaps and the side cards' 18px, then the money note 10px under its form (the owner's yes, through VM Website). `payments.spec.ts` measures both, in both themes at 1440 and 390, before its flow.
 - **payments 0.1.2 (#215):** VM Website took 0.1.1 (its 4f64ed3, on staging) and measured PY1, PY2 and the note as the board's. PY7: 0.1.1 set a provider's name to the softer `--mf-color-text`; it inherits the admin frame's `--mf-color-text-strong` again, as the board draws it, at 14px. PY8: `type.small`'s 150% line height stays, and the owner redraws the board to it.
 - **payments 0.1.3 (#216):** the owner picked every recommended option on PY3 to PY6, and added PY9. PY3: Open it is the secondary button until every earlier step is done, then primary, so the page's one primary is the next step's. PY5: in payments' form, Sales tax's switch label takes the field label's style (the theme's meta size, muted, 400), as Currency's. PY9: the page's stack is 20px, so the cards sit 20px under the alert. PY4 (the words), PY6 (no Dashboard warning row) and Check disabled until connected are the board's side. `payments.spec.ts` checks all three, each seen failing first.
-- **The side lane** asked for, and got, one kernel change in community's PR: `get_db` and `module_is_on` take `HTTPConnection`, so a module's WebSocket route works. It overlaps #211 only in `kernel/tests/test_modules.py`, in different functions.
+- **community 0.1.0 (#214, decision 0085), the side lane's:** channels, messages, threads, mentions, holds, slow mode, announcements, reports and the live socket through Postgres `LISTEN`/`NOTIFY`; Admin › Community › Channels; the kernel's `get_db` and `module_is_on` take `HTTPConnection`. Its Result is in `dev plans/2026-12-02-side-lane-community-build.md`. Step 4 stays "next": the signed-in screens wait for 0.1.1 to VM Website's canvas 149 (CW1 to CW4, the owner's words, confirmed 2026-12-04).
 - **payments 0.1.4 (#217):** VM Website took 0.1.3 (its 5960be1, on staging) and measured PY3, PY5 and PY9 closed, then four more, there since 0.1.2; the owner asked for all four. PY10: no gap between a provider's words and its pill, so Stripe's line wraps as the board's. PY11: no rule above Sales tax's row in payments' form (the kit's admin switch keeps its rule elsewhere). PY12: a step's mark 26px with its border inside. PY13: the grid 20px both ways, stacking at 960px, where every admin board stacks. `payments.spec.ts` checks each, seen failing first.
 - **Step 2b** has every PR in and waits for the owner's CORS and VM Website's measures.
 
 ## Next
 
 1. **Main lane:** `dev plans/2026-12-03-next-session-m4x-shop.md`: shop 0.1.0 (§2 B, decision 0087), then downloads 0.1.0.
-2. **Side lane:** `dev plans/2026-12-03-side-lane-community-continue.md`: finish community 0.1.0, then its screens once VM Website draws them.
+2. **Side lane:** `dev plans/2026-12-04-side-lane-community-011.md`: community 0.1.1 to VM Website's signed-in boards (canvas 149).
 
 ## Open questions for the owner
 
+- **A public `is_live` for modules** (a kernel contract change): community's socket can't check the kernel's idle and staff session lifetimes, private in `auth.sessions`, so it checks the session's row, end and epoch and asks again over HTTP every 10 minutes (#214's description).
 - **Stripe:** test keys on staging, and the webhook endpoint in Stripe's dashboard (payments' `MODULE.md`, Install notes), for a test order on staging.
 - **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
 - **Removing the old worktrees** `discography-0-1-0`, `discography-single-from-file-2fee24`, `remote-control-standby-7caa13`, `roster-contract-owner-a7eeaa` and `featured-f5-f6-players-44be67` (each `node_modules` junction needs `cmd /c rmdir` first), and **the ledger's old assets**.

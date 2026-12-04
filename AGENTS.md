@@ -28,6 +28,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
   | payments | 0.1.4 |
+  | community | 0.1.0 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -37,7 +38,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
 - **Next, main lane** (`dev plans/2026-12-03-next-session-m4x-shop.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`). payments 0.1.0 is in (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217); shop 0.1.0 (decision 0087) is next, then downloads, hook 9's first user.
-- **Side lane**, in a worktree: M21, community 0.1.0, #214 (`claude/community-backend-0-1-0-b2a4bd`), open while CodeRabbit's findings on it are fixed, carried on by `dev plans/2026-12-03-side-lane-community-continue.md`. Its PR also takes the kernel's `get_db` and `module_is_on` on `HTTPConnection`, so a module's socket opens (the main lane's OK). Two lanes run at once ("Two lanes", below).
+- **Side lane:** community 0.1.0 is in (#214, ab6eb63, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`, with the kernel's `get_db` and `module_is_on` on `HTTPConnection`. Next, community 0.1.1 to VM Website's signed-in boards (canvas 149), `dev plans/2026-12-04-side-lane-community-011.md`. Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
@@ -56,7 +57,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **#215, payments 0.1.2:** VM Website's PY7 (the owner's OK). A provider's name is in the page's own text colour again, inherited from the admin frame, at 14px; `payments.spec.ts` checks it. PY8, `type.small`'s 150% line height, stays: the owner redraws the board to it.
 - **#216, payments 0.1.3:** the owner's picks on PY3 to PY6 (all as recommended) and PY9, through VM Website. Open it is outlined until it's the next step (PY3); Sales tax's switch is labelled as Currency (PY5); the cards sit 20px under the alert (PY9). PY4, PY6 and Check are the board's side. VM Website's take of it measured these closed.
 - **#217, payments 0.1.4:** VM Website's board check of 0.1.3, PY10 to PY13 (the owner's word). A provider's words run to its pill (PY10); Sales tax's row has no rule above it (PY11); a step's mark is 26px with its border inside (PY12); the grid is 20px both ways and stacks at 960px, as every admin board (PY13).
-- **The side lane** pushed community 0.1.0 as #214 and is fixing CodeRabbit's 18 findings on it.
+- **The side lane** landed community 0.1.0 (#214, ab6eb63) after Codex's and CodeRabbit's three looks, each finding fixed with a test seen failing first.
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order

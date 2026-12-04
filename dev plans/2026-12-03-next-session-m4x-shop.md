@@ -14,7 +14,7 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 3. The state (verified at the close)
 
-See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5), #212 (the close's docs), #213, #215 and #216 (payments 0.1.1 to 0.1.3, VM Website's board parity, which then left no difference on AdminPayments). The side lane's #214, community 0.1.0, was open while it fixed CodeRabbit's findings; it lands itself (`2026-12-03-side-lane-community-continue.md`). If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
+See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5), #212 (the close's docs), #213, #215, #216 and #217 (payments 0.1.1 to 0.1.4, VM Website's board parity), and the side lane's #214 (community 0.1.0, ab6eb63). The side lane's next job is community 0.1.1 (`2026-12-04-side-lane-community-011.md`). If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
 
 ## 4. The job, in order
 
@@ -33,6 +33,7 @@ See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5),
 
 ## 5. Ask the owner, don't decide
 
+- A public `is_live` for modules, a kernel contract change (`docs/HANDOFF.md`, open questions).
 - Stripe test keys on staging and the webhook endpoint in Stripe (payments' `MODULE.md`, Install notes); the bucket's CORS at Cloudflare (decision 0080).
 - Removing the old worktrees (`docs/HANDOFF.md` names them) and the ledger's old assets.
 - Whether other modules' dates follow TimeAgo's US order; whether media's captions "Replace" becomes "Replace captions".
@@ -51,7 +52,7 @@ See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5),
 ## 7. IDs and evidence
 
 - **Main lane:** decisions 0087 (shop), 0088 and 0089; migrations `shop_0001`, `downloads_0001`, `comments_0002`, `blog_0002`, `kernel_0018` and `media_0003`.
-- **Side lane:** 0085 and 0079; `community_0001`, `discography_0004`, `embeds_0001` and `kernel_0020`.
+- **Side lane:** 0079 and 0090; `community_0002`, `discography_0004`, `embeds_0001` and `kernel_0020` (0085 and `community_0001` are used).
 - **Memory notes:** `C:\Users\vybec\.claude\projects\C--DEV-AI-DevKit\memory\` (`MEMORY.md` indexes them).
 
 ## 8. Promotion candidates
