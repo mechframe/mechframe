@@ -32,7 +32,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
   - `GET`, `POST /admin/channels`, `PUT /admin/channels/order` and `/{id}`, `POST /admin/channels/{id}/archive` and `/restore` (`community.channel.manage`).
 - **Pages:** `/community` and `/community/:slug`, and `/admin/community` (Channels, under Community in the sidebar).
 - **Permission:** `community.channel.manage` (admins and editors).
-- **Tables:** `community_channel`, `community_message` and `community_presence`, migration `community_0001` on the branch `community`.
+- **Tables:** `community_channel`, `community_message`, `community_last_post` (when each person last posted in each channel, which slow mode counts from) and `community_presence`, migration `community_0001` on the branch `community`.
 - **Hooks:** `community.message` through item references and moderation (hide and delete); the listeners to `kernel.content.published`, `blog.post.published`, `auth.user.suspended`, `auth.user.role_changed` and `auth.user.deleted`; the notifications `community.reply` and `community.mention`; the server copy; export and erase; the seed's five channels (development only).
 
 ## Settings and env vars

@@ -1504,13 +1504,18 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "root",
-          "items"
+          "items",
+          "channel"
         ],
         "title": "ThreadView"
       },

@@ -511,6 +511,8 @@ export interface components {
             root: components["schemas"]["MessageView"];
             /** Items */
             items: components["schemas"]["MessageView"][];
+            /** Channel */
+            channel: string;
         };
         /**
          * Ticket

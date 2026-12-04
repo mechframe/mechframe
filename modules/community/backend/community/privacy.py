@@ -1,16 +1,18 @@
 """Export and erase (hook 7, decision 0052): a person's messages are those of
 their account. Erase takes each away as their own delete does: gone, or "This
 message was deleted." where a thread hangs on it, with no author; and their
-place on the online list goes (`dev plans/contracts/community.md` §2)."""
+place on the online list and when they last posted in each channel go
+(`dev plans/contracts/community.md` §2)."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from community import service
-from community.models import Channel, Message
+from community.models import Channel, LastPost, Message
 from kernel import privacy
 
 
@@ -29,12 +31,23 @@ def _row(message: Message, slugs: dict[Any, str]) -> dict[str, Any]:
 
 async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privacy.Exported:
     rows = await service.theirs(db, subject.user_id)
+    posted = list(
+        await db.scalars(
+            select(LastPost).where(LastPost.user_id == subject.user_id).order_by(LastPost.posted_at)
+        )
+    )
     slugs: dict[Any, str] = {}
-    for channel_id in {row.channel_id for row in rows}:
+    for channel_id in {row.channel_id for row in rows} | {each.channel_id for each in posted}:
         channel = await db.get(Channel, channel_id)
         if channel is not None:
             slugs[channel_id] = channel.slug
-    return {"messages": [_row(row, slugs) for row in rows]}
+    return {
+        "messages": [_row(row, slugs) for row in rows],
+        "last_posts": [
+            {"channel": slugs.get(each.channel_id), "posted_at": each.posted_at.isoformat()}
+            for each in posted
+        ],
+    }
 
 
 async def delete_user_data(db: AsyncSession, subject: privacy.Subject) -> None:

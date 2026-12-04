@@ -324,6 +324,8 @@ _SEED = [
     "(gen_random_uuid(), '00000000-0000-0000-0000-0000000000e1', :user, 'In the thread', "
     "'00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e2', NULL, NULL, "
     "'shown', NULL, now(), NULL)",
+    "INSERT INTO community_last_post (channel_id, user_id, posted_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000e1', :user, now())",
     "INSERT INTO community_presence (user_id, seen_at) VALUES (:user, now())",
     "INSERT INTO payments_checkout (id, provider_id, purpose, live, status, currency, subtotal, "
     "shipping, tax, total, payment_ref, user_id, created_at, expires_at, paid_at) VALUES "

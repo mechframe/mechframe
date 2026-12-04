@@ -7,7 +7,7 @@
  * from a fetch that answers by method and path; the socket is a fake the test opens and
  * speaks through.
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -170,6 +170,9 @@ describe("community's words", () => {
   it("turns picked names into stored mentions and back, and counts as the server does", () => {
     const mentions = [{ id: ANA, name: "Ana" }];
     expect(toMentions("Hey @Ana, hi", mentions)).toBe(`Hey <@${ANA}>, hi`);
+    // Ana picked, @Anabel typed: Anabel stays as typed, and counts as typed (CodeRabbit on #214).
+    expect(toMentions("@Ana and @Anabel", mentions)).toBe(`<@${ANA}> and @Anabel`);
+    expect(sentLength("@Anabel", mentions)).toBe(7);
     expect(fromMentions(`Hey <@${ANA}>`, '<p>Hey <span class="mention">@Ana</span></p>')).toEqual({ text: "Hey @Ana", mentions });
     expect(mentionAt("Hey @an", 7)).toEqual({ start: 4, query: "an" });
     expect(mentionAt("mail@an", 7)).toBeNull();
@@ -310,14 +313,14 @@ describe("the Community page", () => {
     live.hear({ type: "ping", n: 4 });
     expect(live.sent).toContainEqual({ pong: 4 });
 
-    live.hear({ type: "typing", name: "Bo", thread: null });
+    live.hear({ type: "typing", channel: "general", name: "Bo", thread: null });
     expect(screen.getByText("Bo is typing…")).toBeInTheDocument();
-    live.hear({ type: "message.new", message: message("m9", { author: { id: "b9", name: "Bo", badge: "Fan" } }) });
+    live.hear({ type: "message.new", channel: "general", message: message("m9", { author: { id: "b9", name: "Bo", badge: "Fan" } }) });
     expect(await screen.findByText("Words of m9")).toBeInTheDocument();
     expect(screen.queryByText("Bo is typing…")).toBeNull();
-    live.hear({ type: "message.changed", message: message("m9", { html: "<p>Fixed it</p>", edited: true }) });
+    live.hear({ type: "message.changed", channel: "general", message: message("m9", { html: "<p>Fixed it</p>", edited: true }) });
     expect(await screen.findByText("Fixed it")).toBeInTheDocument();
-    live.hear({ type: "message.gone", id: "m9" });
+    live.hear({ type: "message.gone", channel: "general", id: "m9" });
     await waitFor(() => {
       expect(screen.queryByText("Fixed it")).toBeNull();
     });
@@ -332,7 +335,7 @@ describe("the Community page", () => {
     routed({
       [OVERVIEW]: overview([card("general")]),
       [messagesOf("general")]: page([placeholder]),
-      "GET /api/community/messages/m1/thread": { status: 200, body: { root: placeholder, items: [message("r1", { thread_id: "m1", html: "<p>A reply</p>" })] } },
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root: placeholder, items: [message("r1", { thread_id: "m1", html: "<p>A reply</p>" })], channel: "general" } },
     });
     renderApp({ path: "/community/general?thread=m1", modules: [community] });
     expect(await screen.findByText("A reply")).toBeInTheDocument();
@@ -340,7 +343,7 @@ describe("the Community page", () => {
 
     const live = await socket();
     live.open();
-    live.hear({ type: "message.new", message: message("m1", { html: "<p>Back again</p>", thread: placeholder.thread }) });
+    live.hear({ type: "message.new", channel: "general", message: message("m1", { html: "<p>Back again</p>", thread: placeholder.thread }) });
     await waitFor(() => {
       expect(screen.getAllByText("Back again")).toHaveLength(2);
     });
@@ -436,7 +439,7 @@ describe("the Community page", () => {
     routed({
       [OVERVIEW]: overview([card("general")]),
       [messagesOf("general")]: page([root]),
-      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [message("r1", { thread_id: "m1", html: "<p>A reply</p>" })] } },
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [message("r1", { thread_id: "m1", html: "<p>A reply</p>" })], channel: "general" } },
     });
     const user = userEvent.setup();
     renderApp({ path: "/community/general?thread=m1", modules: [community] });
@@ -448,6 +451,143 @@ describe("the Community page", () => {
     await waitFor(() => {
       expect(screen.queryByRole("complementary", { name: "Thread" })).toBeNull();
     });
+  });
+
+  it("starts slow mode's wait once a message goes, from the channel read again", async () => {
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return overview([card("general", { can_post: true, slow_seconds: 30, wait_seconds: reads > 1 ? 30 : 0 })]);
+      },
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+      [postTo("general")]: { status: 201, body: message("m2", { mine: true, html: "<p>First</p>" }) },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+
+    await user.type(await screen.findByRole("combobox", { name: "Message #general" }), "First{Enter}");
+    expect(await screen.findByText(/Slow mode: you can post again in (30|29) seconds\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  });
+
+  it("reads the channels again when they change, with no channel on screen", async () => {
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return overview(reads > 1 ? [card("general")] : []);
+      },
+      [messagesOf("general")]: page([]),
+    });
+    renderApp({ path: "/community", modules: [community] });
+
+    const live = await socket();
+    live.open();
+    live.hear({ type: "channels.changed" });
+    expect(await within(screen.getByRole("navigation", { name: "Channels" })).findByRole("link", { name: /general/ })).toBeInTheDocument();
+  });
+
+  it("puts nothing heard from another channel in the one on screen", async () => {
+    routed({ [OVERVIEW]: overview([card("general")]), [messagesOf("general")]: page([message("m1")]) });
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+
+    const live = await socket();
+    live.open();
+    live.hear({ type: "message.new", channel: "art", message: message("m7") });
+    live.hear({ type: "typing", channel: "art", name: "Bo", thread: null });
+    live.hear({ type: "message.new", channel: "general", message: message("m8") });
+    expect(await screen.findByText("Words of m8")).toBeInTheDocument();
+    expect(screen.queryByText("Words of m7")).toBeNull();
+    expect(screen.queryByText("Bo is typing…")).toBeNull();
+  });
+
+  it("watches a refused channel again once a fresh read says it's open", async () => {
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return overview([card("general")]);
+      },
+      [messagesOf("general")]: page([message("m1")]),
+    });
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+
+    const first = await socket();
+    first.open();
+    expect(first.sent).toContainEqual({ watch: "general" });
+    act(() => {
+      first.onclose?.({ code: 4403 });
+    });
+    await waitFor(() => {
+      expect(reads).toBeGreaterThan(1);
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    const second = await socket();
+    second.open();
+    expect(second.sent).toContainEqual({ watch: "general" });
+  });
+
+  it("shows no thread from another channel under this one", async () => {
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [], channel: "art" } },
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(thread).findByText(/This thread isn.t here any more\./)).toBeInTheDocument();
+    expect(within(thread).queryByText("Words of m1")).toBeNull();
+    expect(within(thread).queryByRole("combobox")).toBeNull();
+  });
+
+  it("keeps what's heard while earlier messages load, and offers a retry when they don't", async () => {
+    let asks = 0;
+    let release: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        if (!new URL(request.url).searchParams.get("before")) return page([message("m1")], "m1");
+        asks += 1;
+        if (asks === 1) return problem(503, "kernel.unavailable");
+        return new Promise<Answer>((resolve) => {
+          release = resolve;
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    const failed = await screen.findByText("Earlier messages couldn't be loaded.");
+    expect(screen.getByText("Words of m1")).toBeInTheDocument();
+    await user.click(within(failed.closest("[role=alert]") as HTMLElement).getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(asks).toBe(2);
+    });
+    live.hear({ type: "message.new", channel: "general", message: message("m9") });
+    expect(await screen.findByText("Words of m9")).toBeInTheDocument();
+    act(() => {
+      release(page([message("m0")]));
+    });
+    expect(await screen.findByText("Words of m0")).toBeInTheDocument();
+    expect(screen.getByText("Words of m1")).toBeInTheDocument();
+    expect(screen.getByText("Words of m9")).toBeInTheDocument();
+    expect(screen.queryByText("Earlier messages couldn't be loaded.")).toBeNull();
   });
 });
 
@@ -579,6 +719,116 @@ describe("the Channels screen", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "general");
     await user.click(within(dialog).getByRole("button", { name: "Open the channel" }));
     expect(await within(dialog).findByText("Another channel is called general.")).toBeInTheDocument();
+  });
+
+  it("moves the channel dragged, by its id, though the list changed during the drag", async () => {
+    const four = {
+      ...listed,
+      items: [channel("a"), channel("b", { position: 1 }), channel("c", { position: 2 }), channel("d", { position: 3 }), channel("old", { archived: true })],
+    };
+    let reads = 0;
+    const sent = routed({
+      [`GET ${CHANNELS}`]: () => {
+        reads += 1;
+        return { status: 200, body: reads === 1 ? four : { ...four, items: four.items.slice(1, 4).concat(channel("old")) } };
+      },
+      [`POST ${CHANNELS}/id-old/restore`]: { status: 200, body: channel("old") },
+      [`PUT ${CHANNELS}/order`]: { status: 200, body: four },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    const list = await screen.findByRole("list", { name: "Channels, in order" });
+    const row = (slug: string) => within(list).getAllByRole("listitem").find((each) => each.textContent.includes(`#${slug}`)) as HTMLElement;
+    fireEvent.dragStart(row("b"), { dataTransfer: { setData: () => undefined, effectAllowed: "" } });
+    await user.click(screen.getByRole("button", { name: "Restore #old" }));
+    await waitFor(() => {
+      expect(within(list).queryByText("#a")).toBeNull();
+    });
+    fireEvent.dragOver(row("d"));
+    fireEvent.drop(row("d"));
+    await waitFor(() => {
+      expect(sentTo(sent, "PUT", `${CHANNELS}/order`)).toHaveLength(1);
+    });
+    expect(await json(sentTo(sent, "PUT", `${CHANNELS}/order`)[0])).toEqual({ ids: ["id-c", "id-d", "id-b", "id-old"] });
+  });
+
+  it("shows a stored role the list leaves out, so it can be taken off", async () => {
+    const sent = routed({
+      [`GET ${CHANNELS}`]: { status: 200, body: { ...listed, items: [channel("general", { read: "roles", read_roles: ["member"] })] } },
+      "GET /api/auth/admin/roles": {
+        status: 200,
+        body: { roles: [{ id: "member", name: "Member", builtin: true, permissions: [] }, { id: "artist", name: "Artist", builtin: true, permissions: [] }] },
+      },
+      [`PUT ${CHANNELS}/id-general`]: { status: 200, body: channel("general") },
+    });
+    const user = userEvent.setup();
+    renderApp({
+      path: "/admin/community",
+      modules: [community],
+      session: testUser({ name: "Staff", roles: ["member", "admin"], second_factor: true, permissions: [MANAGE, "auth.user.manage"] }),
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit channel" });
+    const stored = await within(dialog).findByRole("checkbox", { name: "Member" });
+    expect(stored).toBeChecked();
+    await user.click(stored);
+    await user.click(within(dialog).getByRole("checkbox", { name: "Artist" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sentTo(sent, "PUT", `${CHANNELS}/id-general`)).toHaveLength(1);
+    });
+    expect(await json(sentTo(sent, "PUT", `${CHANNELS}/id-general`)[0])).toMatchObject({ read_roles: ["artist"] });
+  });
+
+  it("lets a save that ends late close only its own dialog", async () => {
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [`GET ${CHANNELS}`]: { status: 200, body: listed },
+      [`PUT ${CHANNELS}/id-general`]: () =>
+        new Promise<Answer>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    await user.click(await screen.findByRole("button", { name: "Edit #general" }));
+    let dialog = await screen.findByRole("dialog", { name: "Edit channel" });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Edit #announcements" }));
+    dialog = await screen.findByRole("dialog", { name: "Edit channel" });
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+    act(() => {
+      finish({ status: 200, body: channel("general") });
+    });
+    expect(await screen.findByText("#general is saved.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit channel" })).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog", { name: "Edit channel" })).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+  });
+
+  it("says when the sign-up mode can't be read, with a retry", async () => {
+    let reads = 0;
+    routed({
+      [`GET ${CHANNELS}`]: { status: 200, body: listed },
+      [OVERVIEW]: () => {
+        reads += 1;
+        return reads === 1 ? problem(503, "kernel.unavailable") : overview([], { sign_up: "closed" });
+      },
+      "GET /api/kernel/admin/settings/community": {
+        status: 200,
+        body: { version: 2, values: { hold_new_member_links: true, new_member_days: 7, hold_repeats: true, badges: ["artist"], member_badge: "Fan" } },
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/community", modules: [community], session: testUser({ name: "Owner", roles: ["member", "admin"], second_factor: true, permissions: [MANAGE, "kernel.settings.manage"] }) });
+
+    const failed = await screen.findByText("The sign-up mode couldn't be loaded.");
+    expect(screen.queryByText("Reading the sign-up mode…")).toBeNull();
+    await user.click(within(failed.closest("[role=alert]") as HTMLElement).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Nobody can make an account: sign-up is closed\./)).toBeInTheDocument();
   });
 
   it("names the sign-up mode and saves community's settings through the kernel", async () => {

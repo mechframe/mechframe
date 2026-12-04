@@ -251,6 +251,8 @@ class Messages(Answer):
 class ThreadView(Answer):
     root: MessageView
     items: list[MessageView]
+    #: The channel it's in, by slug: a page shows a thread only under its own channel.
+    channel: str
 
 
 class Offer(Answer):

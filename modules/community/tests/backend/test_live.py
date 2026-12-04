@@ -9,6 +9,7 @@ itself is in the contract suite."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -21,6 +22,7 @@ from community import live, service
 from community.models import Channel
 from community.schemas import NewMessage
 from fastapi import WebSocketDisconnect
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Database
@@ -185,7 +187,9 @@ async def test_a_committed_message_reaches_each_watching_socket_as_its_reader_se
     visitor = await open_socket(hub, watch=channel)
     mine = await open_socket(hub, author, watch=channel)
     posted = await say(db, author, channel, "Hello, live")
-    assert not (await visitor.message("message.new", posted["id"]))["message"]["mine"]
+    heard = await visitor.message("message.new", posted["id"])
+    assert not heard["message"]["mine"]
+    assert heard["channel"] == channel.slug  # a page that moved on drops it (CodeRabbit on #214)
     assert (await mine.message("message.new", posted["id"]))["message"]["mine"]
     sent.held_words = ("spoiler",)
     held = await say(db, author, channel, "a spoiler")
@@ -203,12 +207,13 @@ async def test_an_edit_deletes_and_threads_go_out(db: AsyncSession, hub: live.Hu
     reply = await say(db, author, channel, "in the thread", thread=root["id"])
     changed = await visitor.heard("thread.changed", id=root["id"])
     assert changed["count"] == 1
+    assert changed["channel"] == channel.slug
     await service.edit(db, await as_reader(db, author), uuid.UUID(root["id"]), "root, edited")
     await db.commit()
     assert (await visitor.message("message.changed", root["id"]))["message"]["edited"]
     await service.delete_own(db, await as_reader(db, author), uuid.UUID(reply["id"]))
     await db.commit()
-    await visitor.heard("message.gone", id=reply["id"])
+    assert (await visitor.heard("message.gone", id=reply["id"]))["channel"] == channel.slug
 
 
 async def test_a_socket_that_may_not_read_a_channel_is_refused(
@@ -269,6 +274,55 @@ async def test_a_suspension_closes_the_persons_sockets_on_every_process(
     assert staying.closed is None
 
 
+async def test_a_suspension_while_a_socket_is_admitted_still_closes_it(
+    database: Database, db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The account is read, then suspended and told before the socket has joined:
+    the socket reads the account again once it's in, and closes (CodeRabbit on #214)."""
+    member = await make_person(db)
+    joining = hub.join
+
+    async def suspended_first(socket: live.Socket) -> bool:
+        async with database.sessions() as other:
+            await other.execute(
+                text("UPDATE auth_user SET status = 'suspended' WHERE id = :id"),
+                {"id": member.id},
+            )
+            await service.close_sockets(other, member.id)
+            await other.commit()
+        await asyncio.sleep(0.2)  # the close is heard while no socket of theirs is in
+        return await joining(socket)
+
+    monkeypatch.setattr(hub, "join", suspended_first)
+    fake = FakeSocket(cookies={live.SESSION_COOKIE: SESSION})
+    task = asyncio.create_task(hub.serve(fake, live.ticket_for(member.id, SESSION)))  # type: ignore[arg-type]
+    _serving.add(task)
+    task.add_done_callback(_serving.discard)
+    assert await fake.closes() == live.BAD_TICKET
+    await until(lambda: not any(each.socket is fake for each in hub.sockets))
+
+
+async def test_who_is_online_keeps_going_after_a_database_error(
+    hub: live.Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+
+    async def presence() -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            raise ConnectionError("Postgres went for a moment")
+
+    monkeypatch.setattr(live, "PRESENCE_EVERY", 0.02)
+    monkeypatch.setattr(hub, "presence", presence)
+    task = asyncio.create_task(hub._presence())
+    try:
+        await until(lambda: len(calls) >= 3)
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
 async def test_typing_goes_to_the_others_watching_at_most_every_3_seconds(
     db: AsyncSession, hub: live.Hub, later: Later
 ) -> None:
@@ -278,7 +332,7 @@ async def test_typing_goes_to_the_others_watching_at_most_every_3_seconds(
     watching = await open_socket(hub, watch=channel)
     typing.say({"typing": channel.slug})
     found = await watching.heard("typing")
-    assert found == {"type": "typing", "name": "Typist", "thread": None}
+    assert found == {"type": "typing", "channel": channel.slug, "name": "Typist", "thread": None}
     typing.say({"typing": channel.slug, "thread": str(uuid.uuid4())})
     await asyncio.sleep(0.3)
     assert len([each for each in watching.sent if each["type"] == "typing"]) == 1

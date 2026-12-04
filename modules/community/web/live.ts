@@ -7,7 +7,10 @@
 // closes a signed-in socket after 10 minutes (4401) and it takes a new ticket at once.
 // Any other close is a reconnect after 1, 2, 4… up to 30 seconds, and the page and an
 // open thread are read again then, so a message edited, held or deleted meanwhile is
-// right; while it can't connect, they're read every 20 seconds.
+// right; while it can't connect, they're read every 20 seconds. A channel the server
+// refuses (4403, 4404) is read again at once and watched again only once a read newer
+// than the refusal still has it on screen. Each frame about a channel names it, and one
+// for a channel no longer on screen is dropped.
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -29,10 +32,10 @@ const TYPING_EVERY = 3_000;
 const TYPING_SHOWS = 5_000;
 
 type Heard =
-  | { type: "message.new" | "message.changed"; message: MessageView }
-  | { type: "message.gone"; id: string }
-  | { type: "thread.changed"; id: string; count: number; last_at: string | null }
-  | { type: "typing"; name: string; thread: string | null }
+  | { type: "message.new" | "message.changed"; channel?: string; message: MessageView }
+  | { type: "message.gone"; channel?: string; id: string }
+  | { type: "thread.changed"; channel?: string; id: string; count: number; last_at: string | null }
+  | { type: "typing"; channel?: string; name: string; thread: string | null }
   | ({ type: "online" } & Online)
   | { type: "channels.changed" }
   | { type: "ping"; n: number };
@@ -67,6 +70,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
       if (!now) continue;
       client.setQueryData<ThreadView>(key, {
+        ...now,
         root: now.root.id === message.id ? message : now.root,
         items: replace(now.items, message),
       });
@@ -101,9 +105,10 @@ function address(ticket: string | null): string {
 /**
  * The socket for the channel `slug` (null while no channel may be watched), with
  * `thread` open beside it: how it stands, who's typing, who's online, and `typed`
- * to say the reader is typing (sent at most every 3 seconds).
+ * to say the reader is typing (sent at most every 3 seconds). `readAt` is when the
+ * channels were last read, which settles a refusal.
  */
-export function useLive(slug: string | null, thread: string | null) {
+export function useLive(slug: string | null, thread: string | null, readAt = 0) {
   const client = useQueryClient();
   const session = useSession();
   const account = session.status === "signed-in" ? session.user.id : session.status === "signed-out" ? "" : null;
@@ -119,6 +124,8 @@ export function useLive(slug: string | null, thread: string | null) {
   }
   const socket = useRef<WebSocket | null>(null);
   const watching = useRef<string | null>(slug);
+  // The channel the server last refused, and when: not watched again until a newer read has it.
+  const refused = useRef<{ slug: string; at: number } | null>(null);
   const threadRef = useRef<string | null>(thread);
   const lastTyped = useRef(0);
   useEffect(() => {
@@ -138,7 +145,6 @@ export function useLive(slug: string | null, thread: string | null) {
     let tries = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let reading: ReturnType<typeof setInterval> | undefined;
-    let refused: string | null = null;
 
     const stopReading = () => {
       if (reading !== undefined) clearInterval(reading);
@@ -179,7 +185,7 @@ export function useLive(slug: string | null, thread: string | null) {
         tries = 0;
         stopReading();
         setStatus("live");
-        if (watching.current && watching.current !== refused) opened.send(JSON.stringify({ watch: watching.current }));
+        if (watching.current && watching.current !== refused.current?.slug) opened.send(JSON.stringify({ watch: watching.current }));
       };
       opened.onmessage = (event: MessageEvent<string>) => {
         let heard: Heard;
@@ -192,10 +198,16 @@ export function useLive(slug: string | null, thread: string | null) {
           opened.send(JSON.stringify({ pong: heard.n }));
         } else if (heard.type === "online") {
           setOnline({ names: heard.names, count: heard.count });
+        } else if (heard.type === "channels.changed") {
+          // With a channel on screen or none (CodeRabbit on #214).
+          void client.invalidateQueries({ queryKey: keys.overview });
+        } else if (!watching.current || heard.channel !== watching.current) {
+          // From a channel that was on screen as it was sent: it's not this one's (CodeRabbit on #214).
         } else if (heard.type === "typing") {
           const until = Date.now() + TYPING_SHOWS;
-          setTyping((now) => [...now.filter((each) => each.name !== heard.name), { name: heard.name, thread: heard.thread, until, slug: watching.current }]);
-        } else if (watching.current) {
+          const where = watching.current;
+          setTyping((now) => [...now.filter((each) => each.name !== heard.name), { name: heard.name, thread: heard.thread, until, slug: where }]);
+        } else {
           if (heard.type === "message.new") {
             setTyping((now) => now.filter((each) => each.name !== heard.message.author?.name));
           }
@@ -205,7 +217,11 @@ export function useLive(slug: string | null, thread: string | null) {
       opened.onclose = (event) => {
         if (socket.current === opened) socket.current = null;
         if (over) return;
-        if (event.code === MAY_NOT_READ || event.code === NOT_THERE) refused = watching.current;
+        if (event.code === MAY_NOT_READ || event.code === NOT_THERE) {
+          // Read again at once: the page learns it's closed, or a newer read lets it be watched again (CodeRabbit on #214).
+          refused.current = watching.current ? { slug: watching.current, at: Date.now() } : null;
+          readAgain();
+        }
         // A signed-in socket's 10 minutes: a new ticket at once, nothing missed to read.
         if (event.code === BAD_TICKET && tries === 0) {
           tries = 1;
@@ -226,12 +242,18 @@ export function useLive(slug: string | null, thread: string | null) {
     };
   }, [account, client, readAgain]);
 
-  // Another channel on screen: the same socket watches it.
+  // Another channel on screen, or a read newer than a refusal that still has it: the same socket watches it.
   useEffect(() => {
+    const moved = watching.current !== slug;
     watching.current = slug;
+    const was = refused.current;
+    const settled = was !== null && (was.slug !== slug || readAt >= was.at);
+    if (settled) refused.current = null;
     const now = socket.current;
-    if (slug && now && now.readyState === WebSocket.OPEN) now.send(JSON.stringify({ watch: slug }));
-  }, [slug]);
+    if ((moved || settled) && slug && slug !== refused.current?.slug && now && now.readyState === WebSocket.OPEN) {
+      now.send(JSON.stringify({ watch: slug }));
+    }
+  }, [slug, readAt]);
 
   // Typing fades on its own.
   useEffect(() => {

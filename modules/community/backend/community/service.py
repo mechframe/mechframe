@@ -36,7 +36,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from community import text as words
-from community.models import Channel, Message, Presence
+from community.models import Channel, LastPost, Message, Presence
 from community.schemas import ChannelIn, NewMessage, Settings
 from kernel import (
     Problem,
@@ -539,7 +539,7 @@ async def thread(db: AsyncSession, who: Reader, ident: uuid.UUID) -> dict[str, A
     drawn_all = await views(db, [root, *reversed(replies)], who)
     if not drawn_all or drawn_all[0]["id"] != str(root.id):
         raise _not_found()
-    return {"root": drawn_all[0], "items": drawn_all[1:]}
+    return {"root": drawn_all[0], "items": drawn_all[1:], "channel": channel.slug}
 
 
 async def one(db: AsyncSession, row: Message, who: Reader) -> dict[str, Any] | None:
@@ -679,8 +679,8 @@ async def _wait(db: AsyncSession, who: Reader, channel: Channel) -> int:
     if not channel.slow_seconds or who.id is None:
         return 0
     last = await db.scalar(
-        select(func.max(Message.created_at)).where(
-            Message.author_id == who.id, Message.channel_id == channel.id
+        select(LastPost.posted_at).where(
+            LastPost.user_id == who.id, LastPost.channel_id == channel.id
         )
     )
     if last is None:
@@ -761,6 +761,16 @@ async def post(db: AsyncSession, who: Reader, slug: str, body: NewMessage) -> di
     )
     db.add(row)
     await db.flush()
+    # Slow mode counts from here, kept apart from the message so deleting it doesn't end the wait.
+    posted = insert(LastPost).values(
+        channel_id=channel.id, user_id=who.id, posted_at=row.created_at
+    )
+    await db.execute(
+        posted.on_conflict_do_update(
+            index_elements=[LastPost.channel_id, LastPost.user_id],
+            set_={"posted_at": posted.excluded.posted_at},
+        )
+    )
     if reasons:
         await moderation.hold(db, (CONTENT_TYPE, row.id), reasons=reasons)
     else:
@@ -858,6 +868,13 @@ async def remove(db: AsyncSession, row: Message) -> None:
     channel message its thread hangs on stays as "This message was deleted.";
     any other row goes, a reply to it losing its "Replying to"."""
     if row.thread_id is None and row.ref_type is None:
+        # Locked first: a reply being written to it waits, or is counted here once
+        # it commits, never cascaded away with a root this took for bare.
+        if (
+            await db.scalar(select(Message.id).where(Message.id == row.id).with_for_update())
+            is None
+        ):
+            return
         hangs = await db.scalar(select(exists().where(Message.thread_id == row.id)))
         if hangs:
             row.status, row.body, row.reason = "removed", None, None
@@ -1019,6 +1036,7 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
         )
     )
     may = await readable(db, who, channels)
+    exempt = await manages(db, who)  # slow mode doesn't hold a manager back (`_slow`)
     cards: list[dict[str, Any]] = []
     for channel in channels:
         if not listed(channel, may[channel.id]):
@@ -1040,7 +1058,9 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
                 "post": channel.post,
                 "offers": offers,
                 "slow_seconds": channel.slow_seconds,
-                "wait_seconds": await _wait(db, who, channel) if may[channel.id] else 0,
+                "wait_seconds": (
+                    await _wait(db, who, channel) if may[channel.id] and not exempt else 0
+                ),
             }
         )
     artists, fans = await _artists(db)
@@ -1254,7 +1274,8 @@ async def theirs(db: AsyncSession, user_id: uuid.UUID) -> list[Message]:
 
 
 async def forget(db: AsyncSession, user_id: uuid.UUID) -> None:
-    """Every message of the person's taken away as their delete does; their presence gone."""
+    """Every message of the person's taken away as their delete does; their
+    presence and slow mode's times gone."""
     rows = await theirs(db, user_id)
     # Thread replies first, so a channel message knows whether any reply stayed.
     for row in sorted(rows, key=lambda each: each.thread_id is None):
@@ -1262,3 +1283,4 @@ async def forget(db: AsyncSession, user_id: uuid.UUID) -> None:
             await remove(db, row)
     await db.execute(update(Message).where(Message.author_id == user_id).values(author_id=None))
     await db.execute(delete(Presence).where(Presence.user_id == user_id))
+    await db.execute(delete(LastPost).where(LastPost.user_id == user_id))

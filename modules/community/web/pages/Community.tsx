@@ -14,7 +14,7 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { Button, Icon, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
-import { keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type MessageView } from "../api";
+import { keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type MessageView, type Messages } from "../api";
 import { Composer } from "../Composer";
 import { typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
@@ -122,7 +122,7 @@ export default function Community() {
   const channels = overview.data?.channels ?? [];
   const channel = asked ? channels.find((each) => each.slug === asked) : channels[0];
   const readable = channel?.can_read ? channel.slug : null;
-  const live = useLive(readable, threadId);
+  const live = useLive(readable, threadId, overview.dataUpdatedAt);
 
   const page = useQuery({
     queryKey: keys.page(readable ?? ""),
@@ -135,6 +135,8 @@ export default function Community() {
     enabled: readable !== null && threadId !== null,
     retry: false,
   });
+  // A thread shows only under its own channel: `?thread=` naming another's is not here (CodeRabbit on #214).
+  const threadHere = thread.data && thread.data.channel === readable ? thread.data : null;
   // What's being replied to, with where: another channel or thread on screen replies to nothing.
   const [reply, setReply] = useState<{ where: string; message: MessageView } | null>(null);
   const [threadReply, setThreadReply] = useState<{ where: string; message: MessageView } | null>(null);
@@ -147,6 +149,9 @@ export default function Community() {
     setThreadReply(message && threadId ? { where: threadId, message } : null);
   };
   const [older, setOlder] = useState(false);
+  // Earlier messages that didn't load, with the channel they were for.
+  const [olderFailed, setOlderFailed] = useState<{ where: string; error: unknown } | null>(null);
+  const olderError = olderFailed && olderFailed.where === readable ? olderFailed : null;
   const items = page.data?.items ?? [];
   const { feed, onScroll } = useStickToEnd(items.length);
 
@@ -168,12 +173,16 @@ export default function Community() {
   const loadOlder = async () => {
     if (!readable || !page.data?.before) return;
     setOlder(true);
+    setOlderFailed(null);
     try {
       const earlier = await readPage(readable, page.data.before);
-      client.setQueryData(keys.page(readable), {
-        items: [...earlier.items, ...items.filter((each) => !earlier.items.some((one) => one.id === each.id))],
+      // Against the page as it is now: what the socket put there meanwhile stays (CodeRabbit on #214).
+      client.setQueryData<Messages>(keys.page(readable), (now) => ({
+        items: [...earlier.items, ...(now?.items ?? []).filter((each) => !earlier.items.some((one) => one.id === each.id))],
         before: earlier.before,
-      });
+      }));
+    } catch (error) {
+      setOlderFailed({ where: readable, error });
     } finally {
       setOlder(false);
     }
@@ -241,6 +250,7 @@ export default function Community() {
                         {older ? "Loading…" : "Earlier messages"}
                       </Button>
                     ) : null}
+                    {olderError ? <LoadError what="Earlier messages" error={olderError.error} onRetry={() => void loadOlder()} inline /> : null}
                     {page.isError ? <LoadError what="The messages" error={page.error} onRetry={() => void page.refetch()} inline /> : null}
                     {page.data && !items.length ? (
                       <p className="mf-community-empty">{canPost ? "No messages yet. Say hello." : "No messages yet."}</p>
@@ -295,12 +305,12 @@ export default function Community() {
               <h2 className="mf-community-label">Thread</h2>
               <Button size="small" icon="close" onClick={closeThread} aria-label="Close the thread" />
             </div>
-            {thread.isError ? <p className="mf-community-empty">This thread isn&rsquo;t here any more.</p> : null}
-            {thread.data ? (
+            {thread.isError || (thread.data && !threadHere) ? <p className="mf-community-empty">This thread isn&rsquo;t here any more.</p> : null}
+            {threadHere ? (
               <>
                 <ul className="mf-community-messages">
-                  <Message message={thread.data.root} slug={channel.slug} canPost={false} signedIn={signedIn} inThread />
-                  {thread.data.items.map((message) => (
+                  <Message message={threadHere.root} slug={channel.slug} canPost={false} signedIn={signedIn} inThread />
+                  {threadHere.items.map((message) => (
                     <Message
                       key={message.id}
                       message={message}
@@ -313,7 +323,7 @@ export default function Community() {
                   ))}
                 </ul>
                 <TypingLine typing={typingThread} />
-                {canPost && thread.data.root.html !== null ? (
+                {canPost && threadHere.root.html !== null ? (
                   <Composer
                     key={threadId}
                     channel={channel}

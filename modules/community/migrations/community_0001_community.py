@@ -1,5 +1,5 @@
 """Community (`dev plans/contracts/community.md` §3): the channels, their
-messages, and who's online. It makes no channels, and grants
+messages, when each person last posted in each (slow mode), and who's online. It makes no channels, and grants
 community.channel.manage to admins and editors.
 
 Revision ID: community_0001
@@ -19,7 +19,7 @@ branch_labels: str | Sequence[str] | None = ("community",)
 depends_on: str | Sequence[str] | None = "kernel_0002"
 
 # True when this migration drops or rewrites data: the CLI asks before running it
-# (SPEC.md section 10). Upgrading adds three empty tables and the permission's grants.
+# (SPEC.md section 10). Upgrading adds four empty tables and the permission's grants.
 destructive = False
 
 PERMISSIONS = ("community.channel.manage",)
@@ -163,6 +163,26 @@ def upgrade() -> None:
     op.create_index(op.f("ix_community_message_reply_to_id"), "community_message", ["reply_to_id"])
     op.create_index(op.f("ix_community_message_thread_id"), "community_message", ["thread_id"])
     op.create_table(
+        "community_last_post",
+        sa.Column("channel_id", postgresql.UUID(as_uuid=True), nullable=False),
+        sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=False),
+        sa.Column("posted_at", sa.DateTime(timezone=True), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["channel_id"],
+            ["community_channel.id"],
+            name=op.f("fk_community_last_post_channel_id_community_channel"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["auth_user.id"],
+            name=op.f("fk_community_last_post_user_id_auth_user"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("channel_id", "user_id", name=op.f("pk_community_last_post")),
+    )
+    op.create_index(op.f("ix_community_last_post_user_id"), "community_last_post", ["user_id"])
+    op.create_table(
         "community_presence",
         sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("seen_at", sa.DateTime(timezone=True), nullable=False),
@@ -186,6 +206,8 @@ def downgrade() -> None:
     op.execute(sa.delete(_grants).where(_grants.c.permission.in_(PERMISSIONS)))
     op.drop_index(op.f("ix_community_presence_seen_at"), table_name="community_presence")
     op.drop_table("community_presence")
+    op.drop_index(op.f("ix_community_last_post_user_id"), table_name="community_last_post")
+    op.drop_table("community_last_post")
     op.drop_index(op.f("ix_community_message_thread_id"), table_name="community_message")
     op.drop_index(op.f("ix_community_message_reply_to_id"), table_name="community_message")
     op.drop_index("ix_community_message_author", table_name="community_message")

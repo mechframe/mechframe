@@ -2,10 +2,13 @@
 decision 0072): its messages, `community.message` ("Messages"), so reactions
 can put Fire under each without importing community.
 
-- **A message** is live while it's shown in a channel that isn't archived, and
-  open while it's live; its title is the start of its words, its line who
-  wrote it, its path the channel with `?message=` or `?thread=`. Held, hidden
-  and removed ones, and announcements, aren't live and show no words.
+- **A message** is live while it's shown in a channel that isn't archived; its
+  title is the start of its words, its line who wrote it, its path the channel
+  with `?message=` or `?thread=`. Held, hidden and removed ones, and
+  announcements, aren't live and show no words.
+- **Never open:** a message is answered in its channel or thread, so comments
+  take none, and no comment's notice can carry the words or path of a message
+  in a channel its reader can't open (CodeRabbit on #214).
 - **The picker** finds nothing: no screen places a message somewhere else.
 """
 
@@ -68,7 +71,7 @@ class Messages(refs.Source):
                 image=None,
                 path=service.where(channel, message) if live else None,
                 live=live,
-                open=live,
+                open=False,
             )
         return found
 

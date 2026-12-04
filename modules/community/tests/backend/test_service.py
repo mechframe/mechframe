@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from community import moderation as kinds
 from community import privacy, server_copy, service
-from community.models import Channel, Message, Presence
+from community.models import Channel, LastPost, Message, Presence
 from community.schemas import ChannelIn, NewMessage
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -286,8 +286,21 @@ async def test_slow_mode_makes_a_member_wait_and_not_a_manager(
     assert 0 < card["wait_seconds"] <= 30
     await say(db, manager, channel, "one")
     await say(db, manager, channel, "two")
+    overview = await service.overview(db, await as_reader(db, manager))
+    card = next(each for each in overview["channels"] if each["id"] == str(channel.id))
+    assert card["wait_seconds"] == 0  # the server lets a manager post: the page does too
     later.by(seconds=31)
     await say(db, member, channel, "three")
+
+
+async def test_deleting_a_message_doesnt_end_slow_mode(db: AsyncSession) -> None:
+    channel = await make_channel(db, slow_seconds=600)
+    member = await make_person(db)
+    posted = await say(db, member, channel, "one")
+    await service.delete_own(db, await as_reader(db, member), uuid.UUID(posted["id"]))
+    await db.commit()
+    problem = await refused("community.slow", say(db, member, channel, "two"))
+    assert 590 < problem.extra["wait_seconds"] <= 600
 
 
 async def test_two_posts_at_once_in_separate_sessions_pass_slow_mode_once(
@@ -441,6 +454,36 @@ async def test_deleting_a_thread_root_leaves_a_placeholder_until_its_last_reply_
     await service.delete_own(db, await as_reader(db, replier), uuid.UUID(reply["id"]))
     await db.commit()
     assert await db.get(Message, uuid.UUID(root["id"])) is None
+
+
+async def test_erasing_a_root_while_a_reply_is_written_keeps_the_reply(
+    database: Database, db: AsyncSession
+) -> None:
+    """An erase takes a root with no replies yet while someone's reply to it
+    commits: the erase waits for it and leaves the placeholder, never the
+    reply cascaded away with the root (CodeRabbit on #214)."""
+    channel = await make_channel(db)
+    author = await make_person(db)
+    replier = await make_person(db)
+    root = await say(db, author, channel, "root")
+    async with database.sessions() as writing, database.sessions() as erasing:
+        reply = await service.post(
+            writing,
+            await as_reader(writing, replier),
+            channel.slug,
+            NewMessage(body="reply", thread=root["id"]),
+        )
+        row = await erasing.get(Message, uuid.UUID(root["id"]))
+        assert row is not None
+        taking = asyncio.create_task(service.remove(erasing, row))
+        await asyncio.sleep(0.5)
+        await writing.commit()
+        await taking
+        await erasing.commit()
+    kept = await db.get(Message, uuid.UUID(root["id"]), populate_existing=True)
+    assert kept is not None
+    assert kept.status == "removed"
+    assert await db.get(Message, uuid.UUID(reply["id"]), populate_existing=True) is not None
 
 
 # --- moderation ---------------------------------------------------------------------------------
@@ -639,7 +682,7 @@ async def test_a_message_is_a_reference_while_its_shown(db: AsyncSession, tracks
     ident = uuid.UUID(posted["id"])
     found = (await Messages().find(db, [ident]))[ident]
     assert found.live
-    assert found.open
+    assert not found.open  # answered in its channel or thread: no comments under it (#214)
     assert found.title == "Worth a fire"
     assert found.line == "Ada"
     assert found.path == f"/community/{channel.slug}?message={ident}"
@@ -690,6 +733,7 @@ async def test_export_lists_a_persons_messages_and_erase_takes_them(db: AsyncSes
     exported = await privacy.export_user_data(db, subject)
     assert [each["body"] for each in exported["messages"]] == ["root", "alone"]
     assert exported["messages"][0]["channel"] == channel.slug
+    assert [each["channel"] for each in exported["last_posts"]] == [channel.slug]
     await privacy.delete_user_data(db, subject)
     await db.commit()
     assert await db.get(Message, uuid.UUID(alone["id"])) is None
@@ -699,7 +743,8 @@ async def test_export_lists_a_persons_messages_and_erase_takes_them(db: AsyncSes
     assert kept.body is None
     assert kept.author_id is None
     assert await db.get(Presence, person.id) is None
-    assert (await privacy.export_user_data(db, subject))["messages"] == []
+    assert await db.get(LastPost, (channel.id, person.id)) is None
+    assert (await privacy.export_user_data(db, subject)) == {"messages": [], "last_posts": []}
 
 
 async def test_seed_makes_the_boards_five_channels_once(db: AsyncSession) -> None:

@@ -7,7 +7,7 @@
 // kernel's sign-up mode with a link to Settings › Site, and when a message waits for a
 // moderator. Direct messages are 0.2.0's, so their switches aren't drawn yet.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type DragEvent, type SubmitEvent } from "react";
+import { useRef, useState, type DragEvent, type SubmitEvent } from "react";
 import { Link } from "react-router";
 
 import {
@@ -125,29 +125,30 @@ type RowProps = {
   channel: AdminChannel;
   index: number;
   count: number;
-  dragging: number | null;
+  /** The id of the channel being dragged: the list may change before the drop (CodeRabbit on #214). */
+  dragging: string | null;
   disabled: boolean;
   roles: readonly Role[] | undefined;
-  onDragging: (index: number | null) => void;
+  onDragging: (id: string | null) => void;
+  onDrop: (onto: string) => void;
   onMove: (from: number, to: number) => void;
   onEdit: (channel: AdminChannel) => void;
 };
 
-function ChannelRow({ channel, index, count, dragging, disabled, roles, onDragging, onMove, onEdit }: RowProps) {
+function ChannelRow({ channel, index, count, dragging, disabled, roles, onDragging, onDrop, onMove, onEdit }: RowProps) {
   const drop = (event: DragEvent<HTMLLIElement>) => {
     event.preventDefault();
-    if (dragging !== null && dragging !== index) onMove(dragging, index);
-    onDragging(null);
+    onDrop(channel.id);
   };
   const reads = readWords(channel, roles);
   return (
     <li
-      className={`mf-channels-row${dragging === index ? " mf-channels-row--dragged" : ""}`}
+      className={`mf-channels-row${dragging === channel.id ? " mf-channels-row--dragged" : ""}`}
       draggable={!disabled}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", channel.slug);
-        onDragging(index);
+        onDragging(channel.id);
       }}
       onDragEnd={() => {
         onDragging(null);
@@ -256,12 +257,16 @@ function RolePicker({ label, value, roles, error, onChange }: { label: string; v
       </Field>
     );
   }
+  // Every role stored on it stays in sight to take off: "member" though it isn't offered, and
+  // one the roles no longer list (CodeRabbit on #214).
+  const ticks = [
+    ...roles.filter((role) => role.id !== "member" || value.includes(role.id)),
+    ...value.filter((id) => !roles.some((role) => role.id === id)).map((id) => ({ id, name: id })),
+  ];
   return (
     <fieldset className="mf-channels-ticks">
       <legend className="mf-field-label">{label}</legend>
-      {roles
-        .filter((role) => role.id !== "member")
-        .map((role) => (
+      {ticks.map((role) => (
           <label key={role.id} className="mf-channels-tick">
             <input
               type="checkbox"
@@ -493,7 +498,9 @@ function badgeList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((each): each is string => typeof each === "string") : ["artist"];
 }
 
-function CommunitySettings({ roles, signUp }: { roles: readonly Role[] | undefined; signUp: string | undefined }) {
+type SignUpRead = { mode: string | undefined; failed: unknown; retry: () => void };
+
+function CommunitySettings({ roles, signUp }: { roles: readonly Role[] | undefined; signUp: SignUpRead }) {
   const form = useSettings("community");
   const toast = useToast();
   const [typedDays, setTypedDays] = useState<string | null>(null);
@@ -504,12 +511,18 @@ function CommunitySettings({ roles, signUp }: { roles: readonly Role[] | undefin
   return (
     <Card title="Community settings" level={2}>
       <div className="mf-channels-settings">
-        <p className="mf-channels-join">
+        <div className="mf-channels-join">
           <span className="mf-field-label">Anyone can join</span>
-          <span>
-            {signUp ? (SIGN_UP[signUp] ?? `Sign-up is ${signUp}.`) : "Reading the sign-up mode…"} <Link to="/admin/settings">Change it in Settings › Site</Link>
-          </span>
-        </p>
+          {signUp.mode === undefined && signUp.failed ? (
+            <LoadError what="The sign-up mode" error={signUp.failed} onRetry={signUp.retry} inline>
+              <Link to="/admin/settings">Change it in Settings › Site</Link>
+            </LoadError>
+          ) : (
+            <span>
+              {signUp.mode ? (SIGN_UP[signUp.mode] ?? `Sign-up is ${signUp.mode}.`) : "Reading the sign-up mode…"} <Link to="/admin/settings">Change it in Settings › Site</Link>
+            </span>
+          )}
+        </div>
         <div className="mf-switch-rows">
           <Switch
             label={SETTING_LABELS.hold_new_member_links}
@@ -594,9 +607,15 @@ export default function AdminChannels() {
   const listed = useApiQuery("get", CHANNELS);
   const rolesRead = useKernelQuery("get", ROLES, undefined, { enabled: readsRoles });
   const overview = useQuery({ queryKey: keys.overview, queryFn: readOverview, enabled: settles, staleTime: 30_000 });
-  const [dragging, setDragging] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<AdminChannel | "new" | null>(null);
+  // The editor open, as one instance: a save or archive that ends after it closed closes only itself (CodeRabbit on #214).
+  const [editing, setEditing] = useState<{ channel: AdminChannel | "new"; key: number } | null>(null);
+  const opened = useRef(0);
+  const edit = (channel: AdminChannel | "new") => {
+    opened.current += 1;
+    setEditing({ channel, key: opened.current });
+  };
   const [moved, setMoved] = useState<AdminChannel[] | null>(null);
   const roles: Role[] | undefined = rolesRead.data?.roles.map((role) => ({ id: role.id, name: role.name }));
 
@@ -636,6 +655,13 @@ export default function AdminChannels() {
     })();
   }
 
+  function dropOnto(onto: string) {
+    const from = shown.findIndex((each) => each.id === dragging);
+    const to = shown.findIndex((each) => each.id === onto);
+    setDragging(null);
+    if (from >= 0 && to >= 0) move(from, to);
+  }
+
   function restore(channel: AdminChannel) {
     void (async () => {
       try {
@@ -662,7 +688,7 @@ export default function AdminChannels() {
             variant="primary"
             icon="plus"
             onClick={() => {
-              setEditing("new");
+              edit("new");
             }}
           >
             New channel
@@ -691,8 +717,9 @@ export default function AdminChannels() {
                   disabled={saving}
                   roles={roles}
                   onDragging={setDragging}
+                  onDrop={dropOnto}
                   onMove={move}
-                  onEdit={setEditing}
+                  onEdit={edit}
                 />
               ))}
             </ol>
@@ -722,14 +749,21 @@ export default function AdminChannels() {
           </ul>
         </Card>
       ) : null}
-      {settles ? <CommunitySettings roles={roles} signUp={overview.data?.sign_up} /> : null}
+      {settles ? (
+        <CommunitySettings
+          roles={roles}
+          signUp={{ mode: overview.data?.sign_up, failed: overview.isError ? overview.error : null, retry: () => void overview.refetch() }}
+        />
+      ) : null}
       {editing ? (
         <EditChannel
-          channel={editing === "new" ? null : editing}
+          key={editing.key}
+          channel={editing.channel === "new" ? null : editing.channel}
           announceable={listed.data.announceable}
           roles={roles}
           onClose={() => {
-            setEditing(null);
+            const mine = editing.key;
+            setEditing((now) => (now?.key === mine ? null : now));
           }}
         />
       ) : null}

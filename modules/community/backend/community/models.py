@@ -12,6 +12,10 @@ key, the thing being another module's row (SPEC 10), and has no words: it's
 drawn per read through `kernel.refs`. A message's words are stored as typed, a
 mention as `<@account id>`, and made HTML per read (`text.py`).
 
+`community_last_post`: when each account last posted in each channel, which
+slow mode counts from; it stays when the message goes, so deleting one doesn't
+end the wait.
+
 `community_presence`: when each signed-in account's socket was last seen; online
 is seen within the last 75 seconds.
 """
@@ -131,6 +135,21 @@ class Message(Base):
     reason: Mapped[str | None] = mapped_column(String(MAX_REASON))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LastPost(Base):
+    __tablename__ = "community_last_post"
+
+    channel_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("community_channel.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("auth_user.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    posted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Presence(Base):

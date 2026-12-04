@@ -10,7 +10,7 @@ import { Link } from "react-router";
 
 import { ApiProblem, Button, TextArea } from "@/kernel";
 
-import { MOST, PAGE, PEOPLE, api, keys, type Author, type ChannelCard, type MessageView } from "./api";
+import { MOST, PAGE, PEOPLE, api, keys, type Author, type ChannelCard, type Community, type MessageView } from "./api";
 import { apply } from "./live";
 import { mentionAt, sentLength, toMentions, type Mention } from "./words";
 
@@ -109,7 +109,15 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
       setMentions([]);
       onCancelReply();
       if (data) apply(client, channel.slug, { type: "message.new", message: data });
-      if (channel.slow_seconds) void client.invalidateQueries({ queryKey: keys.overview });
+      if (channel.slow_seconds) {
+        // Slow mode's wait starts now, as the channel read again says: none for a manager (CodeRabbit on #214).
+        await client.invalidateQueries({ queryKey: keys.overview });
+        const wait = client.getQueryData<Community>(keys.overview)?.channels.find((each) => each.slug === channel.slug)?.wait_seconds ?? 0;
+        if (wait > 0) {
+          setWaitUntil(Date.now() + wait * 1000);
+          setNow(Date.now());
+        }
+      }
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "community.slow") {
         const seconds = Number(error.extra.wait_seconds ?? channel.slow_seconds);

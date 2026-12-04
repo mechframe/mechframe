@@ -18,11 +18,18 @@ function unescape(text: string): string {
     .replaceAll("&amp;", "&");
 }
 
-/** The words to send: each picked "@Name" as `<@id>`, longer names first so none eats another. */
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The words to send: each picked "@Name" as `<@id>`, longer names first so none eats another,
+ * and only as a whole name: picking Ana leaves a typed "@Anabel" as it is (CodeRabbit on #214).
+ */
 export function toMentions(text: string, mentions: Mention[]): string {
   let out = text;
   for (const { id, name } of [...mentions].sort((a, b) => b.name.length - a.name.length)) {
-    out = out.split(`@${name}`).join(`<@${id}>`);
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_])@${escaped(name)}(?![\\p{L}\\p{N}_])`, "gu"), `<@${id}>`);
   }
   return out;
 }

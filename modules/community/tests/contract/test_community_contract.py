@@ -83,6 +83,7 @@ async def test_a_member_posts_replies_in_a_thread_and_a_visitor_reads(browser: B
     assert page["items"][0]["thread"]["count"] == 1
     thread = await visitor.http.get(f"{API}/messages/{root.json()['id']}/thread")
     assert [each["html"] for each in thread.json()["items"]] == ["<p>In the thread</p>"]
+    assert thread.json()["channel"] == channel["slug"]
     overview = (await visitor.http.get(API)).json()
     card = next(each for each in overview["channels"] if each["slug"] == channel["slug"])
     assert card["topic"] == "Talk"

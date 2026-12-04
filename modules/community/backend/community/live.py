@@ -21,8 +21,9 @@ every process at once (`events.py`).
 **What a client sends:** `{"watch": slug}`, `{"typing": slug, "thread"?: id}`
 at most every 3 seconds, `{"pong": n}`. **What it gets:** `message.new`,
 `message.changed` (`message`), `message.gone` (`id`), `thread.changed` (`id`,
-`count`, `last_at`), `typing` (`name`, `thread`), `online` (`names`, `count`),
-`channels.changed`, and `ping` (`n`) every 30 seconds; no pong by the next
+`count`, `last_at`), `typing` (`name`, `thread`), each naming the `channel` it's
+from, so a page that has moved on drops what was on its way; `online` (`names`,
+`count`), `channels.changed`, and `ping` (`n`) every 30 seconds; no pong by the next
 ping closes it. **Closes:** 4401 a ticket that's bad, ended or another
 session's, or a signed-in socket's 10 minutes; 4403 a channel it may not read;
 4404 a channel that isn't there; 4408 no pong; 4429 past 5 sockets for an
@@ -157,6 +158,11 @@ class Socket:
             await self.socket.close(code=code)
 
 
+def _slug(socket: Socket) -> str | None:
+    """The channel a socket watches, which each frame about one names."""
+    return socket.channel.slug if socket.channel is not None else None
+
+
 # --- the hub ----------------------------------------------------------------------------------
 
 
@@ -277,11 +283,18 @@ class Hub:
             for each in watchers:
                 if str(each.reader.id) != what.get("u"):
                     await each.send(
-                        {"type": "typing", "name": what.get("n"), "thread": what.get("t")}
+                        {
+                            "type": "typing",
+                            "channel": _slug(each),
+                            "name": what.get("n"),
+                            "thread": what.get("t"),
+                        }
                     )
         elif kind == "gone":
             for each in watchers:
-                await each.send({"type": "message.gone", "id": what.get("m")})
+                await each.send(
+                    {"type": "message.gone", "channel": _slug(each), "id": what.get("m")}
+                )
         elif kind == "thread":
             await self._thread(watchers, str(what.get("r")))
         elif kind == "message":
@@ -295,6 +308,7 @@ class Hub:
             await each.send(
                 {
                     "type": "thread.changed",
+                    "channel": _slug(each),
                     "id": root,
                     "count": count,
                     "last_at": last.isoformat() if last else None,
@@ -306,7 +320,7 @@ class Hub:
             row = await db.get(Message, uuid.UUID(ident))
             if row is None:
                 for each in watchers:
-                    await each.send({"type": "message.gone", "id": ident})
+                    await each.send({"type": "message.gone", "channel": _slug(each), "id": ident})
                 return
             drawn: dict[uuid.UUID | None, dict[str, Any] | None] = {}
             for each in watchers:
@@ -315,15 +329,16 @@ class Hub:
                     drawn[key] = await service.one(db, row, each.reader)
         for each in watchers:
             view = drawn[each.reader.id]
+            slug = _slug(each)
             if event == "new":
                 if view is not None:
-                    await each.send({"type": "message.new", "message": view})
+                    await each.send({"type": "message.new", "channel": slug, "message": view})
             elif event == "again" and view is not None and not view["mine"]:
-                await each.send({"type": "message.new", "message": view})
+                await each.send({"type": "message.new", "channel": slug, "message": view})
             elif view is None:
-                await each.send({"type": "message.gone", "id": ident})
+                await each.send({"type": "message.gone", "channel": slug, "id": ident})
             else:
-                await each.send({"type": "message.changed", "message": view})
+                await each.send({"type": "message.changed", "channel": slug, "message": view})
 
     async def _channels(self) -> None:
         """The channels changed: each socket hears so, and one watching a channel
@@ -342,7 +357,10 @@ class Hub:
 
     async def _presence(self) -> None:
         while True:
-            await self.presence()
+            try:
+                await self.presence()
+            except Exception:  # Postgres away a moment: the next round tries again
+                log.exception("community's live hub couldn't mark who's online")
             await asyncio.sleep(PRESENCE_EVERY)
 
     async def presence(self) -> None:
@@ -393,7 +411,19 @@ class Hub:
         if not await self.join(joined):
             await socket.close(code=TOO_MANY)
             return None
+        if reader.id is not None and not await self._still(reader):
+            # A suspension or role change told while the socket was joining found
+            # no socket to close; it's committed, so this read sees it.
+            await self.leave(joined)
+            await socket.close(code=BAD_TICKET)
+            return None
         return joined
+
+    async def _still(self, reader: service.Reader) -> bool:
+        """Whether the account is still active with the roles the socket read."""
+        async with self.database.sessions() as db:
+            now = await service.account(db, cast(uuid.UUID, reader.id))
+        return now is not None and now.roles == reader.roles
 
     async def presence_for(self, socket: Socket) -> None:
         """A socket that just came: its account is seen now, and it hears who's online."""
