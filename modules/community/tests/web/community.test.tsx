@@ -556,6 +556,38 @@ describe("the Community page", () => {
     });
   });
 
+  it("keeps reading a refused channel that's still on screen while the channels can't be read", async () => {
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return reads === 1 ? overview([card("general")]) : problem(503, "kernel.unavailable");
+      },
+      [messagesOf("general")]: page([message("m1")]),
+    });
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const first = await socket();
+    first.open();
+    act(() => {
+      first.onclose?.({ code: 4403 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    const second = await socket();
+    second.open();
+    await waitFor(() => {
+      expect(reads).toBeGreaterThan(2);
+    });
+    // Open, but not watching what's on screen: not live, and the page goes on being read (CodeRabbit on #214).
+    expect(second.sent).not.toContainEqual({ watch: "general" });
+    expect(screen.getByText("Reconnecting…")).toBeInTheDocument();
+  });
+
   it("holds a refusal against the channel it watched, not the one on screen now", async () => {
     let reads = 0;
     routed({
@@ -724,6 +756,31 @@ describe("the Community page", () => {
       expect(screen.getAllByText(/Slow mode: you can post again in (30|29) seconds\./)).toHaveLength(2);
     });
     for (const send of screen.getAllByRole("button", { name: "Send" })) expect(send).toBeDisabled();
+  });
+
+  it("starts the thread composer's wait too when the channel's composer sends", async () => {
+    let reads = 0;
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return overview([card("general", { can_post: true, slow_seconds: 30, wait_seconds: reads > 1 ? 30 : 0 })]);
+      },
+      [messagesOf("general")]: page([root]),
+      "POST /api/community/live/ticket": TICKET,
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [], channel: "general" } },
+      [postTo("general")]: { status: 201, body: message("m2", { mine: true, html: "<p>In the channel</p>" }) },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    await within(thread).findByRole("textbox", { name: "Message the thread" });
+    await user.type(screen.getByRole("textbox", { name: "Message #general" }), "Hi{Enter}");
+    await waitFor(() => {
+      expect(within(thread).getByText(/Slow mode: you can post again in (30|29) seconds\./)).toBeInTheDocument();
+    });
+    expect(within(thread).getByRole("button", { name: "Send" })).toBeDisabled();
   });
 
   it("keeps the earlier messages it loaded when the page is read again, and drops one deleted meanwhile", async () => {

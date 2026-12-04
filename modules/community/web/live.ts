@@ -154,6 +154,8 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
   const refused = useRef<{ slug: string; at: number } | null>(null);
   // The channel this socket last asked to watch: a refusal is of that one, wherever the page is now (#214).
   const asked = useRef<string | null>(null);
+  // Reading the page again every 20 seconds, while nothing live comes for what's on screen.
+  const reading = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const threadRef = useRef<string | null>(thread);
   const lastTyped = useRef(0);
   useEffect(() => {
@@ -172,18 +174,17 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
     let over = false;
     let tries = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let reading: ReturnType<typeof setInterval> | undefined;
 
     const stopReading = () => {
-      if (reading !== undefined) clearInterval(reading);
-      reading = undefined;
+      if (reading.current !== undefined) clearInterval(reading.current);
+      reading.current = undefined;
     };
 
     // Another try after 1, 2, 4… up to 30 seconds, reading the page again meanwhile.
     const later = (code?: number) => {
       tries += 1;
       setStatus("reconnecting");
-      if (reading === undefined) reading = setInterval(readAgain, READ_AGAIN);
+      reading.current ??= setInterval(readAgain, READ_AGAIN);
       const wait = code === TOO_MANY ? MOST_WAIT : Math.min(1000 * 2 ** (tries - 1), MOST_WAIT);
       timer = setTimeout(() => void open(), wait);
     };
@@ -211,10 +212,17 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
       opened.onopen = () => {
         if (tries > 0) readAgain();
         tries = 0;
+        asked.current = null;
+        if (watching.current && watching.current === refused.current?.slug) {
+          // Open, but what's on screen was refused and no newer read has it yet: it isn't live,
+          // and the page goes on being read until one does (CodeRabbit on #214).
+          reading.current ??= setInterval(readAgain, READ_AGAIN);
+          setStatus("reconnecting");
+          return;
+        }
         stopReading();
         setStatus("live");
-        asked.current = null;
-        if (watching.current && watching.current !== refused.current?.slug) {
+        if (watching.current) {
           asked.current = watching.current;
           opened.send(JSON.stringify({ watch: watching.current }));
         }
@@ -284,9 +292,15 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
     const settled = was !== null && (was.slug !== slug || readAt >= was.at);
     if (settled) refused.current = null;
     const now = socket.current;
-    if ((moved || settled) && slug && slug !== refused.current?.slug && now && now.readyState === WebSocket.OPEN) {
-      asked.current = slug;
-      now.send(JSON.stringify({ watch: slug }));
+    if ((moved || settled) && now && now.readyState === WebSocket.OPEN && slug !== refused.current?.slug) {
+      // Watching what's on screen (or nothing to watch): live again, no more reading.
+      if (reading.current !== undefined) clearInterval(reading.current);
+      reading.current = undefined;
+      setStatus("live");
+      if (slug) {
+        asked.current = slug;
+        now.send(JSON.stringify({ watch: slug }));
+      }
     }
   }, [slug, readAt]);
 
