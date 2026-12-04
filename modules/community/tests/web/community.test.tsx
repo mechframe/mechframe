@@ -16,7 +16,7 @@ import { renderApp, testUser } from "@/kernel/testing";
 import type { AdminChannel, ChannelCard, Community, MessageView } from "../../web/api";
 import { typingWords } from "../../web/live";
 import community from "../../web/module.web";
-import { fromMentions, mentionAt, sentLength, toMentions, whenWords } from "../../web/words";
+import { fromMentions, initials, mentionAt, sentLength, toMentions, whenWords } from "../../web/words";
 
 type Answer = { status: number; body?: unknown };
 type Answers = Record<string, Answer | ((request: Request) => Answer | Promise<Answer>)>;
@@ -186,6 +186,16 @@ describe("community's words", () => {
     expect(typingWords(["Ana"])).toBe("Ana is typing…");
     expect(typingWords(["Ana", "Bo"])).toBe("Ana and Bo are typing…");
     expect(typingWords(["Ana", "Bo", "Cy"])).toBe("Several people are typing…");
+  });
+});
+
+describe("a name's initials", () => {
+  it("takes whole characters, not halves of one (CodeRabbit on #218)", () => {
+    expect(initials("J Tone")).toBe("JT");
+    expect(initials("Vibrant Mindz")).toBe("VM");
+    expect(initials("𐐨 Lane")).toBe("𐐀L");
+    expect(initials("𐐨𐐩")).toBe("𐐀𐐁");
+    expect(initials("  ")).toBe("");
   });
 });
 
@@ -539,6 +549,64 @@ describe("the Community page", () => {
     await waitFor(() => {
       expect(screen.queryByRole("complementary", { name: "Thread" })).toBeNull();
     });
+  });
+
+  it("asks a visitor to sign in to reply in a thread where nobody may join (CodeRabbit on #218)", async () => {
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    const thread = { status: 200, body: { root, items: [message("r1", { thread_id: "m1" })], channel: "general" } };
+    routed({
+      [OVERVIEW]: overview([card("general")], { sign_up: "invite" }),
+      [messagesOf("general")]: page([root]),
+      "GET /api/community/messages/m1/thread": thread,
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community] });
+    const aside = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(aside).findByText(/to reply in the thread\./)).toHaveTextContent("Sign in to reply in the thread.");
+    expect(within(aside).getByRole("link", { name: "Sign in" })).toBeInTheDocument();
+    expect(within(aside).queryByText("Join free to reply in the thread.")).toBeNull();
+  });
+
+  it("asks a visitor to join free to reply in a thread where anyone may", async () => {
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: page([root]),
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [], channel: "general" } },
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community] });
+    const aside = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(aside).findByText("Join free to reply in the thread.")).toBeInTheDocument();
+  });
+
+  it("says Reconnecting… in an open thread too, which takes the messages' place on a phone (CodeRabbit on #218)", async () => {
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([root]),
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [], channel: "general" } },
+      "POST /api/community/live/ticket": problem(503, "kernel.unavailable"),
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+    const aside = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(aside).findByRole("status")).toHaveTextContent("Reconnecting…");
+  });
+
+  it("keeps asking whether a time-out past its end has ended, till the server says so (CodeRabbit on #218)", async () => {
+    const until = new Date(Date.now() + 300).toISOString();
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        // The server's clock behind this browser's: the second read still has it.
+        return overview([card("general", { can_post: true })], { timed_out_until: reads <= 2 ? until : null });
+      },
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    expect(await screen.findByText(/^You can't post until your time-out ends/)).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "Message #general" }, { timeout: 12_000 })).toBeInTheDocument();
+    expect(reads).toBeGreaterThanOrEqual(3);
   });
 
   it("starts slow mode's wait once a message goes, from the channel read again", async () => {
@@ -1523,6 +1591,60 @@ describe("the Channels screen", () => {
     expect(pick("announcements")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("asks nothing when the row the card shows is clicked again, and keeps the draft (CodeRabbit on #218)", async () => {
+    routed({ [`GET ${CHANNELS}`]: { status: 200, body: listed } });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    await user.type(within(await card("Edit channel")).getByRole("textbox", { name: "Topic" }), "A draft");
+    await user.click(pick("announcements"));
+    expect(screen.queryByText(/^Drop your changes/)).toBeNull();
+    expect(within(await card("Edit channel")).getByRole("textbox", { name: "Topic" })).toHaveValue("A draft");
+  });
+
+  it("asks nothing for a card that took a gone channel's place, which has no draft (CodeRabbit on #218)", async () => {
+    let reads = 0;
+    routed({
+      [`GET ${CHANNELS}`]: () => {
+        reads += 1;
+        // #general archived elsewhere by the second read.
+        return { status: 200, body: reads === 1 ? listed : { ...listed, items: [listed.items[0], channel("general", { archived: true }), listed.items[2]] } };
+      },
+    });
+    const user = userEvent.setup();
+    const { queryClient } = renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    await card("Edit channel");
+    await user.click(pick("general"));
+    await user.type(within(await card("Edit channel")).getByRole("textbox", { name: "Topic" }), " and more");
+    await act(async () => {
+      await queryClient.refetchQueries({ predicate: (query) => JSON.stringify(query.queryKey).includes("/admin/channels") });
+    });
+    await waitFor(() => {
+      expect(within(screen.getByRole("region", { name: "Edit channel" })).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+    });
+    await user.click(screen.getByRole("button", { name: "New channel" }));
+    expect(screen.queryByText(/^Drop your changes/)).toBeNull();
+    expect(await card("New channel")).toBeInTheDocument();
+  });
+
+  it("puts focus in the card's first field each time it opens again, not as the page loads (CodeRabbit on #218)", async () => {
+    routed({ [`GET ${CHANNELS}`]: { status: 200, body: listed } });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    const name = within(await card("Edit channel")).getByRole("textbox", { name: "Name" });
+    expect(name).not.toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "New channel" }));
+    await waitFor(async () => {
+      expect(within(await card("New channel")).getByRole("textbox", { name: "Name" })).toHaveFocus();
+    });
+    await user.click(pick("general"));
+    await waitFor(async () => {
+      expect(within(await card("Edit channel")).getByRole("textbox", { name: "Name" })).toHaveFocus();
+    });
+  });
+
   it("opens a new channel, saves an edit, archives one and restores one", async () => {
     const sent = routed({
       [`GET ${CHANNELS}`]: { status: 200, body: listed },
@@ -1843,8 +1965,8 @@ describe("the Channels screen", () => {
     expect(badges).toHaveAccessibleDescription("The roles whose name shows beside a member's. Their holders are the Artists.");
     expect(within(badges).getByText("Artist")).toBeInTheDocument();
     const add = within(badges).getByRole("combobox", { name: "Add a role" });
-    // Not the owner's role, and not one already chosen.
-    expect(within(add).getAllByRole("option").map((each) => each.textContent)).toEqual(["Add a role", "Admin", "Member"]);
+    // Not the owner's role, not Member (every member holds it), and not one already chosen.
+    expect(within(add).getAllByRole("option").map((each) => each.textContent)).toEqual(["Add a role", "Admin"]);
     await user.selectOptions(add, "admin");
     await user.click(within(badges).getByRole("button", { name: "Remove Artist" }));
     expect(within(badges).queryByRole("button", { name: "Remove Artist" })).toBeNull();

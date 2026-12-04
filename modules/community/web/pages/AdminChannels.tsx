@@ -584,7 +584,9 @@ function BadgePicker({ value, roles, error, onChange }: { value: string[]; roles
   if (!roles) {
     return <RolePicker label={SETTING_LABELS.badges ?? "Badges"} value={value} roles={roles} error={error} onChange={onChange} />;
   }
-  const left = roles.filter((role) => role.id !== "owner" && !value.includes(role.id));
+  // Not the owner's, and not Member, as the channels' role pickers: every member holds it, so
+  // they'd all be Artists (CodeRabbit on #218). One stored stays a chip, to take off.
+  const left = roles.filter((role) => role.id !== "owner" && role.id !== "member" && !value.includes(role.id));
   return (
     <div className="mf-channels-badges" role="group" aria-labelledby={`${ids}-label`} aria-describedby={`${ids}-hint`}>
       <span id={`${ids}-label`} className="mf-field-label">
@@ -749,10 +751,19 @@ export default function AdminChannels() {
   // it opens again, a new key: a draft starts from the channel as it is then.
   const [chosen, setChosen] = useState<{ id: string | null; key: number }>({ id: null, key: 0 });
   const opened = useRef(0);
-  const changed = useRef(false);
+  // The card with changes not saved, by its key: a card put in another's place starts with none
+  // (CodeRabbit on #218).
+  const changed = useRef<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [moved, setMoved] = useState<AdminChannel[] | null>(null);
   const roles: Role[] | undefined = rolesRead.data?.roles.map((role) => ({ id: role.id, name: role.name }));
+  // Each time the card opens again (a row chosen, New channel, a save, an archive), focus goes to
+  // its first field, as the dialog it replaced took it; not as the page loads (CodeRabbit on #218).
+  const cardBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (chosen.key === 0) return;
+    cardBox.current?.querySelector<HTMLInputElement>("input")?.focus();
+  }, [chosen.key]);
 
   // The whole page only with nothing to show: a read again that fails keeps the card and its draft (CodeRabbit on #214).
   if (listed.error && !listed.data) {
@@ -772,16 +783,18 @@ export default function AdminChannels() {
   if (chosen.id === null && first !== null) setChosen({ id: first, key: chosen.key });
   // The card's channel: the one chosen while it's open, else the first; none for a new one.
   const editing = chosen.id === "new" ? null : (open.find((each) => each.id === chosen.id) ?? open[0] ?? null);
+  const cardKey = `${editing?.id ?? "new"}-${String(chosen.key)}`;
 
   const go = (id: string | null) => {
     opened.current += 1;
-    changed.current = false;
+    changed.current = null;
     setLeaving(null);
     setChosen({ id, key: opened.current });
   };
+  // The row the card already shows asks nothing and opens nothing again (CodeRabbit on #218).
   const choose = (id: string) => {
-    if (id === (editing?.id ?? "new") && chosen.id !== null) return;
-    if (changed.current) setLeaving(id);
+    if (id === (editing?.id ?? "new")) return;
+    if (changed.current === cardKey) setLeaving(id);
     else go(id);
   };
 
@@ -914,29 +927,31 @@ export default function AdminChannels() {
             </Card>
           ) : null}
         </div>
-        <EditChannel
-          key={`${editing?.id ?? "new"}-${String(chosen.key)}`}
-          channel={editing}
-          announceable={listed.data.announceable}
-          roles={roles}
-          leaving={leaving}
-          onChanged={(now) => {
-            changed.current = now;
-          }}
-          onLeave={(drop) => {
-            if (drop && leaving !== null) go(leaving);
-            else setLeaving(null);
-          }}
-          onSaved={(id) => {
-            go(id || null);
-          }}
-          onArchived={() => {
-            go(null);
-          }}
-          onCancelNew={() => {
-            go(null);
-          }}
-        />
+        <div ref={cardBox} className="mf-channels-right">
+          <EditChannel
+            key={cardKey}
+            channel={editing}
+            announceable={listed.data.announceable}
+            roles={roles}
+            leaving={leaving}
+            onChanged={(now) => {
+              changed.current = now ? cardKey : null;
+            }}
+            onLeave={(drop) => {
+              if (drop && leaving !== null) go(leaving);
+              else setLeaving(null);
+            }}
+            onSaved={(id) => {
+              go(id || null);
+            }}
+            onArchived={() => {
+              go(null);
+            }}
+            onCancelNew={() => {
+              go(null);
+            }}
+          />
+        </div>
       </div>
     </AdminPage>
   );

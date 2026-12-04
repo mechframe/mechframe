@@ -275,6 +275,9 @@ function act(within: Locator, name: string | RegExp): Locator {
   return within.getByRole("button", { name, exact: typeof name === "string" });
 }
 
+// The page writes dates in the browser's locale; the board's checks read US English (CodeRabbit on #218).
+test.use({ locale: "en-US" });
+
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`the guest Community page sits as VM Website's board draws it (${name})`, async ({ page }) => {
     let scene: Scene = { member: false };
@@ -285,6 +288,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await page.goto("/community");
       await theme(page, name, canvas);
       const at = `${String(size.width)}px`;
+      // CM6: the page's line is the board's lead (CodeRabbit on #218: here, before a channel's).
+      await expect.soft(page.locator('meta[name="description"]')).toHaveAttribute("content", "Talk music, art and battles with the collective and other fans. Free to join.");
       const wide = size.width > 600;
       const tokens = await colours(page);
       const display = await computed(page, "font-family", "var(--mf-font-display)");
@@ -438,8 +443,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await expect.soft(chatFoot.getByRole("link", { name: "Join free" })).toBeVisible();
       expect.soft(await styleOf(chatFoot, ["padding-top", "padding-left", "border-top-width"]), at).toEqual({ "padding-top": "16px", "padding-left": "24px", "border-top-width": "1px" });
 
-      // CM6: the page's line is the board's lead.
-      await expect.soft(page.locator('meta[name="description"]')).toHaveAttribute("content", /^(Talk music, art and battles with the collective and other fans\. Free to join\.|\[Channel topic\])$/);
+      // A channel's line is its topic.
+      await expect.soft(page.locator('meta[name="description"]')).toHaveAttribute("content", "[Channel topic]");
 
       // A member's message: the dashed ring and the person in it, the badge's dot, the time 14px.
       const fan = messageWith(page, "Replying to");
@@ -792,12 +797,14 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         color: tokens.text,
       });
 
-      // Reconnecting: the second accent's dot, the words 14px.
+      // Reconnecting: the second accent's dot, the words 14px. The socket closed is the one this
+      // page opened, not the last pass's (CodeRabbit on #218).
       scene = { member: true };
+      const earlier = live.socket();
       await page.goto("/community/general");
       await theme(page, name, canvas);
       await expect(page.getByRole("list", { name: "Messages in #general" })).toBeVisible();
-      await expect.poll(() => live.socket() !== null).toBe(true);
+      await expect.poll(() => live.socket() !== null && live.socket() !== earlier).toBe(true);
       live.refuse(true);
       await live.socket()?.close({ code: 1011 });
       const reconnecting = page.getByRole("status").filter({ hasText: "Reconnecting…" });

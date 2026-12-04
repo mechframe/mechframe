@@ -67,8 +67,10 @@ export function sentLength(text: string, mentions: Mention[]): number {
 
 /** A person's initials, as the board's marks draw them: "J Tone" JT, "N33kNow" N3. */
 export function initials(name: string): string {
-  const words = name.trim().split(/\s+/);
-  const letters = words.length > 1 ? `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}` : name.trim().slice(0, 2);
+  // By code point, so a character outside the basic plane isn't cut in half (CodeRabbit on #218).
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const first = (word: string | undefined) => (word === undefined ? "" : (Array.from(word)[0] ?? ""));
+  const letters = words.length > 1 ? `${first(words[0])}${first(words[1])}` : Array.from(words[0] ?? "").slice(0, 2).join("");
   return letters.toUpperCase();
 }
 

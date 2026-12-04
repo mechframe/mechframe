@@ -23,6 +23,8 @@ import "../community.css";
 const LEAD = "Talk music, art and battles with the collective and other fans. Free to join.";
 /** The page's line, as the server copy says it (`server_copy.py`): the board's lead. */
 const DESCRIPTION = LEAD;
+/** How long to wait before asking again whether a time-out past its end has ended. */
+const TIME_OUT_AGAIN = 5_000;
 
 function joinPath(slug: string): string {
   return `/sign-up?next=${encodeURIComponent(`/community/${slug}`)}`;
@@ -248,16 +250,20 @@ export default function Community() {
   const before = earlier.data ? earlier.data.before : (page.data?.before ?? null);
   const { feed, onScroll } = useStickToEnd(items.length, readable);
   // A time-out the server says runs: when it ends, the overview is read again and the composer
-  // comes back (the timer's longest wait is the browser's, about 24 days).
+  // comes back (the timer's longest wait is the browser's, about 24 days). A read that still has
+  // it, past its end by this browser's clock, or one that fails, is tried again every few seconds
+  // till the server says it's over (CodeRabbit on #218).
   const until = overview.data?.timed_out_until ?? null;
+  const { dataUpdatedAt: readAt, errorUpdatedAt: failedAt } = overview;
   useEffect(() => {
     if (until === null) return;
-    const wait = Math.min(Math.max(Date.parse(until) - Date.now(), 0) + 500, 2_147_483_647);
+    const left = Date.parse(until) - Date.now();
+    const wait = left > 0 ? Math.min(left + 500, 2_147_483_647) : TIME_OUT_AGAIN;
     const timer = window.setTimeout(() => void client.invalidateQueries({ queryKey: keys.overview }), wait);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [until, client]);
+  }, [until, client, readAt, failedAt]);
 
   // Only with nothing to show: a read again that fails keeps the page, and what's typed in it (CodeRabbit on #214).
   if (overview.isError && !overview.data) {
@@ -319,7 +325,20 @@ export default function Community() {
     // A time-out first: confirming the address wouldn't let them post until it ends.
     if (canPost && timedOut) return <p className="mf-community-cant">{timedOutWords(timedOut)}</p>;
     if (canPost && !verified) return <Unverified />;
-    if (where === "thread") return !signedIn && session.status !== "loading" ? <p className="mf-community-cant">Join free to reply in the thread.</p> : null;
+    if (where === "thread") {
+      if (signedIn || session.status === "loading") return null;
+      // CW2; Sign in where nobody may join, as the channel's foot (CodeRabbit on #218).
+      return overview.data?.sign_up === "open" ? (
+        <p className="mf-community-cant">Join free to reply in the thread.</p>
+      ) : (
+        <p className="mf-community-cant">
+          <Link className="mf-community-link" to={signIn}>
+            Sign in
+          </Link>{" "}
+          to reply in the thread.
+        </p>
+      );
+    }
     return overview.data && channel && session.status !== "loading" ? <Footer channel={channel} overview={overview.data} signedIn={signedIn} signIn={signIn} /> : null;
   };
 
@@ -486,6 +505,13 @@ export default function Community() {
               </div>
               {threadHere ? (
                 <div className="mf-community-thread-foot">
+                  {live.status === "reconnecting" ? (
+                    // Shown only where the thread takes the messages' place, under 1100px (CodeRabbit on #218).
+                    <p className="mf-community-status mf-community-status--thread" role="status">
+                      <span className="mf-community-status-dot" aria-hidden="true" />
+                      Reconnecting…
+                    </p>
+                  ) : null}
                   {canWrite && threadHere.root.html !== null ? (
                     <Composer
                       key={threadId}

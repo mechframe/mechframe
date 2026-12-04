@@ -580,6 +580,12 @@
   color: var(--mf-color-text-muted);
 }
 
+/* The thread's own line, where the thread takes the messages' place (under 1100px, below). */
+.mf-community-status--thread {
+  display: none;
+  margin-bottom: 12px;
+}
+
 .mf-community-status-dot {
   width: 8px;
   height: 8px;
@@ -1033,6 +1039,10 @@
   .mf-community-thread {
     flex: 1 1 auto;
   }
+
+  .mf-community-status--thread {
+    display: flex;
+  }
 }
 
 /* Under 760px the channels sit in a row over the feed, and the box grows with it. */
@@ -1058,9 +1068,13 @@
     width: auto;
   }
 
+  /* The board's 560px at least; at most most of the screen, so the feed scrolls inside it and a
+     channel opens at its newest message (CodeRabbit on #218). */
   .mf-community-msgs,
   .mf-community-thread {
     min-height: 560px;
+    height: 80vh;
+    height: 80svh;
   }
 
   .mf-community-thread {
@@ -1090,7 +1104,8 @@
     padding: 0;
   }
 
-  .mf-community-act-label,
+  /* A wide action keeps its words: Cancel has no icon (CodeRabbit on #218). */
+  .mf-community-act:not(.mf-community-act--wide) .mf-community-act-label,
   .mf-community-send-label {
     position: absolute;
     width: 1px;
@@ -1115,6 +1130,10 @@
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 20px;
   align-items: start;
+}
+
+.mf-channels-right {
+  min-width: 0;
 }
 
 .mf-channels-left {
@@ -1165,9 +1184,12 @@
   cursor: grab;
 }
 
+/* The outline is transparent, not none: forced colours draw it when they drop the shadow
+   (CodeRabbit on #218). */
 .mf-channels-grip:focus-visible,
 .mf-channels-pick:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   box-shadow:
     inset 0 0 0 1px var(--mf-color-accent),
     inset 0 0 0 4px color-mix(in srgb, var(--mf-color-accent) 28%, transparent);
