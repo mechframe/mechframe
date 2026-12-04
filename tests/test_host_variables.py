@@ -136,6 +136,27 @@ def test_a_module_s_variables_and_settings_come_from_its_manifest() -> None:
     assert "Environment only" in row
 
 
+def test_settings_only_a_module_s_own_page_saves_say_which_page() -> None:
+    """CodeRabbit on #211: payments' `OWN_ROUTE` keeps its settings off Admin →
+    Settings, so the guidebook sends the owner to Marketplace → Payments."""
+    text = host_variables.render()
+    section = text.split("### `payments`")[1].split("\n### ")[0]
+    assert "Marketplace → Payments" in section
+    assert "(Admin → Settings), not on the host" not in section
+    assert host_variables.own_route("payments") >= {"stripe_secret_key", "currency", "open"}
+    assert host_variables.own_route("blog") == frozenset()
+    manifest = {
+        "id": "shop",
+        "version": "0.1.0",
+        "status": "experimental",
+        "summary": "Products and a cart.",
+        "settings": [{"key": "currency", "type": "string", "default": "usd", "description": "x"}],
+    }
+    own = host_variables.Module.of(manifest, planned=False, own_route=frozenset({"currency"}))
+    with pytest.raises(ValueError, match="OWN_PAGES"):
+        host_variables.render(modules=[own])
+
+
 def test_only_what_the_kernel_s_settings_read_comes_from_dotenv() -> None:
     """Codex on #137: `.env` feeds the kernel's settings alone; a module's variables and
     the process's are read from the environment, so the guidebook marks them."""

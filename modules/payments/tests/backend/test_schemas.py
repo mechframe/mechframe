@@ -27,9 +27,9 @@ def test_a_line_is_whole_minor_units_within_stripes_limits() -> None:
     for amount in (0, -1, 100_000_000, 15.0, True):
         with pytest.raises(ValueError, match="A line's amount"):
             Line("CD", amount)  # type: ignore[arg-type]
-    for quantity in (0, 1_000):
+    for quantity in (0, 1_000, 2.0, True):
         with pytest.raises(ValueError, match="A line's quantity"):
-            Line("CD", 1500, quantity)
+            Line("CD", 1500, quantity)  # type: ignore[arg-type]
     for name in ("", "   ", "x" * 201):
         with pytest.raises(ValueError, match="A line's name"):
             Line(name, 1500)
@@ -41,9 +41,19 @@ def test_a_line_is_whole_minor_units_within_stripes_limits() -> None:
 def test_a_rate_and_shipping_keep_to_stripes_shape() -> None:
     free = Rate("Free", 0, 3, 7)
     assert free.amount == 0
-    for wrong in (("", 500, 3, 7), ("Slow", -1, 3, 7), ("Slow", 500, 7, 3), ("Slow", 500, 0, 3)):
+    assert Rate("Slow", 500, 3, 7).max_days == 7
+    for wrong in (
+        ("", 500, 3, 7),
+        ("Slow", -1, 3, 7),
+        ("Slow", 500, 7, 3),
+        ("Slow", 500, 0, 3),
+        ("Slow", 5.0, 3, 7),
+        ("Slow", 500, True, 7),
+        ("Slow", 500, 3, 7.5),
+        ("Slow", 500, 3.0, 7),
+    ):
         with pytest.raises(ValueError, match="A rate"):
-            Rate(*wrong)
+            Rate(*wrong)  # type: ignore[arg-type]
     assert Shipping(("US", "CA"), (free,)).countries == ("US", "CA")
     for countries, rates in (
         ((), (free,)),

@@ -34,7 +34,7 @@ import json
 import os
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import pyotp
@@ -178,30 +178,37 @@ async def _send(
     return await _deliver(request, payload, signature, event)
 
 
+class StripeEndpoint(BaseModel):
+    """A webhook endpoint the fake Stripe lists, as the owner adds one in Stripe's dashboard."""
+
+    url: str = Field(min_length=1, max_length=2000)
+    events: list[str] = Field(default_factory=list, max_length=50)
+    status: Literal["enabled", "disabled"] = "enabled"
+    live: bool = False
+
+
 class StripeSide(BaseModel):
     """What the fake Stripe holds next (`harness.stripe_fake`): its next calls'
-    trouble, a webhook endpoint it lists, and the signing secret it signs with."""
+    trouble, a webhook endpoint it lists, and the signing secret it signs with.
+    The whole body is checked before any of it is kept."""
 
-    trouble: list[str] = Field(default_factory=list, max_length=20)
-    endpoint: dict[str, Any] | None = None
+    trouble: list[Literal["down", "refuse", "pending_refund"]] = Field(
+        default_factory=list, max_length=20
+    )
+    endpoint: StripeEndpoint | None = None
     secret: str | None = None
 
 
 @router.post("/stripe", status_code=204)
 async def stripe_side(body: StripeSide, request: Request) -> Response:
     fake = _fake_stripe(request)
-    unknown = sorted(set(body.trouble) - {"down", "refuse"})
-    if unknown:
-        raise Problem(
-            "kernel.invalid_request", 422, f"The fake Stripe has no {', '.join(unknown)}."
-        )
     fake.trouble.extend(body.trouble)
     if body.endpoint is not None:
         fake.endpoint(
-            str(body.endpoint["url"]),
-            list(body.endpoint.get("events", [])),
-            status=str(body.endpoint.get("status", "enabled")),
-            live=bool(body.endpoint.get("live", False)),
+            body.endpoint.url,
+            body.endpoint.events,
+            status=body.endpoint.status,
+            live=body.endpoint.live,
         )
     if body.secret is not None:
         fake.webhook_secret = body.secret
@@ -220,17 +227,22 @@ class Payment(BaseModel):
     name: str = "Ada Buyer"
     country: str = "US"
     rate: int = Field(default=0, ge=0, le=4)
+    #: Stripe's notice held back, for a test that sends it late (`/stripe/send`).
+    quiet: bool = False
 
 
 @router.post("/stripe/sessions/{session_id}/pay")
 async def stripe_pay(
     session_id: str, request: Request, body: Payment | None = None
 ) -> dict[str, Any]:
-    """The buyer pays on Stripe's page; Stripe's notice is posted to the site."""
+    """The buyer pays on Stripe's page; Stripe's notice is posted to the site,
+    unless `quiet` holds it back: then `{status: null, answer: null, event}`."""
     given = body or Payment()
     event = _fake_stripe(request).pay(
         session_id, email=given.email, name=given.name, country=given.country, rate=given.rate
     )
+    if given.quiet:
+        return {"status": None, "answer": None, "event": event}
     return await _send(request, event)
 
 
@@ -240,10 +252,19 @@ async def stripe_expire(session_id: str, request: Request) -> dict[str, Any]:
     return await _send(request, _fake_stripe(request).expire(session_id))
 
 
+class DashboardRefund(BaseModel):
+    #: How much, in the currency's smallest unit; all that's left when not given.
+    amount: int | None = Field(default=None, gt=0)
+
+
 @router.post("/stripe/sessions/{session_id}/refund")
-async def stripe_refund(session_id: str, request: Request) -> dict[str, Any]:
-    """Someone refunds the payment in Stripe's dashboard; Stripe's notice is posted to the site."""
-    return await _send(request, _fake_stripe(request).refund_in_dashboard(session_id))
+async def stripe_refund(
+    session_id: str, request: Request, body: DashboardRefund | None = None
+) -> dict[str, Any]:
+    """Someone refunds the payment in Stripe's dashboard, all of it or `amount`;
+    Stripe's notice is posted to the site."""
+    amount = body.amount if body is not None else None
+    return await _send(request, _fake_stripe(request).refund_in_dashboard(session_id, amount))
 
 
 @router.post("/stripe/sessions/{session_id}/refunded")
@@ -252,6 +273,18 @@ async def stripe_refunded(session_id: str, request: Request) -> dict[str, Any]:
     one that follows a refund the site asked for."""
     fake = _fake_stripe(request)
     return await _send(request, fake.event("charge.refunded", fake.charge_of(session_id)))
+
+
+@router.post("/stripe/refunds/{refund_id}/{status}")
+async def stripe_refund_settled(refund_id: str, status: str, request: Request) -> dict[str, Any]:
+    """A refund reaches its end at Stripe (`succeeded` or `failed`); Stripe's
+    `refund.updated` or `refund.failed` is posted to the site."""
+    if status not in ("succeeded", "failed"):
+        raise Problem("kernel.invalid_request", 422, "A refund ends succeeded or failed.")
+    fake = _fake_stripe(request)
+    if refund_id not in fake.refunds:
+        raise Problem("kernel.not_found", 404, "The fake Stripe made no such refund.")
+    return await _send(request, fake.settle_refund(refund_id, status))
 
 
 class Notice(BaseModel):

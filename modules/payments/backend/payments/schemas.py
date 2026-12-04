@@ -136,6 +136,11 @@ MONEY_FIELDS = ("currency", "collect_tax", "open", "seller_name", "seller_addres
 # --- what a selling module hands payments, and gets back ----------------------------------
 
 
+def _whole(value: object) -> bool:
+    """An int and not a bool (Python's bool is an int): 2.0 or True never stands for 2."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 @dataclass(frozen=True)
 class Line:
     """One line on Stripe's page, priced from the seller's own row."""
@@ -150,11 +155,11 @@ class Line:
     def __post_init__(self) -> None:
         if not 1 <= len(self.name.strip()) <= MAX_NAME:
             raise ValueError(f"A line's name is 1 to {MAX_NAME} characters.")
-        if isinstance(self.amount, bool) or not isinstance(self.amount, int):
+        if not _whole(self.amount):
             raise ValueError("A line's amount is a whole number of minor units.")
         if not 1 <= self.amount <= MAX_AMOUNT:
             raise ValueError(f"A line's amount is 1 to {MAX_AMOUNT} minor units.")
-        if not 1 <= self.quantity <= MAX_QUANTITY:
+        if not _whole(self.quantity) or not 1 <= self.quantity <= MAX_QUANTITY:
             raise ValueError(f"A line's quantity is 1 to {MAX_QUANTITY}.")
         if self.image is not None and (
             not self.image.startswith("https://") or len(self.image) > MAX_URL
@@ -174,9 +179,11 @@ class Rate:
     def __post_init__(self) -> None:
         if not 1 <= len(self.label.strip()) <= 100:
             raise ValueError("A rate's label is 1 to 100 characters.")
-        if isinstance(self.amount, bool) or not 0 <= self.amount <= MAX_AMOUNT:
+        if not _whole(self.amount) or not 0 <= self.amount <= MAX_AMOUNT:
             raise ValueError(f"A rate's amount is 0 to {MAX_AMOUNT} minor units.")
-        if not 1 <= self.min_days <= self.max_days <= 365:
+        if not (_whole(self.min_days) and _whole(self.max_days)) or not (
+            1 <= self.min_days <= self.max_days <= 365
+        ):
             raise ValueError("A rate takes 1 to 365 business days, the fewest first.")
 
 
@@ -290,7 +297,7 @@ class PaymentsPage(Answer):
 
 
 class NoticesChecked(Answer):
-    """Whether Stripe lists an enabled endpoint at this site's address sending the three events."""
+    """Whether Stripe lists an enabled endpoint at this site's address sending the five events."""
 
     ok: bool
     webhook_url: str

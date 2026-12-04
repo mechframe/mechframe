@@ -244,12 +244,26 @@ class Browser:
     async def expire(self, checkout_id: str) -> dict[str, Any]:
         return await self._side(checkout_id, "expire")
 
-    async def refund_in_dashboard(self, checkout_id: str) -> dict[str, Any]:
-        return await self._side(checkout_id, "refund")
+    async def refund_in_dashboard(self, checkout_id: str, **body: Any) -> dict[str, Any]:
+        """Someone refunds in Stripe's dashboard: all that's left, or `amount=` of it."""
+        return await self._side(checkout_id, "refund", **body)
 
     async def refunded(self, checkout_id: str) -> dict[str, Any]:
         """Stripe's `charge.refunded` for the charge as it stands."""
         return await self._side(checkout_id, "refunded")
+
+    async def settle_refund(self, refund_id: str, status: str) -> dict[str, Any]:
+        """Stripe's refund reaches `succeeded` or `failed`, and its notice is posted."""
+        response = await self.http.post(f"/api/_test/stripe/refunds/{refund_id}/{status}")
+        assert response.status_code == 200, response.text
+        found: dict[str, Any] = response.json()
+        return found
+
+    async def attention(self) -> list[str]:
+        """The Dashboard's attention items' keys, as this person sees them."""
+        response = await self.http.get("/api/kernel/admin/attention")
+        assert response.status_code == 200, response.text
+        return [one["key"] for one in response.json()["items"]]
 
     async def send(self, event: dict[str, Any], **how: Any) -> dict[str, Any]:
         """An event posted to the site as Stripe would (`secret`, `age`, `signature`):

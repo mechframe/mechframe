@@ -84,7 +84,7 @@ async def disconnect_stripe(
 async def check_notices(
     _: Any = Depends(MANAGE), __: None = Depends(_budget), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    """Asks Stripe for its webhook endpoints: one at this site's address, on, sending the three events."""
+    """Asks Stripe for its webhook endpoints: one at this site's address, on, sending the five events."""
     return await service.check(db)
 
 

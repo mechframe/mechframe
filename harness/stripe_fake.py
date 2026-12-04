@@ -2,11 +2,12 @@
 tests, the contract suite and the end-to-end server all send payments'
 requests through `FakeStripe.transport`, an httpx2 one under Stripe's own SDK.
 
-It answers the six calls payments makes, as Stripe's API version pinned by the
-SDK shapes them: a Checkout Session made (`POST /v1/checkout/sessions`, its
+It answers the seven calls payments makes, as Stripe's API version pinned by
+the SDK shapes them: a Checkout Session made (`POST /v1/checkout/sessions`, its
 `price_data` and `shipping_rate_data` inline), read (`GET .../{id}`, with the
-`expand[]` payments asks for), listed (the key's check, `limit=1`); a refund
-made (`POST /v1/refunds`) and a charge's refunds listed; and the webhook
+`expand[]` payments asks for), listed (the key's check, `limit=1`, or by its
+`payment_intent`); a refund made (`POST /v1/refunds`), read, and a charge's
+refunds listed; and the webhook
 endpoints listed (`GET /v1/webhook_endpoints`, the notices' check). Any key
 `sk_` or `rk_`, then `test_` or `live_`, is accepted in that mode, but
 `REFUSED_KEY` (401, as Stripe refuses a key it doesn't know) and
@@ -14,13 +15,14 @@ endpoints listed (`GET /v1/webhook_endpoints`, the notices' check). Any key
 
 What Stripe does on its own side, a test does through the fake: `pay` (the
 buyer pays on Stripe's page: the session complete, a payment and its charge),
-`expire`, and `refund_in_dashboard`, each answering the signed event Stripe
-would send. `signed(event)` signs it with `webhook_secret` (`WEBHOOK_SECRET`
+`expire`, `refund_in_dashboard` and `settle_refund` (a refund ends succeeded
+or failed), each answering the signed event Stripe would send. `signed(event)` signs it with `webhook_secret` (`WEBHOOK_SECRET`
 unless a test changes it) at the kernel's clock, so a test that moves the clock
 moves Stripe's too; the harness's test routes (`harness.testing`) post it to
 the site's webhook. `trouble` makes the next requests go wrong, one way a call:
-`down` (a 500, which the SDK retries) or `refuse` (a 400 for the next checkout,
-as Stripe refuses a parameter). `endpoints` is what the endpoints list answers.
+`down` (a 500, which the SDK retries), `refuse` (a 400 for the next checkout,
+as Stripe refuses a parameter) or `pending_refund` (the next refund pending, as
+when the balance is short). `endpoints` is what the endpoints list answers.
 
 `page(id)` is Stripe's hosted page for the end-to-end tests: the lines, the
 total, a shipping choice, the buyer's address and Pay, at `pay_page/<id>`.
@@ -126,8 +128,8 @@ class FakeStripe:
     endpoints: list[dict[str, Any]] = field(default_factory=list)
     trouble: deque[str] = field(default_factory=deque)
     asked: list[Asked] = field(default_factory=list)
-    #: Each idempotency key's answer, as Stripe replays one for 24 hours.
-    replies: dict[str, httpx2.Response] = field(default_factory=dict)
+    #: Each idempotency key's request and answer, as Stripe replays one for 24 hours.
+    replies: dict[str, tuple[tuple[str, str, str], httpx2.Response]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.transport = httpx2.MockTransport(self._answer)
@@ -185,12 +187,22 @@ class FakeStripe:
             self.trouble.popleft()
             return _error(500, "api_error", "Something went wrong on Stripe's end.")
         repeat = request.headers.get("idempotency-key")
+        asked = (request.method, url.path, json.dumps(sent, sort_keys=True))
         if request.method == "POST" and repeat and repeat in self.replies:
-            return self.replies[repeat]
+            first, answer = self.replies[repeat]
+            if first != asked:
+                # Stripe refuses a key reused with other parameters rather than replay it.
+                return _error(
+                    400,
+                    "idempotency_error",
+                    "Keys for idempotent requests can only be used with the same parameters"
+                    " they were first used with.",
+                )
+            return answer
         live = found.group(1) == "live"
         answered = self._route(request.method, url.path, sent, live)
         if request.method == "POST" and repeat and answered.status_code < 500:
-            self.replies[repeat] = answered
+            self.replies[repeat] = (asked, answered)
         return answered
 
     def _route(self, method: str, path: str, sent: dict[str, Any], live: bool) -> httpx2.Response:
@@ -199,10 +211,14 @@ class FakeStripe:
             return self._make_session(sent, live)
         if method == "GET" and path == "/v1/checkout/sessions":
             listed = [each for each in self.sessions.values() if each["livemode"] == live]
+            if "payment_intent" in sent:
+                listed = [
+                    each for each in listed if each["payment_intent"] == sent["payment_intent"]
+                ]
             return _list(listed[-int(sent.get("limit", 10)) :], "/v1/checkout/sessions")
         if method == "GET" and len(parts) == 4 and parts[:3] == ["v1", "checkout", "sessions"]:
             found = self.sessions.get(parts[3])
-            if found is None:
+            if found is None or found["livemode"] != live:
                 return _error(
                     404, "invalid_request_error", f"No such checkout.session: '{parts[3]}'"
                 )
@@ -210,9 +226,20 @@ class FakeStripe:
         if method == "POST" and path == "/v1/refunds":
             return self._make_refund(sent, live)
         if method == "GET" and path == "/v1/refunds":
-            charge = sent.get("charge")
-            listed = [each for each in self.refunds.values() if each["charge"] == charge]
+            charge = self.charges.get(sent.get("charge", ""))
+            listed = [
+                each
+                for each in self.refunds.values()
+                if charge is not None
+                and each["charge"] == charge["id"]
+                and charge["livemode"] == live
+            ]
             return _list(listed, "/v1/refunds")
+        if method == "GET" and len(parts) == 3 and parts[:2] == ["v1", "refunds"]:
+            refund = self.refunds.get(parts[2])
+            if refund is None or self.charges[refund["charge"]]["livemode"] != live:
+                return _error(404, "invalid_request_error", f"No such refund: '{parts[2]}'")
+            return httpx2.Response(200, json=refund)
         if method == "GET" and path == "/v1/webhook_endpoints":
             return _list([each for each in self.endpoints if each["livemode"] == live], path)
         return _error(404, "invalid_request_error", f"Unrecognized request URL ({method}: {path}).")
@@ -329,10 +356,20 @@ class FakeStripe:
                 "Charge has already been refunded.",
                 "charge_already_refunded",
             )
-        return httpx2.Response(200, json=self._refund(charge, amount, sent.get("metadata", {})))
+        status = "succeeded"
+        if self.trouble and self.trouble[0] == "pending_refund":
+            self.trouble.popleft()
+            status = "pending"
+        made = self._refund(charge, amount, sent.get("metadata", {}), status=status)
+        return httpx2.Response(200, json=made)
 
     def _refund(
-        self, charge: dict[str, Any], amount: int, metadata: dict[str, Any]
+        self,
+        charge: dict[str, Any],
+        amount: int,
+        metadata: dict[str, Any],
+        *,
+        status: str = "succeeded",
     ) -> dict[str, Any]:
         refund = {
             "id": _id("re", charge["livemode"]),
@@ -341,7 +378,7 @@ class FakeStripe:
             "currency": charge["currency"],
             "charge": charge["id"],
             "payment_intent": charge["payment_intent"],
-            "status": "succeeded",
+            "status": status,
             "metadata": metadata,
             "created": _now(),
         }
@@ -377,6 +414,8 @@ class FakeStripe:
         session = self.sessions[session_id]
         if session["status"] != "open":
             raise ValueError(f"{session_id} is {session['status']}, not open.")
+        if _now() >= session["expires_at"]:
+            raise ValueError(f"{session_id} lapsed at {session['expires_at']}; Stripe expires it.")
         live = session["livemode"]
         address = {
             "line1": "1 Harbour Street",
@@ -449,12 +488,29 @@ class FakeStripe:
         session["status"] = "expired"
         return self.event("checkout.session.expired", session)
 
-    def refund_in_dashboard(self, session_id: str) -> dict[str, Any]:
-        """Someone refunds the whole payment in Stripe's dashboard. Answers `charge.refunded`."""
+    def refund_in_dashboard(self, session_id: str, amount: int | None = None) -> dict[str, Any]:
+        """Someone refunds the payment in Stripe's dashboard, all that's left or
+        `amount` of it. Answers `charge.refunded`."""
         session = self.sessions[session_id]
         charge = self.charges[self.payments[session["payment_intent"]]["latest_charge"]]
-        self._refund(charge, charge["amount"] - charge["amount_refunded"], {})
+        left = charge["amount"] - charge["amount_refunded"]
+        if amount is not None and not 0 < amount <= left:
+            raise ValueError(f"{amount} isn't between 1 and the {left} left to refund.")
+        self._refund(charge, left if amount is None else amount, {})
         return self.event("charge.refunded", charge)
+
+    def settle_refund(self, refund_id: str, status: str) -> dict[str, Any]:
+        """A refund reaches its end at Stripe, `succeeded` or `failed` (a pending one
+        once the balance allows, or a card refund that fails later). A failed one's
+        amount is the charge's again. Answers `refund.updated` or `refund.failed`."""
+        refund = self.refunds[refund_id]
+        if status == "failed" and refund["status"] != "failed":
+            charge = self.charges[refund["charge"]]
+            charge["amount_refunded"] -= refund["amount"]
+            charge["refunded"] = charge["amount_refunded"] >= charge["amount"]
+        refund["status"] = status
+        kind = "refund.failed" if status == "failed" else "refund.updated"
+        return self.event(kind, {**refund, "livemode": self.charges[refund["charge"]]["livemode"]})
 
     def charge_of(self, session_id: str) -> dict[str, Any]:
         """The session's charge as it stands, for a `charge.refunded` a test sends again."""

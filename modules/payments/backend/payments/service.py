@@ -12,21 +12,30 @@ open: `kernel.entitlements`). Stripe's refusal is 502 `payments.stripe_failed`.
 
 **Notices.** `receive` takes a notice only when its signature is the kept
 signing secret's within 300 s of the kernel's clock, then keeps the event's id:
-a second delivery finds it kept and changes nothing. The three events it acts
+a second delivery finds it kept and changes nothing. The five events it acts
 on, in the caller's one transaction:
 
 - `checkout.session.completed`: the checkout `paid`, with Stripe's amounts
   and payment, and `payments.checkout.completed`;
 - `checkout.session.expired`: an open checkout `expired`, and its event;
 - `charge.refunded`: the charge's refunds read from Stripe, each first seen
-  `succeeded` kept and its `payments.refund.issued` emitted.
+  `succeeded` kept and its `payments.refund.issued` emitted;
+- `refund.updated` and `refund.failed`: the refund read again from Stripe, a
+  pending one settled, a failed one kept failed (the Dashboard asks for the owner).
 
-A notice about a session this site has no row of (a start rolled back) is kept
-and ignored.
+Notices can come in any order: a refund heard before its payment completes the
+checkout from Stripe's session first. A notice about a payment this site has
+no row of (a start rolled back, another site's) is kept and ignored.
 
 **Refunds.** `refund` refunds the whole payment once: the checkout row is
 locked first, as the notice's handler locks it, so whichever sees a refund
-succeed first emits its event and the other finds it done.
+succeed first emits its event and the other finds it done. While one is
+pending, or once all of it is back, a call answers that refund; after a part
+refunded in Stripe's dashboard, it refunds what's left.
+
+**The currency** holds for every checkout made in it: `start` holds
+`CURRENCY_LOCK` shared to its caller's commit, and a currency change holds it
+alone from its check for a checkout to its save.
 """
 
 from __future__ import annotations
@@ -40,9 +49,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from pydantic import ValidationError
-from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy import delete, exists, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from kernel import Problem, attention, audit, clock, crypto, email, entitlements, events, setup
 from kernel import settings as module_settings
@@ -74,7 +84,14 @@ PERMISSION = "payments.settings.manage"
 #: The lock a checkout passes while the Marketplace is closed: a test order.
 TEST_ORDER = "payments.test_order"
 #: The notices payments acts on: the endpoint at this site must send them.
-EVENTS = ("checkout.session.completed", "checkout.session.expired", "charge.refunded")
+EVENTS = (
+    "checkout.session.completed",
+    "checkout.session.expired",
+    "charge.refunded",
+    # A refund that starts pending, or fails after it succeeded, ends by one of these.
+    "refund.updated",
+    "refund.failed",
+)
 WEBHOOK_PATH = "/api/payments/webhooks/stripe"
 ADMIN_PATH = "/admin/payments"
 #: Stripe's own window for a notice's signature, in seconds.
@@ -84,6 +101,12 @@ LIFETIME = timedelta(minutes=31)
 #: An open checkout this long past its end with no notice means notices may be failing.
 LAPSED = timedelta(hours=1)
 KEEP_EVENTS = timedelta(days=30)
+#: How long a failed refund stays on the Dashboard while nothing has refunded its checkout.
+FAILED_SHOWN = timedelta(days=30)
+#: payments' advisory lock on the currency: a checkout being started holds it
+#: shared, from reading the currency to its caller's commit; a currency change
+#: holds it alone, from its check for a checkout to its save (CodeRabbit on #211).
+CURRENCY_LOCK = {"class": 84712086, "id": 1}
 
 NOT_CONNECTED = "The Marketplace can't take payments yet: Stripe isn't connected."
 CLOSED = "The Marketplace is opening soon: it isn't taking orders yet."
@@ -293,6 +316,8 @@ async def start(
         raise ValueError(f"{purpose!r} isn't a purpose: <module>.<thing>:<id>.")
     if not 1 <= len(lines) <= 100:
         raise ValueError("A checkout has 1 to 100 lines.")
+    # Held to the caller's commit, so the currency can't change under this checkout.
+    await db.execute(text("SELECT pg_advisory_xact_lock_shared(:class, :id)"), CURRENCY_LOCK)
     found = await state(db)
     if found.keys is None:
         raise Problem(
@@ -403,7 +428,9 @@ def _refunded(row: Refund) -> Refunded:
 
 
 async def refund(db: AsyncSession, checkout_id: str, *, by: uuid.UUID | None) -> Refunded:
-    """The whole payment back, once: a second call answers the first refund."""
+    """The whole payment back, once. While a refund is under way, or once all of
+    it is back, a call answers that refund; after a part refunded in Stripe's
+    dashboard, it refunds what's left (Stripe's refund without an amount)."""
     row = await _checkout(db, checkout_id, lock=True)
     if row.status != "paid" or row.payment_ref is None:
         raise Problem("payments.not_paid", 409, "Only a paid checkout can be refunded.")
@@ -412,9 +439,12 @@ async def refund(db: AsyncSession, checkout_id: str, *, by: uuid.UUID | None) ->
             select(Refund).where(Refund.checkout_id == row.id).order_by(Refund.created_at)
         )
     )
-    standing = [each for each in earlier if each.status != "failed"]
-    if standing:
-        return _refunded(standing[0])
+    pending = [each for each in earlier if each.status == "pending"]
+    if pending:
+        return _refunded(pending[0])
+    succeeded = [each for each in earlier if each.status == "succeeded"]
+    if succeeded and (row.total is None or sum(each.amount for each in succeeded) >= row.total):
+        return _refunded(succeeded[-1])
     keys = await _keys(db)
     try:
         made = await stripe_api.refund(
@@ -432,7 +462,11 @@ async def refund(db: AsyncSession, checkout_id: str, *, by: uuid.UUID | None) ->
                 "Stripe says it's already refunded: its notice will show it here in a moment.",
             ) from None
         raise _stripe_failed(error) from None
-    status = made.status if made.status in ("pending", "succeeded", "failed") else "pending"
+    status = (
+        "failed"
+        if made.status in ("failed", "canceled")
+        else made.status if made.status in ("pending", "succeeded") else "pending"
+    )
     kept = Refund(
         id=uuid.uuid4(),
         checkout_id=row.id,
@@ -521,6 +555,8 @@ async def receive(db: AsyncSession, payload: bytes, signature: str | None) -> st
         await _expired(db, data)
     elif kind == "charge.refunded":
         await _charge_refunded(db, data, found.keys)
+    elif kind in ("refund.updated", "refund.failed"):
+        await _refund_changed(db, data, found.keys)
     else:
         return "ignored"
     return "handled"
@@ -580,34 +616,46 @@ async def _expired(db: AsyncSession, session: dict[str, Any]) -> None:
     )
 
 
-async def _charge_refunded(db: AsyncSession, charge: dict[str, Any], keys: Keys) -> None:
-    payment = stripe_api.id_of(charge.get("payment_intent"))
-    charge_id = charge.get("id")
-    if payment is None or not isinstance(charge_id, str):
-        return
+async def _checkout_of(db: AsyncSession, payment: str, keys: Keys) -> Checkout | None:
+    """The checkout that took `payment`, locked, or None for a payment this site
+    didn't take. Stripe doesn't promise its notices' order: when a refund's comes
+    before the payment's, the checkout is still open with no payment, so its
+    session is read from Stripe and completed first. A Stripe that can't answer
+    raises, so the notice isn't kept and Stripe sends it again later."""
     row = await db.scalar(
         select(Checkout)
         .where(Checkout.payment_ref == payment)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if row is None:
-        log.warning("A refund named a payment this site didn't take.")
-        return
+    if row is not None:
+        return row
     try:
-        listed = await stripe_api.refunds_of(keys.secret_key, charge_id)
+        session = await stripe_api.session_of_payment(keys.secret_key, payment)
     except stripe_api.Failed as error:
-        # Raised, so the notice isn't kept and Stripe sends it again later.
         raise _stripe_failed(error) from None
-    for made in listed:
-        if made.status != "succeeded":
-            continue
-        known = await db.scalar(
-            select(Refund)
-            .where(Refund.provider_id == made.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
+    if session is None:
+        log.warning("A refund named a payment this site didn't take.")
+        return None
+    found = await _by_session(db, session.get("id"))
+    if found is None:
+        return None
+    if found.status == "open":
+        await _completed(db, session)
+    return found if found.payment_ref == payment else None
+
+
+async def _take(db: AsyncSession, row: Checkout, made: stripe_api.MadeRefund) -> None:
+    """A refund as Stripe has it now: kept and its event emitted the first time
+    it's seen succeeded; kept failed when it fails, even after it succeeded (a card
+    refund can), which the Dashboard shows. A failed one never succeeds again."""
+    known = await db.scalar(
+        select(Refund)
+        .where(Refund.provider_id == made.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if made.status == "succeeded":
         if known is None:
             known = Refund(
                 id=uuid.uuid4(),
@@ -620,8 +668,47 @@ async def _charge_refunded(db: AsyncSession, charge: dict[str, Any], keys: Keys)
             )
             db.add(known)
             await db.flush()
-        if known.status != "succeeded":
+        if known.status == "pending":
             await _settle(db, row, known)
+    elif made.status in ("failed", "canceled") and known is not None and known.status != "failed":
+        known.status = "failed"
+        known.settled_at = clock.now()
+        await db.flush()
+        log.warning("A refund failed at Stripe.", extra={"checkout": str(row.id)})
+
+
+async def _charge_refunded(db: AsyncSession, charge: dict[str, Any], keys: Keys) -> None:
+    payment = stripe_api.id_of(charge.get("payment_intent"))
+    charge_id = charge.get("id")
+    if payment is None or not isinstance(charge_id, str):
+        return
+    row = await _checkout_of(db, payment, keys)
+    if row is None:
+        return
+    try:
+        listed = await stripe_api.refunds_of(keys.secret_key, charge_id)
+    except stripe_api.Failed as error:
+        # Raised, so the notice isn't kept and Stripe sends it again later.
+        raise _stripe_failed(error) from None
+    for made in listed:
+        await _take(db, row, made)
+
+
+async def _refund_changed(db: AsyncSession, refund: dict[str, Any], keys: Keys) -> None:
+    """`refund.updated` or `refund.failed`: the refund read again from Stripe, since
+    notices can arrive out of order and only Stripe's refund says how it stands."""
+    refund_id = refund.get("id")
+    payment = stripe_api.id_of(refund.get("payment_intent"))
+    if not isinstance(refund_id, str) or payment is None:
+        return
+    row = await _checkout_of(db, payment, keys)
+    if row is None:
+        return
+    try:
+        made = await stripe_api.refund_of(keys.secret_key, refund_id)
+    except stripe_api.Failed as error:
+        raise _stripe_failed(error) from None
+    await _take(db, row, made)
 
 
 # --- the admin page ---------------------------------------------------------------------------
@@ -735,7 +822,7 @@ async def disconnect(db: AsyncSession, *, by: uuid.UUID) -> None:
 
 
 async def check(db: AsyncSession) -> dict[str, Any]:
-    """Whether Stripe lists an enabled endpoint at this site's address with the three events."""
+    """Whether Stripe lists an enabled endpoint at this site's address with the five events."""
     keys = await _keys(db)
     url = webhook_url()
     try:
@@ -778,6 +865,9 @@ async def save_money(
     unknown = sorted(set(changes) - set(MONEY_FIELDS))
     if unknown:
         raise _invalid({name: ["Not one of the money settings."] for name in unknown})
+    if "currency" in changes:
+        # Alone, to the save: no checkout can be in the middle of being made in the old one.
+        await db.execute(text("SELECT pg_advisory_xact_lock(:class, :id)"), CURRENCY_LOCK)
     found = await state(db)
     cfg = found.settings
     if (
@@ -842,6 +932,33 @@ async def lapsed_item(db: AsyncSession) -> attention.Item | None:
             "paid without the site knowing. Check the payment notices on Payments."
         ),
         label="Check the notices",
+        to=ADMIN_PATH,
+        permission=PERMISSION,
+    )
+
+
+async def refund_failed_item(db: AsyncSession) -> attention.Item | None:
+    """Checkouts whose refund failed at Stripe lately, with none that succeeded since."""
+    other = aliased(Refund)
+    count = await db.scalar(
+        select(func.count(func.distinct(Refund.checkout_id))).where(
+            Refund.status == "failed",
+            Refund.settled_at > clock.now() - FAILED_SHOWN,
+            Refund.checkout_id.not_in(select(other.checkout_id).where(other.status == "succeeded")),
+        )
+    )
+    if not count:
+        return None
+    what = "A refund failed at Stripe" if count == 1 else f"{count} refunds failed at Stripe"
+    return attention.Item(
+        key="payments.refund_failed",
+        tone="danger",
+        what=what,
+        why=(
+            "The buyer hasn't had their money back: Stripe returned it to your balance. Refund "
+            "them again from the order, or another way, and tell them."
+        ),
+        label="Open Payments",
         to=ADMIN_PATH,
         permission=PERMISSION,
     )

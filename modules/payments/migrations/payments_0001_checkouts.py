@@ -98,6 +98,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("provider_id", name=op.f("uq_payments_refund_provider_id")),
     )
     op.create_index(op.f("ix_payments_refund_checkout_id"), "payments_refund", ["checkout_id"])
+    op.create_index(op.f("ix_payments_refund_by"), "payments_refund", ["by"])
     op.create_table(
         "payments_event",
         sa.Column("provider_id", sa.String(length=255), nullable=False),
@@ -114,6 +115,7 @@ def downgrade() -> None:
     op.execute(sa.delete(_grants).where(_grants.c.permission.in_(PERMISSIONS)))
     op.drop_index(op.f("ix_payments_event_received_at"), table_name="payments_event")
     op.drop_table("payments_event")
+    op.drop_index(op.f("ix_payments_refund_by"), table_name="payments_refund")
     op.drop_index(op.f("ix_payments_refund_checkout_id"), table_name="payments_refund")
     op.drop_table("payments_refund")
     op.drop_index("ix_payments_checkout_open", table_name="payments_checkout")

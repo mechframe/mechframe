@@ -5,7 +5,7 @@
 // secret, listing the key's permissions; the key is checked with Stripe before it's
 // kept and needs a recent sign-in (the kernel's client asks for it). Payments never
 // answers a key: the page shows its last four characters and its mode.
-import { useState, type SubmitEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -100,6 +100,10 @@ function Banner({ page }: { page: PaymentsPage }) {
   return null;
 }
 
+/** A dialog's dismissal while its request is out: it stays, so the answer can't
+ * close a dialog opened after it (CodeRabbit on #211). */
+const stay = () => undefined;
+
 function ConnectDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose: () => void; onDone: (next: PaymentsPage) => void }) {
   const toast = useToast();
   const [key, setKey] = useState("");
@@ -128,7 +132,7 @@ function ConnectDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose:
   };
 
   return (
-    <Dialog title={page.connected ? "Replace the Stripe key" : "Connect Stripe"} onClose={onClose} wide>
+    <Dialog title={page.connected ? "Replace the Stripe key" : "Connect Stripe"} onClose={busy ? stay : onClose} wide>
       <form className="mf-payments-form" onSubmit={(event) => void submit(event)}>
         <ol className="mf-payments-how">
           <li>
@@ -181,7 +185,9 @@ function ConnectDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose:
         </Field>
         <p className="mf-payments-quiet">Changing where payouts go asks you to sign in again first.</p>
         <div className="mf-payments-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
           <Button type="submit" variant="primary" disabled={busy || !key.trim() || !secret.trim()}>
             {busy ? "Checking with Stripe…" : "Connect Stripe"}
           </Button>
@@ -191,7 +197,15 @@ function ConnectDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose:
   );
 }
 
-function DetailsDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose: () => void; onDone: (next: PaymentsPage) => void }) {
+type DetailsProps = {
+  page: PaymentsPage;
+  onClose: () => void;
+  onDone: (next: PaymentsPage) => void;
+  /** Someone else saved meanwhile: the page is read again, for its version. */
+  onConflict: () => void;
+};
+
+function DetailsDialog({ page, onClose, onDone, onConflict }: DetailsProps) {
   const toast = useToast();
   const [name, setName] = useState(page.seller_name);
   const [address, setAddress] = useState(page.seller_address);
@@ -216,14 +230,18 @@ function DetailsDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose:
     } catch (error) {
       const found = fieldErrors(error);
       if (found) setErrors(found);
-      else toast({ tone: "danger", text: failureWords(error) });
+      else if (error instanceof ApiProblem && error.code === "kernel.settings_conflict") {
+        // What was typed stays: saved again, it goes at the version just read.
+        toast({ tone: "danger", text: "Someone else changed these settings meanwhile. Save again to keep yours." });
+        onConflict();
+      } else toast({ tone: "danger", text: failureWords(error) });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Dialog title="Your business details" onClose={onClose}>
+    <Dialog title="Your business details" onClose={busy ? stay : onClose}>
       <form className="mf-payments-form" onSubmit={(event) => void submit(event)}>
         <Field label="Business name" hint="On receipts and Stripe's page: who's selling." error={errors.seller_name}>
           <Input
@@ -260,7 +278,9 @@ function DetailsDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose:
           />
         </Field>
         <div className="mf-payments-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
           <Button type="submit" variant="primary" disabled={busy || !name.trim() || !address.trim()}>
             {busy ? "Saving…" : "Save the details"}
           </Button>
@@ -287,10 +307,12 @@ function DisconnectDialog({ onClose, onDone }: { onClose: () => void; onDone: ()
     }
   };
   return (
-    <Dialog title="Disconnect Stripe?" onClose={onClose}>
+    <Dialog title="Disconnect Stripe?" onClose={busy ? stay : onClose}>
       <p>The key and the signing secret are forgotten, and nobody can check out until Stripe is connected again.</p>
       <div className="mf-payments-actions">
-        <Button onClick={onClose}>Keep it</Button>
+        <Button disabled={busy} onClick={onClose}>
+          Keep it
+        </Button>
         <Button variant="strong" disabled={busy} onClick={() => void disconnect()}>
           {busy ? "Disconnecting…" : "Disconnect"}
         </Button>
@@ -369,7 +391,7 @@ function Steps(props: StepsProps) {
                 {step.key === "notices" && checked ? (
                   <span className="mf-payments-checked" role="status">
                     {checked.ok
-                      ? "Stripe sends the three notices to this site."
+                      ? "Stripe sends this site every notice it needs."
                       : `${checked.problem ?? ""} The address: ${checked.webhook_url}.`}
                   </span>
                 ) : null}
@@ -483,11 +505,16 @@ export default function AdminPayments() {
   const [shown, setShown] = useState<PaymentsPage | null>(null);
   const page = shown ?? read.data ?? null;
   const asked = params.has("connect");
+  const latestRef = useRef(0);
 
+  // A save's answer stays shown until a read after it succeeds: a read that
+  // fails, or an older one that ends later, leaves it (CodeRabbit on #211).
   const refresh = (next?: PaymentsPage) => {
-    setShown(next ?? null);
-    void read.refetch().then(() => {
-      setShown(null);
+    latestRef.current += 1;
+    const mine = latestRef.current;
+    if (next) setShown(next);
+    void read.refetch().then((result) => {
+      if (mine === latestRef.current && result.isSuccess) setShown(null);
     });
   };
 
@@ -567,7 +594,16 @@ export default function AdminPayments() {
             </div>
           </div>
           {dialog === "connect" || (asked && dialog === null) ? <ConnectDialog page={page} onClose={close} onDone={refresh} /> : null}
-          {dialog === "details" ? <DetailsDialog page={page} onClose={close} onDone={refresh} /> : null}
+          {dialog === "details" ? (
+            <DetailsDialog
+              page={page}
+              onClose={close}
+              onDone={refresh}
+              onConflict={() => {
+                refresh();
+              }}
+            />
+          ) : null}
           {dialog === "disconnect" ? (
             <DisconnectDialog
               onClose={close}

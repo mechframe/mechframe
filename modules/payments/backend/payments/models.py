@@ -76,7 +76,7 @@ class Refund(Base):
     status: Mapped[str] = mapped_column(String(10))
     #: Who refunded it here; None for one made in Stripe's dashboard.
     by: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL"), index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

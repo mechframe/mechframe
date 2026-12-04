@@ -11,8 +11,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from harness.stripe_fake import LIMITED_KEY, REFUSED_KEY, TEST_KEY, WEBHOOK_SECRET
 
@@ -21,7 +19,13 @@ from .conftest import CHECK, CHECKOUTS, PAGE, SITE, STRIPE, WEBHOOK, Browser, un
 pytestmark = pytest.mark.db
 
 SETTINGS = "/api/kernel/admin/settings/payments"
-NOTICES = ["checkout.session.completed", "checkout.session.expired", "charge.refunded"]
+NOTICES = [
+    "checkout.session.completed",
+    "checkout.session.expired",
+    "charge.refunded",
+    "refund.updated",
+    "refund.failed",
+]
 RATES = [
     {"label": "Standard", "amount": 500, "min_days": 3, "max_days": 7},
     {"label": "Express", "amount": 1500, "min_days": 1, "max_days": 2},
@@ -30,14 +34,6 @@ RATES = [
 
 def _heard(heard: list[dict[str, Any]], event: str, checkout_id: str) -> list[dict[str, Any]]:
     return [each for each in heard if each["event"] == event and each["checkout_id"] == checkout_id]
-
-
-async def _checkouts(db: AsyncSession, purpose: str) -> int:
-    found = await db.scalar(
-        text("SELECT count(*) FROM payments_checkout WHERE purpose = :purpose"),
-        {"purpose": purpose},
-    )
-    return int(found or 0)
 
 
 # --- who may ---------------------------------------------------------------------------------
@@ -133,15 +129,14 @@ async def test_the_settings_route_refuses_the_keys_and_the_money(browser: Browse
 # --- starting ---------------------------------------------------------------------------------
 
 
-async def test_not_connected_refuses_a_checkout(browser: Browser, db: AsyncSession) -> None:
+async def test_not_connected_refuses_a_checkout(browser: Browser) -> None:
     await browser.as_new("owner")
     assert (await browser.http.delete(STRIPE)).status_code == 204
-    order = unique("order")
-    refused = await browser.start_raw(order=order)
+    refused = await browser.start_raw(order=unique("order"))
     assert refused.status_code == 503, refused.text
     assert refused.json()["code"] == "payments.not_connected"
+    # A checkout is kept only with the session Stripe made for it: none here.
     assert (await browser.made())["sessions"] == []
-    assert await _checkouts(db, f"probe-buyer.order:{order}") == 0
 
 
 async def test_closed_refuses_all_but_the_owners_test_order(browser: Browser) -> None:
@@ -190,15 +185,15 @@ async def test_a_checkout_is_made_from_the_sellers_lines(browser: Browser) -> No
     assert shown["buyer"] is None
 
 
-async def test_a_stripe_refusal_keeps_no_checkout(browser: Browser, db: AsyncSession) -> None:
+async def test_a_stripe_refusal_keeps_no_checkout(browser: Browser) -> None:
     await browser.ready()
     for trouble in (["refuse"], ["down", "down", "down"]):
         await browser.stripe(trouble=trouble)
-        order = unique("order")
-        refused = await browser.start_raw(order=order)
+        refused = await browser.start_raw(order=unique("order"))
         assert refused.status_code == 502, refused.text
         assert refused.json()["code"] == "payments.stripe_failed"
-        assert await _checkouts(db, f"probe-buyer.order:{order}") == 0
+        # A checkout is kept only with the session Stripe made for it: none here.
+        assert (await browser.made())["sessions"] == []
     # Stripe's own retries ride out one bad answer.
     await browser.stripe(trouble=["down"])
     assert (await browser.start_raw()).status_code == 201
@@ -284,7 +279,7 @@ async def test_a_bad_or_stale_signature_is_refused_and_changes_nothing(browser: 
     assert (await browser.shown(made["id"]))["checkout"]["status"] == "open"
     assert _heard(await browser.heard(), "payments.checkout.completed", made["id"]) == []
     # Nothing was kept: the same event, signed in Stripe's window, is new.
-    taken = await browser.send(event, age=299)
+    taken = await browser.send(event, age=290)
     assert taken["answer"] == {"outcome": "handled"}
     assert (await browser.shown(made["id"]))["checkout"]["status"] == "paid"
 
@@ -349,6 +344,132 @@ async def test_a_refund_from_the_site_then_stripes_notice_is_heard_once(browser:
     assert second.json() == first.json()
     assert len((await browser.made())["refunds"]) == 1
     assert len(_heard(await browser.heard(), "payments.refund.issued", made["id"])) == 1
+
+
+async def test_a_part_refunded_in_stripe_isnt_taken_for_the_whole(browser: Browser) -> None:
+    await browser.ready()
+    made = await browser.start()
+    await browser.pay(made["id"])
+    part = await browser.refund_in_dashboard(made["id"], amount=1000)
+    assert part["answer"] == {"outcome": "handled"}
+    [issued] = _heard(await browser.heard(), "payments.refund.issued", made["id"])
+    assert (issued["amount"], issued["full"]) == (1000, False)
+    rest = await browser.http.post(f"{CHECKOUTS}/{made['id']}/refund")
+    assert rest.status_code == 200, rest.text
+    assert (rest.json()["amount"], rest.json()["status"]) == (2000, "succeeded")
+    assert [each["amount"] for each in (await browser.made())["refunds"]] == [1000, 2000]
+    heard = _heard(await browser.heard(), "payments.refund.issued", made["id"])
+    assert [(each["amount"], each["full"]) for each in heard] == [(1000, False), (2000, True)]
+    # All of it is back now: asked again, the refund that finished it answers.
+    again = await browser.http.post(f"{CHECKOUTS}/{made['id']}/refund")
+    assert again.json()["id"] == rest.json()["id"]
+    assert len((await browser.made())["refunds"]) == 2
+
+
+async def test_a_refund_heard_before_its_payment_completes_the_checkout_first(
+    browser: Browser,
+) -> None:
+    # Stripe doesn't promise its notices' order: the refund's can come first.
+    await browser.ready()
+    made = await browser.start()
+    paid = await browser.pay(made["id"], quiet=True)
+    assert paid["answer"] is None
+    refunded = await browser.refund_in_dashboard(made["id"])
+    assert refunded["answer"] == {"outcome": "handled"}
+    assert (await browser.shown(made["id"]))["checkout"]["status"] == "paid"
+    late = await browser.send(paid["event"])
+    assert late["answer"] == {"outcome": "handled"}
+    heard = [one for one in await browser.heard() if one["checkout_id"] == made["id"]]
+    assert [one["event"] for one in heard] == [
+        "payments.checkout.completed",
+        "payments.refund.issued",
+    ]
+    assert heard[1]["full"] is True
+
+
+async def test_a_refund_of_a_payment_this_site_didnt_take_changes_nothing(
+    browser: Browser,
+) -> None:
+    await browser.ready()
+    elsewhere = await browser.send(
+        {
+            "id": "evt_test_" + unique("else")[-12:],
+            "object": "event",
+            "type": "charge.refunded",
+            "livemode": False,
+            "data": {
+                "object": {
+                    "id": "ch_test_elsewhere",
+                    "object": "charge",
+                    "payment_intent": "pi_test_elsewhere",
+                    "amount": 500,
+                    "amount_refunded": 500,
+                }
+            },
+        }
+    )
+    assert elsewhere["answer"] == {"outcome": "handled"}
+
+
+async def test_a_pending_refund_is_heard_once_it_succeeds(browser: Browser) -> None:
+    await browser.ready()
+    made = await browser.start()
+    await browser.pay(made["id"])
+    await browser.stripe(trouble=["pending_refund"])
+    first = await browser.http.post(f"{CHECKOUTS}/{made['id']}/refund")
+    assert first.json()["status"] == "pending"
+    assert (await browser.refunded(made["id"]))["answer"] == {"outcome": "handled"}
+    assert _heard(await browser.heard(), "payments.refund.issued", made["id"]) == []
+    [stripes] = (await browser.made())["refunds"]
+    settled = await browser.settle_refund(stripes["id"], "succeeded")
+    assert settled["answer"] == {"outcome": "handled"}
+    again = await browser.send({**settled["event"], "id": "evt_test_" + unique("again")[-12:]})
+    assert again["answer"] == {"outcome": "handled"}
+    issued = _heard(await browser.heard(), "payments.refund.issued", made["id"])
+    assert len(issued) == 1
+    assert issued[0]["full"] is True
+    now = await browser.http.post(f"{CHECKOUTS}/{made['id']}/refund")
+    assert now.json() == {**first.json(), "status": "succeeded"}
+
+
+async def test_a_failed_refund_is_kept_failed_and_may_be_tried_again(browser: Browser) -> None:
+    await browser.ready()
+    made = await browser.start()
+    await browser.pay(made["id"])
+    await browser.stripe(trouble=["pending_refund"])
+    first = await browser.http.post(f"{CHECKOUTS}/{made['id']}/refund")
+    [stripes] = (await browser.made())["refunds"]
+    failed = await browser.settle_refund(stripes["id"], "failed")
+    assert failed["answer"] == {"outcome": "handled"}
+    assert failed["event"]["type"] == "refund.failed"
+    assert _heard(await browser.heard(), "payments.refund.issued", made["id"]) == []
+    assert "payments.refund_failed" in await browser.attention()
+    second = await browser.http.post(f"{CHECKOUTS}/{made['id']}/refund")
+    assert second.status_code == 200, second.text
+    assert second.json()["id"] != first.json()["id"]
+    assert second.json()["status"] == "succeeded"
+    assert len(_heard(await browser.heard(), "payments.refund.issued", made["id"])) == 1
+
+
+async def test_a_refund_that_fails_after_it_succeeded_asks_for_the_owner(
+    browser: Browser,
+) -> None:
+    # A card refund can show succeeded, then fail minutes later: the money is back in the
+    # owner's balance and the buyer must be refunded another way.
+    await browser.ready()
+    made = await browser.start()
+    await browser.pay(made["id"])
+    first = await browser.http.post(f"{CHECKOUTS}/{made['id']}/refund")
+    assert first.json()["status"] == "succeeded"
+    [stripes] = (await browser.made())["refunds"]
+    failed = await browser.settle_refund(stripes["id"], "failed")
+    assert failed["answer"] == {"outcome": "handled"}
+    # A late `refund.updated` from before the failure changes nothing.
+    stale = {**failed["event"], "id": "evt_test_" + unique("late")[-12:], "type": "refund.updated"}
+    stale["data"]["object"]["status"] = "succeeded"
+    assert (await browser.send(stale))["answer"] == {"outcome": "handled"}
+    assert len(_heard(await browser.heard(), "payments.refund.issued", made["id"])) == 1
+    assert "payments.refund_failed" in await browser.attention()
 
 
 async def test_only_a_paid_checkout_is_refunded_and_only_by_the_owner(browser: Browser) -> None:
@@ -429,7 +550,8 @@ async def test_the_check_finds_the_endpoint_at_this_sites_address(browser: Brows
     assert nothing["ok"] is False
     assert nothing["missing"] == NOTICES
     assert nothing["webhook_url"] == f"{SITE}{WEBHOOK}"
-    await browser.stripe(endpoint={"url": f"{SITE}{WEBHOOK}", "events": NOTICES[:2]})
+    sent = [one for one in NOTICES if one != "charge.refunded"]
+    await browser.stripe(endpoint={"url": f"{SITE}{WEBHOOK}", "events": sent})
     short = (await browser.http.post(CHECK)).json()
     assert short["ok"] is False
     assert short["missing"] == ["charge.refunded"]

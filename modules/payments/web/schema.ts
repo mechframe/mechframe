@@ -79,7 +79,7 @@ export interface paths {
         put?: never;
         /**
          * Check Notices
-         * @description Asks Stripe for its webhook endpoints: one at this site's address, on, sending the three events.
+         * @description Asks Stripe for its webhook endpoints: one at this site's address, on, sending the five events.
          */
         post: operations["check_notices_api_payments_admin_payments_check_post"];
         delete?: never;
@@ -146,7 +146,7 @@ export interface components {
         };
         /**
          * NoticesChecked
-         * @description Whether Stripe lists an enabled endpoint at this site's address sending the three events.
+         * @description Whether Stripe lists an enabled endpoint at this site's address sending the five events.
          */
         NoticesChecked: {
             /** Ok */

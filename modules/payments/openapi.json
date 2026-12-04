@@ -135,7 +135,7 @@
     "/api/payments/admin/payments/check": {
       "post": {
         "summary": "Check Notices",
-        "description": "Asks Stripe for its webhook endpoints: one at this site's address, on, sending the three events.",
+        "description": "Asks Stripe for its webhook endpoints: one at this site's address, on, sending the five events.",
         "operationId": "check_notices_api_payments_admin_payments_check_post",
         "responses": {
           "200": {
@@ -321,7 +321,7 @@
           "missing"
         ],
         "title": "NoticesChecked",
-        "description": "Whether Stripe lists an enabled endpoint at this site's address sending the three events."
+        "description": "Whether Stripe lists an enabled endpoint at this site's address sending the five events."
       },
       "PaymentsPage": {
         "properties": {
