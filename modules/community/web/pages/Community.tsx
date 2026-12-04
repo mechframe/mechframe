@@ -14,7 +14,7 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { ApiProblem, Button, Icon, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
-import { GONE_FOR, goneSince, keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type MessageView } from "../api";
+import { GONE_FOR, goneSince, keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type Gone, type MessageView } from "../api";
 import { Composer } from "../Composer";
 import { typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
@@ -179,6 +179,9 @@ export default function Community() {
     queryFn: () => null,
     enabled: false,
   });
+  // The deletes the socket heard here, watched so the cache never collects them while a read is on
+  // its way (CodeRabbit on #214); `live.ts` writes them, and keeps each GONE_FOR.
+  useQuery<Gone[]>({ queryKey: keys.gone(readable ?? ""), queryFn: () => [], enabled: false, gcTime: Infinity });
   const thread = useQuery({
     queryKey: keys.thread(threadId ?? ""),
     queryFn: () => readThread(threadId ?? ""),

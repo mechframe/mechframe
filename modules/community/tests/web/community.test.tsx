@@ -921,6 +921,38 @@ describe("the Community page", () => {
     expect(screen.queryByText("Words of m1")).toBeNull();
   });
 
+  it("keeps the deletes it heard while a slow earlier page loads, whenever the cache collects", async () => {
+    let older: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        if (new URL(request.url).searchParams.get("before") === place(3)) {
+          return new Promise<Answer>((resolve) => {
+            older = resolve;
+          });
+        }
+        return page([message("m3")], place(3));
+      },
+    });
+    const user = userEvent.setup();
+    const { queryClient } = renderApp({ path: "/community/general", modules: [community] });
+    // As the app's cache does, though sooner: what nothing watches is collected (CodeRabbit on #214).
+    queryClient.setDefaultOptions({ queries: { ...queryClient.getDefaultOptions().queries, gcTime: 20 } });
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    live.hear({ type: "message.gone", channel: "general", id: "m1" });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 120));
+    });
+    act(() => {
+      older(page([message("m1"), message("m2")], place(1)));
+    });
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    expect(screen.queryByText("Words of m1")).toBeNull();
+  });
+
   it("counts slow mode's wait from when it began in a composer that sat idle", async () => {
     let clock = 1_800_000_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => clock);
