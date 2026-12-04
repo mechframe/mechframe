@@ -22,7 +22,7 @@ export default defineConfig({
       { find: /^@\/modules\/([a-z][a-z0-9-]*)\/public$/, replacement: `${modules}$1/public.ts` },
     ],
   },
-  server: { port: 5173, proxy: { "/api": "http://localhost:8000" } },
+  server: { port: 5173, proxy: { "/api": { target: "http://localhost:8000", ws: true } } },
   // A font is never inlined as a data: address, which the kernel's security
   // policy refuses (font-src 'self'): Vite inlines any file under 4 KB, and a
   // font's smaller subsets are (VM Website's first deploy, 2026-11-22; e2e

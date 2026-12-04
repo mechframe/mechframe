@@ -12,6 +12,8 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 - **Announcements:** when a release, a blog post or any type a channel lists goes live (`kernel.content.published`), one card in each open channel that announces it, drawn through `kernel.refs` and left out while the thing isn't live; its author is the site, badge "Automatic". A blog post is announced only when its writer chose "Post to community" (blog's `blog.post.published`).
 - **Live:** a socket watches one channel and hears new messages, edits, deletes, threads, typing and who's online; the writes go over HTTP. Each web process holds one Postgres `LISTEN` connection while it has sockets, so a change reaches every process after it commits. A suspension, a change of roles or a deleted account closes that person's sockets at once.
 - **Notices:** `community.reply` to the author replied to, in place or in their thread; `community.mention` to each person mentioned, once, when the message shows.
+- **The page** (`/community`, the first channel, and `/community/:slug`): a visitor's view as VM Website's Community board draws it (the heading, Join free, the channels, the feed with its announcement cards, who posts there, the Artists and the fans' count); signed in, the composer with the @mention picker, Reply, a thread beside the feed (`?thread=`), Fire, Edit and Delete on one's own and Report on anyone else's, who's typing and who's online. The signed-in parts follow the contract's words in the kit's look until VM Website draws them.
+- **Admin › Community › Channels** (`/admin/community`), as the AdminChannels board draws it: the channels dragged (or moved from the keyboard) into order, each one's kind and who posts, New channel and Edit channel, Archive and Restore, and, for those who may save settings, community's settings with a line naming the kernel's sign-up mode.
 - **Search engines** read `/community` and each channel everyone reads: its name, topic and the newest announcement cards. Members' messages are left out.
 
 ## Use when / avoid when
@@ -23,7 +25,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 
 - **Routes**, under `/api/community`:
   - `GET /` (public): the channels as the reader sees them, the artists, the fans' count, who's online, the sign-up mode.
-  - `GET /channels/{slug}/messages?before=` and `GET /messages/{id}/thread` (as the channel): a page, a thread.
+  - `GET /channels/{slug}/messages?before=` and `GET /messages/{id}/thread` (as the channel): a page, a thread. The reader's own message carries its stored words (`source`) to edit from, and each channel card says who posts there (`post`).
   - `POST /channels/{slug}/messages`, `PATCH` and `DELETE /messages/{id}` (a member who may post, verified; `COMMUNITY_RATE_LIMIT`): post, edit, delete.
   - `GET /channels/{slug}/people?q=` (signed in, verified; 30 a minute): the mention picker, up to 8.
   - `POST /live/ticket` (signed in): a 60-second ticket; `WEBSOCKET /live?ticket=` (public): the socket.
@@ -40,7 +42,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 
 ## Install notes
 
-`mechframe add community`. It requires no module; a channel announces another module's type once that module gives it through `refs.py` and `kernel.lifecycle`. The socket needs nothing new on the host: each web process opens one more Postgres connection while it has sockets. In development, the site's Vite proxy needs `ws: true` for `/api/community/live`.
+`mechframe add community`. It requires no module; a channel announces another module's type once that module gives it through `refs.py` and `kernel.lifecycle`. The socket needs nothing new on the host: each web process opens one more Postgres connection while it has sockets. In development the site's Vite proxy carries the socket (`ws: true`, in the template since 0.1.0); a site made before then adds it.
 
 ## Extension points
 
@@ -55,7 +57,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 
 ## Its tests
 
-`tests/backend` holds the rules on the database: each scope and refusal, holds and dismissals, slow mode with two posts at once, replies, threads and mentions, edits and deletes, announcements, the moderation kind, refs, the server copy, export and erase, and the live hub on the real Postgres (a change after commit, per-reader views, tickets, origins, suspensions, typing, presence, limits). `tests/contract` every route over HTTP with blog's posts as the things, and the socket through a real server.
+`tests/backend` holds the rules on the database: each scope and refusal, holds and dismissals, slow mode with two posts at once, replies, threads and mentions, edits and deletes, announcements, the moderation kind, refs, the server copy, export and erase, and the live hub on the real Postgres (a change after commit, per-reader views, tickets, origins, suspensions, typing, presence, limits). `tests/contract` every route over HTTP with blog's posts as the things, and the socket through a real server. `tests/web` the page and the Channels screen with a fake socket: a visitor's view, a locked channel, posting, the picker, slow mode, what the socket hears, held, edit, delete, Report, a thread, the order, new, edit, archive, restore and the settings.
 
 ## Source and license
 
