@@ -953,6 +953,69 @@ describe("the Community page", () => {
     expect(screen.queryByText("Words of m1")).toBeNull();
   });
 
+  it("keeps an edit heard while the page is read again", async () => {
+    let fromFive = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        const before = new URL(request.url).searchParams.get("before");
+        if (before === place(5)) {
+          fromFive += 1;
+          if (fromFive === 1) return page([message("m3"), message("m4")], place(3));
+          return new Promise<Answer>((resolve) => {
+            finish = resolve;
+          });
+        }
+        return page([message("m5"), message("m6")], place(5));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m6")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+
+    live.close();
+    act(() => {
+      live.onclose?.({ code: 1012 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    const again = await socket();
+    again.open();
+    await waitFor(() => {
+      expect(fromFive).toBe(2);
+    });
+    // m3 is edited while its page is read again, and the read answers with the words from before.
+    again.hear({ type: "message.changed", channel: "general", message: message("m3", { html: "<p>Edited m3</p>", edited: true }) });
+    expect(await screen.findByText("Edited m3")).toBeInTheDocument();
+    await act(async () => {
+      finish(page([message("m3"), message("m4")], null));
+      await new Promise((done) => setTimeout(done, 150));
+    });
+    // What the socket said meanwhile stays (CodeRabbit on #214).
+    expect(screen.getByText("Edited m3")).toBeInTheDocument();
+    expect(screen.queryByText("Words of m3")).toBeNull();
+  });
+
+  it("offers earlier messages, not 'no messages', when a page has none to show but more before it", async () => {
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: page([], place(3)),
+    });
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByRole("button", { name: "Earlier messages" })).toBeInTheDocument();
+    // The newest rows were announcements of things gone: there's more before them (CodeRabbit on #214).
+    expect(screen.queryByText("No messages yet.")).toBeNull();
+  });
+
   it("counts slow mode's wait from when it began in a composer that sat idle", async () => {
     let clock = 1_800_000_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => clock);

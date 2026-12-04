@@ -14,9 +14,9 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { ApiProblem, Button, Icon, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
-import { GONE_FOR, goneSince, keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type Gone, type MessageView } from "../api";
+import { SAID_FOR, keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type MessageView, type Said } from "../api";
 import { Composer } from "../Composer";
-import { typingWords, useLive, type Typing } from "../live";
+import { caughtUp, typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
 import "../community.css";
 
@@ -165,11 +165,11 @@ export default function Community() {
         }
         now = client.getQueryData<Earlier>(keys.earlier(slug));
       }
-      if (Date.now() - started > GONE_FOR) throw new Error("The messages took too long to come.");
-      // What the socket said went while this was on its way stays gone.
-      const went = goneSince(client, slug, started);
-      if (had) client.setQueryData<Earlier>(keys.earlier(slug), { items: items.filter((each) => !went.has(each.id)), before });
-      return went.size ? { ...fresh, items: fresh.items.filter((each) => !went.has(each.id)) } : fresh;
+      if (Date.now() - started > SAID_FOR) throw new Error("The messages took too long to come.");
+      // What the socket said while this was on its way stays: what went, edits and new messages.
+      const caught = caughtUp(client, slug, started, fresh.items, items);
+      if (had) client.setQueryData<Earlier>(keys.earlier(slug), { items: caught.older, before });
+      return { ...fresh, items: caught.newest };
     },
     enabled: readable !== null,
   });
@@ -179,9 +179,9 @@ export default function Community() {
     queryFn: () => null,
     enabled: false,
   });
-  // The deletes the socket heard here, watched so the cache never collects them while a read is on
-  // its way (CodeRabbit on #214); `live.ts` writes them, and keeps each GONE_FOR.
-  useQuery<Gone[]>({ queryKey: keys.gone(readable ?? ""), queryFn: () => [], enabled: false, gcTime: Infinity });
+  // What the socket said here, watched so the cache never collects it while a read is on its way
+  // (CodeRabbit on #214); `live.ts` writes it, and keeps each SAID_FOR.
+  useQuery<Said[]>({ queryKey: keys.said(readable ?? ""), queryFn: () => [], enabled: false, gcTime: Infinity });
   const thread = useQuery({
     queryKey: keys.thread(threadId ?? ""),
     queryFn: () => readThread(threadId ?? ""),
@@ -236,10 +236,9 @@ export default function Community() {
     const asked = Date.now();
     try {
       const found = await readPage(readable, before);
-      if (Date.now() - asked > GONE_FOR) throw new Error("Earlier messages took too long to come.");
-      // What the socket said went while this was on its way stays gone (CodeRabbit on #214).
-      const went = goneSince(client, readable, asked);
-      const kept = found.items.filter((each) => !went.has(each.id));
+      if (Date.now() - asked > SAID_FOR) throw new Error("Earlier messages took too long to come.");
+      // What the socket said while this was on its way stays: what went, and edits (CodeRabbit on #214).
+      const kept = caughtUp(client, readable, asked, [], found.items).older;
       // Against the earlier pages as they are now, apart from the newest, which a read again replaces.
       client.setQueryData<Earlier>(keys.earlier(readable), (now) => ({
         items: [...kept, ...(now?.items ?? []).filter((each) => !kept.some((one) => one.id === each.id))],
@@ -317,7 +316,8 @@ export default function Community() {
                     ) : null}
                     {olderError ? <LoadError what="Earlier messages" error={olderError.error} onRetry={() => void loadOlder()} inline /> : null}
                     {page.isError ? <LoadError what="The messages" error={page.error} onRetry={() => void page.refetch()} inline /> : null}
-                    {page.data && !items.length ? (
+                    {/* None to show but more before them (announcements of things gone): Earlier messages, not "no messages" (CodeRabbit on #214). */}
+                    {page.data && !items.length && !before ? (
                       <p className="mf-community-empty">{canPost ? "No messages yet. Say hello." : "No messages yet."}</p>
                     ) : null}
                     <ul className="mf-community-messages" aria-label={`Messages in #${channel.slug}`}>

@@ -471,6 +471,24 @@ async def test_a_plan_that_ends_closes_a_socket_on_its_channel_at_the_next_tick(
             await keeping
 
 
+async def test_a_plan_check_that_fails_closes_the_socket_to_come_back(
+    db: AsyncSession, hub: live.Hub, plans: Plans, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hook 9 can't be asked at a ping: the socket closes to reconnect, where
+    it's asked again, rather than go on unchecked (CodeRabbit on #214)."""
+    paid = await make_channel(db, read="entitled")
+    member = await make_person(db)
+    plans.allow(member.id, paid.id)
+    monkeypatch.setattr(live, "PING_EVERY", 0.2)
+    on_paid = await open_socket(hub, member, watch=paid)
+
+    async def unreachable(*_: Any) -> dict[uuid.UUID, bool]:
+        raise ConnectionError("the plans module's database went for a moment")
+
+    monkeypatch.setattr(service, "readable", unreachable)
+    assert await on_paid.closes() == live.RESTART
+
+
 async def test_a_channel_refresh_never_takes_a_socket_back_to_the_channel_it_left(
     db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
 ) -> None:

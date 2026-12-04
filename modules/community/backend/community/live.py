@@ -499,8 +499,9 @@ class Hub:
             if socket.session is not None and not await self._session_counts(socket):
                 await socket.close(BAD_TICKET)  # signed out, its end passed, or every session ended
                 return
-            if not await self._still_reads(socket):
-                await socket.close(MAY_NOT_READ)  # its plan ended: no event says so
+            refused = await self._plan_check(socket)
+            if refused is not None:
+                await socket.close(refused)
                 return
             if socket.ponged < socket.pinged:
                 await socket.close(NO_PONG)
@@ -522,21 +523,23 @@ class Hub:
             log.exception("community's live hub couldn't check a socket's session")
             return True
 
-    async def _still_reads(self, socket: Socket) -> bool:
+    async def _plan_check(self, socket: Socket) -> int | None:
         """Whether a signed-in socket on a plan's channel still holds the plan, as
-        hook 9 says now (CodeRabbit on #214). Every other channel answers True:
-        roles and suspensions close sockets when they change, and an open
-        channel's readers stay."""
+        hook 9 says now (CodeRabbit on #214): None to go on, MAY_NOT_READ once it
+        doesn't (no event says a plan ended), and RESTART when it can't be asked,
+        so the socket comes back and is asked again as it opens rather than go on
+        unchecked. Every other channel goes on: roles and suspensions close
+        sockets when they change, and an open channel's readers stay."""
         channel = socket.channel
         if channel is None or channel.read != "entitled" or socket.reader.id is None:
-            return True
+            return None
         try:
             async with self.database.sessions() as db:
                 may = (await service.readable(db, socket.reader, [channel]))[channel.id]
-        except Exception:  # Postgres away a moment: the next tick asks again
+        except Exception:
             log.exception("community's live hub couldn't check a socket's plan")
-            return True
-        return may or socket.channel is not channel
+            return RESTART
+        return None if may or socket.channel is not channel else MAY_NOT_READ
 
     async def _frame(self, socket: Socket, frame: str) -> int | None:
         """What the client sent: None to go on, or the code to close with."""

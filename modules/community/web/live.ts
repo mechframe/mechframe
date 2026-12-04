@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSession } from "@/kernel";
 
-import { GONE_FOR, LIVE, TICKET, api, keys, type Earlier, type Gone, type MessageView, type Messages, type Online, type ThreadView } from "./api";
+import { LIVE, SAID_FOR, TICKET, api, keys, type Earlier, type MessageView, type Messages, type Online, type Said, type ThreadView } from "./api";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -65,6 +65,43 @@ function bare(message: MessageView): boolean {
   return message.author === null && message.html === null && message.card === null;
 }
 
+/** Keeps what the socket said of a channel message a while, for a read on its way (CodeRabbit on #214). */
+function remember(client: QueryClient, slug: string, id: string, message: MessageView | null, fresh: boolean): void {
+  const at = Date.now();
+  client.setQueryData<Said[]>(keys.said(slug), (now) => [...(now ?? []).filter((each) => each.at > at - SAID_FOR), { at, id, message, fresh }]);
+}
+
+/**
+ * A read of `slug` that began at `since`, its newest messages and the earlier ones, brought up to
+ * what the socket said meanwhile, in the order it said it: what went stays gone, an edit stays, and
+ * a new message is put in its place among the newest (CodeRabbit on #214).
+ */
+export function caughtUp(
+  client: QueryClient,
+  slug: string,
+  since: number,
+  newest: MessageView[],
+  older: MessageView[],
+): { newest: MessageView[]; older: MessageView[] } {
+  let top = newest;
+  let rest = older;
+  for (const each of client.getQueryData<Said[]>(keys.said(slug)) ?? []) {
+    if (each.at < since) continue;
+    const { message } = each;
+    if (message === null) {
+      top = top.filter((one) => one.id !== each.id);
+      rest = rest.filter((one) => one.id !== each.id);
+    } else if (top.some((one) => one.id === message.id)) {
+      top = replace(top, message);
+    } else if (rest.some((one) => one.id === message.id)) {
+      rest = replace(rest, message);
+    } else if (each.fresh) {
+      top = upsert(top, message);
+    }
+  }
+  return { newest: top, older: rest };
+}
+
 /** Puts what the socket heard in place in the queries of `slug`'s page and its threads. */
 export function apply(client: QueryClient, slug: string, heard: Heard): void {
   const page = keys.page(slug);
@@ -74,6 +111,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     // A message held after an edit reads as deleted to the others; a dismissal sends it as new,
     // and it takes its placeholder's place, in the feed and as an open thread's root (Codex on #214).
     if (message.thread_id === null) {
+      remember(client, slug, message.id, message, true);
       client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: upsert(now.items, message) } : now));
       client.setQueryData<ThreadView>(keys.thread(message.id), (now) => (now ? { ...now, root: message } : now));
     } else {
@@ -83,6 +121,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   }
   if (heard.type === "message.changed") {
     const { message } = heard;
+    if (message.thread_id === null) remember(client, slug, message.id, message, false);
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
     client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
@@ -99,8 +138,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
     client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
     // Kept a while: an earlier page on its way when it went leaves it out (CodeRabbit on #214).
-    const at = Date.now();
-    client.setQueryData<Gone[]>(keys.gone(slug), (now) => [...(now ?? []).filter((each) => each.at > at - GONE_FOR), { id: heard.id, at }]);
+    remember(client, slug, heard.id, null, false);
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
       if (now) client.setQueryData<ThreadView>(key, { ...now, items: now.items.filter((each) => each.id !== heard.id) });
     }

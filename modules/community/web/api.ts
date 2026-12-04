@@ -1,8 +1,6 @@
 // community's typed clients (decision 0042): its paths from modules/community/openapi.json,
 // made into schema.ts by `npm run api:types`, and the kernel's for a report and the
 // roles. No fetch() in components.
-import type { QueryClient } from "@tanstack/react-query";
-
 import { createApiClient, type KernelPaths } from "@/kernel";
 
 import type { components, paths } from "./schema";
@@ -57,7 +55,7 @@ export const keys = {
   /** The earlier pages the reader loaded, kept apart from the newest so reading it again keeps them. */
   earlier: (slug: string) => ["community", "earlier", slug] as const,
   /** The messages the socket said went, and when: a page on its way leaves them out. */
-  gone: (slug: string) => ["community", "gone", slug] as const,
+  said: (slug: string) => ["community", "said", slug] as const,
   /** When slow mode lets the reader post again in the channel, shared by its composers. */
   wait: (slug: string) => ["community", "wait", slug] as const,
   thread: (id: string) => ["community", "thread", id] as const,
@@ -65,19 +63,16 @@ export const keys = {
 
 /** The earlier pages loaded: their messages, oldest first, and where the next one starts. */
 export type Earlier = { items: MessageView[]; before: string | null };
-/** A message the socket said went, and when it heard so. */
-export type Gone = { id: string; at: number };
 /**
- * How long a delete the socket heard is kept, for a read on its way when it went: kept by age, not
- * by count, so a burst of deletes can't push one out (CodeRabbit on #214). A read slower than this
- * is read again.
+ * What the socket said of a channel message, and when it heard so: `message` as it is now (new
+ * when `fresh`), or null for one that went.
  */
-export const GONE_FOR = 10 * 60_000;
-
-/** The messages the socket said went in the channel `slug` since `since`. */
-export function goneSince(client: QueryClient, slug: string, since: number): Set<string> {
-  return new Set((client.getQueryData<Gone[]>(keys.gone(slug)) ?? []).filter((each) => each.at >= since).map((each) => each.id));
-}
+export type Said = { at: number; id: string; message: MessageView | null; fresh: boolean };
+/**
+ * How long what the socket said is kept, for a read on its way meanwhile: kept by age, not by
+ * count, so a burst can't push one out (CodeRabbit on #214). A read slower than this is read again.
+ */
+export const SAID_FOR = 10 * 60_000;
 
 export async function readOverview(): Promise<Community> {
   const { data } = await api.GET(OVERVIEW);
