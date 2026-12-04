@@ -8,12 +8,14 @@ Overwritten every session. This one: 2026-12-03, Claude Code on the owner's mach
 ## State
 
 - **payments 0.1.0 (#211, decision 0086):** Stripe's hosted Checkout for any module through `payments.public` (`start`, `checkout`, `details`, `refund` and four reads).
-  - **The webhook:** signed and checked within 300 s of the kernel's clock; each event id kept once; one transaction. It emits `payments.checkout.completed`, `.expired` and `payments.refund.issued`.
+  - **The webhook:** signed and checked within 300 s of the kernel's clock; each event id kept once; one transaction. Five Stripe events (the review added `refund.updated` and `refund.failed`). It emits `payments.checkout.completed`, `.expired` and `payments.refund.issued`, in that order even when Stripe's refund notice comes first.
+  - **Refunds:** `refund()` refunds what's left after a part refunded in Stripe's dashboard; a failed refund stays failed, may be tried again, and raises the Dashboard's `payments.refund_failed`.
+  - **The currency lock:** an advisory lock keeps the currency every open checkout was made in (`service.CURRENCY_LOCK`).
   - **Marketplace › Payments,** to VM Website's AdminPayments board: Connect Stripe, the five steps, the notices' check, the money settings and Open it.
   - **The Dashboard's** `payments.connect` and `payments.notices`, and the daily `payments.prune_events`.
-  - **The kernel's `OWN_ROUTE`,** the owner's choice: a module's `schemas.py` names fields the Settings form's save refuses (SPEC 7).
+  - **The kernel's `OWN_ROUTE`,** the owner's choice: a module's `schemas.py` names fields the Settings form's save refuses (SPEC 7). `tools/host_variables` names the page that saves them (`OWN_PAGES`).
   - `stripe` 17.1.0 is pinned with hashes. `harness/stripe_fake.py` stands in for Stripe (sessions, refunds, endpoints, signed notices, a hosted page), and `harness/probe_payments.py` is a seller the test support mounts.
-  - **Tests:** 23 contract, 18 backend and 7 Vitest; backend coverage 92%; e2e in both themes with axe; `module-contract-lint` clean.
+  - **Tests:** 29 contract, 21 backend and 10 Vitest; backend coverage 92% at the first push; e2e in both themes with axe; `module-contract-lint` clean. The 21 review threads (Codex, CodeRabbit) were answered in one fix push; one, binding the fakes per app rather than per process, waits for its own PR.
   - **The contract's "Changes after approval"** lists every way it differs from §2 A.
 - **The side lane** asked for, and got, one kernel change in community's PR: `get_db` and `module_is_on` take `HTTPConnection`, so a module's WebSocket route works. It overlaps #211 only in `kernel/tests/test_modules.py`, in different functions.
 - **Step 2b** has every PR in and waits for the owner's CORS and VM Website's measures.
@@ -42,6 +44,8 @@ Overwritten every session. This one: 2026-12-03, Claude Code on the owner's mach
   - Running mypy on one file leaves a cache the project-wide run then trusts (`payments` has no `public`). `rm -rf .mypy_cache` and rerun.
   - The route audit refuses a router-level `public` beside a route's permission: give each route its own access.
   - Playwright's `getByText` matches case-insensitive substrings, so "Test mode" also hit a toast and a step. Use `{ exact: true }`.
+  - `kernel/tests/auth/test_tables.py` wants an index on every foreign key: CI failed #211's first push on `payments_refund.by`.
+  - Contract suites move the kernel's clock and leave it moved: a backend test run after them in one process must read `kernel.clock`, never `datetime.now`.
 - **Still true:** no full local suite before a push; CI's full suite (about 20 minutes) gates landing, and Auto-fix doesn't wake on success.
 
 ## Warnings

@@ -46,11 +46,12 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 2026-12-03, evening Eastern (Claude Code, the owner's machine): session M4w, the main lane.
 
 - **#211, payments 0.1.0, landed (MAIN_HEAD):** the Marketplace's first PR (`dev plans/contracts/marketplace.md` §2 A, decision 0086).
-  - Stripe's hosted Checkout for any module through `payments.public`, and the signed webhook: each event once, in one transaction, with three events.
+  - Stripe's hosted Checkout for any module through `payments.public`, and the signed webhook: each event once, in one transaction, five Stripe events heard and three emitted.
   - Marketplace › Payments, drawn to VM Website's AdminPayments board, and the Dashboard's step and item.
   - The kernel's `OWN_ROUTE`, the owner's choice: the Settings form can't save the Stripe key or open the Marketplace.
   - `stripe` 17.1.0 with hashes. A fake Stripe and a probe seller in the harness, so no suite calls Stripe.
   - Tests first: contract, backend, Vitest, and e2e in both themes; coverage 92%; `module-contract-lint` clean.
+  - The review's 21 threads in one fix push: refunds in part or failed, the notices' order, a currency lock, and an index on `payments_refund.by`.
 - **The side lane** is mid-job on community 0.1.0.
 - **Docs PR:** this one. The ledger is republished.
 

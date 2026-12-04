@@ -9,8 +9,8 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 ## 2. Rules beyond the CLAUDE.md files
 
 - **No suite calls Stripe:** shop's tests drive `harness/stripe_fake.py` through the test support's `/api/_test/stripe/...` routes (`harness/testing.py`). Never type a key, never create a Stripe account, never put a key in chat.
-- **Build to the approved contract,** `dev plans/contracts/marketplace.md` §2 B, §3 and §7, and read its "Changes after approval" first: payments' notes change what shop calls. A change is a note under that heading; a seam change asks the owner first.
-- Tests first, a mutant check, `module-contract-lint`, then the targeted set before the push (the changed modules, `tests/`, `kernel/tests/contract/`, lint, types, Vitest), not the full suite. Run the changed modules' e2e specs locally with `--workers=2`, telling the side lane before and after.
+- **Build to the approved contract,** `dev plans/contracts/marketplace.md` §2 B, §3 and §7; read its "Changes after approval" first. A change is a note there; a seam change asks the owner.
+- Tests first, a mutant check, `module-contract-lint`, the targeted set before the push (not the full suite), e2e locally with `--workers=2`, telling the side lane before and after.
 
 ## 3. The state (verified at the close)
 
@@ -22,7 +22,7 @@ See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, MAIN_HEAD
    - `requires` payments `^0.1` and media `^0.2`.
    - **Products:** Publishable (hook 1), a category and tags (hook 2), pictures through media's uses, `about` (hook 11), and variants with stock held (`NOWAIT`, a real race test).
    - **Checkout:** `POST /quote` and `POST /checkout`; the order, its hold and `payments.public.start` in one transaction.
-   - **It listens to** payments' three events, each once.
+   - **It listens to** payments' three events, each once; completed always comes before refunded.
    - **Admin:** products, rates and orders (ship, refund before shipping, receipt, CSV).
    - **Hooks:** `ATTENTION`, `SETUP`, `USES`, `SEARCH`, `server_copy`, `privacy`, the slot `shop.order.actions`, and `SITE_OPTIONS` (hook 12).
    - **Web:** Products, the editor and Orders, to VM Website's boards (read only, in `C:\DEV\VM Website\design\site\`), and `public.ts`'s eight hooks.
@@ -34,21 +34,19 @@ See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, MAIN_HEAD
 ## 5. Ask the owner, don't decide
 
 - Stripe test keys on staging and the webhook endpoint in Stripe (payments' `MODULE.md`, Install notes); the bucket's CORS at Cloudflare (decision 0080).
-- Removing the old worktrees (`discography-0-1-0`, `discography-single-from-file-2fee24`, `remote-control-standby-7caa13`, `roster-contract-owner-a7eeaa`, `featured-f5-f6-players-44be67`) and the ledger's old assets.
+- Removing the old worktrees (`docs/HANDOFF.md` names them) and the ledger's old assets.
 - Whether other modules' dates follow TimeAgo's US order; whether media's captions "Replace" becomes "Replace captions".
 
 ## 6. Environment and traps
 
-- **Commands:** in `CLAUDE.md` and `docs/COMMANDS.md`. Python is `.venv\Scripts\python.exe -m ...`, npm is `npm.cmd`, and Playwright is `node node_modules/@playwright/test/cli.js test <dir> --workers=2`.
-- **payments in tests:**
-  - payments' contract `conftest.py` has the helpers: `ready(open_=True)` connects, sets the money, pays a test order and opens.
-  - Payments' settings are one shared row, so each test sets its own.
-  - Steps 2 and 3 read from data across the shared database.
+- **Commands:** `CLAUDE.md` and `docs/COMMANDS.md`; Playwright is `node node_modules/@playwright/test/cli.js test <dir> --workers=2`.
+- **payments in tests:** its contract `conftest.py`'s `ready(open_=True)` connects, sets the money, pays a test order and opens. Its settings are one shared row: each test sets its own.
 - **The OpenAPI spec merges schemas by name:** don't name a module schema like a kernel one.
 - **`When` answers are strings:** send `.isoformat()`.
-- **`npm run api:check`** fails locally on CRLF alone. After `npm run api:types`, restore every other module's `schema.ts` whose diff is line endings only.
-- **mypy:** a single-file run poisons the cache. Run it project-wide, and clear `.mypy_cache` if it reports a module that does exist as missing.
+- **`npm run api:check`** fails locally on CRLF alone: restore other modules' line-ending-only `schema.ts` diffs.
+- **mypy:** run it project-wide; a single-file run poisons `.mypy_cache`.
 - **Playwright's `getByText`** matches case-insensitive substrings: use `{ exact: true }` for short words.
+- **Every foreign key needs an index** (`kernel/tests/auth/test_tables.py`), and a backend test run after a contract suite reads `kernel.clock`, never `datetime.now`.
 
 ## 7. IDs and evidence
 
