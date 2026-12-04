@@ -381,6 +381,15 @@ def install(catalog: Catalog) -> None:
     _catalog = catalog
 
 
+def listeners(name: str) -> tuple[str, ...]:
+    """The modules whose listeners hear `name`, in id order: those MODULES lets
+    this deploy use, switched on or not, since a delivery to one switched off
+    waits for it. For a module that offers what another does with its event,
+    as shop's Delivers offers only the things of a module hearing
+    `shop.order.paid` (decision 0087)."""
+    return tuple(sorted({listener.owner for listener in _catalog.listeners.get(name, ())}))
+
+
 async def emit(db: AsyncSession, name: str, payload: Payload) -> int:
     """Adds `name`'s deliveries to the caller's transaction, which the caller
     commits: one job per listener. Returns how many."""

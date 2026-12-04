@@ -342,6 +342,38 @@ def test_a_listener_to_a_module_that_isn_t_installed_is_allowed() -> None:
     assert listener.name in app.state.worker.names
 
 
+def test_listeners_names_the_modules_that_hear_an_event_in_id_order() -> None:
+    """What a module may read of who hears its event (decision 0087): shop's
+    Delivers offers only the things of a module that hears `shop.order.paid`."""
+    owner, deaf = unique_id(), unique_id()
+    published = _payload(owner)
+    first, _ = _ear(unique_id(), f"{owner}.post.published")
+    second, _ = _ear(unique_id(), f"{owner}.post.published")
+    also, _ = _ear(second.owner, f"{owner}.post.published", "again")
+    create_app(
+        modules=[
+            _module(owner, payloads=[published]),
+            _module(first.owner, listeners=[first]),
+            _module(second.owner, listeners=[second, also]),
+            _module(deaf),
+        ],
+        config=make_config(),
+    )
+    assert events.listeners(f"{owner}.post.published") == tuple(sorted({first.owner, second.owner}))
+    assert events.listeners(f"{owner}.post.deleted") == ()
+
+
+def test_listeners_leaves_out_a_module_modules_doesn_t_allow() -> None:
+    owner = unique_id()
+    published = _payload(owner)
+    heard, _ = _ear(unique_id(), f"{owner}.post.published")
+    create_app(
+        modules=[_module(owner, payloads=[published]), _module(heard.owner, listeners=[heard])],
+        config=make_config(modules=owner),
+    )
+    assert events.listeners(f"{owner}.post.published") == ()
+
+
 def test_a_listener_s_name_is_checked_with_its_module_s_jobs() -> None:
     owner = unique_id()
     stranger, _ = _ear("other", "auth.user.deleted")
