@@ -149,10 +149,17 @@ class Socket:
     ponged: int = 0
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
-    async def send(self, what: Mapping[str, Any]) -> bool:
-        """Sends `what`; False once the socket is gone."""
+    async def send(self, what: Mapping[str, Any], about: str | None = None) -> bool:
+        """Sends `what`; False once the socket is gone. A frame `about` a channel
+        (its id) goes only if the socket still watches it once its turn to send
+        comes, named by its slug (CodeRabbit on #214)."""
         try:
             async with self.lock:
+                if about is not None:
+                    slug = _on(self, about)
+                    if slug is None:
+                        return True
+                    what = {**what, "channel": slug}
                 await self.socket.send_text(json.dumps(what, separators=(",", ":")))
         except Exception:
             return False
@@ -290,22 +297,19 @@ class Hub:
             return
         if kind == "typing":
             for each in watchers:
-                slug = _on(each, source)
-                if slug is not None and str(each.reader.id) != what.get("u"):
+                if str(each.reader.id) != what.get("u"):
                     await each.send(
                         {
                             "type": "typing",
-                            "channel": slug,
                             "id": what.get("u"),
                             "name": what.get("n"),
                             "thread": what.get("t"),
-                        }
+                        },
+                        source,
                     )
         elif kind == "gone":
             for each in watchers:
-                slug = _on(each, source)
-                if slug is not None:
-                    await each.send({"type": "message.gone", "channel": slug, "id": what.get("m")})
+                await each.send({"type": "message.gone", "id": what.get("m")}, source)
         elif kind == "thread":
             await self._thread(watchers, source, str(what.get("r")))
         elif kind == "message":
@@ -316,17 +320,14 @@ class Hub:
             found = await service.threads(db, [uuid.UUID(root)])
         count, last = found.get(uuid.UUID(root), (0, None))
         for each in watchers:
-            slug = _on(each, source)
-            if slug is None:
-                continue
             await each.send(
                 {
                     "type": "thread.changed",
-                    "channel": slug,
                     "id": root,
                     "count": count,
                     "last_at": last.isoformat() if last else None,
-                }
+                },
+                source,
             )
 
     async def _message(self, watchers: list[Socket], source: str, ident: str, event: str) -> None:
@@ -334,29 +335,24 @@ class Hub:
             row = await db.get(Message, uuid.UUID(ident))
             if row is None:
                 for each in watchers:
-                    slug = _on(each, source)
-                    if slug is not None:
-                        await each.send({"type": "message.gone", "channel": slug, "id": ident})
+                    await each.send({"type": "message.gone", "id": ident}, source)
                 return
             drawn: dict[uuid.UUID | None, dict[str, Any] | None] = {}
             for each in watchers:
                 key = each.reader.id
                 if key not in drawn:
                     drawn[key] = await service.one(db, row, each.reader)
-        for each in watchers:
+        for each in watchers:  # each frame goes only to a socket still on the channel (`send`)
             view = drawn[each.reader.id]
-            slug = _on(each, source)
-            if slug is None:  # it moved to another channel while this was read
-                continue
             if event == "new":
                 if view is not None:
-                    await each.send({"type": "message.new", "channel": slug, "message": view})
+                    await each.send({"type": "message.new", "message": view}, source)
             elif event == "again" and view is not None and not view["mine"]:
-                await each.send({"type": "message.new", "channel": slug, "message": view})
+                await each.send({"type": "message.new", "message": view}, source)
             elif view is None:
-                await each.send({"type": "message.gone", "channel": slug, "id": ident})
+                await each.send({"type": "message.gone", "id": ident}, source)
             else:
-                await each.send({"type": "message.changed", "channel": slug, "message": view})
+                await each.send({"type": "message.changed", "message": view}, source)
 
     async def _channels(self) -> None:
         """The channels changed: each socket hears so, and one watching a channel

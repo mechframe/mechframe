@@ -30,6 +30,9 @@ type Props = {
   verified: boolean;
 };
 
+/** Slow mode's end in a channel, and when it was set. */
+type SlowWait = { until: number; at: number };
+
 function waitWords(seconds: number): string {
   if (seconds < 60) return seconds === 1 ? "1 second" : `${String(seconds)} seconds`;
   const minutes = Math.ceil(seconds / 60);
@@ -47,15 +50,19 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   // Slow mode's end, one per channel: the thread's composer and the channel's share it (CodeRabbit on #214).
-  const wait = useQuery({
+  // With when it began, so a composer that sat idle counts from then (CodeRabbit on #214).
+  const wait = useQuery<SlowWait>({
     queryKey: keys.wait(channel.slug),
-    queryFn: () => 0,
+    queryFn: () => ({ until: 0, at: 0 }),
     enabled: false,
-    initialData: () => (channel.wait_seconds ? Date.now() + channel.wait_seconds * 1000 : 0),
+    initialData: () => {
+      const at = Date.now();
+      return { until: channel.wait_seconds ? at + channel.wait_seconds * 1000 : 0, at };
+    },
   });
-  const waitUntil = wait.data;
+  const waitUntil = wait.data.until;
   const setWaitUntil = (until: number) => {
-    client.setQueryData(keys.wait(channel.slug), until);
+    client.setQueryData<SlowWait>(keys.wait(channel.slug), { until, at: Date.now() });
   };
   const [now, setNow] = useState(() => Date.now());
   // The words as they stand, for a send that ends after more were typed.
@@ -64,7 +71,7 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
     typed.current = text;
   });
 
-  const waiting = Math.max(0, Math.ceil((waitUntil - now) / 1000));
+  const waiting = Math.max(0, Math.ceil((waitUntil - Math.max(now, wait.data.at)) / 1000));
   useEffect(() => {
     if (waitUntil <= Date.now()) return undefined;
     const timer = setInterval(() => {

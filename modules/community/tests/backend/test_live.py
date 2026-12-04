@@ -391,6 +391,24 @@ async def test_a_frame_goes_only_to_a_socket_still_on_its_channel(
     assert moving.about(posted["id"]) == []
 
 
+async def test_a_frame_waiting_to_be_sent_goes_only_if_its_socket_is_still_on_the_channel(
+    db: AsyncSession, hub: live.Hub
+) -> None:
+    """The socket is busy sending when a frame for its channel comes, and it
+    watches another before the frame's turn: the frame doesn't go (CodeRabbit on #214)."""
+    first = await make_channel(db)
+    second = await make_channel(db)
+    author = await make_person(db)
+    busy = await open_socket(hub, watch=first)
+    socket = next(each for each in hub.sockets if each.socket is busy)
+    async with socket.lock:
+        posted = await say(db, author, first, "while it's busy")
+        await asyncio.sleep(0.3)  # the frame is read and waits for the lock
+        socket.channel = second
+    await asyncio.sleep(0.3)
+    assert busy.about(posted["id"]) == []
+
+
 def serving(hub: live.Hub, fake: FakeSocket, ticket: str | None) -> None:
     task = asyncio.create_task(hub.serve(fake, ticket))  # type: ignore[arg-type]
     _serving.add(task)

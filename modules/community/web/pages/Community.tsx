@@ -14,7 +14,7 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { ApiProblem, Button, Icon, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
-import { keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type Gone, type MessageView } from "../api";
+import { GONE_FOR, goneSince, keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type MessageView } from "../api";
 import { Composer } from "../Composer";
 import { typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
@@ -145,22 +145,31 @@ export default function Community() {
     queryKey: keys.page(readable ?? ""),
     queryFn: async () => {
       const slug = readable ?? "";
+      const started = Date.now();
       const fresh = await readPage(slug);
       // Read again (a reconnect), the earlier pages the reader loaded are read again too, back to
       // the place the oldest of them started, however many came meanwhile: none is lost and none
       // is stale (CodeRabbit on #214).
-      const had = client.getQueryData<Earlier>(keys.earlier(slug));
-      if (had) {
-        let items: MessageView[] = [];
-        let before = fresh.before;
-        while (before && (had.before === null || newerPlace(before, had.before))) {
+      let had: Earlier | undefined;
+      let now = client.getQueryData<Earlier>(keys.earlier(slug));
+      let items: MessageView[] = [];
+      let before = fresh.before;
+      // Earlier messages loaded while this reads: it reads down to where they went too (CodeRabbit on #214).
+      while (now !== undefined && now !== had) {
+        had = now;
+        const boundary = had.before;
+        while (before && (boundary === null || newerPlace(before, boundary))) {
           const older = await readPage(slug, before);
           items = [...older.items, ...items];
           before = older.before;
         }
-        client.setQueryData<Earlier>(keys.earlier(slug), { items, before });
+        now = client.getQueryData<Earlier>(keys.earlier(slug));
       }
-      return fresh;
+      if (Date.now() - started > GONE_FOR) throw new Error("The messages took too long to come.");
+      // What the socket said went while this was on its way stays gone.
+      const went = goneSince(client, slug, started);
+      if (had) client.setQueryData<Earlier>(keys.earlier(slug), { items: items.filter((each) => !went.has(each.id)), before });
+      return went.size ? { ...fresh, items: fresh.items.filter((each) => !went.has(each.id)) } : fresh;
     },
     enabled: readable !== null,
   });
@@ -224,8 +233,9 @@ export default function Community() {
     const asked = Date.now();
     try {
       const found = await readPage(readable, before);
+      if (Date.now() - asked > GONE_FOR) throw new Error("Earlier messages took too long to come.");
       // What the socket said went while this was on its way stays gone (CodeRabbit on #214).
-      const went = new Set((client.getQueryData<Gone[]>(keys.gone(readable)) ?? []).filter((each) => each.at >= asked).map((each) => each.id));
+      const went = goneSince(client, readable, asked);
       const kept = found.items.filter((each) => !went.has(each.id));
       // Against the earlier pages as they are now, apart from the newest, which a read again replaces.
       client.setQueryData<Earlier>(keys.earlier(readable), (now) => ({

@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSession } from "@/kernel";
 
-import { LIVE, TICKET, api, keys, type Earlier, type Gone, type MessageView, type Messages, type Online, type ThreadView } from "./api";
+import { GONE_FOR, LIVE, TICKET, api, keys, type Earlier, type Gone, type MessageView, type Messages, type Online, type ThreadView } from "./api";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -30,8 +30,6 @@ const READ_AGAIN = 20_000;
 const TYPING_EVERY = 3_000;
 /** How long a "typing" stays on screen without another. */
 const TYPING_SHOWS = 5_000;
-/** How many deletes the socket heard are kept, for a page on its way. */
-const GONE_KEPT = 200;
 
 type Heard =
   | { type: "message.new" | "message.changed"; channel?: string; message: MessageView }
@@ -101,7 +99,8 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
     client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
     // Kept a while: an earlier page on its way when it went leaves it out (CodeRabbit on #214).
-    client.setQueryData<Gone[]>(keys.gone(slug), (now) => [...(now ?? []), { id: heard.id, at: Date.now() }].slice(-GONE_KEPT));
+    const at = Date.now();
+    client.setQueryData<Gone[]>(keys.gone(slug), (now) => [...(now ?? []).filter((each) => each.at > at - GONE_FOR), { id: heard.id, at }]);
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
       if (now) client.setQueryData<ThreadView>(key, { ...now, items: now.items.filter((each) => each.id !== heard.id) });
     }

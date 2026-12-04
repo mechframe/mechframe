@@ -1,6 +1,8 @@
 // community's typed clients (decision 0042): its paths from modules/community/openapi.json,
 // made into schema.ts by `npm run api:types`, and the kernel's for a report and the
 // roles. No fetch() in components.
+import type { QueryClient } from "@tanstack/react-query";
+
 import { createApiClient, type KernelPaths } from "@/kernel";
 
 import type { components, paths } from "./schema";
@@ -65,6 +67,17 @@ export const keys = {
 export type Earlier = { items: MessageView[]; before: string | null };
 /** A message the socket said went, and when it heard so. */
 export type Gone = { id: string; at: number };
+/**
+ * How long a delete the socket heard is kept, for a read on its way when it went: kept by age, not
+ * by count, so a burst of deletes can't push one out (CodeRabbit on #214). A read slower than this
+ * is read again.
+ */
+export const GONE_FOR = 10 * 60_000;
+
+/** The messages the socket said went in the channel `slug` since `since`. */
+export function goneSince(client: QueryClient, slug: string, since: number): Set<string> {
+  return new Set((client.getQueryData<Gone[]>(keys.gone(slug)) ?? []).filter((each) => each.at >= since).map((each) => each.id));
+}
 
 export async function readOverview(): Promise<Community> {
   const { data } = await api.GET(OVERVIEW);

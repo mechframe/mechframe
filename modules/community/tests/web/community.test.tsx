@@ -836,6 +836,123 @@ describe("the Community page", () => {
     expect(screen.getByText("Words of m3")).toBeInTheDocument();
   });
 
+  it("keeps earlier messages loaded while the page is read again", async () => {
+    let fromFive = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    let reads = 0;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        const before = new URL(request.url).searchParams.get("before");
+        if (before === place(5)) {
+          fromFive += 1;
+          if (fromFive === 1) return page([message("m3"), message("m4")], place(3));
+          return new Promise<Answer>((resolve) => {
+            finish = resolve;
+          });
+        }
+        if (before === place(3)) return page([message("m1"), message("m2")], place(1));
+        if (before === place(1)) return page([message("m0")]);
+        reads += 1;
+        return page([message("m5"), message("m6")], place(5));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m6")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+
+    // A reconnect reads the page again; while it reads back, the reader loads earlier still.
+    live.close();
+    act(() => {
+      live.onclose?.({ code: 1012 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    (await socket()).open();
+    await waitFor(() => {
+      expect(fromFive).toBe(2);
+    });
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    await act(async () => {
+      finish(page([message("m3"), message("m4")], place(3)));
+      await new Promise((done) => setTimeout(done, 150));
+    });
+    // The read again doesn't put back its older picture over what loaded meanwhile (CodeRabbit on #214).
+    expect(reads).toBe(2);
+    expect(screen.getByText("Words of m1")).toBeInTheDocument();
+    expect(screen.getByText("Words of m3")).toBeInTheDocument();
+  });
+
+  it("keeps a message gone however many go while earlier messages load", async () => {
+    let older: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        if (new URL(request.url).searchParams.get("before") === place(3)) {
+          return new Promise<Answer>((resolve) => {
+            older = resolve;
+          });
+        }
+        return page([message("m3")], place(3));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    live.hear({ type: "message.gone", channel: "general", id: "m1" });
+    for (let n = 0; n < 200; n += 1) live.hear({ type: "message.gone", channel: "general", id: `other-${String(n)}` });
+    act(() => {
+      older(page([message("m1"), message("m2")], place(1)));
+    });
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    // 201 went while it loaded: the first is still gone (CodeRabbit on #214).
+    expect(screen.queryByText("Words of m1")).toBeNull();
+  });
+
+  it("counts slow mode's wait from when it began in a composer that sat idle", async () => {
+    let clock = 1_800_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+    let reads = 0;
+    const root = message("m1", { thread: { count: 1, last_at: new Date(clock).toISOString() } });
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return overview([card("general", { can_post: true, slow_seconds: 30, wait_seconds: reads > 1 ? 30 : 0 })]);
+      },
+      [messagesOf("general")]: page([root]),
+      "POST /api/community/live/ticket": TICKET,
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [], channel: "general" } },
+      [postTo("general")]: { status: 201, body: message("m2", { mine: true, html: "<p>In the channel</p>" }) },
+    });
+    const user = userEvent.setup();
+    try {
+      renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+      const thread = await screen.findByRole("complementary", { name: "Thread" });
+      await within(thread).findByRole("textbox", { name: "Message the thread" });
+      clock += 60_000; // the thread's composer sits a minute
+      await user.type(screen.getByRole("textbox", { name: "Message #general" }), "Hi{Enter}");
+      await waitFor(() => {
+        expect(within(thread).getByRole("button", { name: "Send" })).toBeDisabled();
+      });
+      // From when the wait began, not from the idle composer's last tick (CodeRabbit on #214).
+      expect(within(thread).getByText(/Slow mode: you can post again in 30 seconds\./)).toBeInTheDocument();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("keeps the page and its words when reading the channels again fails", async () => {
     let reads = 0;
     routed({
