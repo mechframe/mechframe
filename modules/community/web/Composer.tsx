@@ -6,7 +6,7 @@
 // refusal show under it. The box stays a textbox, its picker tied to it by
 // `aria-controls` and `aria-activedescendant`: a textarea takes no combobox role.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 
 import { ApiProblem, Button, TextArea } from "@/kernel";
@@ -89,6 +89,15 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
     if (replyTo) box.current?.focus();
   }, [replyTo]);
 
+  // Where the caret goes once a picked name is in the box: set as the words commit, before the
+  // next key, so nothing typed straight after a pick lands behind it (CI on #217).
+  const caretAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caretAt.current === null) return;
+    box.current?.setSelectionRange(caretAt.current, caretAt.current);
+    caretAt.current = null;
+  });
+
   const query = lookup?.query ?? "";
   const people = useQuery({
     queryKey: ["community", "people", channel.slug, query],
@@ -117,10 +126,7 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
     setText(next);
     setMentions((now) => (now.some((each) => each.id === person.id) ? now : [...now, { id: person.id ?? "", name: person.name }]));
     setLookup(null);
-    const caret = before.length + person.name.length + 2;
-    requestAnimationFrame(() => {
-      box.current?.setSelectionRange(caret, caret);
-    });
+    caretAt.current = before.length + person.name.length + 2;
   };
 
   const send = async () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Fixed (a CI failure on #217): after a name is picked from the @mention picker, the caret goes after it as the words change, before the next key, not a frame later. A key typed before that frame had the caret moved back behind it, so "hi" could go as "ih".
+
 ## 0.1.0
 
 - The channels (`dev plans/contracts/community.md`, decision 0085): channels read and posted by scope (everyone, members, roles, a plan's members), messages with replies, threads, @mentions, edits within 15 minutes and deletes; holds for the kernel's filters, a new member's link and repeats; slow mode; announcements on `kernel.content.published` (a blog post when its writer chose "Post to community"); reports to the kernel's queue; notices for replies and mentions; the live socket fanned out by Postgres `LISTEN`/`NOTIFY`, with typing and who's online; Admin › Community › Channels; the server copy; export, erase and the seed.

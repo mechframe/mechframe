@@ -283,6 +283,37 @@ describe("the Community page", () => {
     expect(await json(sentTo(sent, "POST", "/api/community/channels/general/messages")[0])).toMatchObject({ body: `<@${ANA}> hi` });
   });
 
+  it("puts the caret after a picked name before the next key, not a frame later", async () => {
+    // CI on #217: the caret was set in a frame, so a key typed before that frame ran had the
+    // caret moved back behind it, and "hi" went as "ih". Frames asked for after the pick wait here.
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+      "GET /api/community/channels/general/people": { status: 200, body: { items: [{ id: ANA, name: "Ana", badge: "Fan" }] } },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+
+    const box = await screen.findByRole("textbox", { name: "Message #general" });
+    await user.type(box, "@an");
+    await screen.findByRole("option", { name: /Ana/ });
+    const frames: FrameRequestCallback[] = [];
+    const held = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    try {
+      await user.keyboard("{Enter}");
+      await user.keyboard("h");
+      for (const frame of frames.splice(0)) frame(performance.now());
+      await user.keyboard("i");
+      expect(box).toHaveValue("@Ana hi");
+    } finally {
+      held.mockRestore();
+    }
+  });
+
   it("holds Send for slow mode's wait when the server says so", async () => {
     routed({
       [OVERVIEW]: overview([card("general", { can_post: true, slow_seconds: 30 })]),
