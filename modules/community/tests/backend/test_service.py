@@ -1,0 +1,720 @@
+"""community's rules on real Postgres (`dev plans/contracts/community.md` §2, §7):
+who reads and posts where, the pages and threads, what holds a message, slow
+mode, replies, mentions and their notices, editing and deleting, what
+moderation does, the announcements, the overview, the picker and the admin's
+channels."""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from community import moderation as kinds
+from community import privacy, server_copy, service
+from community.models import Channel, Message, Presence
+from community.schemas import ChannelIn, NewMessage
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kernel import Database, Problem, clock
+from kernel import privacy as kernel_privacy
+
+from ..conftest import Who, make_person, make_role
+from .conftest import Configured, Later, Plans, Sent, Things, as_reader, make_channel
+
+pytestmark = [pytest.mark.db, pytest.mark.asyncio(loop_scope="session")]
+
+
+async def say(
+    db: AsyncSession,
+    who: Who,
+    channel: Channel,
+    body: str = "Hello there",
+    **extra: Any,
+) -> dict[str, Any]:
+    found = await service.post(
+        db, await as_reader(db, who), channel.slug, NewMessage(body=body, **extra)
+    )
+    await db.commit()
+    return found
+
+
+async def page_of(db: AsyncSession, who: Who | None, channel: Channel) -> list[dict[str, Any]]:
+    return list((await service.page(db, await as_reader(db, who), channel.slug, None))["items"])
+
+
+async def refused(code: str, call: Any) -> Problem:
+    with pytest.raises(Problem) as caught:
+        await call
+    assert caught.value.code == code, caught.value.code
+    return caught.value
+
+
+def mention(who: Who) -> str:
+    return f"<@{who.id}>"
+
+
+# --- who reads and posts where -----------------------------------------------------------------
+
+
+async def test_everyone_reads_an_open_channel_and_a_signed_in_member_posts(
+    db: AsyncSession,
+) -> None:
+    channel = await make_channel(db)
+    member = await make_person(db, "Ada")
+    posted = await say(db, member, channel, "First!")
+    assert posted["html"] == "<p>First!</p>"
+    assert posted["author"]["name"] == "Ada"
+    assert posted["mine"]
+    assert not posted["held"]
+    seen = await page_of(db, None, channel)
+    assert [each["id"] for each in seen] == [posted["id"]]
+    assert not seen[0]["mine"]
+
+
+async def test_a_members_channel_is_refused_to_a_visitor(db: AsyncSession) -> None:
+    channel = await make_channel(db, read="members")
+    member = await make_person(db)
+    await say(db, member, channel)
+    await refused("community.members_only", page_of(db, None, channel))
+    assert len(await page_of(db, member, channel)) == 1
+
+
+async def test_a_roles_channel_answers_as_missing_without_the_role(db: AsyncSession) -> None:
+    role = await make_role(db)
+    channel = await make_channel(
+        db, read="roles", read_roles=[role], post="roles", post_roles=[role]
+    )
+    holder = await make_person(db, roles=[role])
+    other = await make_person(db)
+    owner = await make_person(db, roles=["owner"])
+    await say(db, holder, channel)
+    await refused("community.not_found", page_of(db, other, channel))
+    await refused("community.not_found", page_of(db, None, channel))
+    assert len(await page_of(db, owner, channel)) == 1
+    await refused("community.not_found", say(db, other, channel))
+
+
+async def test_an_entitled_channel_opens_to_whom_hook_9_grants(
+    db: AsyncSession, plans: Plans
+) -> None:
+    channel = await make_channel(db, read="entitled")
+    member = await make_person(db)
+    paying = await make_person(db)
+    plans.allow(paying.id, channel.id)
+    await refused("community.no_access", page_of(db, member, channel))
+    await refused("community.no_access", page_of(db, None, channel))
+    await say(db, paying, channel)
+    assert len(await page_of(db, paying, channel)) == 1
+
+
+async def test_posting_needs_a_verified_address_and_the_channels_scope(db: AsyncSession) -> None:
+    role = await make_role(db)
+    nobody = await make_channel(db, post="nobody")
+    artists = await make_channel(db, post="roles", post_roles=[role])
+    unverified = await make_person(db, verified=False)
+    member = await make_person(db)
+    artist = await make_person(db, roles=[role])
+    owner = await make_person(db, roles=["owner"])
+    await refused("community.email_unverified", say(db, unverified, artists))
+    await refused("community.may_not_post", say(db, member, nobody))
+    await refused("community.may_not_post", say(db, member, artists))
+    await say(db, artist, artists)
+    await say(db, owner, nobody)
+
+
+async def test_an_archived_channel_is_gone_from_reading_and_posting(db: AsyncSession) -> None:
+    channel = await make_channel(db, archived_at=clock.now())
+    member = await make_person(db)
+    await refused("community.not_found", page_of(db, member, channel))
+    await refused("community.not_found", say(db, member, channel))
+
+
+# --- pages --------------------------------------------------------------------------------------
+
+
+async def test_a_page_is_the_newest_50_oldest_first_and_before_reads_the_older(
+    db: AsyncSession,
+) -> None:
+    channel = await make_channel(db)
+    member = await make_person(db)
+    start = clock.now() - timedelta(hours=1)
+    rows = [
+        Message(
+            id=uuid.uuid4(),
+            channel_id=channel.id,
+            author_id=member.id,
+            body=f"number {n}",
+            created_at=start + timedelta(seconds=n),
+        )
+        for n in range(55)
+    ]
+    # Someone else's held and hidden messages, the newest: no page of this reader's counts them.
+    stranger = await make_person(db)
+    theirs = [
+        Message(
+            id=uuid.uuid4(),
+            channel_id=channel.id,
+            author_id=stranger.id,
+            body="kept back",
+            status=status,
+            created_at=start + timedelta(minutes=5, seconds=n),
+        )
+        for n, status in enumerate(("held", "hidden", "held"))
+    ]
+    db.add_all([*rows, *theirs])
+    await db.commit()
+    who = await as_reader(db, member)
+    first = await service.page(db, who, channel.slug, None)
+    assert next(each["html"] for each in first["items"]) == "<p>number 5</p>"
+    assert len(first["items"]) == 50
+    assert first["before"] == str(rows[5].id)
+    older = await service.page(db, who, channel.slug, rows[5].id)
+    assert [each["html"] for each in older["items"]] == [f"<p>number {n}</p>" for n in range(5)]
+    assert older["before"] is None
+    other = await make_channel(db)
+    await refused("community.bad_cursor", service.page(db, who, other.slug, rows[5].id))
+
+
+async def test_words_are_escaped_linked_and_mentions_drawn_by_name_now(db: AsyncSession) -> None:
+    channel = await make_channel(db)
+    member = await make_person(db, "Ada")
+    friend = await make_person(db, "Grace")
+    posted = await say(
+        db, member, channel, f"<b>hi</b> {mention(friend)}\nsee https://example.com/a."
+    )
+    assert posted["html"] == (
+        '<p>&lt;b&gt;hi&lt;/b&gt; <span class="mention">@Grace</span><br>see '
+        '<a href="https://example.com/a" rel="ugc nofollow noopener">https://example.com/a</a>.</p>'
+    )
+    await db.execute(
+        text("UPDATE auth_user SET display_name = 'Grace H' WHERE id = :id"), {"id": friend.id}
+    )
+    await db.commit()
+    assert "@Grace H</span>" in (await page_of(db, member, channel))[0]["html"]
+
+
+# --- held messages ----------------------------------------------------------------------------
+
+
+async def test_the_kernels_filters_hold_a_message_only_its_author_sees(
+    db: AsyncSession, sent: Sent
+) -> None:
+    sent.held_words = ("spoiler",)
+    channel = await make_channel(db)
+    author = await make_person(db)
+    other = await make_person(db)
+    posted = await say(db, author, channel, "a spoiler here")
+    assert posted["held"]
+    assert [each["held"] for each in await page_of(db, author, channel)] == [True]
+    assert await page_of(db, other, channel) == []
+    case = (
+        await db.execute(
+            text(
+                "SELECT c.source, r.reason, r.note FROM kernel_moderation_case c"
+                " JOIN kernel_moderation_report r ON r.case_id = c.id"
+                " WHERE c.target_type = 'community.message' AND c.target_id = :id"
+            ),
+            {"id": posted["id"]},
+        )
+    ).one()
+    assert case.source == "filter"
+    assert case.reason == "filter"
+    assert case.note == "term"
+
+
+async def test_a_new_members_link_is_held_and_an_older_members_isnt(
+    db: AsyncSession, config: Configured
+) -> None:
+    channel = await make_channel(db)
+    new = await make_person(db, joined=clock.now() - timedelta(days=6))
+    older = await make_person(db, joined=clock.now() - timedelta(days=8))
+    assert (await say(db, new, channel, "see https://example.com"))["held"]
+    assert not (await say(db, new, channel, "no link at all"))["held"]
+    assert not (await say(db, older, channel, "see https://example.com"))["held"]
+    config.value = config.value.model_copy(update={"hold_new_member_links": False})
+    assert not (await say(db, new, channel, "and https://example.org"))["held"]
+
+
+async def test_the_same_words_again_within_10_minutes_are_held(
+    db: AsyncSession, config: Configured, later: Later
+) -> None:
+    channel = await make_channel(db)
+    author = await make_person(db)
+    assert not (await say(db, author, channel, "Buy my  mixtape"))["held"]
+    assert (await say(db, author, channel, "buy my mixtape"))["held"]
+    later.by(minutes=11)
+    assert not (await say(db, author, channel, "buy my mixtape"))["held"]
+    config.value = config.value.model_copy(update={"hold_repeats": False})
+    assert not (await say(db, author, channel, "buy my mixtape"))["held"]
+
+
+async def test_a_dismissal_shows_a_held_message_and_sends_its_notices(
+    db: AsyncSession, sent: Sent
+) -> None:
+    sent.held_words = ("spoiler",)
+    channel = await make_channel(db)
+    author = await make_person(db)
+    friend = await make_person(db)
+    posted = await say(db, author, channel, f"a spoiler {mention(friend)}")
+    assert sent.to("community.mention") == []
+    await kinds.Reportable().dismissed(db, posted["id"])
+    await db.commit()
+    assert [each["id"] for each in await page_of(db, friend, channel)] == [posted["id"]]
+    assert sent.to("community.mention") == [friend.id]
+    assert {"k": "message", "e": "again", "m": posted["id"], "c": str(channel.id)} in sent.told
+
+
+# --- slow mode --------------------------------------------------------------------------------
+
+
+async def test_slow_mode_makes_a_member_wait_and_not_a_manager(
+    db: AsyncSession, later: Later
+) -> None:
+    channel = await make_channel(db, slow_seconds=30)
+    member = await make_person(db)
+    manager = await make_person(db, roles=["editor"])
+    await say(db, member, channel, "one")
+    problem = await refused("community.slow", say(db, member, channel, "two"))
+    assert problem.status == 429
+    assert 0 < problem.extra["wait_seconds"] <= 30
+    overview = await service.overview(db, await as_reader(db, member))
+    card = next(each for each in overview["channels"] if each["id"] == str(channel.id))
+    assert 0 < card["wait_seconds"] <= 30
+    await say(db, manager, channel, "one")
+    await say(db, manager, channel, "two")
+    later.by(seconds=31)
+    await say(db, member, channel, "three")
+
+
+async def test_two_posts_at_once_in_separate_sessions_pass_slow_mode_once(
+    database: Database, db: AsyncSession
+) -> None:
+    channel = await make_channel(db, slow_seconds=60)
+    member = await make_person(db)
+    async with database.sessions() as first, database.sessions() as second:
+        who = await as_reader(first, member)
+        await service.post(first, who, channel.slug, NewMessage(body="first"))
+        # The first holds slow mode's lock until it commits: the second waits on it.
+        racing = asyncio.create_task(
+            service.post(
+                second, await as_reader(second, member), channel.slug, NewMessage(body="b")
+            )
+        )
+        await asyncio.sleep(0.5)
+        assert not racing.done()
+        await first.commit()
+        with pytest.raises(Problem) as caught:
+            await racing
+        assert caught.value.code == "community.slow"
+        await second.rollback()
+    assert len(await page_of(db, member, channel)) == 1
+
+
+# --- replies, threads and notices -------------------------------------------------------------
+
+
+async def test_a_reply_and_a_thread_reply_tell_whom_they_answer_once(
+    db: AsyncSession, sent: Sent
+) -> None:
+    channel = await make_channel(db)
+    root_author = await make_person(db, "Root")
+    replier = await make_person(db, "Replier")
+    root = await say(db, root_author, channel, "Root message")
+    reply = await say(db, replier, channel, "A reply", reply_to=root["id"])
+    assert reply["reply_to"] == {"id": root["id"], "name": "Root"}
+    in_thread = await say(db, replier, channel, "In the thread", thread=root["id"])
+    assert in_thread["thread_id"] == root["id"]
+    assert sent.to("community.reply") == [root_author.id, root_author.id]
+    _, _, context, link = sent.notices[-1]
+    assert context == {"name": "Replier", "channel": channel.slug}
+    assert link == f"/community/{channel.slug}?thread={root['id']}"
+    shown = await page_of(db, None, channel)
+    assert [each["id"] for each in shown] == [root["id"], reply["id"]]
+    assert shown[0]["thread"]["count"] == 1
+    found = await service.thread(db, await as_reader(db, None), uuid.UUID(root["id"]))
+    assert [each["id"] for each in found["items"]] == [in_thread["id"]]
+    # Their own reply tells nobody.
+    await say(db, root_author, channel, "Mine", thread=root["id"])
+    assert sent.to("community.reply") == [root_author.id, root_author.id]
+
+
+async def test_a_reply_names_a_shown_message_in_the_same_place(db: AsyncSession) -> None:
+    channel = await make_channel(db)
+    other = await make_channel(db)
+    member = await make_person(db)
+    root = await say(db, member, channel, "root")
+    elsewhere = await say(db, member, other, "elsewhere")
+    in_thread = await say(db, member, channel, "threaded", thread=root["id"])
+    await refused("community.bad_reply", say(db, member, channel, "x", reply_to=elsewhere["id"]))
+    await refused("community.bad_reply", say(db, member, channel, "x", thread=in_thread["id"]))
+    await refused("community.bad_reply", say(db, member, channel, "x", reply_to=in_thread["id"]))
+    second = await make_person(db)
+    await say(db, second, channel, "fine", thread=root["id"], reply_to=in_thread["id"])
+    await refused("community.bad_reply", say(db, second, channel, "x", reply_to=str(uuid.uuid4())))
+
+
+async def test_mentions_are_told_once_and_only_of_people_who_read_the_channel(
+    db: AsyncSession, sent: Sent
+) -> None:
+    role = await make_role(db)
+    channel = await make_channel(
+        db, read="roles", read_roles=[role], post="roles", post_roles=[role]
+    )
+    author = await make_person(db, roles=[role])
+    friend = await make_person(db, roles=[role])
+    outsider = await make_person(db)
+    await say(db, author, channel, f"{mention(friend)} and {mention(friend)} {mention(author)}")
+    assert sent.to("community.mention") == [friend.id]
+    await refused("community.bad_mention", say(db, author, channel, f"hi {mention(outsider)}"))
+    many = " ".join(f"<@{uuid.uuid4()}>" for _ in range(11))
+    await refused("community.bad_mention", say(db, author, channel, many))
+
+
+# --- editing and deleting -----------------------------------------------------------------------
+
+
+async def test_an_author_edits_within_15_minutes_and_only_their_own(
+    db: AsyncSession, later: Later, sent: Sent
+) -> None:
+    channel = await make_channel(db)
+    author = await make_person(db)
+    other = await make_person(db)
+    friend = await make_person(db)
+    posted = await say(db, author, channel, "frist")
+    ident = uuid.UUID(posted["id"])
+    edited = await service.edit(db, await as_reader(db, author), ident, f"first {mention(friend)}")
+    await db.commit()
+    assert edited["edited"]
+    assert edited["html"].startswith("<p>first")
+    assert sent.to("community.mention") == [friend.id]
+    await service.edit(db, await as_reader(db, author), ident, f"first! {mention(friend)}")
+    await db.commit()
+    assert sent.to("community.mention") == [friend.id]
+    await refused("community.not_yours", service.edit(db, await as_reader(db, other), ident, "x"))
+    later.by(minutes=16)
+    await refused("community.too_late", service.edit(db, await as_reader(db, author), ident, "x"))
+
+
+async def test_an_edit_the_filters_hold_leaves_every_other_readers_view(
+    db: AsyncSession, sent: Sent
+) -> None:
+    channel = await make_channel(db)
+    author = await make_person(db)
+    other = await make_person(db)
+    posted = await say(db, author, channel, "fine words")
+    sent.held_words = ("spoiler",)
+    found = await service.edit(db, await as_reader(db, author), uuid.UUID(posted["id"]), "spoiler")
+    await db.commit()
+    assert found["held"]
+    assert await page_of(db, other, channel) == []
+    assert [each["held"] for each in await page_of(db, author, channel)] == [True]
+
+
+async def test_deleting_a_thread_root_leaves_a_placeholder_until_its_last_reply_goes(
+    db: AsyncSession,
+) -> None:
+    channel = await make_channel(db)
+    author = await make_person(db)
+    replier = await make_person(db)
+    root = await say(db, author, channel, "root")
+    reply = await say(db, replier, channel, "reply", thread=root["id"])
+    lone = await say(db, author, channel, "lone")
+    answer = await say(db, replier, channel, "answer", reply_to=lone["id"])
+    who = await as_reader(db, author)
+    await refused(
+        "community.not_yours",
+        service.delete_own(db, await as_reader(db, replier), uuid.UUID(root["id"])),
+    )
+    await service.delete_own(db, who, uuid.UUID(root["id"]))
+    await service.delete_own(db, who, uuid.UUID(lone["id"]))
+    await db.commit()
+    shown = {each["id"]: each for each in await page_of(db, None, channel)}
+    assert shown[root["id"]]["author"] is None
+    assert shown[root["id"]]["html"] is None
+    assert shown[root["id"]]["thread"]["count"] == 1
+    assert lone["id"] not in shown
+    assert shown[answer["id"]]["reply_to"] is None
+    await service.delete_own(db, await as_reader(db, replier), uuid.UUID(reply["id"]))
+    await db.commit()
+    assert await db.get(Message, uuid.UUID(root["id"])) is None
+
+
+# --- moderation ---------------------------------------------------------------------------------
+
+
+async def test_a_moderators_hide_keeps_it_for_its_author_and_delete_takes_it(
+    db: AsyncSession,
+) -> None:
+    channel = await make_channel(db)
+    author = await make_person(db)
+    other = await make_person(db, "Other")
+    first = await say(db, author, channel, f"one {mention(other)}")
+    second = await say(db, author, channel, "two")
+    kind = kinds.Reportable()
+    item = await kind.describe(db, first["id"])
+    assert item is not None
+    assert item.author_id == author.id
+    assert item.excerpt == "one @Other"
+    assert item.what == f"A message in #{channel.slug}"
+    assert item.link == f"/community/{channel.slug}?message={first['id']}"
+    await kind.apply(db, first["id"], "hide")
+    await kind.apply(db, second["id"], "delete")
+    await db.commit()
+    assert await page_of(db, other, channel) == []
+    assert [each["id"] for each in await page_of(db, author, channel)] == [first["id"]]
+    assert await kind.describe(db, first["id"]) is None
+    assert await kind.describe(db, "not an id") is None
+
+
+# --- announcements ------------------------------------------------------------------------------
+
+
+async def test_a_published_thing_is_announced_once_in_each_channel_that_announces_it(
+    db: AsyncSession, tracks: Things
+) -> None:
+    announcing = await make_channel(db, announces=["music.track"])
+    also = await make_channel(db, announces=["music.track", "blog.post"])
+    quiet = await make_channel(db)
+    track = tracks.add(title="Catalyst")
+    made = await service.announce(db, "music.track", track)
+    await db.commit()
+    assert made >= 2
+    assert await service.announce(db, "music.track", track) == 0
+    await db.commit()
+    shown = await page_of(db, None, announcing)
+    assert len(shown) == 1
+    assert shown[0]["card"]["title"] == "Catalyst"
+    assert shown[0]["card"]["heading"] == "New in Tracks"
+    assert shown[0]["author"] == {"id": None, "name": service.site_name(), "badge": "Automatic"}
+    assert len(await page_of(db, None, also)) == 1
+    assert await page_of(db, None, quiet) == []
+    tracks.hide(track)
+    assert await page_of(db, None, announcing) == []
+
+
+async def test_announceable_is_what_refs_gives_that_lifecycle_publishes(
+    tracks: Things, monkeypatch: pytest.MonkeyPatch, db: AsyncSession
+) -> None:
+    monkeypatch.setattr(
+        service.lifecycle, "model_of", lambda kind: object if kind == "music.track" else None
+    )
+    assert await service.announceable(db) == [{"type": "music.track", "label": "Tracks"}]
+    assert service.heading("discography.release") == "New release"
+    assert service.heading("blog.post") == "New on the blog"
+    assert service.heading("shop.product") == "New in the Marketplace"
+
+
+# --- the page, the picker and presence ----------------------------------------------------------
+
+
+async def test_the_overview_locks_what_a_reader_cant_open_and_leaves_out_roles_only(
+    db: AsyncSession, plans: Plans
+) -> None:
+    role = await make_role(db)
+    open_ = await make_channel(db)
+    members = await make_channel(db, read="members")
+    roles = await make_channel(db, read="roles", read_roles=[role])
+    paid = await make_channel(db, read="entitled")
+    visitor = await service.overview(db, await as_reader(db, None))
+    cards = {each["id"]: each for each in visitor["channels"]}
+    assert cards[str(open_.id)]["can_read"]
+    assert not cards[str(open_.id)]["can_post"]
+    assert not cards[str(members.id)]["can_read"]
+    assert str(roles.id) not in cards
+    assert cards[str(paid.id)]["offers"] == [
+        {"module": "plans", "label": "Join Gold", "link": "/plans/gold"}
+    ]
+    holder = await make_person(db, roles=[role])
+    mine = {
+        each["id"]: each
+        for each in (await service.overview(db, await as_reader(db, holder)))["channels"]
+    }
+    assert mine[str(roles.id)]["can_read"]
+    assert mine[str(open_.id)]["can_post"]
+    assert visitor["sign_up"] in ("open", "invite", "closed")
+
+
+async def test_artists_carry_their_badge_and_fans_are_counted(
+    db: AsyncSession, config: Configured
+) -> None:
+    artist_role = await make_role(db, name="Artist")
+    config.value = config.value.model_copy(update={"badges": [artist_role], "member_badge": "Fan"})
+    before = (await service.overview(db, await as_reader(db, None)))["fans"]
+    artist = await make_person(db, "An artist", roles=[artist_role])
+    await make_person(db, "A fan")
+    found = await service.overview(db, await as_reader(db, None))
+    assert {"id": str(artist.id), "name": "An artist", "badge": "Artist"} in found["artists"]
+    assert found["fans"] == before + 1
+    channel = await make_channel(db)
+    posted = await say(db, artist, channel)
+    assert posted["author"]["badge"] == "Artist"
+
+
+async def test_online_is_seen_within_75_seconds_and_names_only_for_the_signed_in(
+    db: AsyncSession, later: Later
+) -> None:
+    person = await make_person(db, "Online one")
+    await service.mark_seen(db, [person.id])
+    await db.commit()
+    signed_in = service.online_for(await service.online(db), await as_reader(db, person))
+    assert "Online one" in signed_in["names"]
+    visitor = service.online_for(await service.online(db), await as_reader(db, None))
+    assert visitor["names"] == []
+    assert visitor["count"] == signed_in["count"]
+    later.by(seconds=76)
+    assert person.id not in [each for each, _ in await service.online(db)]
+
+
+async def test_the_picker_finds_who_may_read_by_name(db: AsyncSession) -> None:
+    role = await make_role(db)
+    channel = await make_channel(
+        db, read="roles", read_roles=[role], post="roles", post_roles=[role]
+    )
+    asking = await make_person(db, "Zed Asker", roles=[role])
+    tag = uuid.uuid4().hex[:6]
+    reader = await make_person(db, f"Zq{tag} Reader", roles=[role])
+    await make_person(db, f"Zq{tag} Outsider")
+    found = await service.people(db, await as_reader(db, asking), channel.slug, f"zq{tag}")
+    assert [each["id"] for each in found] == [str(reader.id)]
+    by_word = await service.people(db, await as_reader(db, asking), channel.slug, "Reader")
+    assert str(reader.id) in [each["id"] for each in by_word]
+    assert str(asking.id) not in [
+        each["id"]
+        for each in await service.people(db, await as_reader(db, asking), channel.slug, "Zed")
+    ]
+
+
+# --- the admin's channels -----------------------------------------------------------------------
+
+
+async def test_staff_make_change_order_archive_and_restore_channels(db: AsyncSession) -> None:
+    name = f"a-{uuid.uuid4().hex[:8]}"
+    made = await service.create_channel(
+        db, ChannelIn(slug=name, topic="Talk", read="roles", read_roles=["artist"], post="members")
+    )
+    await db.commit()
+    assert made["read_roles"] == ["artist"]
+    assert made["messages"] == 0
+    with pytest.raises(Problem) as caught:
+        await service.create_channel(db, ChannelIn(slug=name))
+    assert caught.value.code == "community.slug_taken"
+    await db.rollback()
+    changed = await service.update_channel(
+        db, uuid.UUID(made["id"]), ChannelIn(slug=name, read="everyone", read_roles=["artist"])
+    )
+    await db.commit()
+    assert changed["read"] == "everyone"
+    assert changed["read_roles"] == []
+    listed = await service.admin_channels(db)
+    open_ids = [each["id"] for each in listed["items"] if not each["archived"]]
+    reordered = await service.order_channels(
+        db, [made["id"], *[i for i in open_ids if i != made["id"]]]
+    )
+    await db.commit()
+    assert reordered["items"][0]["id"] == made["id"]
+    await refused("community.bad_order", service.order_channels(db, [made["id"]]))
+    await db.rollback()
+    archived = await service.archive(db, uuid.UUID(made["id"]), archived=True)
+    await db.commit()
+    assert archived["archived"]
+    restored = await service.archive(db, uuid.UUID(made["id"]), archived=False)
+    await db.commit()
+    assert not restored["archived"]
+    assert restored["position"] >= len(open_ids) - 1
+
+
+# --- references, server copy, export and erase -------------------------------------------------
+
+
+async def test_a_message_is_a_reference_while_its_shown(db: AsyncSession, tracks: Things) -> None:
+    from community.refs import Messages
+
+    channel = await make_channel(db)
+    author = await make_person(db, "Ada")
+    posted = await say(db, author, channel, "Worth a fire")
+    ident = uuid.UUID(posted["id"])
+    found = (await Messages().find(db, [ident]))[ident]
+    assert found.live
+    assert found.open
+    assert found.title == "Worth a fire"
+    assert found.line == "Ada"
+    assert found.path == f"/community/{channel.slug}?message={ident}"
+    await kinds.Reportable().apply(db, posted["id"], "hide")
+    await db.commit()
+    hidden = (await Messages().find(db, [ident]))[ident]
+    assert not hidden.live
+    assert hidden.title == "A message"
+    assert hidden.path is None
+
+
+async def test_crawlers_read_channels_and_cards_and_no_members_words(
+    db: AsyncSession, tracks: Things
+) -> None:
+    role = await make_role(db)
+    channel = await make_channel(db, topic="Talk about anything", announces=["music.track"])
+    hidden = await make_channel(db, read="roles", read_roles=[role])
+    member = await make_person(db)
+    await say(db, member, channel, "a private thought")
+    track = tracks.add(title="Catalyst")
+    await service.announce(db, "music.track", track)
+    await db.commit()
+    pages = server_copy.CommunityPages()
+    hub = await pages.page(db, "/community", {})
+    one = await pages.page(db, f"/community/{channel.slug}", {"slug": channel.slug})
+    assert hub is not None
+    assert one is not None
+    words = str(hub.words) + str(one.words)
+    assert "Talk about anything" in words
+    assert "Catalyst" in words
+    assert "private thought" not in words
+    assert await pages.page(db, f"/community/{hidden.slug}", {"slug": hidden.slug}) is None
+    entries = [each.path for each in await pages.sitemap(db)]
+    assert f"/community/{channel.slug}" in entries
+    assert f"/community/{hidden.slug}" not in entries
+
+
+async def test_export_lists_a_persons_messages_and_erase_takes_them(db: AsyncSession) -> None:
+    channel = await make_channel(db)
+    person = await make_person(db)
+    other = await make_person(db)
+    root = await say(db, person, channel, "root")
+    await say(db, other, channel, "reply", thread=root["id"])
+    alone = await say(db, person, channel, "alone")
+    await service.mark_seen(db, [person.id])
+    await db.commit()
+    subject = kernel_privacy.Subject(person.id, person.email)
+    exported = await privacy.export_user_data(db, subject)
+    assert [each["body"] for each in exported["messages"]] == ["root", "alone"]
+    assert exported["messages"][0]["channel"] == channel.slug
+    await privacy.delete_user_data(db, subject)
+    await db.commit()
+    assert await db.get(Message, uuid.UUID(alone["id"])) is None
+    kept = await db.get(Message, uuid.UUID(root["id"]))
+    assert kept is not None
+    assert kept.status == "removed"
+    assert kept.body is None
+    assert kept.author_id is None
+    assert await db.get(Presence, person.id) is None
+    assert (await privacy.export_user_data(db, subject))["messages"] == []
+
+
+async def test_seed_makes_the_boards_five_channels_once(db: AsyncSession) -> None:
+    from community import seed
+
+    class Context:
+        now = clock.now()
+
+    await seed.seed(db, Context())  # type: ignore[arg-type]
+    await db.commit()
+    await seed.seed(db, Context())  # type: ignore[arg-type]
+    await db.commit()
+    slugs = set(
+        await db.scalars(
+            select(Channel.slug).where(Channel.slug.in_([each[0] for each in seed.CHANNELS]))
+        )
+    )
+    assert slugs == {each[0] for each in seed.CHANNELS}

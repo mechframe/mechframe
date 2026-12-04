@@ -1,0 +1,509 @@
+"""The live socket (`dev plans/contracts/community.md` §2, Live; decision 0085):
+`WEBSOCKET /api/community/live?ticket=`.
+
+**How a change gets here.** Every change calls `service.tell`, a `pg_notify`
+on `community_live` in the change's own transaction, so a socket hears
+nothing that didn't commit, and a worker's change (an announcement) arrives the
+same way. Each web process has one `Hub`: one asyncpg connection that LISTENs,
+opened with the process's first socket and closed with its last, and the
+sockets open in that process. What it hears names ids only; the hub reads the
+row once and decides per reader what each socket may see, as the routes do.
+
+**Who's on the socket.** A visitor's socket reads the channels everyone may
+read. A signed-in one shows a ticket (`ticket_for`, from `POST /live/ticket`):
+the account, the session it came from (its cookie's hash, checked against the
+cookie the socket arrives with) and when it ends, sealed with the kernel's key
+(`kernel.crypto`), good for 60 seconds. A signed-in socket lives 10 minutes,
+then closes 4401 for a new ticket, which checks the session again; the
+kernel's suspension, role change and deletion close the person's sockets on
+every process at once (`events.py`).
+
+**What a client sends:** `{"watch": slug}`, `{"typing": slug, "thread"?: id}`
+at most every 3 seconds, `{"pong": n}`. **What it gets:** `message.new`,
+`message.changed` (`message`), `message.gone` (`id`), `thread.changed` (`id`,
+`count`, `last_at`), `typing` (`name`, `thread`), `online` (`names`, `count`),
+`channels.changed`, and `ping` (`n`) every 30 seconds; no pong by the next
+ping closes it. **Closes:** 4401 a ticket that's bad, ended or another
+session's, or a signed-in socket's 10 minutes; 4403 a channel it may not read;
+4404 a channel that isn't there; 4408 no pong; 4429 past 5 sockets for an
+account or 20 for an address in one process; 1008 a frame it can't read;
+1012 the hub lost Postgres (reconnect and read again).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+import json
+import logging
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any, cast
+from urllib.parse import urlsplit
+
+import asyncpg
+from fastapi import Request, WebSocket, WebSocketDisconnect
+
+from community import service
+from community.models import Channel, Message
+from kernel import Database, Problem, client_address, clock, crypto, server_copy
+
+log = logging.getLogger(__name__)
+
+#: The kernel's session cookie (SPEC 14.5): a ticket names the session by its hash.
+SESSION_COOKIE = "__Host-mf_session"
+TICKET_LIFE = timedelta(seconds=60)
+SIGNED_IN_LIFE = timedelta(minutes=10)
+PING_EVERY = 30.0
+PRESENCE_EVERY = 30.0
+TYPING_EVERY = timedelta(seconds=3)
+MOST_PER_ACCOUNT = 5
+MOST_PER_ADDRESS = 20
+#: The longest frame a client sends: a slug and a thread's id with their keys.
+MOST_FRAME = 512
+
+BAD_TICKET = 4401
+MAY_NOT_READ = 4403
+NOT_THERE = 4404
+NO_PONG = 4408
+TOO_MANY = 4429
+CANT_READ = 1008
+RESTART = 1012
+
+
+# --- the ticket -------------------------------------------------------------------------------
+
+
+def _session_key(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()[:32]
+
+
+def ticket_for(user_id: uuid.UUID, session_token: str) -> str:
+    """A sealed ticket for the account's socket from this session, for 60 seconds."""
+    ends = clock.now() + TICKET_LIFE
+    return crypto.seal(
+        json.dumps(
+            {"u": str(user_id), "s": _session_key(session_token), "x": int(ends.timestamp())},
+            separators=(",", ":"),
+        )
+    )
+
+
+def read_ticket(ticket: str, session_token: str | None) -> uuid.UUID | None:
+    """The account a ticket names, if it's sealed here, unexpired and from this
+    session; None otherwise."""
+    if not session_token or len(ticket) > 1000:
+        return None
+    try:
+        found = json.loads(crypto.open(ticket))
+        account = uuid.UUID(found["u"])
+        session = found["s"]
+        ends = int(found["x"])
+    except (crypto.SealError, ValueError, KeyError, TypeError):
+        return None
+    if session != _session_key(session_token) or ends <= clock.now().timestamp():
+        return None
+    return account
+
+
+def session_token(request: Request) -> str | None:
+    return request.cookies.get(SESSION_COOKIE)
+
+
+def _same_site(socket: WebSocket) -> bool:
+    """A browser sends Origin on every socket: it must be this site's, the one
+    the socket came in on, so another site's page can't open one with the
+    person's cookies (no ticket would come with it, but a visitor's socket
+    either way)."""
+    origin = socket.headers.get("origin")
+    if origin is None:
+        return True
+    host = (socket.headers.get("host") or "").lower()
+    parts = urlsplit(origin.strip().lower())
+    site = urlsplit(server_copy.named().url.lower())
+    return bool(parts.netloc) and parts.netloc in (host, site.netloc)
+
+
+# --- one socket -------------------------------------------------------------------------------
+
+
+@dataclass(eq=False)
+class Socket:
+    socket: WebSocket
+    reader: service.Reader
+    name: str
+    address: str
+    ends: datetime | None
+    channel: Channel | None = None
+    typed: datetime | None = None
+    pinged: int = 0
+    ponged: int = 0
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    async def send(self, what: Mapping[str, Any]) -> bool:
+        """Sends `what`; False once the socket is gone."""
+        try:
+            async with self.lock:
+                await self.socket.send_text(json.dumps(what, separators=(",", ":")))
+        except Exception:
+            return False
+        return True
+
+    async def close(self, code: int) -> None:
+        with contextlib.suppress(Exception):
+            await self.socket.close(code=code)
+
+
+# --- the hub ----------------------------------------------------------------------------------
+
+
+class Hub:
+    """One process's sockets and its one LISTEN connection."""
+
+    def __init__(self, database: Database) -> None:
+        self.database = database
+        self.sockets: set[Socket] = set()
+        self._connection: Any = None
+        self._inbox: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        self._tasks: list[asyncio.Task[None]] = []
+        self._lock = asyncio.Lock()
+        self._online: tuple[int, tuple[str, ...]] | None = None
+
+    @property
+    def running(self) -> bool:
+        return self._connection is not None
+
+    async def _listen(self) -> None:
+        url = self.database.engine.url.set(drivername="postgresql")
+        connection = await asyncpg.connect(url.render_as_string(hide_password=False))
+        await connection.add_listener(service.LIVE, self._heard)
+        connection.add_termination_listener(self._lost)
+        self._connection = connection
+        self._tasks = [
+            asyncio.create_task(self._dispatch(), name="community.live.dispatch"),
+            asyncio.create_task(self._presence(), name="community.live.presence"),
+        ]
+
+    async def _stop(self) -> None:
+        for task in self._tasks:
+            task.cancel()
+        for task in self._tasks:
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+        self._tasks = []
+        connection, self._connection = self._connection, None
+        if connection is not None:
+            with contextlib.suppress(Exception):
+                await connection.close(timeout=5)
+        self._online = None
+
+    def _heard(self, connection: Any, pid: int, channel: str, payload: str) -> None:
+        try:
+            what = json.loads(payload)
+        except ValueError:
+            return
+        if isinstance(what, dict):
+            self._inbox.put_nowait(what)
+
+    def _lost(self, connection: Any) -> None:
+        """Postgres went: every socket here closes to reconnect and read again."""
+        if connection is self._connection:
+            log.warning("community's live connection to Postgres closed; closing its sockets")
+            asyncio.get_running_loop().create_task(self._restart())
+
+    async def _restart(self) -> None:
+        async with self._lock:
+            sockets = list(self.sockets)
+            self.sockets.clear()
+            await self._stop()
+        for each in sockets:
+            await each.close(RESTART)
+
+    # --- joining and leaving
+
+    async def join(self, socket: Socket) -> bool:
+        """Adds the socket, starting the hub with the first: False past a limit."""
+        async with self._lock:
+            mine = [each for each in self.sockets if each.reader.id == socket.reader.id]
+            if socket.reader.id is not None and len(mine) >= MOST_PER_ACCOUNT:
+                return False
+            if sum(each.address == socket.address for each in self.sockets) >= MOST_PER_ADDRESS:
+                return False
+            if not self.running:
+                await self._listen()
+            self.sockets.add(socket)
+        return True
+
+    async def leave(self, socket: Socket) -> None:
+        async with self._lock:
+            self.sockets.discard(socket)
+            if not self.sockets and self.running:
+                await self._stop()
+
+    # --- what it hears
+
+    async def _dispatch(self) -> None:
+        while True:
+            what = await self._inbox.get()
+            try:
+                await self.handle(what)
+            except Exception:  # one bad delivery never stops the next
+                log.exception("community's live hub couldn't deliver %s", what.get("k"))
+
+    def _watching(self, channel_id: str | None) -> list[Socket]:
+        return [
+            each
+            for each in self.sockets
+            if each.channel is not None and str(each.channel.id) == channel_id
+        ]
+
+    async def handle(self, what: Mapping[str, Any]) -> None:
+        """Sends one notification to the sockets it concerns, each as its reader sees it."""
+        kind = what.get("k")
+        if kind == "close":
+            for each in [s for s in self.sockets if str(s.reader.id) == what.get("u")]:
+                await each.close(BAD_TICKET)
+            return
+        if kind == "channels":
+            await self._channels()
+            return
+        watchers = self._watching(cast(str | None, what.get("c")))
+        if not watchers:
+            return
+        if kind == "typing":
+            for each in watchers:
+                if str(each.reader.id) != what.get("u"):
+                    await each.send(
+                        {"type": "typing", "name": what.get("n"), "thread": what.get("t")}
+                    )
+        elif kind == "gone":
+            for each in watchers:
+                await each.send({"type": "message.gone", "id": what.get("m")})
+        elif kind == "thread":
+            await self._thread(watchers, str(what.get("r")))
+        elif kind == "message":
+            await self._message(watchers, str(what.get("m")), str(what.get("e")))
+
+    async def _thread(self, watchers: list[Socket], root: str) -> None:
+        async with self.database.sessions() as db:
+            found = await service.threads(db, [uuid.UUID(root)])
+        count, last = found.get(uuid.UUID(root), (0, None))
+        for each in watchers:
+            await each.send(
+                {
+                    "type": "thread.changed",
+                    "id": root,
+                    "count": count,
+                    "last_at": last.isoformat() if last else None,
+                }
+            )
+
+    async def _message(self, watchers: list[Socket], ident: str, event: str) -> None:
+        async with self.database.sessions() as db:
+            row = await db.get(Message, uuid.UUID(ident))
+            if row is None:
+                for each in watchers:
+                    await each.send({"type": "message.gone", "id": ident})
+                return
+            drawn: dict[uuid.UUID | None, dict[str, Any] | None] = {}
+            for each in watchers:
+                key = each.reader.id
+                if key not in drawn:
+                    drawn[key] = await service.one(db, row, each.reader)
+        for each in watchers:
+            view = drawn[each.reader.id]
+            if event == "new":
+                if view is not None:
+                    await each.send({"type": "message.new", "message": view})
+            elif event == "again" and view is not None and not view["mine"]:
+                await each.send({"type": "message.new", "message": view})
+            elif view is None:
+                await each.send({"type": "message.gone", "id": ident})
+            else:
+                await each.send({"type": "message.changed", "message": view})
+
+    async def _channels(self) -> None:
+        """The channels changed: each socket hears so, and one watching a channel
+        it may no longer read (or that's archived) closes."""
+        async with self.database.sessions() as db:
+            for each in list(self.sockets):
+                await each.send({"type": "channels.changed"})
+                if each.channel is None:
+                    continue
+                try:
+                    each.channel = await service.open_channel(db, each.reader, each.channel.slug)
+                except Problem as problem:
+                    await each.close(NOT_THERE if problem.status == 404 else MAY_NOT_READ)
+
+    # --- who's online
+
+    async def _presence(self) -> None:
+        while True:
+            await self.presence()
+            await asyncio.sleep(PRESENCE_EVERY)
+
+    async def presence(self) -> None:
+        """Marks this process's signed-in sockets seen, and tells every socket
+        who's online when that changed."""
+        people = {each.reader.id for each in self.sockets if each.reader.id is not None}
+        async with self.database.sessions() as db:
+            await service.mark_seen(db, [each for each in people if each is not None])
+            await db.commit()
+            found = await service.online(db)
+        now = (len(found), tuple(name for _, name in found))
+        if now == self._online:
+            return
+        self._online = now
+        for each in list(self.sockets):
+            await each.send({"type": "online", **service.online_for(found, each.reader)})
+
+    # --- one socket's life
+
+    async def serve(self, socket: WebSocket, ticket: str | None) -> None:
+        if not _same_site(socket):
+            await socket.close(code=MAY_NOT_READ)  # before accepting: the browser sees a 403
+            return
+        await socket.accept()
+        found = await self._arrive(socket, ticket)
+        if found is None:
+            return
+        try:
+            await self.presence_for(found)
+            await self._listen_to(found)
+        finally:
+            await self.leave(found)
+
+    async def _arrive(self, socket: WebSocket, ticket: str | None) -> Socket | None:
+        reader, name, ends = service.VISITOR, "", None
+        if ticket:
+            account = read_ticket(ticket, socket.cookies.get(SESSION_COOKIE))
+            if account is not None:
+                async with self.database.sessions() as db:
+                    found = await service.account(db, account)
+                    names = await service.names(db, [account]) if found else {}
+            if account is None or found is None:
+                await socket.close(code=BAD_TICKET)
+                return None
+            reader, name, ends = found, names.get(account, "A member"), clock.now() + SIGNED_IN_LIFE
+        address = client_address(cast(Request, socket))
+        joined = Socket(socket, reader, name, address, ends)
+        if not await self.join(joined):
+            await socket.close(code=TOO_MANY)
+            return None
+        return joined
+
+    async def presence_for(self, socket: Socket) -> None:
+        """A socket that just came: its account is seen now, and it hears who's online."""
+        async with self.database.sessions() as db:
+            if socket.reader.id is not None:
+                await service.mark_seen(db, [socket.reader.id])
+                await db.commit()
+            found = await service.online(db)
+        await socket.send({"type": "online", **service.online_for(found, socket.reader)})
+
+    async def _listen_to(self, socket: Socket) -> None:
+        ticker = asyncio.create_task(self._tick(socket))
+        try:
+            while True:
+                try:
+                    frame = await socket.socket.receive_text()
+                except (WebSocketDisconnect, RuntimeError):
+                    return
+                code = await self._frame(socket, frame)
+                if code is not None:
+                    await socket.close(code)
+                    return
+        finally:
+            ticker.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await ticker
+
+    async def _tick(self, socket: Socket) -> None:
+        """A ping every 30 seconds; no pong to the last one, or a signed-in
+        socket's 10 minutes over, closes it."""
+        while True:
+            await asyncio.sleep(PING_EVERY)
+            if socket.ponged < socket.pinged:
+                await socket.close(NO_PONG)
+                return
+            if socket.ends is not None and clock.now() >= socket.ends:
+                await socket.close(BAD_TICKET)
+                return
+            socket.pinged += 1
+            if not await socket.send({"type": "ping", "n": socket.pinged}):
+                return
+
+    async def _frame(self, socket: Socket, frame: str) -> int | None:
+        """What the client sent: None to go on, or the code to close with."""
+        if len(frame) > MOST_FRAME:
+            return CANT_READ
+        try:
+            sent = json.loads(frame)
+        except ValueError:
+            return CANT_READ
+        if not isinstance(sent, dict) or len(sent) > 2:
+            return CANT_READ
+        if "pong" in sent:
+            if not isinstance(sent["pong"], int) or isinstance(sent["pong"], bool):
+                return CANT_READ
+            socket.ponged = max(socket.ponged, min(sent["pong"], socket.pinged))
+            return None
+        if isinstance(sent.get("watch"), str):
+            return await self._watch(socket, sent["watch"])
+        if isinstance(sent.get("typing"), str):
+            return await self._typing(socket, sent["typing"], sent.get("thread"))
+        return CANT_READ
+
+    async def _watch(self, socket: Socket, slug: str) -> int | None:
+        async with self.database.sessions() as db:
+            try:
+                socket.channel = await service.open_channel(db, socket.reader, slug)
+            except Problem as problem:
+                socket.channel = None
+                return NOT_THERE if problem.status == 404 else MAY_NOT_READ
+        return None
+
+    async def _typing(self, socket: Socket, slug: str, thread: Any) -> int | None:
+        channel = socket.channel
+        if channel is None or channel.slug != slug:
+            return CANT_READ
+        if thread is not None:
+            if not isinstance(thread, str):
+                return CANT_READ
+            try:
+                thread = str(uuid.UUID(thread))
+            except ValueError:
+                return CANT_READ
+        now = clock.now()
+        if socket.reader.id is None or not service.post_scope(channel, socket.reader):
+            return None  # only someone who may post there is ever typing
+        if socket.typed is not None and now - socket.typed < TYPING_EVERY:
+            return None
+        socket.typed = now
+        async with self.database.sessions() as db:
+            await service.tell(
+                db,
+                {
+                    "k": "typing",
+                    "c": str(channel.id),
+                    "u": str(socket.reader.id),
+                    "n": socket.name,
+                    "t": thread,
+                },
+            )
+            await db.commit()
+        return None
+
+
+_hubs: dict[int, Hub] = {}
+
+
+def hub_for(database: Database) -> Hub:
+    """The process's hub for this database."""
+    found = _hubs.get(id(database))
+    if found is None or found.database is not database:
+        found = _hubs[id(database)] = Hub(database)
+    return found
