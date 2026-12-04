@@ -136,6 +136,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       }
       const first = await boxOf(cards.nth(0), "Providers");
       expect((await boxOf(cards.nth(1), "Money settings")).y - (first.y + first.height), `side cards apart, ${at}`).toBeCloseTo(16, 0);
+      // The owner's yes after PY2: the money settings' note sits 10px under the form.
+      const form = await boxOf(cards.nth(1).locator(".mf-payments-form"), "the money settings' form");
+      expect((await boxOf(note, "the note")).y - (form.y + form.height), `form to note, ${at}`).toBeCloseTo(10, 0);
       if (size.width === 1440) {
         const side = await boxOf(page.locator(".mf-payments-side"), "the side column");
         const stepsBox = await boxOf(steps, "the steps");

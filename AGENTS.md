@@ -52,7 +52,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - `stripe` 17.1.0 with hashes. A fake Stripe and a probe seller in the harness, so no suite calls Stripe.
   - Tests first: contract, backend, Vitest, and e2e in both themes; coverage 92%; `module-contract-lint` clean.
   - The review's threads in three fix pushes: refunds in part or failed, the notices' order, a currency lock, an index on `payments_refund.by`, and Save waiting for the read after a conflict.
-- **#213, payments 0.1.1:** VM Website's board check of 0.1.0 (its Dev 39, PY1 and PY2, the owner's OK). The small text is the theme's `type.small` set as a whole `font` (it was an invalid `font-size`, so 16px), and the board's spacing. Board checks in `payments.spec.ts`, both themes at 1440 and 390. PY3 to PY6 wait for the owner (`docs/HANDOFF.md`).
+- **#213, payments 0.1.1:** VM Website's board check of 0.1.0 (its Dev 39, PY1 and PY2, the owner's OK). The small text is the theme's `type.small` set as a whole `font` (it was an invalid `font-size`, so 16px), and the board's spacing, the money note's 10px with it (the owner's yes). Board checks in `payments.spec.ts`, both themes at 1440 and 390. PY3 to PY6 wait for the owner (`docs/HANDOFF.md`).
 - **The side lane** is mid-job on community 0.1.0.
 - **Docs PR:** this one. The ledger is republished.
 
