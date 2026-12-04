@@ -4,7 +4,7 @@
 // step counted on the page. Stripe is the e2e server's fake (harness.stripe_fake), its
 // keys made-up strings, so nothing leaves; the seller is the harness's probe-buyer.
 // The page and the dialog have nothing serious for axe, in both themes.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
@@ -32,6 +32,122 @@ async function startOver(page: Page): Promise<void> {
     data: { version, changes: { open: false, seller_name: "", seller_address: "" } },
   });
   expect(cleared.status(), await cleared.text()).toBe(200);
+}
+
+const WIDTHS = [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const;
+
+/** `value` for `property` as the page computes it: a token's colour. */
+async function computed(page: Page, property: string, value: string): Promise<string> {
+  return page.evaluate(
+    ([named, given]) => {
+      const probe = document.createElement("span");
+      probe.style.setProperty(named, given);
+      document.body.append(probe);
+      const got = getComputedStyle(probe).getPropertyValue(named);
+      probe.remove();
+      return got;
+    },
+    [property, value] as const,
+  );
+}
+
+async function styleOf(locator: Locator, names: string[]): Promise<Record<string, string>> {
+  return locator.evaluate((node, wanted) => {
+    const style = getComputedStyle(node);
+    return Object.fromEntries(wanted.map((named) => [named, style.getPropertyValue(named)]));
+  }, names);
+}
+
+async function boxOf(locator: Locator, what: string): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`${what} isn't drawn`);
+  return box;
+}
+
+// VM Website's board check of payments 0.1.0 (its Dev 39, PY1 and PY2): AdminPayments
+// against its AdminPayments board, not connected, at 1440 and 390. These run before the
+// flow below, which leaves a paid test order; step 1 is measured, undone either way.
+for (const [name, canvas] of Object.entries(THEMES)) {
+  test(`the page measures as VM Website's AdminPayments board (${name})`, async ({ page }) => {
+    const owner = await makeUser(page.request, "payments", { totp: true, roles: ["member", "owner"] });
+    await signInTo(page, owner, "/admin/payments");
+    await startOver(page);
+    for (const size of WIDTHS) {
+      await page.setViewportSize(size);
+      await page.reload();
+      await theme(page, name, canvas);
+      await expect(page.getByText("Not connected")).toBeVisible();
+      const muted = await computed(page, "color", "var(--mf-color-text-muted)");
+      const text = await computed(page, "color", "var(--mf-color-text)");
+      const at = `${name} at ${String(size.width)}`;
+
+      // PY1: the small text at the board's sizes (the theme's `type.small` was written as
+      // a `font-size`, invalid, so all of it was 16px), weight 400 but the step's mark.
+      const steps = page.locator(".mf-payments-grid > .mf-card").first();
+      const step = steps.locator(".mf-payments-step").first();
+      const mark = step.locator(".mf-payments-step-mark");
+      const words = step.locator(".mf-payments-step-words");
+      const title = step.locator(".mf-payments-step-title");
+      const line = step.getByText("Stripe takes the payments; card details never touch this site.");
+      const count = steps.locator(".mf-card-actions").getByText(/^\d of 5 done$/);
+      const rows = page.locator(".mf-payments-rows");
+      const stripe = rows.getByText("Stripe", { exact: true });
+      const stripeLine = rows.getByText("Cards, Apple Pay and Google Pay, on Stripe's own page");
+      const paypalLine = rows.getByText("Comes after Stripe");
+      const note = page.locator(".mf-payments-foot");
+      const want: [string, Locator, string, string, string][] = [
+        ["a step's line", line, "14px", "400", muted],
+        ["a step's mark", mark, "13px", "600", muted],
+        ["the count", count, "13px", "400", muted],
+        ["a provider's name", stripe, "14px", "400", text],
+        ["Stripe's line", stripeLine, "13px", "400", muted],
+        ["PayPal's line", paypalLine, "13px", "400", muted],
+        ["the money settings' note", note, "12px", "400", muted],
+      ];
+      for (const [what, found, fontSize, weight, colour] of want) {
+        const got = await styleOf(found, ["font-size", "font-weight", "color"]);
+        expect(got, `${what}, ${at}`).toEqual({ "font-size": fontSize, "font-weight": weight, color: colour });
+      }
+
+      // PY2: the spacing.
+      const markBox = await boxOf(mark, "the mark");
+      expect((await boxOf(words, "the words")).x - (markBox.x + markBox.width), `mark to words, ${at}`).toBeCloseTo(14, 0);
+      const titleBox = await boxOf(title, "the title");
+      expect((await boxOf(line, "the line")).y - (titleBox.y + titleBox.height), `title to line, ${at}`).toBeCloseTo(3, 0);
+      const stripeBox = await boxOf(stripe, "Stripe");
+      expect((await boxOf(stripeLine, "Stripe's line")).y - (stripeBox.y + stripeBox.height), `name to line, ${at}`).toBeCloseTo(2, 0);
+      const bar = page.locator(".mf-payments-progress");
+      expect(await styleOf(bar, ["height", "margin-bottom"]), `the bar, ${at}`).toEqual({ height: "6px", "margin-bottom": "4px" });
+      expect(await styleOf(step, ["padding-top", "padding-bottom"]), `a step, ${at}`).toEqual({ "padding-top": "16px", "padding-bottom": "16px" });
+      expect(await styleOf(rows.locator(":scope > li").first(), ["padding-top", "padding-bottom"]), `a provider, ${at}`).toEqual({
+        "padding-top": "12px",
+        "padding-bottom": "12px",
+      });
+      const cards = page.locator(".mf-payments-side > .mf-card");
+      await expect(cards).toHaveCount(2);
+      for (const index of [0, 1]) {
+        expect(await styleOf(cards.nth(index), ["padding-top", "padding-left"]), `side card ${String(index)}, ${at}`).toEqual({
+          "padding-top": "18px",
+          "padding-left": "18px",
+        });
+      }
+      const first = await boxOf(cards.nth(0), "Providers");
+      expect((await boxOf(cards.nth(1), "Money settings")).y - (first.y + first.height), `side cards apart, ${at}`).toBeCloseTo(16, 0);
+      // The owner's yes after PY2: the money settings' note sits 10px under the form.
+      const form = await boxOf(cards.nth(1).locator(".mf-payments-form"), "the money settings' form");
+      expect((await boxOf(note, "the note")).y - (form.y + form.height), `form to note, ${at}`).toBeCloseTo(10, 0);
+      if (size.width === 1440) {
+        const side = await boxOf(page.locator(".mf-payments-side"), "the side column");
+        const stepsBox = await boxOf(steps, "the steps");
+        expect(side.width, `the side column, ${at}`).toBeCloseTo(320, 0);
+        expect(side.x - (stepsBox.x + stepsBox.width), `the grid's column gap, ${at}`).toBeCloseTo(20, 0);
+        expect((await boxOf(rows, "the providers' rows")).width, `a side card's content, ${at}`).toBeCloseTo(282, 0);
+      }
+    }
+  });
 }
 
 for (const [name, canvas] of Object.entries(THEMES)) {

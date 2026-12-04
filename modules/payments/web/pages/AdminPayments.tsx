@@ -447,7 +447,7 @@ function Providers({ page, onConnect, onDisconnect }: { page: PaymentsPage; onCo
       <ul className="mf-payments-rows">
         <li>
           <span className="mf-payments-row-words">
-            <span>Stripe</span>
+            <span className="mf-payments-row-name">Stripe</span>
             <span className="mf-payments-quiet">Cards, Apple Pay and Google Pay, on Stripe's own page</span>
             {page.connected ? (
               <span className="mf-payments-quiet">
@@ -481,7 +481,7 @@ function Providers({ page, onConnect, onDisconnect }: { page: PaymentsPage; onCo
         ) : null}
         <li>
           <span className="mf-payments-row-words">
-            <span>PayPal</span>
+            <span className="mf-payments-row-name">PayPal</span>
             <span className="mf-payments-quiet">Comes after Stripe</span>
           </span>
           <Pill>Later</Pill>

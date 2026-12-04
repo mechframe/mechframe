@@ -1,5 +1,7 @@
 /* Marketplace › Payments, to VM Website's AdminPayments board: the steps beside
-   the provider and the money settings, a column of each below 900px. Tokens only. */
+   the provider and the money settings, a column of each below 900px. Colours are tokens;
+   the sizes and gaps the board draws off the scales are its own (PY1, PY2). The theme's
+   type.small is a whole `font`, so it's set as one, never as a `font-size`. */
 
 .mf-payments {
   display: flex;
@@ -10,7 +12,7 @@
 .mf-payments-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
-  gap: var(--mf-space-4);
+  gap: var(--mf-space-4) 1.25rem;
   align-items: start;
 }
 
@@ -27,9 +29,28 @@
   gap: var(--mf-space-3);
 }
 
+.mf-payments-side {
+  gap: var(--mf-space-4);
+}
+
+.mf-payments-side > .mf-card {
+  padding: 1.125rem;
+}
+
 .mf-payments-quiet {
   color: var(--mf-color-text-muted);
-  font-size: var(--mf-type-small);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+/* The steps' count, a provider's line: 13px; the money settings' note: 12px. */
+.mf-card-actions > .mf-payments-quiet,
+.mf-payments-row-words > .mf-payments-quiet {
+  font-size: 0.8125rem;
+}
+
+.mf-payments-quiet.mf-payments-foot {
+  font-size: 0.75rem;
 }
 
 .mf-payments-progress {
@@ -37,7 +58,7 @@
   border-radius: var(--mf-radius-pill);
   background: var(--mf-color-border);
   overflow: hidden;
-  margin-block-end: var(--mf-space-2);
+  margin-block-end: var(--mf-space-1);
 }
 
 .mf-payments-progress > span {
@@ -63,7 +84,7 @@
 
 .mf-payments-step {
   display: flex;
-  gap: var(--mf-space-3);
+  gap: 0.875rem;
   align-items: flex-start;
   padding-block: var(--mf-space-4);
   border-block-start: 1px solid var(--mf-color-border);
@@ -79,7 +100,7 @@
   border-radius: var(--mf-radius-pill);
   border: 1px solid var(--mf-color-border-strong);
   color: var(--mf-color-text-muted);
-  font-size: var(--mf-type-small);
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -92,9 +113,19 @@
 .mf-payments-row-words {
   display: flex;
   flex-direction: column;
-  gap: var(--mf-space-2);
+  gap: 0.1875rem;
   flex: 1;
   min-inline-size: 0;
+}
+
+.mf-payments-row-words {
+  gap: 0.125rem;
+}
+
+.mf-payments-row-name {
+  color: var(--mf-color-text);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
 }
 
 .mf-payments-step-title {
@@ -108,7 +139,8 @@
 
 .mf-payments-checked {
   color: var(--mf-color-text);
-  font-size: var(--mf-type-small);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
   overflow-wrap: anywhere;
 }
 
@@ -149,8 +181,8 @@
 }
 
 .mf-payments-code {
+  font: var(--mf-type-small);
   font-family: var(--mf-font-mono);
-  font-size: var(--mf-type-small);
   overflow-wrap: anywhere;
 }
 
@@ -161,6 +193,7 @@
   flex-wrap: wrap;
 }
 
+/* 10px under the form, the board's gap (off the space scale). */
 .mf-payments-foot {
-  margin-block: var(--mf-space-3) 0;
+  margin-block: 0.625rem 0;
 }
