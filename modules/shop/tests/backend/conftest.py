@@ -38,8 +38,10 @@ def installed(migrated_url: str) -> None:
         reset_config()
 
 
-async def painting(database: Database, *, stock: int | None = 1, held: int = 0) -> uuid.UUID:
-    """A published product with one variant that ships: its variant's id."""
+async def painting(
+    database: Database, *, stock: int | None = 1, held: int = 0, ships: bool = True
+) -> uuid.UUID:
+    """A published product with one variant (that ships, unless not): its variant's id."""
     now = clock.now() - timedelta(minutes=1)
     variant = uuid.uuid4()
     async with database.sessions() as db:
@@ -63,7 +65,7 @@ async def painting(database: Database, *, stock: int | None = 1, held: int = 0) 
                 price=90000,
                 stock=stock,
                 held=held,
-                ships=True,
+                ships=ships,
                 delivers=[],
                 position=0,
             )
@@ -72,8 +74,10 @@ async def painting(database: Database, *, stock: int | None = 1, held: int = 0) 
     return variant
 
 
-async def pending_order(database: Database, variant: uuid.UUID, quantity: int = 1) -> Order:
-    """An order waiting on Stripe, its line naming `variant`."""
+async def pending_order(
+    database: Database, variant: uuid.UUID, quantity: int = 1, *, held: bool = True
+) -> Order:
+    """An order waiting on Stripe, its line naming `variant` (held by checkout, unless not)."""
     async with database.sessions() as db:
         order = Order(
             id=uuid.uuid4(),
@@ -97,7 +101,7 @@ async def pending_order(database: Database, variant: uuid.UUID, quantity: int = 
                 unit_price=90000,
                 quantity=quantity,
                 ships=True,
-                held=True,
+                held=held,
                 delivers=[],
                 position=0,
             )

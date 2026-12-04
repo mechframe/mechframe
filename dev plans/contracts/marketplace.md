@@ -134,6 +134,7 @@ No kernel change. VM Website gets each PR's number at its push and landing.
     - An erased buyer's order keeps no identity when its payment is heard after (`forgotten_at`).
     - The export holds pending orders too.
     - A refund's restock stops at the stock limit, and stock changes take the variants in id order, their products first.
+    - Its second look: an order line keeps what its payment took (`taken`), and its refund gives back only that. A limit set on a variant with none makes the checkouts under way hold what they buy, or is 422 `shop.stock_held`. A checkout that meets a limit set meanwhile holds then, or is 409 `shop.sold_out`. A checkout's lines are written inside its savepoint.
     - `null` clears only `about` and `category`; it's refused for the other fields.
     - The CSV ends each record with CRLF, and the cart keeps whole quantities.
   - **Two PRs:** 0.1.0 is the backend and `public.ts`'s eight hooks (the cart's Vitest with it); Marketplace › Products, its editor and Orders to the boards, and the slot `shop.order.actions`, are 0.1.1.

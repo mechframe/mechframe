@@ -4,7 +4,7 @@ Sells things: products with variants and stock, paid on Stripe's page through pa
 
 ## What it does
 
-**Products.** A product has a title, a line, words in Markdown, pictures from the media library, a category and tags, and one to 50 variants. A variant has a label, a price in minor units, its stock (none set: unlimited), whether it's a pre-order, whether it ships, and what it delivers once paid. A product is a draft, scheduled or live, as every publishable thing is; a live one is at `<the shop's path>/product/<slug>`. A product may be about another module's thing (the release behind "Listen first", a painting in portfolio), and a site lists "in the shop" beside it with `?about=<type>:<id>`.
+**Products.** A product has a title, a line, words in Markdown, pictures from the media library, a category and tags, and one to 50 variants. A variant has a label, a price in minor units, its stock (none set: unlimited), whether it's a pre-order, whether it ships, and what it delivers once paid. A limit set on a variant with none counts the checkouts under way as holds, and can't go below them. A product is a draft, scheduled or live, as every publishable thing is; a live one is at `<the shop's path>/product/<slug>`. A product may be about another module's thing (the release behind "Listen first", a painting in portfolio), and a site lists "in the shop" beside it with `?about=<type>:<id>`.
 
 **Delivers.** A variant may deliver things of another module's (downloads' files now; licensing's and print-on-demand's later) without shop importing it: Delivers offers only the types of modules that hear `shop.order.paid` (the kernel's `events.listeners`), and that module acts on the event. Ten things a variant at most.
 
@@ -44,7 +44,7 @@ Sells things: products with variants and stock, paid on Stripe's page through pa
 
 ## Settings and env vars
 
-None. The money settings (currency, Stripe Tax, the seller's details, the Open switch) are payments'; the shipping rates are shop's own page. The site's option:
+None. The money settings (currency, Stripe Tax, the seller's details, the Open switch) are payments'. The shipping rates are shop's own: set through the admin API in 0.1.0 (Install notes), and on Marketplace › Orders from 0.1.1. The site's option:
 
 - `Options(path="/shop")` in the site's `app/site/options.py` (hook 12): where the site's shop pages are, for links, Stripe's return addresses and server copy. When it isn't `/shop`, shop's server copy at `/shop` moves there, and the site's own server copy answers a product's page with `shop.public.page(db, slug)`.
 
@@ -65,3 +65,4 @@ None. The money settings (currency, Stripe Tax, the seller's details, the Open s
 - 0.1.0 has no admin pages: Marketplace › Products, its editor and Orders, drawn to VM Website's boards, come with 0.1.1. The Dashboard's setup steps link to them.
 - Refunds are of the whole order, before it ships. No discounts, gift cards or tips; no weight- or carrier-priced shipping; no cart on the server.
 - Every currency payments offers has two decimals; `money` assumes it.
+- Erasure finds a person's orders by their account and address. A guest's checkout still pending has neither until Stripe's notice names the buyer, so once paid it's kept as a guest's order, with what its receipt and shipping need.

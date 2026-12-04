@@ -44,7 +44,7 @@ from typing import Any
 
 from media import public as media
 from payments import public as payments
-from sqlalchemy import case, delete, exists, func, null, or_, select, text, update
+from sqlalchemy import delete, exists, func, or_, select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
@@ -425,12 +425,48 @@ def _variant_sold() -> Problem:
     )
 
 
+async def _locked_variants(db: AsyncSession, product_id: uuid.UUID) -> list[Variant]:
+    """The product's variants read again and locked, in id order as every lock on
+    variants is taken: a save sees the holds as they are, and waits for a
+    checkout still writing a line that names one (the line's key holds it)."""
+    rows = await db.scalars(
+        select(Variant)
+        .where(Variant.product_id == product_id)
+        .order_by(Variant.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return sorted(rows, key=lambda each: each.position)
+
+
+async def _hold_unlimited(db: AsyncSession, variant: Variant) -> None:
+    """A variant with no limit given one, its row locked: the checkouts under way
+    that bought it with none hold what they buy, as if it had had the limit when
+    they started, so the limit counts them and can't sell one twice (CodeRabbit
+    on #219). A checkout writing its line after this reads the limit again."""
+    lines = list(
+        await db.scalars(
+            select(OrderLine)
+            .join(Order, Order.id == OrderLine.order_id)
+            .where(
+                OrderLine.variant_id == variant.id,
+                OrderLine.held.is_(False),
+                Order.status == "pending",
+            )
+            .with_for_update(of=OrderLine)
+        )
+    )
+    for line in lines:
+        line.held = True
+    variant.held += sum(line.quantity for line in lines)
+
+
 async def _set_variants(
     db: AsyncSession, product: Product, sent: Sequence[dict[str, Any]], *, new: bool
 ) -> list[str]:
     """The product's variants made `sent`, in its order; answers what changed."""
     await _check_delivers(db, sent)
-    existing = {} if new else {v.id: v for v in (await _variants_of(db, [product.id]))[product.id]}
+    existing = {} if new else {v.id: v for v in await _locked_variants(db, product.id)}
     keep: set[uuid.UUID] = set()
     changed: list[str] = []
     for position, each in enumerate(sent):
@@ -458,6 +494,8 @@ async def _set_variants(
         if ident in keep:
             raise _invalid("variants", "kernel.invalid_request", "A variant is sent twice.")
         keep.add(row.id)
+        if row.stock is None and fields["stock"] is not None:
+            await _hold_unlimited(db, row)
         if fields["stock"] is not None and fields["stock"] < row.held:
             raise _invalid(
                 "variants",
@@ -1291,26 +1329,29 @@ async def checkout(
     )
     db.add(order)
     await db.flush()
-    for position, line in enumerate(cart):
-        if line.product is None or line.variant is None:
-            continue  # never: `unbuyable` refused every gone line above
-        db.add(
-            OrderLine(
-                id=uuid.uuid4(),
-                order_id=order_id,
-                variant_id=line.variant.id,
-                product_title=line.product.title,
-                variant_label=line.variant.label,
-                unit_price=line.variant.price,
-                quantity=line.quantity,
-                ships=line.variant.ships,
-                held=line.variant.stock is not None,
-                delivers=list(line.variant.delivers),
-                position=position,
-            )
-        )
+    written: dict[uuid.UUID, OrderLine] = {}
     try:
+        # The lines inside the savepoint, which flushes what came before it, so a
+        # variant deleted since the cart was read fails only them (CodeRabbit on
+        # #219); in id order, as every lock on variants is taken.
         async with db.begin_nested():
+            for position, line in sorted(enumerate(cart), key=lambda each: each[1].variant_id):
+                if line.product is None or line.variant is None:
+                    continue  # never: `unbuyable` refused every gone line above
+                written[line.variant_id] = OrderLine(
+                    id=uuid.uuid4(),
+                    order_id=order_id,
+                    variant_id=line.variant.id,
+                    product_title=line.product.title,
+                    variant_label=line.variant.label,
+                    unit_price=line.variant.price,
+                    quantity=line.quantity,
+                    ships=line.variant.ships,
+                    held=line.variant.stock is not None,
+                    delivers=list(line.variant.delivers),
+                    position=position,
+                )
+                db.add(written[line.variant_id])
             await db.flush()
     except IntegrityError as error:
         if LINE_VARIANT not in str(error.orig):
@@ -1319,7 +1360,34 @@ async def checkout(
         sent = [line.variant_id for line in cart]
         kept = set(await db.scalars(select(Variant.id).where(Variant.id.in_(sent))))
         raise _sold_out([ident for ident in sent if ident not in kept]) from None
+    await _hold_if_limited(db, cart, written)
     return started.url
+
+
+async def _hold_if_limited(
+    db: AsyncSession, cart: Sequence[_CartLine], written: dict[uuid.UUID, OrderLine]
+) -> None:
+    """A limit set since the cart was read on a variant it bought with none: held
+    now, or 409 `shop.sold_out`. A limit set from here on waits for this
+    checkout's end (its lines' keys hold the rows), then counts it as a hold
+    (`_hold_unlimited`)."""
+    unheld = [each.variant_id for each in written.values() if not each.held and each.variant_id]
+    if not unheld:
+        return
+    await db.scalars(
+        select(Variant).where(Variant.id.in_(unheld)).execution_options(populate_existing=True)
+    )
+    limited = [
+        line
+        for line in cart
+        if line.variant_id in unheld and line.variant is not None and line.variant.stock is not None
+    ]
+    if not limited:
+        return
+    await _hold(db, limited)
+    for line in limited:
+        written[line.variant_id].held = True
+    await db.flush()
 
 
 # --- payments' events ------------------------------------------------------------------------
@@ -1358,11 +1426,14 @@ async def lines_of(
 
 
 async def _stock(db: AsyncSession, lines: Sequence[OrderLine], *, take: int, release: int) -> None:
-    """Each line's variant's stock less `take` of its quantity, and its hold less
-    `release` of it if checkout held it (whatever the stock is by now: Codex on
-    #219); a variant with no limit keeps none. Stock taken or given back changes
-    the products' version, so an editor's save read before it is refused rather
-    than putting a sold one back on sale (Codex on #219)."""
+    """Each line's variant: paid (`take` 1), its stock less the line's quantity,
+    never below what other checkouts hold, and what that took kept on the line;
+    refunded (`take` -1), what the payment took given back, within the column's
+    limit; and its hold less `release` of it if checkout held it, whatever the
+    stock is by now (Codex on #219). A variant with no limit keeps none and takes
+    none (CodeRabbit on #219). Stock taken or given back changes the products'
+    version, so an editor's save read before it is refused rather than putting a
+    sold one back on sale (Codex on #219)."""
     # Variants in id order, as `_hold` takes them, so a checkout and a payment never
     # wait on each other in a ring; their products first, as an editor's save does.
     ordered = sorted(
@@ -1383,26 +1454,32 @@ async def _stock(db: AsyncSession, lines: Sequence[OrderLine], *, take: int, rel
             .values(version=Product.version + 1)
         )
     for line in ordered:
-        taken = take * line.quantity
-        released = release * line.quantity if line.held else 0
-        if not taken and not released:
-            continue
-        await db.execute(
-            update(Variant)
-            .where(Variant.id == line.variant_id)
-            .values(
-                # Never below what stays held: the stock check holds whatever came first;
-                # never above the column's limit, so a refund's restock always fits.
-                stock=case(
-                    (Variant.stock.is_(None), null()),
-                    else_=func.least(
-                        func.greatest(Variant.stock - taken, Variant.held - released, 0),
-                        MAX_STOCK,
-                    ),
-                ),
-                held=func.greatest(Variant.held - released, 0),
+        found = (
+            await db.execute(
+                select(Variant.stock, Variant.held)
+                .where(Variant.id == line.variant_id)
+                .with_for_update()
             )
+        ).one_or_none()
+        if found is None:
+            continue  # never: a variant an order names stays (RESTRICT)
+        # Read again under the variant's lock: a limit set meanwhile may have made
+        # the line a hold (`_hold_unlimited`).
+        await db.refresh(line, ["held"])
+        stock, held = found
+        held = max(held - (release * line.quantity if line.held else 0), 0)
+        if take > 0 and stock is not None:
+            # Never below what stays held: the stock check holds whatever came first.
+            after = min(max(stock - line.quantity, held, 0), MAX_STOCK)
+            line.taken, stock = max(stock - after, 0), after
+        elif take < 0:
+            if stock is not None:
+                stock = min(stock + line.taken, MAX_STOCK)
+            line.taken = 0
+        await db.execute(
+            update(Variant).where(Variant.id == line.variant_id).values(stock=stock, held=held)
         )
+    await db.flush()
 
 
 def money(amount: int | None, currency: str) -> str:

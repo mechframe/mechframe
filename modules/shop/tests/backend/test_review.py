@@ -2,7 +2,10 @@
 a delete waits for a checkout naming its variant and is then refused; two
 rate saves at once keep one list; an erased buyer stays erased when a pending
 checkout is paid after; the export holds pending orders too; and a refund's
-restock stays within the stock's limit."""
+restock stays within the stock's limit. Its second look: a limit set while
+unlimited checkouts are under way holds what they buy, a refund gives back
+only what its payment took, and a variant deleted as a checkout starts is
+sold out."""
 
 from __future__ import annotations
 
@@ -11,10 +14,11 @@ import uuid
 from typing import Any
 
 import pytest
+from payments import public as payments
 from shop import privacy as shop_privacy
 from shop import service
-from shop.models import MAX_STOCK, Order, OrderLine, Rate, Variant
-from sqlalchemy import select, update
+from shop.models import MAX_STOCK, Order, OrderLine, Product, Rate, Variant
+from sqlalchemy import delete, select, update
 
 from kernel import Database, Problem, clock, privacy
 from kernel.models import Job as JobRow
@@ -162,3 +166,210 @@ async def test_a_refund_s_restock_stays_within_the_stock_limit(
         found = await db.scalar(select(Variant.stock).where(Variant.id == variant))
         status = await db.scalar(select(Order.status).where(Order.id == order.id))
     assert (found, status) == (MAX_STOCK, "refunded")
+
+
+# CodeRabbit's second look at #219: a limit set while unlimited checkouts are under
+# way, a refund giving back only what its payment took, and a variant deleted while
+# a checkout starts.
+
+
+def _paid_stub(checkout_id: str) -> payments.Paid:
+    return payments.Paid(
+        id=checkout_id,
+        purpose="shop.order:x",
+        status="open",
+        live=False,
+        currency="usd",
+        subtotal=None,
+        shipping=None,
+        tax=None,
+        total=None,
+        paid_at=None,
+    )
+
+
+def _starting(monkeypatch: pytest.MonkeyPatch, meanwhile: Any) -> None:
+    """payments' start and read answered here, never Stripe; `meanwhile` runs in
+    another session as the checkout starts, after its cart and holds are read."""
+
+    async def start(db: Any, **kwargs: Any) -> payments.Checkout:
+        await meanwhile()
+        return payments.Checkout(
+            id=str(uuid.uuid4()), url="https://checkout.example.test/pay", expires_at=clock.now()
+        )
+
+    async def checkout(db: Any, checkout_id: str) -> payments.Paid:
+        return _paid_stub(checkout_id)
+
+    monkeypatch.setattr(service.payments, "start", start)
+    monkeypatch.setattr(service.payments, "checkout", checkout)
+
+
+async def _limit(database: Database, variant: uuid.UUID, stock: int) -> None:
+    """An editor's save giving the variant a limit, through `change`."""
+    async with database.sessions() as db:
+        row = await db.scalar(select(Variant).where(Variant.id == variant))
+        assert row is not None
+        product = await db.scalar(select(Product).where(Product.id == row.product_id))
+        assert product is not None
+        sent = {"id": str(row.id), "label": row.label, "price": row.price, "stock": stock}
+        await service.change(db, product.id, product.version, {"variants": [sent]}, by=BY)
+        await db.commit()
+
+
+async def _variant(database: Database, variant: uuid.UUID) -> tuple[int | None, int]:
+    async with database.sessions() as db:
+        row = (
+            await db.execute(select(Variant.stock, Variant.held).where(Variant.id == variant))
+        ).one()
+        return row[0], row[1]
+
+
+async def _line_held(database: Database, order_id: uuid.UUID) -> bool:
+    async with database.sessions() as db:
+        found = await db.scalar(select(OrderLine.held).where(OrderLine.order_id == order_id))
+        assert found is not None
+        return found
+
+
+async def test_a_refund_gives_back_only_what_its_payment_took(
+    database: Database, installed: None, paid_as: Any
+) -> None:
+    paid_as(f"took-{uuid.uuid4().hex[:8]}@example.test")
+    variant = await painting(database, stock=None)
+    order = await pending_order(database, variant, held=False)
+    purpose = f"shop.order:{order.id}"
+    async with database.sessions() as db:
+        await service.paid(db, str(order.checkout_id), purpose)
+        await db.commit()
+    await _limit(database, variant, 1)  # after it was paid: it took none of this one
+    async with database.sessions() as db:
+        await service.refunded(db, str(order.checkout_id), purpose, full=True)
+        await db.commit()
+    assert await _variant(database, variant) == (1, 0)
+
+
+async def test_a_limit_set_during_an_unlimited_checkout_holds_what_it_buys(
+    database: Database, installed: None, paid_as: Any
+) -> None:
+    paid_as(f"limit-{uuid.uuid4().hex[:8]}@example.test")
+    variant = await painting(database, stock=None)
+    order = await pending_order(database, variant, held=False)
+    await _limit(database, variant, 1)
+    assert await _variant(database, variant) == (1, 1)  # none left for another cart
+    assert await _line_held(database, order.id)
+    purpose = f"shop.order:{order.id}"
+    async with database.sessions() as db:
+        await service.paid(db, str(order.checkout_id), purpose)
+        await db.commit()
+    assert await _variant(database, variant) == (0, 0)
+    async with database.sessions() as db:
+        await service.refunded(db, str(order.checkout_id), purpose, full=True)
+        await db.commit()
+    assert await _variant(database, variant) == (1, 0)
+
+
+async def test_a_limit_below_what_unlimited_checkouts_buy_is_refused(
+    database: Database, installed: None
+) -> None:
+    variant = await painting(database, stock=None)
+    await pending_order(database, variant, 2, held=False)
+    with pytest.raises(Problem) as refused:
+        await _limit(database, variant, 1)
+    assert refused.value.code == "shop.stock_held"
+    assert await _variant(database, variant) == (None, 0)
+
+
+async def test_a_limit_set_as_a_checkout_starts_is_held_by_it(
+    database: Database, installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    variant = await painting(database, stock=None, ships=False)
+
+    async def meanwhile() -> None:
+        await _limit(database, variant, 1)
+
+    _starting(monkeypatch, meanwhile)
+    async with database.sessions() as db:
+        await service.checkout(
+            db, [{"variant_id": str(variant), "quantity": 1}], None, user_id=None, user_email=None
+        )
+        await db.commit()
+    assert await _variant(database, variant) == (1, 1)
+    async with database.sessions() as db:
+        held = list(await db.scalars(select(OrderLine.held).where(OrderLine.variant_id == variant)))
+    assert held == [True]
+
+
+async def test_a_limit_of_none_set_as_a_checkout_starts_sells_it_out(
+    database: Database, installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    variant = await painting(database, stock=None, ships=False)
+
+    async def meanwhile() -> None:
+        await _limit(database, variant, 0)
+
+    _starting(monkeypatch, meanwhile)
+    async with database.sessions() as db:
+        with pytest.raises(Problem) as refused:
+            await service.checkout(
+                db,
+                [{"variant_id": str(variant), "quantity": 1}],
+                None,
+                user_id=None,
+                user_email=None,
+            )
+        await db.rollback()
+    assert refused.value.code == "shop.sold_out"
+    assert refused.value.extra == {"variants": [str(variant)]}
+    assert await _variant(database, variant) == (0, 0)
+
+
+async def test_a_variant_deleted_as_a_checkout_starts_is_sold_out(
+    database: Database, installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    variant = await painting(database, stock=None, ships=False)
+
+    async def meanwhile() -> None:
+        async with database.sessions() as other:
+            await other.execute(delete(Variant).where(Variant.id == variant))
+            await other.commit()
+
+    _starting(monkeypatch, meanwhile)
+    async with database.sessions() as db:
+        with pytest.raises(Problem) as refused:
+            await service.checkout(
+                db,
+                [{"variant_id": str(variant), "quantity": 1}],
+                None,
+                user_id=None,
+                user_email=None,
+            )
+        await db.rollback()
+    assert refused.value.code == "shop.sold_out"
+    assert refused.value.extra == {"variants": [str(variant)]}
+
+
+async def test_a_payment_racing_a_limit_gives_back_the_hold_the_limit_made(
+    database: Database, installed: None, paid_as: Any
+) -> None:
+    paid_as(f"race-{uuid.uuid4().hex[:8]}@example.test")
+    variant = await painting(database, stock=None)
+    order = await pending_order(database, variant, held=False)
+    async with database.sessions() as editor, database.sessions() as payment:
+        row = await editor.scalar(select(Variant).where(Variant.id == variant))
+        assert row is not None
+        product = await editor.scalar(select(Product).where(Product.id == row.product_id))
+        assert product is not None
+        sent = {"id": str(row.id), "label": row.label, "price": row.price, "stock": 1}
+        await service.change(editor, product.id, product.version, {"variants": [sent]}, by=BY)
+        # The limit is set and the line made a hold, not committed: the payment reads
+        # its line unheld, then waits on the variant.
+        paying = asyncio.create_task(
+            service.paid(payment, str(order.checkout_id), f"shop.order:{order.id}")
+        )
+        await asyncio.sleep(0.5)
+        assert not paying.done()
+        await editor.commit()
+        await paying
+        await payment.commit()
+    assert await _variant(database, variant) == (0, 0)

@@ -8,3 +8,4 @@
   - **Orders:** a refund asked holds shipping. An erased buyer stays erased when a late payment is heard, and the export holds pending orders.
   - **Saves:** the rates save is serialized. `null` is refused except for `about` and `category`.
   - **Small fixes:** CRLF in the CSV, whole quantities in the cart, and hook 11's `USES` query typed as JSONB.
+  - **CodeRabbit's second look:** an order line keeps what its payment took, and its refund gives back only that. A limit set on a variant with none counts the checkouts under way as holds. A checkout holds a limit set as it starts, and writes its lines inside its savepoint, so a variant deleted meanwhile is sold out.

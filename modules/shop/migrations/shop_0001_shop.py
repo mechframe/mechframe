@@ -232,6 +232,7 @@ def upgrade() -> None:
         sa.Column("quantity", sa.SmallInteger(), nullable=False),
         sa.Column("ships", sa.Boolean(), nullable=False),
         sa.Column("held", sa.Boolean(), server_default="false", nullable=False),
+        sa.Column("taken", sa.Integer(), server_default="0", nullable=False),
         sa.Column(
             "delivers", postgresql.JSONB(astext_type=sa.Text()), server_default="[]", nullable=False
         ),

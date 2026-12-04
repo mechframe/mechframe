@@ -245,5 +245,8 @@ class OrderLine(Base):
     #: Whether checkout held its quantity (the variant's stock was limited then), so
     #: the order's end gives back what it held whatever the stock is by then.
     held: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    #: How many its payment took from the variant's stock, which its refund gives
+    #: back: none from a variant with no limit then, though one is set by the refund.
+    taken: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     delivers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
     position: Mapped[int] = mapped_column(SmallInteger, default=0)
