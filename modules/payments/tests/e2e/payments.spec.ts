@@ -148,6 +148,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect(currency["font-size"], `Currency's label, ${at}`).toBe(name === "vibrant-mindz" ? "13px" : "12px");
       expect(await styleOf(cards.nth(1).locator(".mf-switch-label"), label), `Sales tax's label, ${at}`).toEqual(currency);
 
+      // PY9: the cards 20px under the alert, as the grid's columns are apart.
+      const alert = await boxOf(page.locator(".mf-payments > .mf-attention"), "the alert");
+      expect((await boxOf(page.locator(".mf-payments-grid"), "the grid")).y - (alert.y + alert.height), `alert to grid, ${at}`).toBeCloseTo(20, 0);
+
       // PY3: the page's one primary button is the next step's; Open it waits, outlined, till it's next.
       const openIt = steps.getByRole("button", { name: "Open it" });
       await expect(openIt, `Open it, ${at}`).toBeDisabled();

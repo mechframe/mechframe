@@ -3,10 +3,12 @@
    the sizes and gaps the board draws off the scales are its own (PY1, PY2). The theme's
    type.small is a whole `font`, so it's set as one, never as a `font-size`. */
 
+/* The alert, then the grid: 20px apart, the board's, as the grid's columns are (PY9).
+   The dialogs open in the top layer, so the gap is only ever the one above the grid. */
 .mf-payments {
   display: flex;
   flex-direction: column;
-  gap: var(--mf-space-4);
+  gap: 1.25rem;
 }
 
 .mf-payments-grid {
