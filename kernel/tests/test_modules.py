@@ -392,7 +392,10 @@ def test_load_module_builds_a_module_from_its_fixed_names(
                 "    return None\n"
             ),
             "router.py": "from fastapi import APIRouter\nrouter = APIRouter()\n",
-            "schemas.py": "from pydantic import BaseModel\nclass Settings(BaseModel):\n    size: int = 3\n",
+            "schemas.py": (
+                "from pydantic import BaseModel\nclass Settings(BaseModel):\n    size: int = 3\n"
+                'OWN_ROUTE = {"size": "Set the size on its own page."}\n'
+            ),
             "emails.py": (
                 "from kernel import email\n"
                 f'EMAILS = {{"{module_id}.new_photo": email.Template("New photo", "See it.")}}\n'
@@ -472,6 +475,7 @@ def test_load_module_builds_a_module_from_its_fixed_names(
     assert module.router is not None
     assert module.settings is not None
     assert module.settings().model_dump() == {"size": 3}
+    assert module.own_route == {"size": "Set the size on its own page."}
     assert module.csp == (
         ("frame-src", "https://player.test", "media"),
         ("img-src", "https://cdn.test"),

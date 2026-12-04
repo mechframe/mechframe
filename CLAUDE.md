@@ -10,12 +10,13 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-02)
+## Current state (2026-12-03)
 
 - **v1.0 is at 85%** (53 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029).
   - `mechframe upgrade kernel` is in (#111, #114; decision 0053).
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
+  - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
 - **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses and uploads (#153, #179; decisions 0072 and 0081); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
@@ -26,6 +27,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
+  | payments | 0.1.0 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -34,19 +36,24 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
-- **Next, main lane** (`dev plans/2026-12-02-next-session-m4w-payments.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`): payments 0.1.0 first (decision 0086), then shop (0087), then downloads, hook 9's first user.
-- **Side lane**, in a worktree: M19, discography's "Link it" (#193); M20, community's two contracts (#199) and the kernel's Moderation queue (#202, #204, #205; decision 0078; comments 0.1.4); F5 and F6, featured's Players to VM Website's board (#208, featured 0.2.2). Its next job is `dev plans/2026-12-02-side-lane-community-build.md`: community 0.1.0, the backend now, the new screens once VM Website draws them. Two lanes run at once ("Two lanes", below).
+- **Next, main lane** (`dev plans/2026-12-03-next-session-m4x-shop.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`). payments 0.1.0 is in (#211, decision 0086); shop 0.1.0 (decision 0087) is next, then downloads, hook 9's first user.
+- **Side lane**, in a worktree: M21, community 0.1.0 (`claude/community-backend-0-1-0-b2a4bd`, not pushed at M4w's close), carried on by `dev plans/2026-12-03-side-lane-community-continue.md`. Its PR also takes the kernel's `get_db` and `module_is_on` on `HTTPConnection`, so a module's socket opens (the main lane's OK). Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-02, about 21:40 to 23:55 Eastern (Claude Code, the owner's machine): session M4v, the main lane.
+2026-12-03, evening Eastern (Claude Code, the owner's machine): session M4w, the main lane.
 
-- **#207, two contracts, landed (35936eb):** V1's, Replace for a video (`dev plans/contracts/video-replace.md`), and step 5's, the Marketplace (`dev plans/contracts/marketplace.md`: payments, shop and downloads), each approved by the owner "as recommended". CodeRabbit's findings fixed in a temporary worktree in the scratchpad (Auto-fix says not to switch branches) and noted under each contract's "Changes after approval".
-- **#209, media 0.2.4 (V1 and V6), landed (c149f1a):** Replace in a video's panel: a new file under the same id, its title, poster choice, captions and uses kept, through a ticket under the video's own key and three new routes (the cancel its own, since a route takes one permission); the old files go a day later by the new job `media.delete_files`; a draft moves to the new version only when the replace was the one change since. V6: the length chip on the well colour. Tests first, mutants caught, `module-contract-lint` clean; Codex's and CodeRabbit's one finding fixed (a replace cancelled while its ticket was asked for, ending late, cleared the next one's row).
-- **The side lane** landed #208 (featured 0.2.2, VM Website's F5 and F6) meanwhile and is free.
-- **Docs PR:** this one; the ledger is republished.
+- **#211, payments 0.1.0, landed (9aa46d5):** the Marketplace's first PR (`dev plans/contracts/marketplace.md` §2 A, decision 0086).
+  - Stripe's hosted Checkout for any module through `payments.public`, and the signed webhook: each event once, in one transaction, five Stripe events heard and three emitted.
+  - Marketplace › Payments, drawn to VM Website's AdminPayments board, and the Dashboard's step and item.
+  - The kernel's `OWN_ROUTE`, the owner's choice: the Settings form can't save the Stripe key or open the Marketplace.
+  - `stripe` 17.1.0 with hashes. A fake Stripe and a probe seller in the harness, so no suite calls Stripe.
+  - Tests first: contract, backend, Vitest, and e2e in both themes; coverage 92%; `module-contract-lint` clean.
+  - The review's threads in three fix pushes: refunds in part or failed, the notices' order, a currency lock, an index on `payments_refund.by`, and Save waiting for the read after a conflict.
+- **The side lane** is mid-job on community 0.1.0.
+- **Docs PR:** this one. The ledger is republished.
 
 ## Read order
 
@@ -58,7 +65,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Stack (decision 0001)
 
-Python 3.12+, FastAPI, Pydantic v2 (strict), async SQLAlchemy 2 + asyncpg, Postgres 16+, Alembic with one branch per module; auth by argon2-cffi, pyotp and webauthn (passkeys, decision 0028); nh3 for HTML cleaned to an allowlist (decision 0041); python-markdown for what people write in Markdown, made HTML on the server (decision 0055); React 19, Vite, TypeScript strict, React Router 7 (library mode), TanStack Query; design tokens as CSS custom properties with Tailwind v4 mapped to them; openapi-typescript + openapi-fetch for the typed client, with openapi-react-query for its TanStack Query hooks (decision 0042); uqr for the authenticator app's QR code (decision 0043); Anthropic's `anthropic` SDK for the AI's writing help, called from the server only (decision 0058); resvg-py to make a model's SVG, cleaned to an allowlist by `kernel.svg`, a PNG on the server (decision 0065); Postgres-backed job queue; S3-compatible storage (Cloudflare R2) through boto3 (decision 0032); Docker on Railway. Tests: pytest (moto for storage), Vitest + React Testing Library (jsQR reads a drawn QR code back), Playwright.
+Python 3.12+, FastAPI, Pydantic v2 (strict), async SQLAlchemy 2 + asyncpg, Postgres 16+, Alembic with one branch per module; auth by argon2-cffi, pyotp and webauthn (passkeys, decision 0028); nh3 for HTML cleaned to an allowlist (decision 0041); python-markdown for what people write in Markdown, made HTML on the server (decision 0055); React 19, Vite, TypeScript strict, React Router 7 (library mode), TanStack Query; design tokens as CSS custom properties with Tailwind v4 mapped to them; openapi-typescript + openapi-fetch for the typed client, with openapi-react-query for its TanStack Query hooks (decision 0042); uqr for the authenticator app's QR code (decision 0043); Anthropic's `anthropic` SDK for the AI's writing help, called from the server only (decision 0058); Stripe's `stripe` SDK for payments' hosted Checkout, called from the server only through an httpx transport the tests replace (decision 0086); resvg-py to make a model's SVG, cleaned to an allowlist by `kernel.svg`, a PNG on the server (decision 0065); Postgres-backed job queue; S3-compatible storage (Cloudflare R2) through boto3 (decision 0032); Docker on Railway. Tests: pytest (moto for storage, `harness/stripe_fake.py` for Stripe), Vitest + React Testing Library (jsQR reads a drawn QR code back), Playwright.
 
 ## Architecture (brief)
 

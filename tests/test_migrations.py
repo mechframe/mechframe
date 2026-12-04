@@ -325,6 +325,15 @@ _SEED = [
     "'00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e2', NULL, NULL, "
     "'shown', NULL, now(), NULL)",
     "INSERT INTO community_presence (user_id, seen_at) VALUES (:user, now())",
+    "INSERT INTO payments_checkout (id, provider_id, purpose, live, status, currency, subtotal, "
+    "shipping, tax, total, payment_ref, user_id, created_at, expires_at, paid_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000e1', 'cs_test_1', 'shop.order:1', false, 'paid', 'usd', "
+    "1500, 500, 0, 2000, 'pi_test_1', :user, now(), now(), now())",
+    "INSERT INTO payments_refund (id, checkout_id, provider_id, amount, status, by, created_at, "
+    "settled_at) VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000e1', 're_test_1', "
+    "2000, 'succeeded', :user, now(), now())",
+    "INSERT INTO payments_event (provider_id, type, live, received_at) VALUES "
+    "('evt_test_1', 'checkout.session.completed', false, now())",
 ]
 
 

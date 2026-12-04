@@ -1,0 +1,166 @@
+/* Marketplace › Payments, to VM Website's AdminPayments board: the steps beside
+   the provider and the money settings, a column of each below 900px. Tokens only. */
+
+.mf-payments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+}
+
+.mf-payments-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  gap: var(--mf-space-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .mf-payments-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mf-payments-side,
+.mf-payments-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+.mf-payments-quiet {
+  color: var(--mf-color-text-muted);
+  font-size: var(--mf-type-small);
+}
+
+.mf-payments-progress {
+  block-size: 0.375rem;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-color-border);
+  overflow: hidden;
+  margin-block-end: var(--mf-space-2);
+}
+
+.mf-payments-progress > span {
+  display: block;
+  block-size: 100%;
+  background: var(--mf-color-accent);
+  transition: inline-size var(--mf-motion-base);
+}
+
+.mf-payments-steps,
+.mf-payments-rows,
+.mf-payments-how,
+.mf-payments-permissions {
+  margin: 0;
+  padding: 0;
+}
+
+.mf-payments-steps,
+.mf-payments-rows,
+.mf-payments-permissions {
+  list-style: none;
+}
+
+.mf-payments-step {
+  display: flex;
+  gap: var(--mf-space-3);
+  align-items: flex-start;
+  padding-block: var(--mf-space-4);
+  border-block-start: 1px solid var(--mf-color-border);
+}
+
+.mf-payments-step-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border-radius: var(--mf-radius-pill);
+  border: 1px solid var(--mf-color-border-strong);
+  color: var(--mf-color-text-muted);
+  font-size: var(--mf-type-small);
+  font-weight: 600;
+}
+
+.mf-payments-step.is-done .mf-payments-step-mark {
+  border-color: var(--mf-color-success);
+  color: var(--mf-color-success);
+}
+
+.mf-payments-step-words,
+.mf-payments-row-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.mf-payments-step-title {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-payments-step-action {
+  flex: none;
+}
+
+.mf-payments-checked {
+  color: var(--mf-color-text);
+  font-size: var(--mf-type-small);
+  overflow-wrap: anywhere;
+}
+
+.mf-payments-rows > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--mf-space-3);
+  padding-block: var(--mf-space-3);
+  border-block-start: 1px solid var(--mf-color-border);
+}
+
+.mf-payments-rows > li.mf-payments-row-actions {
+  justify-content: flex-start;
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.mf-payments-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+  padding-inline-start: var(--mf-space-4);
+  color: var(--mf-color-text);
+}
+
+.mf-payments-permissions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--mf-space-2) var(--mf-space-4);
+  margin-block-start: var(--mf-space-2);
+}
+
+.mf-payments-permissions > li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+}
+
+.mf-payments-code {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-type-small);
+  overflow-wrap: anywhere;
+}
+
+.mf-payments-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mf-space-2);
+  flex-wrap: wrap;
+}
+
+.mf-payments-foot {
+  margin-block: var(--mf-space-3) 0;
+}

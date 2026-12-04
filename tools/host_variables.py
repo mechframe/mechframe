@@ -23,6 +23,7 @@ and when the code, the template or a manifest names a variable it doesn't list.
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import sys
@@ -547,6 +548,10 @@ LOCAL = [
     Var("CI", "local", "optional", "Set by CI: Playwright refuses a `test.only` there."),
 ]
 
+#: The admin page that saves a module's settings, where its `schemas.py`'s
+#: `OWN_ROUTE` keeps them off Admin → Settings (decision 0086).
+OWN_PAGES = {"payments": "Marketplace → Payments"}
+
 #: What a module needs of the kernel's variables, where it has none of its own.
 LEANS_ON = {
     "media": "Uploads need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and "
@@ -585,9 +590,13 @@ class Module:
     planned: bool
     env: list[dict[str, Any]] = field(default_factory=list)
     settings: list[dict[str, Any]] = field(default_factory=list)
+    #: The settings only the module's own routes save (its `OWN_ROUTE`).
+    own_route: frozenset[str] = frozenset()
 
     @classmethod
-    def of(cls, manifest: Mapping[str, Any], *, planned: bool) -> Module:
+    def of(
+        cls, manifest: Mapping[str, Any], *, planned: bool, own_route: frozenset[str] = frozenset()
+    ) -> Module:
         return cls(
             id=str(manifest["id"]),
             version=str(manifest.get("version", "")),
@@ -596,7 +605,33 @@ class Module:
             planned=planned,
             env=list(manifest.get("env", [])),
             settings=list(manifest.get("settings", [])),
+            own_route=own_route,
         )
+
+
+def own_route(module_id: str) -> frozenset[str]:
+    """The settings a module's `schemas.py` names in `OWN_ROUTE`, read from its
+    source as a dict of string keys, so nothing of the module is imported."""
+    path = MODULES / module_id / "backend" / module_id.replace("-", "_") / "schemas.py"
+    if not path.is_file():
+        return frozenset()
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        value: ast.expr | None
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target, value = node.targets[0], node.value
+        elif isinstance(node, ast.AnnAssign):
+            target, value = node.target, node.value
+        else:
+            continue
+        if isinstance(target, ast.Name) and target.id == "OWN_ROUTE":
+            if not isinstance(value, ast.Dict):
+                raise ValueError(f"{module_id}: OWN_ROUTE is a dict literal the guidebook reads.")
+            return frozenset(
+                key.value
+                for key in value.keys
+                if isinstance(key, ast.Constant) and isinstance(key.value, str)
+            )
+    return frozenset()
 
 
 def all_modules() -> list[Module]:
@@ -607,7 +642,9 @@ def all_modules() -> list[Module]:
         if folder == "_template":
             continue
         manifest = json.loads(path.read_text(encoding="utf-8"))
-        found.append(Module.of(manifest, planned=folder.startswith("_")))
+        found.append(
+            Module.of(manifest, planned=folder.startswith("_"), own_route=own_route(folder))
+        )
     return sorted(found, key=lambda each: (each.planned, each.id))
 
 
@@ -790,8 +827,20 @@ def _module_section(module: Module) -> list[str]:
     if module.id in LEANS_ON:
         lines += [f"**From the kernel:** {LEANS_ON[module.id]}", ""]
     if module.settings:
+        where = "Set in the site's admin (Admin → Settings), not on the host:"
+        if module.own_route:
+            page = OWN_PAGES.get(module.id)
+            keys = {str(each["key"]) for each in module.settings}
+            if page is None or not keys <= module.own_route:
+                raise ValueError(
+                    f"{module.id}: name the page that saves its OWN_ROUTE settings in OWN_PAGES."
+                )
+            where = (
+                f"Set in the site's admin on {page}, not on the host "
+                "(Admin → Settings can't save them):"
+            )
         lines += [
-            "Set in the site's admin (Admin → Settings), not on the host:",
+            where,
             "",
             "| Setting | Type | Default | What it's for |",
             "| --- | --- | --- | --- |",

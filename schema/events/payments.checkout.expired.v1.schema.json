@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/events/payments.checkout.expired.v1.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "checkout_id": {
+      "title": "Checkout Id",
+      "type": "string"
+    },
+    "purpose": {
+      "title": "Purpose",
+      "type": "string"
+    }
+  },
+  "required": [
+    "checkout_id",
+    "purpose"
+  ],
+  "title": "payments.checkout.expired (v1)",
+  "type": "object"
+}

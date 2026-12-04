@@ -346,6 +346,25 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
+### `payments` 0.1.0 (experimental)
+
+Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.
+
+No host variables of its own.
+
+Set in the site's admin on Marketplace → Payments, not on the host (Admin → Settings can't save them):
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `stripe_secret_key` | string | blank | A Stripe secret or restricted key, checked with Stripe before it's sealed; saved only through Payments, after a recent sign-in |
+| `stripe_webhook_secret` | string | blank | The signing secret of the Stripe webhook endpoint that sends this site its notices, sealed |
+| `currency` | string | `usd` | Every price's currency, ISO 4217 in lower case; fixed once a checkout exists |
+| `collect_tax` | bool | `false` | Stripe Tax adds sales tax on Stripe's page (it must be set up in Stripe first) |
+| `open` | bool | `false` | Anyone can check out; until then only those who hold payments.settings.manage can, for a test order |
+| `seller_name` | string | blank | Who sells: the name on receipts and on Stripe's page |
+| `seller_address` | string | blank | The seller's postal address, on receipts |
+| `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
+
 ### `portfolio` 0.1.1 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.

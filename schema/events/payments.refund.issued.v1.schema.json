@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/events/payments.refund.issued.v1.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "refund_id": {
+      "title": "Refund Id",
+      "type": "string"
+    },
+    "checkout_id": {
+      "title": "Checkout Id",
+      "type": "string"
+    },
+    "purpose": {
+      "title": "Purpose",
+      "type": "string"
+    },
+    "amount": {
+      "title": "Amount",
+      "type": "integer"
+    },
+    "full": {
+      "title": "Full",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "refund_id",
+    "checkout_id",
+    "purpose",
+    "amount",
+    "full"
+  ],
+  "title": "payments.refund.issued (v1)",
+  "type": "object"
+}

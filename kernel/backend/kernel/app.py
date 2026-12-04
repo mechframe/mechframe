@@ -362,7 +362,7 @@ def assemble(
     settings.register(writing.SECTION, writing.Constitution)
     for module in installed:
         if module.settings is not None:
-            settings.register(module.id, module.settings)
+            settings.register(module.id, module.settings, own_route=module.own_route)
     return Assembled(config, installed, registry, checked, declared, public)
 
 

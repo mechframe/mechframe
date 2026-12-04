@@ -20,21 +20,26 @@ modules' seed data, `kernel.seed`, hook 4) and ai (the fake Anthropic's
 answers and the requests it was sent, `harness.fake_anthropic`, decision
 0058) and buffer (the fake Buffer's trouble and the posts it made,
 `harness.fake_buffer`, decision 0067) and youtube (the fake YouTube's titles
-and the lookups it was sent, `harness.fake_youtube`, decision 0073). Still to
-come with K2 and K3:
+and the lookups it was sent, `harness.fake_youtube`, decision 0073) and stripe
+(the fake Stripe's sessions, what happens on Stripe's side, its signed notices
+posted to the site's webhook, and its hosted page, `harness.stripe_fake`,
+decision 0086). Still to come with K2 and K3:
 oauth/grant, delete-hooks.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
+import httpx
 import pyotp
-from fastapi import APIRouter, Depends, FastAPI, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Form, Request, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.routing import APIRoute, iter_route_contexts
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
@@ -44,6 +49,7 @@ from harness.fake_anthropic import FakeAnthropic
 from harness.fake_buffer import FakeBuffer
 from harness.fake_youtube import FakeYouTube
 from harness.registry import discover
+from harness.stripe_fake import FakeStripe
 from kernel import ai, clock, create_app, crypto, jobs, seed, storage
 from kernel.access import needs_step_up, public, undeclared
 from kernel.auth.accounts import normal_email
@@ -92,6 +98,10 @@ async def reset(request: Request, body: Reset | None = None) -> Response:
     _fake_anthropic(request).forget()
     _fake_buffer(request).forget()
     _fake_youtube(request).forget()
+    _fake_stripe(request).forget()
+    from harness import probe_payments
+
+    probe_payments.HEARD.clear()
     return Response(status_code=204)
 
 
@@ -141,6 +151,185 @@ async def buffer_trouble(body: BufferTrouble, request: Request) -> Response:
 async def buffer_made(request: Request) -> dict[str, Any]:
     """The posts the fake Buffer made since the last reset, oldest first."""
     return {"posts": _fake_buffer(request).made()}
+
+
+def _fake_stripe(request: Request) -> FakeStripe:
+    fake: FakeStripe = request.app.state.fake_stripe
+    return fake
+
+
+async def _deliver(request: Request, payload: bytes, signature: str, event: Any) -> dict[str, Any]:
+    """A notice posted to the site's own webhook, as Stripe posts one:
+    `{status, answer, event}`, the site's status and body, and what was sent."""
+    transport = httpx.ASGITransport(app=request.app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url=str(request.base_url)) as client:
+        answered = await client.post(
+            "/api/payments/webhooks/stripe",
+            content=payload,
+            headers={"Stripe-Signature": signature, "Content-Type": "application/json"},
+        )
+    return {"status": answered.status_code, "answer": answered.json(), "event": event}
+
+
+async def _send(
+    request: Request, event: dict[str, Any], *, secret: str | None = None, age: int = 0
+) -> dict[str, Any]:
+    payload, signature = _fake_stripe(request).signed(event, secret=secret, age=age)
+    return await _deliver(request, payload, signature, event)
+
+
+class StripeEndpoint(BaseModel):
+    """A webhook endpoint the fake Stripe lists, as the owner adds one in Stripe's dashboard."""
+
+    url: str = Field(min_length=1, max_length=2000)
+    events: list[str] = Field(default_factory=list, max_length=50)
+    status: Literal["enabled", "disabled"] = "enabled"
+    live: bool = False
+
+
+class StripeSide(BaseModel):
+    """What the fake Stripe holds next (`harness.stripe_fake`): its next calls'
+    trouble, a webhook endpoint it lists, and the signing secret it signs with.
+    The whole body is checked before any of it is kept."""
+
+    trouble: list[Literal["down", "refuse", "pending_refund"]] = Field(
+        default_factory=list, max_length=20
+    )
+    endpoint: StripeEndpoint | None = None
+    secret: str | None = None
+
+
+@router.post("/stripe", status_code=204)
+async def stripe_side(body: StripeSide, request: Request) -> Response:
+    fake = _fake_stripe(request)
+    fake.trouble.extend(body.trouble)
+    if body.endpoint is not None:
+        fake.endpoint(
+            body.endpoint.url,
+            body.endpoint.events,
+            status=body.endpoint.status,
+            live=body.endpoint.live,
+        )
+    if body.secret is not None:
+        fake.webhook_secret = body.secret
+    return Response(status_code=204)
+
+
+@router.get("/stripe")
+async def stripe_made(request: Request) -> dict[str, Any]:
+    """The sessions the fake Stripe made since the last reset, with their lines, and its refunds."""
+    fake = _fake_stripe(request)
+    return {"sessions": fake.made(), "refunds": list(fake.refunds.values())}
+
+
+class Payment(BaseModel):
+    email: str = "buyer@example.test"
+    name: str = "Ada Buyer"
+    country: str = "US"
+    rate: int = Field(default=0, ge=0, le=4)
+    #: Stripe's notice held back, for a test that sends it late (`/stripe/send`).
+    quiet: bool = False
+
+
+@router.post("/stripe/sessions/{session_id}/pay")
+async def stripe_pay(
+    session_id: str, request: Request, body: Payment | None = None
+) -> dict[str, Any]:
+    """The buyer pays on Stripe's page; Stripe's notice is posted to the site,
+    unless `quiet` holds it back: then `{status: null, answer: null, event}`."""
+    given = body or Payment()
+    event = _fake_stripe(request).pay(
+        session_id, email=given.email, name=given.name, country=given.country, rate=given.rate
+    )
+    if given.quiet:
+        return {"status": None, "answer": None, "event": event}
+    return await _send(request, event)
+
+
+@router.post("/stripe/sessions/{session_id}/expire")
+async def stripe_expire(session_id: str, request: Request) -> dict[str, Any]:
+    """The session lapses unpaid; Stripe's notice is posted to the site."""
+    return await _send(request, _fake_stripe(request).expire(session_id))
+
+
+class DashboardRefund(BaseModel):
+    #: How much, in the currency's smallest unit; all that's left when not given.
+    amount: int | None = Field(default=None, gt=0)
+
+
+@router.post("/stripe/sessions/{session_id}/refund")
+async def stripe_refund(
+    session_id: str, request: Request, body: DashboardRefund | None = None
+) -> dict[str, Any]:
+    """Someone refunds the payment in Stripe's dashboard, all of it or `amount`;
+    Stripe's notice is posted to the site."""
+    amount = body.amount if body is not None else None
+    return await _send(request, _fake_stripe(request).refund_in_dashboard(session_id, amount))
+
+
+@router.post("/stripe/sessions/{session_id}/refunded")
+async def stripe_refunded(session_id: str, request: Request) -> dict[str, Any]:
+    """Stripe's notice that the charge was refunded, as the charge stands: the
+    one that follows a refund the site asked for."""
+    fake = _fake_stripe(request)
+    return await _send(request, fake.event("charge.refunded", fake.charge_of(session_id)))
+
+
+@router.post("/stripe/refunds/{refund_id}/{status}")
+async def stripe_refund_settled(refund_id: str, status: str, request: Request) -> dict[str, Any]:
+    """A refund reaches its end at Stripe (`succeeded` or `failed`); Stripe's
+    `refund.updated` or `refund.failed` is posted to the site."""
+    if status not in ("succeeded", "failed"):
+        raise Problem("kernel.invalid_request", 422, "A refund ends succeeded or failed.")
+    fake = _fake_stripe(request)
+    if refund_id not in fake.refunds:
+        raise Problem("kernel.not_found", 404, "The fake Stripe made no such refund.")
+    return await _send(request, fake.settle_refund(refund_id, status))
+
+
+class Notice(BaseModel):
+    """An event posted to the site as Stripe would, signed with `secret` (the
+    fake's own by default) `age` seconds ago, or with `signature` as given."""
+
+    event: dict[str, Any]
+    secret: str | None = None
+    age: int = 0
+    signature: str | None = None
+
+
+@router.post("/stripe/send")
+async def stripe_send(body: Notice, request: Request) -> dict[str, Any]:
+    if body.signature is not None:
+        return await _deliver(request, json.dumps(body.event).encode(), body.signature, body.event)
+    return await _send(request, body.event, secret=body.secret, age=body.age)
+
+
+@router.get("/stripe/checkout/{session_id}", response_class=HTMLResponse)
+async def stripe_page(session_id: str, request: Request) -> HTMLResponse:
+    """Stripe's hosted page, for the end-to-end tests: the lines, the total and Pay."""
+    return HTMLResponse(_fake_stripe(request).page(session_id))
+
+
+@router.post("/stripe/checkout/{session_id}/pay")
+async def stripe_page_pay(
+    session_id: str,
+    request: Request,
+    email: str = Form(...),
+    name: str = Form(...),
+    rate: int = Form(0),
+) -> Response:
+    """Pay on the hosted page: Stripe's notice posted to the site, then back to
+    the seller's page. A session that isn't Stripe's is 404; one closed or past
+    its deadline (a page left open) is 409 with the page saying so, paying nothing."""
+    fake = _fake_stripe(request)
+    if session_id not in fake.sessions:
+        return HTMLResponse(fake.page(session_id), status_code=404)
+    try:
+        paid = fake.pay(session_id, email=email, name=name, rate=rate)
+    except ValueError:
+        return HTMLResponse(fake.page(session_id), status_code=409)
+    await _send(request, paid)
+    return RedirectResponse(str(fake.sessions[session_id]["success_url"]), status_code=303)
 
 
 def _fake_youtube(request: Request) -> FakeYouTube:
@@ -397,8 +586,10 @@ def build_test_app(
                 lines.append(f"{hexed[5:]}:1")
         return "\n".join(lines)
 
+    from harness import probe_payments
+
     app = create_app(
-        modules=[*discover(), *probe.MODULES],
+        modules=[*discover(), *probe.MODULES, *probe_payments.MODULES],
         config=config,
         mailer=captured,
         breach_lookup=fake_range,
@@ -422,6 +613,12 @@ def build_test_app(
     fake_youtube = FakeYouTube()
     featured_youtube.use_transport(fake_youtube.transport)
     app.state.fake_youtube = fake_youtube
+    # And every Stripe call to its fake, never to Stripe (decision 0086).
+    from payments import stripe_api as payments_stripe
+
+    fake_stripe = FakeStripe(pay_page=f"{config.site_url.rstrip('/')}/api/_test/stripe/checkout")
+    payments_stripe.use_transport(fake_stripe.transport)
+    app.state.fake_stripe = fake_stripe
     app.include_router(router, prefix="/api/_test")
     started = app.router.lifespan_context
 
