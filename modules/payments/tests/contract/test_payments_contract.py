@@ -473,6 +473,28 @@ async def test_a_failed_refund_is_kept_failed_and_may_be_tried_again(browser: Br
     assert len(_heard(await browser.heard(), "payments.refund.issued", made["id"])) == 1
 
 
+async def test_a_dashboard_refund_first_heard_failed_is_kept_failed(browser: Browser) -> None:
+    # Made in Stripe's dashboard, pending, then failed: the site first keeps it on
+    # `refund.failed` (CodeRabbit on #211), and the Dashboard asks for the owner.
+    await browser.ready()
+    made = await browser.start()
+    await browser.pay(made["id"])
+    await browser.stripe(trouble=["pending_refund"])
+    pending = await browser.refund_in_dashboard(made["id"])
+    assert pending["answer"] == {"outcome": "handled"}
+    assert "payments.refund_failed" not in await browser.attention()
+    [stripes] = (await browser.made())["refunds"]
+    failed = await browser.settle_refund(stripes["id"], "failed")
+    assert failed["answer"] == {"outcome": "handled"}
+    assert _heard(await browser.heard(), "payments.refund.issued", made["id"]) == []
+    assert "payments.refund_failed" in await browser.attention()
+    # Asked from the site, the payment is refunded anew under a key of its own.
+    again = await browser.http.post(f"{CHECKOUTS}/{made['id']}/refund")
+    assert again.status_code == 200, again.text
+    assert again.json()["id"] != stripes["id"]
+    assert again.json()["status"] == "succeeded"
+
+
 async def test_a_refund_that_fails_after_it_succeeded_asks_for_the_owner(
     browser: Browser,
 ) -> None:

@@ -181,6 +181,19 @@ async def test_a_session_is_made_once_under_its_idempotency_key(fake: FakeStripe
     assert live.id.startswith("cs_live_")
 
 
+async def test_an_idempotency_key_is_kept_apart_by_mode(fake: FakeStripe) -> None:
+    # Stripe keeps test and live apart (CodeRabbit on #211): the same key and
+    # parameters with a live key make a live session, never the test one.
+    params = _params()
+    test = await stripe_api.create_session(TEST_KEY, params, idempotency_key="payments-checkout-9")
+    live = await stripe_api.create_session(LIVE_KEY, params, idempotency_key="payments-checkout-9")
+    assert (test.live, live.live) == (False, True)
+    assert live.id != test.id
+    assert len(fake.sessions) == 2
+    again = await stripe_api.create_session(LIVE_KEY, params, idempotency_key="payments-checkout-9")
+    assert again == live
+
+
 async def test_stripes_refusal_is_invalid_with_its_code(fake: FakeStripe) -> None:
     fake.trouble.append("refuse")
     with pytest.raises(stripe_api.Failed) as refused:

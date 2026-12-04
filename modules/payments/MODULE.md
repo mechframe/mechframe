@@ -17,7 +17,7 @@ Takes money for any module: a seller hands payments its lines, payments makes a 
 
 Stripe doesn't promise its notices' order. A refund's notice that comes before the payment's reads the checkout's session from Stripe and completes it first, so the seller hears `payments.checkout.completed` before `payments.refund.issued`; the payment's notice, when it comes, changes nothing.
 
-**Refunds.** `payments.public.refund` refunds the whole payment once; a second call answers the first refund, and Stripe's notice that follows emits nothing more. While a refund is pending, or once all of the payment is back, a call answers that refund; after a part refunded in Stripe's dashboard, it refunds what's left.
+**Refunds.** `payments.public.refund` refunds the whole payment once; a second call answers the first refund, and Stripe's notice that follows emits nothing more. While a refund is pending, or once all of the payment is back, a call answers that refund; after a part refunded in Stripe's dashboard, it refunds what's left. After a refund failed, a call doesn't answer the failed one: it starts a new refund, under a new idempotency key, for what's left.
 
 **The buyer.** `details` reads the buyer's email, name, address, chosen rate and card's last four from Stripe when asked: payments keeps no one's address.
 

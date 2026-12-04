@@ -278,7 +278,13 @@ describe("the Payments page", () => {
     answer(problem(503, "kernel.unavailable", "Down for a moment."));
     expect(await screen.findByText(/couldn't be read again/)).toBeInTheDocument();
     expect(screen.queryByText(/Save again to keep yours/)).toBeNull();
+    // Reading again saves nothing, so an emptied required field doesn't hold it.
+    await user.clear(within(dialog).getByLabelText("Business name"));
     await user.click(await within(dialog).findByRole("button", { name: "Read the settings again" }));
+    await waitFor(() => {
+      expect(reads).toBe(3);
+    });
+    await user.type(within(dialog).getByLabelText("Business name"), "Vibrant Mindz");
     await user.click(await within(dialog).findByRole("button", { name: "Save the details" }));
     expect(await screen.findByText("Your business details are saved.")).toBeInTheDocument();
     const puts = sentTo(sent, "PUT", MONEY);

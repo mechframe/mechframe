@@ -222,15 +222,21 @@ function DetailsDialog({ page, onClose, onDone, onConflict }: DetailsProps) {
     return fresh;
   };
 
+  // Reading again saves nothing, so it's a plain button the form's checks never hold.
+  const tryAgain = async () => {
+    setBusy(true);
+    if (!(await readAgain())) toast({ tone: "danger", text: "The settings still couldn't be read again. Try again in a moment." });
+    setBusy(false);
+  };
+
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setBusy(true);
-    setErrors({});
     if (stale) {
-      if (!(await readAgain())) toast({ tone: "danger", text: "The settings still couldn't be read again. Try again in a moment." });
-      setBusy(false);
+      await tryAgain();
       return;
     }
+    setBusy(true);
+    setErrors({});
     try {
       const { data } = await api.PUT("/api/payments/admin/payments/settings", {
         body: {
@@ -301,7 +307,7 @@ function DetailsDialog({ page, onClose, onDone, onConflict }: DetailsProps) {
             Cancel
           </Button>
           {stale ? (
-            <Button type="submit" variant="primary" disabled={busy}>
+            <Button variant="primary" disabled={busy} onClick={() => void tryAgain()}>
               {busy ? "Reading the settings again…" : "Read the settings again"}
             </Button>
           ) : (

@@ -129,7 +129,10 @@ class FakeStripe:
     trouble: deque[str] = field(default_factory=deque)
     asked: list[Asked] = field(default_factory=list)
     #: Each idempotency key's request and answer, as Stripe replays one for 24 hours.
-    replies: dict[str, tuple[tuple[str, str, str], httpx2.Response]] = field(default_factory=dict)
+    #: By mode and idempotency key, as Stripe keeps them: test and live apart.
+    replies: dict[tuple[bool, str], tuple[tuple[str, str, str], httpx2.Response]] = field(
+        default_factory=dict
+    )
 
     def __post_init__(self) -> None:
         self.transport = httpx2.MockTransport(self._answer)
@@ -186,10 +189,11 @@ class FakeStripe:
         if self.trouble and self.trouble[0] == "down":
             self.trouble.popleft()
             return _error(500, "api_error", "Something went wrong on Stripe's end.")
+        live = found.group(1) == "live"
         repeat = request.headers.get("idempotency-key")
         asked = (request.method, url.path, json.dumps(sent, sort_keys=True))
-        if request.method == "POST" and repeat and repeat in self.replies:
-            first, answer = self.replies[repeat]
+        if request.method == "POST" and repeat and (live, repeat) in self.replies:
+            first, answer = self.replies[(live, repeat)]
             if first != asked:
                 # Stripe refuses a key reused with other parameters rather than replay it.
                 return _error(
@@ -199,10 +203,9 @@ class FakeStripe:
                     " they were first used with.",
                 )
             return answer
-        live = found.group(1) == "live"
         answered = self._route(request.method, url.path, sent, live)
         if request.method == "POST" and repeat and answered.status_code < 500:
-            self.replies[repeat] = (asked, answered)
+            self.replies[(live, repeat)] = (asked, answered)
         return answered
 
     def _route(self, method: str, path: str, sent: dict[str, Any], live: bool) -> httpx2.Response:
@@ -356,12 +359,15 @@ class FakeStripe:
                 "Charge has already been refunded.",
                 "charge_already_refunded",
             )
-        status = "succeeded"
+        made = self._refund(charge, amount, sent.get("metadata", {}), status=self._next_status())
+        return httpx2.Response(200, json=made)
+
+    def _next_status(self) -> str:
+        """A new refund's status: pending once a test asks with `pending_refund`."""
         if self.trouble and self.trouble[0] == "pending_refund":
             self.trouble.popleft()
-            status = "pending"
-        made = self._refund(charge, amount, sent.get("metadata", {}), status=status)
-        return httpx2.Response(200, json=made)
+            return "pending"
+        return "succeeded"
 
     def _refund(
         self,
@@ -496,7 +502,7 @@ class FakeStripe:
         left = charge["amount"] - charge["amount_refunded"]
         if amount is not None and not 0 < amount <= left:
             raise ValueError(f"{amount} isn't between 1 and the {left} left to refund.")
-        self._refund(charge, left if amount is None else amount, {})
+        self._refund(charge, left if amount is None else amount, {}, status=self._next_status())
         return self.event("charge.refunded", charge)
 
     def settle_refund(self, refund_id: str, status: str) -> dict[str, Any]:

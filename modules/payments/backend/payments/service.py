@@ -648,7 +648,9 @@ async def _checkout_of(db: AsyncSession, payment: str, keys: Keys) -> Checkout |
 async def _take(db: AsyncSession, row: Checkout, made: stripe_api.MadeRefund) -> None:
     """A refund as Stripe has it now: kept and its event emitted the first time
     it's seen succeeded; kept failed when it fails, even after it succeeded (a card
-    refund can), which the Dashboard shows. A failed one never succeeds again."""
+    refund can) or when failed is the first this site hears of it (one made in
+    Stripe's dashboard), which the Dashboard shows. A failed one never succeeds
+    again, and a pending one this site didn't ask for waits for its end."""
     known = await db.scalar(
         select(Refund)
         .where(Refund.provider_id == made.id)
@@ -670,9 +672,25 @@ async def _take(db: AsyncSession, row: Checkout, made: stripe_api.MadeRefund) ->
             await db.flush()
         if known.status == "pending":
             await _settle(db, row, known)
-    elif made.status in ("failed", "canceled") and known is not None and known.status != "failed":
-        known.status = "failed"
-        known.settled_at = clock.now()
+    elif made.status in ("failed", "canceled"):
+        if known is None:
+            db.add(
+                Refund(
+                    id=uuid.uuid4(),
+                    checkout_id=row.id,
+                    provider_id=made.id,
+                    amount=made.amount,
+                    status="failed",
+                    by=None,
+                    created_at=clock.now(),
+                    settled_at=clock.now(),
+                )
+            )
+        elif known.status != "failed":
+            known.status = "failed"
+            known.settled_at = clock.now()
+        else:
+            return
         await db.flush()
         log.warning("A refund failed at Stripe.", extra={"checkout": str(row.id)})
 
