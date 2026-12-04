@@ -1,5 +1,5 @@
 /* Marketplace › Payments, to VM Website's AdminPayments board: the steps beside
-   the provider and the money settings, a column of each below 900px. Colours are tokens;
+   the provider and the money settings, a column of each at 960px and below. Colours are tokens;
    the sizes and gaps the board draws off the scales are its own (PY1, PY2). The theme's
    type.small is a whole `font`, so it's set as one, never as a `font-size`. */
 
@@ -11,14 +11,16 @@
   gap: 1.25rem;
 }
 
+/* 20px both ways, the board's, so stacked the side column sits 20px under the steps; it stacks
+   at 960px and below, where every admin board does (PY13). */
 .mf-payments-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
-  gap: var(--mf-space-4) 1.25rem;
+  gap: 1.25rem;
   align-items: start;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .mf-payments-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -29,6 +31,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--mf-space-3);
+}
+
+/* PY11: Sales tax's row keeps the admin switch's 12px above and below but not its rule:
+   the board's row sits in the form, under Currency, with none. */
+.mf-payments-form .mf-switch-row {
+  border-top: 0;
 }
 
 /* PY5: one label style in the card. Sales tax's switch labelled as Currency's field is
@@ -101,7 +109,9 @@
   border-block-start: 1px solid var(--mf-color-border);
 }
 
+/* 26px square with its border inside, the board's (PY12). */
 .mf-payments-step-mark {
+  box-sizing: border-box;
   flex: none;
   display: flex;
   align-items: center;
@@ -155,16 +165,17 @@
   overflow-wrap: anywhere;
 }
 
+/* A provider's words run to its pill, the board's row has no gap (PY10). */
 .mf-payments-rows > li {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--mf-space-3);
   padding-block: var(--mf-space-3);
   border-block-start: 1px solid var(--mf-color-border);
 }
 
 .mf-payments-rows > li.mf-payments-row-actions {
+  gap: var(--mf-space-3);
   justify-content: flex-start;
   border-block-start: 0;
   padding-block-start: 0;

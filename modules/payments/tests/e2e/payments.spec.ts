@@ -157,6 +157,28 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await expect(openIt, `Open it, ${at}`).toBeDisabled();
       await expect(openIt, `Open it, ${at}`).toHaveClass(/mf-button--secondary/);
       await expect(page.locator(".mf-payments-grid .mf-button--primary"), `the primary buttons, ${at}`).toHaveText(["Connect Stripe"]);
+
+      // PY10: a provider's words run to its pill, as the board's row has no gap.
+      const stripeRow = rows.locator(":scope > li").first();
+      const stripeWords = await boxOf(stripeRow.locator(".mf-payments-row-words"), "Stripe's words");
+      const pill = await boxOf(stripeRow.locator(".mf-pill"), "Stripe's pill");
+      expect(pill.x - (stripeWords.x + stripeWords.width), `Stripe's words to its pill, ${at}`).toBeCloseTo(0, 0);
+
+      // PY11: Sales tax's row has no rule above it, the board's; its 12px above and below stay.
+      expect(
+        await styleOf(cards.nth(1).locator(".mf-switch-row"), ["border-top-width", "padding-top", "padding-bottom"]),
+        `Sales tax's row, ${at}`,
+      ).toEqual({ "border-top-width": "0px", "padding-top": "12px", "padding-bottom": "12px" });
+
+      // PY12: a step's mark is the board's 26px square, its border inside.
+      expect([markBox.width, markBox.height], `a step's mark, ${at}`).toEqual([26, 26]);
+
+      if (size.width === 390) {
+        // PY13: stacked, the side column sits 20px under the steps, as the columns are apart.
+        const stepsBox = await boxOf(steps, "the steps");
+        const side = await boxOf(page.locator(".mf-payments-side"), "the side column");
+        expect(side.y - (stepsBox.y + stepsBox.height), `the grid's row gap, ${at}`).toBeCloseTo(20, 0);
+      }
       if (size.width === 1440) {
         const side = await boxOf(page.locator(".mf-payments-side"), "the side column");
         const stepsBox = await boxOf(steps, "the steps");
@@ -164,6 +186,19 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         expect(side.x - (stepsBox.x + stepsBox.width), `the grid's column gap, ${at}`).toBeCloseTo(20, 0);
         expect((await boxOf(rows, "the providers' rows")).width, `a side card's content, ${at}`).toBeCloseTo(282, 0);
       }
+    }
+
+    // PY13: the grid stacks at 960 and below, where every admin board stacks (`a-grid2`),
+    // and keeps its two columns above.
+    for (const [width, stacked] of [
+      [960, true],
+      [961, false],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByText("Not connected")).toBeVisible();
+      const stepsBox = await boxOf(page.locator(".mf-payments-grid > .mf-card").first(), "the steps");
+      const side = await boxOf(page.locator(".mf-payments-side"), "the side column");
+      expect(side.y > stepsBox.y + stepsBox.height, `stacked at ${String(width)} (${name})`).toBe(stacked);
     }
   });
 }

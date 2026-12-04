@@ -1,5 +1,9 @@
 # Changelog: payments
 
+## 0.1.4
+
+- Fixed (VM Website's board check of 0.1.3, PY10 to PY13, the owner's word): Marketplace › Payments against its AdminPayments board. A provider's words run to its pill, with no gap between them, so Stripe's line wraps where the board's does (PY10). Sales tax's row has no rule above it in the money settings, its 12px above and below kept (PY11). A step's mark is 26px square with its border inside, not 28px, so the steps' words start where the board's do (PY12). The grid is 20px apart both ways, so stacked the side column sits 20px under the steps, and it stacks at 960px and below, as every admin board does (PY13).
+
 ## 0.1.3
 
 - Fixed (VM Website's board check, PY3 and PY5, the owner's picks): Open it is outlined while it waits and primary once every earlier step is done, so the page's one primary button is the next step's, as the AdminPayments board draws it. Sales tax's switch is labelled as Currency's field is, in the theme's meta size, muted, at 400, so the money settings' card has one label style; the switch and its note are as they were.
