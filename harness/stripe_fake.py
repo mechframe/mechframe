@@ -532,12 +532,19 @@ class FakeStripe:
 
     def page(self, session_id: str) -> str:
         """Stripe's page for the session: what's bought, the total, a rate to
-        choose when it ships, the buyer's address, and Pay or go back."""
+        choose when it ships, the buyer's address, and Pay or go back. Closed or
+        past its deadline, it says so and offers no Pay."""
         session = self.sessions.get(session_id)
         if session is None:
             return _page("Not found", "<p>This checkout isn't one Stripe made.</p>")
         if session["status"] != "open":
             return _page("Checkout", f"<p>This checkout is {html.escape(session['status'])}.</p>")
+        if _now() >= session["expires_at"]:
+            # Past its deadline Stripe takes no payment; the expiry notice is the test's to send.
+            back = html.escape(session["cancel_url"] or "/")
+            return _page(
+                "Checkout", f'<p>This checkout has expired.</p><p><a href="{back}">Back</a></p>'
+            )
         rows = "".join(
             f"<li>{html.escape(line['name'])} &times; {line['quantity']}: "
             f"{_money(line['amount'] * line['quantity'], session['currency'])}</li>"

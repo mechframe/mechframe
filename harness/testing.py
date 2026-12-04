@@ -318,9 +318,17 @@ async def stripe_page_pay(
     name: str = Form(...),
     rate: int = Form(0),
 ) -> Response:
-    """Pay on the hosted page: Stripe's notice posted to the site, then back to the seller's page."""
+    """Pay on the hosted page: Stripe's notice posted to the site, then back to
+    the seller's page. A session that isn't Stripe's is 404; one closed or past
+    its deadline (a page left open) is 409 with the page saying so, paying nothing."""
     fake = _fake_stripe(request)
-    await _send(request, fake.pay(session_id, email=email, name=name, rate=rate))
+    if session_id not in fake.sessions:
+        return HTMLResponse(fake.page(session_id), status_code=404)
+    try:
+        paid = fake.pay(session_id, email=email, name=name, rate=rate)
+    except ValueError:
+        return HTMLResponse(fake.page(session_id), status_code=409)
+    await _send(request, paid)
     return RedirectResponse(str(fake.sessions[session_id]["success_url"]), status_code=303)
 
 

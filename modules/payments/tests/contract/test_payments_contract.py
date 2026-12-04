@@ -300,6 +300,28 @@ async def test_a_notice_that_isnt_stripes_shape_is_refused(browser: Browser) -> 
     assert ignored["answer"] == {"outcome": "ignored"}
 
 
+async def test_stripes_page_past_the_deadline_takes_no_payment(browser: Browser) -> None:
+    """Past `expires_at` Stripe's page offers no Pay and a late form pays nothing
+    (CodeRabbit on #211). The expiry notice stays the test's to send
+    (`test_an_expired_checkout_is_heard_once`): one sent here, at the moved
+    clock, would be the newest notice the pruning test meets."""
+    await browser.ready()
+    made = await browser.start()
+    page = made["url"].removeprefix(SITE)
+    await browser.advance(32 * 60)
+    shown = await browser.http.get(page)
+    assert shown.status_code == 200
+    assert "has expired" in shown.text
+    assert "<form" not in shown.text
+    late = await browser.http.post(
+        f"{page}/pay", data={"email": "late@example.test", "name": "Late"}
+    )
+    assert late.status_code == 409
+    assert "has expired" in late.text
+    assert (await browser.shown(made["id"]))["checkout"]["status"] == "open"
+    assert len((await browser.made())["sessions"]) == 1
+
+
 async def test_an_expired_checkout_is_heard_once(browser: Browser) -> None:
     await browser.ready()
     made = await browser.start()

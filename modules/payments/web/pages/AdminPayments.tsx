@@ -110,7 +110,6 @@ function ConnectDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose:
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
@@ -201,8 +200,8 @@ type DetailsProps = {
   page: PaymentsPage;
   onClose: () => void;
   onDone: (next: PaymentsPage) => void;
-  /** Someone else saved meanwhile: the page is read again, for its version. */
-  onConflict: () => void;
+  /** Someone else saved meanwhile: the page is read again, for its version. True once it is. */
+  onConflict: () => Promise<boolean>;
 };
 
 function DetailsDialog({ page, onClose, onDone, onConflict }: DetailsProps) {
@@ -212,11 +211,26 @@ function DetailsDialog({ page, onClose, onDone, onConflict }: DetailsProps) {
   const [policies, setPolicies] = useState(page.policies_url);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
+  // After a conflict, Save waits until the page is read again: saved at the
+  // old version, it would only meet the conflict again (CodeRabbit on #211).
+  const [stale, setStale] = useState(false);
+
+  const readAgain = async () => {
+    setStale(true);
+    const fresh = await onConflict();
+    setStale(!fresh);
+    return fresh;
+  };
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
     setErrors({});
+    if (stale) {
+      if (!(await readAgain())) toast({ tone: "danger", text: "The settings still couldn't be read again. Try again in a moment." });
+      setBusy(false);
+      return;
+    }
     try {
       const { data } = await api.PUT("/api/payments/admin/payments/settings", {
         body: {
@@ -232,8 +246,13 @@ function DetailsDialog({ page, onClose, onDone, onConflict }: DetailsProps) {
       if (found) setErrors(found);
       else if (error instanceof ApiProblem && error.code === "kernel.settings_conflict") {
         // What was typed stays: saved again, it goes at the version just read.
-        toast({ tone: "danger", text: "Someone else changed these settings meanwhile. Save again to keep yours." });
-        onConflict();
+        const fresh = await readAgain();
+        toast({
+          tone: "danger",
+          text: fresh
+            ? "Someone else changed these settings meanwhile. Save again to keep yours."
+            : "Someone else changed these settings meanwhile, and they couldn't be read again. Read them again before you save.",
+        });
       } else toast({ tone: "danger", text: failureWords(error) });
     } finally {
       setBusy(false);
@@ -281,9 +300,15 @@ function DetailsDialog({ page, onClose, onDone, onConflict }: DetailsProps) {
           <Button disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={busy || !name.trim() || !address.trim()}>
-            {busy ? "Saving…" : "Save the details"}
-          </Button>
+          {stale ? (
+            <Button type="submit" variant="primary" disabled={busy}>
+              {busy ? "Reading the settings again…" : "Read the settings again"}
+            </Button>
+          ) : (
+            <Button type="submit" variant="primary" disabled={busy || !name.trim() || !address.trim()}>
+              {busy ? "Saving…" : "Save the details"}
+            </Button>
+          )}
         </div>
       </form>
     </Dialog>
@@ -509,13 +534,17 @@ export default function AdminPayments() {
 
   // A save's answer stays shown until a read after it succeeds: a read that
   // fails, or an older one that ends later, leaves it (CodeRabbit on #211).
-  const refresh = (next?: PaymentsPage) => {
+  // True when this read succeeded.
+  const reread = async (next?: PaymentsPage) => {
     latestRef.current += 1;
     const mine = latestRef.current;
     if (next) setShown(next);
-    void read.refetch().then((result) => {
-      if (mine === latestRef.current && result.isSuccess) setShown(null);
-    });
+    const result = await read.refetch();
+    if (mine === latestRef.current && result.isSuccess) setShown(null);
+    return result.isSuccess;
+  };
+  const refresh = (next?: PaymentsPage) => {
+    void reread(next);
   };
 
   const close = () => {
@@ -532,8 +561,14 @@ export default function AdminPayments() {
       toast({ tone: "success", text: done });
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "kernel.settings_conflict") {
-        toast({ tone: "danger", text: "Someone else changed these settings meanwhile. The page shows theirs now." });
-        refresh();
+        // Said only once the page holds theirs; the controls wait until then.
+        const fresh = await reread();
+        toast({
+          tone: "danger",
+          text: fresh
+            ? "Someone else changed these settings meanwhile. The page shows theirs now."
+            : "Someone else changed these settings meanwhile, and the page couldn't read them. Reload it before you save again.",
+        });
       } else {
         toast({ tone: "danger", text: failureWords(error) });
       }
@@ -599,9 +634,7 @@ export default function AdminPayments() {
               page={page}
               onClose={close}
               onDone={refresh}
-              onConflict={() => {
-                refresh();
-              }}
+              onConflict={() => reread()}
             />
           ) : null}
           {dialog === "disconnect" ? (

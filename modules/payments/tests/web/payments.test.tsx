@@ -246,6 +246,62 @@ describe("the Payments page", () => {
     expect(((await second?.json()) as { version: number }).version).toBe(5);
   });
 
+  it("holds a details save until the page is read again, and offers the read again when it fails", async () => {
+    let reads = 0;
+    let saves = 0;
+    let answer: (value: Answer) => void = () => undefined;
+    const sent = routed({
+      [`GET ${PAGE}`]: () => {
+        reads += 1;
+        if (reads === 1) return { status: 200, body: CONNECTED };
+        if (reads === 2)
+          return new Promise<Answer>((resolve) => {
+            answer = resolve;
+          });
+        return { status: 200, body: { ...CONNECTED, version: 5 } };
+      },
+      [`PUT ${MONEY}`]: () => {
+        saves += 1;
+        return saves === 1
+          ? problem(409, "kernel.settings_conflict", "These settings changed since you opened them.")
+          : { status: 200, body: { ...CONNECTED, version: 6, seller_name: "Vibrant Mindz", seller_address: "Boston", steps: steps(2) } };
+      },
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments" });
+    await user.click(await screen.findByRole("button", { name: "Add details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Your business details" });
+    await user.type(within(dialog).getByLabelText("Business name"), "Vibrant Mindz");
+    await user.type(within(dialog).getByLabelText("Business address"), "Boston");
+    await user.click(within(dialog).getByRole("button", { name: "Save the details" }));
+    expect(await within(dialog).findByRole("button", { name: "Reading the settings again…" })).toBeDisabled();
+    answer(problem(503, "kernel.unavailable", "Down for a moment."));
+    expect(await screen.findByText(/couldn't be read again/)).toBeInTheDocument();
+    expect(screen.queryByText(/Save again to keep yours/)).toBeNull();
+    await user.click(await within(dialog).findByRole("button", { name: "Read the settings again" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Save the details" }));
+    expect(await screen.findByText("Your business details are saved.")).toBeInTheDocument();
+    const puts = sentTo(sent, "PUT", MONEY);
+    expect(puts).toHaveLength(2);
+    expect(((await puts[1]?.json()) as { version: number }).version).toBe(5);
+  });
+
+  it("says a money conflict's page couldn't be read again, rather than that it shows theirs", async () => {
+    let reads = 0;
+    routed({
+      [`GET ${PAGE}`]: () => {
+        reads += 1;
+        return reads === 1 ? { status: 200, body: CONNECTED } : problem(503, "kernel.unavailable", "Down for a moment.");
+      },
+      [`PUT ${MONEY}`]: problem(409, "kernel.settings_conflict", "These settings changed since you opened them."),
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments" });
+    await user.click(await screen.findByRole("switch", { name: "Sales tax" }));
+    expect(await screen.findByText(/couldn't read them/)).toBeInTheDocument();
+    expect(screen.queryByText(/The page shows theirs now/)).toBeNull();
+  });
+
   it("keeps showing a save when the page can't be read again after it", async () => {
     let reads = 0;
     routed({
