@@ -766,6 +766,10 @@ export default function AdminChannels() {
   const open = listed.data.items.filter((each) => !each.archived);
   const archived = listed.data.items.filter((each) => each.archived);
   const shown = moved ?? open;
+  // Nothing chosen yet, the card takes the first channel by its id, so a move or a read again
+  // that puts another first leaves the card and its draft where they are (Codex on #218).
+  const first = open[0]?.id ?? null;
+  if (chosen.id === null && first !== null) setChosen({ id: first, key: chosen.key });
   // The card's channel: the one chosen while it's open, else the first; none for a new one.
   const editing = chosen.id === "new" ? null : (open.find((each) => each.id === chosen.id) ?? open[0] ?? null);
 

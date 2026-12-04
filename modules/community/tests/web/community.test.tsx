@@ -1504,6 +1504,25 @@ describe("the Channels screen", () => {
     expect(await screen.findByText("#announcements is number 2 now.")).toBeInTheDocument();
   });
 
+  it("keeps the first channel's card and its draft when that channel is moved (Codex on #218)", async () => {
+    routed({
+      [`GET ${CHANNELS}`]: { status: 200, body: listed },
+      [`PUT ${CHANNELS}/order`]: { status: 200, body: { ...listed, items: [listed.items[1], listed.items[0], listed.items[2]] } },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/community", modules: [community], session: staff });
+
+    const topic = within(await card("Edit channel")).getByRole("textbox", { name: "Topic" });
+    await user.type(topic, "Half a topic");
+    screen.getByRole("button", { name: "Move #announcements" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(await screen.findByText("#announcements is number 2 now.")).toBeInTheDocument();
+    const form = await card("Edit channel");
+    expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
+    expect(within(form).getByRole("textbox", { name: "Topic" })).toHaveValue("Half a topic");
+    expect(pick("announcements")).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("opens a new channel, saves an edit, archives one and restores one", async () => {
     const sent = routed({
       [`GET ${CHANNELS}`]: { status: 200, body: listed },
