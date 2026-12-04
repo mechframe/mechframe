@@ -14,7 +14,7 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 3. The state (verified at the close)
 
-See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5), #212 (the close's docs), #213 and #215 (payments 0.1.1 and 0.1.2, VM Website's board parity). The side lane's #214, community 0.1.0, was open while it fixed CodeRabbit's findings; it lands itself (`2026-12-03-side-lane-community-continue.md`). If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
+See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5), #212 (the close's docs), #213, #215 and #216 (payments 0.1.1 to 0.1.3, VM Website's board parity, which then left no difference on AdminPayments). The side lane's #214, community 0.1.0, was open while it fixed CodeRabbit's findings; it lands itself (`2026-12-03-side-lane-community-continue.md`). If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
 
 ## 4. The job, in order
 
@@ -35,7 +35,6 @@ See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5),
 
 - Stripe test keys on staging and the webhook endpoint in Stripe (payments' `MODULE.md`, Install notes); the bucket's CORS at Cloudflare (decision 0080).
 - Removing the old worktrees (`docs/HANDOFF.md` names them) and the ledger's old assets.
-- payments' PY3 to PY6 (`docs/HANDOFF.md`): VM Website sends them once the owner picks.
 - Whether other modules' dates follow TimeAgo's US order; whether media's captions "Replace" becomes "Replace captions".
 
 ## 6. Environment and traps

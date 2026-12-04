@@ -1,9 +1,9 @@
 # Handoff
 
 Overwritten every session. This one: 2026-12-03, Claude Code on the owner's machine, session M4w, the main lane (one context compaction partway through).
-- **Landed:** #211, payments 0.1.0 (9aa46d5), the Marketplace's first PR; then #213, payments 0.1.1, VM Website's board parity (PY1, PY2 and the money note's 10px; b2d3157); then #215, payments 0.1.2 (PY7), with this handoff's changes.
+- **Landed:** #211, payments 0.1.0 (9aa46d5), the Marketplace's first PR; then #213, payments 0.1.1, VM Website's board parity (PY1, PY2 and the money note's 10px; b2d3157); then #215, payments 0.1.2 (PY7, 0666240); then #216, payments 0.1.3 (PY3, PY5, PY9), with this handoff's changes.
 - **Open:** nothing of the main lane's. The side lane's #214, community 0.1.0 (`claude/community-backend-0-1-0-b2a4bd`), was green once and is fixing CodeRabbit's 18 findings (tests first, one push, then CI); it merges `main` and lands itself.
-- **`main`** holds #215 (payments 0.1.2) on top of #213 (b2d3157). Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
+- **`main`** holds #216 (payments 0.1.3) on top of #215 (0666240). Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
 
 ## State
 
@@ -19,6 +19,7 @@ Overwritten every session. This one: 2026-12-03, Claude Code on the owner's mach
   - **The contract's "Changes after approval"** lists every way it differs from §2 A.
 - **payments 0.1.1 (#213):** VM Website took 0.1.0 (its 129fa3a, on staging, Stripe not connected) and measured AdminPayments against its board. PY1: payments' small text was `font-size: var(--mf-type-small)`, invalid because the token is a whole `font`, so 16px; it's `font:` now, at the board's 14, 13 and 12px. PY2: the board's gaps and the side cards' 18px, then the money note 10px under its form (the owner's yes, through VM Website). `payments.spec.ts` measures both, in both themes at 1440 and 390, before its flow.
 - **payments 0.1.2 (#215):** VM Website took 0.1.1 (its 4f64ed3, on staging) and measured PY1, PY2 and the note as the board's. PY7: 0.1.1 set a provider's name to the softer `--mf-color-text`; it inherits the admin frame's `--mf-color-text-strong` again, as the board draws it, at 14px. PY8: `type.small`'s 150% line height stays, and the owner redraws the board to it.
+- **payments 0.1.3 (#216):** the owner picked every recommended option on PY3 to PY6, and added PY9. PY3: Open it is the secondary button until every earlier step is done, then primary, so the page's one primary is the next step's. PY5: in payments' form, Sales tax's switch label takes the field label's style (the theme's meta size, muted, 400), as Currency's. PY9: the page's stack is 20px, so the cards sit 20px under the alert. PY4 (the words), PY6 (no Dashboard warning row) and Check disabled until connected are the board's side. `payments.spec.ts` checks all three, each seen failing first.
 - **The side lane** asked for, and got, one kernel change in community's PR: `get_db` and `module_is_on` take `HTTPConnection`, so a module's WebSocket route works. It overlaps #211 only in `kernel/tests/test_modules.py`, in different functions.
 - **Step 2b** has every PR in and waits for the owner's CORS and VM Website's measures.
 
@@ -29,7 +30,6 @@ Overwritten every session. This one: 2026-12-03, Claude Code on the owner's mach
 
 ## Open questions for the owner
 
-- **payments, VM Website's PY3 to PY6** (its Dev 39; the board or an ask, the owner's call, sent in one message): PY3, Check disabled before Stripe is connected and Open it primary while disabled (the board draws one primary, the next step's); PY4, steps 2 and 5's words; PY5, the money settings' Currency select and Sales tax switch; PY6, the Dashboard board's "The marketplace can't take payments yet" attention row, which nothing gives.
 - **Stripe:** test keys on staging, and the webhook endpoint in Stripe's dashboard (payments' `MODULE.md`, Install notes), for a test order on staging.
 - **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
 - **Removing the old worktrees** `discography-0-1-0`, `discography-single-from-file-2fee24`, `remote-control-standby-7caa13`, `roster-contract-owner-a7eeaa` and `featured-f5-f6-players-44be67` (each `node_modules` junction needs `cmd /c rmdir` first), and **the ledger's old assets**.
