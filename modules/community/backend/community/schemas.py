@@ -170,7 +170,7 @@ class ChannelIn(BaseModel):
         return value
 
 
-class Order(BaseModel):
+class ChannelOrder(BaseModel):
     """Every open channel's id, in its new order."""
 
     model_config = ConfigDict(strict=True, extra="forbid")
@@ -189,7 +189,7 @@ class Order(BaseModel):
 # --- what community answers ------------------------------------------------------------------
 
 
-class Person(Answer):
+class Author(Answer):
     #: None for what posts by itself: an announcement's author is the site, badge "Automatic".
     id: Id | None
     name: str
@@ -225,7 +225,7 @@ class MessageView(Answer):
     id: Id
     at: When
     edited: bool
-    author: Person | None
+    author: Author | None
     html: str | None
     reply_to: ReplyTo | None
     #: A channel message's thread, once it has one.
@@ -246,7 +246,7 @@ class Messages(Answer):
     before: Id | None
 
 
-class Thread(Answer):
+class ThreadView(Answer):
     root: MessageView
     items: list[MessageView]
 
@@ -282,17 +282,17 @@ class Online(Answer):
 
 class Community(Answer):
     channels: list[ChannelCard]
-    artists: list[Person]
+    artists: list[Author]
     fans: int
     online: Online
     #: The kernel's sign-up mode: open, invite or closed.
     sign_up: str
 
 
-class People(Answer):
+class Mentionable(Answer):
     """The mention picker: up to 8 who may read the channel, by name."""
 
-    items: list[Person]
+    items: list[Author]
 
 
 class Ticket(Answer):

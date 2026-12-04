@@ -99,6 +99,28 @@
       "conflicts": []
     },
     {
+      "id": "community",
+      "name": "Community",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "community",
+      "summary": "Live channels where members talk, reply in threads and mention each other",
+      "use_when": [
+        "Members and fans should talk to each other in channels, live",
+        "New releases and posts should announce themselves in a channel",
+        "A channel should be for a role, or for a paid plan's members"
+      ],
+      "avoid_when": [
+        "People discuss one post or work under it: that's comments",
+        "Only staff talk to visitors: that's contact"
+      ],
+      "requires": {
+        "kernel": "^0.1",
+        "modules": {}
+      },
+      "conflicts": []
+    },
+    {
       "id": "contact",
       "name": "Contact",
       "version": "0.1.2",

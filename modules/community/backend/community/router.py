@@ -19,14 +19,14 @@ from community.schemas import (
     AdminChannel,
     AdminChannels,
     ChannelIn,
+    ChannelOrder,
     Community,
     Edit,
+    Mentionable,
     Messages,
     MessageView,
     NewMessage,
-    Order,
-    People,
-    Thread,
+    ThreadView,
     Ticket,
 )
 from kernel import (
@@ -86,13 +86,13 @@ async def messages(
     return answer(Messages, await service.page(db, who, slug, before), headers=NO_STORE)
 
 
-@router.get("/messages/{id}/thread", response_model=Thread)
+@router.get("/messages/{id}/thread", response_model=ThreadView)
 async def thread(
     id: uuid.UUID, person: Any = Depends(optional_user), db: AsyncSession = Depends(get_db)
 ) -> Response:
     """A channel message and its thread, oldest first."""
     who = await service.reader(db, person)
-    return answer(Thread, await service.thread(db, who, id), headers=NO_STORE)
+    return answer(ThreadView, await service.thread(db, who, id), headers=NO_STORE)
 
 
 @router.post("/channels/{slug}/messages", status_code=201, response_model=MessageView)
@@ -135,7 +135,7 @@ async def delete(
     return Response(status_code=204)
 
 
-@router.get("/channels/{slug}/people", response_model=People)
+@router.get("/channels/{slug}/people", response_model=Mentionable)
 async def people(
     slug: Slug,
     q: Annotated[str | None, Query(max_length=service.MAX_QUERY)] = None,
@@ -147,7 +147,7 @@ async def people(
     if person.email_verified_at is None:
         raise Problem("community.email_unverified", 403, "Verify your email address first.")
     who = await service.reader(db, person)
-    return answer(People, {"items": await service.people(db, who, slug, q)}, headers=NO_STORE)
+    return answer(Mentionable, {"items": await service.people(db, who, slug, q)}, headers=NO_STORE)
 
 
 @router.post("/live/ticket", response_model=Ticket)
@@ -194,7 +194,7 @@ async def create_channel(
 
 @router.put("/admin/channels/order", response_model=AdminChannels)
 async def order_channels(
-    body: Order, _: Any = Depends(MANAGE), db: AsyncSession = Depends(get_db)
+    body: ChannelOrder, _: Any = Depends(MANAGE), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
     """The open channels in their new order."""
     found = await service.order_channels(db, body.ids)
