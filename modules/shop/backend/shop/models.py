@@ -212,6 +212,11 @@ class Order(Base):
     receipt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     shipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: When staff refunded it, before payments' event says the money went back:
+    #: from then it isn't shipped (Codex on #219).
+    refund_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: When its buyer was erased (privacy): a payment heard after doesn't bring them back.
+    forgotten_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class OrderLine(Base):
@@ -227,13 +232,18 @@ class OrderLine(Base):
     order_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("shop_order.id", ondelete="CASCADE")
     )
+    # RESTRICT: a variant an order names is never deleted, and a delete racing a
+    # checkout that names it waits for it, then fails (CodeRabbit on #219).
     variant_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("shop_variant.id", ondelete="SET NULL")
+        UUID(as_uuid=True), ForeignKey("shop_variant.id", ondelete="RESTRICT")
     )
     product_title: Mapped[str] = mapped_column(String(MAX_TITLE))
     variant_label: Mapped[str] = mapped_column(String(MAX_LABEL))
     unit_price: Mapped[int] = mapped_column(Integer)
     quantity: Mapped[int] = mapped_column(SmallInteger)
     ships: Mapped[bool] = mapped_column(Boolean)
+    #: Whether checkout held its quantity (the variant's stock was limited then), so
+    #: the order's end gives back what it held whatever the stock is by then.
+    held: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     delivers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
     position: Mapped[int] = mapped_column(SmallInteger, default=0)

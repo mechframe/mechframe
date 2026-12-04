@@ -2,9 +2,11 @@
 are, `Options(path="/shop")` by default (Vibrant Mindz's `"/marketplace"`).
 
 Every address shop makes starts there: a product's page (`<path>/product/<slug>`),
-search's and the sitemap's links, the receipt's, and Stripe's return addresses
+search's links, the receipt's, and Stripe's return addresses
 (`<path>/thanks?order=<key>` and `<path>/cart`). A site whose shop isn't at
-`/shop` draws its pages there itself; shop's server copy at `/shop` moves there.
+`/shop` draws its pages there itself; shop's server copy at `/shop` moves there,
+and shop gives the sitemap nothing: the site's own server copy lists those
+pages (with `shop.public.page(db, slug)` for each product's).
 """
 
 from __future__ import annotations

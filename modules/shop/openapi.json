@@ -1739,6 +1739,18 @@
             ],
             "title": "Refunded At"
           },
+          "refund_asked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Asked At"
+          },
           "refundable": {
             "type": "boolean",
             "title": "Refundable"
@@ -1771,6 +1783,7 @@
           "receipt_at",
           "shipped_at",
           "refunded_at",
+          "refund_asked_at",
           "refundable"
         ],
         "title": "AdminOrder"

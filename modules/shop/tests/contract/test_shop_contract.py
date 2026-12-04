@@ -6,6 +6,8 @@ orders, each route's access too."""
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import json
 from typing import Any
 
@@ -428,6 +430,84 @@ async def test_a_dashboard_refund_after_shipping_keeps_the_stock_out(browser: Br
     assert await browser.held(made["id"]) == [(3, 0)]
 
 
+async def test_shipping_is_refused_while_its_refund_is_underway(browser: Browser) -> None:
+    """Codex on #219: refunded, the order stays paid until payments' event is
+    heard; a ship in that window would mail the buyer and keep the stock out."""
+    await browser.ready()
+    await browser.rates(US)
+    made = await browser.product(variants=[{"label": "CD", "price": 1500, "stock": 4}])
+    started = await browser.stranger().checkout((_variant(made), 1))
+    await browser.pay(started)
+    refunded = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/refund")
+    assert refunded.status_code == 200, refunded.text
+    assert refunded.json()["refundable"] is False
+    assert refunded.json()["refund_asked_at"] is not None
+    waiting = (await browser.orders(view="to_ship", q=str(refunded.json()["number"])))["items"]
+    assert started.order_id not in [each["id"] for each in waiting]
+    shipped = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
+    assert shipped.status_code == 409
+    assert shipped.json()["code"] == "shop.refund_underway"
+    await browser.run_jobs()
+    order = await browser.order(started.order_id)
+    assert (order["status"], order["fulfilment"]) == ("refunded", "none")
+    assert await browser.held(made["id"]) == [(4, 0)]
+
+
+async def test_a_save_read_before_a_sale_can_t_put_the_sold_one_back(browser: Browser) -> None:
+    """Codex on #219: a sale changes the stock, so it changes the product's
+    version too, and the editor's save from before it is 409 `shop.changed`."""
+    await browser.ready()
+    await browser.rates(US)
+    made = await browser.product(variants=[{"label": "CD", "price": 1500, "stock": 5}])
+    read = await browser.admin_product(made["id"])
+    started = await browser.stranger().checkout((_variant(made), 1))
+    await browser.pay(started)
+    as_read = [
+        {"id": each["id"], "label": each["label"], "price": each["price"], "stock": each["stock"]}
+        for each in read["variants"]
+    ]
+    stale = await browser.http.patch(
+        f"{ADMIN}/products/{made['id']}", json={"version": read["version"], "variants": as_read}
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "shop.changed"
+    assert await browser.held(made["id"]) == [(4, 0)]
+
+
+async def test_a_hold_goes_back_when_its_stock_was_made_unlimited_meanwhile(
+    browser: Browser,
+) -> None:
+    """Codex on #219: a variant made unlimited while a checkout holds it still
+    has that hold given back when the checkout ends, so a limit set again later
+    starts from what's really held."""
+    await browser.ready()
+    await browser.rates(US)
+    made = await browser.product(variants=[{"label": "Print", "price": 4000, "stock": 2}])
+    started = await browser.stranger().checkout((_variant(made), 1))
+    assert await browser.held(made["id"]) == [(2, 1)]
+    product = await browser.admin_product(made["id"])
+    unlimited = await browser.http.patch(
+        f"{ADMIN}/products/{made['id']}",
+        json={
+            "version": product["version"],
+            "variants": [{"id": _variant(made), "label": "Print", "price": 4000, "stock": None}],
+        },
+    )
+    assert unlimited.status_code == 200, unlimited.text
+    await browser.expire(started)
+    assert await browser.held(made["id"]) == [(None, 0)]
+    product = await browser.admin_product(made["id"])
+    limited = await browser.http.patch(
+        f"{ADMIN}/products/{made['id']}",
+        json={
+            "version": product["version"],
+            "variants": [{"id": _variant(made), "label": "Print", "price": 4000, "stock": 0}],
+        },
+    )
+    assert limited.status_code == 200, limited.text
+    assert await browser.held(made["id"]) == [(0, 0)]
+
+
 async def test_a_product_an_order_names_can_t_be_deleted_or_lose_its_variant(
     browser: Browser,
 ) -> None:
@@ -493,8 +573,9 @@ async def test_orders_are_listed_by_view_counted_exported_and_on_the_dashboard(
     await browser.ready()
     await browser.rates(US)
     made = await browser.product()
+    email = f"{unique('listed')}@example.test"
     started = await browser.stranger().checkout((_variant(made), 1))
-    await browser.pay(started)
+    await browser.pay(started, email=email)
     order = await browser.order(started.order_id)
     to_ship = await browser.orders(view="to_ship", q=str(order["number"]))
     assert [each["id"] for each in to_ship["items"]] == [started.order_id]
@@ -506,9 +587,53 @@ async def test_orders_are_listed_by_view_counted_exported_and_on_the_dashboard(
     assert f"\n{order['number']}," in exported.json()["csv"]
     attention = await browser.http.get("/api/kernel/admin/attention")
     assert "shop.to_ship" in [each["key"] for each in attention.json()["items"]]
+    receipts = [m for m in await browser.mail(email) if "Your order" in m["subject"]]
     receipt = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/receipt")
     assert receipt.status_code == 200, receipt.text
     assert receipt.json()["receipt_at"] is not None
+    await browser.run_jobs()
+    again = [m for m in await browser.mail(email) if "Your order" in m["subject"]]
+    assert len(again) == len(receipts) + 1
+
+
+async def test_the_export_keeps_a_carriage_return_inside_its_cell(browser: Browser) -> None:
+    """CodeRabbit on #219: a record ends with CRLF, so a CR inside a cell is
+    quoted and the order stays one record."""
+    await browser.ready()
+    await browser.rates(US)
+    made = await browser.product()
+    started = await browser.stranger().checkout((_variant(made), 1))
+    await browser.pay(started)
+    shipped = await browser.http.post(
+        f"{ADMIN}/orders/{started.order_id}/ship", json={"tracking": "AB\rCD"}
+    )
+    assert shipped.status_code == 200, shipped.text
+    number = str(shipped.json()["number"])
+    exported = await browser.http.get(
+        f"{ADMIN}/orders/export", params={"view": "shipped", "q": number}
+    )
+    rows = list(csv.reader(io.StringIO(exported.json()["csv"], newline="")))
+    header, *records = rows
+    mine = [row for row in records if row[header.index("number")] == number]
+    assert len(mine) == 1
+    assert mine[0][header.index("tracking")] == "AB\rCD"
+
+
+async def test_null_clears_about_and_category_and_is_refused_elsewhere(browser: Browser) -> None:
+    """CodeRabbit on #219: a field left out is kept; `null` would keep it too,
+    silently, so it's refused for every field but the two it clears."""
+    await browser.as_new("editor")
+    made = await browser.product(publish=False)
+    for field in ("title", "variants", "slug"):
+        refused = await browser.http.patch(
+            f"{ADMIN}/products/{made['id']}", json={"version": made["version"], field: None}
+        )
+        assert refused.status_code == 422, (field, refused.text)
+    cleared = await browser.http.patch(
+        f"{ADMIN}/products/{made['id']}",
+        json={"version": made["version"], "about": None, "category": None},
+    )
+    assert cleared.status_code == 200, cleared.text
 
 
 async def test_rates_are_saved_whole_and_a_country_takes_at_most_five(browser: Browser) -> None:

@@ -15,8 +15,9 @@ export const MAX_LINES = 25;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMPTY: readonly CartLine[] = Object.freeze([]);
 
+/** A whole number from 1 to 10: a fraction is cut to its whole part. */
 function clamp(quantity: number): number {
-  return Math.min(MAX_QUANTITY, Math.max(1, quantity));
+  return Math.min(MAX_QUANTITY, Math.max(1, Math.trunc(quantity)));
 }
 
 /** Lines read back from storage: anything malformed dropped, each quantity kept to 1 to 10, one line a variant, 25 at most. */
@@ -42,8 +43,9 @@ export function parseCart(raw: string | null): CartLine[] {
   return lines;
 }
 
-/** `quantity` more of a variant: a new line goes last; past 10 it stays 10; a 26th line isn't added. */
+/** `quantity` more of a variant: a new line goes last; past 10 it stays 10; a 26th line isn't added; a quantity that isn't a number adds nothing. */
 export function added(lines: readonly CartLine[], variantId: string, quantity = 1): CartLine[] {
+  if (!Number.isFinite(quantity)) return [...lines];
   const at = lines.findIndex((line) => line.variant_id === variantId);
   if (at === -1) {
     return lines.length >= MAX_LINES ? [...lines] : [...lines, { variant_id: variantId, quantity: clamp(quantity) }];
@@ -51,10 +53,12 @@ export function added(lines: readonly CartLine[], variantId: string, quantity = 
   return lines.map((line, index) => (index === at ? { ...line, quantity: clamp(line.quantity + quantity) } : line));
 }
 
-/** A variant's line set to `quantity`, kept to 1 to 10; 0 or less takes the line out. */
+/** A variant's line set to `quantity`'s whole part, kept to 1 to 10; under 1 takes the line out; not a number changes nothing. */
 export function withQuantity(lines: readonly CartLine[], variantId: string, quantity: number): CartLine[] {
-  if (quantity <= 0) return without(lines, variantId);
-  return lines.map((line) => (line.variant_id === variantId ? { ...line, quantity: clamp(Math.trunc(quantity)) } : line));
+  if (!Number.isFinite(quantity)) return [...lines];
+  const whole = Math.trunc(quantity);
+  if (whole <= 0) return without(lines, variantId);
+  return lines.map((line) => (line.variant_id === variantId ? { ...line, quantity: clamp(whole) } : line));
 }
 
 /** The cart without a variant's line. */

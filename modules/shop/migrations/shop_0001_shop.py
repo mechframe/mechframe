@@ -187,6 +187,8 @@ def upgrade() -> None:
         sa.Column("receipt_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("shipped_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("refunded_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("refund_asked_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("forgotten_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint(
             "status IN ('pending', 'paid', 'expired', 'refunded')",
             name=op.f("ck_shop_order_status_known"),
@@ -229,6 +231,7 @@ def upgrade() -> None:
         sa.Column("unit_price", sa.Integer(), nullable=False),
         sa.Column("quantity", sa.SmallInteger(), nullable=False),
         sa.Column("ships", sa.Boolean(), nullable=False),
+        sa.Column("held", sa.Boolean(), server_default="false", nullable=False),
         sa.Column(
             "delivers", postgresql.JSONB(astext_type=sa.Text()), server_default="[]", nullable=False
         ),
@@ -247,7 +250,7 @@ def upgrade() -> None:
             ["variant_id"],
             ["shop_variant.id"],
             name=op.f("fk_shop_order_line_variant_id_shop_variant"),
-            ondelete="SET NULL",
+            ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_shop_order_line")),
     )

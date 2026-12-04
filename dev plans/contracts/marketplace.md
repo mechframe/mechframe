@@ -126,5 +126,14 @@ No kernel change. VM Website gets each PR's number at its push and landing.
   - **The export** is `GET /admin/orders/export` answering `{filename, csv}` (every route answers JSON, `tests/test_openapi.py`), not `GET /admin/orders.csv`.
   - **Rate limits** on `POST /quote` (60 a minute) and `GET /orders/view/{key}` (30 a minute) too; `GET /admin/refs?for=about|delivers` and `GET /admin/refs/pick` for the editor's two pickers.
   - **Variants:** dropping one an order names is 409 `shop.variant_sold`; stock set below what checkouts hold is 422 `shop.stock_held`.
+  - **Codex on #219:** a sale or a refund's restock changes the product's version, so an editor's save read before it is 409 `shop.changed`; an order line keeps whether checkout held it (`held`), so its hold goes back even if the stock was made unlimited meanwhile; and a refund asked marks the order (`refund_asked_at`), which shipping refuses (409 `shop.refund_underway`) until payments' event turns it refunded.
   - **Server copy** moves `/shop` to the site's path when hook 12 moves it, and `shop.public.page(db, slug)` answers a product's page for the site's own server copy.
+  - **CodeRabbit on #219:**
+    - An order line's key to its variant is RESTRICT, not SET NULL. A delete racing a checkout that names the variant waits for it, then is 409 `shop.in_use` or `shop.variant_sold`; a checkout whose variant was deleted meanwhile is 409 `shop.sold_out`.
+    - A rates save holds an advisory lock to its commit.
+    - An erased buyer's order keeps no identity when its payment is heard after (`forgotten_at`).
+    - The export holds pending orders too.
+    - A refund's restock stops at the stock limit, and stock changes take the variants in id order, their products first.
+    - `null` clears only `about` and `category`; it's refused for the other fields.
+    - The CSV ends each record with CRLF, and the cart keeps whole quantities.
   - **Two PRs:** 0.1.0 is the backend and `public.ts`'s eight hooks (the cart's Vitest with it); Marketplace › Products, its editor and Orders to the boards, and the slot `shop.order.actions`, are 0.1.1.

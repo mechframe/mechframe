@@ -499,6 +499,8 @@ export interface components {
             shipped_at: string | null;
             /** Refunded At */
             refunded_at: string | null;
+            /** Refund Asked At */
+            refund_asked_at: string | null;
             /** Refundable */
             refundable: boolean;
         };

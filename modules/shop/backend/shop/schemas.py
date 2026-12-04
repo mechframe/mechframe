@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from kernel import Answer, Id, When
 from shop.models import (
@@ -98,6 +98,19 @@ class ProductChange(_Body):
     images: list[str] | None = Field(default=None, max_length=MAX_IMAGES)
     about: ThingIn | None = None
     variants: list[VariantIn] | None = Field(default=None, min_length=1, max_length=MAX_VARIANTS)
+
+    @model_validator(mode="after")
+    def _null_clears_only_about_and_category(self) -> ProductChange:
+        """A field left out keeps its value; `null` clears `about` and `category`
+        and is refused for any other field, which has nothing to clear to."""
+        for name in KEPT_UNLESS_SENT:
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} can't be null: leave it out to keep it.")
+        return self
+
+
+#: ProductChange's fields that `null` can't clear.
+KEPT_UNLESS_SENT = ("title", "slug", "line", "description", "tags", "images", "variants")
 
 
 class PublishProduct(_Body):
@@ -456,7 +469,9 @@ class AdminOrder(Answer):
     receipt_at: When | None
     shipped_at: When | None
     refunded_at: When | None
-    #: Refund is offered: paid, and not shipped.
+    #: When staff asked payments to refund it; until payments' event, it isn't shipped.
+    refund_asked_at: When | None
+    #: Refund is offered: paid, not shipped, and no refund asked yet.
     refundable: bool
 
 

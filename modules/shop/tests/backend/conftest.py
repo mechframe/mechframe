@@ -97,6 +97,7 @@ async def pending_order(database: Database, variant: uuid.UUID, quantity: int = 
                 unit_price=90000,
                 quantity=quantity,
                 ships=True,
+                held=True,
                 delivers=[],
                 position=0,
             )

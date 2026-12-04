@@ -44,7 +44,7 @@ from typing import Any
 
 from media import public as media
 from payments import public as payments
-from sqlalchemy import delete, exists, func, or_, select, text, update
+from sqlalchemy import case, delete, exists, func, null, or_, select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
@@ -68,6 +68,7 @@ from shop.events import OrderPaid, OrderRefunded
 from shop.models import (
     MAX_QUANTITY,
     MAX_SLUG,
+    MAX_STOCK,
     Order,
     OrderLine,
     Product,
@@ -97,6 +98,10 @@ MAX_EXPORT = 5000
 #: answers 503 `shop.busy`: the other is with Stripe, a second or two.
 LOCK_WAIT = "8s"
 SLUG_CONSTRAINT = "uq_shop_product_slug"
+#: An order line's key to its variant: RESTRICT, so a variant an order names stays.
+LINE_VARIANT = "fk_shop_order_line_variant_id_shop_variant"
+#: shop's advisory lock on the rates: a save holds it from its delete to its commit.
+RATES_LOCK = {"class": 84712087, "id": 1}
 #: Postgres' "lock not available": a lock wait ran out.
 LOCK_NOT_AVAILABLE = "55P03"
 _COUNTRY = re.compile(r"[A-Z]{2}")
@@ -411,6 +416,15 @@ def _delivers_kept(sent: Sequence[dict[str, str]]) -> list[dict[str, str]]:
     return kept
 
 
+def _variant_sold() -> Problem:
+    return Problem(
+        "shop.variant_sold",
+        409,
+        "Orders name that variant, so it stays: set its stock to 0 instead.",
+        errors={"variants": ["Orders name that variant: set its stock to 0 instead."]},
+    )
+
+
 async def _set_variants(
     db: AsyncSession, product: Product, sent: Sequence[dict[str, Any]], *, new: bool
 ) -> list[str]:
@@ -458,14 +472,16 @@ async def _set_variants(
     dropped = [row for ident, row in existing.items() if ident not in keep]
     if dropped:
         if await _sold(db, [row.id for row in dropped]):
-            raise Problem(
-                "shop.variant_sold",
-                409,
-                "Orders name that variant, so it stays: set its stock to 0 instead.",
-                errors={"variants": ["Orders name that variant: set its stock to 0 instead."]},
-            )
-        for row in dropped:
-            await db.delete(row)
+            raise _variant_sold()
+        try:
+            async with db.begin_nested():
+                for row in dropped:
+                    await db.delete(row)
+                await db.flush()
+        except IntegrityError as error:
+            if LINE_VARIANT in str(error.orig):
+                raise _variant_sold() from None
+            raise
         changed.append("variants")
     await db.flush()
     return changed
@@ -556,6 +572,8 @@ async def change(
     if fields.get("slug") is not None and fields["slug"] != product.slug:
         await _free(db, fields["slug"], product.id)
         product.slug, changed = fields["slug"], [*changed, "slug"]
+        # Now, so a slug taken meanwhile is 409 before a later read's autoflush (CodeRabbit).
+        await _flushed(db, product.slug)
     if fields.get("line") is not None and fields["line"].strip() != product.line:
         product.line, changed = fields["line"].strip(), [*changed, "line"]
     if fields.get("description") is not None and fields["description"] != product.description_md:
@@ -650,19 +668,30 @@ async def unpublish(db: AsyncSession, product_id: uuid.UUID, *, by: uuid.UUID) -
     return product
 
 
+def _in_use() -> Problem:
+    return Problem(
+        "shop.in_use",
+        409,
+        "Orders name this product, so it stays in their history: unpublish it instead.",
+    )
+
+
 async def remove(db: AsyncSession, product_id: uuid.UUID, *, by: uuid.UUID) -> None:
     """Gone, with its terms, pictures' uses and search document; 409
     `shop.in_use` while an order names it."""
     product = await get(db, product_id, lock=True)
     if await _sold_products(db, [product.id]):
-        raise Problem(
-            "shop.in_use",
-            409,
-            "Orders name this product, so it stays in their history: unpublish it instead.",
-        )
+        raise _in_use()
     slug = product.slug
-    await db.delete(product)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            await db.delete(product)
+            await db.flush()
+    except IntegrityError as error:
+        # A checkout naming it committed after the check above: the key held it.
+        if LINE_VARIANT in str(error.orig):
+            raise _in_use() from None
+        raise
     await taxonomy.untag_all(db, CONTENT_TYPE, product_id)
     await media.release(db, owner=owner(product_id))
     await search.remove(db, CONTENT_TYPE, product_id)
@@ -872,9 +901,14 @@ async def live(db: AsyncSession, slug: str) -> Product | None:
     return await db.scalar(select(Product).where(Product.slug == slug, lifecycle.visible(Product)))
 
 
-async def cards(db: AsyncSession, products: Sequence[Product]) -> list[dict[str, Any]]:
+async def cards(
+    db: AsyncSession,
+    products: Sequence[Product],
+    variants: dict[uuid.UUID, list[Variant]] | None = None,
+) -> list[dict[str, Any]]:
     ids = [row.id for row in products]
-    variants = await _variants_of(db, ids)
+    if variants is None:
+        variants = await _variants_of(db, ids)
     terms = await terms_of(db, ids)
     pictures = await _pictures(db, ids)
     money = await payments.currency(db)
@@ -903,8 +937,10 @@ async def cards(db: AsyncSession, products: Sequence[Product]) -> list[dict[str,
 
 async def shown(db: AsyncSession, product: Product) -> dict[str, Any]:
     """A live product as its page draws it."""
-    (card,) = await cards(db, [product])
-    variants = (await _variants_of(db, [product.id]))[product.id]
+    read = await _variants_of(db, [product.id])
+    # The card's and the variants' sold out from one read of the rows (CodeRabbit).
+    (card,) = await cards(db, [product], read)
+    variants = read[product.id]
     return {
         **card,
         "description_html": product.description_html,
@@ -1268,11 +1304,21 @@ async def checkout(
                 unit_price=line.variant.price,
                 quantity=line.quantity,
                 ships=line.variant.ships,
+                held=line.variant.stock is not None,
                 delivers=list(line.variant.delivers),
                 position=position,
             )
         )
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            await db.flush()
+    except IntegrityError as error:
+        if LINE_VARIANT not in str(error.orig):
+            raise
+        # Deleted since the cart was read: gone, as a sold out one is.
+        sent = [line.variant_id for line in cart]
+        kept = set(await db.scalars(select(Variant.id).where(Variant.id.in_(sent))))
+        raise _sold_out([ident for ident in sent if ident not in kept]) from None
     return started.url
 
 
@@ -1313,19 +1359,48 @@ async def lines_of(
 
 async def _stock(db: AsyncSession, lines: Sequence[OrderLine], *, take: int, release: int) -> None:
     """Each line's variant's stock less `take` of its quantity, and its hold less
-    `release` of it; a variant with no limit has neither."""
-    for line in lines:
-        if line.variant_id is None:
+    `release` of it if checkout held it (whatever the stock is by now: Codex on
+    #219); a variant with no limit keeps none. Stock taken or given back changes
+    the products' version, so an editor's save read before it is refused rather
+    than putting a sold one back on sale (Codex on #219)."""
+    # Variants in id order, as `_hold` takes them, so a checkout and a payment never
+    # wait on each other in a ring; their products first, as an editor's save does.
+    ordered = sorted(
+        (line for line in lines if line.variant_id is not None),
+        key=lambda each: str(each.variant_id),
+    )
+    if take and ordered:
+        await db.execute(
+            update(Product)
+            .where(
+                Product.id.in_(
+                    select(Variant.product_id).where(
+                        Variant.id.in_([line.variant_id for line in ordered]),
+                        Variant.stock.is_not(None),
+                    )
+                )
+            )
+            .values(version=Product.version + 1)
+        )
+    for line in ordered:
+        taken = take * line.quantity
+        released = release * line.quantity if line.held else 0
+        if not taken and not released:
             continue
         await db.execute(
             update(Variant)
-            .where(Variant.id == line.variant_id, Variant.stock.is_not(None))
+            .where(Variant.id == line.variant_id)
             .values(
-                # Never below what stays held: the stock check holds whatever came first.
-                stock=func.greatest(
-                    Variant.stock - take * line.quantity, Variant.held - release * line.quantity, 0
+                # Never below what stays held: the stock check holds whatever came first;
+                # never above the column's limit, so a refund's restock always fits.
+                stock=case(
+                    (Variant.stock.is_(None), null()),
+                    else_=func.least(
+                        func.greatest(Variant.stock - taken, Variant.held - released, 0),
+                        MAX_STOCK,
+                    ),
                 ),
-                held=func.greatest(Variant.held - release * line.quantity, 0),
+                held=func.greatest(Variant.held - released, 0),
             )
         )
 
@@ -1395,11 +1470,13 @@ async def _settle(db: AsyncSession, order: Order) -> bool:
     order.subtotal, order.shipping = found.subtotal, found.shipping
     order.tax, order.total = found.tax, found.total
     order.paid_at = found.paid_at or clock.now()
-    order.email = buyer.email or None
-    order.name = buyer.name or None
-    order.address = dict(buyer.address) if buyer.address else None
     order.rate_label = buyer.rate_label
-    order.card_last4 = buyer.card_last4
+    if order.forgotten_at is None:
+        order.email = buyer.email or None
+        order.name = buyer.name or None
+        order.address = dict(buyer.address) if buyer.address else None
+        order.card_last4 = buyer.card_last4
+    # else: its buyer was erased before Stripe's notice; Stripe's copy isn't brought back.
     await db.flush()
     await _receipt(db, order, lines)
     await notifications.notify_holders(
@@ -1560,9 +1637,17 @@ async def mine(db: AsyncSession, user_id: uuid.UUID, cursor: str | None) -> dict
 # --- orders, the admin's ---------------------------------------------------------------------
 
 
+#: Paid, to ship, and no refund asked: the orders waiting on staff to ship them.
+_TO_SHIP = (
+    Order.status == "paid",
+    Order.fulfilment == "to_ship",
+    Order.refund_asked_at.is_(None),
+)
+
+
 def _viewed(statement: Any, view: str | None) -> Any:
     if view == "to_ship":
-        return statement.where(Order.status == "paid", Order.fulfilment == "to_ship")
+        return statement.where(*_TO_SHIP)
     if view == "shipped":
         return statement.where(Order.status == "paid", Order.fulfilment == "shipped")
     if view == "digital":
@@ -1594,7 +1679,7 @@ async def counts(db: AsyncSession) -> dict[str, int]:
     row = (
         await db.execute(
             select(
-                func.count().filter(Order.status == "paid", Order.fulfilment == "to_ship"),
+                func.count().filter(*_TO_SHIP),
                 func.count().filter(Order.status == "paid", Order.fulfilment == "shipped"),
                 func.count().filter(Order.status == "paid", Order.fulfilment == "none"),
                 func.count().filter(Order.status == "refunded"),
@@ -1716,13 +1801,22 @@ async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
         "receipt_at": _when(order.receipt_at),
         "shipped_at": _when(order.shipped_at),
         "refunded_at": _when(order.refunded_at),
-        "refundable": order.status == "paid" and order.fulfilment != "shipped",
+        "refund_asked_at": _when(order.refund_asked_at),
+        "refundable": (
+            order.status == "paid"
+            and order.fulfilment != "shipped"
+            and order.refund_asked_at is None
+        ),
     }
 
 
 async def ship(db: AsyncSession, order_id: uuid.UUID, tracking: str, *, by: uuid.UUID) -> Order:
     """Marked shipped, with its tracking, and the buyer told; 409 `shop.not_to_ship` otherwise."""
     order = await get_order(db, order_id, lock=True)
+    if order.refund_asked_at is not None and order.status == "paid":
+        raise Problem(
+            "shop.refund_underway", 409, "This order is being refunded, so it doesn't ship."
+        )
     if order.status != "paid" or order.fulfilment != "to_ship":
         raise Problem("shop.not_to_ship", 409, "This order has nothing waiting to ship.")
     order.fulfilment = "shipped"
@@ -1765,8 +1859,12 @@ async def refund(db: AsyncSession, order_id: uuid.UUID, *, by: uuid.UUID) -> Ord
         )
     if order.status != "paid":
         raise Problem("shop.not_paid", 409, "Only a paid order can be refunded.")
-    await payments.refund(db, str(order.checkout_id), by=by)
+    done = await payments.refund(db, str(order.checkout_id), by=by)
+    if done.status != "failed":
+        # Until payments' event turns it refunded, it's paid: shipping checks this.
+        order.refund_asked_at = order.refund_asked_at or clock.now()
     audit.record(db, "shop.order.refund_asked", actor=by, target=(ORDER_TYPE, order.id))
+    await db.flush()
     return order
 
 
@@ -1791,7 +1889,8 @@ async def export(db: AsyncSession, *, view: str | None, q: str | None) -> dict[s
     )
     lines = await lines_of(db, [row.id for row in rows])
     out = io.StringIO()
-    writer = csv.writer(out, lineterminator="\n")
+    # The default CRLF ends a record, so a carriage return inside a cell is quoted.
+    writer = csv.writer(out)
     writer.writerow(
         [
             "number",
@@ -1875,6 +1974,8 @@ async def save_rates(db: AsyncSession, sent: Sequence[dict[str, Any]], *, by: uu
                 "shop.too_many_rates",
                 f"{country} has more than {MAX_RATES_A_COUNTRY} rates: Stripe's page shows 5.",
             )
+    # One save at a time, from its delete to its commit, so two never keep both lists.
+    await db.execute(text("SELECT pg_advisory_xact_lock(:class, :id)"), RATES_LOCK)
     await db.execute(delete(Rate))
     for position, each in enumerate(sent):
         db.add(
@@ -1896,9 +1997,7 @@ async def save_rates(db: AsyncSession, sent: Sequence[dict[str, Any]], *, by: uu
 
 
 async def to_ship_item(db: AsyncSession) -> attention.Item | None:
-    waiting = await db.scalar(
-        select(func.count()).where(Order.status == "paid", Order.fulfilment == "to_ship")
-    )
+    waiting = await db.scalar(select(func.count()).where(*_TO_SHIP))
     if not waiting:
         return None
     what = "1 order is waiting to ship" if waiting == 1 else f"{waiting} orders are waiting to ship"
@@ -1952,12 +2051,9 @@ def _theirs(user_id: uuid.UUID | None, address: str | None) -> Any:
 
 
 async def theirs(db: AsyncSession, user_id: uuid.UUID | None, address: str | None) -> list[Order]:
+    """Every order of theirs, whatever its state, as `forget` finds them: the export's."""
     return list(
-        await db.scalars(
-            select(Order)
-            .where(_theirs(user_id, address), Order.status.in_(("paid", "refunded")))
-            .order_by(Order.created_at)
-        )
+        await db.scalars(select(Order).where(_theirs(user_id, address)).order_by(Order.created_at))
     )
 
 
@@ -1966,5 +2062,12 @@ async def forget(db: AsyncSession, user_id: uuid.UUID | None, address: str | Non
     await db.execute(
         update(Order)
         .where(_theirs(user_id, address))
-        .values(user_id=None, email=None, name=None, address=None, card_last4=None)
+        .values(
+            user_id=None,
+            email=None,
+            name=None,
+            address=None,
+            card_last4=None,
+            forgotten_at=func.coalesce(Order.forgotten_at, clock.now()),
+        )
     )

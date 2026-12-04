@@ -5,7 +5,8 @@ about one (the release behind "Listen first", the painting in portfolio), and
 a variant delivers some (downloads' files). Its one pointer answers both, so
 the module that owns a thing can show "Used in" and hold its delete: "Sold
 as <product>" for a thing a variant delivers, "<product> in the shop" for one
-a product is about, each linked to the product's editor.
+a product is about, each linked to the product's editor
+(`/admin/shop/products/<id>`, the page shop 0.1.1 draws).
 """
 
 from __future__ import annotations
@@ -13,7 +14,8 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import String, cast, func, select
+from sqlalchemy import String, cast, column, func, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import refs
@@ -39,7 +41,12 @@ class Products(refs.Pointer):
             found.setdefault(thing, []).append(
                 refs.Use(f"{title} in the shop", f"{ADMIN_PRODUCTS}/{product_id}")
             )
-        item = func.jsonb_array_elements(Variant.delivers).table_valued("value").alias("item")
+        # Typed JSONB, so each element's ["id"] and ["type"] can be read (#219's e2e).
+        item = (
+            func.jsonb_array_elements(Variant.delivers)
+            .table_valued(column("value", JSONB))
+            .alias("item")
+        )
         delivered = await db.execute(
             select(item.c.value["id"].astext, Product.id, Product.title)
             .select_from(Variant)

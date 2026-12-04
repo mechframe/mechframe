@@ -79,6 +79,19 @@ describe("the cart's lines", () => {
   });
 });
 
+describe("a quantity that isn't a whole number", () => {
+  it("is cut to a whole one, and one that isn't a number changes nothing (CodeRabbit on #219)", () => {
+    const lines = [{ variant_id: A, quantity: 2 }];
+    expect(added([], A, 1.5)).toEqual([{ variant_id: A, quantity: 1 }]);
+    expect(added(lines, A, 2.9)).toEqual([{ variant_id: A, quantity: 4 }]);
+    expect(added(lines, A, Number.NaN)).toEqual(lines);
+    expect(added([], B, Number.POSITIVE_INFINITY)).toEqual([]);
+    expect(withQuantity(lines, A, 3.7)).toEqual([{ variant_id: A, quantity: 3 }]);
+    expect(withQuantity(lines, A, Number.NaN)).toEqual(lines);
+    expect(withQuantity(lines, A, 0.4)).toEqual([]);
+  });
+});
+
 describe("money and addresses", () => {
   it("shows minor units in the order's currency, and a product's page under the shop's path", () => {
     expect(money(2500, "usd", "en-US")).toBe("$25.00");
