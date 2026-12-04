@@ -1,9 +1,9 @@
 # Handoff
 
 Overwritten every session. This one: 2026-12-03, Claude Code on the owner's machine, session M4w, the main lane (one context compaction partway through).
-- **Landed:** #211, payments 0.1.0 (9aa46d5), the Marketplace's first PR.
-- **Open:** only this handoff's docs PR, which lands by `CLAUDE.md`'s rule. The side lane is mid-job on community 0.1.0 (`claude/community-backend-0-1-0-b2a4bd`, in its worktree, not pushed when this was written).
-- **`main`** was `9aa46d5` when this was written. Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
+- **Landed:** #211, payments 0.1.0 (9aa46d5), the Marketplace's first PR; then #213, payments 0.1.1, VM Website's board parity (PY1, PY2), with this handoff's changes.
+- **Open:** nothing of the main lane's; #212 (this close's docs) landed at aff650f. The side lane is mid-job on community 0.1.0 (`claude/community-backend-0-1-0-b2a4bd`, in its worktree, not pushed when this was written).
+- **`main`** holds #213 (payments 0.1.1) on top of aff650f. Progress is 85% (53 of 62). Step 5 (the Marketplace) is "next": payments is in, shop and downloads are left.
 
 ## State
 
@@ -17,6 +17,7 @@ Overwritten every session. This one: 2026-12-03, Claude Code on the owner's mach
   - `stripe` 17.1.0 is pinned with hashes. `harness/stripe_fake.py` stands in for Stripe (sessions, refunds, endpoints, signed notices, a hosted page), and `harness/probe_payments.py` is a seller the test support mounts.
   - **Tests:** 31 contract, 24 backend and 12 Vitest; backend coverage 92% at the first push; e2e in both themes with axe; `module-contract-lint` clean. The review threads (Codex, CodeRabbit) were answered in three fix pushes; the later two took CodeRabbit's follow-ups (Save waits for the read after a conflict; a dashboard refund first heard failed is kept; the fake keeps its deadline and its idempotency per mode). One, binding the fakes per app rather than per process, waits for its own PR.
   - **The contract's "Changes after approval"** lists every way it differs from §2 A.
+- **payments 0.1.1 (#213):** VM Website took 0.1.0 (its 129fa3a, on staging, Stripe not connected) and measured AdminPayments against its board. PY1: payments' small text was `font-size: var(--mf-type-small)`, invalid because the token is a whole `font`, so 16px; it's `font:` now, at the board's 14, 13 and 12px. PY2: the board's gaps and the side cards' 18px. `payments.spec.ts` measures both, in both themes at 1440 and 390, before its flow.
 - **The side lane** asked for, and got, one kernel change in community's PR: `get_db` and `module_is_on` take `HTTPConnection`, so a module's WebSocket route works. It overlaps #211 only in `kernel/tests/test_modules.py`, in different functions.
 - **Step 2b** has every PR in and waits for the owner's CORS and VM Website's measures.
 
@@ -27,6 +28,7 @@ Overwritten every session. This one: 2026-12-03, Claude Code on the owner's mach
 
 ## Open questions for the owner
 
+- **payments, VM Website's PY3 to PY6** (its Dev 39; the board or an ask, the owner's call, sent in one message): PY3, Check disabled before Stripe is connected and Open it primary while disabled (the board draws one primary, the next step's); PY4, steps 2 and 5's words; PY5, the money settings' Currency select and Sales tax switch; PY6, the Dashboard board's "The marketplace can't take payments yet" attention row, which nothing gives.
 - **Stripe:** test keys on staging, and the webhook endpoint in Stripe's dashboard (payments' `MODULE.md`, Install notes), for a test order on staging.
 - **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
 - **Removing the old worktrees** `discography-0-1-0`, `discography-single-from-file-2fee24`, `remote-control-standby-7caa13`, `roster-contract-owner-a7eeaa` and `featured-f5-f6-players-44be67` (each `node_modules` junction needs `cmd /c rmdir` first), and **the ledger's old assets**.

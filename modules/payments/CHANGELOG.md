@@ -1,5 +1,9 @@
 # Changelog: payments
 
+## 0.1.1
+
+- Fixed (VM Website's board check of 0.1.0, PY1 and PY2): Marketplace › Payments matches its AdminPayments board. The small text is the theme's `type.small` set as a whole `font`, no longer an invalid `font-size` that left it at 16px: a step's line and a provider's name 14px, the steps' count, a step's mark and a provider's line 13px, the money settings' note 12px. The spacing: the grid's columns 20px apart, a step's mark 14px from its words, a step's title 3px above its line, a provider's name 2px above its line, 4px below the progress bar, and the side column's cards 18px inside and 16px apart.
+
 ## 0.1.0
 
 - New (`dev plans/contracts/marketplace.md` §2 A, decision 0086): Stripe's hosted Checkout for any module through `payments.public` (`start`, `checkout`, `details`, `refund`, `connected`, `is_open`, `currency`, `seller`); Stripe's signed notices, each kept once, emitting `payments.checkout.completed`, `payments.checkout.expired` and `payments.refund.issued`; whole refunds, from the site or Stripe's dashboard, emitted once; Marketplace › Payments to VM Website's AdminPayments board, with Connect Stripe, the five steps, the notices' check and the money settings; the Dashboard's `payments.connect` step and `payments.notices` item; and the daily `payments.prune_events`.

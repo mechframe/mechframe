@@ -14,7 +14,7 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 3. The state (verified at the close)
 
-See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5), and this close's docs PR was the only open PR. The side lane is mid-job on community 0.1.0 (`2026-12-03-side-lane-community-continue.md`). If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
+See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5), #212 (the close's docs) and #213 (payments 0.1.1, VM Website's board parity), and no PR was open. The side lane is mid-job on community 0.1.0 (`2026-12-03-side-lane-community-continue.md`). If a PR is open when you start, land it first by `CLAUDE.md`'s rule.
 
 ## 4. The job, in order
 
@@ -35,6 +35,7 @@ See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5),
 
 - Stripe test keys on staging and the webhook endpoint in Stripe (payments' `MODULE.md`, Install notes); the bucket's CORS at Cloudflare (decision 0080).
 - Removing the old worktrees (`docs/HANDOFF.md` names them) and the ledger's old assets.
+- payments' PY3 to PY6 (`docs/HANDOFF.md`): VM Website sends them once the owner picks.
 - Whether other modules' dates follow TimeAgo's US order; whether media's captions "Replace" becomes "Replace captions".
 
 ## 6. Environment and traps

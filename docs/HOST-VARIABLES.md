@@ -328,7 +328,7 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `payments` 0.1.0 (experimental)
+### `payments` 0.1.1 (experimental)
 
 Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.
 

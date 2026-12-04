@@ -27,7 +27,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
-  | payments | 0.1.0 |
+  | payments | 0.1.1 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -36,7 +36,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
-- **Next, main lane** (`dev plans/2026-12-03-next-session-m4x-shop.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`). payments 0.1.0 is in (#211, decision 0086); shop 0.1.0 (decision 0087) is next, then downloads, hook 9's first user.
+- **Next, main lane** (`dev plans/2026-12-03-next-session-m4x-shop.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`). payments 0.1.0 is in (#211, decision 0086), with 0.1.1, VM Website's board parity (#213); shop 0.1.0 (decision 0087) is next, then downloads, hook 9's first user.
 - **Side lane**, in a worktree: M21, community 0.1.0 (`claude/community-backend-0-1-0-b2a4bd`, not pushed at M4w's close), carried on by `dev plans/2026-12-03-side-lane-community-continue.md`. Its PR also takes the kernel's `get_db` and `module_is_on` on `HTTPConnection`, so a module's socket opens (the main lane's OK). Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
@@ -52,6 +52,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - `stripe` 17.1.0 with hashes. A fake Stripe and a probe seller in the harness, so no suite calls Stripe.
   - Tests first: contract, backend, Vitest, and e2e in both themes; coverage 92%; `module-contract-lint` clean.
   - The review's threads in three fix pushes: refunds in part or failed, the notices' order, a currency lock, an index on `payments_refund.by`, and Save waiting for the read after a conflict.
+- **#213, payments 0.1.1:** VM Website's board check of 0.1.0 (its Dev 39, PY1 and PY2, the owner's OK). The small text is the theme's `type.small` set as a whole `font` (it was an invalid `font-size`, so 16px), and the board's spacing. Board checks in `payments.spec.ts`, both themes at 1440 and 390. PY3 to PY6 wait for the owner (`docs/HANDOFF.md`).
 - **The side lane** is mid-job on community 0.1.0.
 - **Docs PR:** this one. The ledger is republished.
 
