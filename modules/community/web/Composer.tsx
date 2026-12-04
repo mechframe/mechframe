@@ -71,7 +71,8 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ve
     typed.current = text;
   });
 
-  const waiting = Math.max(0, Math.ceil((waitUntil - Math.max(now, wait.data.at)) / 1000));
+  // Slow mode turned off ends a wait already counting (CodeRabbit on #214).
+  const waiting = channel.slow_seconds ? Math.max(0, Math.ceil((waitUntil - Math.max(now, wait.data.at)) / 1000)) : 0;
   useEffect(() => {
     if (waitUntil <= Date.now()) return undefined;
     const timer = setInterval(() => {

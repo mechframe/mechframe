@@ -64,10 +64,14 @@ export const keys = {
 /** The earlier pages loaded: their messages, oldest first, and where the next one starts. */
 export type Earlier = { items: MessageView[]; before: string | null };
 /**
- * What the socket said of a channel message, and when it heard so: `message` as it is now (new
- * when `fresh`), or null for one that went.
+ * What the socket said of a channel message, and when it heard so: that it went, the message as
+ * it is now (new when `fresh`), or its thread's count now.
  */
-export type Said = { at: number; id: string; message: MessageView | null; fresh: boolean };
+export type Said = { at: number; id: string } & (
+  | { kind: "gone" }
+  | { kind: "message"; message: MessageView; fresh: boolean }
+  | { kind: "thread"; thread: MessageView["thread"] }
+);
 /**
  * How long what the socket said is kept, for a read on its way meanwhile: kept by age, not by
  * count, so a burst can't push one out (CodeRabbit on #214). A read slower than this is read again.

@@ -392,7 +392,7 @@ async def test_a_frame_goes_only_to_a_socket_still_on_its_channel(
 
 
 async def test_a_frame_waiting_to_be_sent_goes_only_if_its_socket_is_still_on_the_channel(
-    db: AsyncSession, hub: live.Hub
+    db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The socket is busy sending when a frame for its channel comes, and it
     watches another before the frame's turn: the frame doesn't go (CodeRabbit on #214)."""
@@ -401,11 +401,24 @@ async def test_a_frame_waiting_to_be_sent_goes_only_if_its_socket_is_still_on_th
     author = await make_person(db)
     busy = await open_socket(hub, watch=first)
     socket = next(each for each in hub.sockets if each.socket is busy)
+    sending = live.Socket.send
+    waiting, sent = asyncio.Event(), asyncio.Event()
+
+    async def watched(self: live.Socket, what: Any, about: str | None = None) -> bool:
+        if self is socket and about is not None:
+            waiting.set()  # the frame is here, and waits for the lock
+            try:
+                return await sending(self, what, about)
+            finally:
+                sent.set()
+        return await sending(self, what, about)
+
+    monkeypatch.setattr(live.Socket, "send", watched)
     async with socket.lock:
         posted = await say(db, author, first, "while it's busy")
-        await asyncio.sleep(0.3)  # the frame is read and waits for the lock
+        await asyncio.wait_for(waiting.wait(), WAIT)
         socket.channel = second
-    await asyncio.sleep(0.3)
+    await asyncio.wait_for(sent.wait(), WAIT)
     assert busy.about(posted["id"]) == []
 
 
@@ -489,6 +502,27 @@ async def test_a_plan_check_that_fails_closes_the_socket_to_come_back(
     assert await on_paid.closes() == live.RESTART
 
 
+async def test_a_plan_check_that_fails_after_the_socket_moved_leaves_it_open(
+    db: AsyncSession, hub: live.Hub, plans: Plans, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The socket watches an open channel while its old plan channel's check
+    fails: it stays open, on the channel it moved to (CodeRabbit on #214)."""
+    paid = await make_channel(db, read="entitled")
+    open_ = await make_channel(db)
+    member = await make_person(db)
+    plans.allow(member.id, paid.id)
+    on_paid = await open_socket(hub, member, watch=paid)
+    socket = next(each for each in hub.sockets if each.socket is on_paid)
+
+    async def moved_then_failed(*_: Any) -> dict[uuid.UUID, bool]:
+        socket.channel = open_  # it watched the open channel while hook 9 was asked
+        raise ConnectionError("the plans module's database went for a moment")
+
+    monkeypatch.setattr(service, "readable", moved_then_failed)
+    assert await hub._plan_check(socket) is None
+    assert on_paid.closed is None
+
+
 async def test_a_channel_refresh_never_takes_a_socket_back_to_the_channel_it_left(
     db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -508,16 +542,22 @@ async def test_a_channel_refresh_never_takes_a_socket_back_to_the_channel_it_lef
 
     monkeypatch.setattr(service, "open_channel", slow)
     refresh = asyncio.create_task(hub._channels())
-    await asyncio.wait_for(paused.wait(), WAIT)
-    fake.say({"watch": second.slug})
-    await until(
-        lambda: any(
-            each.socket is fake and each.channel is not None and each.channel.id == second.id
-            for each in hub.sockets
+    try:
+        await asyncio.wait_for(paused.wait(), WAIT)
+        fake.say({"watch": second.slug})
+        await until(
+            lambda: any(
+                each.socket is fake and each.channel is not None and each.channel.id == second.id
+                for each in hub.sockets
+            )
         )
-    )
-    go.set()
-    await refresh
+        go.set()
+        await refresh
+    finally:  # a failure above leaves no refresh parked on the shared loop (CodeRabbit on #214)
+        if not refresh.done():
+            refresh.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await refresh
     assert [
         each.channel.id for each in hub.sockets if each.socket is fake and each.channel is not None
     ] == [second.id]

@@ -179,9 +179,9 @@ export default function Community() {
     queryFn: () => null,
     enabled: false,
   });
-  // What the socket said here, watched so the cache never collects it while a read is on its way
-  // (CodeRabbit on #214); `live.ts` writes it, and keeps each SAID_FOR.
-  useQuery<Said[]>({ queryKey: keys.said(readable ?? ""), queryFn: () => [], enabled: false, gcTime: Infinity });
+  // What the socket said here, watched so the cache never collects it while a read is on its way,
+  // and let go SAID_FOR after the reader leaves the channel (CodeRabbit on #214); `live.ts` writes it.
+  useQuery<Said[]>({ queryKey: keys.said(readable ?? ""), queryFn: () => [], enabled: false, gcTime: SAID_FOR });
   const thread = useQuery({
     queryKey: keys.thread(threadId ?? ""),
     queryFn: () => readThread(threadId ?? ""),
@@ -239,11 +239,14 @@ export default function Community() {
       if (Date.now() - asked > SAID_FOR) throw new Error("Earlier messages took too long to come.");
       // What the socket said while this was on its way stays: what went, and edits (CodeRabbit on #214).
       const kept = caughtUp(client, readable, asked, [], found.items).older;
-      // Against the earlier pages as they are now, apart from the newest, which a read again replaces.
-      client.setQueryData<Earlier>(keys.earlier(readable), (now) => ({
-        items: [...kept, ...(now?.items ?? []).filter((each) => !kept.some((one) => one.id === each.id))],
-        before: found.before,
-      }));
+      // Against the earlier pages as they are now, apart from the newest, which a read again replaces:
+      // what they hold already stays, and the place never moves back toward newer ones (CodeRabbit on #214).
+      client.setQueryData<Earlier>(keys.earlier(readable), (now) => {
+        if (!now) return { items: kept, before: found.before };
+        const held = new Set(now.items.map((each) => each.id));
+        const further = now.before === null || (found.before !== null && newerPlace(found.before, now.before)) ? now.before : found.before;
+        return { items: [...kept.filter((each) => !held.has(each.id)), ...now.items], before: further };
+      });
     } catch (error) {
       setOlderFailed({ where: readable, error });
     } finally {

@@ -882,11 +882,11 @@ describe("the Community page", () => {
     });
     await user.click(screen.getByRole("button", { name: "Earlier messages" }));
     expect(await screen.findByText("Words of m1")).toBeInTheDocument();
-    await act(async () => {
-      finish(page([message("m3"), message("m4")], place(3)));
-      await new Promise((done) => setTimeout(done, 150));
+    act(() => {
+      finish(page([message("m3"), message("m4", { html: "<p>m4, read again</p>" })], place(3)));
     });
-    // The read again doesn't put back its older picture over what loaded meanwhile (CodeRabbit on #214).
+    // The read again has landed, and doesn't put back its older picture over what loaded meanwhile (CodeRabbit on #214).
+    expect(await screen.findByText("m4, read again")).toBeInTheDocument();
     expect(reads).toBe(2);
     expect(screen.getByText("Words of m1")).toBeInTheDocument();
     expect(screen.getByText("Words of m3")).toBeInTheDocument();
@@ -996,11 +996,11 @@ describe("the Community page", () => {
     // m3 is edited while its page is read again, and the read answers with the words from before.
     again.hear({ type: "message.changed", channel: "general", message: message("m3", { html: "<p>Edited m3</p>", edited: true }) });
     expect(await screen.findByText("Edited m3")).toBeInTheDocument();
-    await act(async () => {
-      finish(page([message("m3"), message("m4")], null));
-      await new Promise((done) => setTimeout(done, 150));
+    act(() => {
+      finish(page([message("m3"), message("m4", { html: "<p>m4, read again</p>" })], null));
     });
-    // What the socket said meanwhile stays (CodeRabbit on #214).
+    // The read again has landed, and what the socket said meanwhile stays (CodeRabbit on #214).
+    expect(await screen.findByText("m4, read again")).toBeInTheDocument();
     expect(screen.getByText("Edited m3")).toBeInTheDocument();
     expect(screen.queryByText("Words of m3")).toBeNull();
   });
@@ -1014,6 +1014,137 @@ describe("the Community page", () => {
     expect(await screen.findByRole("button", { name: "Earlier messages" })).toBeInTheDocument();
     // The newest rows were announcements of things gone: there's more before them (CodeRabbit on #214).
     expect(screen.queryByText("No messages yet.")).toBeNull();
+  });
+
+  it("keeps a thread's count heard while the page is read again", async () => {
+    let fromFive = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    const last = new Date().toISOString();
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        const before = new URL(request.url).searchParams.get("before");
+        if (before === place(5)) {
+          fromFive += 1;
+          if (fromFive === 1) return page([message("m3", { thread: { count: 1, last_at: last } }), message("m4")], place(3));
+          return new Promise<Answer>((resolve) => {
+            finish = resolve;
+          });
+        }
+        return page([message("m5"), message("m6")], place(5));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m6")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("1 reply")).toBeInTheDocument();
+
+    live.close();
+    act(() => {
+      live.onclose?.({ code: 1012 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    const again = await socket();
+    again.open();
+    await waitFor(() => {
+      expect(fromFive).toBe(2);
+    });
+    again.hear({ type: "thread.changed", channel: "general", id: "m3", count: 2, last_at: last });
+    expect(await screen.findByText("2 replies")).toBeInTheDocument();
+    act(() => {
+      finish(page([message("m3", { thread: { count: 1, last_at: last } }), message("m4", { html: "<p>m4, read again</p>" })], null));
+    });
+    expect(await screen.findByText("m4, read again")).toBeInTheDocument();
+    // The count heard meanwhile stays (CodeRabbit on #214).
+    expect(screen.getByText("2 replies")).toBeInTheDocument();
+  });
+
+  it("keeps the furthest place back when earlier messages answer after the page was read again", async () => {
+    let older: (answer: Answer) => void = () => undefined;
+    let fromFive = 0;
+    const asked: (string | null)[] = [];
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        const before = new URL(request.url).searchParams.get("before");
+        asked.push(before);
+        if (before === place(5)) {
+          fromFive += 1;
+          // The second time, the read again reaches further back than Earlier messages will.
+          return fromFive === 1 ? page([message("m3"), message("m4")], place(3)) : page([message("m1"), message("m2"), message("m3"), message("m4")], place(0));
+        }
+        if (before === place(3)) {
+          return new Promise<Answer>((resolve) => {
+            older = resolve;
+          });
+        }
+        if (before === place(0)) return page([message("m00")]);
+        return page([message("m5"), message("m6")], place(5));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m6")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+
+    live.close();
+    act(() => {
+      live.onclose?.({ code: 1012 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    (await socket()).open();
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    act(() => {
+      older(page([message("m1"), message("m2")], place(1)));
+    });
+    await user.click(await screen.findByRole("button", { name: "Earlier messages" }));
+    // It goes on from the place the read again reached, not back to where the late answer stopped (CodeRabbit on #214).
+    expect(await screen.findByText("Words of m00")).toBeInTheDocument();
+    expect(asked).not.toContain(place(1));
+  });
+
+  it("lets a member send again at once when slow mode is turned off", async () => {
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return overview([card("general", { can_post: true, slow_seconds: reads > 2 ? 0 : 30, wait_seconds: reads === 2 ? 30 : 0 })]);
+      },
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+      [postTo("general")]: { status: 201, body: message("m2", { mine: true, html: "<p>First</p>" }) },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await user.type(await screen.findByRole("textbox", { name: "Message #general" }), "First{Enter}");
+    expect(await screen.findByText(/Slow mode: you can post again in/)).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    live.hear({ type: "channels.changed" });
+    await waitFor(() => {
+      expect(reads).toBe(3);
+    });
+    // An admin turned slow mode off: the wait it had is over (CodeRabbit on #214).
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    });
   });
 
   it("counts slow mode's wait from when it began in a composer that sat idle", async () => {

@@ -66,9 +66,13 @@ function bare(message: MessageView): boolean {
 }
 
 /** Keeps what the socket said of a channel message a while, for a read on its way (CodeRabbit on #214). */
-function remember(client: QueryClient, slug: string, id: string, message: MessageView | null, fresh: boolean): void {
-  const at = Date.now();
-  client.setQueryData<Said[]>(keys.said(slug), (now) => [...(now ?? []).filter((each) => each.at > at - SAID_FOR), { at, id, message, fresh }]);
+function remember(client: QueryClient, slug: string, said: Said): void {
+  client.setQueryData<Said[]>(keys.said(slug), (now) => [...(now ?? []).filter((each) => each.at > said.at - SAID_FOR), said]);
+}
+
+/** `items` with the message `id`'s thread now `thread`: a deleted one whose last reply went goes too. */
+function threaded(items: MessageView[], id: string, thread: MessageView["thread"]): MessageView[] {
+  return items.flatMap((each) => (each.id !== id ? [each] : thread === null && bare(each) ? [] : [{ ...each, thread }]));
 }
 
 /**
@@ -87,16 +91,19 @@ export function caughtUp(
   let rest = older;
   for (const each of client.getQueryData<Said[]>(keys.said(slug)) ?? []) {
     if (each.at < since) continue;
-    const { message } = each;
-    if (message === null) {
+    if (each.kind === "gone") {
       top = top.filter((one) => one.id !== each.id);
       rest = rest.filter((one) => one.id !== each.id);
-    } else if (top.some((one) => one.id === message.id)) {
-      top = replace(top, message);
-    } else if (rest.some((one) => one.id === message.id)) {
-      rest = replace(rest, message);
+    } else if (each.kind === "thread") {
+      // Its count only, so an edit heard apart from it stays (CodeRabbit on #214).
+      top = threaded(top, each.id, each.thread);
+      rest = threaded(rest, each.id, each.thread);
+    } else if (top.some((one) => one.id === each.id)) {
+      top = replace(top, each.message);
+    } else if (rest.some((one) => one.id === each.id)) {
+      rest = replace(rest, each.message);
     } else if (each.fresh) {
-      top = upsert(top, message);
+      top = upsert(top, each.message);
     }
   }
   return { newest: top, older: rest };
@@ -111,7 +118,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     // A message held after an edit reads as deleted to the others; a dismissal sends it as new,
     // and it takes its placeholder's place, in the feed and as an open thread's root (Codex on #214).
     if (message.thread_id === null) {
-      remember(client, slug, message.id, message, true);
+      remember(client, slug, { at: Date.now(), id: message.id, kind: "message", message, fresh: true });
       client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: upsert(now.items, message) } : now));
       client.setQueryData<ThreadView>(keys.thread(message.id), (now) => (now ? { ...now, root: message } : now));
     } else {
@@ -121,7 +128,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   }
   if (heard.type === "message.changed") {
     const { message } = heard;
-    if (message.thread_id === null) remember(client, slug, message.id, message, false);
+    if (message.thread_id === null) remember(client, slug, { at: Date.now(), id: message.id, kind: "message", message, fresh: false });
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
     client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
@@ -138,7 +145,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
     client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
     // Kept a while: an earlier page on its way when it went leaves it out (CodeRabbit on #214).
-    remember(client, slug, heard.id, null, false);
+    remember(client, slug, { at: Date.now(), id: heard.id, kind: "gone" });
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
       if (now) client.setQueryData<ThreadView>(key, { ...now, items: now.items.filter((each) => each.id !== heard.id) });
     }
@@ -148,10 +155,9 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   if (heard.type === "thread.changed") {
     const thread = heard.count > 0 && heard.last_at ? { count: heard.count, last_at: heard.last_at } : null;
     // A deleted message whose last reply went goes too, as a read of the page would leave it out (CodeRabbit on #214).
-    const changed = (items: MessageView[]) =>
-      items.flatMap((each) => (each.id !== heard.id ? [each] : thread === null && bare(each) ? [] : [{ ...each, thread }]));
-    client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: changed(now.items) } : now));
-    client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: changed(now.items) } : now));
+    remember(client, slug, { at: Date.now(), id: heard.id, kind: "thread", thread });
+    client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: threaded(now.items, heard.id, thread) } : now));
+    client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: threaded(now.items, heard.id, thread) } : now));
     return;
   }
   if (heard.type === "channels.changed") {

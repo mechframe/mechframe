@@ -538,7 +538,8 @@ class Hub:
                 may = (await service.readable(db, socket.reader, [channel]))[channel.id]
         except Exception:
             log.exception("community's live hub couldn't check a socket's plan")
-            return RESTART
+            # Only while it still watches that channel: one it moved to stays (CodeRabbit on #214).
+            return RESTART if socket.channel is channel else None
         return None if may or socket.channel is not channel else MAY_NOT_READ
 
     async def _frame(self, socket: Socket, frame: str) -> int | None:
