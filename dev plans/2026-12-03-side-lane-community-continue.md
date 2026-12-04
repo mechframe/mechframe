@@ -1,6 +1,6 @@
 # Side lane (M22): community 0.1.0, carried on
 
-Written 2026-12-03 at the main lane's M4w close. Start in the side lane's worktree, `C:\DEV\AI-DevKit\.claude\worktrees\community-backend-0-1-0-b2a4bd` (branch `claude/community-backend-0-1-0-b2a4bd`). If it's gone, start a worktree of the main checkout, under `.claude/worktrees/`, on its own branch from `main`. You are the side lane (`CLAUDE.md`, "Two lanes"). The main lane builds shop 0.1.0 next in the main checkout. Tell it before and after every e2e run.
+Written 2026-12-03 at the main lane's M4w close. Start in the side lane's worktree, `C:\DEV\AI-DevKit\.claude\worktrees\community-backend-0-1-0-b2a4bd` (branch `claude/community-backend-0-1-0-b2a4bd`). If it's gone, look for that branch (`git branch --list claude/community-backend-0-1-0-b2a4bd`, then `git ls-remote origin` for it): its commits weren't pushed at the close, so when it's there, attach a worktree under `.claude/worktrees/` to it (`git worktree add <path> claude/community-backend-0-1-0-b2a4bd`). Only when the branch is gone too, start a worktree on a new branch from `main`, and tell the owner the earlier work is missing. You are the side lane (`CLAUDE.md`, "Two lanes"). The main lane builds shop 0.1.0 next in the main checkout. Tell it before and after every e2e run.
 
 ## The job
 

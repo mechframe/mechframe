@@ -22,7 +22,7 @@ See `docs/HANDOFF.md`. At the close, `main` held #211 (payments 0.1.0, 9aa46d5),
    - `requires` payments `^0.1` and media `^0.2`.
    - **Products:** Publishable (hook 1), a category and tags (hook 2), pictures through media's uses, `about` (hook 11), and variants with stock held (`NOWAIT`, a real race test).
    - **Checkout:** `POST /quote` and `POST /checkout`; the order, its hold and `payments.public.start` in one transaction.
-   - **It listens to** payments' three events, each once; completed always comes before refunded.
+   - **It listens to** payments' three events. payments emits completed before refunded, but each reaches shop as a job of its own, at least once, and a failed one retries with backoff (`kernel/backend/kernel/events.py`), so shop takes each twice and in either order.
    - **Admin:** products, rates and orders (ship, refund before shipping, receipt, CSV).
    - **Hooks:** `ATTENTION`, `SETUP`, `USES`, `SEARCH`, `server_copy`, `privacy`, the slot `shop.order.actions`, and `SITE_OPTIONS` (hook 12).
    - **Web:** Products, the editor and Orders, to VM Website's boards (read only, in `C:\DEV\VM Website\design\site\`), and `public.ts`'s eight hooks.
