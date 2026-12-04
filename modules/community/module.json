@@ -97,6 +97,7 @@
       "auth.user.deleted",
       "auth.user.role_changed",
       "auth.user.suspended",
+      "blog.post.published",
       "kernel.content.published"
     ]
   },

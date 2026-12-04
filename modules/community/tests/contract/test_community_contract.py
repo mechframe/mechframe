@@ -181,17 +181,29 @@ async def test_staff_order_archive_and_restore_the_channels(browser: Browser) ->
     assert not restored.json()["archived"]
 
 
-async def test_a_published_post_is_announced_and_crawlers_read_the_card(browser: Browser) -> None:
+async def test_a_post_its_writer_sends_to_community_is_announced_and_crawlers_read_it(
+    browser: Browser,
+) -> None:
+    """A blog post is announced only when its writer ticked "Post to community"
+    (the owner, 2026-12-03): blog's `blog.post.published` says so."""
     editor = await _staff(browser)
     channel = await _channel(editor, announces=["blog.post"], topic="What's new")
     title = f"Catalyst {unique('t')}"
-    made = await editor.http.post(
-        POSTS, json={"title": title, "slug": unique("p"), "body": "Some words."}
-    )
-    assert made.status_code == 201, made.text
-    published = await editor.http.post(f"{POSTS}/{made.json()['id']}/publish", json={})
-    assert published.status_code == 200, published.text
+    for name, sent in ((title, True), (f"Quiet {unique('t')}", False)):
+        made = await editor.http.post(
+            POSTS,
+            json={
+                "title": name,
+                "slug": unique("p"),
+                "body": "Some words.",
+                "post_to_community": sent,
+            },
+        )
+        assert made.status_code == 201, made.text
+        published = await editor.http.post(f"{POSTS}/{made.json()['id']}/publish", json={})
+        assert published.status_code == 200, published.text
     await browser.run_jobs()
+    await browser.run_jobs()  # blog's event, heard after the kernel's
     page = (await _page(browser.stranger(), channel["slug"])).json()
     cards = [each for each in page["items"] if each["card"]]
     assert [each["card"]["title"] for each in cards] == [title]

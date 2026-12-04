@@ -13,7 +13,7 @@
   4. **Presence** is a row per account (`community_presence`), marked every 30 seconds by each process for its signed-in sockets; online is seen within 75. Names go only to a signed-in reader.
   5. **Holds, never drops:** the kernel's filters, then a link from an account younger than `new_member_days`, then the same words as one of the author's last 3 in that channel within 10 minutes. `moderation.FILTER_REASONS` gains `new_member` and `repeat` (SPEC 6's moderation row); the queue words both.
   6. **Slow mode** is checked under `pg_advisory_xact_lock` per person and channel, so two posts at once can't both pass; 429 `community.slow` with `wait_seconds` and `Retry-After`.
-  7. **Announcements:** a listener to `kernel.content.published` posts one card in each open channel whose `announces` lists the type, once per channel and thing (a unique key), drawn per read through `kernel.refs` and left out while the thing isn't live.
+  7. **Announcements:** a listener to `kernel.content.published` posts one card in each open channel whose `announces` lists the type, once per channel and thing (a unique key), drawn per read through `kernel.refs` and left out while the thing isn't live. A blog post is the exception (the owner, 2026-12-03): it's announced only when its writer chose "Post to community", which community reads from blog's own `blog.post.published` in a view of its own, importing nothing of blog's.
   8. **Answers' names** are community's own (`Author`, `Mentionable`, `ChannelOrder`, `ThreadView`; the contract's `Person` is `Author`), since the generated specs are made from one app, where a second `Person`, `People`, `Order` or `Thread` renames the kernel's, roster's and comments' in theirs.
 - **Alternatives:**
   - Redis pub/sub (SPEC 2 as it stood). Not taken: a new service on every site for one module, when Postgres already delivers after commit.
@@ -24,6 +24,6 @@
   - Limits (5 sockets an account, 20 an address) are per process.
   - Each process with sockets holds one more Postgres connection.
   - The template's Vite proxy needs `ws: true` for `/api/community/live` in development.
-  - Blog's per-post "Post to community" isn't read: a channel announces every published post of the types it lists. The owner decides whether blog's switch goes or community reads it.
+  - A type whose module sends its own choice, as blog does, is announced by that event rather than the kernel's; blog is the only one so far.
   - New problem codes beyond the contract's: `community.bad_mention` 422, `community.bad_cursor` 422, `community.slug_taken` 409, `community.bad_order` 422; the socket's close codes 4401 (ticket), 4403 (may not read), 4404 (no such channel), 4408 (no pong), 4429 (too many), 1008 (a frame it can't read) and 1012 (the hub restarting).
 - **See:** `dev plans/contracts/community.md` (and its "Changes after approval"), `dev plans/contracts/community-dms.md`; SPEC 2, 6 and the change log; decisions 0039, 0052, 0069, 0072 and 0078.

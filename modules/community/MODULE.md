@@ -9,7 +9,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 - **Edits and deletes:** an author edits within 15 minutes (marked edited, screened again) and deletes any time; a deleted message a thread hangs on reads "This message was deleted.".
 - **Held, never dropped:** the kernel's word and link filters, a link from an account younger than `new_member_days`, and the same words as one of the author's last 3 there within 10 minutes. Its author sees it marked; staff see it in the queue, and a dismissal shows it to everyone.
 - **Slow mode:** up to 6 hours between one person's messages in a channel (`community.slow` 429 with the wait); staff aren't slowed.
-- **Announcements:** when a release, a blog post or any type a channel lists goes live (`kernel.content.published`), one card in each open channel that announces it, drawn through `kernel.refs` and left out while the thing isn't live; its author is the site, badge "Automatic".
+- **Announcements:** when a release, a blog post or any type a channel lists goes live (`kernel.content.published`), one card in each open channel that announces it, drawn through `kernel.refs` and left out while the thing isn't live; its author is the site, badge "Automatic". A blog post is announced only when its writer chose "Post to community" (blog's `blog.post.published`).
 - **Live:** a socket watches one channel and hears new messages, edits, deletes, threads, typing and who's online; the writes go over HTTP. Each web process holds one Postgres `LISTEN` connection while it has sockets, so a change reaches every process after it commits. A suspension, a change of roles or a deleted account closes that person's sockets at once.
 - **Notices:** `community.reply` to the author replied to, in place or in their thread; `community.mention` to each person mentioned, once, when the message shows.
 - **Search engines** read `/community` and each channel everyone reads: its name, topic and the newest announcement cards. Members' messages are left out.
@@ -31,7 +31,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 - **Pages:** `/community` and `/community/:slug`, and `/admin/community` (Channels, under Community in the sidebar).
 - **Permission:** `community.channel.manage` (admins and editors).
 - **Tables:** `community_channel`, `community_message` and `community_presence`, migration `community_0001` on the branch `community`.
-- **Hooks:** `community.message` through item references and moderation (hide and delete); the listeners to `kernel.content.published`, `auth.user.suspended`, `auth.user.role_changed` and `auth.user.deleted`; the notifications `community.reply` and `community.mention`; the server copy; export and erase; the seed's five channels (development only).
+- **Hooks:** `community.message` through item references and moderation (hide and delete); the listeners to `kernel.content.published`, `blog.post.published`, `auth.user.suspended`, `auth.user.role_changed` and `auth.user.deleted`; the notifications `community.reply` and `community.mention`; the server copy; export and erase; the seed's five channels (development only).
 
 ## Settings and env vars
 
@@ -51,7 +51,6 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 ## Known limits
 
 - The socket's limits (5 an account, 20 an address) are per process.
-- Blog's per-post "Post to community" isn't read: a channel announces every published post of the types it lists.
 - No direct messages (0.2.0), pins, unread counts, uploads, pictures, polls, search, push or mail per message, or a retention job (the contract's §6).
 
 ## Its tests
