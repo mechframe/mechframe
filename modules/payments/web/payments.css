@@ -29,6 +29,15 @@
   gap: var(--mf-space-3);
 }
 
+/* PY5: one label style in the card. Sales tax's switch labelled as Currency's field is
+   (kit.css's `.mf-field-label` under `.mf-admin-look`), not the kit's admin switch's 16px. */
+.mf-payments-form .mf-switch-label {
+  font: var(--mf-type-meta);
+  font-weight: 400;
+  line-height: normal;
+  color: var(--mf-color-text-muted);
+}
+
 .mf-payments-side {
   gap: var(--mf-space-4);
 }
