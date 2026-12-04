@@ -51,7 +51,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - The kernel's `OWN_ROUTE`, the owner's choice: the Settings form can't save the Stripe key or open the Marketplace.
   - `stripe` 17.1.0 with hashes. A fake Stripe and a probe seller in the harness, so no suite calls Stripe.
   - Tests first: contract, backend, Vitest, and e2e in both themes; coverage 92%; `module-contract-lint` clean.
-  - The review's 21 threads in one fix push: refunds in part or failed, the notices' order, a currency lock, and an index on `payments_refund.by`.
+  - The review's threads in two fix pushes: refunds in part or failed, the notices' order, a currency lock, an index on `payments_refund.by`, and Save waiting for the read after a conflict.
 - **The side lane** is mid-job on community 0.1.0.
 - **Docs PR:** this one. The ledger is republished.
 
