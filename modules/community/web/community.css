@@ -76,6 +76,8 @@
   border-radius: var(--mf-radius-pill);
   font-size: 16px;
   font-weight: 600;
+  /* CM12: the board's words on the page's 1.55 line, not the kit's 24px. */
+  line-height: 1.55;
   white-space: nowrap;
 }
 
@@ -83,10 +85,11 @@
   padding-bottom: 110px;
 }
 
-/* The chat's box: 780px tall, a 24px radius, the channels 250px, the people 230px. */
+/* The chat's box: 780px tall, a 24px radius, the channels 250px, the people 230px. CM7: the
+   board's boxes are content-box, so each size is inside its padding and line (782 drawn). */
 .mf-community-app {
   display: flex;
-  box-sizing: border-box;
+  box-sizing: content-box;
   height: 780px;
   overflow: hidden;
   border: 1px solid var(--mf-color-border);
@@ -100,7 +103,7 @@
   flex: 0 0 250px;
   flex-direction: column;
   gap: 10px;
-  box-sizing: border-box;
+  box-sizing: content-box;
   padding: 20px 14px;
   overflow-y: auto;
   border-right: 1px solid var(--mf-color-border);
@@ -133,6 +136,8 @@
   gap: 10px;
   width: 100%;
   min-height: 44px;
+  /* CM8: the names on the font's normal line. */
+  line-height: normal;
   padding: 0 10px;
   border-radius: 10px;
   font-size: 16px;
@@ -215,6 +220,11 @@
   list-style: none;
 }
 
+/* CM9: #announcements' cards 26px apart. */
+.mf-community-messages[data-announcements="true"] {
+  gap: 26px;
+}
+
 /* An empty channel: the dashed box, 40px in, 19px words. */
 .mf-community-empty {
   margin: 0;
@@ -246,7 +256,7 @@
 
 /* A member's mark: a dashed ring on the canvas, the person drawn in it. */
 .mf-community-mark {
-  box-sizing: border-box;
+  box-sizing: content-box;
   display: flex;
   flex: none;
   align-items: center;
@@ -269,7 +279,9 @@
   color: var(--mf-color-canvas);
 }
 
+/* A deleted message's ring is the board's border-box one: 40 drawn (CM7 leaves it). */
 .mf-community-mark--gone {
+  box-sizing: border-box;
   background: transparent;
 }
 
@@ -376,7 +388,7 @@
 
 /* An announcement: the 72px picture, then its heading in the accent, its title and line. */
 .mf-community-card {
-  box-sizing: border-box;
+  box-sizing: content-box;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -446,6 +458,8 @@
   font: inherit;
   font-size: 14px;
   font-weight: 600;
+  /* CM11: every action on the font's normal line. */
+  line-height: normal;
   color: var(--mf-color-text-muted);
   text-decoration: none;
   white-space: nowrap;
@@ -460,6 +474,11 @@
 .mf-community-thread-link,
 .mf-community-thread-link:hover {
   color: var(--mf-community-accent-2);
+}
+
+/* CM11: "2 replies" on the font's normal line. */
+.mf-community-thread-link {
+  line-height: normal;
 }
 
 .mf-community-last {
@@ -504,6 +523,8 @@
 
 .mf-community-page .mf-community-cancel {
   padding: 0 18px;
+  /* CM11: on the font's normal line. Save keeps the kit's (CM20, the board's to change). */
+  line-height: normal;
 }
 
 .mf-community-error {
@@ -605,8 +626,9 @@
   text-align: center;
 }
 
+/* CM7: content-box, as the board's: 64 inside its line, 66 drawn. */
 .mf-community-lock {
-  box-sizing: border-box;
+  box-sizing: content-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -692,6 +714,8 @@
   font: inherit;
   font-size: 16px;
   font-weight: 600;
+  /* CM11: on the font's normal line. */
+  line-height: normal;
   color: var(--mf-color-on-accent);
   cursor: pointer;
 }
@@ -770,7 +794,7 @@
   flex: 0 0 230px;
   flex-direction: column;
   gap: 14px;
-  box-sizing: border-box;
+  box-sizing: content-box;
   padding: 20px 18px;
   overflow-y: auto;
   border-left: 1px solid var(--mf-color-border);
@@ -846,7 +870,7 @@
 /* The thread, in the people's place: 380px, its head, its messages, its composer. */
 .mf-community-thread {
   display: flex;
-  box-sizing: border-box;
+  box-sizing: content-box;
   flex: 0 0 380px;
   flex-direction: column;
   min-width: 0;
@@ -1374,14 +1398,26 @@
   border: 0;
 }
 
+/* CA10: level with the labels, without the browser's 0 2px. */
 .mf-channels-ticks legend {
   margin-bottom: var(--mf-space-2);
+  padding: 0;
 }
 
 .mf-channels-tick {
   display: flex;
   align-items: center;
   gap: var(--mf-space-2);
+}
+
+/* CA9: the ticks in the accent. */
+.mf-channels-tick input {
+  accent-color: var(--mf-color-accent);
+}
+
+/* CA11: Badges' hint 12px, as a field's under the admin look. */
+.mf-channels-badges > .mf-field-hint {
+  font-size: 0.75rem;
 }
 
 .mf-channels-note {
@@ -1419,4 +1455,27 @@
 
 .mf-channels-archived li > :last-child {
   margin-left: auto;
+}
+
+/* CM10: a message's chip, as the board's: 32px high, 4px 10px inside a 1px line, a 6px gap,
+   14px words at 400 on the page's 1.55 line, a 14px flame. reactions' small pill is the
+   comments' 40px one, so the message's is set here. */
+.mf-community-message .mf-reactions-small .mf-reaction {
+  box-sizing: border-box;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.mf-community-message .mf-reactions-small .mf-reaction-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* CM19: Report's note 14px 18px inside, its words off the box's top line (the kit's large
+   field pads a text box as a one-line input). */
+.mf-community-report-note.mf-input {
+  padding: 14px 18px;
 }
