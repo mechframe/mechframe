@@ -364,6 +364,8 @@ _SEED = [
     "1001, :user, 'ana@site.test', 'Ana', 5, 0, repeat('b', 64), now())",
     "INSERT INTO downloads_refund (source, refunded_at) VALUES "
     "('shop.order:00000000-0000-0000-0000-0000000000f4', now())",
+    "INSERT INTO downloads_forgotten (id, user_id, digest, erased_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000d5', :user, repeat('c', 64), now())",
 ]
 
 

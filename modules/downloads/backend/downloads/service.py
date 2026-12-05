@@ -46,7 +46,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from downloads.events import OrderPaid
-from downloads.models import MAX_BYTES, MAX_FILENAME, MAX_NAME, MAX_USES, File, Grant, Refund
+from downloads.models import (
+    MAX_BYTES,
+    MAX_FILENAME,
+    MAX_NAME,
+    MAX_USES,
+    File,
+    Forgotten,
+    Grant,
+    Refund,
+)
 from downloads.options import key_page
 from downloads.schemas import Settings
 from kernel import (
@@ -74,10 +83,15 @@ PURCHASE = "purchase"
 ADMIN_PAGE = "/admin/downloads"
 DELETE_FILES = "downloads.delete_files"
 READY = "downloads.ready"
+READY_KEYS = "downloads.ready_keys"
+#: What a revoked purchase's key says: staff revoke as well as refunds do.
+REVOKED = "This purchase was refunded or revoked, so it no longer downloads."
 #: A page of the admin's grants.
 PAGE_SIZE = 50
 #: How long a used-up grant stays on the Dashboard after its last download.
 USED_UP_DAYS = 14
+#: How long an erasure is kept, so a purchase paid before it and heard after makes nothing.
+FORGOTTEN_DAYS = 30
 #: The first key of the advisory lock a source's delivery and refund share.
 LOCK_CLASS = 84712088
 #: A file's key in the bucket: `downloads/<file id>/<random hex>`.
@@ -293,14 +307,30 @@ async def file_answer(db: AsyncSession, file: File) -> dict[str, Any]:
     return _file_answer(file, uses.get(file.id, []), counts.get(file.id, 0))
 
 
-async def files(db: AsyncSession) -> dict[str, Any]:
-    """Every file, newest first, with where it's sold and how many grants it has."""
-    rows = list((await db.scalars(select(File).order_by(File.created_at.desc(), File.id))).all())
+async def files(db: AsyncSession, *, cursor: str | None = None) -> dict[str, Any]:
+    """The files, newest first, 50 a page, each with where it's sold and how
+    many grants it has: a page's ids stay within what `kernel.refs.uses`
+    looks up at once (Codex on #221)."""
+    query = select(File)
+    if cursor:
+        at, ident = _after(cursor)
+        query = query.where(
+            or_(File.created_at < at, sa.and_(File.created_at == at, File.id > ident))
+        )
+    found = list(
+        (
+            await db.scalars(query.order_by(File.created_at.desc(), File.id).limit(PAGE_SIZE + 1))
+        ).all()
+    )
+    rows = found[:PAGE_SIZE]
     ids = [row.id for row in rows]
     uses = await _uses_of(db, ids)
     counts = await _grant_counts(db, ids)
     return {
-        "items": [_file_answer(row, uses.get(row.id, []), counts.get(row.id, 0)) for row in rows]
+        "items": [_file_answer(row, uses.get(row.id, []), counts.get(row.id, 0)) for row in rows],
+        "next_cursor": (
+            _cursor_of(rows[-1].created_at, rows[-1].id) if len(found) > PAGE_SIZE else None
+        ),
     }
 
 
@@ -378,6 +408,36 @@ async def _account_exists(db: AsyncSession, user_id: uuid.UUID | None) -> bool:
     return bool(await db.scalar(select(exists().where(_people.c.id == user_id))))
 
 
+async def _confirmed_at(db: AsyncSession, address: str | None) -> uuid.UUID | None:
+    """The account whose confirmed address is `address`, if one is."""
+    if address is None:
+        return None
+    found = await db.scalar(
+        select(_people.c.id).where(
+            func.lower(_people.c.email) == address, _people.c.email_verified_at.is_not(None)
+        )
+    )
+    return cast("uuid.UUID | None", found)
+
+
+def _digest(address: str) -> str:
+    return hashlib.sha256(f"downloads.forgotten:{address}".encode()).hexdigest()
+
+
+async def _erased_since(
+    db: AsyncSession, user_id: uuid.UUID | None, address: str | None, at: datetime
+) -> bool:
+    """Whether the buyer was erased after `at`: their account, or their address."""
+    who = []
+    if user_id is not None:
+        who.append(Forgotten.user_id == user_id)
+    if address is not None:
+        who.append(Forgotten.digest == _digest(address))
+    if not who:
+        return False
+    return bool(await db.scalar(select(exists().where(Forgotten.erased_at >= at, or_(*who)))))
+
+
 def _links(made: Sequence[tuple[str, str]]) -> str:
     """Each file's title and its key's page."""
     root = email.site_url() + key_page()
@@ -385,15 +445,16 @@ def _links(made: Sequence[tuple[str, str]]) -> str:
 
 
 async def _mail(db: AsyncSession, to: str, made: Sequence[tuple[str, str]]) -> None:
-    await email.queue(
-        db,
-        READY,
-        to,
-        {"items": _links(made), "count": len(made), "account": email.site_url() + "/account"},
-    )
+    """The keys' links mailed; the account's Downloads named only while the Rules
+    keep downloads in accounts."""
+    items: dict[str, str | int] = {"items": _links(made), "count": len(made)}
+    if (await rules(db))["in_account"]:
+        await email.queue(db, READY, to, items | {"account": email.site_url() + "/account"})
+    else:
+        await email.queue(db, READY_KEYS, to, items)
 
 
-async def deliver(db: AsyncSession, heard: OrderPaid) -> int:
+async def deliver(db: AsyncSession, heard: OrderPaid, *, emitted_at: datetime | None = None) -> int:
     """`shop.order.paid` heard: a grant for each file the order delivers, once
     per file and order, and their links mailed. Answers how many grants it made."""
     wanted = _delivered(heard)
@@ -403,19 +464,32 @@ async def deliver(db: AsyncSession, heard: OrderPaid) -> int:
     await _lock_source(db, source)
     if await db.scalar(select(exists().where(Refund.source == source))):
         return 0  # refunded before its delivery was heard
+    address = normal(heard.email)
+    if emitted_at is not None and await _erased_since(db, heard.user_id, address, emitted_at):
+        return 0  # the buyer was erased after paying: their purchase goes with them
     files = {
         row.id: row for row in (await db.scalars(select(File).where(File.id.in_(wanted)))).all()
     }
     cfg = await settings(db)
-    address = normal(heard.email)
-    # An account deleted since its checkout leaves the purchase to its address.
+    # An account deleted since its checkout leaves the purchase to its address; a guest's
+    # checkout at an account's confirmed address is that account's, wherever it moves.
     user_id = heard.user_id if await _account_exists(db, heard.user_id) else None
+    if user_id is None:
+        user_id = await _confirmed_at(db, address)
     now = clock.now()
     made: list[tuple[str, str]] = []
     for ident in wanted:
         file = files.get(ident)
         if file is None:
             log.warning("downloads: order %s delivers a file that's gone", heard.order_id)
+            # On the admin's Activity, so staff see a paid buyer had nothing to download.
+            audit.record(
+                db,
+                "downloads.file.missing",
+                actor=None,
+                target=(TYPE, ident),
+                details={"source": source},
+            )
             continue
         key, key_hash = _new_key()
         inserted = await db.scalar(
@@ -614,9 +688,7 @@ async def key_link(db: AsyncSession, key: str) -> dict[str, Any]:
     `downloads.used_up` with none left."""
     grant, file = await by_key(db, key, lock=True)
     if grant.revoked_at is not None:
-        raise Problem(
-            "downloads.revoked", 410, "This purchase was refunded, so it no longer downloads."
-        )
+        raise Problem("downloads.revoked", 410, REVOKED)
     if grant.uses_left <= 0:
         raise _used_up()
     made = await signed_link(db, file)
@@ -924,7 +996,41 @@ async def theirs(db: AsyncSession, user_id: uuid.UUID, address: str) -> list[tup
 
 
 async def forget(db: AsyncSession, user_id: uuid.UUID, address: str) -> None:
-    """A person's grants deleted: who bought what goes, and the downloads with it."""
+    """A person's grants deleted: who bought what goes, and the downloads with it.
+    The erasure is kept `FORGOTTEN_DAYS`, without a name or an address, so a
+    purchase they paid before it and heard after makes nothing."""
+    found = normal(address)
+    await db.execute(sa.delete(Grant).where(or_(Grant.user_id == user_id, Grant.email == found)))
+    now = clock.now()
     await db.execute(
-        sa.delete(Grant).where(or_(Grant.user_id == user_id, Grant.email == normal(address)))
+        sa.delete(Forgotten).where(Forgotten.erased_at < now - timedelta(days=FORGOTTEN_DAYS))
     )
+    db.add(
+        Forgotten(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            digest=_digest(found) if found else None,
+            erased_at=now,
+        )
+    )
+    await db.flush()
+
+
+async def joined(db: AsyncSession, user_id: uuid.UUID) -> int:
+    """`auth.user.verified`: the guest purchases at the address the account just
+    confirmed become the account's, so they stay its when it moves, and an
+    erasure finds them (CodeRabbit on #221). Answers how many."""
+    row = (
+        await db.execute(
+            select(_people.c.email, _people.c.email_verified_at).where(_people.c.id == user_id)
+        )
+    ).first()
+    if row is None or row.email_verified_at is None:
+        return 0
+    joined_ = await db.execute(
+        update(Grant)
+        .where(Grant.user_id.is_(None), Grant.email == normal(row.email))
+        .values(user_id=user_id)
+        .returning(Grant.id)
+    )
+    return len(joined_.all())

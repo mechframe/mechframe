@@ -193,11 +193,17 @@ class Browser:
             response = await self.http.post("/api/_test/jobs/run")
             assert response.status_code == 204, response.text
 
-    async def mail(self, to: str) -> list[dict[str, Any]]:
-        response = await self.http.get("/api/_test/mail", params={"to": to})
+    async def mail(self, to: str, *, full: bool = False) -> list[dict[str, Any]]:
+        params: dict[str, Any] = {"to": to, "full": "true"} if full else {"to": to}
+        response = await self.http.get("/api/_test/mail", params=params)
         assert response.status_code == 200, response.text
         found: list[dict[str, Any]] = response.json()["messages"]
         return found
+
+    async def ready_mail(self, to: str) -> list[dict[str, Any]]:
+        """Every `downloads.ready` mailed to `to`, oldest first."""
+        mailed = await self.mail(to, full=True)
+        return [each for each in mailed if each["subject"] == "Your downloads are ready"]
 
     async def keys(self, to: str) -> list[str]:
         """The keys in every `downloads.ready` mailed to `to`, oldest first."""

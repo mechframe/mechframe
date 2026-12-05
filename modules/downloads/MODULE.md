@@ -6,9 +6,9 @@ Delivers files: private files in the bucket, granted to whoever bought them thro
 
 **Files.** Staff upload a file straight to the private bucket through `kernel.uploads` (`public=False`), up to 2 GiB, of any type: audio, video, books, sample packs. Each file has a title, its own file name for the download, its type and size. A file a shop variant delivers, or one anyone holds a grant to, can't be deleted (409 `downloads.in_use`, naming them); one with neither can, and its key leaves the bucket by a job. `REFS` gives `downloads.file` (hook 11), so shop's Delivers picks it.
 
-**Grants.** shop's `shop.order.paid` makes a grant for each file an order delivers: `per_purchase` downloads (5), once per file and order however often the event is heard. A refund (`shop.order.refunded`) revokes the order's grants; one heard before its delivery is kept, so the delivery makes none. A grant opens for its buyer's account, or, a guest's, for an account whose confirmed address is the one they paid with (hook 9's `GRANTS`).
+**Grants.** shop's `shop.order.paid` makes a grant for each file an order delivers: `per_purchase` downloads (5), once per file and order however often the event is heard. A refund (`shop.order.refunded`) revokes the order's grants; one heard before its delivery is kept, so the delivery makes none. A grant opens for its buyer's account, or, a guest's, for an account whose confirmed address is the one they paid with (hook 9's `GRANTS`): the purchase becomes that account's at delivery, or when the account confirms the address, so it stays the account's when it moves. A delivered file that's gone is in the admin's Activity (`downloads.file.missing`).
 
-**The email.** Each purchase mails `downloads.ready` to the buyer, a key a file, while `email_guests` is on for guests and always for members. A key opens the site's key page (`<path>/<key>`, `Options(path="/downloads")`), with Download and the downloads left. Staff resend an order's or a grant's links: a resend makes a new key, and the old one stops working.
+**The email.** Each purchase mails `downloads.ready` to the buyer (`downloads.ready_keys`, which names no account's Downloads, while `in_account` is off), a key a file, while `email_guests` is on for guests and always for members. A key opens the site's key page (`<path>/<key>`, `Options(path="/downloads")`), with Download and the downloads left. Staff resend an order's or a grant's links: a resend makes a new key, and the old one stops working.
 
 **A download.** Download asks for a signed link that lasts `link_minutes` (5, at most 360): a GET to the bucket, as an attachment, under the file's own name. A grant of the buyer's own spends a use, checked under a row lock: two downloads of the last one, the second waits for the first and is refused 409 `downloads.used_up`. Anyone else the kernel lets in (the owner, staff holding `downloads.file.manage`, a module's grant) spends none.
 
@@ -27,21 +27,21 @@ Delivers files: private files in the bucket, granted to whoever bought them thro
 - **Routes**, under `/api/downloads`:
   - public: `GET /keys/{key}` (the key's file, bought, order, uses and left, revoked) and `POST /keys/{key}/link` → `{url, expires_at, uses_left}`, each 20 every 10 minutes; 404 `downloads.key_not_found`, 422 for a key not made of 20 to 64 URL-safe characters, 410 `downloads.revoked`, 409 `downloads.used_up`;
   - signed in: `GET /mine` → `{in_account, items}`, a purchase a file (its kind, size, bought, order, uses and left); `POST /files/{file_id}/link` under `require_access("downloads.file", param="file_id", permission="downloads.file.manage")` → `{url, expires_at, uses_left}` (`uses_left` null when it spends none), 403 `kernel.no_access`, 403 `downloads.not_in_account` for a purchase while `in_account` is off, 409 `downloads.used_up`, 503 `downloads.storage_off`;
-  - `downloads.file.manage`: `POST /admin/files/uploads` `{filename, content_type, size}` → 201 ticket (413 `downloads.too_large`, 422 `downloads.bad_type`), `DELETE /admin/files/uploads/{upload_id}`, `POST /admin/files` `{upload_id, title}` → 201, `GET /admin/files` (each with the variants that sell it and its grants), `PATCH /admin/files/{file_id}` `{version, title}` (409 `downloads.changed` with the file as it is), `DELETE /admin/files/{file_id}` (409 `downloads.in_use` with `uses` and `grants`);
+  - `downloads.file.manage`: `POST /admin/files/uploads` `{filename, content_type, size}` → 201 ticket (413 `downloads.too_large`, 422 `downloads.bad_type`), `DELETE /admin/files/uploads/{upload_id}`, `POST /admin/files` `{upload_id, title}` → 201, `GET /admin/files?cursor=` (50 a page, newest first, each with the variants that sell it and its grants), `PATCH /admin/files/{file_id}` `{version, title}` (409 `downloads.changed` with the file as it is), `DELETE /admin/files/{file_id}` (409 `downloads.in_use` with `uses` and `grants`);
   - `downloads.access.manage`: `GET /admin/grants?file=&q=&cursor=` (50 a page, newest first), `POST /admin/grants/{grant_id}/more` `{uses}`, `.../revoke`, `.../resend` (409 `downloads.revoked`, `downloads.no_address`), `POST /admin/orders/{order_id}/resend` (404 `downloads.nothing_to_send`), `GET` and `PUT /admin/rules` `{version, changes}`.
-- **Tables:** `downloads_file`, `downloads_grant` and `downloads_refund` (migration `downloads_0001`, branch `downloads`).
-- **Events:** listens to `shop.order.paid` (`downloads.deliver`) and `shop.order.refunded` (`downloads.revoke`), each through its own view, so downloads installs without shop; emits none.
-- **Email:** `downloads.ready`.
+- **Tables:** `downloads_file`, `downloads_grant`, `downloads_refund` and `downloads_forgotten` (migration `downloads_0001`, branch `downloads`, after `kernel_0017`).
+- **Events:** listens to `shop.order.paid` (`downloads.deliver`) and `shop.order.refunded` (`downloads.revoke`), each through its own view, so downloads installs without shop, and to the kernel's `auth.user.verified` (`downloads.join`); emits none.
+- **Email:** `downloads.ready`, `downloads.ready_keys`.
 - **Jobs:** `downloads.delete_files`, a deleted file's key out of the bucket.
 - **Dashboard:** the item `downloads.used_up` ("Someone used all their downloads"), for holders of `downloads.access.manage`.
 - **Hooks:** entitlements (`GRANTS`: purchases of `downloads.file`), refs (`REFS`: `downloads.file`), privacy, the site's options (`SITE_OPTIONS`), and server copy (the key page, `noindex`).
 - **Web:** Marketplace › Downloads (`/admin/downloads`); the account's Downloads section; the key page at `/downloads/:key`. `public.ts`: `useMyDownloads`, `useDownloadLink`, `useKey`, with `follow`, `size`, `described`, `usesLeft` and the answers' types.
 - **Permissions:** `downloads.file.manage` (admin, editor), `downloads.access.manage` (admin).
-- **Export and erase:** a person's purchases (`downloads`: the file, when, the order, the name and address, the downloads used and left); erasing deletes their grants. The files are the site's and stay.
+- **Export and erase:** a person's purchases (`downloads`: the file, when, the order, the name and address, the downloads used and left); erasing deletes their grants, and keeps the erasure 30 days without a name or address (the account's id, the address's SHA-256), so a purchase they paid before it and heard after makes nothing. The files are the site's and stay.
 
 ## Settings and env vars
 
-Rules, on Downloads or the admin's Settings: `per_purchase` (5, 1 to 100: a new purchase's downloads, and what Allow more adds), `link_minutes` (5, 1 to 360), `email_guests` (true), `in_account` (true: an account lists its purchases and downloads them; off, only the emailed keys do). The bucket is the kernel's storage (`MECHFRAME_STORAGE_*`): without it, Download is 503 `downloads.storage_off`.
+Rules, on Downloads or the admin's Settings: `per_purchase` (5, 1 to 100: a new purchase's downloads, and what Allow more adds), `link_minutes` (5, 1 to 360), `email_guests` (true), `in_account` (true: an account lists its purchases and downloads them; off, only the emailed keys do). The bucket is the kernel's storage (`STORAGE_ENDPOINT_URL`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_BUCKET`; `docs/HOST-VARIABLES.md`): without it, Download is 503 `downloads.storage_off`.
 
 The site's option:
 
@@ -59,6 +59,8 @@ The site's option:
 
 ## Known limits
 
+- Marketplace › Downloads asks `downloads.file.manage` (an admin route names one permission): a role given only `downloads.access.manage` reaches purchases and the Rules through the API, not the page. The default roles give admins both.
+- A file deleted at the moment shop saves a variant that delivers it can be deleted all the same (hook 11's uses are read, not locked, as for media's); a paid order then delivers nothing of it, and the admin's Activity says so.
 - "Resend download links" on shop's order (the slot `shop.order.actions`) comes once shop 0.1.1 gives the slot; until then, `POST /admin/orders/{order_id}/resend` and Downloads' Resend links do it.
 - A refund revokes the whole order's grants: refunds are whole (shop).
 - A link is a signed URL for `link_minutes`: whoever has it in that time downloads with it. Uses count links made, not bytes received.

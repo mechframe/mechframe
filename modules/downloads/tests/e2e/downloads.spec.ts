@@ -147,7 +147,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 
     await guest.reload();
     await theme(guest, name, canvas);
-    await expect(guest.getByText("This purchase was refunded, so it no longer downloads.")).toBeVisible();
+    await expect(guest.getByText("This purchase was refunded or revoked, so it no longer downloads.")).toBeVisible();
     await expect(guest.getByRole("button", { name: "Download" })).toHaveCount(0);
     expect(await axe(guest)).toEqual([]);
 

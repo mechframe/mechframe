@@ -80,13 +80,15 @@
   "tables": [
     "downloads_file",
     "downloads_grant",
-    "downloads_refund"
+    "downloads_refund",
+    "downloads_forgotten"
   ],
   "events": {
     "emits": [],
     "listens": [
       "shop.order.paid",
-      "shop.order.refunded"
+      "shop.order.refunded",
+      "auth.user.verified"
     ]
   },
   "slots": [

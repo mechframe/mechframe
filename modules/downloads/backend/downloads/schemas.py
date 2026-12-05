@@ -108,6 +108,7 @@ class AdminFile(Answer):
 
 class AdminFiles(Answer):
     items: list[AdminFile]
+    next_cursor: str | None
 
 
 class FileRef(Answer):
@@ -190,5 +191,5 @@ class KeyView(Answer):
     order_number: int | None
     uses: int
     uses_left: int
-    #: The purchase was refunded: the key no longer downloads.
+    #: The purchase was refunded or revoked: the key no longer downloads.
     revoked: bool

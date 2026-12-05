@@ -5,9 +5,11 @@ downloaded by its signed link. Nothing here imports downloads or shop."""
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
+import requests
 
 from .conftest import (
     ADMIN,
@@ -179,7 +181,8 @@ async def test_a_file_a_product_sells_is_held_and_one_unused_goes_from_the_bucke
 async def test_a_guest_buys_a_video_and_downloads_it_by_the_emailed_key(browser: Browser) -> None:
     await browser.ready()
     await browser.rules(per_purchase=2)
-    file = await browser.upload("Night Drive (video)")
+    payload = VIDEO + uuid.uuid4().bytes  # this file's own bytes
+    file = await browser.upload("Night Drive (video)", data=payload)
     product = await browser.product(file["id"])
     buyer = f"{unique('guest')}@example.test"
     bought = await browser.stranger().buy(product, email=buyer)
@@ -199,6 +202,9 @@ async def test_a_guest_buys_a_video_and_downloads_it_by_the_emailed_key(browser:
     query = link_query(first.json()["url"])
     assert query["response-content-disposition"][0].startswith("attachment")
     assert "X-Amz-Expires" in query or "Expires" in query
+    # The link is the private file's own (CodeRabbit on #221).
+    fetched = await asyncio.to_thread(requests.get, first.json()["url"], timeout=10)
+    assert (fetched.status_code, fetched.content) == (200, payload)
     second = await guest.http.post(f"{API}/keys/{key}/link")
     assert second.json()["uses_left"] == 0
     third = await guest.http.post(f"{API}/keys/{key}/link")
@@ -234,6 +240,8 @@ async def test_a_members_link_spends_a_use_and_the_last_one_is_409(browser: Brow
     await member_browser.buy(product)
     mine = (await member_browser.http.get(f"{API}/mine")).json()
     assert mine["in_account"] is True
+    (mailed,) = await browser.ready_mail(member.email)
+    assert "under Downloads too" in mailed["text"]
     (row,) = mine["items"]
     assert (row["file_id"], row["title"], row["uses"], row["uses_left"]) == (
         file["id"],
@@ -287,6 +295,10 @@ async def test_a_guests_purchase_opens_for_an_account_only_at_its_confirmed_addr
     link = await confirmed.http.post(f"{API}/files/{file['id']}/link")
     assert link.status_code == 200, link.text
     assert link.json()["uses_left"] == 4
+    # The confirmed buyer's grant spent it, not the other's (CodeRabbit on #221).
+    rows = (await browser.http.get(f"{ADMIN}/grants", params={"file": file["id"]})).json()
+    left = {row["email"]: row["uses_left"] for row in rows["items"]}
+    assert left == {confirmed_at: 4, unconfirmed_at: 5}
 
 
 async def test_a_refund_revokes_the_key_and_the_account_list(browser: Browser) -> None:
@@ -339,6 +351,11 @@ async def test_with_downloads_out_of_accounts_a_member_uses_the_emailed_key(
     assert (refused.status_code, refused.json()["code"]) == (403, "downloads.not_in_account")
     (key,) = await browser.keys(member.email)
     assert (await member_browser.http.post(f"{API}/keys/{key}/link")).status_code == 200
+    # CodeRabbit on #221: the email promises no account's Downloads while there are none.
+    (mailed,) = await browser.ready_mail(member.email)
+    assert "Downloads too" not in mailed["text"]
+    assert "Downloads too" not in (mailed["html"] or "")
+    assert key in mailed["text"]
 
 
 # --- staff ---------------------------------------------------------------------------------------
@@ -367,6 +384,12 @@ async def test_staff_allow_more_resend_with_a_new_key_and_revoke(browser: Browse
     assert (await guest.http.post(f"{API}/keys/{keys[1]}/link")).json()["uses_left"] == 2
     order_resent = await browser.http.post(f"{ADMIN}/orders/{bought.order_id}/resend")
     assert order_resent.json() == {"sent": 1}
+    # An order's resend makes a new key too (CodeRabbit on #221).
+    keys = await browser.keys(buyer)
+    assert len(keys) == 3
+    assert len(set(keys)) == 3
+    assert (await guest.http.get(f"{API}/keys/{keys[1]}")).status_code == 404
+    assert (await guest.http.get(f"{API}/keys/{keys[2]}")).status_code == 200
     nothing = await browser.http.post(f"{ADMIN}/orders/{uuid.uuid4()}/resend")
     assert (nothing.status_code, nothing.json()["code"]) == (404, "downloads.nothing_to_send")
     revoked = await browser.http.post(f"{ADMIN}/grants/{row['id']}/revoke")

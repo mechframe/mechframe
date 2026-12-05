@@ -31,7 +31,7 @@ export function useDownloadLink() {
 /**
  * The file an emailed key opens, and a way to make its link: `link.mutate()`
  * spends one of the purchase's uses and answers the link; 409 `downloads.used_up`
- * with none left, 410 `downloads.revoked` once it was refunded. An unknown key is
+ * with none left, 410 `downloads.revoked` once it was refunded or revoked. An unknown key is
  * an ApiProblem, 404 `downloads.key_not_found`.
  */
 export function useKey(key: string) {

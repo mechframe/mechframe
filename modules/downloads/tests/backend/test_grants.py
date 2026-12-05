@@ -21,7 +21,7 @@ from collections.abc import Iterator
 import pytest
 from downloads import service
 from downloads.models import Grant
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 
 from kernel import Database, Problem, entitlements
 from kernel.config import reset_config
@@ -42,8 +42,10 @@ _STORAGE = (
 
 @pytest.fixture
 def storage_off(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    # Blank, not unset: a variable set beats `.env`, and a blank one is missing
+    # (`kernel.config.storage_missing`), so a `.env` with storage can't turn it on.
     for name in _STORAGE:
-        monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv(name, "")
     reset_config()
     yield
     monkeypatch.undo()
@@ -53,6 +55,17 @@ def storage_off(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 async def _grants(database: Database, file_id: uuid.UUID) -> list[Grant]:
     async with database.sessions() as db:
         return list((await db.scalars(select(Grant).where(Grant.file_id == file_id))).all())
+
+
+async def _waits_on_a_lock(database: Database, pid: int, *, seconds: float = 10) -> None:
+    """Until the backend `pid` waits on a lock; fails after `seconds`."""
+    asked = "SELECT wait_event_type FROM pg_stat_activity WHERE pid = :pid"
+    for _ in range(int(seconds / 0.05)):
+        async with database.sessions() as db:
+            if await db.scalar(text(asked), {"pid": pid}) == "Lock":
+                return
+        await asyncio.sleep(0.05)
+    pytest.fail(f"backend {pid} never waited on a lock")
 
 
 async def _deliver(database: Database, heard: object) -> int:
@@ -73,11 +86,14 @@ async def test_two_downloads_of_the_last_use_give_it_to_one(
         await db.commit()
     subject = entitlements.Subject(None, buyer)
     async with database.sessions() as first, database.sessions() as second:
+        pid = await second.scalar(text("SELECT pg_backend_pid()"))
         spent = await service.spend(first, file_id, subject)
         assert spent.uses_left == 0
         waiting = asyncio.create_task(service.spend(second, file_id, subject))
-        await asyncio.sleep(0.5)
-        assert not waiting.done()  # on the first's row
+        # Seen waiting on the first's row lock before the first commits, not timed
+        # (CodeRabbit on #221).
+        await _waits_on_a_lock(database, pid)
+        assert not waiting.done()
         await first.commit()
         with pytest.raises(Problem) as refused:
             await waiting
@@ -141,13 +157,23 @@ async def test_a_file_thats_gone_is_skipped_and_others_delivered(
     database: Database, installed: None
 ) -> None:
     file_id = await a_file(database)
-    heard = paid(uuid.uuid4(), file_id)
+    gone = uuid.uuid4()
+    heard = paid(gone, file_id)
     assert await _deliver(database, heard) == 1
     async with database.sessions() as db:
         count = await db.scalar(
             select(func.count()).where(Grant.source == service.order_source(heard.order_id))
         )
+        # Not silent (CodeRabbit on #221): the admin's Activity names the file that's gone.
+        missing = await db.scalar(
+            text(
+                "SELECT count(*) FROM kernel_audit_event"
+                " WHERE action = 'downloads.file.missing' AND target_id = :id"
+            ),
+            {"id": str(gone)},
+        )
     assert count == 1
+    assert missing == 1
 
 
 async def test_a_key_spends_nothing_while_storage_is_off(

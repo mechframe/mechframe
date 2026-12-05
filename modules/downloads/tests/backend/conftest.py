@@ -36,6 +36,23 @@ def installed(migrated_url: str) -> None:
         reset_config()
 
 
+#: The Rules every test here reads: as installed.
+RULES = {"per_purchase": 5, "link_minutes": 5, "email_guests": True, "in_account": True}
+
+
+@pytest.fixture(autouse=True)
+async def default_rules(database: Database, installed: None) -> None:
+    """The Rules set before each test: the contract suite shares the database and
+    leaves whatever its last test saved (CodeRabbit on #221)."""
+    from downloads import service
+
+    staff = await an_account(database, f"rules-{uuid.uuid4().hex[:8]}@example.test")
+    async with database.sessions() as db:
+        read = await service.rules(db)
+        await service.save_rules(db, version=read["version"], changes=dict(RULES), by=staff)
+        await db.commit()
+
+
 async def a_file(database: Database, title: str = "Night Drive (video)") -> uuid.UUID:
     """A file kept, as an upload leaves it: its id."""
     ident = uuid.uuid4()
@@ -75,3 +92,21 @@ def paid(*files: uuid.UUID, email: str | None = None, **changes: Any) -> OrderPa
             }
         ],
     )
+
+
+async def an_account(database: Database, address: str, *, confirmed: bool = True) -> uuid.UUID:
+    """An account at `address`, confirmed or not: its id."""
+    from kernel.auth.models import User
+
+    ident = uuid.uuid4()
+    async with database.sessions() as db:
+        db.add(
+            User(
+                id=ident,
+                email=address,
+                email_normal=address.lower(),
+                email_verified_at=clock.now() if confirmed else None,
+            )
+        )
+        await db.commit()
+    return ident

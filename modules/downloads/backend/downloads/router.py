@@ -111,7 +111,7 @@ async def read_key(key: Key, db: AsyncSession = Depends(get_db)) -> dict[str, An
 )
 async def key_link(key: Key, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """A link for the key's file, spending one use: 409 `downloads.used_up`,
-    410 `downloads.revoked` once the purchase is refunded."""
+    410 `downloads.revoked` once the purchase is refunded or revoked."""
     made = await service.key_link(db, key)
     await db.commit()
     return made
@@ -161,9 +161,12 @@ async def add_file(
 
 
 @router.get("/admin/files", response_model=AdminFiles, dependencies=[Depends(FILES)])
-async def list_files(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    """Every file, newest first, with where it's sold and how many grants it has."""
-    return await service.files(db)
+async def list_files(
+    cursor: Annotated[str | None, Query(max_length=120)] = None,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """The files, newest first, 50 a page, with where each is sold and how many grants it has."""
+    return await service.files(db, cursor=cursor)
 
 
 @router.patch("/admin/files/{file_id}", response_model=AdminFile)

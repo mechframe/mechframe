@@ -79,7 +79,7 @@ export interface paths {
         /**
          * Key Link
          * @description A link for the key's file, spending one use: 409 `downloads.used_up`,
-         *     410 `downloads.revoked` once the purchase is refunded.
+         *     410 `downloads.revoked` once the purchase is refunded or revoked.
          */
         post: operations["key_link_api_downloads_keys__key__link_post"];
         delete?: never;
@@ -138,7 +138,7 @@ export interface paths {
         };
         /**
          * List Files
-         * @description Every file, newest first, with where it's sold and how many grants it has.
+         * @description The files, newest first, 50 a page, with where each is sold and how many grants it has.
          */
         get: operations["list_files_api_downloads_admin_files_get"];
         put?: never;
@@ -339,6 +339,8 @@ export interface components {
         AdminFiles: {
             /** Items */
             items: components["schemas"]["AdminFile"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** AdminGrant */
         AdminGrant: {
@@ -817,7 +819,9 @@ export interface operations {
     };
     list_files_api_downloads_admin_files_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -831,6 +835,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminFiles"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description A problem (RFC 9457) */

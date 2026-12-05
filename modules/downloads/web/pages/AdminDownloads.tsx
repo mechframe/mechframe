@@ -4,7 +4,7 @@
 // Those who hold `downloads.access.manage` see the purchases and the Rules; those who
 // hold `downloads.file.manage` add files and see them. Files are never public: each
 // download makes a fresh link that works for a short time.
-import { useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type SyntheticEvent } from "react";
 
 import {
@@ -120,10 +120,21 @@ function Actions({ grant, perPurchase, onRevoke }: { grant: AdminGrant; perPurch
 function Purchases({ perPurchase }: { perPurchase: number }) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const listed = useApiQuery("get", GRANTS, { params: { query: {} } });
+  // 50 a page, newest first; older ones load on asking, so each stays in reach (Codex on #221).
+  const listed = useInfiniteQuery({
+    queryKey: ["get", GRANTS, "pages"],
+    initialPageParam: "",
+    queryFn: async ({ pageParam }) => {
+      const { data } = await api.GET(GRANTS, { params: { query: pageParam ? { cursor: pageParam } : {} } });
+      if (!data) throw ApiProblem.unreachable();
+      return data;
+    },
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
   const [revoking, setRevoking] = useState<AdminGrant | null>(null);
   if (listed.error) return <LoadError what="The downloads" error={listed.error} onRetry={() => void listed.refetch()} />;
   if (!listed.data) return null;
+  const grants = listed.data.pages.flatMap((page) => page.items);
   const columns: Column<AdminGrant>[] = [
     {
       key: "customer",
@@ -145,7 +156,7 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
       cell: (grant) => <Actions grant={grant} perPurchase={perPurchase} onRevoke={setRevoking} />,
     },
   ];
-  const usedUp = listed.data.items.find((grant) => grant.uses_left <= 0 && !grant.revoked);
+  const usedUp = grants.find((grant) => grant.uses_left <= 0 && !grant.revoked);
   return (
     <>
       {usedUp ? (
@@ -160,11 +171,18 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
           caption="Who can download what"
           captionHidden
           columns={columns}
-          rows={listed.data.items}
+          rows={grants}
           rowKey={(grant) => grant.id}
           rowHeader="customer"
           empty={<EmptyState title="Nobody has bought a download yet">Each purchase shows up here with its downloads.</EmptyState>}
         />
+        {listed.hasNextPage ? (
+          <div className="mf-downloads-more">
+            <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
+              Show older purchases
+            </Button>
+          </div>
+        ) : null}
       </Card>
       {revoking ? (
         <Dialog
@@ -253,7 +271,18 @@ function FileRow({ file }: { file: AdminFile }) {
 }
 
 function Files() {
-  const listed = useApiQuery("get", FILES);
+  // 50 a page, newest first: a page's files stay within what hook 11 looks up at once (Codex on #221).
+  const listed = useInfiniteQuery({
+    queryKey: ["get", FILES, "pages"],
+    initialPageParam: "",
+    queryFn: async ({ pageParam }) => {
+      const { data } = await api.GET(FILES, { params: { query: pageParam ? { cursor: pageParam } : {} } });
+      if (!data) throw ApiProblem.unreachable();
+      return data;
+    },
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+  const files = listed.data?.pages.flatMap((page) => page.items);
   return (
     <Card>
       <div className="mf-downloads-card-head">
@@ -261,13 +290,20 @@ function Files() {
         <span className="mf-downloads-muted">In the private storage bucket</span>
       </div>
       {listed.error ? <LoadError what="The files" error={listed.error} onRetry={() => void listed.refetch()} /> : null}
-      {listed.data && !listed.data.items.length ? <p className="mf-downloads-muted">No files yet. Add one to sell it in the shop.</p> : null}
-      {listed.data?.items.length ? (
+      {files && !files.length ? <p className="mf-downloads-muted">No files yet. Add one to sell it in the shop.</p> : null}
+      {files?.length ? (
         <ul className="mf-downloads-files" aria-label="Private files">
-          {listed.data.items.map((file) => (
+          {files.map((file) => (
             <FileRow key={file.id} file={file} />
           ))}
         </ul>
+      ) : null}
+      {listed.hasNextPage ? (
+        <div className="mf-downloads-more">
+          <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
+            Show more files
+          </Button>
+        </div>
       ) : null}
     </Card>
   );
@@ -307,7 +343,9 @@ function AddFile({ onClose }: { onClose: () => void }) {
       await api.POST(FILES, { body: { upload_id: upload, title: title.trim() || file.name } });
       toast({ tone: "success", text: `${title.trim() || file.name} is in the private files.` });
       void queryClient.invalidateQueries({ queryKey: ["get", FILES] });
-      onClose();
+      // Dismissed while the file was being kept: it's in the list, and the dialog
+      // open now is another's to close (CodeRabbit on #221).
+      if (!controller.signal.aborted) onClose();
     } catch (error) {
       if (upload) void api.DELETE(UPLOAD, { params: { path: { upload_id: upload } } }).catch(() => undefined);
       if (!(error instanceof DOMException && error.name === "AbortError")) {
@@ -368,6 +406,15 @@ function RulesCard({ rules }: { rules: Rules }) {
   const toast = useToast();
   const [perPurchase, setPerPurchase] = useState(String(rules.per_purchase));
   const [minutes, setMinutes] = useState(String(rules.link_minutes));
+  const [shown, setShown] = useState(rules);
+  // A new read (a save's, or another admin's) comes into the card as it stands: a field
+  // still showing what was saved takes the new value, and one being typed in keeps its
+  // words (CodeRabbit on #221).
+  if (rules.version !== shown.version) {
+    setShown(rules);
+    if (perPurchase === String(shown.per_purchase)) setPerPurchase(String(rules.per_purchase));
+    if (minutes === String(shown.link_minutes)) setMinutes(String(rules.link_minutes));
+  }
 
   const save = async (changes: Partial<Omit<Rules, "version">>) => {
     try {
@@ -468,7 +515,7 @@ export default function AdminDownloads() {
         {access ? <Purchases perPurchase={rules.data?.per_purchase ?? 5} /> : null}
         <div className="mf-downloads-two">
           {files ? <Files /> : null}
-          {access && rules.data ? <RulesCard key={rules.data.version} rules={rules.data} /> : null}
+          {access && rules.data ? <RulesCard rules={rules.data} /> : null}
         </div>
       </div>
       {adding ? (

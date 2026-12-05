@@ -7,9 +7,12 @@ import { described, follow, usesLeft, type MyDownload } from "./api";
 import { useDownloadLink, useMyDownloads } from "./reads";
 import "./downloads.css";
 
-function Item({ item }: { item: MyDownload }) {
+function Item({ item, readAt }: { item: MyDownload; readAt: number }) {
   const link = useDownloadLink();
-  const used = link.error instanceof ApiProblem && link.error.code === "downloads.used_up";
+  const refused = link.error instanceof ApiProblem && link.error.code === "downloads.used_up";
+  // A refusal stands until the list is read again; then the list's count says, so
+  // Download is back once staff allow more (CodeRabbit on #221).
+  const used = refused && readAt <= link.submittedAt;
   return (
     <li className="mf-downloads-row">
       <div className="mf-downloads-words">
@@ -33,7 +36,7 @@ function Item({ item }: { item: MyDownload }) {
           Download
         </Button>
       )}
-      {link.error && !used ? (
+      {link.error && !refused ? (
         <p role="alert" className="mf-downloads-alert">
           The link couldn&apos;t be made. Try again in a moment.
         </p>
@@ -51,7 +54,7 @@ export default function AccountDownloads() {
   return (
     <ul className="mf-downloads-list" aria-label="Your downloads">
       {mine.data.items.map((item) => (
-        <Item key={item.file_id} item={item} />
+        <Item key={item.file_id} item={item} readAt={mine.dataUpdatedAt} />
       ))}
     </ul>
   );

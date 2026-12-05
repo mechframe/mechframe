@@ -62,6 +62,12 @@
   gap: 8px;
 }
 
+.mf-downloads-more {
+  display: flex;
+  justify-content: center;
+  padding-top: 16px;
+}
+
 .mf-downloads-dialog-actions {
   display: flex;
   margin-top: 16px;

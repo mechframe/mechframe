@@ -118,3 +118,21 @@ class Refund(Base):
 
     source: Mapped[str] = mapped_column(String(MAX_SOURCE), primary_key=True)
     refunded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Forgotten(Base):
+    """An erasure (hook 7), kept for `FORGOTTEN_DAYS`: a purchase paid before it
+    and heard after it makes nothing (CodeRabbit on #221). It keeps no name or
+    address: the account's id, gone with it, and the address's SHA-256."""
+
+    __tablename__ = "downloads_forgotten"
+    __table_args__ = (
+        Index("ix_downloads_forgotten_user_id", "user_id"),
+        Index("ix_downloads_forgotten_digest", "digest"),
+        Index("ix_downloads_forgotten_erased_at", "erased_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    digest: Mapped[str | None] = mapped_column(String(64))
+    erased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

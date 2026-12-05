@@ -139,7 +139,7 @@
     "/api/downloads/keys/{key}/link": {
       "post": {
         "summary": "Key Link",
-        "description": "A link for the key's file, spending one use: 409 `downloads.used_up`,\n410 `downloads.revoked` once the purchase is refunded.",
+        "description": "A link for the key's file, spending one use: 409 `downloads.used_up`,\n410 `downloads.revoked` once the purchase is refunded or revoked.",
         "operationId": "key_link_api_downloads_keys__key__link_post",
         "parameters": [
           {
@@ -281,17 +281,37 @@
       }
     },
     "/api/downloads/admin/files": {
-      "get": {
-        "summary": "List Files",
-        "description": "Every file, newest first, with where it's sold and how many grants it has.",
-        "operationId": "list_files_api_downloads_admin_files_get",
+      "post": {
+        "summary": "Add File",
+        "description": "The upload's file kept under its title.",
+        "operationId": "add_file_api_downloads_admin_files_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFile"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminFiles"
+                  "$ref": "#/components/schemas/AdminFile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -308,27 +328,36 @@
           }
         }
       },
-      "post": {
-        "summary": "Add File",
-        "description": "The upload's file kept under its title.",
-        "operationId": "add_file_api_downloads_admin_files_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewFile"
-              }
+      "get": {
+        "summary": "List Files",
+        "description": "The files, newest first, 50 a page, with where each is sold and how many grants it has.",
+        "operationId": "list_files_api_downloads_admin_files_get",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
-          },
-          "required": true
-        },
+          }
+        ],
         "responses": {
-          "201": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminFile"
+                  "$ref": "#/components/schemas/AdminFiles"
                 }
               }
             }
@@ -911,12 +940,24 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "next_cursor"
         ],
         "title": "AdminFiles"
       },

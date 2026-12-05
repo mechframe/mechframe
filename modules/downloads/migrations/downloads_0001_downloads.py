@@ -1,7 +1,7 @@
 """downloads (`dev plans/contracts/marketplace.md` §3, decision 0088): the
-private files, the grants to download them, and the sources refunded. The
-files themselves are in the bucket's private half, which no migration
-touches. Admins and editors are granted `downloads.file.manage`, admins
+private files, the grants to download them, the sources refunded and the
+erasures kept a while. The files themselves are in the bucket's private
+half, which no migration touches. Admins and editors are granted `downloads.file.manage`, admins
 `downloads.access.manage`; an owner holds every permission.
 
 Revision ID: downloads_0001
@@ -112,6 +112,18 @@ def upgrade() -> None:
         sa.Column("refunded_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("source", name=op.f("pk_downloads_refund")),
     )
+    # An erasure, for 30 days: no name or address, the account's id and the address's SHA-256.
+    op.create_table(
+        "downloads_forgotten",
+        sa.Column("id", sa.UUID(), nullable=False),
+        sa.Column("user_id", sa.UUID(), nullable=True),
+        sa.Column("digest", sa.String(length=64), nullable=True),
+        sa.Column("erased_at", sa.DateTime(timezone=True), nullable=False),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_downloads_forgotten")),
+    )
+    op.create_index("ix_downloads_forgotten_user_id", "downloads_forgotten", ["user_id"])
+    op.create_index("ix_downloads_forgotten_digest", "downloads_forgotten", ["digest"])
+    op.create_index("ix_downloads_forgotten_erased_at", "downloads_forgotten", ["erased_at"])
 
     op.bulk_insert(_grants, [{"role_id": role, "permission": key} for key, role in GRANTS])
 
@@ -119,6 +131,10 @@ def upgrade() -> None:
 def downgrade() -> None:
     # Every grant of them goes, a custom role's too: without the module, nothing declares them.
     op.execute(sa.delete(_grants).where(_grants.c.permission.in_(PERMISSIONS)))
+    op.drop_index("ix_downloads_forgotten_erased_at", table_name="downloads_forgotten")
+    op.drop_index("ix_downloads_forgotten_digest", table_name="downloads_forgotten")
+    op.drop_index("ix_downloads_forgotten_user_id", table_name="downloads_forgotten")
+    op.drop_table("downloads_forgotten")
     op.drop_table("downloads_refund")
     op.drop_index("ix_downloads_grant_created_at", table_name="downloads_grant")
     op.drop_index("ix_downloads_grant_email", table_name="downloads_grant")

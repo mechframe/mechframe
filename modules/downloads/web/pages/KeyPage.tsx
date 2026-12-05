@@ -13,7 +13,7 @@ import "../downloads.css";
 function refusal(error: unknown): string {
   if (error instanceof ApiProblem) {
     if (error.code === "downloads.used_up") return "You've used all your downloads of this file. Ask the site for more.";
-    if (error.code === "downloads.revoked") return "This purchase was refunded, so it no longer downloads.";
+    if (error.code === "downloads.revoked") return "This purchase was refunded or revoked, so it no longer downloads.";
     if (error.status === 429) return "That's a lot of tries. Wait a few minutes, then try again.";
   }
   return "The link couldn't be made. Try again in a moment.";
@@ -42,10 +42,10 @@ export default function KeyPage() {
             <div className="mf-downloads-words">
               <span className="mf-downloads-title">{item.title}</span>
               <span className="mf-downloads-line">{described(item)}</span>
-              <span className="mf-downloads-left">{item.revoked ? "Refunded" : usesLeft(item)}</span>
+              <span className="mf-downloads-left">{item.revoked ? "Revoked" : usesLeft(item)}</span>
             </div>
             {item.revoked ? (
-              <span className="mf-downloads-done">This purchase was refunded, so it no longer downloads.</span>
+              <span className="mf-downloads-done">This purchase was refunded or revoked, so it no longer downloads.</span>
             ) : item.uses_left <= 0 ? (
               <span className="mf-downloads-done">Download limit reached</span>
             ) : (
