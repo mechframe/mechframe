@@ -134,6 +134,16 @@ No kernel change. VM Website gets each PR's number at its push and landing.
     - An erased buyer's order keeps no identity when its payment is heard after (`forgotten_at`).
     - The export holds pending orders too.
     - A refund's restock stops at the stock limit, and stock changes take the variants in id order, their products first.
+- **downloads 0.1.0, as built** (decision 0088):
+  - **A refund heard first:** a refund is kept (`downloads_refund`), so a delivery heard after makes none; a delivery and a refund of one order take an advisory lock on it.
+  - **The key page's path is downloads' own** (hook 12, `Options(path="/downloads")`), not `<shop's path>/downloads`, so downloads installs without shop. Vibrant Mindz gives `/marketplace/downloads`.
+  - **`auth.user.deleted` isn't heard:** the kernel emits it only for an unverified account pruned after 7 days, whose paid purchase stays with its address and its keys. An erasure (hook 7) deletes a person's grants.
+  - **A resend makes a new key** (only a key's hash is kept); the old one stops. A revoked grant's key is 410 `downloads.revoked`.
+  - **A delete is held by grants too**, not only shop's uses: 409 `downloads.in_use` with `uses` and `grants`.
+  - **`in_account` off:** `GET /mine` answers `{in_account: false, items: []}`; a purchase's link is 403 `downloads.not_in_account`; the keys still work. A staff or owner link answers `uses_left: null`.
+  - **The Rules' own route,** `GET`/`PUT /admin/rules` `{version, changes}` under `downloads.access.manage`, so Downloads' Rules card saves without `kernel.settings.manage`.
+  - **`downloads_grant`** gains `order_number`, `name` and `used_at` for the board's Purchases.
+  - **The slot `shop.order.actions`** waits for shop 0.1.1, which names it: 0.1.0 has `POST /admin/orders/{order_id}/resend` and the part; a patch fills the slot.
     - Its second look: an order line keeps what its payment took (`taken`), and its refund gives back only that. A limit set on a variant with none makes the checkouts under way hold what they buy, or is 422 `shop.stock_held`. A checkout that meets a limit set meanwhile holds then, or is 409 `shop.sold_out`. A checkout's lines are written inside its savepoint.
     - `null` clears only `about` and `category`; it's refused for the other fields.
     - The CSV ends each record with CRLF, and the cart keeps whole quantities.

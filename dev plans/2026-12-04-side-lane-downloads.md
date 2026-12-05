@@ -44,3 +44,14 @@ Written 2026-12-04 by the main lane (M4x), after shop 0.1.0 (#219) landed. You a
 - **Pushes:** push once, then batch the review fixes.
 - **Landing:** one chain: fetch, the ancestor check, push to main, then delete the branches (`&&`). Ask the main lane first if it's waiting on CI.
 - **Reporting:** in the PR and in a "Result" section you add here.
+
+## Result (2026-12-05, side lane M24)
+
+- **PR #221**, branch `claude/side-lane-downloads-0-1-0-bd0df8`: downloads 0.1.0, decision 0088, migration `downloads_0001` (after `kernel_0017`). What it does: `modules/downloads/MODULE.md`. What differs from §2 C: the contract's "Changes after approval", downloads' entry.
+- **Tests:** backend 8 (the last use's race held in one session while another waits, and a link signed before its use is spent with storage off, each checked with a mutant; privacy); the contract suite 31, over HTTP with `harness/stripe_fake.py` and moto; Vitest 9; e2e 2, both themes with axe. Coverage 87%. The targeted set (downloads', shop's and payments' tests, `tests/`, `kernel/tests/contract/`) found one thing, the migration's kernel dependency, fixed; then lint, types and Vitest (1549) clean.
+- **The e2e** hears purchases from a new harness probe, `harness/probe_orders.py` (`probe-orders`, emitting shop's own `shop.order.paid` and `.refunded`), mounted in `harness/testing.py`: a real purchase goes through payments, whose spec resets the site's Stripe settings while others run. It runs in the general project, not "marketplace" (the main lane agreed).
+- **Left for the main lane:**
+  - `docs/progress.json` and the ledger: step 5's note gains downloads 0.1.0 and #221.
+  - Filling the slot `shop.order.actions` with `ResendLinks` (props `{orderId, number, status, delivers}`) once shop 0.1.1 names it: a downloads 0.1.1 patch.
+- **For VM Website:** `Options(path="/marketplace/downloads")` in `app/site/options.py`, and its key page drawn from `useKey`; Account › Downloads is the `account.section`.
+- **Follow-up (contract lint):** `GET /admin/files` and `GET /mine` answer every row, not a page: bounded by a site's catalog, but not cursor-paginated as SPEC asks of lists.
