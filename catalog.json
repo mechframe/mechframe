@@ -170,6 +170,28 @@
       "conflicts": []
     },
     {
+      "id": "downloads",
+      "name": "Downloads",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "commerce",
+      "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
+      "use_when": [
+        "The site sells files (an exclusive video, an album's masters, a book) through shop, to members and guests",
+        "Each buyer may download a file a few times, by a link that works for minutes, never a public address",
+        "Staff see who downloaded what, allow more downloads, resend the links or revoke them"
+      ],
+      "avoid_when": [
+        "The file is free for everyone: put it in media or link it from a page",
+        "People stream it rather than download it: use media's videos or audio-player"
+      ],
+      "requires": {
+        "kernel": "^0.1",
+        "modules": {}
+      },
+      "conflicts": []
+    },
+    {
       "id": "embeds",
       "name": "Embeds",
       "version": "0.1.2",

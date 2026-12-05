@@ -144,3 +144,14 @@ No kernel change. VM Website gets each PR's number at its push and landing.
   - **`POST /admin/preview`** `{description}` answers `{html}`, the editor's preview of a product's words, made on the server as its page draws them.
   - **The shipping rates** have no board: they're folded under Orders as "Shipping rates".
   - **Not built:** the board's Import (§2 B has none) and scheduling in the editor (publish and unpublish only).
+- **downloads 0.1.0, as built** (decision 0088):
+  - **A refund heard first:** a refund is kept (`downloads_refund`), so a delivery heard after makes none; a delivery and a refund of one order take an advisory lock on it.
+  - **The key page's path is downloads' own** (hook 12, `Options(path="/downloads")`), not `<shop's path>/downloads`, so downloads installs without shop. Vibrant Mindz gives `/marketplace/downloads`.
+  - **`auth.user.deleted` isn't heard:** the kernel emits it only for an unverified account pruned after 7 days, whose paid purchase stays with its address and its keys. An erasure (hook 7) deletes a person's grants.
+  - **A resend makes a new key** (only a key's hash is kept); the old one stops. A revoked grant's key is 410 `downloads.revoked`.
+  - **A delete is held by grants too**, not only shop's uses: 409 `downloads.in_use` with `uses` and `grants`.
+  - **`in_account` off:** `GET /mine` answers `{in_account: false, items: []}`; a purchase's link is 403 `downloads.not_in_account`; the keys still work. A staff or owner link answers `uses_left: null`.
+  - **The Rules' own route,** `GET`/`PUT /admin/rules` `{version, changes}` under `downloads.access.manage`, so Downloads' Rules card saves without `kernel.settings.manage`.
+  - **`downloads_grant`** gains `order_number`, `name` and `used_at` for the board's Purchases.
+  - **The slot `shop.order.actions`** waits for shop 0.1.1, which names it: 0.1.0 has `POST /admin/orders/{order_id}/resend` and the part; a patch fills the slot.
+  - **Codex and CodeRabbit on #221:** the files list pages (`GET /admin/files?cursor=`) and Downloads loads older purchases; a guest's purchase becomes the account's whose confirmed address paid it, at delivery or on `auth.user.verified` (which downloads hears); an erasure is kept 30 days (`downloads_forgotten`, no name or address) so a purchase heard after it makes nothing; a delivered file that's gone is in the admin's Activity; with `in_account` off the email is `downloads.ready_keys`, naming no account's Downloads; a revoked key says "refunded or revoked". Two kept, with reasons on their threads: the delete racing a variant's save (hook 11's, as media's), and the page's one permission.

@@ -354,6 +354,18 @@ _SEED = [
     "unit_price, quantity, ships, position) VALUES (gen_random_uuid(), "
     "'00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000f2', "
     "'Night Drive', 'CD', 1500, 1, true, 0)",
+    "INSERT INTO downloads_file (id, key, title, filename, content_type, bytes, version, "
+    "created_by, created_at, updated_at) VALUES ('00000000-0000-0000-0000-0000000000d1', "
+    "'downloads/00000000-0000-0000-0000-0000000000d1/0123456789abcdef0123456789abcdef', "
+    "'Night Drive (video)', 'night-drive.mp4', 'video/mp4', 1024, 1, :user, now(), now())",
+    "INSERT INTO downloads_grant (id, file_id, source, order_number, user_id, email, name, "
+    "uses_left, uses, key_hash, created_at) VALUES (gen_random_uuid(), "
+    "'00000000-0000-0000-0000-0000000000d1', 'shop.order:00000000-0000-0000-0000-0000000000f3', "
+    "1001, :user, 'ana@site.test', 'Ana', 5, 0, repeat('b', 64), now())",
+    "INSERT INTO downloads_refund (source, refunded_at) VALUES "
+    "('shop.order:00000000-0000-0000-0000-0000000000f4', now())",
+    "INSERT INTO downloads_forgotten (id, user_id, digest, erased_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000d5', :user, repeat('c', 64), now())",
 ]
 
 

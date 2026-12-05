@@ -1,0 +1,353 @@
+/**
+ * downloads' web (`dev plans/contracts/marketplace.md` §2 C): the account's
+ * Downloads, the page an emailed key opens, and "Resend download links" on a
+ * paid order. Download asks the site for a fresh link (spending a use) and sends
+ * the browser there; a refusal says why, in the board's words.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { renderWithKernel, testUser } from "@/kernel/testing";
+
+import AccountDownloads from "../../web/AccountDownloads";
+import { browser, described, size, usesLeft } from "../../web/api";
+import KeyPage from "../../web/pages/KeyPage";
+import AdminDownloads from "../../web/pages/AdminDownloads";
+import ResendLinks from "../../web/ResendLinks";
+
+// The bucket's PUT is the browser's XMLHttpRequest: here it finishes at once.
+vi.mock("../../web/upload", () => ({ putFile: vi.fn(() => Promise.resolve()), UploadStopped: Error }));
+
+const FILE = "11111111-1111-4111-8111-111111111111";
+const KEY = "k".repeat(32);
+// Noon on March 3 where the test runs: the date drawn is the viewer's own, in any time zone.
+const BOUGHT = new Date(2026, 2, 3, 12).toISOString();
+
+type Answer = { status: number; body: unknown };
+
+/** A request no test answered: each test ends with none. */
+const unexpected: string[] = [];
+
+function serve(routes: Record<string, Answer | Answer[]>, held: Record<string, Promise<void>> = {}) {
+  const asked: { method: string; path: string; query: string; body: unknown }[] = [];
+  const fetch = vi.fn(async (request: Request) => {
+    const { pathname: path, search: query } = new URL(request.url);
+    const text = request.method === "GET" ? "" : await request.text();
+    asked.push({ method: request.method, path, query, body: text ? (JSON.parse(text) as unknown) : null });
+    const found = routes[`${request.method} ${path}`];
+    const answer = Array.isArray(found) ? (found.length > 1 ? found.shift() : found[0]) : found;
+    if (!answer) {
+      unexpected.push(`${request.method} ${path}`);
+      return new Response(JSON.stringify({ code: "kernel.not_found", title: "Not found", status: 404, detail: "" }), { status: 404 });
+    }
+    await held[`${request.method} ${path}`];
+    return new Response(JSON.stringify(answer.body), {
+      status: answer.status,
+      headers: { "content-type": answer.status >= 400 ? "application/problem+json" : "application/json" },
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  return asked;
+}
+
+function problem(status: number, code: string, detail = "") {
+  return { status, body: { type: "about:blank", title: "Refused", status, detail, code } };
+}
+
+const went: string[] = [];
+const go = browser.go;
+
+beforeEach(() => {
+  went.length = 0;
+  unexpected.length = 0;
+  browser.go = (url) => {
+    went.push(url);
+  };
+});
+
+afterEach(() => {
+  browser.go = go;
+  vi.unstubAllGlobals();
+  expect(unexpected, "requests no fixture answered").toEqual([]);
+});
+
+describe("the words", () => {
+  it("says a size, what a file is and how many downloads are left, as the boards do", () => {
+    expect(size(900)).toBe("900 bytes");
+    expect(size(48 * 1024 ** 2)).toBe("48 MB");
+    expect(size(1.25 * 1024 ** 3)).toBe("1.3 GB");
+    expect(described({ kind: "video", bytes: 1.25 * 1024 ** 3, bought_at: BOUGHT, order_number: 1001 })).toBe(
+      "Video, 1.3 GB. Bought March 3, 2026, order 1001.",
+    );
+    expect(usesLeft({ uses: 2, uses_left: 3 })).toBe("3 of 5 downloads left");
+    expect(usesLeft({ uses: 5, uses_left: 0 })).toBe("No downloads left");
+  });
+});
+
+describe("the account's Downloads", () => {
+  const item = { file_id: FILE, title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 1, uses_left: 4 };
+
+  it("lists what was bought, and Download spends a use and goes to the link", async () => {
+    const asked = serve({
+      "GET /api/downloads/mine": [
+        { status: 200, body: { in_account: true, items: [item] } },
+        { status: 200, body: { in_account: true, items: [{ ...item, uses: 2, uses_left: 3 }] } },
+      ],
+      [`POST /api/downloads/files/${FILE}/link`]: { status: 200, body: { url: "https://bucket.test/file?sig=1", expires_at: BOUGHT, uses_left: 3 } },
+    });
+    renderWithKernel(<AccountDownloads />, { session: testUser() });
+    expect(await screen.findByText("Night Drive (video)")).toBeInTheDocument();
+    expect(screen.getByText("4 of 5 downloads left")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await waitFor(() => {
+      expect(went).toEqual(["https://bucket.test/file?sig=1"]);
+    });
+    expect(asked.filter((each) => each.method === "POST")).toHaveLength(1);
+    expect(await screen.findByText("3 of 5 downloads left")).toBeInTheDocument();
+  });
+
+  it("says the limit is reached when the site refuses the last one", async () => {
+    serve({
+      // The list was read before the last use went elsewhere; read again, it says so.
+      "GET /api/downloads/mine": [
+        { status: 200, body: { in_account: true, items: [item] } },
+        { status: 200, body: { in_account: true, items: [{ ...item, uses: 5, uses_left: 0 }] } },
+      ],
+      [`POST /api/downloads/files/${FILE}/link`]: problem(409, "downloads.used_up"),
+    });
+    renderWithKernel(<AccountDownloads />, { session: testUser() });
+    await userEvent.click(await screen.findByRole("button", { name: "Download" }));
+    expect(await screen.findByText("Download limit reached")).toBeInTheDocument();
+    expect(went).toEqual([]);
+  });
+
+  // CodeRabbit on #221: the refusal is the last word only until the account's list says
+  // otherwise; once staff allow more, Download is back.
+  it("offers Download again once the site allows more after the limit", async () => {
+    serve({
+      "GET /api/downloads/mine": [
+        { status: 200, body: { in_account: true, items: [{ ...item, uses: 4, uses_left: 1 }] } },
+        { status: 200, body: { in_account: true, items: [{ ...item, uses: 5, uses_left: 0 }] } },
+        { status: 200, body: { in_account: true, items: [{ ...item, uses: 5, uses_left: 3 }] } },
+      ],
+      [`POST /api/downloads/files/${FILE}/link`]: problem(409, "downloads.used_up"),
+    });
+    const { queryClient } = renderWithKernel(<AccountDownloads />, { session: testUser() });
+    await userEvent.click(await screen.findByRole("button", { name: "Download" }));
+    expect(await screen.findByText("Download limit reached")).toBeInTheDocument();
+    expect(await screen.findByText("No downloads left")).toBeInTheDocument();
+
+    await queryClient.invalidateQueries({ queryKey: ["get", "/api/downloads/mine"] });
+    expect(await screen.findByText("3 of 8 downloads left")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+    expect(screen.queryByText("Download limit reached")).toBeNull();
+  });
+
+  it("sends people to their email while the site keeps downloads out of accounts", async () => {
+    serve({ "GET /api/downloads/mine": { status: 200, body: { in_account: false, items: [] } } });
+    renderWithKernel(<AccountDownloads />, { session: testUser() });
+    expect(await screen.findByText("Download what you bought from the links in your email.")).toBeInTheDocument();
+  });
+});
+
+describe("an emailed key's page", () => {
+  const view = { title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 0, uses_left: 5, revoked: false };
+
+  function page() {
+    return renderWithKernel(
+      <Routes>
+        <Route path="/downloads/:key" element={<KeyPage />} />
+      </Routes>,
+      { path: `/downloads/${KEY}` },
+    );
+  }
+
+  it("downloads by the key, spending one of its uses", async () => {
+    const asked = serve({
+      [`GET /api/downloads/keys/${KEY}`]: { status: 200, body: view },
+      [`POST /api/downloads/keys/${KEY}/link`]: { status: 200, body: { url: "https://bucket.test/k?sig=2", expires_at: BOUGHT, uses_left: 4 } },
+    });
+    page();
+    expect(await screen.findByText("5 of 5 downloads left")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await waitFor(() => {
+      expect(went).toEqual(["https://bucket.test/k?sig=2"]);
+    });
+    expect(asked.some((each) => each.method === "POST" && each.path === `/api/downloads/keys/${KEY}/link`)).toBe(true);
+  });
+
+  // CodeRabbit on #221: staff revoke too, so the page doesn't say every one was a refund.
+  it("says a refunded or revoked purchase no longer downloads, and offers no Download", async () => {
+    serve({ [`GET /api/downloads/keys/${KEY}`]: { status: 200, body: { ...view, revoked: true } } });
+    page();
+    expect(await screen.findByText("This purchase was refunded or revoked, so it no longer downloads.")).toBeInTheDocument();
+    expect(screen.getByText("Revoked")).toBeInTheDocument();
+    expect(screen.queryByText("Refunded")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  });
+
+  it("says a key the site never gave out isn't one", async () => {
+    serve({ [`GET /api/downloads/keys/${KEY}`]: problem(404, "downloads.key_not_found") });
+    page();
+    expect(await screen.findByText(/isn't one this site gave out/)).toBeInTheDocument();
+  });
+});
+
+describe("Resend download links", () => {
+  const ORDER = "22222222-2222-4222-8222-222222222222";
+
+  it("draws nothing for an order that isn't paid or delivers no file of downloads'", () => {
+    serve({});
+    const pending = renderWithKernel(<ResendLinks orderId={ORDER} number={1001} status="pending" delivers={[{ type: "downloads.file", id: FILE }]} />);
+    expect(pending.container.querySelector("button")).toBeNull();
+    pending.unmount();
+    const other = renderWithKernel(<ResendLinks orderId={ORDER} number={1001} status="paid" delivers={[{ type: "licensing.licence", id: FILE }]} />);
+    expect(other.container.querySelector("button")).toBeNull();
+  });
+
+  it("sends the order's links again on a paid order that delivers a file", async () => {
+    const asked = serve({ [`POST /api/downloads/admin/orders/${ORDER}/resend`]: { status: 200, body: { sent: 1 } } });
+    renderWithKernel(<ResendLinks orderId={ORDER} number={1001} status="paid" delivers={[{ type: "downloads.file", id: FILE }]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Resend download links" }));
+    expect(await screen.findByText("Download links sent again. The old ones stop working.")).toBeInTheDocument();
+    expect(asked.map((each) => `${each.method} ${each.path}`)).toEqual([`POST /api/downloads/admin/orders/${ORDER}/resend`]);
+  });
+});
+
+describe("Marketplace › Downloads", () => {
+  const staff = testUser({
+    roles: ["member", "admin"],
+    second_factor: true,
+    permissions: ["downloads.file.manage", "downloads.access.manage"],
+  });
+  const rules = { version: 1, per_purchase: 5, link_minutes: 5, email_guests: true, in_account: true };
+
+  function grant(at: number) {
+    return {
+      id: `33333333-3333-4333-8333-${String(at).padStart(12, "0")}`,
+      file: { id: FILE, title: "Night Drive (video)" },
+      customer: `Buyer ${String(at)}`,
+      email: `buyer-${String(at)}@example.test`,
+      member: false,
+      order_number: 1000 + at,
+      uses: 1,
+      uses_left: 4,
+      revoked: false,
+      bought_at: BOUGHT,
+      used_at: null,
+    };
+  }
+
+  function file(at: number) {
+    return {
+      id: `44444444-4444-4444-8444-${String(at).padStart(12, "0")}`,
+      version: 1,
+      title: `Track ${String(at)}`,
+      filename: `track-${String(at)}.wav`,
+      content_type: "audio/wav",
+      bytes: 2048,
+      created_at: BOUGHT,
+      uses: [],
+      grants: 0,
+    };
+  }
+
+  // Codex on #221: past a page, the older purchases and files load on asking, by the
+  // answer's cursor, so each stays in reach of Allow more, Resend links and Revoke.
+  it("shows older purchases and more files, a page at a time, by the cursor", async () => {
+    const asked = serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": [
+        { status: 200, body: { items: [grant(1)], next_cursor: "grants-2" } },
+        { status: 200, body: { items: [grant(2)], next_cursor: null } },
+      ],
+      "GET /api/downloads/admin/files": [
+        { status: 200, body: { items: [file(1)], next_cursor: "files-2" } },
+        { status: 200, body: { items: [file(2)], next_cursor: null } },
+      ],
+    });
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    expect(await screen.findByText("Buyer 1")).toBeInTheDocument();
+    expect(await screen.findByText("track-1.wav")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show older purchases" }));
+    expect(await screen.findByText("Buyer 2")).toBeInTheDocument();
+    expect(screen.getByText("Buyer 1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show older purchases" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show more files" }));
+    expect(await screen.findByText("track-2.wav")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more files" })).toBeNull();
+
+    const paged = asked.filter((each) => each.method === "GET" && /admin\/(grants|files)$/.test(each.path));
+    expect(paged.map((each) => `${each.path}${each.query}`)).toEqual(
+      expect.arrayContaining([
+        "/api/downloads/admin/grants?cursor=grants-2",
+        "/api/downloads/admin/files?cursor=files-2",
+      ]),
+    );
+  });
+
+  // CodeRabbit on #221: a save's new version reconciles the Rules into the card as it
+  // stands, so a field being typed in while an earlier save finishes keeps its words.
+  it("keeps a Rule being typed in when another one's save comes back", async () => {
+    serve({
+      "GET /api/downloads/admin/rules": [
+        { status: 200, body: rules },
+        { status: 200, body: { ...rules, version: 2, per_purchase: 7 } },
+      ],
+      "GET /api/downloads/admin/grants": { status: 200, body: { items: [], next_cursor: null } },
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const { queryClient } = renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    const minutes = await screen.findByLabelText("Each link works for");
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, "30");
+
+    await queryClient.invalidateQueries({ queryKey: ["get", "/api/downloads/admin/rules"] });
+    await waitFor(() => {
+      expect(screen.getByLabelText("Downloads per purchase")).toHaveValue(7);
+    });
+    expect(screen.getByLabelText("Each link works for")).toHaveValue(30);
+  });
+
+  // CodeRabbit on #221: an upload dismissed while its file was being kept still lands
+  // in the list, but its finish doesn't close the next Add a file opened meanwhile.
+  it("doesn't let a dismissed upload's finish close the next Add a file", async () => {
+    let keep: () => void = () => undefined;
+    const kept = new Promise<void>((resolve) => {
+      keep = resolve;
+    });
+    serve(
+      {
+        "GET /api/downloads/admin/rules": { status: 200, body: rules },
+        "GET /api/downloads/admin/grants": { status: 200, body: { items: [], next_cursor: null } },
+        "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+        "POST /api/downloads/admin/files/uploads": {
+          status: 201,
+          body: { id: "55555555-5555-4555-8555-555555555555", url: "https://bucket.test/put", headers: {}, expires_at: BOUGHT },
+        },
+        "POST /api/downloads/admin/files": { status: 201, body: file(1) },
+      },
+      { "POST /api/downloads/admin/files": kept },
+    );
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    await userEvent.click(await screen.findByRole("button", { name: "Add a file" }));
+    let dialog = screen.getByRole("dialog", { name: "Add a file" });
+    await userEvent.upload(within(dialog).getByLabelText("File"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add the file" }));
+    await userEvent.click(within(dialog).getByLabelText("Title"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Add a file" })).toBeNull();
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Add a file" }));
+    dialog = screen.getByRole("dialog", { name: "Add a file" });
+    keep();
+    expect(await screen.findByText("track is in the private files.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Add a file" })).toBe(dialog);
+  });
+});
