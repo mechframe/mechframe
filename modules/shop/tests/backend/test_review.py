@@ -94,7 +94,7 @@ async def test_two_rate_saves_from_one_read_keep_the_first(
     # The second waits behind the first's lock, then finds the list changed since its
     # read: refused, not saved over it (CodeRabbit on #222).
     async with database.sessions() as db:
-        opened = await service.rates_version(db)
+        opened = (await service.rates_read(db))["version"]
     async with database.sessions() as first, database.sessions() as second:
         await service.save_rates(first, [_rate("First", "US")], version=opened, by=BY)
         waiting = asyncio.create_task(
@@ -109,6 +109,46 @@ async def test_two_rate_saves_from_one_read_keep_the_first(
         await second.rollback()
     async with database.sessions() as db:
         assert list(await db.scalars(select(Rate.label))) == ["First"]
+
+
+async def test_a_rates_read_answers_the_version_of_the_rates_it_answers(
+    database: Database, installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A save landing between reading the rates and reading their version mustn't pair the
+    # old rates with the new version: a save from that read would undo it unseen
+    # (CodeRabbit on #222).
+    async with database.sessions() as db:
+        opened = (await service.rates_read(db))["version"]
+        await service.save_rates(db, [_rate("First", "US")], version=opened, by=BY)
+        await db.commit()
+    async with database.sessions() as db:
+        saved = (await service.rates_read(db))["version"]
+    read_rates = service.rates
+    landed = False
+
+    async def a_save_lands_meanwhile(db: Any) -> list[dict[str, Any]]:
+        nonlocal landed
+        found = await read_rates(db)
+        if not landed:
+            landed = True
+            async with database.sessions() as other:
+                await service.save_rates(other, [_rate("Second", "CA")], version=saved, by=BY)
+                await other.commit()
+        return found
+
+    monkeypatch.setattr(service, "rates", a_save_lands_meanwhile)
+    async with database.sessions() as db:
+        read = await service.rates_read(db)
+    monkeypatch.setattr(service, "rates", read_rates)
+    assert landed
+    assert [each["label"] for each in read["items"]] == ["First"]
+    async with database.sessions() as db:
+        with pytest.raises(Problem) as refused:
+            await service.save_rates(db, [_rate("Third", "MX")], version=read["version"], by=BY)
+        assert refused.value.code == "shop.rates_changed"
+        await db.rollback()
+    async with database.sessions() as db:
+        assert list(await db.scalars(select(Rate.label))) == ["Second"]
 
 
 async def test_an_erased_buyer_stays_erased_when_their_pending_checkout_is_paid(

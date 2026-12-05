@@ -2096,14 +2096,18 @@ def _amount(value: int | None) -> str:
 
 
 async def rates(db: AsyncSession) -> list[dict[str, Any]]:
-    return [_rate(rate) for rate in await db.scalars(select(Rate).order_by(Rate.position))]
+    found = await db.scalars(select(Rate).order_by(Rate.position, Rate.id))
+    return [_rate(rate) for rate in found]
 
 
-async def rates_version(db: AsyncSession) -> str:
-    """The list's version: each save makes its rates anew, so their ids in order change
-    with every save, and a save made from an older read is refused."""
-    ids = await db.scalars(select(Rate.id).order_by(Rate.position, Rate.id))
-    return hashlib.sha256(",".join(str(each) for each in ids).encode()).hexdigest()[:16]
+async def rates_read(db: AsyncSession) -> dict[str, Any]:
+    """The rates and their version, as `GET /admin/rates` answers them. Each save makes
+    its rates anew, so their ids in order change with every save, and a save made from
+    an older read is refused. The version is of the rates answered, from the same read:
+    two queries could pair the old rates with a save's new version (CodeRabbit on #222)."""
+    items = await rates(db)
+    ids = ",".join(each["id"] for each in items)
+    return {"items": items, "version": hashlib.sha256(ids.encode()).hexdigest()[:16]}
 
 
 async def save_rates(
@@ -2134,13 +2138,13 @@ async def save_rates(
     # One save at a time, from its delete to its commit, so two never keep both lists,
     # and the second finds the first's list: refused, not saved over it.
     await db.execute(text("SELECT pg_advisory_xact_lock(:class, :id)"), RATES_LOCK)
-    now = await rates_version(db)
-    if now != version:
+    now = await rates_read(db)
+    if now["version"] != version:
         raise Problem(
             "shop.rates_changed",
             409,
             "Someone saved the shipping rates since you opened them. Here they are now.",
-            extra={"rates": await rates(db), "version": now},
+            extra={"rates": now["items"], "version": now["version"]},
         )
     await db.execute(delete(Rate))
     for position, each in enumerate(sent):
