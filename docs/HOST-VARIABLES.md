@@ -408,7 +408,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.0 (experimental)
+### `shop` 0.1.1 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

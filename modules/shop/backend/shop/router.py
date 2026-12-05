@@ -17,6 +17,7 @@ from kernel import (
     answer,
     current_user,
     get_db,
+    markdown,
     optional_user,
     public,
     rate_limit,
@@ -37,6 +38,8 @@ from shop.schemas import (
     OrderShown,
     ProductChange,
     ProductPage,
+    ProductPreview,
+    ProductPreviewIn,
     PublishProduct,
     Quote,
     QuoteIn,
@@ -225,6 +228,12 @@ async def delete_product(
     await service.remove(db, product_id, by=user.id)
     await db.commit()
     return Response(status_code=204)
+
+
+@router.post("/admin/preview", response_model=ProductPreview, dependencies=[Depends(PRODUCTS)])
+async def preview(body: ProductPreviewIn) -> dict[str, str]:
+    """The HTML a product's page would draw for `description`, saved or not."""
+    return {"html": markdown.render(body.description)}
 
 
 @router.get("/admin/refs", response_model=ThingTypes, dependencies=[Depends(PRODUCTS)])

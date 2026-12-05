@@ -120,7 +120,7 @@ function checkSlots(definition: ModuleDefinition): void {
         throw new Error(`${definition.id}'s ${name} entry must load its part (lazy).`);
       } else if (name === "refs.upload") {
         checkUpload(definition.id, entry);
-      } else if ((name === "editor.tools" || name === "content.share" || name === "content.reactions" || name === "content.comments") && (typeof entry.id !== "string" || entry.id === "")) {
+      } else if ((name === "editor.tools" || name === "content.share" || name === "content.reactions" || name === "content.comments" || name === "shop.order.actions") && (typeof entry.id !== "string" || entry.id === "")) {
         throw new Error(`${definition.id}'s ${name} entry must have an id.`);
       } else if (name === "prose.embed" && typeof entry.claims !== "function") {
         throw new Error(`${definition.id}'s prose.embed entry must say which links it claims (claims).`);

@@ -56,6 +56,22 @@ export type CommentPartProps = { type: string; id: string };
 /** The comments under a thing on a public page (`content.comments`). `id` names it within its module. */
 export type ContentCommentsEntry = { id: string; lazy: LazyOf<CommentPartProps> };
 
+/**
+ * What a `shop.order.actions` part is given (decision 0089): an order on shop's
+ * Orders page, by its id and number, how it stands, and every thing its lines
+ * deliver once paid (hook 11's `{type, id}`), so a part offers its action only
+ * for an order holding its own things: downloads' "Resend download links".
+ */
+export type OrderActionPartProps = {
+  orderId: string;
+  number: number;
+  status: "pending" | "paid" | "expired" | "refunded";
+  delivers: readonly { type: string; id: string }[];
+};
+
+/** An action on a paid order's panel, beside Refund (`shop.order.actions`). `id` names it within its module. */
+export type OrderActionsEntry = { id: string; lazy: LazyOf<OrderActionPartProps>; permission?: string };
+
 /** How far a thing made from a file is from ready (`RefUploader.readiness`): its percent, if known, and its row's words. */
 export type RefReadiness = { percent: number | null; words: string; failed: boolean };
 
@@ -123,6 +139,8 @@ export type Slots = {
   "content.comments"?: ContentCommentsEntry[];
   /** Offers to make a thing from a file, which a module that points draws where it adds that type (decision 0081). */
   "refs.upload"?: RefUploadEntry[];
+  /** Actions on a paid order, which shop's Orders page draws with `OrderActionParts` (decision 0089). */
+  "shop.order.actions"?: OrderActionsEntry[];
 };
 
 export type SlotName = keyof Slots;
@@ -145,6 +163,7 @@ export const SLOT_NAMES = [
   "content.reactions",
   "content.comments",
   "refs.upload",
+  "shop.order.actions",
 ] as const satisfies readonly SlotName[];
 
 /** The slots the kit draws in its text, their parts given props: never a `SlotOutlet`. */
@@ -152,10 +171,10 @@ export const TEXT_SLOTS = ["editor.tools", "prose.embed"] as const satisfies rea
 
 /**
  * The slots whose parts are given props, each drawn by its own outlet: the text
- * slots, `content.share` (`ShareParts`), `content.reactions` (`ReactionParts`) and
- * `content.comments` (`CommentParts`).
+ * slots, `content.share` (`ShareParts`), `content.reactions` (`ReactionParts`),
+ * `content.comments` (`CommentParts`) and `shop.order.actions` (`OrderActionParts`).
  */
-export const GIVEN_SLOTS = [...TEXT_SLOTS, "content.share", "content.reactions", "content.comments"] as const satisfies readonly SlotName[];
+export const GIVEN_SLOTS = [...TEXT_SLOTS, "content.share", "content.reactions", "content.comments", "shop.order.actions"] as const satisfies readonly SlotName[];
 
 /** The slots that hold offers a module reads with `useSlot` and draws itself: never a part or a `SlotOutlet` (decision 0081). */
 export const DATA_SLOTS = ["refs.upload"] as const satisfies readonly SlotName[];

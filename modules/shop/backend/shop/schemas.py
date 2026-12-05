@@ -148,6 +148,11 @@ class CheckoutIn(QuoteIn):
     pass
 
 
+class ProductPreviewIn(_Body):
+    #: Markdown, saved or not.
+    description: str = Field(max_length=MAX_DESCRIPTION_SENT)
+
+
 class ShipIn(_Body):
     tracking: str = Field(default="", max_length=MAX_TRACKING)
 
@@ -342,7 +347,15 @@ class AdminProductRow(Answer):
     price: int
     #: Every variant's stock less what's held; null when one has no limit.
     available: int | None
+    #: Every variant's stock; null when one has no limit.
+    stock: int | None
     variants: int
+    #: A variant ships.
+    ships: bool
+    #: A variant is sold before it's out.
+    preorder: bool
+    #: Who sees it to its buyer: `shop` when it ships, then each module whose things it delivers.
+    handled_by: list[str]
     category: Term | None
     picture: ProductPicture | None
     path: str
@@ -374,6 +387,12 @@ class AdminProduct(Answer):
     sold: bool
     created_at: When
     updated_at: When
+
+
+class ProductPreview(Answer):
+    """The HTML a product's page would draw for a description."""
+
+    html: str
 
 
 class ThingType(Answer):
@@ -411,10 +430,26 @@ class AdminOrderRow(Answer):
     name: str | None
     email: str | None
     items: int
+    #: Its items in words: each line's title and variant, its quantity first when more than one.
+    summary: str
+    #: Whether a line ships, kept after a refund leaves nothing to ship.
+    ships: bool
+    #: Bought signed in, not as a guest.
+    member: bool
+    #: Staff asked payments to refund it; it turns refunded once Stripe says so.
+    refund_asked: bool
     total: int | None
     currency: str
     live: bool
     created_at: When
+    paid_at: When | None
+
+
+class OrderWaiting(Answer):
+    """The order that has waited longest to ship."""
+
+    id: Id
+    number: int
     paid_at: When | None
 
 
@@ -429,6 +464,8 @@ class AdminOrderList(Answer):
     items: list[AdminOrderRow]
     next_cursor: str | None
     counts: OrderCounts
+    #: The order that has waited longest to ship, whatever the view; null when none waits.
+    oldest_to_ship: OrderWaiting | None
 
 
 class AdminOrderLine(Answer):
@@ -461,6 +498,8 @@ class AdminOrder(Answer):
     tax: int | None
     total: int | None
     tracking: str | None
+    #: Its first product's first picture, while the product and the picture last.
+    picture: ProductPicture | None
     lines: list[AdminOrderLine]
     #: The account it was bought from, when it was signed in.
     user_id: Id | None

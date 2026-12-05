@@ -138,3 +138,9 @@ No kernel change. VM Website gets each PR's number at its push and landing.
     - `null` clears only `about` and `category`; it's refused for the other fields.
     - The CSV ends each record with CRLF, and the cart keeps whole quantities.
   - **Two PRs:** 0.1.0 is the backend and `public.ts`'s eight hooks (the cart's Vitest with it); Marketplace › Products, its editor and Orders to the boards, and the slot `shop.order.actions`, are 0.1.1.
+- **shop 0.1.1, as built** (decision 0089):
+  - **The slot** `shop.order.actions` is typed in the kernel, its part given `{orderId, number, status, delivers}`, and drawn by the kernel's `OrderActionParts` on a paid order with nothing to ship, each part in its own error boundary, as `ShareParts` draws `content.share`.
+  - **Answers gain what the boards draw,** shop's own and additive: a product row's `stock`, `ships`, `preorder` and `handled_by`; an order row's `summary`, `ships`, `member` and `refund_asked`; the list's `oldest_to_ship`; an order's `picture`. No other module reads them.
+  - **`POST /admin/preview`** `{description}` answers `{html}`, the editor's preview of a product's words, made on the server as its page draws them.
+  - **The shipping rates** have no board: they're folded under Orders as "Shipping rates".
+  - **Not built:** the board's Import (§2 B has none) and scheduling in the editor (publish and unpublish only).

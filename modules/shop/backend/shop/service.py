@@ -843,6 +843,26 @@ def _total_available(variants: Sequence[Variant]) -> int | None:
     return sum(max((row.stock or 0) - row.held, 0) for row in variants)
 
 
+def _total_stock(variants: Sequence[Variant]) -> int | None:
+    if any(row.stock is None for row in variants):
+        return None
+    return sum(row.stock or 0 for row in variants)
+
+
+def handled_by(variants: Sequence[Variant]) -> list[str]:
+    """Who sees a product to its buyer: shop when a variant ships (or nothing
+    else does), then each module whose things its variants deliver, in order."""
+    found: list[str] = []
+    if any(row.ships for row in variants) or not any(row.delivers for row in variants):
+        found.append("shop")
+    for row in variants:
+        for thing in row.delivers:
+            module = str(thing["type"]).partition(".")[0]
+            if module not in found:
+                found.append(module)
+    return found
+
+
 async def admin_list(
     db: AsyncSession, *, q: str | None, category: str | None, cursor: str | None, limit: int
 ) -> dict[str, Any]:
@@ -879,7 +899,11 @@ async def admin_list(
             "published_at": _when(row.published_at),
             "price": min((v.price for v in variants[row.id]), default=0),
             "available": _total_available(variants[row.id]),
+            "stock": _total_stock(variants[row.id]),
             "variants": len(variants[row.id]),
+            "ships": any(v.ships for v in variants[row.id]),
+            "preorder": any(v.preorder for v in variants[row.id]),
+            "handled_by": handled_by(variants[row.id]),
             "category": terms[row.id][0],
             "picture": next(iter(pictures[row.id]), None),
             "path": path_of(row.slug),
@@ -1766,6 +1790,30 @@ async def counts(db: AsyncSession) -> dict[str, int]:
     return {"to_ship": row[0], "shipped": row[1], "digital": row[2], "refunded": row[3]}
 
 
+def summary(lines: Sequence[OrderLine]) -> str:
+    """An order's items as the board's list says them: each line's title and
+    variant, the quantity and a times sign first when it's more than one."""
+    return "; ".join(
+        f"{'' if line.quantity == 1 else f'{line.quantity} \N{MULTIPLICATION SIGN} '}{line.product_title}, {line.variant_label}"
+        for line in lines
+    )
+
+
+async def oldest_to_ship(db: AsyncSession) -> dict[str, Any] | None:
+    """The order that has waited longest to ship, for the Orders page's "Ship the oldest"."""
+    found = (
+        await db.execute(
+            select(Order.id, Order.number, Order.paid_at)
+            .where(*_TO_SHIP)
+            .order_by(Order.paid_at.asc().nulls_last(), Order.id)
+            .limit(1)
+        )
+    ).first()
+    if found is None:
+        return None
+    return {"id": str(found.id), "number": found.number, "paid_at": _when(found.paid_at)}
+
+
 async def orders_page(
     db: AsyncSession, *, view: str | None, q: str | None, cursor: str | None, limit: int
 ) -> dict[str, Any]:
@@ -1794,6 +1842,10 @@ async def orders_page(
                 "name": row.name,
                 "email": row.email,
                 "items": sum(line.quantity for line in lines[row.id]),
+                "summary": summary(lines[row.id]),
+                "ships": any(line.ships for line in lines[row.id]),
+                "member": row.user_id is not None,
+                "refund_asked": row.refund_asked_at is not None,
                 "total": row.total,
                 "currency": row.currency,
                 "live": row.live,
@@ -1806,6 +1858,7 @@ async def orders_page(
             _cursor_of(page[-1].created_at, page[-1].id) if len(rows) > limit else None
         ),
         "counts": await counts(db),
+        "oldest_to_ship": await oldest_to_ship(db),
     }
 
 
@@ -1833,6 +1886,8 @@ async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
         if variant_ids
         else {}
     )
+    first = next((products[line.variant_id] for line in lines if line.variant_id in products), None)
+    picture = next(iter((await _pictures(db, [first]))[first]), None) if first is not None else None
     address = (
         {str(key): (None if value is None else str(value)) for key, value in order.address.items()}
         if order.address
@@ -1856,6 +1911,7 @@ async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
         "tax": order.tax,
         "total": order.total,
         "tracking": order.tracking,
+        "picture": picture,
         "lines": [
             {
                 "id": str(line.id),
