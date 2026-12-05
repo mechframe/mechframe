@@ -73,13 +73,24 @@ export function RatesEditor() {
       </p>
     );
   }
-  return <Rates key={loaded.dataUpdatedAt} saved={loaded.data.items} />;
+  return <Rates saved={loaded.data.items} />;
+}
+
+function same(forms: readonly RateForm[], saved: readonly RateShown[]): boolean {
+  return JSON.stringify(forms) === JSON.stringify(saved.map(formOf));
 }
 
 function Rates({ saved }: { saved: readonly RateShown[] }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [forms, setForms] = useState<RateForm[]>(() => saved.map(formOf));
+  // A new read (a tab focused again, another's save) replaces the form only while
+  // nothing in it has changed since the last: what's typed is never lost (Codex on #222).
+  const [seen, setSeen] = useState(saved);
+  if (seen !== saved) {
+    setSeen(saved);
+    if (same(forms, seen)) setForms(saved.map(formOf));
+  }
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,7 +110,12 @@ function Rates({ saved }: { saved: readonly RateShown[] }) {
     setBusy(true);
     try {
       const { data } = await api.PUT(ADMIN_RATES, { body: { rates: made.rates } });
-      if (data) queryClient.setQueryData(["get", ADMIN_RATES], data);
+      if (data) {
+        // What's saved is the form now, at its own keys: the read that follows matches it.
+        setSeen(data.items);
+        setForms(data.items.map(formOf));
+        queryClient.setQueryData(["get", ADMIN_RATES], data);
+      }
       toast({ tone: "success", text: "The shipping rates are saved." });
     } catch (error) {
       setRefused(error instanceof ApiProblem || error instanceof Error ? failureWords(error) : "That didn't go through. Try again.");

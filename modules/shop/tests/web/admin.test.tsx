@@ -6,7 +6,7 @@
  * the refund it asks about first and other modules' actions; and the rates.
  * Every answer comes from a fetch that answers by method and path.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -355,6 +355,37 @@ describe("the product editor", () => {
     expect(within(asked).getByRole("group", { name: "Title" })).toHaveTextContent("Unified Vibration, signed");
   });
 
+  it("shows the tags a merge brought in, keeping a title typed meanwhile", async () => {
+    // They tagged it; you changed only the title: theirs, with yours on top, saved again (Codex on #222).
+    const signed = { slug: "signed", label: "Signed" };
+    const theirs = product({ version: 2, tags: [signed], updated_at: "2026-12-02T09:00:00+00:00" });
+    let patches = 0;
+    const sent = routed({
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product() },
+      // Their tag is made already.
+      "POST /api/kernel/admin/terms": problem(409, "kernel.term_exists", "That term is there already."),
+      [`PATCH /api/shop/admin/products/${P}`]: () => {
+        patches += 1;
+        return patches === 1
+          ? problem(409, "shop.changed", "Someone saved this product since you opened it. Here is how it reads now.", { product: theirs })
+          : { status: 200, body: product({ version: 3, title: "Unified Vibration, signed", tags: [signed] }) };
+      },
+    });
+    renderApp({ path: `/admin/shop/products/${P}`, modules: [shop], session: owner });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "Unified Vibration, signed");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(patches).toBe(2);
+    });
+    expect(await json(sent.filter((each) => each.method === "PATCH")[1])).toEqual({ version: 2, title: "Unified Vibration, signed" });
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: /^Tags/ })).toHaveValue("Signed");
+    });
+  });
+
   it("says why a product orders name can't be deleted", async () => {
     routed({
       [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product({ sold: true }) },
@@ -497,5 +528,38 @@ describe("Marketplace › Orders", () => {
     expect(await json(sent.find((each) => each.method === "PUT"))).toEqual({
       rates: [{ label: "Standard", amount: 500, countries: ["US", "CA"], min_days: 3, max_days: 7 }],
     });
+  });
+
+  it("keeps unsaved rates through a read in the background, and shows a new one while nothing's changed", async () => {
+    // A tab focused again reads the rates again: what's typed stays (Codex on #222).
+    const standard = { id: "r1", label: "Standard", amount: 500, countries: ["US"], min_days: 3, max_days: 7 };
+    let saved = [standard];
+    routed({
+      "GET /api/shop/admin/orders": { status: 200, body: orders([]) },
+      "GET /api/shop/admin/rates": () => ({ status: 200, body: { items: saved } }),
+    });
+    const { queryClient } = renderApp({ path: "/admin/shop/orders", modules: [shop], session: owner });
+    // Read again, then let TanStack tell its observers (on a timer) before looking.
+    const reread = () =>
+      act(async () => {
+        await queryClient.refetchQueries({ queryKey: ["get", "/api/shop/admin/rates"] });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+
+    await userEvent.click(await screen.findByText("Shipping rates"));
+    const amount = await screen.findByRole("textbox", { name: /^Amount/ });
+    expect(amount).toHaveValue("5.00");
+    await reread();
+    saved = [{ ...standard, label: "Standard post" }];
+    await reread();
+    expect(await screen.findByDisplayValue("Standard post")).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByRole("textbox", { name: /^Amount/ }));
+    await userEvent.type(screen.getByRole("textbox", { name: /^Amount/ }), "6");
+    await reread();
+    saved = [{ ...standard, label: "Tracked" }];
+    await reread();
+    expect(screen.getByRole("textbox", { name: /^Amount/ })).toHaveValue("6");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Standard post");
   });
 });

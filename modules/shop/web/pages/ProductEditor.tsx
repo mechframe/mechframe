@@ -132,6 +132,7 @@ function Editor({ product }: { product: AdminProduct | null }) {
   });
   const [slugTyped, setSlugTyped] = useState(false);
   const [tagWords, setTagWords] = useState(() => form.tags.map((tag) => tag.label).join(", "));
+  const [seenTags, setSeenTags] = useState(form.tags);
   const [newCategory, setNewCategory] = useState<string | null>(null);
   const [checked, setChecked] = useState<Problems>({});
   const [refused, setRefused] = useState<unknown>(null);
@@ -143,6 +144,14 @@ function Editor({ product }: { product: AdminProduct | null }) {
 
   const categoryTerms: Term[] = (categories.data?.items ?? []).map((each) => ({ slug: each.slug, label: each.label }));
   const tagTerms: Term[] = (knownTags.data?.items ?? []).map((each) => ({ slug: each.slug, label: each.label }));
+  // Tags changed by something other than the box (a merge, the other person's, a save's
+  // answer) are written back into it; words typed that still read as the same tags stay
+  // as typed (Codex on #222).
+  if (seenTags !== form.tags) {
+    setSeenTags(form.tags);
+    const typed = tagsFrom(tagWords, tagTerms).map((tag) => tag.slug);
+    if (typed.join(",") !== form.tags.map((tag) => tag.slug).join(",")) setTagWords(form.tags.map((tag) => tag.label).join(", "));
+  }
   const names = new Map(categoryTerms.map((each) => [each.slug, each.label] as const));
   const dirty = saved === null || changed(form, formOf(saved)).length > 0;
   const live = saved?.status === "published";
