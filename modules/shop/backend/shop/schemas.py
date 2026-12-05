@@ -128,8 +128,10 @@ class RateIn(_Body):
 
 
 class RatesIn(_Body):
-    """Every rate, in order: what's saved replaces what was."""
+    """Every rate, in order: what's saved replaces what was, if the list is still at
+    `version` (the one read)."""
 
+    version: str = Field(min_length=1, max_length=64)
     rates: list[RateIn] = Field(max_length=MAX_RATES)
 
 
@@ -420,6 +422,8 @@ class ThingPage(Answer):
 
 class Rates(Answer):
     items: list[RateShown]
+    #: The list's version, sent back with a save.
+    version: str
 
 
 class AdminOrderRow(Answer):

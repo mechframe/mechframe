@@ -97,6 +97,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await theme(page, name, canvas);
     await page.getByText("Shipping rates", { exact: true }).click();
     const rates = page.locator(".mf-shop-rates-section");
+    // The form, not "Loading the rates…", before counting what's in it (CodeRabbit on #222).
+    await expect(rates.getByRole("button", { name: "Save the rates" })).toBeVisible();
     if ((await rates.getByLabel("Name").count()) === 0) await rates.getByRole("button", { name: "Add a rate" }).click();
     await rates.getByLabel("Name").first().fill("Standard");
     await rates.getByLabel("Amount").first().fill("5");

@@ -56,3 +56,25 @@ async def test_the_list_and_an_order_say_what_the_boards_draw(browser: Browser) 
     assert shown["member"] is False
     assert found["oldest_to_ship"] is not None
     assert order["picture"] is None  # the product has none
+
+
+async def test_a_rates_save_from_an_old_read_is_refused_with_the_rates_now(
+    browser: Browser,
+) -> None:
+    # CodeRabbit on #222: two people editing the list mustn't erase each other's save.
+    await browser.ready()
+    read = await browser.http.get(f"{ADMIN}/rates")
+    assert read.status_code == 200, read.text
+    opened = read.json()["version"]
+    first = await browser.http.put(f"{ADMIN}/rates", json={"version": opened, "rates": [US]})
+    assert first.status_code == 200, first.text
+    assert first.json()["version"] != opened
+    late = {**US, "label": "Late"}
+    refused = await browser.http.put(f"{ADMIN}/rates", json={"version": opened, "rates": [late]})
+    assert refused.status_code == 409, refused.text
+    said = refused.json()
+    assert said["code"] == "shop.rates_changed"
+    assert said["version"] == first.json()["version"]
+    assert [rate["label"] for rate in said["rates"]] == ["Standard"]
+    now = await browser.http.get(f"{ADMIN}/rates")
+    assert [rate["label"] for rate in now.json()["items"]] == ["Standard"]

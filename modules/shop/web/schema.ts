@@ -302,7 +302,8 @@ export interface paths {
         get: operations["read_rates_api_shop_admin_rates_get"];
         /**
          * Save Rates
-         * @description Every rate, in order, replacing those there were.
+         * @description Every rate, in order, replacing those there were; 409 `shop.rates_changed` if
+         *     someone saved them since `version` was read.
          */
         put: operations["save_rates_api_shop_admin_rates_put"];
         post?: never;
@@ -1127,12 +1128,17 @@ export interface components {
         Rates: {
             /** Items */
             items: components["schemas"]["RateShown"][];
+            /** Version */
+            version: string;
         };
         /**
          * RatesIn
-         * @description Every rate, in order: what's saved replaces what was.
+         * @description Every rate, in order: what's saved replaces what was, if the list is still at
+         *     `version` (the one read).
          */
         RatesIn: {
+            /** Version */
+            version: string;
             /** Rates */
             rates: components["schemas"]["RateIn"][];
         };

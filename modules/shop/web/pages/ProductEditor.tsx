@@ -93,8 +93,21 @@ function serverError(problem: unknown, field: FormField): string | undefined {
 
 export default function ProductEditor() {
   const id = useParams().id ?? NEW;
+  // A product made here keeps its editor as the address moves to it, so what was typed
+  // while it was being made stays (CodeRabbit on #222); each visit to "new" starts afresh.
+  const [fresh, setFresh] = useState(0);
+  const [made, setMade] = useState<string | null>(null);
+  const [was, setWas] = useState(id);
+  if (was !== id) {
+    setWas(id);
+    if (id === NEW) {
+      setFresh((now) => now + 1);
+      setMade(null);
+    }
+  }
   const one = useApiQuery("get", ADMIN_PRODUCT, { params: { path: { product_id: id } } }, { enabled: id !== NEW });
-  if (id === NEW) return <Editor key={NEW} product={null} />;
+  const newOne = `${NEW}-${String(fresh)}`;
+  if (id === NEW) return <Editor key={newOne} product={null} onMade={setMade} />;
   if (one.error) {
     return (
       <AdminPage page="Product" title="Edit product">
@@ -111,10 +124,10 @@ export default function ProductEditor() {
       </AdminPage>
     );
   }
-  return <Editor key={one.data.id} product={one.data} />;
+  return <Editor key={one.data.id === made ? newOne : one.data.id} product={one.data} />;
 }
 
-function Editor({ product }: { product: AdminProduct | null }) {
+function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (id: string) => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
@@ -216,6 +229,7 @@ function Editor({ product }: { product: AdminProduct | null }) {
       if (!data) throw new Error("The site answered without the product.");
       guard.release();
       took(data, from);
+      onMade?.(data.id);
       void navigate(`${PRODUCTS_PAGE}/${data.id}`, { replace: true });
       return data;
     }
@@ -344,8 +358,11 @@ function Editor({ product }: { product: AdminProduct | null }) {
           format={(field, value) => said(field as FormField, value, names)}
           onResolve={(choices) => {
             const keep = new Set(Object.entries(choices).filter(([, choice]) => choice === "theirs").map(([field]) => field));
-            const next = merged(formOf(saved ?? conflict.theirs), conflict.mine, conflict.theirs, keep, conflict.fields);
-            const carried = conflict.fields.filter((field) => !keep.has(field));
+            // What was typed while the question was open is yours too (CodeRabbit on #222).
+            const mine = formNow.current;
+            const fields = [...new Set([...conflict.fields, ...changed(mine, conflict.mine)])];
+            const next = merged(formOf(saved ?? conflict.theirs), mine, conflict.theirs, keep, fields);
+            const carried = fields.filter((field) => !keep.has(field));
             setSaved(conflict.theirs);
             setForm(next);
             formNow.current = next;

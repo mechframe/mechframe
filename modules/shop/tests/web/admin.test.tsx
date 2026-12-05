@@ -386,6 +386,93 @@ describe("the product editor", () => {
     });
   });
 
+  it("keeps what's typed while a new product is being made", async () => {
+    // CodeRabbit on #222: the move to its own address mustn't start the form again from the answer.
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const sent = routed({
+      "POST /api/shop/admin/products": async () => {
+        await answered;
+        return { status: 201, body: product({ title: "Catalyst", slug: "catalyst" }) };
+      },
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product({ title: "Catalyst", slug: "catalyst" }) },
+    });
+    const { router } = renderApp({ path: "/admin/shop/products/new", modules: [shop], session: owner });
+
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Catalyst");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "CD");
+    await userEvent.type(screen.getByRole("textbox", { name: /^Price/ }), "15");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "POST" && each.url.endsWith("/admin/products"))).toBe(true);
+    });
+    await userEvent.type(screen.getByRole("textbox", { name: /^One line/ }), "Signed, 300 pressed");
+    answer();
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/admin/shop/products/${P}`);
+    });
+    // The move renders as a transition: let it land before looking.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByRole("textbox", { name: /^One line/ })).toHaveValue("Signed, 300 pressed");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("starts a new product afresh after making one", async () => {
+    routed({
+      "POST /api/shop/admin/products": { status: 201, body: product({ title: "Catalyst", slug: "catalyst" }) },
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product({ title: "Catalyst", slug: "catalyst" }) },
+    });
+    const { router } = renderApp({ path: "/admin/shop/products/new", modules: [shop], session: owner });
+
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Catalyst");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "CD");
+    await userEvent.type(screen.getByRole("textbox", { name: /^Price/ }), "15");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/admin/shop/products/${P}`);
+    });
+    await act(async () => {
+      await router.navigate("/admin/shop/products/new");
+    });
+    expect(await screen.findByRole("heading", { name: "New product", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("");
+  });
+
+  it("keeps an edit made while it asks which to keep", async () => {
+    // CodeRabbit on #222: what's typed while the question is open is yours too.
+    const theirs = product({ version: 2, title: "Unified Vibration (CD)", updated_at: "2026-12-02T09:00:00+00:00" });
+    let patches = 0;
+    const sent = routed({
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product() },
+      [`PATCH /api/shop/admin/products/${P}`]: () => {
+        patches += 1;
+        return patches === 1
+          ? problem(409, "shop.changed", "Someone saved this product since you opened it. Here is how it reads now.", { product: theirs })
+          : { status: 200, body: product({ version: 3, title: "Unified Vibration, signed", line: "Signed, 300 pressed" }) };
+      },
+    });
+    renderApp({ path: `/admin/shop/products/${P}`, modules: [shop], session: owner });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "Unified Vibration, signed");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    await userEvent.type(screen.getByRole("textbox", { name: /^One line/ }), "Signed, 300 pressed");
+    await userEvent.click(within(asked).getByRole("radio", { name: "Keep mine" }));
+    await userEvent.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+
+    await waitFor(() => {
+      expect(patches).toBe(2);
+    });
+    expect(await json(sent.filter((each) => each.method === "PATCH")[1])).toEqual({ version: 2, title: "Unified Vibration, signed", line: "Signed, 300 pressed" });
+  });
+
   it("says why a product orders name can't be deleted", async () => {
     routed({
       [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product({ sold: true }) },
@@ -504,8 +591,8 @@ describe("Marketplace › Orders", () => {
   it("saves the shipping rates whole, refusing a country it can't read", async () => {
     const sent = routed({
       "GET /api/shop/admin/orders": { status: 200, body: orders([]) },
-      "GET /api/shop/admin/rates": { status: 200, body: { items: [] } },
-      "PUT /api/shop/admin/rates": { status: 200, body: { items: [] } },
+      "GET /api/shop/admin/rates": { status: 200, body: { items: [], version: "v0" } },
+      "PUT /api/shop/admin/rates": { status: 200, body: { items: [], version: "v1" } },
     });
     renderApp({ path: "/admin/shop/orders", modules: [shop], session: owner });
 
@@ -526,6 +613,7 @@ describe("Marketplace › Orders", () => {
       expect(sent.some((each) => each.method === "PUT")).toBe(true);
     });
     expect(await json(sent.find((each) => each.method === "PUT"))).toEqual({
+      version: "v0",
       rates: [{ label: "Standard", amount: 500, countries: ["US", "CA"], min_days: 3, max_days: 7 }],
     });
   });
@@ -534,9 +622,10 @@ describe("Marketplace › Orders", () => {
     // A tab focused again reads the rates again: what's typed stays (Codex on #222).
     const standard = { id: "r1", label: "Standard", amount: 500, countries: ["US"], min_days: 3, max_days: 7 };
     let saved = [standard];
-    routed({
+    const sent = routed({
       "GET /api/shop/admin/orders": { status: 200, body: orders([]) },
-      "GET /api/shop/admin/rates": () => ({ status: 200, body: { items: saved } }),
+      "GET /api/shop/admin/rates": () => ({ status: 200, body: { items: saved, version: saved[0]?.label ?? "none" } }),
+      "PUT /api/shop/admin/rates": () => problem(409, "shop.rates_changed", "Someone saved the shipping rates since you opened them.", { rates: saved, version: "Tracked" }),
     });
     const { queryClient } = renderApp({ path: "/admin/shop/orders", modules: [shop], session: owner });
     // Read again, then let TanStack tell its observers (on a timer) before looking.
@@ -561,5 +650,44 @@ describe("Marketplace › Orders", () => {
     await reread();
     expect(screen.getByRole("textbox", { name: /^Amount/ })).toHaveValue("6");
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Standard post");
+    // Saved, it says which read it was typed over, not the newest one (CodeRabbit on #222).
+    await userEvent.click(screen.getByRole("button", { name: "Save the rates" }));
+    expect(await screen.findByRole("button", { name: "Show theirs" })).toBeInTheDocument();
+    expect((await json(sent.find((each) => each.method === "PUT"))).version).toBe("Standard post");
+  });
+
+  it("sends the version it read, and keeps what's typed when someone saved the rates since", async () => {
+    // CodeRabbit on #222: a later save mustn't erase an earlier one in silence.
+    const standard = { id: "r1", label: "Standard", amount: 500, countries: ["US"], min_days: 3, max_days: 7 };
+    const tracked = { ...standard, id: "r2", label: "Tracked" };
+    let puts = 0;
+    const sent = routed({
+      "GET /api/shop/admin/orders": { status: 200, body: orders([]) },
+      "GET /api/shop/admin/rates": { status: 200, body: { items: [standard], version: "v1" } },
+      "PUT /api/shop/admin/rates": () => {
+        puts += 1;
+        return puts === 1
+          ? problem(409, "shop.rates_changed", "Someone saved the shipping rates since you opened them. Here they are now.", { rates: [tracked], version: "v2" })
+          : { status: 200, body: { items: [tracked], version: "v3" } };
+      },
+    });
+    renderApp({ path: "/admin/shop/orders", modules: [shop], session: owner });
+
+    await userEvent.click(await screen.findByText("Shipping rates"));
+    const amount = await screen.findByRole("textbox", { name: /^Amount/ });
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "6");
+    await userEvent.click(screen.getByRole("button", { name: "Save the rates" }));
+    expect(await screen.findByText(/Someone saved the shipping rates since you opened them/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /^Amount/ })).toHaveValue("6");
+    expect((await json(sent.filter((each) => each.method === "PUT")[0])).version).toBe("v1");
+
+    await userEvent.click(screen.getByRole("button", { name: "Show theirs" }));
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Tracked");
+    await userEvent.click(screen.getByRole("button", { name: "Save the rates" }));
+    await waitFor(() => {
+      expect(puts).toBe(2);
+    });
+    expect((await json(sent.filter((each) => each.method === "PUT")[1])).version).toBe("v2");
   });
 });

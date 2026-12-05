@@ -142,7 +142,7 @@ No kernel change. VM Website gets each PR's number at its push and landing.
   - **The slot** `shop.order.actions` is typed in the kernel, its part given `{orderId, number, status, delivers}`, and drawn by the kernel's `OrderActionParts` on a paid order with nothing to ship, each part in its own error boundary, as `ShareParts` draws `content.share`.
   - **Answers gain what the boards draw,** shop's own and additive: a product row's `stock`, `ships`, `preorder` and `handled_by`; an order row's `summary`, `ships`, `member` and `refund_asked`; the list's `oldest_to_ship`; an order's `picture`. No other module reads them.
   - **`POST /admin/preview`** `{description}` answers `{html}`, the editor's preview of a product's words, made on the server as its page draws them.
-  - **The shipping rates** have no board: they're folded under Orders as "Shipping rates".
+  - **The shipping rates** have no board: they're folded under Orders as "Shipping rates". `GET /admin/rates` answers `{items, version}` and `PUT /admin/rates` takes `{version, rates}`: a save from an older read is 409 `shop.rates_changed` with the rates now (CodeRabbit on #222).
   - **Not built:** the board's Import (§2 B has none) and scheduling in the editor (publish and unpublish only).
 - **downloads 0.1.0, as built** (decision 0088):
   - **A refund heard first:** a refund is kept (`downloads_refund`), so a delivery heard after makes none; a delivery and a refund of one order take an advisory lock on it.

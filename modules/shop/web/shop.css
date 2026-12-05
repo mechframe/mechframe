@@ -475,6 +475,17 @@
   }
 }
 
+.mf-shop-rates-refused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-shop-rates-refused .mf-field-error {
+  margin: 0;
+}
+
 .mf-shop-rate-end {
   display: flex;
   align-items: flex-end;

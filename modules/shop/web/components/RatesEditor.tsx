@@ -2,7 +2,9 @@
 // approval): shop's own, though no board draws them, so they sit on Orders,
 // folded under the list. Each rate is a label, an amount, the countries it covers
 // and how many days it takes; Stripe's page shows a country's rates, 5 at most.
-// What's saved replaces what was.
+// What's saved replaces what was, sent with the version it was read at: a save from
+// an older read is refused with the rates now, and what's typed stays until the
+// person asks to see them (CodeRabbit on #222).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -73,27 +75,43 @@ export function RatesEditor() {
       </p>
     );
   }
-  return <Rates saved={loaded.data.items} />;
+  return <Rates read={loaded.data} />;
 }
+
+type RatesRead = { items: RateShown[]; version: string };
 
 function same(forms: readonly RateForm[], saved: readonly RateShown[]): boolean {
   return JSON.stringify(forms) === JSON.stringify(saved.map(formOf));
 }
 
-function Rates({ saved }: { saved: readonly RateShown[] }) {
+function Rates({ read }: { read: RatesRead }) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [forms, setForms] = useState<RateForm[]>(() => saved.map(formOf));
+  const [forms, setForms] = useState<RateForm[]>(() => read.items.map(formOf));
+  // The version the form was last made from: a save sends it.
+  const [base, setBase] = useState(read.version);
   // A new read (a tab focused again, another's save) replaces the form only while
   // nothing in it has changed since the last: what's typed is never lost (Codex on #222).
-  const [seen, setSeen] = useState(saved);
-  if (seen !== saved) {
-    setSeen(saved);
-    if (same(forms, seen)) setForms(saved.map(formOf));
+  const [seen, setSeen] = useState(read);
+  if (seen !== read) {
+    setSeen(read);
+    if (same(forms, seen.items)) {
+      setForms(read.items.map(formOf));
+      setBase(read.version);
+    }
   }
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [refused, setRefused] = useState<string | null>(null);
+  // Someone else's save, refused ours: theirs, shown when asked.
+  const [theirs, setTheirs] = useState<RatesRead | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function adopt(now: RatesRead) {
+    setSeen(now);
+    setForms(now.items.map(formOf));
+    setBase(now.version);
+    queryClient.setQueryData(["get", ADMIN_RATES], now);
+  }
 
   function set(key: string, change: Partial<RateForm>) {
     setForms((now) => now.map((each) => (each.key === key ? { ...each, ...change } : each)));
@@ -107,18 +125,18 @@ function Rates({ saved }: { saved: readonly RateShown[] }) {
     }
     setProblems({});
     setRefused(null);
+    setTheirs(null);
     setBusy(true);
     try {
-      const { data } = await api.PUT(ADMIN_RATES, { body: { rates: made.rates } });
-      if (data) {
-        // What's saved is the form now, at its own keys: the read that follows matches it.
-        setSeen(data.items);
-        setForms(data.items.map(formOf));
-        queryClient.setQueryData(["get", ADMIN_RATES], data);
-      }
+      const { data } = await api.PUT(ADMIN_RATES, { body: { version: base, rates: made.rates } });
+      // What's saved is the form now, at its own keys: the read that follows matches it.
+      if (data) adopt(data);
       toast({ tone: "success", text: "The shipping rates are saved." });
     } catch (error) {
-      setRefused(error instanceof ApiProblem || error instanceof Error ? failureWords(error) : "That didn't go through. Try again.");
+      if (error instanceof ApiProblem && error.code === "shop.rates_changed" && Array.isArray(error.extra.rates)) {
+        setTheirs({ items: error.extra.rates as RateShown[], version: String(error.extra.version) });
+      }
+      setRefused(error instanceof Error ? failureWords(error) : "That didn't go through. Try again.");
     } finally {
       setBusy(false);
     }
@@ -201,7 +219,23 @@ function Rates({ saved }: { saved: readonly RateShown[] }) {
           </fieldset>
         );
       })}
-      {refused ? <p className="mf-field-error">{refused}</p> : null}
+      {refused ? (
+        <div className="mf-shop-rates-refused">
+          <p className="mf-field-error">{refused}</p>
+          {theirs ? (
+            <Button
+              size="small"
+              onClick={() => {
+                adopt(theirs);
+                setTheirs(null);
+                setRefused(null);
+              }}
+            >
+              Show theirs
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="mf-shop-actions">
         {forms.length < MAX_RATES ? (
           <Button

@@ -262,16 +262,19 @@ async def pick_thing(
 
 @router.get("/admin/rates", response_model=Rates, dependencies=[Depends(ORDERS)])
 async def read_rates(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    return {"items": await service.rates(db)}
+    return {"items": await service.rates(db), "version": await service.rates_version(db)}
 
 
 @router.put("/admin/rates", response_model=Rates)
 async def save_rates(
     body: RatesIn, user: Any = Depends(ORDERS), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    """Every rate, in order, replacing those there were."""
-    await service.save_rates(db, [rate.model_dump() for rate in body.rates], by=user.id)
-    shown = {"items": await service.rates(db)}
+    """Every rate, in order, replacing those there were; 409 `shop.rates_changed` if
+    someone saved them since `version` was read."""
+    await service.save_rates(
+        db, [rate.model_dump() for rate in body.rates], version=body.version, by=user.id
+    )
+    shown = {"items": await service.rates(db), "version": await service.rates_version(db)}
     await db.commit()
     return shown
 

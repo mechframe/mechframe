@@ -16,7 +16,7 @@ from shop import service
 from shop.models import Order, OrderLine, Product, ProductImage, Variant
 from sqlalchemy import text
 
-from kernel import Database, clock
+from kernel import Database, Problem, clock
 
 pytestmark = pytest.mark.db
 
@@ -269,3 +269,30 @@ async def test_an_order_shows_its_first_product_s_first_picture(
         assert (await service.order_view(db, await service.get_order(db, bare.id)))[
             "picture"
         ] is None
+
+
+async def test_an_order_opens_without_its_picture_while_public_storage_is_off(
+    database: Database, installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # CodeRabbit on #222: media answers 503 `media.storage_off` for a picture's address
+    # while public storage is off; the order's panel, ship and refund mustn't fail on it.
+    product = await _product(database, f"Unstored {uuid.uuid4().hex[:8]}", {"label": "CD"})
+    async with database.sessions() as db:
+        variant = (await service._variants_of(db, [product]))[product][0]
+        db.add(ProductImage(product_id=product, image_id=uuid.uuid4(), position=0))
+        await db.commit()
+
+    async def pictures(db: Any, ids: Any) -> dict[uuid.UUID, Any]:
+        raise Problem("media.storage_off", 503, "Public storage is off.")
+
+    monkeypatch.setattr(service.media, "pictures", pictures)
+    order = await _order(database, [("Unstored", "CD", 1, True)])
+    async with database.sessions() as db:
+        await db.execute(
+            text("UPDATE shop_order_line SET variant_id = :variant WHERE order_id = :order"),
+            {"variant": variant.id, "order": order.id},
+        )
+        await db.commit()
+        shown = await service.order_view(db, await service.get_order(db, order.id))
+    assert shown["picture"] is None
+    assert shown["number"] == order.number

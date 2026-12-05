@@ -1872,6 +1872,19 @@ async def get_order(db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False
     return found
 
 
+async def _order_picture(db: AsyncSession, product: uuid.UUID | None) -> dict[str, Any] | None:
+    """An order's picture for its panel, or none while public storage is off: the
+    order still opens, ships and refunds (CodeRabbit on #222)."""
+    if product is None:
+        return None
+    try:
+        return next(iter((await _pictures(db, [product]))[product]), None)
+    except Problem as problem:
+        if problem.code != "media.storage_off":
+            raise
+        return None
+
+
 async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
     lines = (await lines_of(db, [order.id]))[order.id]
     variant_ids = [line.variant_id for line in lines if line.variant_id is not None]
@@ -1887,7 +1900,7 @@ async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
         else {}
     )
     first = next((products[line.variant_id] for line in lines if line.variant_id in products), None)
-    picture = next(iter((await _pictures(db, [first]))[first]), None) if first is not None else None
+    picture = await _order_picture(db, first)
     address = (
         {str(key): (None if value is None else str(value)) for key, value in order.address.items()}
         if order.address
@@ -2086,8 +2099,19 @@ async def rates(db: AsyncSession) -> list[dict[str, Any]]:
     return [_rate(rate) for rate in await db.scalars(select(Rate).order_by(Rate.position))]
 
 
-async def save_rates(db: AsyncSession, sent: Sequence[dict[str, Any]], *, by: uuid.UUID) -> None:
-    """Every rate replaced by those sent; a country takes at most 5 (Stripe's page shows 5)."""
+async def rates_version(db: AsyncSession) -> str:
+    """The list's version: each save makes its rates anew, so their ids in order change
+    with every save, and a save made from an older read is refused."""
+    ids = await db.scalars(select(Rate.id).order_by(Rate.position, Rate.id))
+    return hashlib.sha256(",".join(str(each) for each in ids).encode()).hexdigest()[:16]
+
+
+async def save_rates(
+    db: AsyncSession, sent: Sequence[dict[str, Any]], *, version: str, by: uuid.UUID
+) -> None:
+    """Every rate replaced by those sent, if the list is still at `version` (409
+    `shop.rates_changed` with the list as it is now); a country takes at most 5
+    (Stripe's page shows 5)."""
     for each in sent:
         if each["min_days"] > each["max_days"]:
             raise _invalid(
@@ -2107,8 +2131,17 @@ async def save_rates(db: AsyncSession, sent: Sequence[dict[str, Any]], *, by: uu
                 "shop.too_many_rates",
                 f"{country} has more than {MAX_RATES_A_COUNTRY} rates: Stripe's page shows 5.",
             )
-    # One save at a time, from its delete to its commit, so two never keep both lists.
+    # One save at a time, from its delete to its commit, so two never keep both lists,
+    # and the second finds the first's list: refused, not saved over it.
     await db.execute(text("SELECT pg_advisory_xact_lock(:class, :id)"), RATES_LOCK)
+    now = await rates_version(db)
+    if now != version:
+        raise Problem(
+            "shop.rates_changed",
+            409,
+            "Someone saved the shipping rates since you opened them. Here they are now.",
+            extra={"rates": await rates(db), "version": now},
+        )
     await db.execute(delete(Rate))
     for position, each in enumerate(sent):
         db.add(

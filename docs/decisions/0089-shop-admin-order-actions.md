@@ -16,7 +16,7 @@
   4. **Pages:** `/admin/shop/products` (search, the category chips, a cursor), `/admin/shop/products/:id` (the editor; `new` for a new one), `/admin/shop/orders` and `/admin/shop/orders/:id` (the order beside the list, at its own address, with the view and search kept). `nav.admin` gains Products and Orders under Marketplace, by `shop.product.manage` and `shop.order.manage`.
   5. **The editor:** title, slug, line, words with a preview; pictures from media's picker in order; category and tags through taxonomy, a new term made when the person holds `kernel.taxonomy.manage`; About and Delivers through `/admin/refs` and `/admin/refs/pick`; variants (price, stock, pre-order, ships, delivers); the version on save, a 409 `shop.changed` drawn as the kit's three-way merge; publish, unpublish, and delete, held by `shop.in_use`.
   6. **Orders:** the note while orders wait to ship, with Ship the oldest; the views All, To ship, Shipped, Digital and Refunded with their counts; ship with a tracking number; refund the whole order before shipping, asked first, `shop.refund_underway` shown; resend the receipt; Export, the view's CSV.
-  7. **The shipping rates** have no board: they're folded under Orders as "Shipping rates", the whole list saved at once (`PUT /admin/rates`).
+  7. **The shipping rates** have no board: they're folded under Orders as "Shipping rates", the whole list saved at once (`PUT /admin/rates`). The list has a version (`GET /admin/rates` answers it, a save sends it): a save from an older read is 409 `shop.rates_changed` with the rates now, so two people's saves never undo each other unseen (CodeRabbit on #222).
 - **Alternatives:**
   - shop drawing `SlotOutlet` with the props itself. Not taken: the kit's slots given props are drawn by a kernel part (decision 0060), so the module that fills one never depends on the one that points.
   - Rates on Payments' page, as its board draws them. Not taken: they're shop's (decision 0086's notes), and payments imports nothing of shop's.
@@ -24,7 +24,7 @@
   - Scheduling in the editor. Not taken: 0.1.1 publishes and unpublishes; `Publishable`'s schedule is offered when a board draws it.
 - **Consequences:**
   - SPEC 8's slots paragraph gains `shop.order.actions` and `OrderActionParts`; the change log a line.
-  - The contract's "Changes after approval" notes the answers' additions, `POST /admin/preview`, the rates on Orders and what isn't built.
+  - The contract's "Changes after approval" notes the answers' additions, `POST /admin/preview`, the rates on Orders with their version and what isn't built.
   - downloads 0.1.0 (the side lane) fills the slot with "Resend download links".
   - The end-to-end suite runs in three Playwright projects: payments' specs, which disconnect the site's one Stripe connection to measure its board; the Marketplace's (shop's), after them; and the rest alongside. `--no-deps` runs the Marketplace's alone.
 - **See:** `dev plans/contracts/marketplace.md` §2 B, §2 C and §8; decisions 0060, 0067, 0081 and 0087.

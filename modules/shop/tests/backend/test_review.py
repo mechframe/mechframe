@@ -88,17 +88,27 @@ def _rate(label: str, country: str) -> dict[str, Any]:
     return {"label": label, "amount": 500, "countries": [country], "min_days": 2, "max_days": 5}
 
 
-async def test_two_rate_saves_at_once_keep_one_list(database: Database, installed: None) -> None:
+async def test_two_rate_saves_from_one_read_keep_the_first(
+    database: Database, installed: None
+) -> None:
+    # The second waits behind the first's lock, then finds the list changed since its
+    # read: refused, not saved over it (CodeRabbit on #222).
+    async with database.sessions() as db:
+        opened = await service.rates_version(db)
     async with database.sessions() as first, database.sessions() as second:
-        await service.save_rates(first, [_rate("First", "US")], by=BY)
-        waiting = asyncio.create_task(service.save_rates(second, [_rate("Second", "CA")], by=BY))
+        await service.save_rates(first, [_rate("First", "US")], version=opened, by=BY)
+        waiting = asyncio.create_task(
+            service.save_rates(second, [_rate("Second", "CA")], version=opened, by=BY)
+        )
         await asyncio.sleep(0.5)
         assert not waiting.done()  # behind the first's save
         await first.commit()
-        await waiting
-        await second.commit()
+        with pytest.raises(Problem) as refused:
+            await waiting
+        assert refused.value.code == "shop.rates_changed"
+        await second.rollback()
     async with database.sessions() as db:
-        assert list(await db.scalars(select(Rate.label))) == ["Second"]
+        assert list(await db.scalars(select(Rate.label))) == ["First"]
 
 
 async def test_an_erased_buyer_stays_erased_when_their_pending_checkout_is_paid(

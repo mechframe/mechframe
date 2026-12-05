@@ -1034,7 +1034,7 @@
       },
       "put": {
         "summary": "Save Rates",
-        "description": "Every rate, in order, replacing those there were.",
+        "description": "Every rate, in order, replacing those there were; 409 `shop.rates_changed` if\nsomeone saved them since `version` was read.",
         "operationId": "save_rates_api_shop_admin_rates_put",
         "requestBody": {
           "content": {
@@ -3726,17 +3726,28 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "version"
         ],
         "title": "Rates"
       },
       "RatesIn": {
         "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Version"
+          },
           "rates": {
             "items": {
               "$ref": "#/components/schemas/RateIn"
@@ -3749,10 +3760,11 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "version",
           "rates"
         ],
         "title": "RatesIn",
-        "description": "Every rate, in order: what's saved replaces what was."
+        "description": "Every rate, in order: what's saved replaces what was, if the list is still at\n`version` (the one read)."
       },
       "ShipIn": {
         "properties": {

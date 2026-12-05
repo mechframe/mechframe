@@ -209,7 +209,12 @@ class Browser:
         return [(v["stock"], v["held"]) for v in (await self.admin_product(product_id))["variants"]]
 
     async def rates(self, *rates: dict[str, Any]) -> None:
-        response = await self.http.put(f"{ADMIN}/rates", json={"rates": list(rates)})
+        """The rates saved over those there are, at the version just read."""
+        read = await self.http.get(f"{ADMIN}/rates")
+        assert read.status_code == 200, read.text
+        response = await self.http.put(
+            f"{ADMIN}/rates", json={"version": read.json()["version"], "rates": list(rates)}
+        )
         assert response.status_code == 200, response.text
 
     async def order(self, order_id: str) -> dict[str, Any]:
