@@ -12,7 +12,7 @@ Delivers files: private files in the bucket, granted to whoever bought them thro
 
 **A download.** Download asks for a signed link that lasts `link_minutes` (5, at most 360): a GET to the bucket, as an attachment, under the file's own name. A grant of the buyer's own spends a use, checked under a row lock: two downloads of the last one, the second waits for the first and is refused 409 `downloads.used_up`. Anyone else the kernel lets in (the owner, staff holding `downloads.file.manage`, a module's grant) spends none.
 
-**Staff.** Marketplace › Downloads, drawn to VM Website's board: Purchases (who bought what, the order, the downloads used and left, the last download) with Allow more, Resend links and Revoke; Files with Add file and Delete; and Rules. The Dashboard says "Someone used all their downloads" for two weeks after it happens.
+**Staff.** Marketplace › Downloads, drawn to VM Website's board: Purchases (who bought what, the order, the downloads used and left, the last download) with Allow more, Resend links and Revoke; Files with Add file and Delete; and Rules. The Dashboard says "Someone used all their downloads" for two weeks after it happens. On shop's Orders, a paid order that delivers a file offers "Resend download links" beside Refund (the slot `shop.order.actions`, decision 0089), to staff holding `downloads.access.manage`: every file of the order mailed again with new keys.
 
 ## Use when / avoid when
 
@@ -61,7 +61,11 @@ The site's option:
 
 - Marketplace › Downloads asks `downloads.file.manage` (an admin route names one permission): a role given only `downloads.access.manage` reaches purchases and the Rules through the API, not the page. The default roles give admins both.
 - A file deleted at the moment shop saves a variant that delivers it can be deleted all the same (hook 11's uses are read, not locked, as for media's); a paid order then delivers nothing of it, and the admin's Activity says so.
-- "Resend download links" on shop's order (the slot `shop.order.actions`) comes once shop 0.1.1 gives the slot; until then, `POST /admin/orders/{order_id}/resend` and Downloads' Resend links do it.
+- "Resend download links" on shop's order is offered only to staff holding `downloads.access.manage`: someone who manages orders without it (`shop.order.manage` alone) sees Refund and not the resend, as the route would refuse them.
 - A refund revokes the whole order's grants: refunds are whole (shop).
 - A link is a signed URL for `link_minutes`: whoever has it in that time downloads with it. Uses count links made, not bytes received.
 - An account deleted unverified (the kernel's 7-day prune) leaves its purchases to their address, where its emailed keys still work.
+
+## Source and license
+
+New code for MechFrame, written to the Marketplace's contract (`dev plans/contracts/marketplace.md` §2 C, decision 0088) and VM Website's Downloads board. The owner's code, proprietary (decision 0008).
