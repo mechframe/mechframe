@@ -8,9 +8,11 @@ Written 2026-12-05 by the main lane (M4y), after shop 0.1.1 (#222) landed. You a
 
 ## The jobs, in order
 
-1. **community 0.1.3,** if M24 left it unlanded: it was held locally for #222's sha. Merge `main`, run its targeted set, push, land, and send VM Website (newest "VM Website Dev" session, Dev 42 at writing) the number and the sha.
+1. **community 0.1.3 (#224),** if it isn't on `main` yet: merge `main`, run its targeted set, land on green CI with no open thread, and send VM Website (newest "VM Website Dev" session, Dev 42 at writing) the number and the sha.
 2. **downloads 0.1.1: fill the slot `shop.order.actions`** with `ResendLinks` (props `{orderId, number, status, delivers}`; `kernel/web/src/slots/types.ts`, decision 0089). shop's order panel draws it on a paid order with nothing to ship (`modules/shop/web/components/OrderPanel.tsx`, read only). Vitest through `OrderActionParts`; an e2e of Resend download links on Orders, after shop's `modules/shop/tests/e2e/shop.spec.ts` (run it in the "marketplace" project, which follows payments').
-3. **community 0.2.0, direct messages,** to its approved contract, `dev plans/contracts/community-dms.md` (built on `community.md`; decision 0085). Read its "Changes after approval" if any, then the plan it names. Tests first: the contract suite over HTTP, a real race where the contract has one, Vitest and e2e in both themes with axe; VM Website's boards where they exist (`C:\DEV\VM Website\design\site\`, read only).
+3. **community 0.2.0, direct messages,** to its approved contract, `dev plans/contracts/community-dms.md` (built on `community.md`; decision 0085). Read its "Changes after approval" if any, then the plan it names. Tests first: the contract suite over HTTP, a real race where the contract has one, Vitest and e2e in both themes with axe.
+   - **The boards are drawn:** `C:\DEV\VM Website\dev plans\2026-12-04-dm-boards.md` (read only) records `Messages.dc.html` (22 states) and `Community.dc.html`'s ways in (the Messages button with its inbox-wide unread mark; a member's card from a name, with Message), with the owner's words (DW1 to DW12) and calls (DM1: an Artist's card links their roster page; DM2: an @mention opens the card). Canvas: https://claude.ai/artifact/W7EZQumtcK36K3xczG8mNH.
+   - **Open design calls, asked before building** (each may change a seam, so the owner's): an inbox-wide `unread` kept live by `dm.new`/`dm.read`; DM1's member-page lookup, through roster's `public` or a hook; the Online list carrying accounts, not names alone.
 
 ## Files and IDs
 
