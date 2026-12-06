@@ -509,7 +509,8 @@ export default function Community() {
                   ) : null}
                   {threadHere ? (
                     <ul className="mf-community-messages" aria-label="Messages in the thread">
-                      <Message message={threadHere.root} slug={channel.slug} canPost={false} signedIn={signedIn} artists={artists} inThread />
+                      {/* The root has no onReply, and inThread hides Reply in thread: canPost here gives its writer Edit (Codex on #224). */}
+                      <Message message={threadHere.root} slug={channel.slug} canPost={canWrite} signedIn={signedIn} artists={artists} inThread />
                       <li className="mf-community-rule" aria-hidden="true">
                         {(threadHere.root.thread?.count ?? threadHere.items.length) === 1 ? "1 reply" : `${String(threadHere.root.thread?.count ?? threadHere.items.length)} replies`}
                         <span />

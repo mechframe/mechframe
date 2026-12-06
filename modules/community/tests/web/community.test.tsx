@@ -551,6 +551,24 @@ describe("the Community page", () => {
     });
   });
 
+  it("offers Edit on the thread's root to its writer who may post, and no Reply there (Codex on #224)", async () => {
+    const root = message("m1", { author: { id: ME, name: "Me", badge: "Fan" }, html: "<p>Mine</p>", mine: true, thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true })]),
+      [messagesOf("general")]: page([root]),
+      "POST /api/community/live/ticket": TICKET,
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [message("r1", { thread_id: "m1", html: "<p>A reply</p>" })], channel: "general" } },
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(thread).findByText("A reply")).toBeInTheDocument();
+    const rootItem = within(thread).getByText("Mine").closest("li") as HTMLElement;
+    expect(within(rootItem).getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(within(rootItem).queryByRole("button", { name: "Reply" })).toBeNull();
+    expect(within(rootItem).queryByRole("button", { name: "Reply in thread" })).toBeNull();
+  });
+
   it("asks a visitor to sign in to reply in a thread where nobody may join (CodeRabbit on #218)", async () => {
     const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
     const thread = { status: 200, body: { root, items: [message("r1", { thread_id: "m1" })], channel: "general" } };

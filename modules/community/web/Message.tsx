@@ -25,7 +25,7 @@ export const DELETED = "This message was deleted.";
 type Props = {
   message: MessageView;
   slug: string;
-  /** Whether the reader may write here now: Reply and Reply in thread show only then. */
+  /** Whether the reader may write here now: Reply, Reply in thread and Edit show only then. */
   canPost: boolean;
   signedIn: boolean;
   /** The Artists' accounts: their badge's dot is the accent's. */
