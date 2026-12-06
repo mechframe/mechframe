@@ -25,10 +25,17 @@ function sameSite(page: Page) {
 
 /** Stripe connected (payments' own run, before this one, may have left it so), over the API. */
 async function connected(page: Page): Promise<void> {
-  const read = await page.request.get(PAYMENTS);
-  expect(read.status(), await read.text()).toBe(200);
-  if (((await read.json()) as { connected: boolean }).connected) return;
+  const isConnected = async (): Promise<boolean> => {
+    const read = await page.request.get(PAYMENTS);
+    expect(read.status(), await read.text()).toBe(200);
+    return ((await read.json()) as { connected: boolean }).connected;
+  };
+  if (await isConnected()) return;
   const made = await page.request.put(`${PAYMENTS}/stripe`, { headers: sameSite(page), data: { secret_key: KEY, webhook_secret: SECRET } });
+  // Another spec on another worker (downloads' order actions) may connect Stripe at the same
+  // moment: the later save is then 409 kernel.settings_conflict, as a secret field always is,
+  // and Stripe connected is all this wants (the side lane, CodeRabbit on #225).
+  if (made.status() === 409 && ((await made.json()) as { code?: string }).code === "kernel.settings_conflict" && (await isConnected())) return;
   expect(made.status(), await made.text()).toBe(200);
 }
 

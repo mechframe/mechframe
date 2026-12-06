@@ -12,6 +12,9 @@ What it checks:
 - a module's folder is named by its id (the template excepted), its backend
   package is the id with `-` turned into `_`, every table it owns starts with
   that package name and `_`, and every permission key with its id and `.`;
+- every module folder (the template and scaffolds included) has a `MODULE.md`
+  heading each section SPEC.md section 17 requires with `## ` (SPEC.md
+  section 16's Docs row);
 - every module a recipe names that isn't in `modules/` yet is reported as
   planned, not as a problem, while the modules are being built.
 """
@@ -132,6 +135,53 @@ def _module_rules(manifest: dict[str, Any], folder: Path, root: Path, report: Re
         opened.add(kind)
 
 
+#: The sections every `MODULE.md` has, each as a `## ` heading (SPEC.md section 17).
+MODULE_DOC_SECTIONS = (
+    "What it does",
+    "Use when / avoid when",
+    "What it adds",
+    "Settings and env vars",
+    "Install notes",
+    "Extension points",
+    "Known limits",
+    "Source and license",
+)
+
+
+def _doc_headings(text: str) -> set[str]:
+    """The second-level headings of a Markdown file, casefolded, leaving out
+    lines inside a fenced code block (closed only by its own marker)."""
+    headings: set[str] = set()
+    fence: str | None = None
+    for line in text.splitlines():
+        marker = line.lstrip()[:3]
+        if marker in ("```", "~~~"):
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+        elif fence is None and line.startswith("## "):
+            headings.add(line[3:].strip().casefold())
+    return headings
+
+
+def _module_doc(folder: Path, root: Path, report: Report) -> None:
+    path = folder / "MODULE.md"
+    try:
+        text = path.read_text("utf-8")
+    except FileNotFoundError:
+        report.problem(path, root, "is missing (SPEC.md section 17)")
+        return
+    except (OSError, UnicodeDecodeError) as error:
+        report.problem(path, root, f"can't be read ({error})")
+        return
+    report.checked += 1
+    headings = _doc_headings(text)
+    for section in MODULE_DOC_SECTIONS:
+        if section.casefold() not in headings:
+            report.problem(path, root, f"has no '## {section}' section (SPEC.md section 17)")
+
+
 def check(root: Path = ROOT) -> Report:
     report = Report()
     modules = _validator(root, "module.schema.json")
@@ -141,6 +191,7 @@ def check(root: Path = ROOT) -> Report:
 
     known: set[str] = set()
     for path in sorted((root / "modules").glob("*/module.json")):
+        _module_doc(path.parent, root, report)
         manifest = _load(path, root, report)
         if manifest is UNREAD or not _against(modules, manifest, path, root, report):
             continue

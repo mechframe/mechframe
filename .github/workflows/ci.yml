@@ -142,7 +142,12 @@ jobs:
 
       - name: Tests, with Postgres, and coverage (85% floor, SPEC.md section 16)
         # The 30 slowest tests in each run, to choose which run only in CI and once a session (the owner, 2026-11-30).
-        run: python -m pytest --cov --cov-report=term --cov-fail-under=85 --durations=30
+        run: >-
+          python -m pytest --cov --cov-report=term --cov-report=json
+          --cov-fail-under=85 --durations=30
+
+      - name: Each module's coverage (85% floor for each, SPEC.md section 16)
+        run: python -m tools.module_coverage coverage.json
 
       - name: Audit the pinned dependencies (pip-audit)
         # Fails on any known vulnerability in either file; nothing is ignored.

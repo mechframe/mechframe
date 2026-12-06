@@ -290,7 +290,7 @@
     {
       "id": "payments",
       "name": "Payments",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "status": "experimental",
       "category": "commerce",
       "summary": "Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.",
@@ -384,7 +384,7 @@
     {
       "id": "shop",
       "name": "Shop",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "commerce",
       "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -410,7 +410,7 @@
     {
       "id": "social",
       "name": "Social",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "category": "comms",
       "summary": "Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.",

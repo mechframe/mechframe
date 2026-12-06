@@ -45,7 +45,34 @@ def repo(tmp_path: Path) -> Path:
     folder = tmp_path / "modules" / "print-on-demand"
     (folder / "backend" / "print_on_demand").mkdir(parents=True)
     (folder / "module.json").write_text(json.dumps(manifest), "utf-8")
+    (folder / "MODULE.md").write_text(_doc(), "utf-8")
     return tmp_path
+
+
+#: SPEC.md section 17's sections, as a MODULE.md heads them.
+SECTIONS = [
+    "What it does",
+    "Use when / avoid when",
+    "What it adds",
+    "Settings and env vars",
+    "Install notes",
+    "Extension points",
+    "Known limits",
+    "Source and license",
+]
+
+
+def _doc(*, leave_out: str = "", more: str = "") -> str:
+    """A MODULE.md with every section, but `leave_out`, then `more`."""
+    parts = ["# print-on-demand\n"]
+    parts += [f"## {name}\n\nWords.\n" for name in SECTIONS if name != leave_out]
+    return "\n".join(parts) + more
+
+
+def _write_doc(repo: Path, text: str) -> Path:
+    path = repo / "modules" / "print-on-demand" / "MODULE.md"
+    path.write_text(text, "utf-8")
+    return path
 
 
 def _edit(repo: Path, **changes: object) -> None:
@@ -103,6 +130,67 @@ def test_the_folder_must_match_the_id(repo: Path) -> None:
 def test_unreadable_json_is_a_problem(repo: Path) -> None:
     (repo / "recipes" / "minimal.json").write_text("{not json", "utf-8")
     assert check(repo).problems[0].startswith("recipes/minimal.json: can't be read as JSON")
+
+
+@pytest.mark.parametrize("section", SECTIONS)
+def test_a_module_md_without_a_section_spec_17_requires_fails(repo: Path, section: str) -> None:
+    _write_doc(repo, _doc(leave_out=section))
+    assert check(repo).problems == [
+        f"modules/print-on-demand/MODULE.md: has no '## {section}' section (SPEC.md section 17)"
+    ]
+
+
+def test_a_module_without_a_module_md_fails(repo: Path) -> None:
+    (repo / "modules" / "print-on-demand" / "MODULE.md").unlink()
+    assert check(repo).problems == [
+        "modules/print-on-demand/MODULE.md: is missing (SPEC.md section 17)"
+    ]
+
+
+def test_a_module_md_may_have_more_sections_and_heads_them_in_any_case(repo: Path) -> None:
+    text = _doc(more="\n## Its tests\n\nMore words.\n").replace(
+        "## Known limits", "## Known Limits "
+    )
+    _write_doc(repo, text)
+    assert check(repo).problems == []
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "### Known limits\n",  # a third-level heading isn't the section
+        "```markdown\n## Known limits\n```\n",  # nor is one inside a code block
+        "~~~\n## Known limits\n~~~\n",
+        "Known limits\n",
+    ],
+)
+def test_only_a_second_level_heading_outside_code_is_a_section(repo: Path, where: str) -> None:
+    _write_doc(repo, _doc(leave_out="Known limits", more="\n" + where))
+    assert check(repo).problems == [
+        "modules/print-on-demand/MODULE.md: has no '## Known limits' section (SPEC.md section 17)"
+    ]
+
+
+def test_a_fence_closes_only_on_its_own_marker(repo: Path) -> None:
+    """A `~~~` inside a ``` block doesn't end it, so a heading after it is still code."""
+    _write_doc(repo, _doc(leave_out="Known limits", more="\n```\n~~~\n## Known limits\n```\n"))
+    assert len(check(repo).problems) == 1
+    _write_doc(repo, _doc(leave_out="Known limits", more="\n```\n~~~\n```\n## Known limits\n"))
+    assert check(repo).problems == []
+
+
+def test_an_unreadable_module_md_is_a_problem(repo: Path) -> None:
+    (repo / "modules" / "print-on-demand" / "MODULE.md").write_bytes(b"## What it does\n\xff\xfe")
+    (problem,) = check(repo).problems
+    assert problem.startswith("modules/print-on-demand/MODULE.md: can't be read")
+
+
+def test_a_module_md_is_checked_even_when_the_manifest_fails(repo: Path) -> None:
+    _edit(repo, status="beta")
+    _write_doc(repo, _doc(leave_out="Install notes"))
+    problems = check(repo).problems
+    assert len(problems) == 2
+    assert problems[0].startswith("modules/print-on-demand/MODULE.md: has no '## Install notes'")
 
 
 def test_an_advisory_is_checked_against_its_schema(repo: Path) -> None:

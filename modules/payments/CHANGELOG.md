@@ -1,5 +1,9 @@
 # Changelog: payments
 
+## 0.1.5
+
+- Fixed (the v1.0 gate's evidence, `dev plans/2026-12-06-v1-gate-evidence.md`): `MODULE.md` gains Source and license, the eighth section SPEC 17 asks of it, now checked by `tools.validate_schemas`. The contract tests put `PUT /admin/payments/settings` to who may reach it, as every other admin route already was: signed out 401, an admin who isn't the owner 403.
+
 ## 0.1.4
 
 - Fixed (VM Website's board check of 0.1.3, PY10 to PY13, the owner's word): Marketplace › Payments against its AdminPayments board. A provider's words run to its pill, with no gap between them, so Stripe's line wraps where the board's does (PY10). Sales tax's row has no rule above it in the money settings, its 12px above and below kept (PY11). A step's mark is 26px square with its border inside, not 28px, so the steps' words start where the board's do (PY12). The grid is 20px apart both ways, so stacked the side column sits 20px under the steps, and it stacks at 960px and below, as every admin board does (PY13).

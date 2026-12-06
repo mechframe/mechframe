@@ -70,3 +70,7 @@ The rates are under Marketplace › Orders, Shipping rates; Add product on Marke
 - Refunds are of the whole order, before it ships. No discounts, gift cards or tips; no weight- or carrier-priced shipping; no cart on the server.
 - Every currency payments offers has two decimals; `money` assumes it.
 - Erasure finds a person's orders by their account and address. A guest's checkout still pending has neither until Stripe's notice names the buyer, so once paid it's kept as a guest's order, with what its receipt and shipping need.
+
+## Source and license
+
+New code for MechFrame, to the Marketplace contract's shop part (`dev plans/contracts/marketplace.md` §2 B, decisions 0087 and 0089) and VM Website's AdminProducts and AdminOrders boards. The owner's code, proprietary.

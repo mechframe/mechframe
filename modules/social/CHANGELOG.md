@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-06)
+
+- Fixed (the v1.0 gate's evidence, `dev plans/2026-12-06-v1-gate-evidence.md`): `MODULE.md` heads every section SPEC 17 asks of it, now checked by `tools.validate_schemas`. Settings and env vars, Install notes, Extension points and Known limits say what What it adds and Use when said, with the install steps; From is now Source and license.
+
 ## 0.1.0 (2026-11-24)
 
 - Social posting (`dev plans/contracts/social.md`, decision 0067): a published post shared to the site's channels through Buffer from its editor's Share card, to Buffer's queue, now, at a set time or as a draft in Buffer; each channel's share stored before it's sent, so one with no answer counts as shared; Refresh and Take it back; the Buffer token on the host (`BUFFER_ACCESS_TOKEN`) or saved in Settings, the saved one winning, with Check the token; the Dashboard's item for a share that failed or wasn't confirmed, and the setup step Connect Buffer.
