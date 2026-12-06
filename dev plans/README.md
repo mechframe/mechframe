@@ -2,7 +2,7 @@
 
 Session prompts and working plans, the owner's convention across `C:\DEV`. Each session ends with two starting prompts saved here (`CLAUDE.md`, "Two lanes", since 2026-11-22): `<date>-next-session-<topic>.md` for the main lane and `<date>-side-lane-<topic>.md` for the side lane, in a worktree. When a prompt's session is done, it moves to `done/`, so the ones left here are the jobs. Durable decisions go in `docs/decisions/`, not here.
 
-Step 2b has every PR in (`contracts/video-and-players.md`), and waits for the owner's CORS and VM Website's measures. Step 5's contract is approved (`contracts/marketplace.md`, #207): payments is in (#211 to #217), and shop 0.1.0 (#219). The main lane's job now is `2026-12-04-next-session-m4y-shop-admin.md` (shop 0.1.1, the admin pages); the side lane's is `2026-12-04-side-lane-downloads.md` (downloads 0.1.0, in a worktree).
+Step 2b has every PR in (`contracts/video-and-players.md`), and waits for the owner's CORS and VM Website's measures. Step 5's contract is approved (`contracts/marketplace.md`, #207): payments (#211 to #217), shop 0.1.0 and 0.1.1 (#219, #222) and downloads 0.1.0 (#221) are in. The main lane's job now is `2026-12-05-next-session-m4z-shop-take-and-gate.md` (VM Website's take of shop, then the v1.0 gate's evidence); the side lane's is `2026-12-05-side-lane-community-dms.md` (community 0.1.3's landing, downloads 0.1.1, then community 0.2.0's direct messages, in a worktree).
 
 `progress-ledger/` is the source of the visual progress ledger, https://claude.ai/artifact/48auLkb7Ajmyn2SNAni9rm: its page (`index.html`) and the rows `python -m tools.progress` makes from `docs/progress.json` (`rows.json`); its README says how to republish it.
 

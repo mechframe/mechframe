@@ -10,7 +10,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-04)
+## Current state (2026-12-05)
 
 - **v1.0 is at 85%** (53 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029).
@@ -18,6 +18,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
   - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
   - `events.listeners(name)` names the modules that hear an event (#219, decision 0087).
+  - The slot `shop.order.actions`, drawn by `OrderActionParts`, puts other modules' actions on an order (#222, decision 0089).
 - **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses and uploads (#153, #179; decisions 0072 and 0081); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
@@ -28,7 +29,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
-  | payments, shop | 0.1.4, 0.1.0 |
+  | payments, shop, downloads | 0.1.4, 0.1.1, 0.1.0 |
   | community | 0.1.2 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
@@ -38,29 +39,29 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **Every PR is in:** #178, #179, #183, #186, #187, #188, #192, #196 (media 0.2.1, `useVideo`) and #197 (the e2e bucket; media 0.2.2).
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
-- **Next, main lane** (`dev plans/2026-12-04-next-session-m4y-shop-admin.md`): step 5, the Marketplace, to its approved contract (`dev plans/contracts/marketplace.md`).
-  - payments 0.1.0 is in (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217).
-  - shop 0.1.0 is in (#219, 74d8f9c, decision 0087): products held through checkout, orders and rates, with no admin pages yet.
-  - Next is shop 0.1.1: Marketplace › Products, its editor and Orders, to VM Website's boards. VM Website takes shop only after that.
-- **Side lane** (`dev plans/2026-12-04-side-lane-downloads.md`): downloads 0.1.0, hook 9's first user, in a worktree.
-  - community 0.1.0 is in (#214, ab6eb63, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`.
-  - community 0.1.2 is in (#218, 987d410): VM Website's boards, the signed-in states and Channels. VM Website measures it next.
+- **Step 5, the Marketplace,** to its approved contract (`dev plans/contracts/marketplace.md`), has every module in:
+  - payments 0.1.0 (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217);
+  - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates, and 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards;
+  - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links.
+- **Next, main lane** (`dev plans/2026-12-05-next-session-m4z-shop-take-and-gate.md`): VM Website's take of shop 0.1.1 (as 0.1.2), then the v1.0 gate's evidence for the owner (SPEC 19, decision 0005).
+- **Side lane** (`dev plans/2026-12-05-side-lane-community-dms.md`): community 0.1.3's landing, downloads 0.1.1 (the slot filled), then community 0.2.0, direct messages.
+  - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards. VM Website measures it next.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-04, Eastern (Claude Code, the owner's machine, the owner away on Remote Control): session M4x, the main lane.
+2026-12-05, Eastern (Claude Code, the owner's machine, the owner away on Remote Control): session M4y, the main lane.
 
-- **#219, shop 0.1.0, landed (74d8f9c):** the Marketplace's second PR (`dev plans/contracts/marketplace.md` §2 B, decision 0087).
-  - Products and variants, the cart's quote, checkout holding stock in one transaction with payments' start, payments' three events each acted on once, orders, rates, receipts and the CSV.
-  - The kernel's `events.listeners(name)`, the owner's pick: Delivers offers only the types of modules that hear `shop.order.paid`.
-  - The web is `public.ts`'s reads, the cart and checkout. The admin pages are 0.1.1's.
-  - Tests first: contract and backend (39), Vitest (10), a real race for the last one's second buyer; `module-contract-lint` clean.
-  - The review (Codex's 3 findings, CodeRabbit's 20, then its second look) was answered in two pushes, each fix with a test seen failing first: versions on sales, held lines, what a payment took, limits set during checkouts, a RESTRICT key, refunds holding shipping, erasure kept, a rates lock. Four findings were kept as they were, with reasons given on their threads.
-  - CI's first run met hook 11's `USES` through media's video page: the query's column is typed JSONB now, with its own test.
-- **The side lane** landed community 0.1.2 (#218, 987d410): VM Website's board patch and canvas 149's signed-in states.
+- **#222, shop 0.1.1, landed (fbeba62):** the Marketplace's third PR (`dev plans/contracts/marketplace.md` §2 B, decision 0089).
+  - Marketplace › Products, the product editor and Orders, drawn to VM Website's AdminProducts and AdminOrders boards; the shipping rates folded under Orders.
+  - The kernel's slot `shop.order.actions` (`OrderActionParts`), for downloads' "Resend download links".
+  - Answers gained what the boards draw (stock, who handles a product, an order's summary, `ships`, the oldest to ship, its picture) and `POST /admin/preview`.
+  - Tests first: shop's backend and contract suites, 22 Vitest, e2e of the whole flow in both themes with axe, and board checks at 1440, 960, 961 and 390.
+  - The review (Codex's, then CodeRabbit's 6) answered in three pushes, each fix with a test seen failing first and a mutant: the tags box, rates kept through a background read and versioned (409 `shop.rates_changed`, the version made from the same read as the rates), "Not shipped" on a refunded order that would have shipped, an order without its picture while storage is off, and two editor fixes (typing during a create, and during a conflict).
+  - shop's specs run after payments' in their own Playwright project (`marketplace`).
+- **The side lane** landed downloads 0.1.0 (#221, 99c0388), with the minimatch fix CI's audit needed.
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order
@@ -160,7 +161,7 @@ MechFrame runs two agents at once, the owner's parallel work under `C:\DEV\CLAUD
 - **Keeping out of each other's way:**
   - **PR numbers** come from GitHub just before each push, never predicted across lanes.
   - **Generated files** are taken from `main` and made again after merging it, never merged by hand: `docs/progress.json` then `python -m tools.progress`, `catalog.json`, the committed OpenAPI specs and `schema.ts` files, `package.json`'s `api:*` scripts, `docs/HOST-VARIABLES.md` then `python -m tools.host_variables`, and SPEC's change log.
-  - **The worktree** uses the main checkout's `.venv` python and a junction to its `node_modules`. Remove the junction (`cmd /c rmdir`) before `git worktree remove`. Playwright finds no tests there: run end-to-end specs from the main checkout.
+  - **The worktree** uses the main checkout's `.venv` python and a junction to its `node_modules`. Remove the junction (`cmd /c rmdir`) before `git worktree remove`. The repo's Playwright config ignores `.claude/`, and the main checkout holds `main`'s code, not the branch's: run a worktree's specs with a throwaway config inside it (`test-results/e2e-config/`, gitignored; delete it before lint).
   - **No full local suite before a push** (the owner, 2026-11-30; `C:\DEV\knowledge\decisions\0009-actions-minutes.md`, rule 9). Both lanes run the targeted set: the changed modules' tests, `tests/`, `kernel/tests/contract/`, lint, types and Vitest. CI's full suite, free on this public repo, gates every PR. A landing mid-work means a merge and the targeted set again, never a full rerun. End-to-end tests the same way (the owner, 2026-12-01): the changed modules' specs locally, the whole suite in CI on every PR that touches code (`e2e.yml`), which gates landing beside "CI result".
   - **One end-to-end run at a time:** `harness.e2e` drops and makes again the one database `mechframe_e2e`. Tell the other lane before a run, and after it.
   - **Landing:** merge `main` into the branch, run that lane's suites green, then fast-forward, as above.
