@@ -29,12 +29,26 @@ function sameSite(page: Page) {
   return { Origin: new URL(page.url()).origin, "Sec-Fetch-Site": "same-origin" };
 }
 
-/** Stripe connected (payments' own run, before this one, may have left it so), over the API. */
-async function connected(page: Page): Promise<void> {
+/** Whether the site's one Stripe connection is made. */
+async function isConnected(page: Page): Promise<boolean> {
   const read = await page.request.get(PAYMENTS);
   expect(read.status(), await read.text()).toBe(200);
-  if (((await read.json()) as { connected: boolean }).connected) return;
+  return ((await read.json()) as { connected: boolean }).connected;
+}
+
+/**
+ * Stripe connected (payments' own run, before this one, may have left it so), over the
+ * API. shop's spec may connect it at the same moment on another worker: the later save
+ * is then 409 `kernel.settings_conflict`, and the connection the other made does
+ * (CodeRabbit on #225).
+ */
+async function connected(page: Page): Promise<void> {
+  if (await isConnected(page)) return;
   const made = await page.request.put(`${PAYMENTS}/stripe`, { headers: sameSite(page), data: { secret_key: KEY, webhook_secret: SECRET } });
+  if (made.status() === 409 && ((await made.json()) as { code?: string }).code === "kernel.settings_conflict") {
+    expect(await isConnected(page), "Stripe connected by the save that won").toBe(true);
+    return;
+  }
   expect(made.status(), await made.text()).toBe(200);
 }
 

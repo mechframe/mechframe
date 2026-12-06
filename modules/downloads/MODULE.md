@@ -12,7 +12,7 @@ Delivers files: private files in the bucket, granted to whoever bought them thro
 
 **A download.** Download asks for a signed link that lasts `link_minutes` (5, at most 360): a GET to the bucket, as an attachment, under the file's own name. A grant of the buyer's own spends a use, checked under a row lock: two downloads of the last one, the second waits for the first and is refused 409 `downloads.used_up`. Anyone else the kernel lets in (the owner, staff holding `downloads.file.manage`, a module's grant) spends none.
 
-**Staff.** Marketplace › Downloads, drawn to VM Website's board: Purchases (who bought what, the order, the downloads used and left, the last download) with Allow more, Resend links and Revoke; Files with Add file and Delete; and Rules. The Dashboard says "Someone used all their downloads" for two weeks after it happens. On shop's Orders, a paid order that delivers a file offers "Resend download links" beside Refund (the slot `shop.order.actions`, decision 0089), to staff holding `downloads.access.manage`: every file of the order mailed again with new keys.
+**Staff.** Marketplace › Downloads, drawn to VM Website's board: Purchases (who bought what, the order, the downloads used and left, the last download) with Allow more, Resend links and Revoke; Files with Add file and Delete; and Rules. The Dashboard says "Someone used all their downloads" for two weeks after it happens. On shop's Orders (shop 0.1.1 or later, which draws the slot `shop.order.actions`, decision 0089), a paid order with nothing to ship that delivers a file offers "Resend download links" beside Refund, to staff holding `downloads.access.manage`: each of the order's purchases not revoked is mailed again with a new key.
 
 ## Use when / avoid when
 
@@ -61,7 +61,9 @@ The site's option:
 
 - Marketplace › Downloads asks `downloads.file.manage` (an admin route names one permission): a role given only `downloads.access.manage` reaches purchases and the Rules through the API, not the page. The default roles give admins both.
 - A file deleted at the moment shop saves a variant that delivers it can be deleted all the same (hook 11's uses are read, not locked, as for media's); a paid order then delivers nothing of it, and the admin's Activity says so.
-- "Resend download links" on shop's order is offered only to staff holding `downloads.access.manage`: someone who manages orders without it (`shop.order.manage` alone) sees Refund and not the resend, as the route would refuse them.
+- "Resend download links" on shop's order needs shop 0.1.1 or later, which draws the slot. downloads declares no range for shop, since it runs without shop (hook 9's grants), so with shop 0.1.0 the part is registered and never drawn; Purchases' Resend links does each purchase there.
+- It's on an order with nothing to ship only: an order that also ships offers Mark as shipped instead, and Purchases' Resend links does its downloads.
+- It's offered only to staff holding `downloads.access.manage`: someone who manages orders without it (`shop.order.manage` alone) sees Refund and not the resend, as the route would refuse them.
 - A refund revokes the whole order's grants: refunds are whole (shop).
 - A link is a signed URL for `link_minutes`: whoever has it in that time downloads with it. Uses count links made, not bytes received.
 - An account deleted unverified (the kernel's 7-day prune) leaves its purchases to their address, where its emailed keys still work.

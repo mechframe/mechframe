@@ -2,7 +2,7 @@
 
 ## 0.1.1
 
-- Added (decision 0089, `dev plans/contracts/marketplace.md` §2 C): "Resend download links" fills shop 0.1.1's slot `shop.order.actions`, so a paid order that delivers a file offers it on Orders beside Refund, for staff holding `downloads.access.manage`; the part takes the kernel's `OrderActionPartProps`. Vitest through the kernel's `OrderActionParts`, and an end-to-end run of Orders (`order-actions.spec.ts`, in the Marketplace's Playwright project) in both themes with axe.
+- Added (decision 0089, `dev plans/contracts/marketplace.md` §2 C): "Resend download links" fills shop 0.1.1's slot `shop.order.actions`, so a paid order with nothing to ship that delivers a file offers it on Orders beside Refund (with shop 0.1.1 or later), for staff holding `downloads.access.manage`, mailing each purchase not revoked again with a new key; the part takes the kernel's `OrderActionPartProps`. Vitest through the kernel's `OrderActionParts`, and an end-to-end run of Orders (`order-actions.spec.ts`, in the Marketplace's Playwright project) in both themes with axe.
 - Docs: MODULE.md gains "Source and license", SPEC 17's eighth section (the main lane's v1.0 gate evidence).
 
 ## 0.1.0
