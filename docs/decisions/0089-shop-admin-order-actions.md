@@ -25,6 +25,6 @@
 - **Consequences:**
   - SPEC 8's slots paragraph gains `shop.order.actions` and `OrderActionParts`; the change log a line.
   - The contract's "Changes after approval" notes the answers' additions, `POST /admin/preview`, the rates on Orders with their version and what isn't built.
-  - downloads 0.1.0 (the side lane) fills the slot with "Resend download links".
+  - downloads 0.1.0 (the side lane, #221) has the part, "Resend download links"; a downloads 0.1.1 patch fills the slot.
   - The end-to-end suite runs in three Playwright projects: payments' specs, which disconnect the site's one Stripe connection to measure its board; the Marketplace's (shop's), after them; and the rest alongside. `--no-deps` runs the Marketplace's alone.
 - **See:** `dev plans/contracts/marketplace.md` §2 B, §2 C and §8; decisions 0060, 0067, 0081 and 0087.

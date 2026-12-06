@@ -1,0 +1,27 @@
+# Side lane (M25): community 0.1.3's landing, downloads 0.1.1, then community 0.2.0, direct messages
+
+Written 2026-12-05 by the main lane (M4y), after shop 0.1.1 (#222) landed. You are the side lane (`CLAUDE.md`, "Two lanes").
+
+- **Where:** start in a new worktree under `.claude/worktrees/`, on a new branch from `main` for each job. Use the main checkout's `.venv` python and a `node_modules` junction (`cmd /c rmdir` it before `git worktree remove`).
+- **The main lane** takes VM Website's checks of shop 0.1.1 (as shop 0.1.2) and writes the v1.0 gate's evidence, in the main checkout.
+- **E2E:** tell the main lane before and after every run; Playwright runs from the main checkout.
+
+## The jobs, in order
+
+1. **community 0.1.3,** if M24 left it unlanded: it was held locally for #222's sha. Merge `main`, run its targeted set, push, land, and send VM Website (newest "VM Website Dev" session, Dev 42 at writing) the number and the sha.
+2. **downloads 0.1.1: fill the slot `shop.order.actions`** with `ResendLinks` (props `{orderId, number, status, delivers}`; `kernel/web/src/slots/types.ts`, decision 0089). shop's order panel draws it on a paid order with nothing to ship (`modules/shop/web/components/OrderPanel.tsx`, read only). Vitest through `OrderActionParts`; an e2e of Resend download links on Orders, after shop's `modules/shop/tests/e2e/shop.spec.ts` (run it in the "marketplace" project, which follows payments').
+3. **community 0.2.0, direct messages,** to its approved contract, `dev plans/contracts/community-dms.md` (built on `community.md`; decision 0085). Read its "Changes after approval" if any, then the plan it names. Tests first: the contract suite over HTTP, a real race where the contract has one, Vitest and e2e in both themes with axe; VM Website's boards where they exist (`C:\DEV\VM Website\design\site\`, read only).
+
+## Files and IDs
+
+- **Yours:** `modules/community/`, `modules/downloads/`; decisions 0090 and 0092 (and 0079); migrations `community_0002` and `community_0003`, `downloads_0002`, `discography_0004`, `embeds_0001`, `kernel_0020`.
+- **The main lane's:** `modules/shop`, `modules/payments`; `docs/HANDOFF.md`, `CLAUDE.md`, `AGENTS.md` and the ledger; decisions 0091 and 0093; migrations `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003`.
+- **The kit and the kernel** (`kernel/`) need the main lane's OK first, and a kernel contract change the owner's. Your two kernel asks (`auth.user.verified` with the address; a listener's oldest queued job) are in the handoff's open questions.
+- **Generated files:** take them from `main` and make them again after merging it, never by hand. `CLAUDE.md` lists them.
+
+## Rules
+
+- **The targeted set before a push:** the changed modules' tests, `tests/`, `kernel/tests/contract/`, lint, types and Vitest. Read the PR number from GitHub just before pushing.
+- **Pushes:** push once, then batch the review fixes; reply on each thread and resolve it by its own id.
+- **Landing:** merge `main` into the branch, run the targeted set, then one chain: fetch, the ancestor check, push to `main`, then delete the branches (`&&`). Ask the main lane first if it's waiting on CI.
+- **Reporting:** in each PR and in a "Result" section you add here, never in `docs/HANDOFF.md`.
