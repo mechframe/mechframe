@@ -1,14 +1,14 @@
-# Side lane (M25): community 0.1.3's landing, downloads 0.1.1, then community 0.2.0, direct messages
+# Side lane (M25): downloads 0.1.1, then community 0.2.0, direct messages
 
-Written 2026-12-05 by the main lane (M4y), after shop 0.1.1 (#222) landed. You are the side lane (`CLAUDE.md`, "Two lanes").
+Written 2026-12-05 by the main lane (M4y), after shop 0.1.1 (#222) and community 0.1.3 (#224, d363cd6) landed. You are the side lane (`CLAUDE.md`, "Two lanes").
 
-- **Where:** a new worktree under `.claude/worktrees/`, with the main checkout's `.venv` python and a `node_modules` junction (`cmd /c rmdir` it before `git worktree remove`). Job 1 continues #224's branch, `feat/community-0.1.3`; jobs 2 and 3 each start a new branch from `main`.
+- **Where:** a new worktree under `.claude/worktrees/`, with the main checkout's `.venv` python and a `node_modules` junction (`cmd /c rmdir` it before `git worktree remove`). Each job starts its own branch from `main`.
 - **The main lane** takes VM Website's checks of shop 0.1.1 (as shop 0.1.2) and writes the v1.0 gate's evidence, in the main checkout.
 - **E2E** runs your branch's code from the worktree: the repo's config ignores `.claude/`, so write a throwaway config inside it (`test-results/e2e-config/playwright.<id>.config.ts`, gitignored: `testDir` and `webServer.cwd` the worktree, port 8781, the python path with forward slashes) and delete it before lint. Tell the main lane before and after every run.
 
 ## The jobs, in order
 
-1. **community 0.1.3 (#224),** if it isn't on `main` yet: merge `main`, run its targeted set, land on green CI with no open thread, and send VM Website (newest "VM Website Dev" session, Dev 42 at writing) the number and the sha.
+1. **community 0.1.3 (#224) is on `main`** (d363cd6). If VM Website (newest "VM Website Dev" session, Dev 42 at writing) hasn't had the number and the sha, send them.
 2. **downloads 0.1.1: fill the slot `shop.order.actions`** with `ResendLinks` (props `{orderId, number, status, delivers}`; `kernel/web/src/slots/types.ts`, decision 0089). shop's order panel draws it on a paid order with nothing to ship (`modules/shop/web/components/OrderPanel.tsx`, read only). Vitest through `OrderActionParts`; an e2e of Resend download links on Orders, after shop's `modules/shop/tests/e2e/shop.spec.ts` (run it in the "marketplace" project, which follows payments').
 3. **community 0.2.0, direct messages,** to its approved contract, `dev plans/contracts/community-dms.md` (built on `community.md`; decision 0085). Read its "Changes after approval" if any, then the plan it names, now `dev plans/done/2026-12-02-side-lane-m20-community-contract.md`. Tests first: the contract suite over HTTP, a real race where the contract has one, Vitest and e2e in both themes with axe.
    - **The boards are drawn:** `C:\DEV\VM Website\dev plans\2026-12-04-dm-boards.md` (read only) records `Messages.dc.html` (22 states) and `Community.dc.html`'s ways in (the Messages button and its unread mark; a member's card), with the owner's words (DW1 to DW12) and calls (DM1: an Artist's card links their roster page; DM2: an @mention opens the card). Canvas: https://claude.ai/artifact/W7EZQumtcK36K3xczG8mNH.

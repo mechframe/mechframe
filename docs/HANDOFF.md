@@ -1,9 +1,9 @@
 # Handoff
 
 Overwritten every session. This one: 2026-12-05 to 06, Claude Code on the owner's machine, session M4y, the main lane (the owner away on Remote Control; one context compaction partway through).
-- **Landed:** #222, shop 0.1.1 with the kernel's slot `shop.order.actions` (fbeba62), the Marketplace's third PR. The side lane landed #221, downloads 0.1.0 (99c0388), with the minimatch fix CI's audit needed.
-- **Open:** nothing of the main lane's. The side lane was told fbeba62 and lands community 0.1.3 next.
-- **`main`** holds #222 on top of #221. Progress is 85% (53 of 62). Step 5 (the Marketplace) has every module in; VM Website takes shop next, and the v1.0 gate waits on community.
+- **Landed:** #222, shop 0.1.1 with the kernel's slot `shop.order.actions` (fbeba62), the Marketplace's third PR. The side lane landed #221, downloads 0.1.0 (99c0388), with the minimatch fix CI's audit needed, then #224, community 0.1.3 (d363cd6): VM Website's board patch of 0.1.2 (CM7 to CM21, CA9 to CA11; CM18 and CM20 kept as built), Codex's fix for Edit on a thread's root, and filelock 4.3.3 for pip-audit's CVEs.
+- **Open:** nothing. The side lane takes downloads 0.1.1 next.
+- **`main`** holds #224 on #222 on #221, then this docs PR (#223). Progress is 85% (53 of 62). Step 5 (the Marketplace) has every module in; VM Website takes shop next, and the v1.0 gate waits on community.
 
 ## State
 
@@ -25,13 +25,13 @@ Overwritten every session. This one: 2026-12-05 to 06, Claude Code on the owner'
   - hook 11: a delete and a new reference to the same thing can both commit (read, not locked), for media, featured and downloads alike: the kernel's `refs` to close;
   - the kernel's admin routes and nav entries name one permission; "any of" would let a role with only `downloads.access.manage` open Downloads;
   - `GET /mine` answers every purchase, not a cursor page as SPEC asks of lists.
-- **Step 2b** waits for the owner's CORS and VM Website's measures. **Step 4** waits for VM Website's measures of community 0.1.2, and 0.1.3.
+- **Step 2b** waits for the owner's CORS and VM Website's measures. **Step 4** waits for VM Website's measures of community 0.1.3.
 
 ## Next
 
 1. **Main lane:** `dev plans/2026-12-05-next-session-m4z-shop-take-and-gate.md`: VM Website's take of shop 0.1.1 (patches as 0.1.2), then the v1.0 gate's evidence for the owner (SPEC 19, decision 0005).
-2. **Side lane:** `dev plans/2026-12-05-side-lane-community-dms.md`: land community 0.1.3, downloads 0.1.1 (the slot filled), then community 0.2.0, direct messages, to its approved contract (`dev plans/contracts/community-dms.md`).
-3. **VM Website** (Dev 42 is the newest) takes shop 0.1.1 now, and measures community.
+2. **Side lane:** `dev plans/2026-12-05-side-lane-community-dms.md`: downloads 0.1.1 (the slot filled), then community 0.2.0, direct messages, to its approved contract (`dev plans/contracts/community-dms.md`).
+3. **VM Website** (Dev 42 is the newest) takes shop 0.1.1 now, and measures community 0.1.3.
 
 ## Open questions for the owner
 

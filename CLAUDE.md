@@ -30,7 +30,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
   | payments, shop, downloads | 0.1.4, 0.1.1, 0.1.0 |
-  | community | 0.1.2 |
+  | community | 0.1.3 |
 
   Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -44,8 +44,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates, and 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards;
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links.
 - **Next, main lane** (`dev plans/2026-12-05-next-session-m4z-shop-take-and-gate.md`): VM Website's take of shop 0.1.1 (as 0.1.2), then the v1.0 gate's evidence for the owner (SPEC 19, decision 0005).
-- **Side lane** (`dev plans/2026-12-05-side-lane-community-dms.md`): community 0.1.3's landing, downloads 0.1.1 (the slot filled), then community 0.2.0, direct messages.
-  - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards. VM Website measures it next.
+- **Side lane** (`dev plans/2026-12-05-side-lane-community-dms.md`): downloads 0.1.1 (the slot filled), then community 0.2.0, direct messages.
+  - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2. VM Website measures it next.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
@@ -61,7 +61,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - Tests first: shop's backend and contract suites, 22 Vitest, e2e of the whole flow in both themes with axe, and board checks at 1440, 960, 961 and 390.
   - The review (Codex's, then CodeRabbit's 6) answered in three pushes, each fix with a test seen failing first and a mutant: the tags box, rates kept through a background read and versioned (409 `shop.rates_changed`, the version made from the same read as the rates), "Not shipped" on a refunded order that would have shipped, an order without its picture while storage is off, and two editor fixes (typing during a create, and during a conflict).
   - shop's specs run after payments' in their own Playwright project (`marketplace`).
-- **The side lane** landed downloads 0.1.0 (#221, 99c0388), with the minimatch fix CI's audit needed.
+- **The side lane** landed downloads 0.1.0 (#221, 99c0388), with the minimatch fix CI's audit needed, then community 0.1.3 (#224, d363cd6), VM Website's board patch of 0.1.2, with filelock 4.3.3 for pip-audit.
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order

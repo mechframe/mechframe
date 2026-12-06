@@ -15,8 +15,8 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 3. The state (verified at the close)
 
-- **`main`:** fbeba62 (#222, shop 0.1.1 with the kernel's slot `shop.order.actions`) on 99c0388 (#221, downloads 0.1.0), then this close's docs PR (#223). The checkout is on `main`, clean.
-- **Open PRs:** none of the main lane's. The side lane lands community 0.1.3 next.
+- **`main`:** this close's docs PR (#223) on d363cd6 (#224, the side lane's community 0.1.3), fbeba62 (#222, shop 0.1.1 with the kernel's slot `shop.order.actions`) and 99c0388 (#221, downloads 0.1.0). The checkout is on `main`, clean.
+- **Open PRs:** none. The side lane takes downloads 0.1.1 next.
 - **Progress:** 85% (53 of 62). Step 5 has payments, shop and downloads in; it closes with the v1.0 gate.
 - **Deployed:** nothing of MechFrame's. VM Website (Dev 42) was told fbeba62 and takes shop now.
 - **Half-done:** nothing.
@@ -24,7 +24,7 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 ## 4. The job, in order
 
 1. **VM Website's take of shop 0.1.1.** When its board checks send items (AdminProducts, AdminOrders, the editor), patch them as shop 0.1.2, one PR, each item with a test, measured as `modules/shop/tests/e2e/boards.spec.ts` does. Tell VM Website the PR's number at push and its sha at landing.
-2. **The v1.0 gate's evidence,** for the owner (SPEC 19; decision 0005: SPEC freezes as v1.0 once blog, chat and payments pass the quality gate, the fixes folded back). Write `dev plans/<date>-v1-gate-evidence.md` after `dev plans/2026-11-17-k3-gate-evidence.md`: the gate's rows (SPEC 16, decision 0015) for blog, community and payments, each with its run, coverage, `module-contract-lint`, e2e and axe, and what is missing. Community's row waits for VM Website's measures of 0.1.2 and the side lane's 0.1.3. Freezing the spec is the owner's call: a decision record and SPEC's change log, only on their word.
+2. **The v1.0 gate's evidence,** for the owner (SPEC 19; decision 0005: SPEC freezes as v1.0 once blog, chat and payments pass the quality gate, the fixes folded back). Write `dev plans/<date>-v1-gate-evidence.md` after `dev plans/2026-11-17-k3-gate-evidence.md`: the gate's rows (SPEC 16, decision 0015) for blog, community and payments, each with its run, coverage, `module-contract-lint`, e2e and axe, and what is missing. Community's row waits for VM Website's measures of 0.1.3 (#224). Freezing the spec is the owner's call: a decision record and SPEC's change log, only on their word.
 3. **Nothing else is queued** for this lane: while waiting on VM Website, work on the gate's evidence.
 
 ## 5. Ask the owner, don't decide
