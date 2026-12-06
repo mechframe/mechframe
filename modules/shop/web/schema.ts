@@ -231,6 +231,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/admin/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description The HTML a product's page would draw for `description`, saved or not.
+         */
+        post: operations["preview_api_shop_admin_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/admin/refs": {
         parameters: {
             query?: never;
@@ -282,7 +302,8 @@ export interface paths {
         get: operations["read_rates_api_shop_admin_rates_get"];
         /**
          * Save Rates
-         * @description Every rate, in order, replacing those there were.
+         * @description Every rate, in order, replacing those there were; 409 `shop.rates_changed` if
+         *     someone saved them since `version` was read.
          */
         put: operations["save_rates_api_shop_admin_rates_put"];
         post?: never;
@@ -482,6 +503,7 @@ export interface components {
             total: number | null;
             /** Tracking */
             tracking: string | null;
+            picture: components["schemas"]["ProductPicture"] | null;
             /** Lines */
             lines: components["schemas"]["AdminOrderLine"][];
             /** User Id */
@@ -535,6 +557,7 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
             counts: components["schemas"]["OrderCounts"];
+            oldest_to_ship: components["schemas"]["OrderWaiting"] | null;
         };
         /** AdminOrderRow */
         AdminOrderRow: {
@@ -561,6 +584,14 @@ export interface components {
             email: string | null;
             /** Items */
             items: number;
+            /** Summary */
+            summary: string;
+            /** Ships */
+            ships: boolean;
+            /** Member */
+            member: boolean;
+            /** Refund Asked */
+            refund_asked: boolean;
             /** Total */
             total: number | null;
             /** Currency */
@@ -655,8 +686,16 @@ export interface components {
             price: number;
             /** Available */
             available: number | null;
+            /** Stock */
+            stock: number | null;
             /** Variants */
             variants: number;
+            /** Ships */
+            ships: boolean;
+            /** Preorder */
+            preorder: boolean;
+            /** Handled By */
+            handled_by: string[];
             category: components["schemas"]["Term"] | null;
             picture: components["schemas"]["ProductPicture"] | null;
             /** Path */
@@ -860,6 +899,21 @@ export interface components {
             shipped_at: string | null;
         };
         /**
+         * OrderWaiting
+         * @description The order that has waited longest to ship.
+         */
+        OrderWaiting: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Paid At */
+            paid_at: string | null;
+        };
+        /**
          * OrdersExport
          * @description The orders as CSV, for the browser to save as `filename`.
          */
@@ -964,6 +1018,19 @@ export interface components {
             alt: string | null;
         };
         /**
+         * ProductPreview
+         * @description The HTML a product's page would draw for a description.
+         */
+        ProductPreview: {
+            /** Html */
+            html: string;
+        };
+        /** ProductPreviewIn */
+        ProductPreviewIn: {
+            /** Description */
+            description: string;
+        };
+        /**
          * PublishProduct
          * @description Publish now, or at `at`, a time with its zone still to come.
          */
@@ -1061,12 +1128,17 @@ export interface components {
         Rates: {
             /** Items */
             items: components["schemas"]["RateShown"][];
+            /** Version */
+            version: string;
         };
         /**
          * RatesIn
-         * @description Every rate, in order: what's saved replaces what was.
+         * @description Every rate, in order: what's saved replaces what was, if the list is still at
+         *     `version` (the one read).
          */
         RatesIn: {
+            /** Version */
+            version: string;
             /** Rates */
             rates: components["schemas"]["RateIn"][];
         };
@@ -1743,6 +1815,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminProduct"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_api_shop_admin_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPreview"];
                 };
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */

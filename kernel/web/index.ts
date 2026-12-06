@@ -32,6 +32,8 @@ export type {
   LazyOf,
   LinkEntry,
   LinkLoaders,
+  OrderActionPartProps,
+  OrderActionsEntry,
   ProseEmbedEntry,
   ReactionPartProps,
   RefReadiness,
@@ -70,6 +72,7 @@ export type { ReactionProps } from "./src/slots/ReactionParts";
 // Where a public page draws the comments under one of its things (`content.comments`, decision 0069).
 export { CommentParts } from "./src/slots/CommentParts";
 export type { CommentProps } from "./src/slots/CommentParts";
+export { OrderActionParts } from "./src/slots/OrderActionParts";
 export { useModuleEnabled, useSite } from "./src/site/site";
 export type { Site } from "./src/site/site";
 // A third-party script or iframe held for the visitor's consent (hook 6, decision 0052).

@@ -1,0 +1,493 @@
+/* shop's admin screens (`dev plans/contracts/marketplace.md` §2 B; VM Website's
+   AdminProducts and AdminOrders boards), on the theme's tokens only. Every
+   control is at least 24px each way (WCAG 2.2's target size). */
+
+/* --- shared ------------------------------------------------------------------ */
+
+.mf-shop-stack,
+.mf-shop-panel {
+  display: grid;
+  gap: var(--mf-space-4);
+  min-width: 0;
+}
+
+.mf-shop-hint {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+/* The boards' second lines: a date, Guest or Member, who bought it. */
+.mf-shop-quiet {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-shop-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-shop-strong {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-shop-cell {
+  color: var(--mf-color-text);
+}
+
+.mf-shop-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mf-shop-actions,
+.mf-shop-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-shop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-shop-thumb {
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--mf-color-border);
+  border-radius: 8px;
+  background: var(--mf-color-canvas);
+  object-fit: cover;
+}
+
+/* --- Products ---------------------------------------------------------------- */
+
+.mf-shop-categories {
+  margin: 1.375rem 0 1rem;
+}
+
+.mf-shop-row-link {
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+/* The Products board's table: 8px between columns, 18px at its edges. */
+.mf-shop-products .mf-table thead th {
+  padding: 12px 8px;
+}
+
+.mf-shop-products .mf-table td,
+.mf-shop-products .mf-table tbody th {
+  padding: 10px 8px;
+}
+
+.mf-shop-products .mf-table tr > :first-child {
+  padding-left: 18px;
+}
+
+.mf-shop-products .mf-table tr > :last-child {
+  padding-right: 18px;
+}
+
+.mf-shop-row-link:hover {
+  text-decoration: underline;
+}
+
+.mf-shop-codes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1);
+}
+
+.mf-shop-code {
+  padding: 2px 6px;
+  border: 1px solid var(--mf-color-border);
+  border-radius: 6px;
+  background: var(--mf-color-canvas);
+  font-family: var(--mf-font-mono);
+  font-size: 12px;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-shop-details {
+  margin-top: 1.125rem;
+  border: 1px solid var(--mf-color-border);
+  border-radius: 12px;
+  background: var(--mf-color-surface);
+}
+
+.mf-shop-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-3);
+  min-height: 44px;
+  padding: 0.875rem 1.125rem;
+  list-style: none;
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+.mf-shop-summary::-webkit-details-marker {
+  display: none;
+}
+
+.mf-shop-details-words {
+  margin: 0;
+  padding: 0 1.125rem 1rem;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text);
+}
+
+/* --- the product editor ------------------------------------------------------ */
+
+.mf-shop-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 1.25rem;
+  margin-top: 1.125rem;
+}
+
+.mf-shop-main,
+.mf-shop-side {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.mf-shop-state {
+  margin: 0;
+}
+
+.mf-shop-legend {
+  padding: 0;
+  font: var(--mf-type-section-title);
+  color: var(--mf-color-text-strong);
+}
+
+.mf-shop-variants,
+.mf-shop-pictures {
+  display: grid;
+  gap: var(--mf-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mf-shop-variant {
+  display: grid;
+  gap: var(--mf-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-card);
+  background: var(--mf-color-surface);
+}
+
+.mf-shop-variant-name {
+  padding: 0 var(--mf-space-1);
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-shop-variant-grid {
+  display: grid;
+  gap: var(--mf-space-3);
+}
+
+@media (min-width: 40rem) {
+  .mf-shop-variant-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.mf-shop-variant-switches {
+  display: grid;
+  gap: var(--mf-space-2);
+}
+
+.mf-shop-delivers {
+  display: grid;
+  gap: var(--mf-space-2);
+  justify-items: start;
+}
+
+.mf-shop-things,
+.mf-shop-picture-list,
+.mf-shop-choices {
+  display: grid;
+  gap: var(--mf-space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-shop-thing,
+.mf-shop-choice,
+.mf-shop-picture {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+  min-width: 0;
+}
+
+.mf-shop-thing > .mf-shop-words,
+.mf-shop-choice > .mf-shop-words,
+.mf-shop-picture > .mf-shop-words {
+  flex: 1;
+}
+
+.mf-shop-picture {
+  flex-wrap: wrap;
+}
+
+.mf-shop-picture-image {
+  display: block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.mf-shop-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mf-space-3);
+}
+
+/* --- Orders ------------------------------------------------------------------ */
+
+.mf-shop-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.125rem 0 0.875rem;
+}
+
+.mf-shop-search {
+  width: 320px;
+  max-width: 100%;
+}
+
+.mf-shop-orders {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 1.25rem;
+}
+
+/* The board's cells: 10px all round. */
+.mf-shop-order-list .mf-table td,
+.mf-shop-order-list .mf-table tbody th {
+  padding: 10px;
+}
+
+.mf-shop-side > .mf-card {
+  padding: 18px;
+}
+
+/* Every admin board stacks its two columns at 960 and below (`a-grid2`). */
+@media (max-width: 960px) {
+  .mf-shop-editor,
+  .mf-shop-orders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mf-shop-order-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The order's number picks it, as the board's button does. */
+.mf-shop-pick {
+  align-self: flex-start;
+  min-height: 24px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: var(--mf-radius-control);
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mf-shop-pick:hover {
+  text-decoration: underline;
+}
+
+.mf-table tbody tr:has(.mf-shop-pick[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--mf-color-accent) 8%, transparent);
+}
+
+.mf-shop-items {
+  display: block;
+  max-width: 260px;
+}
+
+.mf-shop-order {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.mf-shop-order-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mf-shop-order-number {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-shop-order-items {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text);
+}
+
+.mf-shop-order-picture {
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--mf-color-border);
+  border-radius: 8px;
+  background: var(--mf-color-canvas);
+  object-fit: cover;
+}
+
+.mf-shop-facts {
+  display: grid;
+  gap: 0.875rem;
+  margin: 0;
+}
+
+.mf-shop-fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font: var(--mf-type-small);
+}
+
+.mf-shop-fact dt {
+  color: var(--mf-color-text-muted);
+}
+
+.mf-shop-fact dd {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  text-align: right;
+}
+
+.mf-shop-order-act,
+.mf-shop-history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding-top: 6px;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-shop-history {
+  gap: 6px;
+}
+
+.mf-shop-order-act.mf-shop-actions {
+  flex-direction: row;
+}
+
+.mf-shop-history h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mf-shop-history ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--mf-color-text);
+}
+
+.mf-shop-rates-section {
+  margin-top: 1.125rem;
+}
+
+.mf-shop-rates {
+  display: grid;
+  gap: var(--mf-space-3);
+}
+
+.mf-shop-rate {
+  display: grid;
+  gap: var(--mf-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--mf-space-3);
+  border: 0;
+  border-bottom: 1px solid var(--mf-color-border);
+}
+
+@media (min-width: 48rem) {
+  .mf-shop-rate {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .mf-shop-rate-problem {
+    grid-column: 1 / -1;
+  }
+}
+
+.mf-shop-rates-refused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-shop-rates-refused .mf-field-error {
+  margin: 0;
+}
+
+.mf-shop-rate-end {
+  display: flex;
+  align-items: flex-end;
+  min-height: 40px;
+}

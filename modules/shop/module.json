@@ -1,7 +1,7 @@
 {
   "id": "shop",
   "name": "Shop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "commerce",
   "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -49,7 +49,12 @@
       "/shop/product/:slug"
     ],
     "member": [],
-    "admin": []
+    "admin": [
+      "/admin/shop/products",
+      "/admin/shop/products/:id",
+      "/admin/shop/orders",
+      "/admin/shop/orders/:id"
+    ]
   },
   "tables": [
     "shop_product",
@@ -70,7 +75,9 @@
       "payments.refund.issued"
     ]
   },
-  "slots": [],
+  "slots": [
+    "nav.admin"
+  ],
   "bindings": [
     "web"
   ],

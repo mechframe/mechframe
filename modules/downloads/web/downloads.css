@@ -1,0 +1,137 @@
+/* downloads (`dev plans/contracts/marketplace.md` §2 C), drawn as VM Website's
+   AdminDownloads and Downloads boards draw them, on the theme's tokens only. */
+
+.mf-downloads-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.mf-downloads-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.mf-downloads-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.mf-downloads-card-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-downloads-who,
+.mf-downloads-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mf-downloads-strong,
+.mf-downloads-title {
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-downloads-muted,
+.mf-downloads-line {
+  color: var(--mf-color-text-muted);
+}
+
+.mf-downloads-left {
+  color: var(--mf-color-text);
+}
+
+.mf-downloads-actions,
+.mf-downloads-dialog-actions,
+.mf-downloads-file-end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mf-downloads-more {
+  display: flex;
+  justify-content: center;
+  padding-top: 16px;
+}
+
+.mf-downloads-dialog-actions {
+  display: flex;
+  margin-top: 16px;
+}
+
+.mf-downloads-files,
+.mf-downloads-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mf-downloads-file,
+.mf-downloads-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-downloads-row .mf-downloads-words {
+  flex: 1 1 260px;
+}
+
+.mf-downloads-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.mf-downloads-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mf-downloads-done {
+  font-weight: 600;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-downloads-alert {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.mf-downloads-key {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 64px 24px;
+}
+
+.mf-downloads-key h1 {
+  margin: 0;
+}
+
+.mf-downloads-note {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+}

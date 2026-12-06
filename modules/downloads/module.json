@@ -1,0 +1,117 @@
+{
+  "id": "downloads",
+  "name": "Downloads",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "commerce",
+  "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
+  "use_when": [
+    "The site sells files (an exclusive video, an album's masters, a book) through shop, to members and guests",
+    "Each buyer may download a file a few times, by a link that works for minutes, never a public address",
+    "Staff see who downloaded what, allow more downloads, resend the links or revoke them"
+  ],
+  "avoid_when": [
+    "The file is free for everyone: put it in media or link it from a page",
+    "People stream it rather than download it: use media's videos or audio-player"
+  ],
+  "requires": {
+    "kernel": "^0.1",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "downloads.file.manage",
+      "description": "Upload, rename and delete the private files, and download any of them",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "downloads.access.manage",
+      "description": "See who can download what, allow more downloads, resend links, revoke them, and set the rules",
+      "default_roles": [
+        "admin"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "per_purchase",
+      "type": "int",
+      "default": 5,
+      "secret": false,
+      "description": "How many times each purchase may download its file"
+    },
+    {
+      "key": "link_minutes",
+      "type": "int",
+      "default": 5,
+      "secret": false,
+      "description": "How long each download link works, in minutes (at most 360)"
+    },
+    {
+      "key": "email_guests",
+      "type": "bool",
+      "default": true,
+      "secret": false,
+      "description": "Guests get their download links by email"
+    },
+    {
+      "key": "in_account",
+      "type": "bool",
+      "default": true,
+      "secret": false,
+      "description": "Members also find their downloads in their account"
+    }
+  ],
+  "env": [],
+  "routes": {
+    "api": "/api/downloads",
+    "public": [
+      "/downloads/:key"
+    ],
+    "member": [],
+    "admin": [
+      "/admin/downloads"
+    ]
+  },
+  "tables": [
+    "downloads_file",
+    "downloads_grant",
+    "downloads_refund",
+    "downloads_forgotten"
+  ],
+  "events": {
+    "emits": [],
+    "listens": [
+      "shop.order.paid",
+      "shop.order.refunded",
+      "auth.user.verified"
+    ]
+  },
+  "slots": [
+    "nav.admin",
+    "account.section"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [
+    "downloads.file"
+  ],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/marketplace.md, 2026-12-02)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

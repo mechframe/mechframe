@@ -17,6 +17,7 @@ from kernel import (
     answer,
     current_user,
     get_db,
+    markdown,
     optional_user,
     public,
     rate_limit,
@@ -37,6 +38,8 @@ from shop.schemas import (
     OrderShown,
     ProductChange,
     ProductPage,
+    ProductPreview,
+    ProductPreviewIn,
     PublishProduct,
     Quote,
     QuoteIn,
@@ -227,6 +230,12 @@ async def delete_product(
     return Response(status_code=204)
 
 
+@router.post("/admin/preview", response_model=ProductPreview, dependencies=[Depends(PRODUCTS)])
+async def preview(body: ProductPreviewIn) -> dict[str, str]:
+    """The HTML a product's page would draw for `description`, saved or not."""
+    return {"html": markdown.render(body.description)}
+
+
 @router.get("/admin/refs", response_model=ThingTypes, dependencies=[Depends(PRODUCTS)])
 async def thing_types(
     for_: Annotated[Literal["about", "delivers"], Query(alias="for")],
@@ -253,16 +262,19 @@ async def pick_thing(
 
 @router.get("/admin/rates", response_model=Rates, dependencies=[Depends(ORDERS)])
 async def read_rates(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    return {"items": await service.rates(db)}
+    return await service.rates_read(db)
 
 
 @router.put("/admin/rates", response_model=Rates)
 async def save_rates(
     body: RatesIn, user: Any = Depends(ORDERS), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    """Every rate, in order, replacing those there were."""
-    await service.save_rates(db, [rate.model_dump() for rate in body.rates], by=user.id)
-    shown = {"items": await service.rates(db)}
+    """Every rate, in order, replacing those there were; 409 `shop.rates_changed` if
+    someone saved them since `version` was read."""
+    await service.save_rates(
+        db, [rate.model_dump() for rate in body.rates], version=body.version, by=user.id
+    )
+    shown = await service.rates_read(db)
     await db.commit()
     return shown
 

@@ -1,5 +1,16 @@
 # Changelog: shop
 
+## 0.1.1
+
+- Added (`dev plans/contracts/marketplace.md` §2 B, VM Website's AdminProducts and AdminOrders boards): Marketplace › Products, the product editor and Marketplace › Orders, with the shipping rates folded under Orders, and their sidebar links under Marketplace.
+- Added: a product's row says who handles it, whether it ships, its pre-order and its stock; an order's row says its items in words, whether it ships, whether a member bought it and whether a refund is asked; the list names the order that has waited longest to ship; an order shows its first picture; `POST /admin/preview` for the editor's description.
+- Added: Orders draws the kernel's slot `shop.order.actions` (decision 0089) on a paid order with nothing to ship, where downloads puts "Resend download links".
+- Changed: `GET /admin/rates` answers the rates' `version`, and `PUT /admin/rates` takes it: a save from an older read is 409 `shop.rates_changed` with the rates now, and the editor keeps what's typed and offers "Show theirs".
+- Review (Codex and CodeRabbit on #222), before landing:
+  - **The editor:** typed words that still read as the same tags stay as typed, and tags a merge brings in are written back into the box; what's typed while a new product is being made stays as the address moves to it; a conflict resolved keeps what was typed while it was asked.
+  - **The rates:** a read in the background never replaces what's typed, and a save sends the version it was typed over.
+  - **Orders:** a refunded order that would have shipped says "Not shipped", not "Withdrawn" (`ships` on a row); an order opens without its picture while public storage is off.
+
 ## 0.1.0
 
 - Added (decision 0087, `dev plans/contracts/marketplace.md` §2 B): products with variants, stock, pictures, a category and tags, publishable, about another module's thing, and delivering others' things once paid; the cart's quote; checkout that holds stock and starts Stripe's through payments in one transaction, a second buyer of the last one waiting then refused; payments' three events acted on once each, in any order; orders numbered from 1001, shipped with tracking, refunded before shipping, receipts, the CSV export; shipping rates by region; the Dashboard's item and steps, search, hook 11's uses, server copy, privacy and the site's path. The web gives `public.ts`'s reads, the cart, checkout and the buyer's orders; the admin pages come with 0.1.1.

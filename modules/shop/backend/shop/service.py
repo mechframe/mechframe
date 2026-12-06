@@ -843,6 +843,26 @@ def _total_available(variants: Sequence[Variant]) -> int | None:
     return sum(max((row.stock or 0) - row.held, 0) for row in variants)
 
 
+def _total_stock(variants: Sequence[Variant]) -> int | None:
+    if any(row.stock is None for row in variants):
+        return None
+    return sum(row.stock or 0 for row in variants)
+
+
+def handled_by(variants: Sequence[Variant]) -> list[str]:
+    """Who sees a product to its buyer: shop when a variant ships (or nothing
+    else does), then each module whose things its variants deliver, in order."""
+    found: list[str] = []
+    if any(row.ships for row in variants) or not any(row.delivers for row in variants):
+        found.append("shop")
+    for row in variants:
+        for thing in row.delivers:
+            module = str(thing["type"]).partition(".")[0]
+            if module not in found:
+                found.append(module)
+    return found
+
+
 async def admin_list(
     db: AsyncSession, *, q: str | None, category: str | None, cursor: str | None, limit: int
 ) -> dict[str, Any]:
@@ -879,7 +899,11 @@ async def admin_list(
             "published_at": _when(row.published_at),
             "price": min((v.price for v in variants[row.id]), default=0),
             "available": _total_available(variants[row.id]),
+            "stock": _total_stock(variants[row.id]),
             "variants": len(variants[row.id]),
+            "ships": any(v.ships for v in variants[row.id]),
+            "preorder": any(v.preorder for v in variants[row.id]),
+            "handled_by": handled_by(variants[row.id]),
             "category": terms[row.id][0],
             "picture": next(iter(pictures[row.id]), None),
             "path": path_of(row.slug),
@@ -1766,6 +1790,30 @@ async def counts(db: AsyncSession) -> dict[str, int]:
     return {"to_ship": row[0], "shipped": row[1], "digital": row[2], "refunded": row[3]}
 
 
+def summary(lines: Sequence[OrderLine]) -> str:
+    """An order's items as the board's list says them: each line's title and
+    variant, the quantity and a times sign first when it's more than one."""
+    return "; ".join(
+        f"{'' if line.quantity == 1 else f'{line.quantity} \N{MULTIPLICATION SIGN} '}{line.product_title}, {line.variant_label}"
+        for line in lines
+    )
+
+
+async def oldest_to_ship(db: AsyncSession) -> dict[str, Any] | None:
+    """The order that has waited longest to ship, for the Orders page's "Ship the oldest"."""
+    found = (
+        await db.execute(
+            select(Order.id, Order.number, Order.paid_at)
+            .where(*_TO_SHIP)
+            .order_by(Order.paid_at.asc().nulls_last(), Order.id)
+            .limit(1)
+        )
+    ).first()
+    if found is None:
+        return None
+    return {"id": str(found.id), "number": found.number, "paid_at": _when(found.paid_at)}
+
+
 async def orders_page(
     db: AsyncSession, *, view: str | None, q: str | None, cursor: str | None, limit: int
 ) -> dict[str, Any]:
@@ -1794,6 +1842,10 @@ async def orders_page(
                 "name": row.name,
                 "email": row.email,
                 "items": sum(line.quantity for line in lines[row.id]),
+                "summary": summary(lines[row.id]),
+                "ships": any(line.ships for line in lines[row.id]),
+                "member": row.user_id is not None,
+                "refund_asked": row.refund_asked_at is not None,
                 "total": row.total,
                 "currency": row.currency,
                 "live": row.live,
@@ -1806,6 +1858,7 @@ async def orders_page(
             _cursor_of(page[-1].created_at, page[-1].id) if len(rows) > limit else None
         ),
         "counts": await counts(db),
+        "oldest_to_ship": await oldest_to_ship(db),
     }
 
 
@@ -1817,6 +1870,19 @@ async def get_order(db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False
     if found is None:
         raise Problem("shop.order_not_found", 404, "There's no such order.")
     return found
+
+
+async def _order_picture(db: AsyncSession, product: uuid.UUID | None) -> dict[str, Any] | None:
+    """An order's picture for its panel, or none while public storage is off: the
+    order still opens, ships and refunds (CodeRabbit on #222)."""
+    if product is None:
+        return None
+    try:
+        return next(iter((await _pictures(db, [product]))[product]), None)
+    except Problem as problem:
+        if problem.code != "media.storage_off":
+            raise
+        return None
 
 
 async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
@@ -1833,6 +1899,8 @@ async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
         if variant_ids
         else {}
     )
+    first = next((products[line.variant_id] for line in lines if line.variant_id in products), None)
+    picture = await _order_picture(db, first)
     address = (
         {str(key): (None if value is None else str(value)) for key, value in order.address.items()}
         if order.address
@@ -1856,6 +1924,7 @@ async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
         "tax": order.tax,
         "total": order.total,
         "tracking": order.tracking,
+        "picture": picture,
         "lines": [
             {
                 "id": str(line.id),
@@ -2027,11 +2096,26 @@ def _amount(value: int | None) -> str:
 
 
 async def rates(db: AsyncSession) -> list[dict[str, Any]]:
-    return [_rate(rate) for rate in await db.scalars(select(Rate).order_by(Rate.position))]
+    found = await db.scalars(select(Rate).order_by(Rate.position, Rate.id))
+    return [_rate(rate) for rate in found]
 
 
-async def save_rates(db: AsyncSession, sent: Sequence[dict[str, Any]], *, by: uuid.UUID) -> None:
-    """Every rate replaced by those sent; a country takes at most 5 (Stripe's page shows 5)."""
+async def rates_read(db: AsyncSession) -> dict[str, Any]:
+    """The rates and their version, as `GET /admin/rates` answers them. Each save makes
+    its rates anew, so their ids in order change with every save, and a save made from
+    an older read is refused. The version is of the rates answered, from the same read:
+    two queries could pair the old rates with a save's new version (CodeRabbit on #222)."""
+    items = await rates(db)
+    ids = ",".join(each["id"] for each in items)
+    return {"items": items, "version": hashlib.sha256(ids.encode()).hexdigest()[:16]}
+
+
+async def save_rates(
+    db: AsyncSession, sent: Sequence[dict[str, Any]], *, version: str, by: uuid.UUID
+) -> None:
+    """Every rate replaced by those sent, if the list is still at `version` (409
+    `shop.rates_changed` with the list as it is now); a country takes at most 5
+    (Stripe's page shows 5)."""
     for each in sent:
         if each["min_days"] > each["max_days"]:
             raise _invalid(
@@ -2051,8 +2135,17 @@ async def save_rates(db: AsyncSession, sent: Sequence[dict[str, Any]], *, by: uu
                 "shop.too_many_rates",
                 f"{country} has more than {MAX_RATES_A_COUNTRY} rates: Stripe's page shows 5.",
             )
-    # One save at a time, from its delete to its commit, so two never keep both lists.
+    # One save at a time, from its delete to its commit, so two never keep both lists,
+    # and the second finds the first's list: refused, not saved over it.
     await db.execute(text("SELECT pg_advisory_xact_lock(:class, :id)"), RATES_LOCK)
+    now = await rates_read(db)
+    if now["version"] != version:
+        raise Problem(
+            "shop.rates_changed",
+            409,
+            "Someone saved the shipping rates since you opened them. Here they are now.",
+            extra={"rates": now["items"], "version": now["version"]},
+        )
     await db.execute(delete(Rate))
     for position, each in enumerate(sent):
         db.add(

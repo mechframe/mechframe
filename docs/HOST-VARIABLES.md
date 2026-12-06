@@ -312,6 +312,21 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `show_explicit_badge` | bool | `true` | The Parental Advisory label on explicit releases and tracks |
 | `show_lyrics` | bool | `true` | Lyrics on a track's page, for tracks that have them |
 
+### `downloads` 0.1.0 (experimental)
+
+Private files bought through shop or granted, downloaded by short signed links, a few times each.
+
+No host variables of its own.
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `per_purchase` | int | `5` | How many times each purchase may download its file |
+| `link_minutes` | int | `5` | How long each download link works, in minutes (at most 360) |
+| `email_guests` | bool | `true` | Guests get their download links by email |
+| `in_account` | bool | `true` | Members also find their downloads in their account |
+
 ### `embeds` 0.1.2 (experimental)
 
 YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded only once a visitor plays.
@@ -408,7 +423,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.0 (experimental)
+### `shop` 0.1.1 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

@@ -308,7 +308,8 @@
           "content.share",
           "content.reactions",
           "content.comments",
-          "refs.upload"
+          "refs.upload",
+          "shop.order.actions"
         ]
       }
     },

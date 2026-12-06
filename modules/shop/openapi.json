@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Shop",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "paths": {
     "/api/shop/status": {
@@ -804,6 +804,55 @@
         }
       }
     },
+    "/api/shop/admin/preview": {
+      "post": {
+        "summary": "Preview",
+        "description": "The HTML a product's page would draw for `description`, saved or not.",
+        "operationId": "preview_api_shop_admin_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shop/admin/refs": {
       "get": {
         "summary": "Thing Types",
@@ -985,7 +1034,7 @@
       },
       "put": {
         "summary": "Save Rates",
-        "description": "Every rate, in order, replacing those there were.",
+        "description": "Every rate, in order, replacing those there were; 409 `shop.rates_changed` if\nsomeone saved them since `version` was read.",
         "operationId": "save_rates_api_shop_admin_rates_put",
         "requestBody": {
           "content": {
@@ -1667,6 +1716,16 @@
             ],
             "title": "Tracking"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductPicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/AdminOrderLine"
@@ -1776,6 +1835,7 @@
           "tax",
           "total",
           "tracking",
+          "picture",
           "lines",
           "user_id",
           "created_at",
@@ -1884,6 +1944,16 @@
           },
           "counts": {
             "$ref": "#/components/schemas/OrderCounts"
+          },
+          "oldest_to_ship": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderWaiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -1891,7 +1961,8 @@
         "required": [
           "items",
           "next_cursor",
-          "counts"
+          "counts",
+          "oldest_to_ship"
         ],
         "title": "AdminOrderList"
       },
@@ -1951,6 +2022,22 @@
             "type": "integer",
             "title": "Items"
           },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "ships": {
+            "type": "boolean",
+            "title": "Ships"
+          },
+          "member": {
+            "type": "boolean",
+            "title": "Member"
+          },
+          "refund_asked": {
+            "type": "boolean",
+            "title": "Refund Asked"
+          },
           "total": {
             "anyOf": [
               {
@@ -1998,6 +2085,10 @@
           "name",
           "email",
           "items",
+          "summary",
+          "ships",
+          "member",
+          "refund_asked",
           "total",
           "currency",
           "live",
@@ -2242,9 +2333,35 @@
             ],
             "title": "Available"
           },
+          "stock": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock"
+          },
           "variants": {
             "type": "integer",
             "title": "Variants"
+          },
+          "ships": {
+            "type": "boolean",
+            "title": "Ships"
+          },
+          "preorder": {
+            "type": "boolean",
+            "title": "Preorder"
+          },
+          "handled_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Handled By"
           },
           "category": {
             "anyOf": [
@@ -2287,7 +2404,11 @@
           "published_at",
           "price",
           "available",
+          "stock",
           "variants",
+          "ships",
+          "preorder",
+          "handled_by",
           "category",
           "picture",
           "path",
@@ -2881,6 +3002,40 @@
         "title": "OrderShown",
         "description": "An order as its buyer sees it."
       },
+      "OrderWaiting": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "paid_at"
+        ],
+        "title": "OrderWaiting",
+        "description": "The order that has waited longest to ship."
+      },
       "OrdersExport": {
         "properties": {
           "filename": {
@@ -3236,6 +3391,36 @@
         ],
         "title": "ProductPicture"
       },
+      "ProductPreview": {
+        "properties": {
+          "html": {
+            "type": "string",
+            "title": "Html"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "html"
+        ],
+        "title": "ProductPreview",
+        "description": "The HTML a product's page would draw for a description."
+      },
+      "ProductPreviewIn": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "title": "ProductPreviewIn"
+      },
       "PublishProduct": {
         "properties": {
           "at": {
@@ -3541,17 +3726,28 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "version"
         ],
         "title": "Rates"
       },
       "RatesIn": {
         "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Version"
+          },
           "rates": {
             "items": {
               "$ref": "#/components/schemas/RateIn"
@@ -3564,10 +3760,11 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "version",
           "rates"
         ],
         "title": "RatesIn",
-        "description": "Every rate, in order: what's saved replaces what was."
+        "description": "Every rate, in order: what's saved replaces what was, if the list is still at\n`version` (the one read)."
       },
       "ShipIn": {
         "properties": {

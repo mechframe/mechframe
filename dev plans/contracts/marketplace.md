@@ -138,3 +138,20 @@ No kernel change. VM Website gets each PR's number at its push and landing.
     - `null` clears only `about` and `category`; it's refused for the other fields.
     - The CSV ends each record with CRLF, and the cart keeps whole quantities.
   - **Two PRs:** 0.1.0 is the backend and `public.ts`'s eight hooks (the cart's Vitest with it); Marketplace › Products, its editor and Orders to the boards, and the slot `shop.order.actions`, are 0.1.1.
+- **shop 0.1.1, as built** (decision 0089):
+  - **The slot** `shop.order.actions` is typed in the kernel, its part given `{orderId, number, status, delivers}`, and drawn by the kernel's `OrderActionParts` on a paid order with nothing to ship, each part in its own error boundary, as `ShareParts` draws `content.share`.
+  - **Answers gain what the boards draw,** shop's own and additive: a product row's `stock`, `ships`, `preorder` and `handled_by`; an order row's `summary`, `ships`, `member` and `refund_asked`; the list's `oldest_to_ship`; an order's `picture`. No other module reads them.
+  - **`POST /admin/preview`** `{description}` answers `{html}`, the editor's preview of a product's words, made on the server as its page draws them.
+  - **The shipping rates** have no board: they're folded under Orders as "Shipping rates". `GET /admin/rates` answers `{items, version}` and `PUT /admin/rates` takes `{version, rates}`: a save from an older read is 409 `shop.rates_changed` with the rates now (CodeRabbit on #222).
+  - **Not built:** the board's Import (§2 B has none) and scheduling in the editor (publish and unpublish only).
+- **downloads 0.1.0, as built** (decision 0088):
+  - **A refund heard first:** a refund is kept (`downloads_refund`), so a delivery heard after makes none; a delivery and a refund of one order take an advisory lock on it.
+  - **The key page's path is downloads' own** (hook 12, `Options(path="/downloads")`), not `<shop's path>/downloads`, so downloads installs without shop. Vibrant Mindz gives `/marketplace/downloads`.
+  - **`auth.user.deleted` isn't heard:** the kernel emits it only for an unverified account pruned after 7 days, whose paid purchase stays with its address and its keys. An erasure (hook 7) deletes a person's grants.
+  - **A resend makes a new key** (only a key's hash is kept); the old one stops. A revoked grant's key is 410 `downloads.revoked`.
+  - **A delete is held by grants too**, not only shop's uses: 409 `downloads.in_use` with `uses` and `grants`.
+  - **`in_account` off:** `GET /mine` answers `{in_account: false, items: []}`; a purchase's link is 403 `downloads.not_in_account`; the keys still work. A staff or owner link answers `uses_left: null`.
+  - **The Rules' own route,** `GET`/`PUT /admin/rules` `{version, changes}` under `downloads.access.manage`, so Downloads' Rules card saves without `kernel.settings.manage`.
+  - **`downloads_grant`** gains `order_number`, `name` and `used_at` for the board's Purchases.
+  - **The slot `shop.order.actions`** waits for shop 0.1.1, which names it: 0.1.0 has `POST /admin/orders/{order_id}/resend` and the part; a patch fills the slot.
+  - **Codex and CodeRabbit on #221:** the files list pages (`GET /admin/files?cursor=`) and Downloads loads older purchases; a guest's purchase becomes the account's whose confirmed address paid it, at delivery or on `auth.user.verified` (which downloads hears); an erasure is kept 30 days (`downloads_forgotten`, no name or address) so a purchase heard after it makes nothing; a delivered file that's gone is in the admin's Activity; with `in_account` off the email is `downloads.ready_keys`, naming no account's Downloads; a revoked key says "refunded or revoked". Two kept, with reasons on their threads: the delete racing a variant's save (hook 11's, as media's), and the page's one permission.
