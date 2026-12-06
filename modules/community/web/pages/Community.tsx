@@ -144,6 +144,8 @@ function useStickToEnd(count: number, where: string | null) {
   const feed = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const shown = useRef(where);
+  // How tall the feed's content was when last read, to tell the reader's scroll from the browser's.
+  const height = useRef(0);
   useLayoutEffect(() => {
     const box = feed.current;
     // Another channel starts at its newest, wherever the last was read (CodeRabbit on #214).
@@ -152,10 +154,32 @@ function useStickToEnd(count: number, where: string | null) {
       atEnd.current = true;
     }
     if (box && atEnd.current) box.scrollTop = box.scrollHeight;
+    if (box) height.current = box.scrollHeight;
+  }, [count, where]);
+  // The messages grow after they arrive (their reactions, a card's picture): the feed follows
+  // while it was at its end (VM Website's CM16).
+  useEffect(() => {
+    const box = feed.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => {
+      if (atEnd.current) box.scrollTop = box.scrollHeight;
+      height.current = box.scrollHeight;
+    });
+    for (const child of Array.from(box.children)) watch.observe(child);
+    return () => {
+      watch.disconnect();
+    };
   }, [count, where]);
   const onScroll = () => {
     const box = feed.current;
-    if (box) atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    if (!box) return;
+    // A scroll the browser made as the content grew (its scroll anchoring keeps what's in view
+    // still) isn't the reader's: whether they were at the end stays as it was (CM16).
+    if (box.scrollHeight !== height.current) {
+      height.current = box.scrollHeight;
+      return;
+    }
+    atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   };
   return { feed, onScroll };
 }
@@ -411,7 +435,11 @@ export default function Community() {
                         {page.data && !items.length && !before ? (
                           <p className="mf-community-empty">{canPost ? "No messages yet. Say hello." : "No messages yet."}</p>
                         ) : null}
-                        <ul className="mf-community-messages" aria-label={`Messages in #${channel.slug}`}>
+                        <ul
+                          className="mf-community-messages"
+                          aria-label={`Messages in #${channel.slug}`}
+                          data-announcements={channel.announces.length ? "true" : undefined}
+                        >
                           {items.map((message) => (
                             <Message
                               key={message.id}
@@ -481,7 +509,8 @@ export default function Community() {
                   ) : null}
                   {threadHere ? (
                     <ul className="mf-community-messages" aria-label="Messages in the thread">
-                      <Message message={threadHere.root} slug={channel.slug} canPost={false} signedIn={signedIn} artists={artists} inThread />
+                      {/* The root has no onReply, and inThread hides Reply in thread: canPost here gives its writer Edit (Codex on #224). */}
+                      <Message message={threadHere.root} slug={channel.slug} canPost={canWrite} signedIn={signedIn} artists={artists} inThread />
                       <li className="mf-community-rule" aria-hidden="true">
                         {(threadHere.root.thread?.count ?? threadHere.items.length) === 1 ? "1 reply" : `${String(threadHere.root.thread?.count ?? threadHere.items.length)} replies`}
                         <span />

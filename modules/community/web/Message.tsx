@@ -25,7 +25,7 @@ export const DELETED = "This message was deleted.";
 type Props = {
   message: MessageView;
   slug: string;
-  /** Whether the reader may write here now: Reply and Reply in thread show only then. */
+  /** Whether the reader may write here now: Reply, Reply in thread and Edit show only then. */
   canPost: boolean;
   signedIn: boolean;
   /** The Artists' accounts: their badge's dot is the accent's. */
@@ -233,7 +233,8 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
                 }}
               />
             ) : null}
-            {editable(message) ? <Act icon="pencil" label="Edit" onClick={startEditing} /> : null}
+            {/* CM17: Edit only while the reader may write, as Reply. */}
+            {canPost && editable(message) ? <Act icon="pencil" label="Edit" onClick={startEditing} /> : null}
             {message.mine ? (
               <button
                 type="button"
@@ -259,7 +260,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
             setAsking(false);
           }}
         >
-          <p className="mf-community-dialog-words">It goes for everyone, and this can&rsquo;t be undone.</p>
+          <p className="mf-community-dialog-words">It goes for everyone, and this can&apos;t be undone.</p>
           <div className="mf-community-dialog-end">
             <Button variant="primary" className="mf-community-dialog-go" disabled={busy} onClick={() => void remove()}>
               {busy ? "Deleting…" : "Delete"}

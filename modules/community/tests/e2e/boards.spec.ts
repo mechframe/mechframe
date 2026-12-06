@@ -1,5 +1,5 @@
-// community measured against VM Website's boards (canvas 149): the guest Community page
-// (its take of 0.1.0, CM1 to CM6), the Community board's signed-in states (the words CW1 to
+// community measured against VM Website's boards (canvas 149; canvas 151 for 0.1.3's CM7 to
+// CM16 and CA9 to CA11): the guest Community page (its take of 0.1.0, CM1 to CM6), the Community board's signed-in states (the words CW1 to
 // CW4, confirmed by the owner on 2026-12-04) and AdminChannels (CA1 to CA5), in both themes
 // at 1440 and at a phone's 390. community's reads are answered here with the boards' own
 // stand-ins, as VM Website's parity helper answers them, and the live socket opens with no
@@ -195,6 +195,8 @@ const THREAD = {
   items: [
     message(20, { author: FAN(5), html: WORDS, thread_id: ROOT.id }),
     message(21, { author: FAN(6), html: WORDS, thread_id: ROOT.id, reply_to: { id: ID(420), name: "[Member name]" } }),
+    // A reply deleted: its ring alone.
+    message(22, { thread_id: ROOT.id }),
   ],
   channel: "general",
 };
@@ -317,6 +319,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         ["Sign in", signIn],
       ] as const) {
         expect.soft((await boxOf(button, label)).height, `${label}, ${at}`).toBeCloseTo(48, 0);
+        // CM12: the board's words on the page's 1.55 line (24.8px), not the kit's 24px.
+        expect.soft(await px(button, "line-height"), `${label}, ${at}`).toBeCloseTo(24.8, 1);
         expect.soft(await styleOf(button, ["padding-left", "font-size", "font-weight", "border-top-left-radius"]), `${label}, ${at}`).toEqual({
           "padding-left": "24px",
           "font-size": "16px",
@@ -340,7 +344,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         "background-color": tokens.surface,
       });
       if (size.width === 1440) {
-        expect.soft((await boxOf(app.locator(".mf-community-app"), "the chat")).height, at).toBeCloseTo(780, 0);
+        // CM7: the board's boxes are content-box: 780 inside its 1px line, 782 drawn.
+        expect.soft((await boxOf(app.locator(".mf-community-app"), "the chat")).height, at).toBeCloseTo(782, 0);
         // 1360 wide at most, 40px in from each side of the page (its scrollbar not counted).
         const room = await page.evaluate(() => document.documentElement.clientWidth);
         expect.soft((await boxOf(app.locator(".mf-community-app"), "the chat")).width, at).toBeCloseTo(Math.min(1360, room - 80), 0);
@@ -370,6 +375,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       });
       expect.soft(await styleOf(general, ["color"]), at).toEqual({ color: tokens.text });
       expect.soft((await boxOf(general, "#general")).height, at).toBeCloseTo(44, 0);
+      // CM8: a channel's name on the font's normal line, not the page's 1.55.
+      expect.soft(await styleOf(general.getByText("general", { exact: true }), ["line-height"]), at).toEqual({ "line-height": "normal" });
+      // CM7: the channels column 250 inside 14px each side and its 1px line: 279.
+      if (size.width === 1440) expect.soft((await boxOf(channels, "the channels")).width, at).toBeCloseTo(279, 0);
 
       // CM3: the people, at 1440 (the board hides them under 1100px).
       const people = page.getByRole("complementary", { name: "People" });
@@ -399,7 +408,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         expect.soft(await styleOf(artists.nth(0).getByText("J Tone", { exact: true }), ["color", "font-weight", "font-size"]), at).toEqual({ color: tokens.strong, "font-weight": "500", "font-size": "17px" });
         expect.soft(await styleOf(people.getByText("120 members"), ["color"]), at).toEqual({ color: tokens.text });
         expect.soft(await styleOf(people.getByText("3 online now"), ["color"]), at).toEqual({ color: tokens.text });
-        expect.soft((await boxOf(people, "the people")).width, at).toBeCloseTo(230, 0);
+        // CM7: 230 inside 18px each side and its 1px line.
+        expect.soft((await boxOf(people, "the people")).width, at).toBeCloseTo(267, 0);
       } else {
         await expect.soft(people).toBeHidden();
       }
@@ -431,10 +441,28 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         "background-color": await tint(page, "text-strong", 7),
       });
       expect.soft(await styleOf(automatic.locator(".mf-community-badge-dot"), ["background-color"]), at).toEqual({ "background-color": tokens.accent2 });
+      // CM7: each card 520 inside 14px each side and its 1px line: 550.
+      if (size.width === 1440) expect.soft((await boxOf(release.locator(".mf-community-card"), "the card")).width, at).toBeCloseTo(550, 0);
+      // CM9: 26px between #announcements' messages.
+      expect.soft(await styleOf(page.getByRole("list", { name: "Messages in #announcements" }), ["row-gap"]), at).toEqual({ "row-gap": "26px" });
 
       // CM5: a chat's foot for a visitor: Join free alone.
+      // CM16: the reactions answer after the messages, growing the feed; it stays at its end.
+      const late = (url: URL) => url.pathname === "/api/reactions";
+      await page.route(late, async (route) => {
+        await new Promise((done) => setTimeout(done, 600));
+        await route.fallback();
+      });
       await page.goto("/community/general");
       await theme(page, name, canvas);
+      await expect(page.getByRole("list", { name: "Messages in #general" }).getByRole("button", { name: /^Fire, / }).first()).toBeVisible();
+      const chatFeed = page.locator(".mf-community-feed");
+      await expect
+        .poll(() => chatFeed.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight), { message: `the feed at its end, ${at}`, timeout: 3000 })
+        .toBeLessThan(2);
+      await page.unroute(late);
+      // CM9: a chat keeps 22px between its messages.
+      expect.soft(await styleOf(page.getByRole("list", { name: "Messages in #general" }), ["row-gap"]), at).toEqual({ "row-gap": "22px" });
       const chatFoot = page.locator(".mf-community-foot");
       const words = chatFoot.getByText("Join free to chat in #general.");
       await expect(words).toBeVisible();
@@ -458,6 +486,22 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         color: tokens.muted,
       });
       await expect.soft(ring.locator("svg")).toHaveCount(1);
+      // CM7: 40 inside its 1px dashed line: 42.
+      expect.soft((await boxOf(ring, "the mark")).width, at).toBeCloseTo(42, 0);
+      // CM10: the message's chip 32px high: 4px 10px, a 1px line, 6px gap, 14px words at 400
+      // on a 21.7px line, a 14px flame.
+      const chip = fan.getByRole("button", { name: /^Fire, / });
+      expect.soft((await boxOf(chip, "the chip")).height, at).toBeCloseTo(32, 0);
+      expect.soft(await styleOf(chip, ["padding-top", "padding-left", "border-top-width", "column-gap", "font-size", "font-weight"]), at).toEqual({
+        "padding-top": "4px",
+        "padding-left": "10px",
+        "border-top-width": "1px",
+        "column-gap": "6px",
+        "font-size": "14px",
+        "font-weight": "400",
+      });
+      expect.soft(await px(chip, "line-height"), at).toBeCloseTo(21.7, 1);
+      expect.soft((await boxOf(chip.locator("svg"), "the flame")).width, at).toBeCloseTo(14, 0);
       expect.soft(await styleOf(fan.locator(".mf-community-badge-dot"), ["background-color"]), at).toEqual({ "background-color": tokens.muted });
       expect.soft(await styleOf(messageWith(page, "J Tone").first().locator(".mf-community-badge-dot"), ["background-color"]), at).toEqual({ "background-color": tokens.accent });
       expect.soft(await styleOf(fan.locator("time"), ["font-size", "color"]), at).toEqual({ "font-size": "14px", color: tokens.muted });
@@ -483,6 +527,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         "padding-left": "10px",
       });
       expect.soft(await styleOf(threadLink.locator(".mf-community-last"), ["color", "font-weight"]), at).toEqual({ color: tokens.muted, "font-weight": "400" });
+      // CM11: on the font's normal line.
+      expect.soft(await styleOf(threadLink, ["line-height"]), at).toEqual({ "line-height": "normal" });
       await expect.soft(root.getByRole("button", { name: "Reply", exact: true })).toHaveCount(0);
 
       // CW2: a visitor's thread, "Join free to reply in the thread." at its foot; 380px beside the
@@ -496,10 +542,13 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await styleOf(thread.getByText("#general", { exact: true }), ["font-size", "color"]), at).toEqual({ "font-size": "15px", color: tokens.muted });
       const close = thread.getByRole("button", { name: "Close the thread" });
       expect.soft(await styleOf(close, ["width", "height", "border-top-left-radius", "border-top-color"]), at).toEqual({ width: "40px", height: "40px", "border-top-left-radius": "50%", "border-top-color": tokens.line2 });
+      // CM7: a deleted message's ring is the board's border-box one, 40 drawn.
+      expect.soft((await boxOf(thread.locator(".mf-community-mark--gone"), "the deleted ring")).width, at).toBeCloseTo(40, 0);
       const rule = thread.getByText("2 replies", { exact: true });
       expect.soft(await styleOf(rule, ["font-size", "font-weight", "color"]), at).toEqual({ "font-size": "13px", "font-weight": "600", color: tokens.muted });
       if (size.width === 1440) {
-        expect.soft((await boxOf(thread, "the thread")).width, at).toBeCloseTo(380, 0);
+        // CM7: 380 inside its 1px line: 381.
+        expect.soft((await boxOf(thread, "the thread")).width, at).toBeCloseTo(381, 0);
         await expect.soft(page.getByRole("list", { name: "Messages in #general" })).toBeVisible();
       } else {
         await expect.soft(page.getByRole("list", { name: "Messages in #general" })).toBeHidden();
@@ -520,6 +569,14 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const lockedJoin = lockBox.getByRole("link", { name: "Join free" });
       expect.soft(await styleOf(lockedSignIn, ["background-color"]), at).toEqual({ "background-color": tokens.accent });
       expect.soft(await styleOf(lockedJoin, ["background-color"]), at).toEqual({ "background-color": await computed(page, "background-color", "transparent") });
+      // CM7: the lock's ring 64 inside its 1px line: 66. CM12: its buttons on the page's 1.55 line.
+      expect.soft((await boxOf(lockBox.locator(".mf-community-lock"), "the lock")).width, at).toBeCloseTo(66, 0);
+      for (const [label, button] of [
+        ["Sign in", lockedSignIn],
+        ["Join free", lockedJoin],
+      ] as const) {
+        expect.soft(await px(button, "line-height"), `${label}, ${at}`).toBeCloseTo(24.8, 1);
+      }
       await expect.soft(channels.getByRole("link", { name: LOCKED }).locator("svg[data-icon='lock']")).toHaveCount(1);
       scene = { member: false };
     }
@@ -562,6 +619,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       });
       await expect.soft(send.locator("svg")).toHaveCount(1);
       if (narrow) expect.soft((await boxOf(send, "Send")).width, at).toBeCloseTo(52, 0);
+      // CM11: on the font's normal line.
+      expect.soft(await styleOf(send, ["line-height"]), at).toEqual({ "line-height": "normal" });
 
       // A message's actions: 32px, 0 10px, 14px at 600, muted; their icons only on a phone.
       const other = messageWith(page, "Replying to");
@@ -576,11 +635,16 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         });
         await expect.soft(button.locator("svg")).toHaveCount(1);
         if (narrow) expect.soft((await boxOf(button, label)).width, `${label}, ${at}`).toBeCloseTo(32, 0);
+        // CM11: on the font's normal line.
+        expect.soft(await styleOf(button, ["line-height"]), `${label}, ${at}`).toEqual({ "line-height": "normal" });
       }
       // The reader's own: Edit and Delete, no Report; "(edited)" 14px.
       const mine = messageWith(page, "Mine");
       await expect.soft(act(mine, "Edit")).toBeVisible();
       await expect.soft(act(mine, "Delete")).toBeVisible();
+      for (const label of ["Edit", "Delete"]) {
+        expect.soft(await styleOf(act(mine, label), ["line-height"]), `${label}, ${at}`).toEqual({ "line-height": "normal" });
+      }
       await expect.soft(mine.getByRole("button", { name: /^Report/ })).toHaveCount(0);
       expect.soft(await styleOf(mine.getByText("(edited)"), ["font-size", "color"]), at).toEqual({ "font-size": "14px", color: tokens.muted });
       // Held: the lock's line, then Edit and Delete only.
@@ -681,6 +745,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         expect.soft((await boxOf(button, label)).height, `${label}, ${at}`).toBeCloseTo(40, 0);
         expect.soft(await styleOf(button, ["padding-left", "font-size", "font-weight"]), `${label}, ${at}`).toEqual({ "padding-left": side, "font-size": "15px", "font-weight": "600" });
       }
+      // CM11: Cancel on the font's normal line (Save keeps the kit's: CM20, the board's to change).
+      expect.soft(await styleOf(messageWith(page, "(edited)").getByRole("button", { name: "Cancel", exact: true }), ["line-height"]), at).toEqual({ "line-height": "normal" });
       await messageWith(page, "(edited)").getByRole("button", { name: "Cancel", exact: true }).click();
 
       // Delete: the dialog in the page's look, 512px, 28px in, its title the display face.
@@ -695,6 +761,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       });
       if (size.width >= 512 + 32) expect.soft((await boxOf(dialog, "the dialog")).width, at).toBeCloseTo(512, 0);
       else expect.soft((await boxOf(dialog, "the dialog")).x, at).toBeCloseTo(16, 0);
+      // CM21: the straight apostrophe, as community's other lines.
+      await expect.soft(dialog.getByText("It goes for everyone, and this can't be undone.", { exact: true })).toBeVisible();
       const title = dialog.getByRole("heading", { name: "Delete this message?" });
       expect.soft(await styleOf(title, ["font-family", "font-weight", "font-size"]), at).toEqual({ "font-family": display, "font-weight": "800", "font-size": "28px" });
       for (const [label, side] of [
@@ -716,14 +784,17 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const harassment = await boxOf(report.getByText("Harassment", { exact: true }), "Harassment");
       if (size.width > 700) expect.soft(harassment.y, at).toBeCloseTo(spam.y, 0);
       else expect.soft(harassment.y, at).toBeGreaterThan(spam.y + spam.height - 1);
+      // CM19: the note's box 14px 18px inside, its words off the box's top line.
+      expect.soft(await styleOf(report.getByRole("textbox"), ["padding-top", "padding-left"]), at).toEqual({ "padding-top": "14px", "padding-left": "18px" });
       await report.getByRole("button", { name: "Cancel" }).click();
 
-      // The thread, signed in: 380px at 1440, the messages' place on a phone; its composer.
+      // The thread, signed in: 381px at 1440, the messages' place on a phone; its composer.
       await messageWith(page, "J Tone").first().getByRole("button", { name: /^2 replies/ }).click();
       const thread = page.getByRole("complementary", { name: "Thread" });
       await expect(thread.getByRole("form", { name: "Write in the thread" })).toBeVisible();
       await expect.soft(thread.getByRole("textbox", { name: "Message the thread" })).toBeVisible();
-      if (size.width === 1440) expect.soft((await boxOf(thread, "the thread")).width, at).toBeCloseTo(380, 0);
+      // CM7: 380 inside its 1px line.
+      if (size.width === 1440) expect.soft((await boxOf(thread, "the thread")).width, at).toBeCloseTo(381, 0);
       else await expect.soft(page.getByRole("list", { name: "Messages in #general" })).toBeHidden();
       await thread.getByRole("button", { name: "Close the thread" }).click();
 
@@ -760,6 +831,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await styleOf(unverified, ["color", "font-size"]), at).toEqual({ color: tokens.text, "font-size": "17px" });
       await expect.soft(unverified.getByRole("link", { name: "Your account" })).toBeVisible();
       await expect.soft(page.getByRole("form", { name: "Write a message" })).toHaveCount(0);
+      // CM17: their own message offers no Edit while they can't post, as no Reply; Delete stays.
+      await expect.soft(act(messageWith(page, "Mine"), "Delete")).toBeVisible();
+      await expect.soft(act(messageWith(page, "Mine"), "Edit")).toHaveCount(0);
 
       // CW3: timed out, the line with its end in the composer's place.
       const until = new Date(Date.now() + 2 * HOUR);
@@ -771,6 +845,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await timedOut.innerText(), at).toBe(`You can't post until your time-out ends: ${until.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}.`);
       expect.soft(await styleOf(timedOut, ["color"]), at).toEqual({ color: tokens.text });
       await expect.soft(page.getByRole("form", { name: "Write a message" })).toHaveCount(0);
+      await expect.soft(act(messageWith(page, "Mine"), "Edit")).toHaveCount(0);
 
       // Locked for a plan: the words and the plan's offer.
       scene = { member: true, locked: "plan" };
@@ -909,6 +984,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       }
       await expect.soft(edit.getByRole("button", { name: "Save" })).toBeVisible();
       await expect.soft(edit.getByRole("button", { name: "Archive channel" })).toBeVisible();
+      // CA9: the role ticks in the accent; CA10: their legend without the browser's 2px.
+      const posters = edit.getByRole("group", { name: "The roles that post in it" });
+      expect.soft(await styleOf(posters.getByRole("checkbox").first(), ["accent-color"]), at).toEqual({ "accent-color": tokens.accent });
+      expect.soft(await styleOf(posters.locator("legend"), ["padding-left", "padding-right"]), at).toEqual({ "padding-left": "0px", "padding-right": "0px" });
 
       // CA4: "Anyone can join" a label in the words' own size; Days 260px wide; Badges an Artist
       // chip and Add a role, its hint under; A member's badge 360px.
@@ -924,6 +1003,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await expect.soft(badges.getByRole("button", { name: "Remove Artist" })).toBeVisible();
       await expect.soft(badges.getByRole("combobox", { name: "Add a role" })).toBeVisible();
       await expect.soft(badges.getByText("The roles whose name shows beside a member's. Their holders are the Artists.")).toBeVisible();
+      // CA11: 12px, as the other fields' hints.
+      expect.soft(await styleOf(badges.getByText("The roles whose name shows beside a member's. Their holders are the Artists."), ["font-size"]), at).toEqual({ "font-size": "12px" });
       const badge = settings.getByRole("textbox", { name: "A member's badge" });
       if (size.width === 1440) expect.soft((await boxOf(badge, "the badge")).width, at).toBeCloseTo(360, 0);
 
