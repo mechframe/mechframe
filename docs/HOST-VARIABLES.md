@@ -263,7 +263,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.1.2 (experimental)
+### `community` 0.1.3 (experimental)
 
 Live channels where members talk, reply in threads and mention each other
 

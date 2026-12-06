@@ -116,6 +116,7 @@ export function ReportButton({ id, name }: { id: string; name: string }) {
             size="large"
           >
             <TextArea
+              className="mf-community-report-note"
               rows={3}
               maxLength={1000}
               value={note}
