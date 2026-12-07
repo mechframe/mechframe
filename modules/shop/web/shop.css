@@ -354,6 +354,8 @@
   margin: 0;
   font-size: 18px;
   font-weight: 600;
+  /* SO6: the font's own line, as the board's 23px for 18px Big Shoulders. */
+  line-height: normal;
   color: var(--mf-color-text-strong);
 }
 
@@ -362,6 +364,8 @@
   align-items: center;
   gap: 0.625rem;
   font: var(--mf-type-small);
+  /* SO7: the item line in the font's own line, as the board's 18px for 14px Geist. */
+  line-height: normal;
   color: var(--mf-color-text);
 }
 

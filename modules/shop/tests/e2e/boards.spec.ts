@@ -306,6 +306,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // with 8px corners beside the items at 14px, then Total and the rest at 14px.
       expect(await styleOf(panel, ["row-gap"]), `the panel's parts, ${at}`).toEqual({ "row-gap": "14px" });
       expect(await styleOf(panel.locator(".mf-shop-order-number"), ["font-size", "font-weight"]), `the number, ${at}`).toEqual({ "font-size": "18px", "font-weight": "600" });
+      // SO6 and SO7: the number and the item line beside the picture in the font's own line, as
+      // the board's (23px for 18px Big Shoulders, 18px for 14px Geist), not the page's or the
+      // small type's (VM Website's measure of #228).
+      expect(await styleOf(panel.locator(".mf-shop-order-number"), ["line-height"]), `the number's line, ${at}`).toEqual({ "line-height": "normal" });
+      expect(await styleOf(panel.locator(".mf-shop-order-items > span").last(), ["line-height"]), `the item line, ${at}`).toEqual({ "line-height": "normal" });
       expect(await styleOf(panel.locator(".mf-shop-order-head .mf-shop-quiet"), ["font-size", "color"]), `who bought it, ${at}`).toEqual({ "font-size": "13px", color: colour.muted });
       const picture = panel.locator(".mf-shop-order-picture");
       const pictureBox = await boxOf(picture, "the picture");
