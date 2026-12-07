@@ -147,6 +147,9 @@ class InstalledModule:
     #: Where the module places other modules' things (kernel.refs, decision
     #: 0081): its `refs.py`'s `USES`, a `refs.Pointer` for each kind of place.
     pointers: tuple[Any, ...] = ()
+    #: The pages the site shows for people (kernel.refs, decision 0090): its
+    #: `refs.py`'s `PAGES`, a `refs.Pages` answering an account's page.
+    account_pages: tuple[Any, ...] = ()
     #: The module's seed data (kernel.seed, decision 0052): its `seed.py`'s
     #: `async def seed(db, ctx: kernel.seed.Context) -> None`, or None.
     seed: Callable[[Any, Any], Awaitable[None]] | None = None
@@ -264,6 +267,7 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/search.py`'s `SEARCH`, its search sources (kernel.search);
     - `<id_>/refs.py`'s `REFS`, what another module may point at (kernel.refs);
     - `<id_>/refs.py`'s `USES`, where it places other modules' things (kernel.refs);
+    - `<id_>/refs.py`'s `PAGES`, the page it shows for an account (kernel.refs);
     - `<id_>/seed.py`'s `seed`, its seed data (kernel.seed);
     - `<id_>/__init__.py`'s `BOT_PROVIDER`, a bot check for public forms
       (kernel.bot);
@@ -301,6 +305,7 @@ def load_module(manifest: Path) -> InstalledModule:
         searchable=tuple(_attribute(f"{package}.search", "SEARCH") or ()),
         referable=tuple(_attribute(f"{package}.refs", "REFS") or ()),
         pointers=tuple(_attribute(f"{package}.refs", "USES") or ()),
+        account_pages=tuple(_attribute(f"{package}.refs", "PAGES") or ()),
         seed=_attribute(f"{package}.seed", "seed"),
         bot_provider=_attribute(package, "BOT_PROVIDER"),
         export_user_data=_attribute(f"{package}.privacy", "export_user_data"),

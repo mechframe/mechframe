@@ -1,5 +1,9 @@
 # Changelog: roster
 
+## 0.1.4
+
+- `refs.py`'s `PAGES` (hook 11's account pages, decision 0090): each account's page is its profile's while it's shown, read through `kernel.refs.pages`, so community links an Artist's name to their page without importing roster. Roster's own routes still never answer an account. It names the kernel's new `refs.Pages`, so a site takes the kernel from this release with it (`mechframe upgrade kernel`).
+
 ## 0.1.3
 
 - Requires media `>=0.1.4 <0.3`, so a site takes media 0.2.0's videos with it; it uses nothing of media's that changed (decision 0083).

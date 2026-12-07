@@ -1,7 +1,7 @@
 ---
 feature: Account pages, hook 11's third part (`refs.py`'s `PAGES`), and roster 0.1.4 filling it (decision 0090)
-status: draft
-approved: —
+status: approved
+approved: 2026-12-07, the owner ("Approve as written")
 plan: `dev plans/contracts/community-dms.md`, "Changes after approval", 2026-12-07 (the owner's DM1 call, "Small kernel hook")
 pr: — (read from GitHub just before the push)
 ---
@@ -29,7 +29,7 @@ Hook 11's file and `Ref` are reused (decision 0072): a third part beside `REFS` 
   - An answer for an id not asked, one not `live` or without a `path`, or anything but a `Ref` is dropped.
   - **A source's failure is no page:** one that raises is logged by its module and its error's type, never its message, and the next still answers. Each is asked in a savepoint, as entitlements' sources are, so a missing link never fails the page showing the name.
 - **The start's check:** `refs.build_pages` refuses, naming the module, anything in `PAGES` that isn't a `refs.Pages`.
-- **Discovery:** `InstalledModule.pages`, read from `<id>/refs.py`'s `PAGES` beside `REFS` and `USES` (`kernel/backend/kernel/modules.py`); `refs.install(..., pages=)`.
+- **Discovery:** `InstalledModule.account_pages`, read from `<id>/refs.py`'s `PAGES` beside `REFS` and `USES` (`kernel/backend/kernel/modules.py`); `refs.install(..., pages=)`.
 - **Nothing on the wire of the kernel's:** no route, table, migration or permission. A module answers a page through its own routes, as a path (`page: str | null`).
 - **Roster 0.1.4:** `refs.py`'s `PAGES = (MemberPages(),)`: the shown profiles whose `user_id` is among `ids` (one profile per account, `user_id` is unique), each as `Members` answers it.
 - **What it tells:** which account a shown page belongs to, to the site's own modules. Roster's own routes still never answer an account. A module that shows the link MUST show it only beside the name it already shows for that account (SPEC 7).
@@ -63,3 +63,5 @@ None.
 None: the owner picked the shape on 2026-12-07.
 
 ## Changes after approval
+
+- **2026-12-07, the build:** `InstalledModule.account_pages`, not `.pages`, which was already server copy's `PAGES`. `refs.py`'s `PAGES` and `refs.install(..., pages=)` keep their names: each is scoped to its own file.

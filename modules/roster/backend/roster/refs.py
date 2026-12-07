@@ -8,6 +8,9 @@ feature one, without importing roster.
 - **The picker** finds by name, hidden ones included, newest edit first, a
   page at a time from a cursor of its own (`<updated_at>~<id>`); a cursor
   that isn't one is a ValueError, which `kernel.refs`' callers answer 422.
+- **An account's page** (`PAGES`, decision 0090) is its profile's while it's
+  shown, so community can link an Artist's name to their page without
+  importing roster. Roster's own routes still never answer an account.
 """
 
 from __future__ import annotations
@@ -54,27 +57,28 @@ def _matching(column: Any, q: str | None) -> Any:
     return column.ilike(f"%{escaped}%", escape="\\")
 
 
+async def _refs(db: AsyncSession, profiles: Sequence[Profile]) -> list[refs.Ref]:
+    pictures = await service.pictures_of(db, profiles)
+    return [
+        refs.Ref(
+            id=profile.id,
+            title=profile.name,
+            line=profile.line,
+            image=_thumb(pictures.get(profile.photo_id) if profile.photo_id else None),
+            path=service.path(profile) if profile.shown else None,
+            live=profile.shown,
+        )
+        for profile in profiles
+    ]
+
+
 class Members(refs.Source):
     type = "roster.profile"
     label = "Members"
 
-    async def _refs(self, db: AsyncSession, profiles: Sequence[Profile]) -> list[refs.Ref]:
-        pictures = await service.pictures_of(db, profiles)
-        return [
-            refs.Ref(
-                id=profile.id,
-                title=profile.name,
-                line=profile.line,
-                image=_thumb(pictures.get(profile.photo_id) if profile.photo_id else None),
-                path=service.path(profile) if profile.shown else None,
-                live=profile.shown,
-            )
-            for profile in profiles
-        ]
-
     async def find(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref]:
         profiles = list(await db.scalars(select(Profile).where(Profile.id.in_(list(ids)))))
-        return {ref.id: ref for ref in await self._refs(db, profiles)}
+        return {ref.id: ref for ref in await _refs(db, profiles)}
 
     async def pick(
         self, db: AsyncSession, q: str | None, *, cursor: str | None, limit: int
@@ -96,9 +100,28 @@ class Members(refs.Source):
         )
         last = rows[limit - 1] if len(rows) > limit else None
         return {
-            "items": await self._refs(db, rows[:limit]),
+            "items": await _refs(db, rows[:limit]),
             "next_cursor": None if last is None else f"{last.updated_at.isoformat()}~{last.id}",
         }
 
 
+class MemberPages(refs.Pages):
+    """Each account's page: its profile's while it's shown (one profile an
+    account, `user_id` being unique), a member as `Members` answers one."""
+
+    async def pages(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref]:
+        profiles = list(
+            await db.scalars(
+                select(Profile).where(Profile.user_id.in_(list(ids)), Profile.shown.is_(True))
+            )
+        )
+        made = await _refs(db, profiles)
+        return {
+            profile.user_id: ref
+            for profile, ref in zip(profiles, made, strict=True)
+            if profile.user_id is not None
+        }
+
+
 REFS: tuple[refs.Source, ...] = (Members(),)
+PAGES: tuple[refs.Pages, ...] = (MemberPages(),)

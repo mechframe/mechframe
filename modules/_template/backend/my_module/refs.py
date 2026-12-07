@@ -39,7 +39,18 @@ where it places them (decision 0081), so the module that owns them shows
 
     USES = (Lists(),)
 
-A module that neither is pointed at nor points deletes this file.
+A module with a public page for a person (roster's member page) may say
+which account each belongs to (decision 0090), so a module that shows names
+(community's) links them through `kernel.refs.pages`, without importing it:
+
+    class People(refs.Pages):
+        async def pages(self, db, ids):
+            ...  # {account id: refs.Ref(...)} for the shown pages of the accounts among ids
+
+    PAGES = (People(),)
+
+A module that neither is pointed at, points nor has pages for people deletes
+this file.
 """
 
 from __future__ import annotations
@@ -48,3 +59,4 @@ from kernel import refs
 
 REFS: tuple[refs.Source, ...] = ()
 USES: tuple[refs.Pointer, ...] = ()
+PAGES: tuple[refs.Pages, ...] = ()
