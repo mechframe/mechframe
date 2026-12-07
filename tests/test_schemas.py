@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -20,6 +21,18 @@ def test_the_repo_validates() -> None:
 def test_main_exits_zero_on_the_repo(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == 0
     assert "0 problems: ok" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("changed", ["modules/shop/MODULE.md", "modules/_template/MODULE.md"])
+def test_a_pr_changing_only_a_module_doc_runs_the_check(changed: str) -> None:
+    # The sections are checked in CI's Python job: a PR that edits a MODULE.md alone must start
+    # it, or a section deleted there is found only after landing (Codex on #227).
+    workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml").read_text(
+        "utf-8"
+    )
+    match = re.search(r"^\s*python=\$\(any '([^']+)'\)", workflow, re.MULTILINE)
+    assert match, "ci.yml has no python filter"
+    assert re.search(match.group(1), changed)
 
 
 @pytest.fixture
