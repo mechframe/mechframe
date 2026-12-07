@@ -360,7 +360,7 @@
     {
       "id": "roster",
       "name": "Roster",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "status": "experimental",
       "category": "community",
       "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",

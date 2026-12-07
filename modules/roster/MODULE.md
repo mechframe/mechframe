@@ -29,7 +29,7 @@ The Collective page, `/collective`, shows the shown members as cards, with a fil
   - refusals: 403 `kernel.forbidden`; 409 `roster.changed` (with the profile now), `roster.slug_taken` and `roster.account_taken`; 422 `roster.unknown_discipline`, `photo_not_found`, `photo_too_small`, `bad_link`, `unknown_kind`, `work_not_found`, `too_much_work`, `not_a_member_account` and `order_mismatch`.
 - **Tables:** `roster_profile`, `roster_work` and `roster_slug_move` (migration `roster_0001`, branch `roster`). The disciplines are the kernel's `kernel_term_link`.
 - **Web:** `/admin/roster` (Members, under the sidebar's Collective), a profile's editor at `/admin/roster/<id>`, the Collective page at `/collective`, a member's page at `/collective/:slug`, Collective in the site's header, and the Settings section "Collective".
-- **Hooks:** taxonomy (`roster_discipline`), search (`roster.profile`, shown ones), item references (`refs.py`, `roster.profile`, "Members"), server copy (a `ProfilePage` whose `mainEntity` is a `Person` for a member, a `CollectionPage` for the list, the sitemap), and export and erase (the profile linked to a person; erase keeps the page and removes the link).
+- **Hooks:** taxonomy (`roster_discipline`), search (`roster.profile`, shown ones), item references (`refs.py`, `roster.profile`, "Members", and `PAGES`, a shown profile as its account's page), server copy (a `ProfilePage` whose `mainEntity` is a `Person` for a member, a `CollectionPage` for the list, the sitemap), and export and erase (the profile linked to a person; erase keeps the page and removes the link).
 - **Events:** emits `roster.profile.deleted` (v1 `{id}`); listens to nothing.
 - **Permissions:** `roster.profile.edit`, `roster.profile.manage`.
 
@@ -51,6 +51,7 @@ They're saved on Settings under `kernel.settings.manage`, as every module's are.
 - Backend `public.py`: `async def profile_cards(db, ids) -> list[MemberCard]` (shown ones, in the order given, never an account). For a site's own Collective page, member pages and ring, and their server copy (0.1.2), the public API's reads as Python: `members(db, discipline=None) -> list[MemberCard]` (`GET /profiles`; a discipline that isn't raises its 404 `Problem`), `member(db, slug) -> Member | MemberMoved | None` (`GET /profiles/{slug}`, None where it's 404), `disciplines(db) -> list[MemberDiscipline]` and `page(db) -> CollectivePage`; it exports those four types too.
 - Web `public.ts`: `MemberChip`, `useMembers({ discipline })`, `useMember(slug)`, `useDisciplines()`, `useCollectivePage()`, `pathOf`, `initialsOf`, `isMoved`, and the types `MemberCard`, `Member`, `MemberCards`, `MemberLink`, `MemberMoved`, `MemberPhoto`, `MemberDiscipline`, `WorkItem` and `WorkTab`, so a site's own Collective view and homepage ring draw roster's members.
 - `refs.py` gives `roster.profile` to any module that points at things through `kernel.refs`: discography's credits, featured's slots.
+- `refs.py`'s `PAGES` gives each account its shown profile as its page, through `kernel.refs.pages` (decision 0090): community links an Artist's name to it. It tells the site's own modules which account a shown page belongs to; roster's own routes still never answer an account.
 
 ## Known limits
 

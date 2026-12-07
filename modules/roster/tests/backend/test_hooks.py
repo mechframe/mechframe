@@ -27,6 +27,7 @@ from .conftest import Things
 pytestmark = pytest.mark.db
 
 (MEMBERS,) = roster_refs.REFS
+(ACCOUNT_PAGES,) = roster_refs.PAGES
 STAFF = uuid.UUID("00000000-0000-0000-0000-00000000aaaa")
 
 
@@ -81,11 +82,35 @@ async def test_the_picker_finds_members_by_name_hidden_ones_too(db: AsyncSession
         await MEMBERS.pick(db, None, cursor="nonsense", limit=5)
 
 
-def test_the_kernel_takes_roster_s_one_type() -> None:
+def test_the_kernel_takes_roster_s_one_type_and_its_pages() -> None:
     from pathlib import Path
 
     module = load_module(Path(__file__).resolve().parents[2] / "module.json")
     assert refs.build([module]).keys() == {"roster.profile"}
+    assert refs.build_pages([module]) == {"roster": (ACCOUNT_PAGES,)}
+
+
+# --- account pages (hook 11's PAGES, decision 0090) -------------------------------------------
+
+
+async def test_an_account_s_page_is_its_profile_s_while_shown(db: AsyncSession) -> None:
+    editor = await make_role(db, service.EDIT)
+    artist = await make_person(db, "petro", role=editor)
+    hidden_artist = await make_person(db, "Danja", role=editor)
+    fan = await make_person(db, "A fan")
+    shown = await _profile(db, name="petro", user_id=str(artist))
+    await _profile(db, shown=False, user_id=str(hidden_artist))
+    await _profile(db)  # a member page with no account
+    found = await ACCOUNT_PAGES.pages(db, [artist, hidden_artist, fan, uuid.uuid4()])
+    assert list(found) == [artist]  # a hidden page, a fan and a stranger have none
+    page = found[artist]
+    assert (page.id, page.title, page.live, page.path) == (
+        shown.id,
+        "petro",
+        True,
+        service.path(shown),
+    )
+    assert await ACCOUNT_PAGES.pages(db, []) == {}
 
 
 # --- the server copy (SPEC 9) ----------------------------------------------------------------

@@ -46,6 +46,7 @@ lose a use.
 
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from abc import ABC, abstractmethod
@@ -57,6 +58,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 if TYPE_CHECKING:
     from kernel.modules import InstalledModule
+
+log = logging.getLogger(__name__)
 
 #: A thing's type, `<module id>.<name>`, as discography's `discography.track`,
 #: and its longest: what a module that points stores it in (CubicDev on #153).
@@ -135,6 +138,17 @@ class Pointer(ABC):
         placed nowhere."""
 
 
+class Pages(ABC):
+    """A module's pages for people: the page the site shows for an account,
+    such as roster's member page (decision 0090)."""
+
+    @abstractmethod
+    async def pages(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, Ref]:
+        """The accounts among `ids` with a page the site shows now, by account
+        id, each as the module's own thing, `path` its page: an id left out
+        has none."""
+
+
 class UnknownType(LookupError):
     """A type no module that's on gives."""
 
@@ -188,8 +202,22 @@ def build_pointers(installed: Iterable[InstalledModule]) -> dict[str, tuple[Poin
     return found
 
 
+def build_pages(installed: Iterable[InstalledModule]) -> dict[str, tuple[Pages, ...]]:
+    """Each module with pages for people, by id, and its sources (decision
+    0090). ValueError, naming the module, for what isn't a `refs.Pages`."""
+    found: dict[str, tuple[Pages, ...]] = {}
+    for module in installed:
+        for source in module.account_pages:
+            if not isinstance(source, Pages):
+                raise ValueError(f"{module.id}'s {source!r} in PAGES isn't a refs.Pages.")
+        if module.account_pages:
+            found[module.id] = tuple(module.account_pages)
+    return found
+
+
 _sources: dict[str, Source] = {}
 _pointers: dict[str, tuple[Pointer, ...]] = {}
+_pages: dict[str, tuple[Pages, ...]] = {}
 _switches: _Switches | None = None
 
 
@@ -198,12 +226,15 @@ def install(
     switches: _Switches | None,
     *,
     pointers: Mapping[str, Sequence[Pointer]] | None = None,
+    pages: Mapping[str, Sequence[Pages]] | None = None,
 ) -> None:
-    """Sets the sources and the pointers, and the modules' switches it asks
-    which are on: `assemble` calls it. Without switches, every module counts as on."""
-    global _sources, _pointers, _switches
+    """Sets the sources, the pointers and the pages for people, and the
+    modules' switches it asks which are on: `assemble` calls it. Without
+    switches, every module counts as on."""
+    global _sources, _pointers, _pages, _switches
     _sources = dict(sources)
     _pointers = {module: tuple(found) for module, found in (pointers or {}).items()}
+    _pages = {module: tuple(found) for module, found in (pages or {}).items()}
     _switches = switches
 
 
@@ -318,3 +349,52 @@ async def uses(db: AsyncSession, type: str, ids: Iterable[uuid.UUID]) -> dict[uu
                 if each in asked and places:
                     found.setdefault(each, []).extend(places)
     return found
+
+
+async def pages(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, Ref]:
+    """The page the site shows for each account among `ids` (decision 0090),
+    by account id: an id left out has none. The modules that are on are asked
+    in their id order, each only for the accounts still without a page, so
+    the first page wins; an answer for an account not asked, one the site
+    doesn't show (`live` false, or no `path`), or anything but a `Ref` is
+    dropped. A source that fails, or answers what isn't a mapping, gives no
+    page: it's logged by its module and its error's type, never its message,
+    and asked in a savepoint, so the request's session reads on.
+    ValueError past MAX_IDS."""
+    wanted = list(dict.fromkeys(ids))
+    if not wanted:
+        return {}
+    if len(wanted) > MAX_IDS:
+        raise ValueError(f"At most {MAX_IDS} ids are looked up at once.")
+    on = await _modules_on(db)
+    found: dict[uuid.UUID, Ref] = {}
+    for module, sources in sorted(_pages.items()):
+        if on is not None and module not in on:
+            continue
+        for source in sources:
+            left = [each for each in wanted if each not in found]
+            if not left:
+                return found
+            answered = await _ask_pages(db, module, source, left)
+            for each in left:
+                page = answered.get(each)
+                if isinstance(page, Ref) and page.live and page.path:
+                    found[each] = page
+    return found
+
+
+async def _ask_pages(
+    db: AsyncSession, module: str, source: Pages, ids: list[uuid.UUID]
+) -> Mapping[uuid.UUID, object]:
+    try:
+        # A savepoint of its own, as entitlements' sources are: a database error
+        # rolls back only this source's reads, and the next module's still run.
+        async with db.begin_nested():
+            answered = await source.pages(db, ids)
+    except Exception as error:  # a source's failure is no page, never a 500
+        log.warning("%s's pages failed (%s): no page.", module, type(error).__name__)
+        return {}
+    if not isinstance(answered, Mapping):
+        log.warning("%s's pages answered something that isn't a mapping: no page.", module)
+        return {}
+    return answered

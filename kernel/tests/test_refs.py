@@ -1,9 +1,11 @@
 """Item references (decision 0072, hook 11; `dev plans/contracts/featured.md`
 Â§2, "The hook"): a module's `refs.py`'s `REFS`, found by `load_module`, checked
-at the start, and read through `kernel.refs` for the modules that are on."""
+at the start, and read through `kernel.refs` for the modules that are on;
+its `USES` (decision 0081) and `PAGES`, an account's page (decision 0090)."""
 
 from __future__ import annotations
 
+import logging
 import sys
 import textwrap
 import uuid
@@ -12,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import refs
@@ -339,3 +342,165 @@ async def test_uses_answers_only_what_was_asked_and_refuses_what_isnt_a_use() ->
             await refs.uses(None, "Music", [ALBUM])  # type: ignore[arg-type]
     finally:
         refs.install({}, None)
+
+
+# --- pages: an account's page on the site (decision 0090) -----------------------------------
+
+PERSON = uuid.UUID("33333333-3333-4333-8333-333333333333")
+STRANGER = uuid.UUID("44444444-4444-4444-8444-444444444444")
+
+
+def _page(label: str, path: str | None = "/members/petro", *, live: bool = True) -> refs.Ref:
+    return refs.Ref(uuid.uuid4(), f"{label}'s page", "", None, path, live)
+
+
+class MemberPages(refs.Pages):
+    """A members module's pages, by the account each belongs to."""
+
+    def __init__(self, rows: dict[uuid.UUID, Any]) -> None:
+        self.rows = rows
+        self.asked: list[tuple[uuid.UUID, ...]] = []
+
+    async def pages(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref]:
+        self.asked.append(tuple(ids))
+        return {each: self.rows[each] for each in ids if each in self.rows}
+
+
+def _paging(module_id: str, *pages: Any) -> InstalledModule:
+    return InstalledModule(_module(module_id).manifest, account_pages=tuple(pages))
+
+
+@pytest.fixture
+def kept() -> Iterator[None]:
+    """What stood before a test installs its own, put back after it."""
+    before = (refs._sources, refs._switches, refs._pointers, refs._pages)
+    yield
+    refs.install(before[0], before[1], pointers=before[2], pages=before[3])
+
+
+def test_only_a_module_with_pages_gives_them() -> None:
+    members = MemberPages({})
+    found = refs.build_pages([_paging("members", members), _module("music", Tracks())])
+    assert found == {"members": (members,)}  # music has no pages and loses nothing
+
+
+def test_what_isnt_a_pages_source_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"members's .* in PAGES isn't a refs.Pages"):
+        refs.build_pages([_paging("members", object())])
+
+
+def test_load_module_finds_pages_in_refs_py(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Discovery itself: a test that builds InstalledModule by hand passes without it.
+    package = tmp_path / "paging"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "refs.py").write_text(textwrap.dedent("""
+            from kernel import refs
+
+            class People(refs.Pages):
+                async def pages(self, db, ids):
+                    return {}
+
+            PAGES = (People(),)
+            """))
+    manifest = tmp_path / "module.json"
+    manifest.write_text('{"id": "paging", "name": "Paging", "version": "0.1.0"}')
+    monkeypatch.syspath_prepend(str(tmp_path))
+    try:
+        found = load_module(manifest)
+        assert [type(each).__name__ for each in found.account_pages] == ["People"]
+        assert found.referable == ()
+        assert found.pointers == ()
+        assert list(refs.build_pages([found])) == ["paging"]
+    finally:
+        for name in [each for each in sys.modules if each.startswith("paging")]:
+            del sys.modules[name]
+
+
+async def test_pages_asks_the_modules_on_in_id_order_and_the_first_page_wins(
+    db: AsyncSession, kept: None
+) -> None:
+    artists = MemberPages({PERSON: _page("artists", "/artists/petro")})
+    members = MemberPages({PERSON: _page("members"), STRANGER: _page("members", "/members/j-tone")})
+    zines = MemberPages({STRANGER: _page("zines", "/zines/j-tone")})
+    pages = refs.build_pages(
+        [_paging("zines", zines), _paging("members", members), _paging("artists", artists)]
+    )
+    refs.install({}, Switches("members", "artists"), pages=pages)
+    nobody = uuid.uuid4()  # no module that's on has a page for them
+    found = await refs.pages(db, [PERSON, STRANGER, PERSON, nobody])
+    assert {each: page.path for each, page in found.items()} == {
+        PERSON: "/artists/petro",
+        STRANGER: "/members/j-tone",
+    }
+    assert artists.asked == [(PERSON, STRANGER, nobody)]  # each id once
+    assert members.asked == [(STRANGER, nobody)]  # only what has no page yet
+    assert zines.asked == []  # a module that's off is never asked
+    assert await refs.pages(db, []) == {}
+    assert len(artists.asked) == 1  # nothing to look up asks nothing
+
+
+async def test_pages_keeps_only_live_pages_with_a_path_for_the_accounts_asked(
+    db: AsyncSession, kept: None
+) -> None:
+    stray = uuid.uuid4()
+    odd = MemberPages(
+        {
+            PERSON: _page("odd", live=False),  # a page the site doesn't show now
+            STRANGER: _page("odd", None),  # no page to go to
+            ALBUM: "not a Ref",
+        }
+    )
+
+    async def more(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, Any]:
+        return {**(await MemberPages.pages(odd, db, ids)), stray: _page("odd")}
+
+    odd.pages = more  # type: ignore[method-assign]
+    later = MemberPages({PERSON: _page("later", "/later/petro")})
+    refs.install(
+        {}, None, pages=refs.build_pages([_paging("a-odd", odd), _paging("b-later", later)])
+    )
+    found = await refs.pages(db, [PERSON, STRANGER, ALBUM])
+    assert {each: page.path for each, page in found.items()} == {PERSON: "/later/petro"}
+    with pytest.raises(ValueError, match="At most"):
+        await refs.pages(db, [uuid.uuid4() for _ in range(refs.MAX_IDS + 1)])
+
+
+class Divides(refs.Pages):
+    """A source whose own query fails in the database, as a bad migration would."""
+
+    async def pages(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref]:
+        await db.execute(text("SELECT 1 / 0"))
+        return {}
+
+
+class Answers(refs.Pages):
+    """A source that answers something that isn't a mapping at all."""
+
+    async def pages(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> Any:
+        return [_page("answers")]
+
+
+async def test_a_failing_source_is_no_page_and_the_next_still_answers(
+    db: AsyncSession, kept: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    members = MemberPages({PERSON: _page("members")})
+    pages = refs.build_pages(
+        [
+            _paging("a-divides", Divides()),
+            _paging("b-answers", Answers()),
+            _paging("c-members", members),
+        ]
+    )
+    refs.install({}, None, pages=pages)
+    with caplog.at_level(logging.WARNING, logger="kernel.refs"):
+        found = await refs.pages(db, [PERSON])
+    assert {each: page.path for each, page in found.items()} == {PERSON: "/members/petro"}
+    assert (await db.execute(text("SELECT 1"))).scalar() == 1  # the request's session reads on
+    logged = caplog.text
+    assert "a-divides" in logged
+    assert "DBAPIError" in logged
+    assert "division by zero" not in logged  # the error's type, never its message
+    assert "b-answers" in logged
