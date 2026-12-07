@@ -40,13 +40,35 @@ Use it when the site's people should post a new blog post (then a release or a p
 - **Tables:** `social_channel` and `social_share`, migration `social_0001` on the branch `social`.
 - **Event heard:** `kernel.settings.changed` for `social`: the channels are forgotten.
 - **Hooks:** export and erase (a person's shares listed; erase clears who sent them and keeps the shares), Dashboard (`social.troubled`, a share failed or not confirmed in the last 14 days, linking to its admin page; the setup step Connect Buffer).
-- **Settings:** the section `social`, its one field `buffer_token` (secret).
-- **Variables:** `BUFFER_ACCESS_TOKEN` and `SOCIAL_RATE_LIMIT` (`docs/HOST-VARIABLES.md`).
+
+## Settings and env vars
+
+- **Settings:** the section `social`, its one field `buffer_token` (secret): a token saved in Settings › Site's Social section, sealed, never shown again. It wins over the host's.
+- **`BUFFER_ACCESS_TOKEN`** (optional, secret): the Buffer account's access token, from publish.buffer.com's API settings, typed into the host's variables by the owner.
+- **`SOCIAL_RATE_LIMIT`** (optional): how many shares and channel checks a person may make, as count/period; `30/1h` by default, under Buffer's own 100 requests every 15 minutes.
+
+Both variables are in `docs/HOST-VARIABLES.md`.
+
+## Install notes
+
+`mechframe add social` copies it; the migration `social_0001` makes its two tables. Nothing joins the site's CSP: Buffer is called from the server only, and the browser loads nothing from it. Give the token on the host or in Settings, then press Check the token, so Share cards list the channels without a call to Buffer. A thing can be shared only where its module draws the Share card (blog's editor does) and its page is public and searched.
+
+## Extension points
+
+- **The Share card for any module's content:** draw the kernel's `<ShareParts type="<module>.<entity>" id live />` on its admin page (the slot `content.share`). Social names the thing by its content type and id and imports no module; the link, description and picture come from the kernel's `server_copy.preview`, so the thing needs a search source and a server copy.
+- Social has no `public.py`: no module calls it.
+
+## Known limits
+
+- Link posts only: networks that need a picture or a video of their own (Instagram, TikTok, YouTube, Pinterest) can't be picked.
+- Nothing goes out by itself on publishing, and no numbers are read back from the networks.
+- One Buffer account a site.
+- The source's claims and AI-tells checks on the text aren't lifted (the owner, 2026-11-22: claims later).
 
 ## Its tests
 
 No suite calls Buffer: `harness/fake_buffer.py` answers every request, the test app's included (`/api/_test/buffer` sets its trouble and reads what it made). `tests/backend` holds the client's faults and the race; `tests/contract` every route over HTTP; `tests/web` the card and the section; `tests/e2e` a post shared and taken back in the browser.
 
-## From
+## Source and license
 
-VybeSite's `backend/app/services/buffer_service.py`, `routers/social.py`, `models/social.py` and `schemas/social.py` (commit `f659d7c`), reshaped: any module's content in place of blog posts, the token on the host or in Settings, the kernel's settings in place of its own table, the channels' calls at once. Its claims and AI-tells checks on the text aren't lifted (the owner, 2026-11-22: claims later).
+VybeSite's `backend/app/services/buffer_service.py`, `routers/social.py`, `models/social.py` and `schemas/social.py` (commit `f659d7c`), reshaped: any module's content in place of blog posts, the token on the host or in Settings, the kernel's settings in place of its own table, the channels' calls at once. The owner's code, proprietary.

@@ -44,3 +44,4 @@ docs/private/
 
 # The CLI's editable install (python -m pip install -e .)
 *.egg-info/
+coverage.json

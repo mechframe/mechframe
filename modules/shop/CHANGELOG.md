@@ -1,5 +1,10 @@
 # Changelog: shop
 
+## 0.1.2
+
+- Fixed (the v1.0 gate's evidence, `dev plans/2026-12-06-v1-gate-evidence.md`): `MODULE.md` gains Source and license, the eighth section SPEC 17 asks of it, now checked by `tools.validate_schemas`.
+- Fixed (the side lane, from CodeRabbit on #225): `shop.spec.ts` connecting Stripe while downloads' order-actions spec does the same on another worker. The later save is 409 `kernel.settings_conflict`; the spec reads again and goes on once Stripe is connected.
+
 ## 0.1.1
 
 - Added (`dev plans/contracts/marketplace.md` §2 B, VM Website's AdminProducts and AdminOrders boards): Marketplace › Products, the product editor and Marketplace › Orders, with the shipping rates folded under Orders, and their sidebar links under Marketplace.

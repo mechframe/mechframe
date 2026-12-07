@@ -64,13 +64,14 @@ jobs:
           any() { grep -Eq "$1" changed.txt && echo true || echo false; }
           everything=$(any '^\.github/workflows/')
           pins=$(any '^requirements')
-          # The Python job also validates every manifest, so schemas and recipes count, and
-          # checks the themes (tests/test_themes.py, tools.themes --check).
+          # The Python job also validates every manifest, so schemas and recipes count, and each
+          # module's MODULE.md for SPEC 17's sections (tools.validate_schemas), and checks the
+          # themes (tests/test_themes.py, tools.themes --check).
           # tests/test_link_skills.py reads skills/; tests/test_openapi.py the committed specs.
           # cli/ is the mechframe CLI and its tests (K5); templates/ the site template, which
           # tests/test_site_template.py makes a site from and runs that site's own tests on; the
           # root's package files, which the template's web package must equal.
-          python=$(any '^(kernel/(backend|migrations|tests)/|kernel/(kernel|openapi)\.json$|modules/[^/]+/openapi\.json$|modules/[^/]+/(module\.json$|backend/|migrations/|tests/(backend|contract)/)|harness/(alembic/|[^/]+\.py$)|cli/|templates/|tools/|tests/|skills/|schema/|recipes/|themes/|package(-lock)?\.json$|catalog\.json$|advisories\.json$|conftest\.py$|pyproject\.toml$|requirements)')
+          python=$(any '^(kernel/(backend|migrations|tests)/|kernel/(kernel|openapi)\.json$|modules/[^/]+/openapi\.json$|modules/[^/]+/(module\.json$|MODULE\.md$|backend/|migrations/|tests/(backend|contract)/)|harness/(alembic/|[^/]+\.py$)|cli/|templates/|tools/|tests/|skills/|schema/|recipes/|themes/|package(-lock)?\.json$|catalog\.json$|advisories\.json$|conftest\.py$|pyproject\.toml$|requirements)')
           # The web tests read kernel/kernel.json for the version. The Web job runs
           # npm audit's allowlist (tools/npm_audit*) against the real lockfile, and
           # checks the API types against kernel/openapi.json. Its lint and types cover the
@@ -142,7 +143,12 @@ jobs:
 
       - name: Tests, with Postgres, and coverage (85% floor, SPEC.md section 16)
         # The 30 slowest tests in each run, to choose which run only in CI and once a session (the owner, 2026-11-30).
-        run: python -m pytest --cov --cov-report=term --cov-fail-under=85 --durations=30
+        run: >-
+          python -m pytest --cov --cov-report=term --cov-report=json
+          --cov-fail-under=85 --durations=30
+
+      - name: Each module's coverage (85% floor for each, SPEC.md section 16)
+        run: python -m tools.module_coverage coverage.json
 
       - name: Audit the pinned dependencies (pip-audit)
         # Fails on any known vulnerability in either file; nothing is ignored.
@@ -163,7 +169,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm

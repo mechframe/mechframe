@@ -14,7 +14,7 @@ import pytest
 
 from harness.stripe_fake import LIMITED_KEY, REFUSED_KEY, TEST_KEY, WEBHOOK_SECRET
 
-from .conftest import CHECK, CHECKOUTS, PAGE, SITE, STRIPE, WEBHOOK, Browser, unique
+from .conftest import CHECK, CHECKOUTS, MONEY, PAGE, SITE, STRIPE, WEBHOOK, Browser, unique
 
 pytestmark = pytest.mark.db
 
@@ -40,21 +40,22 @@ def _heard(heard: list[dict[str, Any]], event: str, checkout_id: str) -> list[di
 
 
 async def test_only_the_owner_reaches_payments(browser: Browser) -> None:
-    for method, path in (("GET", PAGE), ("PUT", STRIPE), ("DELETE", STRIPE), ("POST", CHECK)):
-        anonymous = await browser.http.request(method, path, json={} if method == "PUT" else None)
+    # Every admin route, each with a body that passes validation, so a refusal is
+    # who's asking, never what's sent (the v1.0 gate's evidence).
+    calls: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
+        ("GET", PAGE, None),
+        ("PUT", STRIPE, {"secret_key": TEST_KEY, "webhook_secret": WEBHOOK_SECRET}),
+        ("DELETE", STRIPE, None),
+        ("POST", CHECK, None),
+        ("PUT", MONEY, {"version": 1, "changes": {"open": False}}),
+    )
+    for method, path, body in calls:
+        anonymous = await browser.http.request(method, path, json=body)
         assert anonymous.status_code == 401, (method, path, anonymous.text)
     admin = browser.stranger()
     await admin.as_new("member", "admin")
-    for method, path in (("GET", PAGE), ("PUT", STRIPE), ("DELETE", STRIPE), ("POST", CHECK)):
-        refused = await admin.http.request(
-            method,
-            path,
-            json=(
-                {"secret_key": TEST_KEY, "webhook_secret": WEBHOOK_SECRET}
-                if method == "PUT"
-                else None
-            ),
-        )
+    for method, path, body in calls:
+        refused = await admin.http.request(method, path, json=body)
         assert refused.status_code == 403, (method, path, refused.text)
     await browser.as_new("owner")
     assert (await browser.http.get(PAGE)).status_code == 200

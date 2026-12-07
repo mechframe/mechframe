@@ -49,13 +49,20 @@ filterwarnings = ["error", "ignore::DeprecationWarning:passlib.*"]
 norecursedirs = ["node_modules", ".venv", "_template", "templates", "dist"]
 
 [tool.coverage.run]
-source = ["kernel/backend/kernel", "harness", "tools", "cli/mechframe"]
+source = ["kernel/backend/kernel", "harness", "tools", "cli/mechframe", "modules"]
+# A module's backend is measured; its tests, its migrations and the template and
+# scaffolds aren't. `tools.module_coverage` holds each module to SPEC 16's floor.
+omit = ["modules/*/tests/*", "modules/*/migrations/*", "modules/_*/*"]
 branch = true
 # SQLAlchemy's async layer runs on greenlets: without this, lines after a
 # database await inside a request go unmeasured.
 concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
+# A module's folder and its backend/ aren't packages: without this, a backend file that no
+# test imports is left out of the report instead of counting at none of its lines
+# (CodeRabbit on #227).
+include_namespace_packages = true
 precision = 2
 skip_empty = true
 show_missing = true

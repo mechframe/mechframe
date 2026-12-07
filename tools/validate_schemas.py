@@ -12,6 +12,9 @@ What it checks:
 - a module's folder is named by its id (the template excepted), its backend
   package is the id with `-` turned into `_`, every table it owns starts with
   that package name and `_`, and every permission key with its id and `.`;
+- every module folder (the template and scaffolds included) has a `MODULE.md`
+  heading each section SPEC.md section 17 requires with `## ` (SPEC.md
+  section 16's Docs row);
 - every module a recipe names that isn't in `modules/` yet is reported as
   planned, not as a problem, while the modules are being built.
 """
@@ -132,6 +135,66 @@ def _module_rules(manifest: dict[str, Any], folder: Path, root: Path, report: Re
         opened.add(kind)
 
 
+#: The sections every `MODULE.md` has, each as a `## ` heading (SPEC.md section 17).
+MODULE_DOC_SECTIONS = (
+    "What it does",
+    "Use when / avoid when",
+    "What it adds",
+    "Settings and env vars",
+    "Install notes",
+    "Extension points",
+    "Known limits",
+    "Source and license",
+)
+
+
+#: A code fence's line, as CommonMark reads one: up to 3 spaces in, then a run of three or
+#: more backticks or tildes, then the rest of the line.
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
+def _doc_headings(text: str) -> set[str]:
+    """The second-level headings of a Markdown file, casefolded, leaving out
+    lines inside a fenced code block. As CommonMark has it, a block closes only
+    on a run of its own character at least as long as the one that opened it,
+    with nothing after it but spaces, and runs to the end if nothing closes it;
+    a backtick fence's info string holds no backtick (CodeRabbit on #227)."""
+    headings: set[str] = set()
+    fence: str | None = None  # the run that opened the block we're in
+    for line in text.splitlines():
+        found = _FENCE.match(line)
+        if fence is None:
+            if found and not (found[1][0] == "`" and "`" in found[2]):
+                fence = found[1]
+            elif line.startswith("## "):
+                headings.add(line[3:].strip().casefold())
+        elif (
+            found
+            and found[1][0] == fence[0]
+            and len(found[1]) >= len(fence)
+            and not found[2].strip()
+        ):
+            fence = None
+    return headings
+
+
+def _module_doc(folder: Path, root: Path, report: Report) -> None:
+    path = folder / "MODULE.md"
+    try:
+        text = path.read_text("utf-8")
+    except FileNotFoundError:
+        report.problem(path, root, "is missing (SPEC.md section 17)")
+        return
+    except (OSError, UnicodeDecodeError) as error:
+        report.problem(path, root, f"can't be read ({error})")
+        return
+    report.checked += 1
+    headings = _doc_headings(text)
+    for section in MODULE_DOC_SECTIONS:
+        if section.casefold() not in headings:
+            report.problem(path, root, f"has no '## {section}' section (SPEC.md section 17)")
+
+
 def check(root: Path = ROOT) -> Report:
     report = Report()
     modules = _validator(root, "module.schema.json")
@@ -141,6 +204,7 @@ def check(root: Path = ROOT) -> Report:
 
     known: set[str] = set()
     for path in sorted((root / "modules").glob("*/module.json")):
+        _module_doc(path.parent, root, report)
         manifest = _load(path, root, report)
         if manifest is UNREAD or not _against(modules, manifest, path, root, report):
             continue

@@ -74,3 +74,7 @@ A site's CSP needs nothing more: the buyer leaves for Stripe's page and comes ba
 - One card payment a checkout; refunds are of the whole payment.
 - No PayPal yet (the board's "Later"), and no splits between artists: payouts are the owner's.
 - "Run a test order" opens the site: payments has no shop of its own, so the test order is the selling module's.
+
+## Source and license
+
+New code for MechFrame, to the Marketplace contract's payments part (`dev plans/contracts/marketplace.md` §2 A, decision 0086) and VM Website's AdminPayments board. Stripe's hosted Checkout through Stripe's `stripe` SDK (MIT), called from the server only. The owner's code, proprietary.

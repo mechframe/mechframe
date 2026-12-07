@@ -1,7 +1,7 @@
 {
   "id": "social",
   "name": "Social",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "comms",
   "summary": "Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.",
