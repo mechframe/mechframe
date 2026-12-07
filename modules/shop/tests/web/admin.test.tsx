@@ -267,6 +267,33 @@ describe("Marketplace › Products", () => {
     expect(screen.queryByText("The marketplace isn't live")).not.toBeInTheDocument();
   });
 
+  it("heads the picture and the name together as Product, each row named by its product alone (SP5)", async () => {
+    const picture = { id: FILE, url: "https://cdn.example.test/cd.jpg", width: 400, height: 400, alt: "The CD's sleeve", srcset: "" };
+    routed({ "GET /api/shop/admin/products": { status: 200, body: { items: [row({ picture })], next_cursor: null } } });
+    renderApp({ path: "/admin/shop/products", modules: [shop], session: owner });
+
+    const table = await screen.findByRole("table", { name: "Products" });
+    expect(within(table).getAllByRole("columnheader").map((each) => each.textContent)).toEqual(["Product", "Category", "Handled by", "Price", "Stock", "Status"]);
+    const named = within(table).getByRole("rowheader", { name: "Unified Vibration" });
+    // One cell holds the picture and the name, so the row's cells match the heads.
+    expect(named.querySelector(".mf-shop-thumb")).not.toBeNull();
+    expect(within(named).getByRole("link", { name: "Unified Vibration" })).toBeInTheDocument();
+    const first = within(table).getByRole("row", { name: /Unified Vibration/ });
+    expect(within(first).getAllByRole("cell").length + within(first).getAllByRole("rowheader").length).toBe(6);
+  });
+
+  it("folds How products are handled as the kit's Accordion, its line beside the title while shut (SP9)", async () => {
+    routed({ "GET /api/shop/admin/products": { status: 200, body: { items: [row()], next_cursor: null } } });
+    renderApp({ path: "/admin/shop/products", modules: [shop], session: owner });
+
+    const title = await screen.findByRole("heading", { name: "How products are handled" });
+    const section = title.closest("details");
+    expect(section).toHaveClass("mf-accordion");
+    expect(section).not.toHaveAttribute("open");
+    expect(within(section as HTMLElement).getByText("Shop ships; other modules deliver")).toHaveClass("mf-accordion-meta");
+    expect(within(section as HTMLElement).getByText(/A variant that ships is the shop.s/)).toBeInTheDocument();
+  });
+
   it("asks for one category when its chip is pressed", async () => {
     const sent = routed({ "GET /api/shop/admin/products": { status: 200, body: { items: [], next_cursor: null } } });
     renderApp({ path: "/admin/shop/products", modules: [shop], session: owner });

@@ -7,7 +7,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
-import { AdminPage, Attention, Button, Card, Chip, EmptyState, LoadError, Pill, Table, useApiQuery as useKernelQuery, useSession, type Column } from "@/kernel";
+import { Accordion, AdminPage, Attention, Button, Card, Chip, EmptyState, LoadError, Pill, Table, useApiQuery as useKernelQuery, useSession, type Column } from "@/kernel";
 import { Picture } from "@/modules/media/public";
 
 import { ADMIN_PRODUCTS, CATEGORY, NEW, PAYMENTS_MANAGE, PAYMENTS_PAGE, PRODUCTS_PAGE, STATUS_WORDS, TERMS, priceOf, stockOf, type AdminProductRow } from "../admin";
@@ -50,14 +50,19 @@ export default function ProductsAdmin() {
   const hasLive = (anyLive.data?.items.length ?? 0) > 0;
 
   const columns: Column<AdminProductRow>[] = [
-    { key: "picture", header: <span className="mf-visually-hidden">Picture</span>, cell: (row) => <Thumb row={row} /> },
+    // SP5: one head over the picture and the name, as the board's colspan draws it. One cell holds
+    // both, so the picture takes no share of the table's spare width, and a screen reader names
+    // the row by the product alone (the picture is decorative).
     {
       key: "product",
       header: "Product",
       cell: (row) => (
-        <Link className="mf-shop-row-link" to={`${PRODUCTS_PAGE}/${row.id}`}>
-          {row.title}
-        </Link>
+        <span className="mf-shop-product">
+          <Thumb row={row} />
+          <Link className="mf-shop-row-link" to={`${PRODUCTS_PAGE}/${row.id}`}>
+            {row.title}
+          </Link>
+        </span>
       ),
     },
     { key: "category", header: "Category", cell: (row) => <span className="mf-shop-cell">{row.category?.label ?? "None"}</span> },
@@ -170,17 +175,16 @@ export default function ProductsAdmin() {
           Loading the products…
         </p>
       )}
-      <details className="mf-shop-details">
-        <summary className="mf-shop-summary">
-          <span className="mf-shop-strong">How products are handled</span>
-          <span className="mf-shop-hint">Shop ships; other modules deliver</span>
-        </summary>
-        <p className="mf-shop-details-words">
-          A variant that ships is the shop&rsquo;s: the buyer gives an address on Stripe&rsquo;s page, and Orders marks it shipped. A variant that
-          delivers a thing, a download&rsquo;s file, is handed to the module that gives it once the order is paid. Stock is held while someone
-          pays, so a one-of-one never sells twice.
-        </p>
-      </details>
+      {/* SP9: the kit's Accordion, as Orders' Shipping rates. */}
+      <div className="mf-shop-handled">
+        <Accordion id="shop-handled" title="How products are handled" meta="Shop ships; other modules deliver">
+          <p>
+            A variant that ships is the shop&rsquo;s: the buyer gives an address on Stripe&rsquo;s page, and Orders marks it shipped. A variant that
+            delivers a thing, a download&rsquo;s file, is handed to the module that gives it once the order is paid. Stock is held while someone
+            pays, so a one-of-one never sells twice.
+          </p>
+        </Accordion>
+      </div>
     </AdminPage>
   );
 }

@@ -188,6 +188,17 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // The picture 40px square, its corners 8px; the name 600 in the strong colour.
       const thumb = await boxOf(row.locator(".mf-shop-thumb"), "the picture");
       expect([thumb.width, thumb.height], `the picture, ${at}`).toEqual([40, 40]);
+      // SP5: one head, Product, 18px in over the picture and the name; the picture 18px in, and
+      // the name where the board's 66px picture cell and its own 8px leave it, 74px in. The
+      // table's spare width goes elsewhere: no column of the picture's own.
+      const tableBox = await boxOf(table, "the table");
+      const heads = table.locator("thead th");
+      expect(await heads.allTextContents(), `the heads, ${at}`).toEqual(["Product", "Category", "Handled by", "Price", "Stock", "Status"]);
+      expect((await boxOf(heads.first(), "Product's head")).x - tableBox.x, `Product's head, ${at}`).toBeCloseTo(0, 0);
+      expect(await styleOf(heads.first(), ["padding-left"]), `Product's head, ${at}`).toEqual({ "padding-left": "18px" });
+      expect(thumb.x - tableBox.x, `the picture's place, ${at}`).toBeCloseTo(18, 0);
+      const nameBox = await boxOf(row.locator(".mf-shop-row-link"), "the name");
+      expect(nameBox.x - tableBox.x, `the name's place, ${at}`).toBeCloseTo(74, 0);
       expect(await styleOf(row.locator(".mf-shop-thumb"), ["border-top-left-radius"]), `the picture's corners, ${at}`).toEqual({ "border-top-left-radius": "8px" });
       expect(await styleOf(row.locator(".mf-shop-row-link"), ["font-weight", "color"]), `the name, ${at}`).toEqual({ "font-weight": "600", color: colour.strong });
       expect(await styleOf(row.locator(".mf-shop-cell").first(), ["color"]), `the category, ${at}`).toEqual({ color: colour.text });
@@ -205,11 +216,30 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         "border-top-color": colour.border,
       });
 
-      // How products are handled: 18px under the table, its summary 14px by 18px, its line 14px.
-      const details = page.locator(".mf-shop-details");
-      expect((await boxOf(details, "the details")).y - (card.y + card.height), `the table to the details, ${at}`).toBeCloseTo(18, 0);
-      expect(await styleOf(details.locator("summary"), ["padding-top", "padding-left"]), `the summary, ${at}`).toEqual({ "padding-top": "14px", "padding-left": "18px" });
-      expect(await styleOf(details.locator("summary .mf-shop-hint"), ["font-size", "color"]), `the summary's line, ${at}`).toEqual({ "font-size": "14px", color: colour.muted });
+      // SP9, How products are handled: the kit's Accordion, shut, 18px under the table; its
+      // summary 14px by 18px with no floor of its own, the title 600, the line 14px muted beside
+      // it (at 390 too), the chevron 18px from the right.
+      const details = page.locator(".mf-shop-handled > details.mf-accordion");
+      const box = await boxOf(details, "the details");
+      expect(box.y - (card.y + card.height), `the table to the details, ${at}`).toBeCloseTo(18, 0);
+      expect(await details.getAttribute("open"), `the details shut, ${at}`).toBeNull();
+      expect(await styleOf(details, ["border-top-left-radius", "border-top-color"]), `the details' box, ${at}`).toEqual({ "border-top-left-radius": "12px", "border-top-color": colour.border });
+      const summary = details.locator("summary");
+      expect(await styleOf(summary, ["padding-top", "padding-left", "padding-right", "min-height"]), `the summary, ${at}`).toEqual({
+        "padding-top": "14px",
+        "padding-left": "18px",
+        "padding-right": "18px",
+        "min-height": "0px",
+      });
+      const title = summary.getByRole("heading", { name: "How products are handled" });
+      expect(await styleOf(title, ["font-weight", "color"]), `the details' title, ${at}`).toEqual({ "font-weight": "600", color: colour.strong });
+      const line = summary.locator(".mf-accordion-meta");
+      expect(await styleOf(line, ["font-size", "color"]), `the summary's line, ${at}`).toEqual({ "font-size": "14px", color: colour.muted });
+      const titleBox = await boxOf(title, "the details' title");
+      const lineBox = await boxOf(line, "the summary's line");
+      expect(lineBox.y < titleBox.y + titleBox.height && lineBox.x > titleBox.x + titleBox.width, `the line beside the title, ${at}`).toBe(true);
+      const chevron = await boxOf(summary.locator(".mf-accordion-chevron"), "the chevron");
+      expect(box.x + box.width - (chevron.x + chevron.width), `the chevron, ${at}`).toBeCloseTo(19, 0);
     }
   });
 
@@ -276,6 +306,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // with 8px corners beside the items at 14px, then Total and the rest at 14px.
       expect(await styleOf(panel, ["row-gap"]), `the panel's parts, ${at}`).toEqual({ "row-gap": "14px" });
       expect(await styleOf(panel.locator(".mf-shop-order-number"), ["font-size", "font-weight"]), `the number, ${at}`).toEqual({ "font-size": "18px", "font-weight": "600" });
+      // SO6 and SO7: the number and the item line beside the picture in the font's own line, as
+      // the board's (23px for 18px Big Shoulders, 18px for 14px Geist), not the page's or the
+      // small type's (VM Website's measure of #228).
+      expect(await styleOf(panel.locator(".mf-shop-order-number"), ["line-height"]), `the number's line, ${at}`).toEqual({ "line-height": "normal" });
+      expect(await styleOf(panel.locator(".mf-shop-order-items > span").last(), ["line-height"]), `the item line, ${at}`).toEqual({ "line-height": "normal" });
       expect(await styleOf(panel.locator(".mf-shop-order-head .mf-shop-quiet"), ["font-size", "color"]), `who bought it, ${at}`).toEqual({ "font-size": "13px", color: colour.muted });
       const picture = panel.locator(".mf-shop-order-picture");
       const pictureBox = await boxOf(picture, "the picture");
@@ -289,6 +324,16 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const fact = panel.locator(".mf-shop-fact").first();
       expect(await styleOf(fact, ["font-size", "column-gap"]), `Total's row, ${at}`).toEqual({ "font-size": "14px", "column-gap": "12px" });
       expect(await styleOf(fact.locator("dt"), ["color"]), `Total, ${at}`).toEqual({ color: colour.muted });
+      // SO2: Total, Paid with and Ships to in the font's own line, as the board's 18px for 14px
+      // Geist, and 14px apart (the harness has no Geist, so the line is compared, not 32px).
+      const facts = panel.locator(".mf-shop-fact");
+      for (const [index, what] of ["Total", "Paid with", "Ships to"].entries()) {
+        for (const part of ["dt", "dd"]) {
+          expect(await styleOf(facts.nth(index).locator(part), ["line-height"]), `${what}'s ${part}, ${at}`).toEqual({ "line-height": "normal" });
+        }
+      }
+      const total = await boxOf(facts.nth(0), "Total");
+      expect((await boxOf(facts.nth(1), "Paid with")).y - (total.y + total.height), `Total to Paid with, ${at}`).toBeCloseTo(14, 0);
 
       // To ship: under a rule, 6px down, its parts 10px apart; the buttons 8px apart; the note 12px.
       const act = panel.locator(".mf-shop-order-act");
