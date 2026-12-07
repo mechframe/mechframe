@@ -16,8 +16,8 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 3. The state (verified at the close)
 
-- **`main`:** this docs PR (#230) on `b7157bd` (#228, shop 0.1.3) on `d9bc157` (#227). The checkout is on `main`, clean.
-- **Open PRs:** only #229 (side lane, account pages) at 9f5bc3f, green, no threads; it merges `main` before landing.
+- **`main`:** this docs PR (#230) on `d9ef5fa` (#229, the side lane's account pages) on `b7157bd` (#228, shop 0.1.3). The checkout is on `main`, clean.
+- **Open PRs:** none.
 - **Progress:** 85% (53 of 62). Step 5 closes with the freeze and the site's launch.
 - **Deployed:** nothing of MechFrame's; VM Website takes shop 0.1.3 next. **Half-done:** nothing.
 

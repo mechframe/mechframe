@@ -1,9 +1,9 @@
 # Handoff
 
 Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner's machine, session M4z, the main lane (one context compaction partway through).
-- **Landed:** #227, the v1.0 gate's two CI checks with payments 0.1.5, shop 0.1.2 and social 0.1.1 (d9bc157); #228, shop 0.1.3, VM Website's board check of 0.1.1 (b7157bd). The side lane landed #225, downloads 0.1.1 (6899d1b).
-- **Open:** #229, the side lane's account pages (hook 11's `PAGES`, roster 0.1.4), at 9f5bc3f: CI and end-to-end green, no review threads; it merges `main` before it lands. Dependabot's #226 is closed, its setup-node bump taken in #227.
-- **`main`** holds #228 on #227 on #225, then this docs PR (#230). Progress is 85% (53 of 62). The v1.0 gate's evidence is written; the freeze is the owner's word.
+- **Landed:** #227, the v1.0 gate's two CI checks with payments 0.1.5, shop 0.1.2 and social 0.1.1 (d9bc157); #228, shop 0.1.3, VM Website's board check of 0.1.1 (b7157bd). The side lane landed #225, downloads 0.1.1 (6899d1b), and #229, account pages with roster 0.1.4 (d9ef5fa).
+- **Open:** nothing but this docs PR. Dependabot's #226 is closed, its setup-node bump taken in #227.
+- **`main`** holds #229 on #228 on #227 on #225, then this docs PR (#230). Progress is 85% (53 of 62). The v1.0 gate's evidence is written; the freeze is the owner's word.
 
 ## State
 
@@ -14,13 +14,13 @@ Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner'
   - **Left for the side lane:** community's three gaps (JSON-LD on its pages, a member's 403 on each admin write, axe on `/community`'s first view), in 0.2.0 or a 0.1.4 first: the owner's call.
 - **shop 0.1.3 (#228):** VM Website's SP5 (the picture and the name in one cell under one head, Product), SP9 (the foot as the kit's Accordion) and SO2 (an order's facts in the font's own line), then SO6 and SO7 from its measure of the PR (the order's number and item line in the font's own line), measured in `boards.spec.ts` at 1440 and 390. It landed on VM Website's word after its second measure (the owner: "Measure before merge"); SP5's last difference, the board's colspan, went to the board (the owner: "Redraw board to one cell"). VM Website's record: `C:\DEV\VM Website\dev plans\2026-12-06-take-shop-011.md` (read only).
 - **downloads 0.1.2 is next** (VM Website's board check of downloads 0.1.1, DA1 to DA9: `C:\DEV\VM Website\dev plans\2026-12-07-downloads-012-ask.md`). The side lane handed `modules/downloads/` to the main lane until it lands. DA9 asks for a way to leave downloads' account card off, a site option of downloads' own (hook 12). The owner wants it measured before merge ("Measure first"): it lands on VM Website's word. Left from downloads 0.1.0 (#221): `GET /mine` answers every purchase, not a cursor page as SPEC asks of lists, for 0.1.2 to page or to keep as a Known limit.
-- **The side lane** is on community 0.2.0, direct messages. First, in its own PR (#229), hook 11's third part, account pages (`refs.py`'s `PAGES`, `kernel.refs.pages`, decision 0090), with roster 0.1.4 filling it, for DM1, an Artist's card linking their roster page. The owner approved its contract (`dev plans/contracts/account-pages.md`) as written on 2026-12-07; SPEC 6, 7 and the change log change with it.
+- **The side lane** landed hook 11's third part, account pages (#229, d9ef5fa: `refs.py`'s `PAGES`, `kernel.refs.pages`, decision 0090), with roster 0.1.4 filling it, for DM1, an Artist's card linking their roster page. The owner approved its contract (`dev plans/contracts/account-pages.md`) as written on 2026-12-07; SPEC 6, 7 and the change log changed with it. Next it builds community 0.2.0, direct messages.
 - **Step 2b** waits for the owner's CORS and VM Website's measures. **Step 4** is measured and deployed by VM Website (community 0.1.3, Dev 42).
 
 ## Next
 
 1. **Main lane:** `dev plans/2026-12-07-next-session-m5a-downloads-and-gate.md`: downloads 0.1.2 (DA1 to DA9); the owner's word on the gate's questions; then K2's steps 9 to 11 (decision 0029: 9 and 11 before the site's launch; step 10's invites were due before the site's step 4, which went out without them, so their timing is the owner's call, and its API keys come after), contract first and only on the owner's word.
-2. **Side lane:** `dev plans/2026-12-07-side-lane-account-pages-and-dms.md`: account pages (#229), then community 0.2.0 with the gate's community gaps.
+2. **Side lane:** `dev plans/2026-12-07-side-lane-account-pages-and-dms.md`: community 0.2.0 with the gate's community gaps (account pages are in, #229).
 3. **VM Website** takes shop 0.1.3, and measures downloads 0.1.2 before it lands.
 
 ## Open questions for the owner
@@ -30,10 +30,10 @@ Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner'
 - **The side lane's two kernel asks:** `auth.user.verified` carrying the address it confirmed, and a way to read a listener's oldest queued job.
 - **A public `is_live` for modules** (a kernel contract change): community's socket can't read the kernel's private session lifetimes (#214).
 - **Two kernel contracts downloads 0.1.0 left (#221):** hook 11's delete and a new reference to the same thing can both commit (read, not locked), for media, featured and downloads alike; the kernel's admin routes and nav entries name one permission, so a role with only `downloads.access.manage` can't open Downloads ("any of" would let it).
-- **Community's open items (#218):** CM3's Artists aren't links yet (account pages, #229, make the link possible); two Vibrant Mindz phrases drawn in every theme.
+- **Community's open items (#218):** CM3's Artists aren't links yet (account pages, #229, now make the link possible); two Vibrant Mindz phrases drawn in every theme.
 - **Guest erasure (#219), for you to confirm:** a guest's checkout still pending at erasure keeps the buyer's details once paid (shop's Known limits).
 - **Stripe:** test keys on staging and the webhook endpoint in Stripe's dashboard. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
-- **Clean-up:** old worktrees (each `node_modules` junction needs `cmd /c rmdir` first) and the ledger's old assets. `.claude/worktrees/featured-f5-f6-players-44be67` is the side lane's live one until #229 lands; `roster-contract-owner-a7eeaa` belongs to neither lane.
+- **Clean-up:** old worktrees (each `node_modules` junction needs `cmd /c rmdir` first) and the ledger's old assets. `.claude/worktrees/featured-f5-f6-players-44be67`, the side lane's, is detached at d9ef5fa since #229 landed (the next side lane may reuse it); `roster-contract-owner-a7eeaa` belongs to neither lane.
 - **Wording:** other modules' dates in TimeAgo's US order; a video's captions "Replace" as "Replace captions".
 
 ## Notes

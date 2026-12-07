@@ -19,7 +19,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
   - `events.listeners(name)` names the modules that hear an event (#219, decision 0087).
   - The slot `shop.order.actions`, drawn by `OrderActionParts`, puts other modules' actions on an order (#222, decision 0089).
-- **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses and uploads (#153, #179; decisions 0072 and 0081); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
+- **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses, uploads and account pages (#153, #179, #229; decisions 0072, 0081 and 0090); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
   | Modules | Versions |
@@ -28,7 +28,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.1 |
-  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
+  | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.4 |
   | payments, shop, downloads | 0.1.5, 0.1.3, 0.1.1 |
   | community | 0.1.3 |
 
@@ -45,7 +45,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders.
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`. Every SPEC 16 row passes for blog, community and payments when measured, and #227 (d9bc157) checks in CI the two that weren't. Left: community's three gaps (the side lane's), then the freeze, only on the owner's word.
 - **Next, main lane** (`dev plans/2026-12-07-next-session-m5a-downloads-and-gate.md`): downloads 0.1.2, VM Website's board check of 0.1.1 (DA1 to DA9; `modules/downloads/` is the main lane's until it lands); the gate's questions to the owner; then K2's steps 9 to 11 (decision 0029: 9 and 11 before the site's launch; step 10's invites were due before the site's step 4, which went out without them, so their timing is the owner's call, and its API keys come after), contract first, on the owner's word.
-- **Side lane** (`dev plans/2026-12-07-side-lane-account-pages-and-dms.md`): account pages, hook 11's third part (#229, decision 0090, its contract approved by the owner), then community 0.2.0, direct messages, with the gate's three community gaps.
+- **Side lane** (`dev plans/2026-12-07-side-lane-account-pages-and-dms.md`): account pages, hook 11's third part, landed (#229, d9ef5fa, decision 0090, its contract approved by the owner) with roster 0.1.4; next, community 0.2.0, direct messages, with the gate's three community gaps.
   - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2, measured and deployed by VM Website.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
@@ -61,7 +61,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - The review (Codex 1, CodeRabbit 2) answered in one push, each fix with a test seen failing first; the fence rules with two mutants.
 - **#228, shop 0.1.3 (b7157bd):** VM Website's board check of 0.1.1 (SP5, SP9, SO2, then SO6 and SO7 from its measure of the PR), measured in `boards.spec.ts` at 1440 and 390, landed on VM Website's word after its second measure (the owner: "Measure before merge"). SP5's last difference went to the board (the owner: "Redraw board to one cell").
 - **downloads 0.1.2** (VM Website's DA1 to DA9) is the main lane's next job, measured by VM Website before it lands (the owner: "Measure first"); the side lane handed `modules/downloads/` over until it lands.
-- **The side lane** landed downloads 0.1.1 (#225, 6899d1b) and starts account pages, then community 0.2.0.
+- **The side lane** landed downloads 0.1.1 (#225, 6899d1b) and account pages with roster 0.1.4 (#229, d9ef5fa); community 0.2.0 is next.
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order
