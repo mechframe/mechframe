@@ -19,7 +19,7 @@ Written 2026-12-07 by the main lane (M4z), after #227 (the gate's CI checks), sh
 ## Files and IDs
 
 - **Yours:** `modules/community/` and the account-pages files above; decisions 0090 and 0092 (and 0079); migrations `community_0002` and `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`.
-- **The main lane's:** `modules/shop`, `modules/payments`, and `modules/downloads/` until downloads 0.1.2 lands (you agreed, 2026-12-07; it comes back to you after), `tools/validate_schemas.py`, `tools/module_coverage.py`; `docs/HANDOFF.md`, `CLAUDE.md`, `AGENTS.md` and the ledger; decisions 0091 and 0093; migrations `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003`, and `downloads_0002` with downloads.
+- **The main lane's:** `modules/shop`, `modules/payments`, and `modules/downloads/` until downloads 0.1.2 lands (you agreed, 2026-12-07; it comes back to you after), `tools/validate_schemas.py`, `tools/module_coverage.py`; `docs/HANDOFF.md`, `CLAUDE.md`, `AGENTS.md` and the ledger; decisions 0091 (the freeze's record) and 0093; migrations `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003`, and `downloads_0002` with downloads.
 - **The kit and the rest of the kernel** need the main lane's OK first, and a kernel contract change the owner's. Your two kernel asks (`auth.user.verified` with the address; a listener's oldest queued job) are in the handoff's open questions.
 - **Generated files:** take them from `main` and make them again after merging it, never by hand. `CLAUDE.md` lists them.
 

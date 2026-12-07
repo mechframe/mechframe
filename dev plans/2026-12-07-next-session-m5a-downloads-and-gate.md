@@ -40,8 +40,8 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 7. IDs and evidence
 
-- **Main lane:** decisions 0091, 0093; migrations `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003`, `downloads_0002`.
-- **Side lane:** 0079, 0090, 0092; `community_0002`, `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`.
+- **Main lane:** decisions 0091 (the freeze's record), 0093; migrations `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003`, `downloads_0002`.
+- **Side lane:** `modules/community/`, not to be touched here; decisions 0079, 0090, 0092; `community_0002`, `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`.
 - Memory: `C:\Users\vybec\.claude\projects\C--DEV-AI-DevKit\memory\MEMORY.md`.
 
 ## 8. Promotion candidates

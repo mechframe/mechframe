@@ -7,7 +7,7 @@ Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner'
 
 ## State
 
-- **The v1.0 gate** (SPEC 19, decision 0005): `dev plans/2026-12-06-v1-gate-evidence.md`. Every SPEC 16 row passes for blog 0.1.10, community 0.1.3 and payments when measured; two rows weren't checked in CI for any module, and #227 checks them:
+- **The v1.0 gate** (SPEC 19, decision 0005): `dev plans/2026-12-06-v1-gate-evidence.md`. Every SPEC 16 row passes for blog 0.1.10, community 0.1.3 and payments when measured but two: community's Public pages still fails (no JSON-LD on its pages), and payments 0.1.4's Docs failed (no "Source and license", added in 0.1.5, #227). Two rows weren't checked in CI for any module, and #227 checks them:
   - **Each module's coverage:** pyproject's coverage source gains `modules` (tests, migrations, the template and scaffolds left out; `include_namespace_packages`, so a backend file no test imports counts), and `tools.module_coverage` holds each built module to 85 % of its lines from CI's `coverage.json`. On #227's run every module is over 85 %; the lowest are shop 92.08, downloads 92.64 and comments 92.53.
   - **`MODULE.md`'s eight sections** (SPEC 17), checked by `tools.validate_schemas`, outside code fences as CommonMark reads them; a PR changing only a `MODULE.md` runs the Python job.
   - **Folded in:** payments 0.1.5 (Source and license; the settings route's 401 and 403 tested), shop 0.1.2 (Source and license; `shop.spec.ts`'s race with downloads' spec), social 0.1.1 (all eight sections), setup-node 7.2.0 (Dependabot's #226).
@@ -25,7 +25,7 @@ Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner'
 
 ## Open questions for the owner
 
-- **The v1.0 gate** (the evidence's "For the owner"): the freeze (a decision record, 0091 is free, and SPEC's change log), only on your word; the 19 auth contract tests for K2's steps 9 to 11 staying expected failures at v1.0; a Stripe test order on staging before the freeze; community's gaps in 0.2.0 or a 0.1.4 first; whether `mechframe check` names a copied `MODULE.md` missing a section (SPEC section 12).
+- **The v1.0 gate** (the evidence's "For the owner"): the freeze (decision record 0091, kept for it, and SPEC's change log), only on your word; the 19 auth contract tests for K2's steps 9 to 11 staying expected failures at v1.0; a Stripe test order on staging before the freeze; community's gaps in 0.2.0 or a 0.1.4 first; whether `mechframe check` names a copied `MODULE.md` missing a section (SPEC section 12).
 - **K2's steps 9 to 11** (decision 0029): start now, contract first? Steps 9 and 11 come before the site's launch. Step 10's invites were due before the site's step 4, which is deployed without them: still wanted, and before the launch? (roster's "Invite an artist" waits on them.) Its API keys come after.
 - **The side lane's two kernel asks:** `auth.user.verified` carrying the address it confirmed, and a way to read a listener's oldest queued job.
 - **A public `is_live` for modules** (a kernel contract change): community's socket can't read the kernel's private session lifetimes (#214).
@@ -39,7 +39,7 @@ Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner'
 ## Notes
 
 - **IDs:**
-  - **Main lane:** used none. It has 0091 and 0093, and `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003` and `downloads_0002` (with downloads 0.1.2).
+  - **Main lane:** used none. It has 0091 (the freeze's record) and 0093, and `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003` and `downloads_0002` (with downloads 0.1.2).
   - **Side lane:** 0090 is account pages'. It has 0079 and 0092, and `community_0002`, `community_0003`, `discography_0004`, `embeds_0001` and `kernel_0020`.
 - **Traps met:**
   - Coverage leaves a never-imported file out of the report when its folder isn't a package (a module's folder, its `backend/`): `include_namespace_packages`.

@@ -2,7 +2,7 @@
 
 The gate (SPEC 19, decision 0005): SPEC freezes as v1.0 once blog, chat (community) and payments are extracted against it and pass the quality gate (SPEC 16, decision 0015), the fixes folded back. Checked on `main` at `37f05f8` (#223's docs on `d363cd6`, the last code: #224), on the owner's machine against the local Postgres 16, at about 5:50 PM Eastern (22:50 UTC); CI's numbers are from the last full runs on that code, `d363cd6`. Session M4z, the main lane.
 
-**Result: not yet.** Every row passes when measured, and VM Website runs all three modules exact to their boards. But SPEC 16 asks that a module pass every row **in CI**, and two rows aren't checked there: CI's coverage leaves the modules out, and nothing checks `MODULE.md`'s sections. Five smaller gaps follow (below). None is a change to the spec: each brings the repo up to it. Freezing is the owner's call once they're closed.
+**Result: not yet.** Every row passes when measured but two, both among the gaps below: community's Public pages (no JSON-LD) and payments' Docs (no "Source and license"). VM Website runs all three modules exact to their boards. But SPEC 16 asks that a module pass every row **in CI**, and two rows aren't checked there: CI's coverage leaves the modules out, and nothing checks `MODULE.md`'s sections. Five smaller gaps follow (below). None is a change to the spec: each brings the repo up to it. Freezing is the owner's call once they're closed.
 
 ## The runs
 
@@ -60,8 +60,8 @@ The check in 2 fails CI until every module has its sections, so the PR lands aft
 
 ## For the owner
 
-- **The freeze**, once the gaps are closed and CI is green on them: blog, community and payments move from `experimental` to `stable`, a decision record (0091 is free) and SPEC's change-log line "v1.0". Only on your word.
+- **The freeze**, once the gaps are closed and CI is green on them: blog, community and payments move from `experimental` to `stable`, a decision record (0091, the main lane's, kept for it) and SPEC's change-log line "v1.0". Only on your word.
 - **The 19 auth contract tests for K2's steps 9 to 11** stay strict expected failures at v1.0 (decision 0029)? SPEC 16 asks for 14.13's tests only where auth is touched, and none of the three touches it.
 - **A Stripe test order on staging** isn't a SPEC 16 row: the webhooks are proven against the fake. Is it wanted before the freeze (test keys and the webhook endpoint, both yours)?
 - **Community's three gaps: wait for 0.2.0, or a 0.1.4 first?** The side lane folds them into 0.2.0 with direct messages unless you want the freeze not to wait for DMs.
-- **`mechframe check` and `MODULE.md`.** SPEC 16's Docs row names `mechframe check`, but section 12's list of what check reports doesn't include it, so this PR checks the repo's modules in CI (`tools.validate_schemas`) and leaves check alone. Should check also name a copied `MODULE.md` missing a section, reported like an edit, not failing the site? That's a line in section 12 and a decision record (0091 or 0093), on your word.
+- **`mechframe check` and `MODULE.md`.** SPEC 16's Docs row names `mechframe check`, but section 12's list of what check reports doesn't include it, so this PR checks the repo's modules in CI (`tools.validate_schemas`) and leaves check alone. Should check also name a copied `MODULE.md` missing a section, reported like an edit, not failing the site? That's a line in section 12 and a decision record (0093; 0091 is the freeze's), on your word.
