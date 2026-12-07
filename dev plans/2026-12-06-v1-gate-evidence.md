@@ -53,10 +53,10 @@ The 5 CI skips are the live R2 tests (no buckets yet). The 19 strict expected fa
 | Gap | Lane | Where |
 | --- | --- | --- |
 | 1, 2, 6, 7; social's and shop's sections | main | One PR (`fix/v1-gate-checks`): the modules' backends in coverage (`pyproject.toml`), each held to 85 % by `tools.module_coverage` in CI; the sections checked by `tools.validate_schemas`; payments 0.1.5, shop 0.1.2 and social 0.1.1. VM Website's take of shop 0.1.1 becomes 0.1.3 |
-| downloads' "Source and license" | side | downloads 0.1.1, on its branch now (the side lane confirmed) |
+| downloads' "Source and license" | side | downloads 0.1.1 (#225, 6899d1b), landed |
 | 3, 4, 5 | side | community's files are the side lane's: folded into 0.2.0 with direct messages, or a 0.1.4 first (below) |
 
-The check in 2 fails CI until every module has its sections, so the PR lands after downloads 0.1.1. Locally, the module coverage tool on the three modules' own run: see the PR.
+The check in 2 fails CI until every module has its sections, so the PR lands after downloads 0.1.1. Locally, under the PR's coverage settings, the three modules' own tests measure blog 96.85 %, community 93.47 % and payments 94.02 % of their backends' lines, and `tools.module_coverage` passes them; CI's run measures every module.
 
 ## For the owner
 
