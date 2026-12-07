@@ -23,6 +23,7 @@ A signed-in member with a verified address opens a private conversation with ano
 | Route | Access | What |
 |---|---|---|
 | `GET /dms?cursor=` | `current_user` | `Inbox {items: [ConversationCard], next_cursor}`, newest first, 30 a page |
+| `GET /dms/unread` | `current_user` | `{unread: bool}`: whether any conversation has something new, for the Community page's Messages button |
 | `POST /dms` | `moderation.can_post`, a verified address | `{to: account id}` → `ConversationCard`: the one conversation between the two, made the first time |
 | `GET /dms/{id}/messages?before=` | a participant | `Messages`, as a channel's, read again in full on a reconnect |
 | `POST /dms/{id}/messages` | a participant, `moderation.can_post`, verified, `COMMUNITY_RATE_LIMIT` (the channels' budget) | `NewDm {body, reply_to?}` → 201 `MessageView` |
@@ -90,4 +91,8 @@ A signed-in member with a verified address opens a private conversation with ano
 
 ## Changes after approval
 
+- **2026-12-07, the owner's three calls before building** (the side lane's prompt asked them; each picked as recommended):
+  - **The inbox-wide mark:** `GET /dms/unread` (§2's table). The Community page reads it once; a `dm.new` from the other participant lights the button's dot, and a `dm.read` reads it again.
+  - **DM1's page link:** through the kernel's account pages, hook 11's `PAGES` (`dev plans/contracts/account-pages.md`, decision 0090), which roster fills. Community's `Author` gains `page: str | null`, so the Artists, a message's author, `ConversationCard.with` and who's online carry it. Community still requires no module.
+  - **Who's online carries accounts:** `Online.people: [Author]` in place of `names`, for a signed-in reader alone as before, and the socket's `online` the same, so a name there opens the member's card. VM Website takes it with 0.2.0.
 - **2026-12-02, CodeRabbit on #199:** typing is dropped silently under a block; a held DM, and an edit that holds one, reach its author alone, the other participant getting `dm.gone`; a reconnect reads the conversation again in full, as a channel's.
