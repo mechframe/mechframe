@@ -59,6 +59,10 @@ branch = true
 concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
+# A module's folder and its backend/ aren't packages: without this, a backend file that no
+# test imports is left out of the report instead of counting at none of its lines
+# (CodeRabbit on #227).
+include_namespace_packages = true
 precision = 2
 skip_empty = true
 show_missing = true

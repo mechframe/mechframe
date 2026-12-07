@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -162,3 +165,34 @@ def test_the_repo_measures_its_modules_and_ci_holds_each_to_the_floor() -> None:
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")
     assert "--cov-report=json" in ci
     assert "python -m tools.module_coverage coverage.json" in ci
+
+
+def test_a_backend_file_nothing_imports_counts_against_its_module(tmp_path: Path) -> None:
+    """Under the repo's own coverage settings, a module's backend file that no test imports
+    is measured at none of its lines, not left out: a module's folder and its `backend`
+    aren't packages, so coverage looks there only with `include_namespace_packages`
+    (CodeRabbit on #227)."""
+    package = tmp_path / "modules" / "demo" / "backend" / "demo"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", "utf-8")
+    (package / "used.py").write_text("def used():\n    return 1\n", "utf-8")
+    (package / "never.py").write_text(
+        "def a():\n    return 2\n\n\ndef b():\n    return 3\n", "utf-8"
+    )
+    (tmp_path / "run.py").write_text(
+        "import sys\nsys.path.insert(0, 'modules/demo/backend')\nimport demo.used\ndemo.used.used()\n",
+        "utf-8",
+    )
+    # A clean run of its own: none of pytest-cov's settings reach it.
+    env = {key: value for key, value in os.environ.items() if not key.startswith("COV_CORE")}
+    settings = f"--rcfile={ROOT / 'pyproject.toml'}"
+    for command in (
+        ["run", settings, "--source=modules", "run.py"],
+        ["json", settings, "-o", "coverage.json"],
+    ):
+        subprocess.run(  # noqa: S603 (this repo's own Python and coverage, on files it just wrote)
+            [sys.executable, "-m", "coverage", *command], cwd=tmp_path, env=env, check=True
+        )
+    report = json.loads((tmp_path / "coverage.json").read_text("utf-8"))
+    assert any(name.replace("\\", "/").endswith("demo/never.py") for name in report["files"])
+    assert measure(report)["demo"].percent < FLOOR

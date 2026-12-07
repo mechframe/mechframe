@@ -148,20 +148,33 @@ MODULE_DOC_SECTIONS = (
 )
 
 
+#: A code fence's line, as CommonMark reads one: up to 3 spaces in, then a run of three or
+#: more backticks or tildes, then the rest of the line.
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
 def _doc_headings(text: str) -> set[str]:
     """The second-level headings of a Markdown file, casefolded, leaving out
-    lines inside a fenced code block (closed only by its own marker)."""
+    lines inside a fenced code block. As CommonMark has it, a block closes only
+    on a run of its own character at least as long as the one that opened it,
+    with nothing after it but spaces, and runs to the end if nothing closes it;
+    a backtick fence's info string holds no backtick (CodeRabbit on #227)."""
     headings: set[str] = set()
-    fence: str | None = None
+    fence: str | None = None  # the run that opened the block we're in
     for line in text.splitlines():
-        marker = line.lstrip()[:3]
-        if marker in ("```", "~~~"):
-            if fence is None:
-                fence = marker
-            elif marker == fence:
-                fence = None
-        elif fence is None and line.startswith("## "):
-            headings.add(line[3:].strip().casefold())
+        found = _FENCE.match(line)
+        if fence is None:
+            if found and not (found[1][0] == "`" and "`" in found[2]):
+                fence = found[1]
+            elif line.startswith("## "):
+                headings.add(line[3:].strip().casefold())
+        elif (
+            found
+            and found[1][0] == fence[0]
+            and len(found[1]) >= len(fence)
+            and not found[2].strip()
+        ):
+            fence = None
     return headings
 
 

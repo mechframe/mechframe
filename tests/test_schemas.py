@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -20,6 +21,18 @@ def test_the_repo_validates() -> None:
 def test_main_exits_zero_on_the_repo(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == 0
     assert "0 problems: ok" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("changed", ["modules/shop/MODULE.md", "modules/_template/MODULE.md"])
+def test_a_pr_changing_only_a_module_doc_runs_the_check(changed: str) -> None:
+    # The sections are checked in CI's Python job: a PR that edits a MODULE.md alone must start
+    # it, or a section deleted there is found only after landing (Codex on #227).
+    workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml").read_text(
+        "utf-8"
+    )
+    match = re.search(r"^\s*python=\$\(any '([^']+)'\)", workflow, re.MULTILINE)
+    assert match, "ci.yml has no python filter"
+    assert re.search(match.group(1), changed)
 
 
 @pytest.fixture
@@ -162,6 +175,12 @@ def test_a_module_md_may_have_more_sections_and_heads_them_in_any_case(repo: Pat
         "```markdown\n## Known limits\n```\n",  # nor is one inside a code block
         "~~~\n## Known limits\n~~~\n",
         "Known limits\n",
+        # CommonMark's closing fence: as long as the opening at least, and nothing after it
+        # (CodeRabbit on #227).
+        "````\n```\n## Known limits\n````\n",
+        "~~~~\n~~~\n## Known limits\n~~~~\n",
+        "```\n``` not a close\n## Known limits\n```\n",
+        "```\n## Known limits\n",  # a fence never closed runs to the end
     ],
 )
 def test_only_a_second_level_heading_outside_code_is_a_section(repo: Path, where: str) -> None:
@@ -176,6 +195,20 @@ def test_a_fence_closes_only_on_its_own_marker(repo: Path) -> None:
     _write_doc(repo, _doc(leave_out="Known limits", more="\n```\n~~~\n## Known limits\n```\n"))
     assert len(check(repo).problems) == 1
     _write_doc(repo, _doc(leave_out="Known limits", more="\n```\n~~~\n```\n## Known limits\n"))
+    assert check(repo).problems == []
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "````\n`````\n## Known limits\n",  # a longer run closes it
+        "```\n```   \n## Known limits\n",  # and so does one with spaces after it
+        "    ```\n## Known limits\n",  # four spaces in is indented code, not a fence
+        "```a`b\n## Known limits\n",  # a backtick in a backtick fence's info: not a fence
+    ],
+)
+def test_a_heading_after_what_closes_or_opens_no_fence_counts(repo: Path, where: str) -> None:
+    _write_doc(repo, _doc(leave_out="Known limits", more="\n" + where))
     assert check(repo).problems == []
 
 
