@@ -81,6 +81,14 @@
   margin: 1.375rem 0 1rem;
 }
 
+/* The picture and the name in one cell (SP5): 16px between, the board's picture cell's 8px
+   and the name cell's 8px. */
+.mf-shop-product {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .mf-shop-row-link {
   font-weight: 600;
   color: var(--mf-color-text-strong);
@@ -125,34 +133,13 @@
   color: var(--mf-color-text-muted);
 }
 
-.mf-shop-details {
+/* How products are handled (SP9): the kit's Accordion, 18px under the table. */
+.mf-shop-handled {
   margin-top: 1.125rem;
-  border: 1px solid var(--mf-color-border);
-  border-radius: 12px;
-  background: var(--mf-color-surface);
 }
 
-.mf-shop-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mf-space-3);
-  min-height: 44px;
-  padding: 0.875rem 1.125rem;
-  list-style: none;
-  cursor: pointer;
-  border-radius: inherit;
-}
-
-.mf-shop-summary::-webkit-details-marker {
-  display: none;
-}
-
-.mf-shop-details-words {
+.mf-shop-handled p {
   margin: 0;
-  padding: 0 1.125rem 1rem;
-  font: var(--mf-type-small);
-  color: var(--mf-color-text);
 }
 
 /* --- the product editor ------------------------------------------------------ */
@@ -401,6 +388,8 @@
   justify-content: space-between;
   gap: 0.75rem;
   font: var(--mf-type-small);
+  /* SO2: the board's normal line (18px for 14px Geist), not the small type's 21px. */
+  line-height: normal;
 }
 
 .mf-shop-fact dt {

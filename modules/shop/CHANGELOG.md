@@ -1,5 +1,13 @@
 # Changelog: shop
 
+## 0.1.3
+
+VM Website's board check of 0.1.1 (Dev 43, its `dev plans/2026-12-06-take-shop-011.md`), measured at 1440 and 390 in `boards.spec.ts`:
+
+- Changed (SP5): Products draws the picture and the name in one cell under one head, Product, as the AdminProducts board's colspan does: the picture 18px in and the name 74px in, with no column of the picture's own taking the table's spare width. A screen reader names each row by the product alone.
+- Changed (SP9): How products are handled is the kit's Accordion, as Orders' Shipping rates, its line beside the title at every width and the chevron at the right.
+- Changed (SO2): an order's Total, Paid with and Ships to sit in the font's own line, as the AdminOrders board's, not the small type's 21px.
+
 ## 0.1.2
 
 - Fixed (the v1.0 gate's evidence, `dev plans/2026-12-06-v1-gate-evidence.md`): `MODULE.md` gains Source and license, the eighth section SPEC 17 asks of it, now checked by `tools.validate_schemas`.
