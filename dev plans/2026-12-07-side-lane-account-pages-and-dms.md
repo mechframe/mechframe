@@ -3,7 +3,7 @@
 Written 2026-12-07 by the main lane (M4z), after #227 (the gate's CI checks) and shop 0.1.3 (#228) landed. You are the side lane (`CLAUDE.md`, "Two lanes"). The last side-lane prompt and its Result: `dev plans/2026-12-05-side-lane-community-dms.md`.
 
 - **Where:** a worktree under `.claude/worktrees/` (the one M25 made, if it's still there), with the main checkout's `.venv` python and a `node_modules` junction (`cmd /c rmdir` it before `git worktree remove`). Each job starts its own branch from `main`.
-- **The main lane** builds downloads 0.1.2 (VM Website's board check of 0.1.1, DA1 to DA9), puts the v1.0 gate's questions to the owner, then K2's steps 9 and 11, in the main checkout.
+- **The main lane** builds downloads 0.1.2 (VM Website's board check of 0.1.1, DA1 to DA9), puts the v1.0 gate's questions to the owner, then K2's steps 9 to 11, in the main checkout.
 - **E2E** from the worktree with a throwaway config (`test-results/e2e-config/`, gitignored, `outputDir` in the scratchpad), deleted before lint. Tell the main lane before and after every run.
 
 ## The jobs, in order

@@ -13,22 +13,24 @@ Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner'
   - **Folded in:** payments 0.1.5 (Source and license; the settings route's 401 and 403 tested), shop 0.1.2 (Source and license; `shop.spec.ts`'s race with downloads' spec), social 0.1.1 (all eight sections), setup-node 7.2.0 (Dependabot's #226).
   - **Left for the side lane:** community's three gaps (JSON-LD on its pages, a member's 403 on each admin write, axe on `/community`'s first view), in 0.2.0 or a 0.1.4 first: the owner's call.
 - **shop 0.1.3 (#228):** VM Website's SP5 (the picture and the name in one cell under one head, Product), SP9 (the foot as the kit's Accordion) and SO2 (an order's facts in the font's own line), then SO6 and SO7 from its measure of the PR (the order's number and item line in the font's own line), measured in `boards.spec.ts` at 1440 and 390. It landed on VM Website's word after its second measure (the owner: "Measure before merge"); SP5's last difference, the board's colspan, went to the board (the owner: "Redraw board to one cell"). VM Website's record: `C:\DEV\VM Website\dev plans\2026-12-06-take-shop-011.md` (read only).
-- **downloads 0.1.2 is next** (VM Website's board check of downloads 0.1.1, DA1 to DA9: `C:\DEV\VM Website\dev plans\2026-12-07-downloads-012-ask.md`). The side lane handed `modules/downloads/` to the main lane until it lands. DA9 asks for a way to leave downloads' account card off, a site option of downloads' own (hook 12). The owner wants it measured before merge ("Measure first"): it lands on VM Website's word.
+- **downloads 0.1.2 is next** (VM Website's board check of downloads 0.1.1, DA1 to DA9: `C:\DEV\VM Website\dev plans\2026-12-07-downloads-012-ask.md`). The side lane handed `modules/downloads/` to the main lane until it lands. DA9 asks for a way to leave downloads' account card off, a site option of downloads' own (hook 12). The owner wants it measured before merge ("Measure first"): it lands on VM Website's word. Left from downloads 0.1.0 (#221): `GET /mine` answers every purchase, not a cursor page as SPEC asks of lists, for 0.1.2 to page or to keep as a Known limit.
 - **The side lane** is on community 0.2.0, direct messages. First, in its own PR (#229), hook 11's third part, account pages (`refs.py`'s `PAGES`, `kernel.refs.pages`, decision 0090), with roster 0.1.4 filling it, for DM1, an Artist's card linking their roster page. The owner approved its contract (`dev plans/contracts/account-pages.md`) as written on 2026-12-07; SPEC 6, 7 and the change log change with it.
 - **Step 2b** waits for the owner's CORS and VM Website's measures. **Step 4** is measured and deployed by VM Website (community 0.1.3, Dev 42).
 
 ## Next
 
-1. **Main lane:** `dev plans/2026-12-07-next-session-m5a-downloads-and-gate.md`: downloads 0.1.2 (DA1 to DA9); the owner's word on the gate's questions; then K2's steps 9 and 11, which decision 0029 puts before the site's launch, contract first and only on the owner's word.
+1. **Main lane:** `dev plans/2026-12-07-next-session-m5a-downloads-and-gate.md`: downloads 0.1.2 (DA1 to DA9); the owner's word on the gate's questions; then K2's steps 9 to 11 (decision 0029: 9 and 11 before the site's launch; step 10's invites were due before the site's step 4, which went out without them, so their timing is the owner's call, and its API keys come after), contract first and only on the owner's word.
 2. **Side lane:** `dev plans/2026-12-07-side-lane-account-pages-and-dms.md`: account pages (#229), then community 0.2.0 with the gate's community gaps.
 3. **VM Website** takes shop 0.1.3, and measures downloads 0.1.2 before it lands.
 
 ## Open questions for the owner
 
 - **The v1.0 gate** (the evidence's "For the owner"): the freeze (a decision record, 0091 is free, and SPEC's change log), only on your word; the 19 auth contract tests for K2's steps 9 to 11 staying expected failures at v1.0; a Stripe test order on staging before the freeze; community's gaps in 0.2.0 or a 0.1.4 first; whether `mechframe check` names a copied `MODULE.md` missing a section (SPEC section 12).
-- **K2's steps 9 and 11** (decision 0029: before the site's launch): start now, contract first?
+- **K2's steps 9 to 11** (decision 0029): start now, contract first? Steps 9 and 11 come before the site's launch. Step 10's invites were due before the site's step 4, which is deployed without them: still wanted, and before the launch? (roster's "Invite an artist" waits on them.) Its API keys come after.
 - **The side lane's two kernel asks:** `auth.user.verified` carrying the address it confirmed, and a way to read a listener's oldest queued job.
 - **A public `is_live` for modules** (a kernel contract change): community's socket can't read the kernel's private session lifetimes (#214).
+- **Two kernel contracts downloads 0.1.0 left (#221):** hook 11's delete and a new reference to the same thing can both commit (read, not locked), for media, featured and downloads alike; the kernel's admin routes and nav entries name one permission, so a role with only `downloads.access.manage` can't open Downloads ("any of" would let it).
+- **Community's open items (#218):** CM3's Artists aren't links yet (account pages, #229, make the link possible); two Vibrant Mindz phrases drawn in every theme.
 - **Guest erasure (#219), for you to confirm:** a guest's checkout still pending at erasure keeps the buyer's details once paid (shop's Known limits).
 - **Stripe:** test keys on staging and the webhook endpoint in Stripe's dashboard. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
 - **Clean-up:** old worktrees (each `node_modules` junction needs `cmd /c rmdir` first) and the ledger's old assets. `.claude/worktrees/featured-f5-f6-players-44be67` is the side lane's live one until #229 lands; `roster-contract-owner-a7eeaa` belongs to neither lane.
@@ -37,8 +39,8 @@ Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner'
 ## Notes
 
 - **IDs:**
-  - **Main lane:** used none. It has 0091 and 0093, and `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018` and `media_0003`.
-  - **Side lane:** 0090 is account pages'. It has 0079 and 0092, and `community_0002`, `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020` and `downloads_0002`.
+  - **Main lane:** used none. It has 0091 and 0093, and `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018`, `media_0003` and `downloads_0002` (with downloads 0.1.2).
+  - **Side lane:** 0090 is account pages'. It has 0079 and 0092, and `community_0002`, `community_0003`, `discography_0004`, `embeds_0001` and `kernel_0020`.
 - **Traps met:**
   - Coverage leaves a never-imported file out of the report when its folder isn't a package (a module's folder, its `backend/`): `include_namespace_packages`.
   - PowerShell drops the double quotes inside an argument to a native command: a GraphQL query with string literals breaks; pass them as variables (`-f o=mechframe`).

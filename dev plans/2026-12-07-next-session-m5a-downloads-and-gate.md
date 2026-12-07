@@ -1,4 +1,4 @@
-# Next session, main lane (M5a): downloads 0.1.2, the gate's calls, then K2's steps 9 and 11
+# Next session, main lane (M5a): downloads 0.1.2, the gate's calls, then K2's steps 9 to 11
 
 Written 2026-12-07 at M4z's close, from the verified state. Start in the main checkout, `C:\DEV\AI-DevKit`, on `main`.
 
@@ -23,13 +23,13 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 4. The job, in order
 
-1. **downloads 0.1.2**, VM Website's board check of 0.1.1, DA1 to DA9: `C:\DEV\VM Website\dev plans\2026-12-07-downloads-012-ask.md`, measures in `...-take-downloads-011.md`. `modules/downloads/` is yours until it lands (the side lane agreed). One PR, each item tested as `modules/shop/tests/e2e/boards.spec.ts` measures, at 1440 and 390. DA9 is a site option of downloads' own (hook 12, decision 0082), the card staying when none is given. **The owner wants it measured before merge** ("Measure first", relayed by VM Website): send VM Website the PR number and head at push, hold the landing for its word, then send it the sha. Later shop items go in shop 0.1.4 the same way.
+1. **downloads 0.1.2**, VM Website's board check of 0.1.1, DA1 to DA9: `C:\DEV\VM Website\dev plans\2026-12-07-downloads-012-ask.md`, measures in `...-take-downloads-011.md`. `modules/downloads/` is yours until it lands (the side lane agreed). One PR, each item tested as `modules/shop/tests/e2e/boards.spec.ts` measures, at 1440 and 390. DA9 is a site option of downloads' own (hook 12, decision 0082), the card staying when none is given. **The owner wants it measured before merge** ("Measure first", relayed by VM Website): send VM Website the PR number and head at push, hold the landing for its word, then send it the sha. `GET /mine` has no cursor (SPEC's lists, #221): page it here or keep it as a Known limit. Later shop items go in shop 0.1.4 the same way.
 2. **The gate's calls:** "For the owner" in `dev plans/2026-12-06-v1-gate-evidence.md`. The freeze (decision 0091) only on their word, after the side lane's community gaps.
-3. **K2's steps 9 and 11** (decision 0029: OAuth; deletion with grace, data export, abuse protection, the remaining security mails), before the site's launch. Ask first; then the contract, then the build from SPEC 14.13's expected failures (`kernel/tests/contract/`).
+3. **K2's steps 9 to 11** (decision 0029): 9 (OAuth) and 11 (deletion with grace, data export, abuse protection, the remaining security mails) before the site's launch; 10's invites were due before the site's step 4, which went out without them (their timing is the owner's call), its API keys after. Ask first; then the contract, then the build from SPEC 14.13's expected failures (`kernel/tests/contract/`).
 
 ## 5. Ask the owner, don't decide
 
-`docs/HANDOFF.md`'s open questions: the gate's five, K2's start, the side lane's two kernel asks, a public `is_live`, guest erasure, Stripe's test keys and webhook, the bucket's CORS, clean-up, two wordings. Also kernel contracts: hook 11's delete racing a new reference; "any of" permissions on admin routes.
+`docs/HANDOFF.md`'s open questions: the gate's five, K2's start, the side lane's two kernel asks, a public `is_live`, guest erasure, Stripe's test keys and webhook, the bucket's CORS, clean-up, two wordings. Also kernel contracts: hook 11's delete racing a new reference; "any of" permissions on admin routes. Community's open items: CM3's Artists as links; two Vibrant Mindz phrases in every theme.
 
 ## 6. Environment and traps
 
