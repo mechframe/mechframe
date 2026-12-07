@@ -9,10 +9,12 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { OrderActionParts } from "@/kernel";
 import { renderWithKernel, testUser } from "@/kernel/testing";
 
 import AccountDownloads from "../../web/AccountDownloads";
-import { browser, described, size, usesLeft } from "../../web/api";
+import { MANAGE_ACCESS, browser, described, size, usesLeft } from "../../web/api";
+import downloads from "../../web/module.web";
 import KeyPage from "../../web/pages/KeyPage";
 import AdminDownloads from "../../web/pages/AdminDownloads";
 import ResendLinks from "../../web/ResendLinks";
@@ -213,6 +215,50 @@ describe("Resend download links", () => {
     await userEvent.click(screen.getByRole("button", { name: "Resend download links" }));
     expect(await screen.findByText("Download links sent again. The old ones stop working.")).toBeInTheDocument();
     expect(asked.map((each) => `${each.method} ${each.path}`)).toEqual([`POST /api/downloads/admin/orders/${ORDER}/resend`]);
+  });
+
+  // shop's order panel draws the slot `shop.order.actions` through the kernel's
+  // `OrderActionParts` (decision 0089); downloads' binding fills it with this part.
+  const paid = { orderId: ORDER, number: 1001, status: "paid", delivers: [{ type: "downloads.file", id: FILE }] } as const;
+
+  it("fills shop's order actions: the panel offers it to staff who manage access", async () => {
+    const asked = serve({ [`POST /api/downloads/admin/orders/${ORDER}/resend`]: { status: 200, body: { sent: 2 } } });
+    renderWithKernel(<OrderActionParts {...paid} />, {
+      modules: [downloads],
+      session: testUser({ roles: ["member", "admin"], permissions: [MANAGE_ACCESS] }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Resend download links" }));
+    expect(await screen.findByText("Download links sent again. The old ones stop working.")).toBeInTheDocument();
+    expect(asked.map((each) => `${each.method} ${each.path}`)).toEqual([`POST /api/downloads/admin/orders/${ORDER}/resend`]);
+  });
+
+  it("isn't on the panel for staff who can't manage access, or while downloads is off", async () => {
+    serve({});
+    const shopOnly = renderWithKernel(<OrderActionParts {...paid} />, {
+      modules: [downloads],
+      session: testUser({ roles: ["member", "editor"], permissions: ["shop.order.manage"] }),
+    });
+    // The lazy part would have loaded by now had the slot offered it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(shopOnly.container.querySelector("button")).toBeNull();
+    shopOnly.unmount();
+    const off = renderWithKernel(<OrderActionParts {...paid} />, {
+      modules: [downloads],
+      on: [],
+      session: testUser({ roles: ["member", "admin"], permissions: [MANAGE_ACCESS] }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(off.container.querySelector("button")).toBeNull();
+  });
+
+  it("says so when the order has nothing left to send", async () => {
+    serve({ [`POST /api/downloads/admin/orders/${ORDER}/resend`]: problem(404, "downloads.nothing_to_send", "This order has no downloads to send.") });
+    renderWithKernel(<OrderActionParts {...paid} />, {
+      modules: [downloads],
+      session: testUser({ roles: ["member", "admin"], permissions: [MANAGE_ACCESS] }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Resend download links" }));
+    expect(await screen.findByText("This order has no downloads to send.")).toBeInTheDocument();
   });
 });
 

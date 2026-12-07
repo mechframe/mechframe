@@ -1,22 +1,14 @@
-// "Resend download links" on a paid order (the slot `shop.order.actions`, which shop
-// 0.1.1 draws; decision 0089): every download the order delivered mailed again with
-// new links. It draws nothing unless the order is paid and delivers a downloads file.
-// Its props are shop's `OrderActionProps`, typed here until the kernel exports them.
-import { ApiProblem, Button, useToast } from "@/kernel";
+// "Resend download links" on a paid order: downloads' part of the slot
+// `shop.order.actions` (decision 0089), which shop's order panel draws through the
+// kernel's `OrderActionParts` for a paid order with nothing to ship. Every download the
+// order delivered is mailed again with new links. It draws nothing unless the order is
+// paid and delivers a file of downloads'; the binding offers it only to those who hold
+// `downloads.access.manage`, the permission its route asks for.
+import { ApiProblem, Button, useToast, type OrderActionPartProps } from "@/kernel";
 
-import { MANAGE_ACCESS, RESEND_ORDER, TYPE, useApiMutation } from "./api";
+import { RESEND_ORDER, TYPE, useApiMutation } from "./api";
 
-export type OrderActionProps = {
-  orderId: string;
-  number: number;
-  status: "pending" | "paid" | "expired" | "refunded";
-  delivers: { type: string; id: string }[];
-};
-
-/** Who may press it: those who hold this. */
-export const PERMISSION = MANAGE_ACCESS;
-
-export default function ResendLinks({ orderId, status, delivers }: OrderActionProps) {
+export default function ResendLinks({ orderId, status, delivers }: OrderActionPartProps) {
   const toast = useToast();
   const resend = useApiMutation("post", RESEND_ORDER);
   if (status !== "paid" || !delivers.some((thing) => thing.type === TYPE)) return null;

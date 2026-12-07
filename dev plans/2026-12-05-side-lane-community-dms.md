@@ -27,3 +27,8 @@ Written 2026-12-05 by the main lane (M4y), after shop 0.1.1 (#222) and community
 - **Pushes:** push once, then batch the review fixes; reply on each thread and resolve it by its own id.
 - **Landing:** merge `main` into the branch, run the targeted set, then one chain: fetch, the ancestor check, push to `main`, then delete the branches (`&&`). Ask the main lane first if it's waiting on CI.
 - **Reporting:** in each PR and in a "Result" section you add here, never in `docs/HANDOFF.md`.
+
+## Result
+
+- **downloads 0.1.1 (#225, M25):** `ResendLinks` fills `shop.order.actions` for `downloads.access.manage` (the part takes the kernel's `OrderActionPartProps`); Vitest through `OrderActionParts` (seen failing first; a mutant without the permission caught); `order-actions.spec.ts` in the `marketplace` project, both themes with axe, 2 passed locally. MODULE.md gains "Source and license" (the main lane's ask, SPEC 17's eighth), so its gate check lands after this.
+- **For community 0.2.0, from the main lane's gate evidence (2026-12-06):** JSON-LD on community's public pages (SPEC 16's Public pages row); a member's 403 on all five admin writes, not only `GET /admin/channels`; axe on `/community`'s first view (no channel); and `tests/backend/test_live.py::test_who_is_online_goes_out_when_it_changes_and_expires`, which failed once under heavy CPU (the Online member gone after `later.by(seconds=76)`, line 632).
