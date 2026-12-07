@@ -1,60 +1,53 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-05 to 06, Claude Code on the owner's machine, session M4y, the main lane (the owner away on Remote Control; one context compaction partway through).
-- **Landed:** #222, shop 0.1.1 with the kernel's slot `shop.order.actions` (fbeba62), the Marketplace's third PR. The side lane landed #221, downloads 0.1.0 (99c0388), with the minimatch fix CI's audit needed, then #224, community 0.1.3 (d363cd6): VM Website's board patch of 0.1.2 (CM7 to CM21, CA9 to CA11; CM18 and CM20 kept as built), Codex's fix for Edit on a thread's root, and filelock 4.3.3 for pip-audit's CVEs.
-- **Open:** nothing. The side lane takes downloads 0.1.1 next.
-- **`main`** holds #224 on #222 on #221, then this docs PR (#223). Progress is 85% (53 of 62). Step 5 (the Marketplace) has every module in; VM Website takes shop next, and the v1.0 gate waits on community.
+Overwritten every session. This one: 2026-12-06 to 07, Claude Code on the owner's machine, session M4z, the main lane (one context compaction partway through).
+- **Landed:** #227, the v1.0 gate's two CI checks with payments 0.1.5, shop 0.1.2 and social 0.1.1 (d9bc157); #228, shop 0.1.3, VM Website's board check of 0.1.1 (b7157bd). The side lane landed #225, downloads 0.1.1 (6899d1b).
+- **Open:** #229, the side lane's account pages (hook 11's `PAGES`, roster 0.1.4), at 9f5bc3f: CI and end-to-end green, no review threads; it merges `main` before it lands. Dependabot's #226 is closed, its setup-node bump taken in #227.
+- **`main`** holds #228 on #227 on #225, then this docs PR (#230). Progress is 85% (53 of 62). The v1.0 gate's evidence is written; the freeze is the owner's word.
 
 ## State
 
-- **shop 0.1.1 (#222, decision 0089):** Marketplace › Products, the product editor and Orders, drawn to VM Website's AdminProducts and AdminOrders boards (`dev plans/contracts/marketplace.md`; its "Changes after approval" has the 0.1.1 entry).
-  - **Products:** search, the category chips, a cursor; rows say who handles each, ships, pre-order and stock.
-  - **The editor** (no board; on the kit): words with a server preview (`POST /admin/preview`), pictures, category and tags through taxonomy, About and Delivers through `/admin/refs`, variants, the version on save with the kit's three-way merge, publish, unpublish, delete held by `shop.in_use`.
-  - **Orders:** the note with Ship the oldest, five views with counts, the order beside the list at its own address, ship with tracking, refund before shipping (asked first), resend the receipt, Export. The shipping rates are folded under Orders.
-  - **The slot** `shop.order.actions` (`OrderActionParts`, as `ShareParts`): downloads 0.1.0 has the part, "Resend download links"; a downloads 0.1.1 patch fills the slot.
-  - **Answers gained** what the boards draw, shop's own: product rows' `stock`, `ships`, `preorder`, `handled_by`; order rows' `summary`, `ships`, `member`, `refund_asked`; `oldest_to_ship`; an order's `picture`.
-  - **The review** (Codex, then CodeRabbit's 6), each fix with a test seen failing first and a mutant caught:
-    - the tags box keeps typed words and shows tags a merge brings in;
-    - the rates have a version, made from the same read as the rates: a save from an older read is 409 `shop.rates_changed` with the rates now, and the editor offers "Show theirs";
-    - a refunded order that would have shipped says "Not shipped" (`ships` on a row);
-    - an order opens without its picture while public storage is off;
-    - a new product keeps what was typed while it was being made; a conflict resolved keeps what was typed while it was asked.
-  - **Tests:** backend and contract (shop's suite), 22 Vitest, e2e (`shop.spec.ts`: made, published, bought on the fake's page, shipped, a second refunded, both themes with axe; `boards.spec.ts` at 1440, 960, 961 and 390).
-  - **E2E projects:** shop's specs run after payments' (`marketplace` depends on `payments`, which disconnects Stripe to measure its board); `--no-deps` runs them alone.
-- **downloads 0.1.0 (#221), the side lane's (decision 0088):** private files granted through hook 9 and downloaded by signed links, keys mailed once paid, revoked on refund. Its Result is in `dev plans/done/2026-12-04-side-lane-downloads.md`, with what it left:
-  - hook 11: a delete and a new reference to the same thing can both commit (read, not locked), for media, featured and downloads alike: the kernel's `refs` to close;
-  - the kernel's admin routes and nav entries name one permission; "any of" would let a role with only `downloads.access.manage` open Downloads;
-  - `GET /mine` answers every purchase, not a cursor page as SPEC asks of lists.
-- **Step 2b** waits for the owner's CORS and VM Website's measures. **Step 4** waits for VM Website's measures of community 0.1.3.
+- **The v1.0 gate** (SPEC 19, decision 0005): `dev plans/2026-12-06-v1-gate-evidence.md`. Every SPEC 16 row passes for blog 0.1.10, community 0.1.3 and payments when measured; two rows weren't checked in CI for any module, and #227 checks them:
+  - **Each module's coverage:** pyproject's coverage source gains `modules` (tests, migrations, the template and scaffolds left out; `include_namespace_packages`, so a backend file no test imports counts), and `tools.module_coverage` holds each built module to 85 % of its lines from CI's `coverage.json`. On #227's run every module is over 85 %; the lowest are shop 92.08, downloads 92.64 and comments 92.53.
+  - **`MODULE.md`'s eight sections** (SPEC 17), checked by `tools.validate_schemas`, outside code fences as CommonMark reads them; a PR changing only a `MODULE.md` runs the Python job.
+  - **Folded in:** payments 0.1.5 (Source and license; the settings route's 401 and 403 tested), shop 0.1.2 (Source and license; `shop.spec.ts`'s race with downloads' spec), social 0.1.1 (all eight sections), setup-node 7.2.0 (Dependabot's #226).
+  - **Left for the side lane:** community's three gaps (JSON-LD on its pages, a member's 403 on each admin write, axe on `/community`'s first view), in 0.2.0 or a 0.1.4 first: the owner's call.
+- **shop 0.1.3 (#228):** VM Website's SP5 (the picture and the name in one cell under one head, Product), SP9 (the foot as the kit's Accordion) and SO2 (an order's facts in the font's own line), then SO6 and SO7 from its measure of the PR (the order's number and item line in the font's own line), measured in `boards.spec.ts` at 1440 and 390. It landed on VM Website's word after its second measure (the owner: "Measure before merge"); SP5's last difference, the board's colspan, went to the board (the owner: "Redraw board to one cell"). VM Website's record: `C:\DEV\VM Website\dev plans\2026-12-06-take-shop-011.md` (read only).
+- **downloads 0.1.2 is next** (VM Website's board check of downloads 0.1.1, DA1 to DA9: `C:\DEV\VM Website\dev plans\2026-12-07-downloads-012-ask.md`). The side lane handed `modules/downloads/` to the main lane until it lands. DA9 asks for a way to leave downloads' account card off, a site option of downloads' own (hook 12). The owner wants it measured before merge ("Measure first"): it lands on VM Website's word.
+- **The side lane** is on community 0.2.0, direct messages. First, in its own PR (#229), hook 11's third part, account pages (`refs.py`'s `PAGES`, `kernel.refs.pages`, decision 0090), with roster 0.1.4 filling it, for DM1, an Artist's card linking their roster page. The owner approved its contract (`dev plans/contracts/account-pages.md`) as written on 2026-12-07; SPEC 6, 7 and the change log change with it.
+- **Step 2b** waits for the owner's CORS and VM Website's measures. **Step 4** is measured and deployed by VM Website (community 0.1.3, Dev 42).
 
 ## Next
 
-1. **Main lane:** `dev plans/2026-12-05-next-session-m4z-shop-take-and-gate.md`: VM Website's take of shop 0.1.1 (patches as 0.1.2), then the v1.0 gate's evidence for the owner (SPEC 19, decision 0005).
-2. **Side lane:** `dev plans/2026-12-05-side-lane-community-dms.md`: downloads 0.1.1 (the slot filled), then community 0.2.0, direct messages, to its approved contract (`dev plans/contracts/community-dms.md`).
-3. **VM Website** (Dev 42 is the newest) takes shop 0.1.1 now, and measures community 0.1.3.
+1. **Main lane:** `dev plans/2026-12-07-next-session-m5a-downloads-and-gate.md`: downloads 0.1.2 (DA1 to DA9); the owner's word on the gate's questions; then K2's steps 9 and 11, which decision 0029 puts before the site's launch, contract first and only on the owner's word.
+2. **Side lane:** `dev plans/2026-12-07-side-lane-account-pages-and-dms.md`: account pages (#229), then community 0.2.0 with the gate's community gaps.
+3. **VM Website** takes shop 0.1.3, and measures downloads 0.1.2 before it lands.
 
 ## Open questions for the owner
 
-- **The side lane's two kernel asks** (seam changes, so yours): `auth.user.verified` carrying the address it confirmed, and a way to read a listener's oldest queued job.
+- **The v1.0 gate** (the evidence's "For the owner"): the freeze (a decision record, 0091 is free, and SPEC's change log), only on your word; the 19 auth contract tests for K2's steps 9 to 11 staying expected failures at v1.0; a Stripe test order on staging before the freeze; community's gaps in 0.2.0 or a 0.1.4 first; whether `mechframe check` names a copied `MODULE.md` missing a section (SPEC section 12).
+- **K2's steps 9 and 11** (decision 0029: before the site's launch): start now, contract first?
+- **The side lane's two kernel asks:** `auth.user.verified` carrying the address it confirmed, and a way to read a listener's oldest queued job.
 - **A public `is_live` for modules** (a kernel contract change): community's socket can't read the kernel's private session lifetimes (#214).
-- **Guest erasure (#219), my call, for you to confirm:** a guest's checkout still pending at erasure keeps the buyer's details once paid. shop's `MODULE.md` Known limits.
-- **Community's open items (#218):** CM3's Artists aren't links yet; two Vibrant Mindz phrases drawn in every theme.
-- **Stripe:** test keys on staging and the webhook endpoint in Stripe's dashboard, for a test order there.
-- **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
-- **Clean-up:** the old worktrees (each `node_modules` junction needs `cmd /c rmdir` first) and the ledger's old assets.
+- **Guest erasure (#219), for you to confirm:** a guest's checkout still pending at erasure keeps the buyer's details once paid (shop's Known limits).
+- **Stripe:** test keys on staging and the webhook endpoint in Stripe's dashboard. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
+- **Clean-up:** old worktrees (each `node_modules` junction needs `cmd /c rmdir` first) and the ledger's old assets. `.claude/worktrees/featured-f5-f6-players-44be67` is the side lane's live one until #229 lands; `roster-contract-owner-a7eeaa` belongs to neither lane.
 - **Wording:** other modules' dates in TimeAgo's US order; a video's captions "Replace" as "Replace captions".
 
 ## Notes
 
 - **IDs:**
-  - **Main lane:** used 0089. It has 0091 and 0093, and `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018` and `media_0003`.
-  - **Side lane:** used 0088 and `downloads_0001`. It has 0079, 0090 and 0092, and `community_0002`, `discography_0004`, `embeds_0001`, `kernel_0020` and `downloads_0002`.
+  - **Main lane:** used none. It has 0091 and 0093, and `shop_0002`, `comments_0002`, `blog_0002`, `kernel_0018` and `media_0003`.
+  - **Side lane:** 0090 is account pages'. It has 0079 and 0092, and `community_0002`, `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020` and `downloads_0002`.
 - **Traps met:**
-  - React Router renders a navigation as a transition: a Vitest test that checks right after the address changes sees the old page. Let it land (`act` and a short wait).
-  - TanStack Query tells its observers on a timer, and structural sharing copies a changed answer: a mutant that "should" fail can pass through a sync that runs anyway. Test the case that tells them apart.
-  - Vitest is silent for passing tests: `--silent=false` shows `console.log`.
-  - A tool parameter turns a typed `\n` inside a heredoc into a real line break: build it with `chr(92)` or avoid it.
-- **Still true:** no full local suite before a push. CI's full suite (about 20 minutes) gates landing, and Auto-fix doesn't wake on success.
+  - Coverage leaves a never-imported file out of the report when its folder isn't a package (a module's folder, its `backend/`): `include_namespace_packages`.
+  - PowerShell drops the double quotes inside an argument to a native command: a GraphQL query with string literals breaks; pass them as variables (`-f o=mechframe`).
+  - `Tee-Object` writes a BOM a Python reader then sees: read with `utf-8-sig`.
+  - Black splits a long condition across lines, so a mutant made by replacing one line of text misses it: cut whole lines in a Python script.
+  - A Playwright `.mf-table` locator is the `<table>` itself; looking for a `table` inside it times out.
+  - Other projects' builds and suites at 100 % CPU starved the e2e server, whose start passed Playwright's 120 s twice. A throwaway config with a longer `webServer.timeout` worked, but it must keep the repo config's `testIgnore`, or it runs the worktrees' stale specs.
+  - A web font's `line-height: normal` is the font's own line (23px for 18px Big Shoulders, 18px for 14px Geist): what a board draws where its CSS sets no line-height.
+- **Still true:** no full local suite before a push; CI's full suite (about 20 minutes) gates landing, and Auto-fix doesn't wake on success.
 
 ## Warnings
 

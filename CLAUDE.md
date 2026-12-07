@@ -10,7 +10,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-05)
+## Current state (2026-12-07)
 
 - **v1.0 is at 85%** (53 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029).
@@ -27,12 +27,12 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | media | 0.2.4 |
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
-  | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.0 |
+  | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.1 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.3 |
-  | payments, shop, downloads | 0.1.4, 0.1.1, 0.1.0 |
+  | payments, shop, downloads | 0.1.5, 0.1.3, 0.1.1 |
   | community | 0.1.3 |
 
-  Each one's `MODULE.md` and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
+  Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
   - It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed.
   - Its steps 1 to 3 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
@@ -41,27 +41,27 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - **Left:** the owner's CORS at Cloudflare and a staging upload, and VM Website's measures (the contract's §7 Live).
 - **Step 5, the Marketplace,** to its approved contract (`dev plans/contracts/marketplace.md`), has every module in:
   - payments 0.1.0 (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217);
-  - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates, and 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards;
-  - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links.
-- **Next, main lane** (`dev plans/2026-12-05-next-session-m4z-shop-take-and-gate.md`): VM Website's take of shop 0.1.1 (as 0.1.2), then the v1.0 gate's evidence for the owner (SPEC 19, decision 0005).
-- **Side lane** (`dev plans/2026-12-05-side-lane-community-dms.md`): downloads 0.1.1 (the slot filled), then community 0.2.0, direct messages.
-  - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2. VM Website measures it next.
+  - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates; 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards; 0.1.3 (#228, b7157bd), VM Website's board check of 0.1.1;
+  - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders.
+- **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`. Every SPEC 16 row passes for blog, community and payments when measured, and #227 (d9bc157) checks in CI the two that weren't. Left: community's three gaps (the side lane's), then the freeze, only on the owner's word.
+- **Next, main lane** (`dev plans/2026-12-07-next-session-m5a-downloads-and-gate.md`): downloads 0.1.2, VM Website's board check of 0.1.1 (DA1 to DA9; `modules/downloads/` is the main lane's until it lands); the gate's questions to the owner; then K2's steps 9 and 11 (decision 0029, before the site's launch), contract first, on the owner's word.
+- **Side lane** (`dev plans/2026-12-07-side-lane-account-pages-and-dms.md`): account pages, hook 11's third part (#229, decision 0090, its contract approved by the owner), then community 0.2.0, direct messages, with the gate's three community gaps.
+  - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2, measured and deployed by VM Website.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-05, Eastern (Claude Code, the owner's machine, the owner away on Remote Control): session M4y, the main lane.
+2026-12-06 to 07, Eastern (Claude Code, the owner's machine, the owner on Remote Control): session M4z, the main lane.
 
-- **#222, shop 0.1.1, landed (fbeba62):** the Marketplace's third PR (`dev plans/contracts/marketplace.md` §2 B, decision 0089).
-  - Marketplace › Products, the product editor and Orders, drawn to VM Website's AdminProducts and AdminOrders boards; the shipping rates folded under Orders.
-  - The kernel's slot `shop.order.actions` (`OrderActionParts`), for downloads' "Resend download links".
-  - Answers gained what the boards draw (stock, who handles a product, an order's summary, `ships`, the oldest to ship, its picture) and `POST /admin/preview`.
-  - Tests first: shop's backend and contract suites, 22 Vitest, e2e of the whole flow in both themes with axe, and board checks at 1440, 960, 961 and 390.
-  - The review (Codex's, then CodeRabbit's 6) answered in three pushes, each fix with a test seen failing first and a mutant: the tags box, rates kept through a background read and versioned (409 `shop.rates_changed`, the version made from the same read as the rates), "Not shipped" on a refunded order that would have shipped, an order without its picture while storage is off, and two editor fixes (typing during a create, and during a conflict).
-  - shop's specs run after payments' in their own Playwright project (`marketplace`).
-- **The side lane** landed downloads 0.1.0 (#221, 99c0388), with the minimatch fix CI's audit needed, then community 0.1.3 (#224, d363cd6), VM Website's board patch of 0.1.2, with filelock 4.3.3 for pip-audit.
+- **The v1.0 gate's evidence** (`dev plans/2026-12-06-v1-gate-evidence.md`): SPEC 16's rows for blog 0.1.10, community 0.1.3 and payments, each with its run, coverage, `module-contract-lint`, e2e and axe. Every row passes when measured; two weren't checked in CI for any module, and community has three gaps (the side lane's). The questions for the owner are in its last section.
+- **#227 landed (d9bc157):** the two rows in CI. pyproject's coverage source gains `modules`, with `include_namespace_packages`, and `tools.module_coverage` holds each module's backend to 85 % from CI's `coverage.json`. `tools.validate_schemas` checks `MODULE.md`'s eight sections, fences read as CommonMark does, and a doc-only PR runs the Python job.
+  - Folded in: payments 0.1.5, shop 0.1.2 and social 0.1.1 (their sections; payments' settings route's 401 and 403 tested; `shop.spec.ts`'s race with downloads' spec), and setup-node 7.2.0 (Dependabot's #226).
+  - The review (Codex 1, CodeRabbit 2) answered in one push, each fix with a test seen failing first; the fence rules with two mutants.
+- **#228, shop 0.1.3 (b7157bd):** VM Website's board check of 0.1.1 (SP5, SP9, SO2, then SO6 and SO7 from its measure of the PR), measured in `boards.spec.ts` at 1440 and 390, landed on VM Website's word after its second measure (the owner: "Measure before merge"). SP5's last difference went to the board (the owner: "Redraw board to one cell").
+- **downloads 0.1.2** (VM Website's DA1 to DA9) is the main lane's next job, measured by VM Website before it lands (the owner: "Measure first"); the side lane handed `modules/downloads/` over until it lands.
+- **The side lane** landed downloads 0.1.1 (#225, 6899d1b) and starts account pages, then community 0.2.0.
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order
