@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp, testUser } from "../../testing";
-import { defineModule } from "../modules";
+import { defineModule, defineSite } from "../modules";
 import { problem, routedFetch, type Answer } from "../test-fetch";
 
 // The screens load lazily; import them once before the tests, so none waits on a first import.
@@ -76,6 +76,23 @@ describe("the account page", () => {
     });
     renderApp({ path: "/account", session: me, modules: [shop] });
     expect(await within(await card("Your orders")).findByText("No orders yet.")).toBeInTheDocument();
+  });
+
+  // Decision 0093 (VM Website's DA9): a site that draws a module's account page itself
+  // leaves that module's card off here; the other modules' cards stay.
+  it("leaves off the cards of the modules the site names", async () => {
+    page();
+    const section = (id: string, title: string) =>
+      defineModule({
+        id,
+        routes: { public: [], member: [], admin: [] },
+        slots: { "account.section": [{ id, title, lazy: () => Promise.resolve({ default: () => <p>{title} here.</p> }) }] },
+      });
+    const site = defineSite({ routes: { public: [], member: [] }, leaveOff: { "account.section": ["downloads"] } });
+    renderApp({ path: "/account", session: me, modules: [section("downloads", "Downloads"), section("shop", "Your orders")], sitePages: site });
+    expect(await within(await card("Your orders")).findByText("Your orders here.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Downloads" })).toBeNull();
+    expect(screen.queryByText("Downloads here.")).toBeNull();
   });
 });
 
