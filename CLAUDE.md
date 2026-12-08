@@ -13,12 +13,13 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 ## Current state (2026-12-07)
 
 - **v1.0 is at 85%** (53 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
-  - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029).
+  - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029); step 9's contract, outside sign-in, is approved (`dev plans/contracts/k2-oauth.md`, 2026-12-07).
   - `mechframe upgrade kernel` is in (#111, #114; decision 0053).
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
   - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
   - `events.listeners(name)` names the modules that hear an event (#219, decision 0087).
   - The slot `shop.order.actions`, drawn by `OrderActionParts`, puts other modules' actions on an order (#222, decision 0089).
+  - A site leaves a module's account card off with `defineSite`'s `leaveOff: { "account.section": [ids] }` (#232, decision 0093).
 - **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses, uploads and account pages (#153, #179, #229; decisions 0072, 0081 and 0090); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
@@ -29,8 +30,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.1 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.4 |
-  | payments, shop, downloads | 0.1.5, 0.1.3, 0.1.1 |
-  | community | 0.1.3 |
+  | payments, shop, downloads | 0.1.5, 0.1.3, 0.1.2 |
+  | community | @@COMMUNITYVER@@ |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -42,10 +43,10 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 5, the Marketplace,** to its approved contract (`dev plans/contracts/marketplace.md`), has every module in:
   - payments 0.1.0 (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217);
   - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates; 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards; 0.1.3 (#228, b7157bd), VM Website's board check of 0.1.1;
-  - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders.
-- **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`. Every SPEC 16 row passes for blog, community and payments when measured but two: community's Public pages still fails (no JSON-LD), and payments' Docs is fixed in #227 (d9bc157), which also checks in CI the two rows that weren't. Left: community's three gaps (the side lane's), then the freeze, only on the owner's word.
-- **Next, main lane** (`dev plans/2026-12-07-next-session-m5a-downloads-and-gate.md`): downloads 0.1.2, VM Website's board check of 0.1.1 (DA1 to DA9; `modules/downloads/` is the main lane's until it lands); the gate's questions to the owner; then K2's steps 9 to 11 (decision 0029: 9 and 11 before the site's launch; step 10's invites were due before the site's step 4, which went out without them, so their timing is the owner's call, and its API keys come after), contract first, on the owner's word.
-- **Side lane** (`dev plans/2026-12-07-side-lane-account-pages-and-dms.md`): account pages, hook 11's third part, landed (#229, d9ef5fa, decision 0090, its contract approved by the owner) with roster 0.1.4; next, community 0.2.0, direct messages, with the gate's three community gaps.
+  - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, @@231SHA@@), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232).
+- **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233, @@233STATE@@); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
+- **Next, main lane** (`dev plans/2026-12-07-next-session-m5b-k2-oauth.md`): K2 step 9's backend to its approved contract, test-first from the 11 OAuth contract cases, the web after VM Website's boards; then the owner's word on steps 11 and 10 (decision 0029: 11 before the site's launch; 10's invites' timing is the owner's call, its API keys after), contract first.
+- **Side lane** (`dev plans/2026-12-07-side-lane-community-021.md`): community 0.2.0, direct messages, with the gate's three community gaps (#233, @@233STATE@@); next, community 0.2.1 (VM Website's measure of 0.2.0, DM2, CM3's Artist links). Account pages, hook 11's third part, are in (#229, decision 0090).
   - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2, measured and deployed by VM Website.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
@@ -53,15 +54,13 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Last Completed Task
 
-2026-12-06 to 07, Eastern (Claude Code, the owner's machine, the owner on Remote Control): session M4z, the main lane.
+2026-12-07, Eastern (Claude Code, the owner's machine, the owner on Remote Control): session M5a, the main lane.
 
-- **The v1.0 gate's evidence** (`dev plans/2026-12-06-v1-gate-evidence.md`): SPEC 16's rows for blog 0.1.10, community 0.1.3 and payments, each with its run, coverage, `module-contract-lint`, e2e and axe. Every row passes when measured but community's Public pages (no JSON-LD, still failing) and payments' Docs (fixed in #227); two weren't checked in CI for any module, and community has three gaps (the side lane's). The questions for the owner are in its last section.
-- **#227 landed (d9bc157):** the two rows in CI. pyproject's coverage source gains `modules`, with `include_namespace_packages`, and `tools.module_coverage` holds each module's backend to 85 % from CI's `coverage.json`. `tools.validate_schemas` checks `MODULE.md`'s eight sections, fences read as CommonMark does, and a doc-only PR runs the Python job.
-  - Folded in: payments 0.1.5, shop 0.1.2 and social 0.1.1 (their sections; payments' settings route's 401 and 403 tested; `shop.spec.ts`'s race with downloads' spec), and setup-node 7.2.0 (Dependabot's #226).
-  - The review (Codex 1, CodeRabbit 2) answered in one push, each fix with a test seen failing first; the fence rules with two mutants.
-- **#228, shop 0.1.3 (b7157bd):** VM Website's board check of 0.1.1 (SP5, SP9, SO2, then SO6 and SO7 from its measure of the PR), measured in `boards.spec.ts` at 1440 and 390, landed on VM Website's word after its second measure (the owner: "Measure before merge"). SP5's last difference went to the board (the owner: "Redraw board to one cell").
-- **downloads 0.1.2** (VM Website's DA1 to DA9) is the main lane's next job, measured by VM Website before it lands (the owner: "Measure first"); the side lane handed `modules/downloads/` over until it lands.
-- **The side lane** landed downloads 0.1.1 (#225, 6899d1b) and account pages with roster 0.1.4 (#229, d9ef5fa); community 0.2.0 is next.
+- **#232 landed (f6e8411, decision 0093):** VM Website's DA9, a site leaving a module's account card off, as the kernel's `defineSite` option `leaveOff` (the owner chose the site's web code over a module option), applied in `withSite` where the site and modules meet, warning when a named module draws no card. SPEC 8.
+- **#231, downloads 0.1.2 (@@231SHA@@):** VM Website's board check of 0.1.1, DA1 to DA8, then DA14 from its measure of the PR (the cards' headings in the font's own line), measured in `boards.spec.ts` at 1440 and 390, landed on VM Website's word (the owner: "Fix on #231, then land"). Codex's double Allow more and CodeRabbit's long file names, each tested first; `GET /mine` keeps no cursor, a Known limit.
+- **The gate's answers** (the owner, each with its pros and cons): K2's tests stay expected failures at v1.0; Stripe's test order before the launch; community's gaps in 0.2.0; SPEC 16's Docs row names CI's check (decision 0094). The freeze waits.
+- **K2 step 9's contract** (`dev plans/contracts/k2-oauth.md`), approved as written: Google first, keys in admin Settings with host variables the fallback, VM Website's boards first.
+- **The side lane:** @@233LCT@@
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order
