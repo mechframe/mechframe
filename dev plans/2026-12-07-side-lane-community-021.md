@@ -8,8 +8,8 @@ Written 2026-12-07 by the main lane (M5a), from the verified state. You are the 
 
 ## The state (verified at M5a's close)
 
-- **`main`:** @@MAINSTATE@@.
-- **community** is at @@COMMUNITYVER@@; downloads 0.1.2 (#231) is in, and `modules/downloads/` is yours again.
+- **`main`:** the docs PR #234 on d639173 (#231, downloads 0.1.2) on f6e8411 (#232); your #233 (community 0.2.0) lands on green after merging `main`.
+- **community** is at 0.2.0 once #233 lands (0.1.3 before); downloads 0.1.2 (#231) is in, and `modules/downloads/` is yours again.
 
 ## The job
 

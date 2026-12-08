@@ -1,9 +1,9 @@
 # Handoff
 
 Overwritten every session. This one: 2026-12-07, Claude Code on the owner's machine, session M5a, the main lane (one context compaction partway through).
-- **Landed:** #232, a site leaving a module's account card off (f6e8411, decision 0093, VM Website's DA9); #231, downloads 0.1.2, VM Website's board check of 0.1.1 (@@231SHA@@), on VM Website's word after its measure. The side lane: @@233STATE@@.
+- **Landed:** #232, a site leaving a module's account card off (f6e8411, decision 0093, VM Website's DA9); #231, downloads 0.1.2, VM Website's board check of 0.1.1 (d639173), on VM Website's word after its measure. The side lane: community 0.2.0, direct messages, with the gate's three community rows, is open (#233, c02d565), landing on green once it merges `main` (the owner lifted VM Website's hold).
 - **Approved by the owner:** K2 step 9's contract, outside sign-in (`dev plans/contracts/k2-oauth.md`), and the v1.0 gate's answers (the evidence's "The owner's answers").
-- **`main`** holds @@MAINCHAIN@@, then this docs PR. Progress is 85% (53 of 62).
+- **`main`** holds #231 (d639173) on #232 (f6e8411) on the last docs PR (#230), then this docs PR. Progress is 85% (53 of 62).
 
 ## State
 

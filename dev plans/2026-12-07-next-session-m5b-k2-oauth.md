@@ -16,14 +16,14 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 3. The state (verified at the close)
 
-- **`main`:** @@MAINSTATE@@. The checkout is on `main`, clean.
-- **Open PRs:** @@OPENPRS@@.
+- **`main`:** the docs PR #234 on d639173 (#231, downloads 0.1.2) on f6e8411 (#232, decision 0093). The checkout is on `main`, clean.
+- **Open PRs:** the side lane's #233 (community 0.2.0) if it hasn't landed: it's the side lane's to land.
 - **Progress:** 85% (53 of 62). K2 step 9 is "Next".
 - **Deployed:** nothing of MechFrame's. **Half-done:** nothing of the main lane's.
 
 ## 4. The job, in order
 
-1. **K2 step 9's backend, one PR** (contract §2 to §4): Authlib in `requirements.in`, then `uv pip compile` as `requirements.txt`'s header says (hashes; and `docs/TESTING.md`, `CLAUDE.md`'s Stack); `kernel/backend/kernel/auth/oauth.py` (`Provider`, `PROVIDERS`, `providers_on`), `auth/oauth_routes.py`, `auth_token`'s purpose `oauth_state` (migration `kernel_0018_oauth_state.py`), the `__Host-mf_oauth` cookie binding a state to its browser, the Settings section `kernel.oauth` (sealed, the owner's alone, `OAUTH_GOOGLE_CLIENT_ID`/`_SECRET` the fallback, a saved value winning), the two mails, `harness/oauth_fake.py` and `POST /api/_test/oauth/grant`. Authlib's calls go through an httpx transport the tests replace, as payments' Stripe calls do. SPEC 14.2, 14.3 and 14.4, `docs/HOST-VARIABLES.md` (`python -m tools.host_variables`), decision record 0095. The web's sign-in buttons and Connected accounts card wait for VM Website's boards: ask VM Website (`ListAgents`, its newest "VM Website Dev" session) whether they're drawn; if they are, the web goes in the same PR, otherwise a second one.
+1. **K2 step 9's backend, one PR:** the files in contract §4, with Authlib added to `requirements.in` and compiled with hashes as `requirements.txt`'s header says (and `docs/TESTING.md`, `CLAUDE.md`'s Stack), migration `kernel_0018_oauth_state.py`, decision record 0095, and Authlib's calls through an httpx transport the tests replace, as payments' Stripe calls. The web's buttons and Connected accounts card wait for VM Website's boards: ask its newest "VM Website Dev" session (`ListAgents`) whether they're drawn; if so, the web goes in the same PR, else a second.
 2. **Then ask the owner** about K2 step 11 (deletion with grace, data export, abuse protection, the remaining security mails; before the site's launch) and step 10's invites (timing open): a contract each, only on their word.
 
 ## 5. Ask the owner, don't decide
@@ -32,10 +32,9 @@ MechFrame: website modules an agent copies into a site's repo (`CLAUDE.md`, `SPE
 
 ## 6. Environment and traps
 
-- **Commands:** `CLAUDE.md`, `docs/COMMANDS.md`. Contract suite: `.venv\Scripts\python.exe -m pytest kernel/tests/contract -p no:cacheprovider -q`.
-- **Another PR without leaving your branch:** a scratch worktree in the scratchpad plus a `node_modules` junction; `cmd /c rmdir` the junction before `git worktree remove`.
+- **Commands:** `CLAUDE.md`, `docs/COMMANDS.md`. Another PR without leaving your branch: a scratch worktree plus a `node_modules` junction (`cmd /c rmdir` it first when removing).
 - **Other projects' builds starve the e2e server** (start past 120 s): check CPU by process first.
-- Edit `docs/progress.json` as text, never `json.dump`. PowerShell eats double quotes in a GraphQL query: pass variables. `npm run api:check` fails locally on CRLF alone. mypy project-wide only.
+- Edit `docs/progress.json` as text, never `json.dump`. `npm run api:check` fails locally on CRLF alone. mypy project-wide only.
 
 ## 7. IDs and evidence
 
