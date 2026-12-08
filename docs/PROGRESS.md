@@ -8,9 +8,9 @@ Updated 2026-12-07, `main` at `d639173`. Progress counts steps, not effort: each
 
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| MechFrame v1.0 | 53 | 0 | 4 | 1 | 2 | 2 | ████████░░ 85% (53 of 62) |
+| MechFrame v1.0 | 53 | 0 | 5 | 1 | 1 | 2 | ████████░░ 85% (53 of 62) |
 | After v1.0 | 0 | 0 | 0 | 86 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 89) |
-| Everything | 53 | 0 | 4 | 87 | 2 | 5 | ███░░░░░░░ 35% (53 of 151) |
+| Everything | 53 | 0 | 5 | 87 | 1 | 5 | ███░░░░░░░ 35% (53 of 151) |
 
 ## MechFrame v1.0
 
@@ -61,8 +61,8 @@ Gate: Every 14.13 contract test passes; each sign-in method works by hand; brand
 | 7. Second factors and step-up | Done | [#38](https://github.com/mechframe/mechframe/pull/38), [#47](https://github.com/mechframe/mechframe/pull/47), [#48](https://github.com/mechframe/mechframe/pull/48), [#52](https://github.com/mechframe/mechframe/pull/52) | [0019](decisions/0019-sign-in-limits-as-tiers.md), [0026](decisions/0026-totp-setup-and-confirm.md), [0027](decisions/0027-totp-removal-and-recovery-codes.md) |  |
 | 8. Passkeys, and the undo link for an added factor | Done | [#50](https://github.com/mechframe/mechframe/pull/50), [#54](https://github.com/mechframe/mechframe/pull/54) | [0028](decisions/0028-passkeys.md), [0030](decisions/0030-second-factor-undo.md) |  |
 | 9. OAuth and OpenID Connect | Next | [#235](https://github.com/mechframe/mechframe/pull/235) | [0095](decisions/0095-outside-sign-in.md) | Before the site's launch at step 5. Contract approved 2026-12-07 (dev plans/contracts/k2-oauth.md): Google first, then Apple, Microsoft, GitHub and Discord one small PR each; keys in admin Settings with host variables as the fallback; VM Website draws the sign-in buttons and the Connected accounts card first, while the backend is built. The backend is in (#235, decision 0095): Authlib with PKCE and the nonce, the ID token checked by joserfc, the state a keyed single-use row bound to the browser, the fake test provider in the harness, the 11 contract cases passing; an address the provider hasn't verified makes no account (the threat review, SPEC 14.3). Left: the web once VM Website's boards are drawn (not yet, 2026-12-08), Google signing in on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord one PR each |
-| 10. Invites and API keys | Waiting |  |  | Invites before the site's step 4; API keys after |
-| 11. Abuse protection, deletion and data export | Waiting |  |  | Before the site's launch at step 5 |
+| 10. Invites and API keys | Waiting |  |  | Invites before the site's step 4; API keys after. After step 11, contract first, when the owner says (2026-12-08) |
+| 11. Abuse protection, deletion and data export | Next |  |  | Before the site's launch at step 5. The owner chose it next (2026-12-08): its contract first, for approval, then test-first from the 5 contract cases it owns |
 
 ### K3: kernel services · 10 of 11 done · gate passed
 
