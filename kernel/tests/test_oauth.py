@@ -39,7 +39,7 @@ from kernel.auth.models import AuditEvent, Identity, Token, Totp, User, UserRole
 from kernel.email import CapturingMailer
 from kernel.models import Setting, SettingVersion
 
-from .conftest import SITE, Client, Draining, make_config
+from .conftest import SITE, Client, Draining, Heard, make_config
 
 PASSWORD = "quiet orbit lantern 4471 marsh"
 _SAME_ORIGIN = {"Origin": SITE, "Sec-Fetch-Site": "same-origin"}
@@ -81,9 +81,13 @@ async def _forget_saved(site: Site) -> None:
 @asynccontextmanager
 async def _site(url: str, **config: Any) -> AsyncIterator[Site]:
     mail = CapturingMailer()
-    app = create_app(
-        config=make_config(database_url=url, **({"sign_up_mode": "open"} | config)), mailer=mail
-    )
+    # No Google pair from the machine's environment or .env unless a test gives one (CodeRabbit on #235).
+    chosen = {
+        "sign_up_mode": "open",
+        "oauth_google_client_id": "",
+        "oauth_google_client_secret": SecretStr(""),
+    } | config
+    app = create_app(config=make_config(database_url=url, **chosen), mailer=mail)
     fake = FakeOAuth(site_url=SITE)
     provider_before = oauth.install_provider(fake.provider, fake.keys)
     transport_before = oauth.use_transport(fake.transport)
@@ -93,8 +97,10 @@ async def _site(url: str, **config: Any) -> AsyncIterator[Site]:
             await _forget_saved(made)
             async with made.db() as db:
                 made.audit_from = await db.scalar(select(func.max(AuditEvent.id))) or 0
-            yield made
-            await _forget_saved(made)
+            try:
+                yield made
+            finally:  # a failed test's saved keys mustn't outlive it (CodeRabbit on #235)
+                await _forget_saved(made)
     finally:
         oauth.use_transport(transport_before)
         oauth.restore_provider("test", provider_before)
@@ -494,6 +500,21 @@ async def test_an_address_changed_meanwhile_links_nothing(
     assert _failed_reasons(await _audit(site, "auth.sign_in")) == ["address_changed"]
 
 
+async def test_a_provider_sign_up_is_heard_made_and_verified(site: Site, heard: Heard) -> None:
+    """The account a provider makes has its address verified, so both events
+    go out: downloads joins a guest's purchases on `auth.user.verified`
+    (CodeRabbit on #235)."""
+    email = _address()
+    await _flow(site, site.browser(), subject=_subject(), email=email)
+    async with site.db() as db:
+        made = await db.scalar(select(User.id).where(User.email_normal == normal_email(email)))
+    assert made is not None
+    assert await heard.drain() == [
+        ("auth.user.created", {"user_id": str(made)}),
+        ("auth.user.verified", {"user_id": str(made)}),
+    ]
+
+
 async def test_an_open_site_signs_up_a_member_verified_as_the_provider_says(site: Site) -> None:
     email = _address()
     browser = site.browser()
@@ -793,6 +814,35 @@ async def test_a_key_that_couldnt_be_one_is_refused_without_repeating_it(site: S
     )
     assert "has a space" not in refused.text
     assert 'short"' not in refused.text
+
+
+async def test_an_unreadable_saved_pair_reports_the_hosts_in_its_place(
+    migrated_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A saved secret that can't be opened (ENCRYPTION_KEYS changed) gives way
+    to the host's pair: the page names the pair sign-in uses, with the
+    warning (CodeRabbit on #235)."""
+    host_id = "host-1234567890.apps.googleusercontent.com"
+    async with _site(
+        migrated_url,
+        oauth_google_client_id=host_id,
+        oauth_google_client_secret=SecretStr("GOCSPX-host-secret"),
+    ) as site:
+        owner = await _staff(site, "owner")
+        await owner.put("/api/kernel/admin/oauth/google", json=_KEYS)
+
+        async def unreadable(db: AsyncSession) -> None:
+            return None
+
+        monkeypatch.setattr(oauth, "_saved", unreadable)
+        [google] = (await owner.get("/api/kernel/admin/oauth")).json()["providers"]
+        assert (google["source"], google["client_id"], google["unreadable"]) == (
+            "environment",
+            host_id,
+            True,
+        )
+        start = await site.browser().get("/api/auth/oauth/google/start")
+        assert f"client_id={host_id}" in start.headers["location"]
 
 
 async def test_the_hosts_keys_are_the_fallback_and_a_saved_pair_wins(migrated_url: str) -> None:

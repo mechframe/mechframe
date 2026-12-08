@@ -260,13 +260,15 @@ async def key_state(db: AsyncSession, provider: Provider) -> KeyState:
     form = await settings.form(db, SECTION)
     id_field, secret_field = _fields(provider.id)
     saved_id = str(form["values"].get(id_field) or "")
+    unreadable = False
     if saved_id and form["values"][secret_field]["kept"]:
-        readable = await _saved(db) is not None
-        return KeyState("settings", saved_id, unreadable=not readable)
+        if await _saved(db) is not None:
+            return KeyState("settings", saved_id, unreadable=False)
+        unreadable = True  # keys_of passes it over, as the pair sign-in uses (CodeRabbit on #235)
     host = _installed.host.get(provider.id)
     if host is not None:
-        return KeyState("environment", host.client_id, unreadable=False)
-    return KeyState("none", "", unreadable=False)
+        return KeyState("environment", host.client_id, unreadable=unreadable)
+    return KeyState("none", "", unreadable=unreadable)
 
 
 async def keys_of(db: AsyncSession, provider_id: str) -> tuple[Provider, Keys] | None:

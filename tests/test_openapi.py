@@ -74,10 +74,16 @@ def test_a_204_or_a_redirect_declares_no_body() -> None:
     assert bodied == []
 
 
-def test_the_only_redirect_is_the_exports_download() -> None:
-    """A new one is a choice to make, not a route that forgot its answer."""
-    found = [path for path, route in openapi.api_routes(_app()) if _redirects(route)]
-    assert found == ["/api/auth/account/exports/{export_id}"]
+def test_the_only_redirects_are_the_chosen_ones() -> None:
+    """A new one is a choice to make, not a route that forgot its answer: the
+    export's download (hook 7) and an outside provider's way there and back
+    (decision 0095)."""
+    found = sorted(path for path, route in openapi.api_routes(_app()) if _redirects(route))
+    assert found == [
+        "/api/auth/account/exports/{export_id}",
+        "/api/auth/oauth/{provider}/callback",
+        "/api/auth/oauth/{provider}/start",
+    ]
 
 
 #: The only files that may build a JSONResponse: `answer` itself, and problems.

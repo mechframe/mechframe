@@ -425,6 +425,8 @@ async def _sign_up(
         return _redirect(f"/sign-in?link={provider.id}")
     db.add(UserRole(user_id=made, role_id=sign_up.MEMBER))
     await events.emit(db, "auth.user.created", events.UserCreated(user_id=made))
+    # Verified as it's made: downloads joins a guest's purchases on this (CodeRabbit on #235).
+    await events.emit(db, "auth.user.verified", events.UserVerified(user_id=made))
     if not await _add_identity(db, made, provider, claims):
         return await _failed(request, db, provider.id, "linked_meanwhile", taken)
     audit.record(
