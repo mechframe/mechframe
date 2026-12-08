@@ -589,8 +589,12 @@ async def test_a_link_is_refused_for_another_accounts_identity(site: Site) -> No
     second_id, second = await _account(site)
     browser = await _signed_in(site, second)
     back = await _flow(site, browser, subject=subject, email=first, link=True)
-    assert (back.status_code, back.json()["code"]) == (409, "auth.oauth_identity_taken")
+    # A page to land on that says why, not JSON on a navigation (the owner, 2026-12-08).
+    assert (back.status_code, back.headers["location"]) == (302, "/account?oauth=taken")
     assert await _identities(site, second_id) == []
+    assert ("failure", {"provider": "test", "reason": "taken"}) in [
+        (row.result, row.details) for row in await _audit(site, "auth.identity_linked")
+    ]
 
 
 # --- unlinking ---------------------------------------------------------------------------------

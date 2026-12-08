@@ -31,7 +31,8 @@ and the browser sent on (302):
   a reset or the verification link, would inherit an account a stranger's
   provider still signs in to;
 - a link attaches the identity to the account that started it, still
-  signed in here; 409 `auth.oauth_identity_taken` when another account has it.
+  signed in here; when another account has it, back to `next` with
+  `oauth=taken` (the owner, 2026-12-08), audited.
 
 The second-factor step is `/sign-in?oauth=second_factor`, with the
 challenge, the methods and `next` in the fragment, which no server or
@@ -488,11 +489,8 @@ async def _link(
                 details={"provider": provider.id, "reason": "taken"},
             )
             await db.commit()
-            raise Problem(
-                "auth.oauth_identity_taken",
-                409,
-                f"That {provider.name} account already signs in to another account here.",
-            )
+            # A page that can say why, not JSON on a navigation (the owner, 2026-12-08).
+            return _redirect(_with(taken.next, oauth="taken"))
         identity.email, identity.email_verified = claims.email, claims.email_verified
         identity.last_used_at = clock.now()
         await db.commit()
