@@ -376,6 +376,11 @@ async def _sign_in(
         user = await db.get(User, found.id, populate_existing=True)
         if user is None or user.status not in accounts.SIGNS_IN:
             return await _failed(request, db, provider.id, "account", taken, subject=found.id)
+        if user.email_normal != accounts.normal_email(claims.email):
+            # Its address changed between the lookup and the lock (Codex on #235).
+            return await _failed(
+                request, db, provider.id, "address_changed", taken, subject=user.id
+            )
         if not (claims.email_verified and user.email_verified_at is not None):
             # 14.3: nothing links on its own unless both addresses are verified.
             await _failed(request, db, provider.id, "link_needed", taken, subject=user.id)

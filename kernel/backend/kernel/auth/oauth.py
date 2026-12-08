@@ -470,7 +470,10 @@ async def _key_set(client: AsyncOAuth2Client, uri: str, *, fresh: bool) -> KeySe
     kept = _installed.key_sets.get(uri)
     if kept is not None and not fresh and clock.now() - kept[1] < KEYS_KEPT:
         return kept[0]
-    response = await client.get(uri, timeout=TIMEOUT_SECONDS)
+    try:
+        response = await client.get(uri, timeout=TIMEOUT_SECONDS)
+    except Exception as error:  # the network: a failure to show, not a 500 (Codex on #235)
+        raise Refused(f"keys_failed:{type(error).__name__}") from None
     if response.status_code != 200:
         raise Refused("keys_unreadable")
     try:

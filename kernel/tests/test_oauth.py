@@ -20,18 +20,19 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
+import httpx2
 import pyotp
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from harness.oauth_fake import FakeOAuth
+from harness.oauth_fake import JWKS, FakeOAuth
 from kernel import clock, crypto
 from kernel.app import create_app
-from kernel.auth import oauth
+from kernel.auth import accounts, oauth
 from kernel.auth.accounts import normal_email
 from kernel.auth.hashing import keyed_hash
 from kernel.auth.models import AuditEvent, Identity, Token, Totp, User, UserRole
@@ -386,6 +387,33 @@ async def test_an_expiry_is_read_by_the_kernels_clock(site: Site) -> None:
     assert _failed_reasons(await _audit(site, "auth.sign_in")) == ["id_token_exp"]
 
 
+class _KeysOutOfReach(httpx2.AsyncBaseTransport):
+    """The fake provider, but its published keys time out."""
+
+    def __init__(self, through: httpx2.AsyncBaseTransport) -> None:
+        self.through = through
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        if str(request.url) == JWKS:
+            raise httpx2.ConnectTimeout("the keys are out of reach", request=request)
+        return await self.through.handle_async_request(request)
+
+
+async def test_the_providers_keys_out_of_reach_sign_no_one_in(site: Site) -> None:
+    """The published keys timing out is the audited failure, not a 500: the
+    state is used up by then, so the person starts again (Codex on #235)."""
+    _, email = await _account(site)
+    browser = site.browser()
+    before = oauth.use_transport(_KeysOutOfReach(site.fake.transport))
+    try:
+        back = await _flow(site, browser, subject=_subject(), email=email)
+    finally:
+        oauth.use_transport(before)
+    assert (back.status_code, back.headers["location"]) == (302, "/sign-in?oauth=failed")
+    assert await _who(browser) is None
+    assert _failed_reasons(await _audit(site, "auth.sign_in")) == ["keys_failed:ConnectTimeout"]
+
+
 # --- the second factor ------------------------------------------------------------------------
 
 
@@ -434,6 +462,36 @@ async def test_an_unverified_provider_address_links_nothing(site: Site) -> None:
     assert back.headers["location"] == "/sign-in?link=test"
     assert await _identities(site, user_id) == []
     assert await _audit(site, "auth.identity_linked") == []
+
+
+async def test_an_address_changed_meanwhile_links_nothing(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The account's address changing between the lookup and its lock (an
+    email change confirmed or undone just then) links nothing: the account
+    no longer has the provider's address (Codex on #235)."""
+    user_id, email = await _account(site)
+    looked_up = accounts.by_email
+
+    async def then_changed(db: AsyncSession, address: str) -> User | None:
+        found = await looked_up(db, address)
+        async with site.db() as other:
+            moved = _address()
+            await other.execute(
+                update(User)
+                .where(User.id == user_id)
+                .values(email=moved, email_normal=normal_email(moved))
+            )
+            await other.commit()
+        return found
+
+    monkeypatch.setattr(accounts, "by_email", then_changed)
+    browser = site.browser()
+    back = await _flow(site, browser, subject=_subject(), email=email)
+    assert (back.status_code, back.headers["location"]) == (302, "/sign-in?oauth=failed")
+    assert await _who(browser) is None
+    assert await _identities(site, user_id) == []
+    assert _failed_reasons(await _audit(site, "auth.sign_in")) == ["address_changed"]
 
 
 async def test_an_open_site_signs_up_a_member_verified_as_the_provider_says(site: Site) -> None:
