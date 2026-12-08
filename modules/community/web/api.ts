@@ -80,11 +80,24 @@ export const keys = {
   unread: ["community", "dms", "unread"] as const,
   conversation: (id: string) => ["community", "dms", "card", id] as const,
   dm: (id: string) => ["community", "dms", "messages", id] as const,
+  /** A conversation's earlier pages loaded, apart from its newest: live updates and reads again reach them. */
+  dmEarlier: (id: string) => ["community", "dms", "earlier", id] as const,
   blocks: ["community", "dms", "blocks"] as const,
 };
 
 /** The earlier pages loaded: their messages, oldest first, and where the next one starts. */
 export type Earlier = { items: MessageView[]; before: string | null };
+
+/**
+ * Whether the place `one` comes after (is newer than) the place `other`: each a page's `before`,
+ * "microseconds since 1970.message id in hex", as the server writes it and orders by.
+ */
+export function newerPlace(one: string, other: string): boolean {
+  const [oneWhen = "", oneWhich = ""] = one.split(".");
+  const [otherWhen = "", otherWhich = ""] = other.split(".");
+  const when = Number(oneWhen) - Number(otherWhen);
+  return when !== 0 ? when > 0 : oneWhich > otherWhich;
+}
 /**
  * What the socket said of a channel message, and when it heard so: that it went, the message as
  * it is now (new when `fresh`), or its thread's count now.

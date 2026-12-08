@@ -291,7 +291,7 @@ async def cards(
                 DirectMessage.conversation_id.in_(ids),
                 DirectMessage.status == "shown",
                 DirectMessage.author_id.is_distinct_from(me),
-                or_(read_at.is_(None), DirectMessage.created_at > read_at),
+                or_(read_at.is_(None), DirectMessage.shown_at > read_at),
             )
             .distinct()
         )
@@ -371,7 +371,7 @@ async def unread(db: AsyncSession, who: service.Reader) -> bool:
                 _mine(who),
                 DirectMessage.status == "shown",
                 DirectMessage.author_id.is_distinct_from(who.id),
-                or_(read_at.is_(None), DirectMessage.created_at > read_at),
+                or_(read_at.is_(None), DirectMessage.shown_at > read_at),
             )
         )
     )
@@ -497,7 +497,7 @@ async def shown(db: AsyncSession, conversation: Conversation, row: DirectMessage
     if other is None:
         return
     read_at = _read_at(conversation, other)
-    if read_at is not None and row.created_at <= read_at:
+    if read_at is not None and row.shown_at is not None and row.shown_at <= read_at:
         return
     earlier = [
         DirectMessage.conversation_id == conversation.id,
@@ -506,7 +506,7 @@ async def shown(db: AsyncSession, conversation: Conversation, row: DirectMessage
         DirectMessage.author_id.is_distinct_from(other),
     ]
     if read_at is not None:
-        earlier.append(DirectMessage.created_at > read_at)
+        earlier.append(DirectMessage.shown_at > read_at)
     if await db.scalar(select(exists().where(*earlier))):
         return  # they have one unread already: told once till they read
     name = (await service.names(db, [row.author_id])).get(row.author_id, "A member")
@@ -543,6 +543,7 @@ async def send(
         status="held" if reasons else "shown",
         reason=reasons[0] if reasons else None,
         created_at=clock.now(),
+        shown_at=None if reasons else clock.now(),
     )
     db.add(row)
     await db.flush()
@@ -637,7 +638,8 @@ async def release(db: AsyncSession, row: DirectMessage) -> None:
     """A dismissal: a held message shows, sent to the other as new, with its notice."""
     if row.status != "held":
         return
-    row.status, row.reason = "shown", None
+    # Shown now, whenever it was written: unread for the other if they read since (Codex on #233).
+    row.status, row.reason, row.shown_at = "shown", None, clock.now()
     await db.flush()
     conversation = await db.get(Conversation, row.conversation_id, with_for_update=True)
     if conversation is not None:

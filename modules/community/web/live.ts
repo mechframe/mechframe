@@ -197,8 +197,13 @@ export function applyDm(client: QueryClient, heard: DmHeard): void {
   } else if (heard.type === "dm.changed") {
     const { message } = heard;
     client.setQueryData<Messages>(messages, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
+    // An earlier message too, loaded apart from the newest (Codex on #233).
+    client.setQueryData<Earlier | null>(keys.dmEarlier(heard.conversation), (now) => (now ? { ...now, items: replace(now.items, message) } : now));
   } else if (heard.type === "dm.gone") {
     client.setQueryData<Messages>(messages, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
+    client.setQueryData<Earlier | null>(keys.dmEarlier(heard.conversation), (now) =>
+      now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now,
+    );
   } else {
     void client.invalidateQueries({ queryKey: keys.unread });
   }

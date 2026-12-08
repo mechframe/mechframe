@@ -203,6 +203,9 @@ class DirectMessage(Base):
     reason: Mapped[str | None] = mapped_column(String(MAX_REASON))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: When the other could first read it: on sending, or when a moderator let it through.
+    #: What a read mark is held against, so a message let through after a read is unread.
+    shown_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Block(Base):

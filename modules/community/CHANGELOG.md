@@ -7,6 +7,7 @@
 - **Changed answers:** `Author` gains `page`; who's online is `people: [Author]` in place of `names`, for a signed-in reader as before; the overview gains `direct_messages`.
 - **The v1.0 gate's three community rows** (`dev plans/2026-12-06-v1-gate-evidence.md`): `/community` and each open channel's server copy carry JSON-LD (a `CollectionPage`, its open channels its parts); the contract suite checks a member is refused all five admin writes; `/community`'s first view, a visitor's and a member's, has nothing serious for axe in both themes (`tests/e2e/dms.spec.ts`).
 - **Fixed:** who's online could go out stale or flicker (the gate's flaky `test_who_is_online_goes_out_when_it_changes_and_expires`): a presence mark that committed after a newer one moved `seen_at` back, so the newer read said someone had gone; a mark now never moves it back (`GREATEST`), and one process sends one presence round at a time. Its regression test was seen failing on the old upsert.
+- **The review on #233 (Codex):** a DM's read mark is held against when it showed (`shown_at`), not when it was written, so one a moderator lets through after the other read a later one is unread and told; a conversation's earlier pages take the socket's edits and deletes, the reader's own Delete, and a reconnect's read, as its newest does.
 - **Fixed:** a message's words were set again each time the page drew (a new `__html` object each render), losing a reader's selection as the typing line or a read mark changed; they're set only when they change.
 
 ## 0.1.3

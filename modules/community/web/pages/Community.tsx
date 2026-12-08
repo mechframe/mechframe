@@ -16,7 +16,7 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { ApiProblem, Button, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
-import { MESSAGES_PATH, SAID_FOR, keys, readOverview, readPage, readThread, readUnread, type ChannelCard, type Community as Overview, type Earlier, type MessageView, type Said } from "../api";
+import { MESSAGES_PATH, SAID_FOR, keys, newerPlace, readOverview, readPage, readThread, readUnread, type ChannelCard, type Community as Overview, type Earlier, type MessageView, type Said } from "../api";
 import { Composer } from "../Composer";
 import { Mark } from "../icons";
 import { caughtUp, typingWords, useLive, type Typing } from "../live";
@@ -132,17 +132,6 @@ function Unverified() {
       </Link>
     </p>
   );
-}
-
-/**
- * Whether the place `one` comes after (is newer than) the place `other`: each a page's `before`,
- * "microseconds since 1970.message id in hex", as the server writes it and orders by.
- */
-function newerPlace(one: string, other: string): boolean {
-  const [oneWhen = "", oneWhich = ""] = one.split(".");
-  const [otherWhen = "", otherWhich = ""] = other.split(".");
-  const when = Number(oneWhen) - Number(otherWhen);
-  return when !== 0 ? when > 0 : oneWhich > otherWhich;
 }
 
 function useStickToEnd(count: number, where: string | null) {

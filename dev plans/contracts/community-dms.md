@@ -98,6 +98,7 @@ A signed-in member with a verified address opens a private conversation with ano
   - **The overview** gains `direct_messages`, so the page knows the switch without a refused read.
   - **The socket:** `dm.read` goes to the reader's own sockets alone (their other tabs), not the other's; a released DM reaches its author as `dm.changed`, the other as `dm.new`. Typing in a conversation is the frame `{"typing": "dm", "conversation": id}`.
   - **Who's online** names the first 50 by name, as `names` did; the conversation's "Online now" is the card's word unless the socket's list names everyone.
+  - **Read marks** (Codex on #233): what's unread, and the notice, count from when a message showed (`community_dm.shown_at`: on sending, or when a moderator lets it through), not when it was written.
   - **Not built:** DM2, an @mention in a channel message opening the member's card (VM Website's Community board, the owner's answer of 2026-12-05). It needs each mention's account in the message's answer; it's 0.2.1's.
 - **2026-12-07, the owner's three calls before building** (the side lane's prompt asked them; each picked as recommended):
   - **The inbox-wide mark:** `GET /dms/unread` (§2's table). The Community page reads it once; a `dm.new` from the other participant lights the button's dot, and a `dm.read` reads it again.

@@ -371,6 +371,30 @@ async def test_only_the_first_unread_message_sends_a_notice(db: AsyncSession, se
     assert sent.to("community.dm") == [bo.id, bo.id, ada.id]
 
 
+async def test_a_released_dm_is_unread_and_told_though_written_before_a_read(
+    db: AsyncSession, sent: Sent, later: Later
+) -> None:
+    """Codex on #233: a held DM written before the other read a later one still
+    reaches them as new once it shows: what counts is when it showed."""
+    sent.held_words = ("spoiler",)
+    ada = await make_person(db, "Ada")
+    bo = await make_person(db)
+    card = await start(db, ada, bo)
+    held = await write(db, ada, card, "a spoiler")
+    later.by(seconds=5)
+    await write(db, ada, card, "Two")
+    later.by(seconds=5)
+    await seen_by(db, bo, card)
+    assert sent.to("community.dm") == [bo.id]
+    assert not await unread(db, bo)
+    later.by(seconds=5)
+    await kinds.ReportableDm().dismissed(db, held["id"])
+    await db.commit()
+    assert sent.to("community.dm") == [bo.id, bo.id]
+    assert await unread(db, bo)
+    assert (await inbox(db, bo))[0]["unread"]
+
+
 async def test_read_marks_clear_the_unread_and_the_inbox_mark(db: AsyncSession) -> None:
     ada = await make_person(db)
     bo = await make_person(db)

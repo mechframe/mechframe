@@ -317,6 +317,60 @@ describe("a conversation", () => {
     expect(screen.getByText("Online now")).toBeInTheDocument();
   });
 
+  it("keeps earlier messages live: an edit, a delete, its own Delete and a reconnect's read (Codex on #233)", async () => {
+    // The newest page, then the one before it: two of theirs and one of the reader's.
+    let fixed = false;
+    const PLACE = `${String(1_764_000_000_000_001)}.${"1".padStart(32, "0")}`;
+    const mine = (id: string, html: string) => message(id, { author: { id: ME, name: "Me", badge: "Fan", page: null }, html, mine: true });
+    const sent = open({
+      [dmsOf(C1)]: (request) =>
+        new URL(request.url).searchParams.get("before")
+          ? page([message("e1", { html: "<p>First words</p>" }), mine("e2", "<p>Mine early</p>"), message("e3", { html: fixed ? "<p>Fixed meanwhile</p>" : "<p>Third words</p>" })])
+          : { status: 200, body: { items: [message("d1")], before: PLACE } },
+      [`DELETE /api/community/dms/${C1}/messages/e2`]: { status: 204 },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("Words of d1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("First words")).toBeInTheDocument();
+
+    // An edit and a delete heard reach an earlier message too.
+    live.hear({ type: "dm.changed", conversation: C1, message: message("e1", { html: "<p>Changed words</p>", edited: true }) });
+    expect(await screen.findByText("Changed words")).toBeInTheDocument();
+    live.hear({ type: "dm.gone", conversation: C1, id: "e1" });
+    await waitFor(() => {
+      expect(screen.queryByText("Changed words")).toBeNull();
+    });
+
+    // The reader's own Delete on an earlier message takes it away.
+    const early = screen.getByText("Mine early").closest("li");
+    if (!early) throw new Error("No message");
+    await user.click(within(early).getByRole("button", { name: "Delete" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Delete this message?" })).getByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Mine early")).toBeNull();
+    });
+    expect(sentTo(sent, "DELETE", `/api/community/dms/${C1}/messages/e2`)).toHaveLength(1);
+
+    // An edit missed while the socket was away: the read after it reconnects has it, earlier pages and all.
+    fixed = true;
+    act(() => {
+      live.onclose?.({ code: 1006 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made.length).toBe(2);
+      },
+      { timeout: 3000 },
+    );
+    FakeSocket.made[1]?.open();
+    expect(await screen.findByText("Fixed meanwhile")).toBeInTheDocument();
+    expect(screen.getByText("Words of d1")).toBeInTheDocument();
+  });
+
   it("says the reader's typing over the socket, naming the conversation", async () => {
     open();
     const user = userEvent.setup();

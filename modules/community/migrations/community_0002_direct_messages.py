@@ -75,6 +75,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("edited_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("shown_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint("length(body) <= 2000", name=op.f("ck_community_dm_body_short")),
         sa.CheckConstraint(
             "status IN ('shown', 'held', 'hidden')", name=op.f("ck_community_dm_status_known")

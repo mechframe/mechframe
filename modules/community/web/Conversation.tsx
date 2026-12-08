@@ -23,8 +23,10 @@ import {
   keys,
   readConversation,
   readDms,
+  newerPlace,
   type Blocked,
   type ConversationCard,
+  type Earlier,
   type MessageView,
 } from "./api";
 import { Mark } from "./icons";
@@ -66,14 +68,32 @@ type Props = {
   onTyping: (conversation: string) => void;
 };
 
-/** The earlier pages loaded in a conversation, oldest first, and where the next starts. */
-type Older = { id: string; items: MessageView[]; before: string | null };
-
 export function Conversation({ id, verified, timedOut, status, artists, online, typing, onTyping }: Props) {
   const client = useQueryClient();
   const card = useQuery({ queryKey: keys.conversation(id), queryFn: () => readConversation(id), retry: false });
-  const page = useQuery({ queryKey: keys.dm(id), queryFn: () => readDms(id), retry: false });
-  const [older, setOlder] = useState<Older | null>(null);
+  const page = useQuery({
+    queryKey: keys.dm(id),
+    queryFn: async () => {
+      const fresh = await readDms(id);
+      // Read again (a reconnect), the earlier pages loaded are read again too, back to where the
+      // oldest of them started: an edit, a hold or a delete missed meanwhile is right (Codex on #233).
+      const had = client.getQueryData<Earlier | null>(keys.dmEarlier(id));
+      if (had) {
+        let items: MessageView[] = [];
+        let before = fresh.before;
+        while (before && (had.before === null || newerPlace(before, had.before))) {
+          const found = await readDms(id, before);
+          items = [...found.items, ...items];
+          before = found.before;
+        }
+        client.setQueryData<Earlier>(keys.dmEarlier(id), { items, before });
+      }
+      return fresh;
+    },
+    retry: false,
+  });
+  // The earlier pages loaded, apart from the newest: set by Earlier messages, the socket and a read again.
+  const older = useQuery<Earlier | null>({ queryKey: keys.dmEarlier(id), queryFn: () => null, enabled: false });
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<{ id: string; message: MessageView } | null>(null);
   const feed = useRef<HTMLDivElement>(null);
@@ -95,7 +115,7 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   }, [unread, id, client]);
 
   const newest = page.data?.items ?? [];
-  const earlier = older && older.id === id ? older : null;
+  const earlier = older.data ?? null;
   const items = earlier ? [...earlier.items.filter((each) => !newest.some((one) => one.id === each.id)), ...newest] : newest;
   const before = earlier ? earlier.before : (page.data?.before ?? null);
   useEffect(() => {
@@ -117,10 +137,10 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
     setLoading(true);
     try {
       const found = await readDms(id, before);
-      setOlder((now) => {
-        const kept = now && now.id === id ? now.items : [];
+      client.setQueryData<Earlier | null>(keys.dmEarlier(id), (now) => {
+        const kept = now?.items ?? [];
         const held = new Set(kept.map((each) => each.id));
-        return { id, items: [...found.items.filter((each) => !held.has(each.id)), ...kept], before: found.before };
+        return { items: [...found.items.filter((each) => !held.has(each.id)), ...kept], before: found.before };
       });
     } finally {
       setLoading(false);
