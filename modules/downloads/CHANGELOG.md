@@ -1,5 +1,11 @@
 # Changelog: downloads
 
+## 0.1.2
+
+- Changed (VM Website's board check of 0.1.1, DA1 to DA8): Marketplace › Downloads drawn as the AdminDownloads board. DA1, someone who used all their downloads is a warning, with Allow more in it, which does what that purchase's row does (the kit's Attention takes only a link, so the note is drawn in its classes); DA2, the purchases' table fills its card, Show older purchases under it; DA3, a row's buttons the kit's default size at the start of their column, so a row is 63px; DA4, a customer's second line 13px, 400, muted; DA5, a used-up count in the danger colour; DA6, the item, the counts and the day in the soft text colour; DA7, Private files' heading 16px, the bucket's words 13px beside it at 390 too, a file's name 14px, 400 and its line 13px, Private in the info tone at the row's end; DA8, Rules' heading 16px and its two fields 12px apart. Private files and Rules are 18px in, 20px apart and 20px under the purchases, and stack at 960 and below, as every admin board does.
+- Tests: two Vitest (the warning's Allow more; the buttons' size, a used-up count and Private's tone) seen failing first, and `boards.spec.ts`, the board's numbers at 1440 and 390 in both themes with axe, its stand-ins the board's rows; a mutant of DA8's 12px caught.
+- DA9, leaving the account's Downloads card off a site that draws its own page, is the kernel's (the owner, 2026-12-07): no change here.
+
 ## 0.1.1
 
 - Added (decision 0089, `dev plans/contracts/marketplace.md` §2 C): "Resend download links" fills shop 0.1.1's slot `shop.order.actions`, so a paid order with nothing to ship that delivers a file offers it on Orders beside Refund (with shop 0.1.1 or later), for staff holding `downloads.access.manage`, mailing each purchase not revoked again with a new key; the part takes the kernel's `OrderActionPartProps`. Vitest through the kernel's `OrderActionParts`, and an end-to-end run of Orders (`order-actions.spec.ts`, in the Marketplace's Playwright project) in both themes with axe.

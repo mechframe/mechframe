@@ -1,40 +1,90 @@
 /* downloads (`dev plans/contracts/marketplace.md` §2 C), drawn as VM Website's
    AdminDownloads and Downloads boards draw them, on the theme's tokens only. */
 
+/* The board's parts 20px apart: the alert, the purchases, then Private files beside Rules. */
 .mf-downloads-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .mf-downloads-two {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
   align-items: start;
 }
 
+/* One of the two alone (staff who manage files or access, not both) takes the row. */
+.mf-downloads-two > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* DA7 and DA8: Private files and Rules in 18px, as the board's two cards. */
+.mf-downloads-side.mf-card {
+  padding: 18px;
+}
+
+/* A card's heading 16px 600, its words 13px beside it at 390 too, 14px over the card's rows. */
 .mf-downloads-card-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .mf-downloads-card-head h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--mf-color-text-strong);
 }
 
-.mf-downloads-who,
+.mf-downloads-card-head > span {
+  font-size: 13px;
+  text-align: right;
+}
+
 .mf-downloads-words {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+/* A customer or a file: its name, and a 13px line under it, 2px apart (DA4, DA7). */
+.mf-downloads-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mf-downloads-sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-downloads-name {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--mf-color-text-strong);
+}
+
+/* DA6: the item, the count and the day in the soft text colour; DA5: a used-up count in danger's. */
+.mf-downloads-soft,
+.mf-downloads-count {
+  color: var(--mf-color-text);
+}
+
+.mf-downloads-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.mf-downloads-count.mf-downloads-out {
+  color: var(--mf-color-danger);
 }
 
 .mf-downloads-strong,
@@ -52,7 +102,6 @@
   color: var(--mf-color-text);
 }
 
-.mf-downloads-actions,
 .mf-downloads-dialog-actions,
 .mf-downloads-file-end {
   display: inline-flex;
@@ -60,6 +109,17 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* DA3: a row's buttons the kit's own size, at the start of their column, on one line. */
+.mf-downloads-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mf-downloads-file-end {
+  flex: none;
 }
 
 .mf-downloads-more {
@@ -80,7 +140,6 @@
   padding: 0;
 }
 
-.mf-downloads-file,
 .mf-downloads-row {
   display: flex;
   flex-wrap: wrap;
@@ -91,15 +150,38 @@
   border-top: 1px solid var(--mf-color-border);
 }
 
+/* DA7: a file's words beside Private, the pill at the row's end and centred on it. */
+.mf-downloads-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-downloads-file > .mf-downloads-who {
+  flex: 1;
+}
+
 .mf-downloads-row .mf-downloads-words {
   flex: 1 1 260px;
 }
 
+/* DA8: the two fields 12px apart, 6px over the switches. */
 .mf-downloads-rules {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 16px;
-  margin-bottom: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+/* Every admin board stacks its two columns at 960 and below (`a-grid2`). */
+@media (max-width: 960px) {
+  .mf-downloads-two,
+  .mf-downloads-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .mf-downloads-form {

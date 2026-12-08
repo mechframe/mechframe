@@ -336,6 +336,55 @@ describe("Marketplace › Downloads", () => {
     );
   });
 
+  // VM Website's DA1 (downloads 0.1.2): the alert is a warning, as the AdminDownloads board
+  // draws it, with Allow more in it, which does what the used-up row's Allow more does.
+  it("warns when someone used all their downloads, and Allow more in the alert allows more", async () => {
+    const usedUp = { ...grant(1), customer: "Ama", uses: 5, uses_left: 0 };
+    const asked = serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": [
+        { status: 200, body: { items: [usedUp, grant(2)], next_cursor: null } },
+        { status: 200, body: { items: [{ ...usedUp, uses_left: 5 }, grant(2)], next_cursor: null } },
+      ],
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+      [`POST /api/downloads/admin/grants/${usedUp.id}/more`]: { status: 200, body: { ...usedUp, uses_left: 5 } },
+    });
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    const alert = (await screen.findByText("Someone used all their downloads")).closest(".mf-attention");
+    expect(alert).not.toBeNull();
+    const note = alert as HTMLElement;
+    expect(note).toHaveClass("mf-attention--warning");
+    expect(within(note).getByRole("img", { name: "Warning" })).toBeInTheDocument();
+    expect(within(note).getByText("Ama used all their downloads of Night Drive (video). Allow more, or reply from the Inbox.")).toBeInTheDocument();
+
+    await userEvent.click(within(note).getByRole("button", { name: "Allow more" }));
+    expect(await screen.findByText("5 more downloads allowed.")).toBeInTheDocument();
+    expect(asked.filter((each) => each.method === "POST")).toEqual([
+      { method: "POST", path: `/api/downloads/admin/grants/${usedUp.id}/more`, query: "", body: { uses: 5 } },
+    ]);
+    await waitFor(() => {
+      expect(screen.queryByText("Someone used all their downloads")).toBeNull();
+    });
+  });
+
+  // DA3, DA5 and DA7: the rows' buttons the kit's default size, a used-up count marked out
+  // (its words say it too), and each file Private in the info tone.
+  it("draws the rows' buttons full size, a used-up count apart, and Private in the info tone", async () => {
+    serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": { status: 200, body: { items: [{ ...grant(1), uses: 5, uses_left: 0 }, grant(2)], next_cursor: null } },
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [file(1)], next_cursor: null } },
+    });
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    const table = await screen.findByRole("table", { name: "Who can download what" });
+    const buttons = within(table).getAllByRole("button");
+    expect(buttons.map((each) => each.textContent)).toEqual(["Allow more", "Revoke", "Resend links", "Revoke"]);
+    for (const each of buttons) expect(each).not.toHaveClass("mf-button--small");
+    expect(within(table).getByText("5 of 5 used")).toHaveClass("mf-downloads-out");
+    expect(within(table).getByText("1 of 5 used")).not.toHaveClass("mf-downloads-out");
+    expect(await screen.findByText("Private")).toHaveClass("mf-pill--info");
+  });
+
   // CodeRabbit on #221: a save's new version reconciles the Rules into the card as it
   // stands, so a field being typed in while an earlier save finishes keeps its words.
   it("keeps a Rule being typed in when another one's save comes back", async () => {
