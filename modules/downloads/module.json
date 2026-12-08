@@ -1,7 +1,7 @@
 {
   "id": "downloads",
   "name": "Downloads",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "status": "experimental",
   "category": "commerce",
   "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",

@@ -10,12 +10,12 @@ import { useRef, useState, type SyntheticEvent } from "react";
 import {
   AdminPage,
   ApiProblem,
-  Attention,
   Button,
   Card,
   Dialog,
   EmptyState,
   Field,
+  Icon,
   Input,
   LoadError,
   Pill,
@@ -59,53 +59,84 @@ function used(grant: AdminGrant): string {
 
 // --- who can download what -----------------------------------------------------------------
 
-function Actions({ grant, perPurchase, onRevoke }: { grant: AdminGrant; perPurchase: number; onRevoke: (grant: AdminGrant) => void }) {
+/**
+ * Allow more and Resend links' request, its toast, and the list read again after. A
+ * purchase waits while one is under way, from its row or the alert: Allow more adds uses,
+ * so two would allow twice (Codex on #231). One for the page, shared by both.
+ */
+function useGrantActions(perPurchase: number) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  if (grant.revoked) return <span className="mf-downloads-muted">Revoked</span>;
-
-  const run = async (what: () => Promise<unknown>, done: string) => {
-    setBusy(true);
+  const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
+  const busy = (grant: AdminGrant) => pending.has(grant.id);
+  const run = async (grant: AdminGrant, what: () => Promise<unknown>, done: string) => {
+    if (busy(grant)) return;
+    setPending((now) => new Set(now).add(grant.id));
     try {
       await what();
       toast({ tone: "success", text: done });
     } catch (error) {
       toast({ tone: "danger", text: error instanceof ApiProblem ? error.detail : "That didn't go through. Try again." });
     } finally {
-      setBusy(false);
-      void queryClient.invalidateQueries({ queryKey: ["get", GRANTS] });
+      await queryClient.invalidateQueries({ queryKey: ["get", GRANTS] });
+      setPending((now) => {
+        const next = new Set(now);
+        next.delete(grant.id);
+        return next;
+      });
     }
   };
+  const allowMore = (grant: AdminGrant) =>
+    run(
+      grant,
+      () => api.POST(MORE, { params: { path: { grant_id: grant.id } }, body: { uses: perPurchase } }),
+      `${String(perPurchase)} more download${perPurchase === 1 ? "" : "s"} allowed.`,
+    );
+  const resend = (grant: AdminGrant) =>
+    run(grant, () => api.POST(RESEND, { params: { path: { grant_id: grant.id } } }), "Links sent again. The old ones stop working.");
+  return { busy, allowMore, resend };
+}
+
+type GrantActions = ReturnType<typeof useGrantActions>;
+
+/**
+ * DA1: someone used all their downloads, drawn as the kit's warning note with Allow more in
+ * it, which does what that purchase's row does (VM Website's AdminDownloads board). The kit's
+ * Attention takes only a link for its action, so the note is drawn here in its classes.
+ */
+function UsedUp({ grant, actions }: { grant: AdminGrant; actions: GrantActions }) {
+  return (
+    <div className="mf-attention mf-attention--warning">
+      <Icon name="warning" label="Warning" className="mf-attention-icon" />
+      <div className="mf-attention-words">
+        <span className="mf-attention-what">Someone used all their downloads</span>
+        <span className="mf-attention-why">
+          {grant.customer} used all their downloads of {grant.file.title}. Allow more, or reply from the Inbox.
+        </span>
+      </div>
+      <Button size="small" disabled={actions.busy(grant)} onClick={() => void actions.allowMore(grant)}>
+        Allow more
+      </Button>
+    </div>
+  );
+}
+
+function Actions({ grant, actions, onRevoke }: { grant: AdminGrant; actions: GrantActions; onRevoke: (grant: AdminGrant) => void }) {
+  const busy = actions.busy(grant);
+  if (grant.revoked) return <span className="mf-downloads-muted">Revoked</span>;
 
   return (
     <span className="mf-downloads-actions">
       {grant.uses_left <= 0 ? (
-        <Button
-          size="small"
-          disabled={busy}
-          onClick={() =>
-            void run(
-              () => api.POST(MORE, { params: { path: { grant_id: grant.id } }, body: { uses: perPurchase } }),
-              `${String(perPurchase)} more download${perPurchase === 1 ? "" : "s"} allowed.`,
-            )
-          }
-        >
+        <Button disabled={busy} onClick={() => void actions.allowMore(grant)}>
           Allow more
         </Button>
       ) : (
-        <Button
-          size="small"
-          disabled={busy}
-          onClick={() =>
-            void run(() => api.POST(RESEND, { params: { path: { grant_id: grant.id } } }), "Links sent again. The old ones stop working.")
-          }
-        >
+        <Button disabled={busy} onClick={() => void actions.resend(grant)}>
           Resend links
         </Button>
       )}
       <Button
-        size="small"
         disabled={busy}
         onClick={() => {
           onRevoke(grant);
@@ -132,6 +163,7 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   const [revoking, setRevoking] = useState<AdminGrant | null>(null);
+  const actions = useGrantActions(perPurchase);
   if (listed.error) return <LoadError what="The downloads" error={listed.error} onRetry={() => void listed.refetch()} />;
   if (!listed.data) return null;
   const grants = listed.data.pages.flatMap((page) => page.items);
@@ -142,31 +174,30 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
       cell: (grant) => (
         <span className="mf-downloads-who">
           <span className="mf-downloads-strong">{grant.customer}</span>
-          <span className="mf-downloads-muted">{grant.member ? "Member" : "Guest, by email"}</span>
+          <span className="mf-downloads-sub">{grant.member ? "Member" : "Guest, by email"}</span>
         </span>
       ),
     },
-    { key: "item", header: "Item", cell: (grant) => <span>{grant.file.title}</span> },
-    { key: "downloads", header: "Downloads", cell: (grant) => <span>{used(grant)}</span> },
-    { key: "bought", header: "Bought", cell: (grant) => <span>{day(grant.bought_at)}</span> },
+    { key: "item", header: "Item", cell: (grant) => <span className="mf-downloads-soft">{grant.file.title}</span> },
+    {
+      key: "downloads",
+      header: "Downloads",
+      // DA5: a used-up count in the danger colour; its words say so too.
+      cell: (grant) => <span className={grant.uses_left <= 0 ? "mf-downloads-count mf-downloads-out" : "mf-downloads-count"}>{used(grant)}</span>,
+    },
+    { key: "bought", header: "Bought", cell: (grant) => <span className="mf-downloads-soft">{day(grant.bought_at)}</span> },
     {
       key: "actions",
       header: <span className="mf-visually-hidden">Actions</span>,
-      align: "end",
-      cell: (grant) => <Actions grant={grant} perPurchase={perPurchase} onRevoke={setRevoking} />,
+      cell: (grant) => <Actions grant={grant} actions={actions} onRevoke={setRevoking} />,
     },
   ];
   const usedUp = grants.find((grant) => grant.uses_left <= 0 && !grant.revoked);
   return (
     <>
-      {usedUp ? (
-        <Attention
-          tone="info"
-          what="Someone used all their downloads"
-          why={`${usedUp.customer} used all their downloads of ${usedUp.file.title}. Allow more, or reply from the Inbox.`}
-        />
-      ) : null}
-      <Card>
+      {usedUp ? <UsedUp grant={usedUp} actions={actions} /> : null}
+      {/* DA2: the table fills its card, as AdminProducts' and AdminOrders' do. */}
+      <Card flush>
         <Table
           caption="Who can download what"
           captionHidden
@@ -176,14 +207,14 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
           rowHeader="customer"
           empty={<EmptyState title="Nobody has bought a download yet">Each purchase shows up here with its downloads.</EmptyState>}
         />
-        {listed.hasNextPage ? (
-          <div className="mf-downloads-more">
-            <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
-              Show older purchases
-            </Button>
-          </div>
-        ) : null}
       </Card>
+      {listed.hasNextPage ? (
+        <div>
+          <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
+            Show older purchases
+          </Button>
+        </div>
+      ) : null}
       {revoking ? (
         <Dialog
           title="Revoke this download?"
@@ -237,16 +268,14 @@ function FileRow({ file }: { file: AdminFile }) {
   return (
     <li className="mf-downloads-file">
       <span className="mf-downloads-who">
-        <span className="mf-downloads-strong">{file.filename}</span>
-        <span className="mf-downloads-muted">
+        <span className="mf-downloads-name">{file.filename}</span>
+        <span className="mf-downloads-sub">
           {file.title}, {size(file.bytes)}
           {where}
         </span>
       </span>
       <span className="mf-downloads-file-end">
-        <Pill tone="neutral">
-          Private
-        </Pill>
+        <Pill tone="info">Private</Pill>
         {deletable ? (
           <Button
             size="small"
@@ -284,7 +313,7 @@ function Files() {
   });
   const files = listed.data?.pages.flatMap((page) => page.items);
   return (
-    <Card>
+    <Card className="mf-downloads-side">
       <div className="mf-downloads-card-head">
         <h2>Private files</h2>
         <span className="mf-downloads-muted">In the private storage bucket</span>
@@ -432,7 +461,7 @@ function RulesCard({ rules }: { rules: Rules }) {
   };
 
   return (
-    <Card>
+    <Card className="mf-downloads-side">
       <div className="mf-downloads-card-head">
         <h2>Rules</h2>
       </div>
