@@ -367,6 +367,43 @@ describe("Marketplace › Downloads", () => {
     });
   });
 
+  // Codex on #231: the alert's Allow more and the row's are one purchase's, and Allow more
+  // adds uses, so while either's request and the list's read again are under way, both wait.
+  it("lets one Allow more at a time go for a purchase, from the alert or its row", async () => {
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const usedUp = { ...grant(1), customer: "Ama", uses: 5, uses_left: 0 };
+    const asked = serve(
+      {
+        "GET /api/downloads/admin/rules": { status: 200, body: rules },
+        "GET /api/downloads/admin/grants": [
+          { status: 200, body: { items: [usedUp], next_cursor: null } },
+          { status: 200, body: { items: [{ ...usedUp, uses_left: 5 }], next_cursor: null } },
+        ],
+        "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+        [`POST /api/downloads/admin/grants/${usedUp.id}/more`]: { status: 200, body: { ...usedUp, uses_left: 5 } },
+      },
+      { [`POST /api/downloads/admin/grants/${usedUp.id}/more`]: answered },
+    );
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    const note = (await screen.findByText("Someone used all their downloads")).closest(".mf-attention") as HTMLElement;
+    const table = screen.getByRole("table", { name: "Who can download what" });
+    await userEvent.click(within(note).getByRole("button", { name: "Allow more" }));
+    await waitFor(() => {
+      expect(within(table).getByRole("button", { name: "Allow more" })).toBeDisabled();
+    });
+    expect(within(note).getByRole("button", { name: "Allow more" })).toBeDisabled();
+    expect(within(table).getByRole("button", { name: "Revoke" })).toBeDisabled();
+    answer();
+    expect(await screen.findByText("5 more downloads allowed.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText("Someone used all their downloads")).toBeNull();
+    });
+    expect(asked.filter((each) => each.method === "POST")).toHaveLength(1);
+  });
+
   // DA3, DA5 and DA7: the rows' buttons the kit's default size, a used-up count marked out
   // (its words say it too), and each file Private in the info tone.
   it("draws the rows' buttons full size, a used-up count apart, and Private in the info tone", async () => {

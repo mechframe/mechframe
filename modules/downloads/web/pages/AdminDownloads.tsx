@@ -59,38 +59,52 @@ function used(grant: AdminGrant): string {
 
 // --- who can download what -----------------------------------------------------------------
 
-/** Allow more, Resend links and Revoke's request, its toast, and the list read again after. */
-function useGrantAction() {
+/**
+ * Allow more and Resend links' request, its toast, and the list read again after. A
+ * purchase waits while one is under way, from its row or the alert: Allow more adds uses,
+ * so two would allow twice (Codex on #231). One for the page, shared by both.
+ */
+function useGrantActions(perPurchase: number) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const run = async (what: () => Promise<unknown>, done: string) => {
-    setBusy(true);
+  const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
+  const busy = (grant: AdminGrant) => pending.has(grant.id);
+  const run = async (grant: AdminGrant, what: () => Promise<unknown>, done: string) => {
+    if (busy(grant)) return;
+    setPending((now) => new Set(now).add(grant.id));
     try {
       await what();
       toast({ tone: "success", text: done });
     } catch (error) {
       toast({ tone: "danger", text: error instanceof ApiProblem ? error.detail : "That didn't go through. Try again." });
     } finally {
-      setBusy(false);
-      void queryClient.invalidateQueries({ queryKey: ["get", GRANTS] });
+      await queryClient.invalidateQueries({ queryKey: ["get", GRANTS] });
+      setPending((now) => {
+        const next = new Set(now);
+        next.delete(grant.id);
+        return next;
+      });
     }
   };
-  const allowMore = (grant: AdminGrant, perPurchase: number) =>
+  const allowMore = (grant: AdminGrant) =>
     run(
+      grant,
       () => api.POST(MORE, { params: { path: { grant_id: grant.id } }, body: { uses: perPurchase } }),
       `${String(perPurchase)} more download${perPurchase === 1 ? "" : "s"} allowed.`,
     );
-  return { busy, run, allowMore };
+  const resend = (grant: AdminGrant) =>
+    run(grant, () => api.POST(RESEND, { params: { path: { grant_id: grant.id } } }), "Links sent again. The old ones stop working.");
+  return { busy, allowMore, resend };
 }
+
+type GrantActions = ReturnType<typeof useGrantActions>;
 
 /**
  * DA1: someone used all their downloads, drawn as the kit's warning note with Allow more in
  * it, which does what that purchase's row does (VM Website's AdminDownloads board). The kit's
  * Attention takes only a link for its action, so the note is drawn here in its classes.
  */
-function UsedUp({ grant, perPurchase }: { grant: AdminGrant; perPurchase: number }) {
-  const { busy, allowMore } = useGrantAction();
+function UsedUp({ grant, actions }: { grant: AdminGrant; actions: GrantActions }) {
   return (
     <div className="mf-attention mf-attention--warning">
       <Icon name="warning" label="Warning" className="mf-attention-icon" />
@@ -100,30 +114,25 @@ function UsedUp({ grant, perPurchase }: { grant: AdminGrant; perPurchase: number
           {grant.customer} used all their downloads of {grant.file.title}. Allow more, or reply from the Inbox.
         </span>
       </div>
-      <Button size="small" disabled={busy} onClick={() => void allowMore(grant, perPurchase)}>
+      <Button size="small" disabled={actions.busy(grant)} onClick={() => void actions.allowMore(grant)}>
         Allow more
       </Button>
     </div>
   );
 }
 
-function Actions({ grant, perPurchase, onRevoke }: { grant: AdminGrant; perPurchase: number; onRevoke: (grant: AdminGrant) => void }) {
-  const { busy, run, allowMore } = useGrantAction();
+function Actions({ grant, actions, onRevoke }: { grant: AdminGrant; actions: GrantActions; onRevoke: (grant: AdminGrant) => void }) {
+  const busy = actions.busy(grant);
   if (grant.revoked) return <span className="mf-downloads-muted">Revoked</span>;
 
   return (
     <span className="mf-downloads-actions">
       {grant.uses_left <= 0 ? (
-        <Button disabled={busy} onClick={() => void allowMore(grant, perPurchase)}>
+        <Button disabled={busy} onClick={() => void actions.allowMore(grant)}>
           Allow more
         </Button>
       ) : (
-        <Button
-          disabled={busy}
-          onClick={() =>
-            void run(() => api.POST(RESEND, { params: { path: { grant_id: grant.id } } }), "Links sent again. The old ones stop working.")
-          }
-        >
+        <Button disabled={busy} onClick={() => void actions.resend(grant)}>
           Resend links
         </Button>
       )}
@@ -154,6 +163,7 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   const [revoking, setRevoking] = useState<AdminGrant | null>(null);
+  const actions = useGrantActions(perPurchase);
   if (listed.error) return <LoadError what="The downloads" error={listed.error} onRetry={() => void listed.refetch()} />;
   if (!listed.data) return null;
   const grants = listed.data.pages.flatMap((page) => page.items);
@@ -179,13 +189,13 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
     {
       key: "actions",
       header: <span className="mf-visually-hidden">Actions</span>,
-      cell: (grant) => <Actions grant={grant} perPurchase={perPurchase} onRevoke={setRevoking} />,
+      cell: (grant) => <Actions grant={grant} actions={actions} onRevoke={setRevoking} />,
     },
   ];
   const usedUp = grants.find((grant) => grant.uses_left <= 0 && !grant.revoked);
   return (
     <>
-      {usedUp ? <UsedUp grant={usedUp} perPurchase={perPurchase} /> : null}
+      {usedUp ? <UsedUp grant={usedUp} actions={actions} /> : null}
       {/* DA2: the table fills its card, as AdminProducts' and AdminOrders' do. */}
       <Card flush>
         <Table
