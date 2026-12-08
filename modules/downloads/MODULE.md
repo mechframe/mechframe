@@ -67,7 +67,7 @@ The site's option:
 - A refund revokes the whole order's grants: refunds are whole (shop).
 - A link is a signed URL for `link_minutes`: whoever has it in that time downloads with it. Uses count links made, not bytes received.
 - An account deleted unverified (the kernel's 7-day prune) leaves its purchases to their address, where its emailed keys still work.
-- `GET /mine` answers all of an account's purchases at once, with no cursor (SPEC's lists page past 50): an account's purchases are few, and a site's own Downloads page reads them whole.
+- `GET /mine` answers all of an account's purchases at once, without the cursor SPEC 7 gives every list (`?cursor=&limit=`, at most 100): an account's purchases are few, and a site's own Downloads page reads them whole.
 
 ## Source and license
 

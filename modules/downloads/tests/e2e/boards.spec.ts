@@ -245,3 +245,28 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     }
   });
 }
+
+// CodeRabbit on #231: a long name with no spaces, on a file nothing sells yet (so Delete is
+// beside Private), wraps inside its column at 390 rather than running under the buttons.
+test("a long file name stays in its column at 390", async ({ page }) => {
+  const staff = await makeUser(page.request, "downloads-boards", { totp: true, roles: ["member", "admin"] });
+  await standIns(page);
+  const long = { ...file(3), filename: "NightDriveUncompressedMasterFinalFinal4K.mp4", uses: [], grants: 0 };
+  await page.route(/\/api\/downloads\/admin\/files(\?.*)?$/, (route) => route.fulfill({ json: { items: [long], next_cursor: null } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInTo(page, staff, "/admin/downloads");
+  const row = page.locator(".mf-downloads-file").first();
+  const name = row.getByText(long.filename);
+  await expect(name).toBeVisible();
+  const words = await boxOf(row.locator(".mf-downloads-who"), "the file's words");
+  const pill = await boxOf(row.getByText("Private", { exact: true }), "Private");
+  // The text's own right edge, not its box's: a word too long for the box runs out of it.
+  const textRight = await name.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return Math.max(...Array.from(range.getClientRects(), (rect) => rect.right));
+  });
+  expect(textRight, "the name inside its column").toBeLessThanOrEqual(words.x + words.width + 0.5);
+  expect(words.x + words.width, "the words before Private").toBeLessThanOrEqual(pill.x - 12 + 0.5);
+  await expect(row.getByRole("button", { name: "Delete" })).toBeVisible();
+});

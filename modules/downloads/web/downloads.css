@@ -73,6 +73,12 @@
   color: var(--mf-color-text-strong);
 }
 
+/* A long name with no spaces wraps inside its column, never under Private and Delete (CodeRabbit on #231). */
+.mf-downloads-file .mf-downloads-name,
+.mf-downloads-file .mf-downloads-sub {
+  overflow-wrap: anywhere;
+}
+
 /* DA6: the item, the count and the day in the soft text colour; DA5: a used-up count in danger's. */
 .mf-downloads-soft,
 .mf-downloads-count {
