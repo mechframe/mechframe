@@ -253,7 +253,7 @@ function Options({ card }: { card: ConversationCard }) {
     queryKey: keys.blocks,
     queryFn: async (): Promise<Blocked[]> => {
       const { data } = await api.GET(BLOCKS);
-      return data ?? [];
+      return data?.items ?? [];
     },
   });
   const other = card.with;

@@ -1204,7 +1204,7 @@
   border: 1px solid var(--mf-color-border-strong);
   border-radius: 16px;
   background: var(--mf-color-surface-raised);
-  box-shadow: 0 30px 60px rgb(0 0 0 / 40%);
+  box-shadow: var(--mf-shadow-lifted);
   font-size: 17px;
   font-weight: 400;
   text-align: left;
@@ -1497,7 +1497,7 @@
   border: 1px solid var(--mf-color-border-strong);
   border-radius: 14px;
   background: var(--mf-color-surface-raised);
-  box-shadow: 0 30px 60px rgb(0 0 0 / 40%);
+  box-shadow: var(--mf-shadow-lifted);
 }
 
 .mf-dm-options-list .mf-community-act {

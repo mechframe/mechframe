@@ -149,7 +149,7 @@ export function BlockedPeople({ returnTo, onClose }: { returnTo: React.RefObject
     queryKey: keys.blocks,
     queryFn: async (): Promise<Blocked[]> => {
       const { data } = await api.GET(BLOCKS);
-      return data ?? [];
+      return data?.items ?? [];
     },
   });
   const [busy, setBusy] = useState<string | null>(null);

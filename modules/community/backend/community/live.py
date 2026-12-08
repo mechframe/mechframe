@@ -679,7 +679,6 @@ class Hub:
             await db.commit()
         return None
 
-
     async def _dm_typing(self, socket: Socket, conversation: Any) -> int | None:
         """The other participant hears the reader typing, at most every 3 seconds;
         dropped with no answer for anyone else, under a block or with DMs off."""

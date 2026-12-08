@@ -226,7 +226,7 @@ describe("the inbox", () => {
       [OVERVIEW]: overview(),
       "POST /api/community/live/ticket": TICKET,
       [INBOX]: inbox([]),
-      "GET /api/community/blocks": () => ({ status: 200, body: blocked }),
+      "GET /api/community/blocks": () => ({ status: 200, body: { items: blocked } }),
       [`DELETE /api/community/blocks/${ANA}`]: () => {
         blocked = [];
         return { status: 204 };
@@ -251,7 +251,7 @@ describe("a conversation", () => {
       [INBOX]: inbox([card]),
       [cardOf(C1)]: { status: 200, body: card },
       [dmsOf(C1)]: page([message("d1")]),
-      "GET /api/community/blocks": { status: 200, body: [] },
+      "GET /api/community/blocks": { status: 200, body: { items: [] } },
       ...given,
     });
 
@@ -362,7 +362,7 @@ describe("a conversation", () => {
   });
 
   it("offers Unblock for one the reader blocked", async () => {
-    open({ "GET /api/community/blocks": { status: 200, body: [{ id: ANA, name: "Ana" }] } }, conversation(C1, { blocked: true }));
+    open({ "GET /api/community/blocks": { status: 200, body: { items: [{ id: ANA, name: "Ana" }] } } }, conversation(C1, { blocked: true }));
     const user = userEvent.setup();
     renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
     await user.click(await screen.findByRole("button", { name: "Conversation options" }));
@@ -433,7 +433,7 @@ describe("Community's ways in", () => {
       "POST /api/community/dms": { status: 200, body: conversation(C1) },
       [cardOf(C1)]: { status: 200, body: conversation(C1) },
       [dmsOf(C1)]: page([]),
-      "GET /api/community/blocks": { status: 200, body: [] },
+      "GET /api/community/blocks": { status: 200, body: { items: [] } },
     });
     const user = userEvent.setup();
     renderApp({ path: "/community", modules: [community], session: member });

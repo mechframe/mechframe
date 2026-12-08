@@ -13,9 +13,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from community import dms, live, service
+from community import dms, live, privacy, service
 from community import moderation as kinds
-from community import privacy
 from community.models import Block, Conversation, DirectMessage
 from community.schemas import NewDm, Settings
 from sqlalchemy import select, text
@@ -116,7 +115,9 @@ async def test_two_opening_at_once_make_one_conversation(database: Database) -> 
 async def test_no_one_messages_themselves_a_missing_or_inactive_account(db: AsyncSession) -> None:
     ada = await make_person(db)
     gone = await make_person(db)
-    await db.execute(text("UPDATE auth_user SET status = 'suspended' WHERE id = :id"), {"id": gone.id})
+    await db.execute(
+        text("UPDATE auth_user SET status = 'suspended' WHERE id = :id"), {"id": gone.id}
+    )
     await db.commit()
     reader = await as_reader(db, ada)
     await refused("community.not_found", dms.start(db, reader, ada.id))
@@ -325,7 +326,9 @@ async def test_an_edit_within_15_minutes_and_a_delete_any_time(
     await refused(
         "community.not_yours", dms.edit(db, await as_reader(db, bo), ident, message, "Mine")
     )
-    await refused("community.not_yours", dms.delete_own(db, await as_reader(db, bo), ident, message))
+    await refused(
+        "community.not_yours", dms.delete_own(db, await as_reader(db, bo), ident, message)
+    )
     sent.held_words = ("spoiler",)
     held = await dms.edit(db, await as_reader(db, ada), ident, message, "a spoiler")
     await db.commit()
@@ -344,23 +347,21 @@ async def test_an_edit_within_15_minutes_and_a_delete_any_time(
 async def test_a_dm_mentions_no_one() -> None:
     with pytest.raises(ValueError, match="mention"):
         NewDm(body=f"Hi <@{uuid.uuid4()}>")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="at most 2,000"):
         NewDm(body="x" * 2001)
 
 
 # --- notices and read marks ---------------------------------------------------------------------
 
 
-async def test_only_the_first_unread_message_sends_a_notice(
-    db: AsyncSession, sent: Sent
-) -> None:
+async def test_only_the_first_unread_message_sends_a_notice(db: AsyncSession, sent: Sent) -> None:
     ada = await make_person(db, "Ada")
     bo = await make_person(db)
     card = await start(db, ada, bo)
     await write(db, ada, card, "One")
     await write(db, ada, card, "Two")
     assert sent.to("community.dm") == [bo.id]
-    found = [each for each in sent.notices if each[1] == "community.dm"][0]
+    found = next(each for each in sent.notices if each[1] == "community.dm")
     assert found[2] == {"name": "Ada"}
     assert found[3] == f"/community/messages/{card['id']}"
     await seen_by(db, bo, card)
@@ -472,9 +473,7 @@ async def test_export_holds_ones_own_dms_and_erase_takes_them(db: AsyncSession) 
 # --- the live socket ----------------------------------------------------------------------------
 
 
-async def test_a_dm_goes_to_its_participants_sockets_only(
-    db: AsyncSession, hub: live.Hub
-) -> None:
+async def test_a_dm_goes_to_its_participants_sockets_only(db: AsyncSession, hub: live.Hub) -> None:
     ada = await make_person(db, "Ada")
     bo = await make_person(db, "Bo")
     stranger = await make_person(db)
@@ -520,9 +519,7 @@ async def test_a_held_dm_reaches_its_author_alone_and_an_edit_held_is_gone_for_t
     await kinds.ReportableDm().dismissed(db, held["id"])
     await db.commit()
     assert not (await theirs.message("dm.new", held["id"]))["message"]["mine"]
-    await dms.delete_own(
-        db, await as_reader(db, ada), uuid.UUID(card["id"]), uuid.UUID(held["id"])
-    )
+    await dms.delete_own(db, await as_reader(db, ada), uuid.UUID(card["id"]), uuid.UUID(held["id"]))
     await db.commit()
     await theirs.heard("dm.gone", id=held["id"])
 
@@ -564,9 +561,7 @@ async def test_a_typing_frame_for_a_dm_it_cant_read_closes_the_socket(hub: live.
 # --- who wrote it: the page link (DM1) and who's online -------------------------------------
 
 
-async def test_an_author_and_the_other_side_carry_their_page(
-    db: AsyncSession, pages: Any
-) -> None:
+async def test_an_author_and_the_other_side_carry_their_page(db: AsyncSession, pages: Any) -> None:
     ada = await make_person(db, "Ada")
     bo = await make_person(db, "Bo")
     pages.add(bo.id, "/roster/bo")

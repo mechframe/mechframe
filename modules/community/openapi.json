@@ -495,11 +495,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Blocked"
-                  },
-                  "type": "array",
-                  "title": "Response Blocks Route Api Community Blocks Get"
+                  "$ref": "#/components/schemas/BlockedPeople"
                 }
               }
             }
@@ -1510,6 +1506,24 @@
         ],
         "title": "Blocked",
         "description": "Someone the reader blocked."
+      },
+      "BlockedPeople": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Blocked"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "BlockedPeople",
+        "description": "Whom the reader blocked, by name."
       },
       "Card": {
         "properties": {

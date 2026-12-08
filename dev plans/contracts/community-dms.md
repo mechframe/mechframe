@@ -93,7 +93,7 @@ A signed-in member with a verified address opens a private conversation with ano
 
 - **2026-12-07, as built** (community 0.2.0, the side lane's PR; each a detail the contract left open, none a change of what it promised):
   - **A conversation's card:** `GET /dms/{id}` answers the `ConversationCard` the conversation's page draws its head from.
-  - **`ConversationCard.blocked`** means no one may write there: a block either way, or the other gone or suspended (`with` is null once they've gone). `Other` carries `page` and `online` (seen within 75 seconds). The blocks' list answers `[Blocked {id, name}]`: a schema named `Person` would have renamed the kernel's in the OpenAPI.
+  - **`ConversationCard.blocked`** means no one may write there: a block either way, or the other gone or suspended (`with` is null once they've gone). `Other` carries `page` and `online` (seen within 75 seconds). The blocks' list answers `BlockedPeople {items: [Blocked {id, name}]}`: every route answers a typed model (`tests/test_openapi.py`), and a schema named `Person` would have renamed the kernel's in the OpenAPI.
   - **Refusals:** a DM with an @mention is refused (422, "A direct message can't mention anyone."); an edit under a block, and a write to a departed or suspended member, answer `community.dm_blocked` (403, "You can't message this member."). The blocks' routes are behind the switch too.
   - **The overview** gains `direct_messages`, so the page knows the switch without a refused read.
   - **The socket:** `dm.read` goes to the reader's own sockets alone (their other tabs), not the other's; a released DM reaches its author as `dm.changed`, the other as `dm.new`. Typing in a conversation is the frame `{"typing": "dm", "conversation": id}`.

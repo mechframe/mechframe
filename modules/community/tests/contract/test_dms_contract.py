@@ -57,7 +57,7 @@ async def test_who_may_call_each_route(browser: Browser) -> None:
     ):
         answer = await visitor.http.request(method, path, json=body)
         assert answer.status_code == 401, (method, path, answer.text)
-    ada, _, bo, bo_person = await _pair(browser)
+    ada, _, _bo, bo_person = await _pair(browser)
     card = await _open(ada, bo_person)
     said = (await _write(ada, card, "Just us")).json()
     stranger = browser.stranger()
@@ -135,7 +135,7 @@ async def test_a_block_stops_both_and_reads_the_same(browser: Browser) -> None:
     card = await _open(ada, bo_person)
     assert (await bo.http.put(f"{API}/blocks/{ada_person.id}")).status_code == 204
     blocked = (await bo.http.get(f"{API}/blocks")).json()
-    assert [each["id"] for each in blocked] == [ada_person.id]
+    assert [each["id"] for each in blocked["items"]] == [ada_person.id]
     answers = [
         await _write(ada, card, "?"),
         await _write(bo, card, "?"),

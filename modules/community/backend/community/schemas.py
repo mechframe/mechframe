@@ -13,8 +13,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from community.text import MENTION
-
 from community.models import (
     MAX_BODY,
     MAX_SLOW,
@@ -24,6 +22,7 @@ from community.models import (
     RESERVED_SLUGS,
     SLUG,
 )
+from community.text import MENTION
 from kernel import Answer, Id, When, refs
 
 #: A role's key, as the kernel's roles have it.
@@ -446,3 +445,9 @@ class Blocked(Answer):
 
     id: Id
     name: str
+
+
+class BlockedPeople(Answer):
+    """Whom the reader blocked, by name."""
+
+    items: list[Blocked]

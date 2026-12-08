@@ -131,7 +131,9 @@ class CommunityPages(server_copy.Pages):
                         "description": DESCRIPTION,
                         "url": hub_url,
                         "hasPart": [
-                            _channel_data(each, each.topic or f"The #{each.slug} channel.", named.url)
+                            _channel_data(
+                                each, each.topic or f"The #{each.slug} channel.", named.url
+                            )
                             for each in everyone
                         ],
                     },

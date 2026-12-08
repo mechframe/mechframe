@@ -40,13 +40,13 @@ from community import service
 from community import text as words
 from community.models import Block, Conversation, DirectMessage, Presence
 from community.schemas import (
+    BlockedPeople,
     ConversationCard,
     DmEdit,
     Inbox,
     Messages,
     MessageView,
     NewDm,
-    Blocked,
     StartDm,
     Unread,
 )
@@ -262,7 +262,8 @@ async def cards(
     online = set(
         await db.scalars(
             select(Presence.user_id).where(
-                Presence.user_id.in_(present), Presence.seen_at > clock.now() - service.ONLINE_WITHIN
+                Presence.user_id.in_(present),
+                Presence.seen_at > clock.now() - service.ONLINE_WITHIN,
             )
         )
     )
@@ -279,7 +280,9 @@ async def cards(
             )
         )
     }
-    read_at = sa.case((Conversation.a_id == me, Conversation.a_read_at), else_=Conversation.b_read_at)
+    read_at = sa.case(
+        (Conversation.a_id == me, Conversation.a_read_at), else_=Conversation.b_read_at
+    )
     unread = set(
         await db.scalars(
             select(DirectMessage.conversation_id)
@@ -335,7 +338,9 @@ async def inbox(db: AsyncSession, who: service.Reader, cursor: str | None) -> di
     """The reader's conversations, newest first, 30 a page from `cursor`."""
     query = select(Conversation).where(_mine(who))
     if cursor is not None:
-        query = query.where(sa.tuple_(Conversation.last_at, Conversation.id) < service._place(cursor))
+        query = query.where(
+            sa.tuple_(Conversation.last_at, Conversation.id) < service._place(cursor)
+        )
     rows = list(
         await db.scalars(
             query.order_by(Conversation.last_at.desc(), Conversation.id.desc()).limit(
@@ -361,8 +366,7 @@ async def unread(db: AsyncSession, who: service.Reader) -> bool:
     )
     found = await db.scalar(
         select(
-            exists()
-            .where(
+            exists().where(
                 Conversation.id == DirectMessage.conversation_id,
                 _mine(who),
                 DirectMessage.status == "shown",
@@ -404,9 +408,7 @@ async def page(
 
 
 async def _told(db: AsyncSession, row: DirectMessage, event: str) -> None:
-    await service.tell(
-        db, {"k": "dm", "e": event, "m": str(row.id), "v": str(row.conversation_id)}
-    )
+    await service.tell(db, {"k": "dm", "e": event, "m": str(row.id), "v": str(row.conversation_id)})
 
 
 async def _gone(db: AsyncSession, row: DirectMessage, conversation: Conversation) -> None:
@@ -525,8 +527,10 @@ async def send(
     reply_to: DirectMessage | None = None
     if body.reply_to is not None:
         reply_to = await db.get(DirectMessage, uuid.UUID(body.reply_to))
-        if reply_to is None or reply_to.conversation_id != conversation.id or not _sees(
-            reply_to, who
+        if (
+            reply_to is None
+            or reply_to.conversation_id != conversation.id
+            or not _sees(reply_to, who)
         ):
             raise Problem("community.bad_reply", 422, "That message can't be answered.")
     reasons = await screen(db, who, conversation, body.body)
@@ -849,13 +853,13 @@ async def read_route(
     return Response(status_code=204)
 
 
-@router.get("/blocks", response_model=list[Blocked])
+@router.get("/blocks", response_model=BlockedPeople)
 async def blocks_route(
     _: None = Depends(on), person: Any = Depends(current_user), db: AsyncSession = Depends(get_db)
 ) -> Response:
     """Whom the reader blocked."""
     who = await service.reader(db, person)
-    return answer(list[Blocked], await blocks(db, who), headers=NO_STORE)
+    return answer(BlockedPeople, {"items": await blocks(db, who)}, headers=NO_STORE)
 
 
 @router.put("/blocks/{account}", status_code=204)

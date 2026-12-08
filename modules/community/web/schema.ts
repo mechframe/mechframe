@@ -478,6 +478,14 @@ export interface components {
             name: string;
         };
         /**
+         * BlockedPeople
+         * @description Whom the reader blocked, by name.
+         */
+        BlockedPeople: {
+            /** Items */
+            items: components["schemas"]["Blocked"][];
+        };
+        /**
          * Card
          * @description An announcement: what went live, drawn through `kernel.refs` per read.
          */
@@ -1193,7 +1201,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Blocked"][];
+                    "application/json": components["schemas"]["BlockedPeople"];
                 };
             };
             /** @description A problem (RFC 9457) */

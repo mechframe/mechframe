@@ -55,9 +55,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_community_conversation")),
         sa.UniqueConstraint("a_id", "b_id", name="uq_community_conversation_pair"),
     )
-    op.create_index(
-        op.f("ix_community_conversation_b_id"), "community_conversation", ["b_id"]
-    )
+    op.create_index(op.f("ix_community_conversation_b_id"), "community_conversation", ["b_id"])
     op.create_index(
         op.f("ix_community_conversation_last_at"), "community_conversation", ["last_at"]
     )
@@ -101,9 +99,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_community_dm")),
     )
-    op.create_index(
-        "ix_community_dm_page", "community_dm", ["conversation_id", "created_at", "id"]
-    )
+    op.create_index("ix_community_dm_page", "community_dm", ["conversation_id", "created_at", "id"])
     op.create_index("ix_community_dm_author", "community_dm", ["author_id", "created_at"])
     op.create_index(op.f("ix_community_dm_reply_to_id"), "community_dm", ["reply_to_id"])
     op.create_table(
