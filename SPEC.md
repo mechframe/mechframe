@@ -835,7 +835,7 @@ A module is `stable` only when it passes every row below in CI. `mechframe check
 | Public pages | Server-copy test passes (section 9); title, description, one `h1`, canonical, JSON-LD | Playwright, the SEO gate |
 | Security | Auth contract tests (14.13) when auth is touched; gitleaks and pip-audit clean; npm audit clean but for advisories with no fix that reach only the build and test tools, nothing a visitor can drive, on the expiring allowlist (`tools/npm_audit_allow.json`, 90 days at most) |  |
 | Tokens | No hard-coded colors; every theme defines the required tokens, meets their contrast pairs and stops motion under reduced motion | ESLint's rule for TypeScript, `tests/test_themes.py` for CSS and the themes |
-| Docs | `module.json` validates; `MODULE.md` has every required section | `mechframe check` |
+| Docs | `module.json` validates; `MODULE.md` has every required section | `tools.validate_schemas` in CI, over the repo's modules (decision 0094) |
 
 ## 17. The AI-facing layer
 
@@ -941,6 +941,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | The quality gate's Docs row names CI's check of the repo's modules (`tools.validate_schemas`, #227), not `mechframe check`, which never checked `MODULE.md` (decision 0094; the owner's "Reword SPEC 16") (16) |
 | 2026-12-07 | Account pages, hook 11's third part (decision 0090, `dev plans/contracts/account-pages.md`): section 6's `refs` row and section 7's hooks index gain `refs.py`'s `PAGES`, a `refs.Pages` for the page a module shows for an account, read through `refs.pages(db, ids)`; roster 0.1.4 fills it with a shown profile, so community links an Artist's name without importing roster |
 | 2026-12-05 | shop 0.1.1 (decision 0089, `dev plans/contracts/marketplace.md` §2 B): section 8's slots gain `shop.order.actions`, its part given `{orderId, number, status, delivers}`, drawn by the kernel's `OrderActionParts` on shop's order panel |
 | 2026-12-04 | shop 0.1.0 (decision 0087, `dev plans/contracts/marketplace.md` §2 B): section 6's events row gains `events.listeners(name)`, the modules that hear an event, so a module offers only what another acts on (shop's Delivers) |

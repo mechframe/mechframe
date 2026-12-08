@@ -65,3 +65,12 @@ The check in 2 fails CI until every module has its sections, so the PR lands aft
 - **A Stripe test order on staging** isn't a SPEC 16 row: the webhooks are proven against the fake. Is it wanted before the freeze (test keys and the webhook endpoint, both yours)?
 - **Community's three gaps: wait for 0.2.0, or a 0.1.4 first?** The side lane folds them into 0.2.0 with direct messages unless you want the freeze not to wait for DMs.
 - **`mechframe check` and `MODULE.md`.** SPEC 16's Docs row names `mechframe check`, but section 12's list of what check reports doesn't include it, so this PR checks the repo's modules in CI (`tools.validate_schemas`) and leaves check alone. Should check also name a copied `MODULE.md` missing a section, reported like an edit, not failing the site? That's a line in section 12 and a decision record (0093; 0091 is the freeze's), on your word.
+
+### The owner's answers (2026-12-07, session M5a)
+
+- **K2's 19 auth contract tests** stay strict expected failures at v1.0 ("Stay xfail at v1.0"): SPEC 16 asks for 14.13's tests only where auth is touched. Step 9's contract is approved (`dev plans/contracts/k2-oauth.md`).
+- **A Stripe test-mode order on staging** comes before the site's launch, not the freeze: payments' own "Run a test order" step.
+- **Community's three gaps** go in community 0.2.0 with direct messages (the side lane's #233), not a 0.1.4 first.
+- **The Docs row** is reworded to name CI's `tools.validate_schemas` (decision 0094); `mechframe check` stays as it is.
+- **The freeze** (decision 0091) is still on the owner's word, once #233 is in and CI is green on it.
+
