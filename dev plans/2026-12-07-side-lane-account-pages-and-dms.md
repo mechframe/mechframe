@@ -31,3 +31,11 @@ Written 2026-12-07 by the main lane (M4z), after #227 (the gate's CI checks), sh
 - **Reporting:** in each PR and in a "Result" section you add here, never in `docs/HANDOFF.md`.
 
 ## Result
+
+- **Job 1:** account pages landed in #229 (d9ef5fa), with roster 0.1.4 (decision 0090).
+- **Job 2: community 0.2.0, #233** (branch `feat/community-dms`), pushed 2026-12-07. Direct messages to `dev plans/contracts/community-dms.md` (the as-built details under its "Changes after approval"), the web to VM Website's Messages board and Community's ways in, and the gate's three community rows: JSON-LD on `/community` and each open channel; a member's 403 on all five admin writes (contract suite); axe on `/community`'s first view, a visitor's and a member's, both themes (`tests/e2e/dms.spec.ts`).
+  - **Fixed on the way:** the gate's flaky presence test (a mark moving `seen_at` back, and the test's names sorting past the list's 50), and a message's words set again on every draw. Each fix's test was seen failing first.
+  - **Changed answers VM Website takes with it:** `Author.page`, `Online.people` in place of `names`, the overview's `direct_messages`, `GET /blocks` as `{items}`.
+  - **Not built:** DM2, an @mention in a channel message opening the member's card. It needs each mention's account in the message's answer: proposed as community 0.2.1.
+  - **Checks:** the targeted set locally (community 241 with the contract and migration suites, `tests/`, `kernel/tests/contract/`; ruff, black, mypy; Vitest 1,604; typecheck, lint); community's e2e specs green in both themes, the main lane told before and after. Landing waits on CI and the bots; whether VM Website measures it first is the owner's call, asked at the push.
+- **Migrations used:** `community_0002`. Free still: `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`; decisions 0079 and 0092 unused.
