@@ -91,6 +91,10 @@ A signed-in member with a verified address opens a private conversation with ano
 
 ## Changes after approval
 
+- **2026-12-08, community 0.2.1: DM2** (the owner's answer of 2026-12-05: an @mention in a channel message opens the member's card; the picker stays as it is):
+  - **Each mention's account in the message's answer.** `MessageView` gains `mentions: [Author]`: each account its words mention that's still there, once, in the order first mentioned, with its badge and page as an author carries them. One that's gone is left out, and its words still read "@someone". A direct message's is always empty: it can't mention anyone.
+  - **The words say whose each mention is:** `<span class="mention" data-account="<id>">@Name</span>`, the one attribute nh3 keeps beyond the channels' tags; a gone account's stays `<span class="mention">@someone</span>`.
+  - **The page:** for a reader who may send a message (`canDm`, as a name's card), a mention is a button that opens the member's card under the message's words (canvas 153's "Person card", the @mention's: under the words, `min(300px, the column)` wide); for anyone else, and the reader's own, it's drawn as before. The words are drawn from that HTML as the page's own elements, not set as HTML, so nothing outside the allowlist's tags can show.
 - **2026-12-07, as built** (community 0.2.0, #233; each a detail the contract left open, none a change of what it promised):
   - **A conversation's card:** `GET /dms/{id}` answers the `ConversationCard` the conversation's page draws its head from.
   - **`ConversationCard.blocked`** means no one may write there: a block either way, or the other gone or suspended (`with` is null once they've gone). `Other` carries `page` and `online` (seen within 75 seconds). The blocks' list answers `BlockedPeople {items: [Blocked {id, name}]}`: every route answers a typed model (`tests/test_openapi.py`), and a schema named `Person` would have renamed the kernel's in the OpenAPI.

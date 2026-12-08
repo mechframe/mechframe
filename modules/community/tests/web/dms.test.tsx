@@ -165,6 +165,7 @@ function message(id: string, given: Partial<MessageView> = {}): MessageView {
     thread: null,
     thread_id: null,
     card: null,
+    mentions: [],
     mine: false,
     held: false,
     ...given,
@@ -513,6 +514,47 @@ describe("Community's ways in", () => {
     community_();
     renderApp({ path: "/community", modules: [community] });
     expect(within(await screen.findByRole("list", { name: "Artists" })).getByRole("link", { name: "J Tone" })).toHaveAttribute("href", "/collective/j-tone");
+  });
+
+  it("opens a mentioned member's card from the @mention in a message's words (DM2), the words as they were for anyone else", async () => {
+    const jTone = { id: ARTIST, name: "J Tone", badge: "Artist", page: "/collective/j-tone" };
+    const me = { id: ME, name: "Me", badge: "Fan", page: null };
+    const words =
+      `<p>Hi <span class="mention" data-account="${ARTIST}">@J Tone</span> and <span class="mention">@someone</span>, ` +
+      `<span class="mention" data-account="${ME}">@Me</span><br>see <a href="https://example.com/a" rel="ugc nofollow noopener">https://example.com/a</a></p>` +
+      `<p>again <span class="mention" data-account="${ARTIST}">@J Tone</span></p>`;
+    const said = { "GET /api/community/channels/general/messages": page([message("m1", { html: words, mentions: [jTone, me] })]) };
+    community_(said);
+    const user = userEvent.setup();
+    const shown = renderApp({ path: "/community", modules: [community], session: member });
+    const [first, second] = await screen.findAllByRole("button", { name: "@J Tone" });
+    if (!first || !second) throw new Error("Both mentions of J Tone are buttons.");
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    await user.click(first);
+    expect(first).toHaveAttribute("aria-expanded", "true");
+    expect(second).toHaveAttribute("aria-expanded", "true");
+    const card = screen.getByRole("group", { name: "J Tone" });
+    expect(first).toHaveAttribute("aria-controls", card.id);
+    expect(within(card).getByRole("link", { name: "J Tone" })).toHaveAttribute("href", "/collective/j-tone");
+    expect(within(card).getByRole("button", { name: "Message" })).toBeInTheDocument();
+    // The rest of the words are drawn as they were: the link, the line break, a gone account's
+    // "@someone" and the reader's own mention.
+    expect(screen.getByRole("link", { name: "https://example.com/a" })).toHaveAttribute("rel", "ugc nofollow noopener");
+    expect(screen.getByText("@someone")).toHaveClass("mention");
+    expect(screen.getByText("@Me")).toHaveClass("mention");
+    expect(screen.queryByRole("button", { name: "@Me" })).toBeNull();
+    // One card at a time: the author's name shuts it, and Escape shuts the author's.
+    await user.click(screen.getByRole("button", { name: "Ana" }));
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "J Tone" })).toBeNull();
+    shown.unmount();
+
+    community_(said);
+    renderApp({ path: "/community", modules: [community] });
+    const words_ = await screen.findAllByText("@J Tone");
+    expect(words_.map((each) => each.tagName)).toEqual(["SPAN", "SPAN"]);
+    expect(words_[0]).toHaveClass("mention");
+    expect(screen.queryByRole("button", { name: "@J Tone" })).toBeNull();
   });
 
   it("keeps names plain, and Messages away, with direct messages off", async () => {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- **DM2, the owner's answer of 2026-12-05:** an @mention in a channel message opens the mentioned member's card (canvas 153's "Person card", the @mention's) for a reader who may send a message, under the message's words, one card at a time as a name's; for anyone else, and the reader's own, it reads as before. A message's answer gains `mentions`: each account its words mention that's still there, once, in the order first mentioned, with its badge and page; its words mark whose each mention is (`<span class="mention" data-account="…">`), a gone account's still "@someone" (`dev plans/contracts/community-dms.md`, Changes after approval). The words are drawn from the server's HTML as the page's own elements, not set as HTML, so only its tags show, and the same words keep the same nodes.
+- **CM3:** where a name opens no card (a visitor's, or with direct messages off), an Artist's in the people column is a link to their page in the name's own look, with no underline, as the board draws it. DM2's card and CM3's links are measured in `tests/e2e/boards.spec.ts`, both themes, at 1440 and 390; the card's place was seen failing with the words not holding it.
+
 ## 0.2.0
 
 - **Direct messages** (`dev plans/contracts/community-dms.md`): one conversation per pair of members (`community_0002`: `community_conversation`, `community_dm`, `community_block`), plain words to 2,000 characters with replies, edits for 15 minutes and deletes for both; no mentions, threads or reactions. Held as channel messages are, shown to the author alone; reported as `community.dm`, that message alone in front of staff. A block either way stops both, in the same words to both; a departed or suspended member's conversation can't be answered. The inbox newest first with an unread mark, `GET /dms/unread` for Community's button, read marks, and the notice `community.dm` for the first unread message from someone. The socket brings a member's direct messages wherever they are, the other's typing and who's online. The switch `direct_messages` (on) in Community settings; off, every route answers `community.dms_off`. Export and erase include them.

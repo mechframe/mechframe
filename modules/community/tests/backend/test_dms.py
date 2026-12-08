@@ -593,6 +593,7 @@ async def test_an_author_and_the_other_side_carry_their_page(db: AsyncSession, p
     assert card["with"]["page"] == "/roster/bo"
     said = await write(db, bo, card, "From my page")
     assert said["author"]["page"] == "/roster/bo"
+    assert said["mentions"] == []  # a direct message mentions no one (DM2's field, 0.2.1)
     assert (await start(db, bo, ada))["with"]["page"] is None
 
 

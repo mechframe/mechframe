@@ -287,6 +287,9 @@ class MessageView(Answer):
     #: The channel message a thread reply is in; None in the channel.
     thread_id: Id | None
     card: Card | None
+    #: Each account the words mention that's still there, once, in the order first
+    #: mentioned: a mention opens their card (DM2). Empty in a direct message.
+    mentions: list[Author]
     #: Whether the reader wrote it.
     mine: bool
     #: Held for a moderator: only its author sees it, marked.

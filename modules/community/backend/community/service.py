@@ -458,10 +458,11 @@ async def seen(db: AsyncSession, rows: Sequence[Message]) -> Seen:
         for row in rows
         if row.ref_type is not None and row.ref_id is not None
     ]
+    people = authors | mentioned
     return Seen(
-        names=await names(db, authors | mentioned),
-        badges=await badges(db, authors),
-        pages=await pages(db, authors),
+        names=await names(db, people),
+        badges=await badges(db, people),
+        pages=await pages(db, people),
         threads=await threads(db, roots),
         replied=replied,
         cards=await things(db, announced),
@@ -471,6 +472,16 @@ async def seen(db: AsyncSession, rows: Sequence[Message]) -> Seen:
 
 def heading(kind: str, label: str | None = None) -> str:
     return HEADINGS.get(kind) or f"New in {label or kind.partition('.')[2].replace('_', ' ')}"
+
+
+def person(ident: uuid.UUID, found: Seen) -> dict[str, Any]:
+    """An account as an author or a mention: its name, badge and page."""
+    return {
+        "id": str(ident),
+        "name": found.names.get(ident, "A member"),
+        "badge": found.badges.get(ident),
+        "page": found.pages.get(ident),
+    }
 
 
 def drawn(
@@ -483,6 +494,7 @@ def drawn(
     card = None
     author: dict[str, Any] | None = None
     html: str | None = None
+    mentioned: list[dict[str, Any]] = []
     if row.ref_type is not None and row.ref_id is not None:
         ref = found.cards.get((row.ref_type, row.ref_id))
         if ref is None or not ref.live:
@@ -498,12 +510,10 @@ def drawn(
     elif not placeholder(row, who) and row.body is not None:
         html = words.html_of(row.body, found.names)
         if row.author_id is not None:
-            author = {
-                "id": str(row.author_id),
-                "name": found.names.get(row.author_id, "A member"),
-                "badge": found.badges.get(row.author_id),
-                "page": found.pages.get(row.author_id),
-            }
+            author = person(row.author_id, found)
+        mentioned = [
+            person(each, found) for each in words.mentions(row.body) if each in found.names
+        ]
     reply_to = None
     if row.reply_to_id is not None:
         target = found.replied.get(row.reply_to_id)
@@ -524,6 +534,7 @@ def drawn(
         ),
         "thread_id": str(row.thread_id) if row.thread_id is not None else None,
         "card": card,
+        "mentions": mentioned,
         "mine": _mine(row, who),
         "held": row.status == "held" and _mine(row, who),
     }

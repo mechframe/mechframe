@@ -10,17 +10,18 @@
 //
 // In a conversation (`conversation`, 0.2.0) it's a direct message: Reply, Edit and Delete,
 // or Reply and Report, no reactions or threads; its delete goes for both. In a channel, a
-// member's name opens their card (`Person.tsx`) for a reader who may send a message.
+// member's name opens their card (`Person.tsx`) for a reader who may send a message, and so
+// does an @mention in the words (DM2, 0.2.1), its card under them.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ApiProblem, Button, Dialog, ReactionParts, TextArea, TimeAgo, useToast } from "@/kernel";
 
-import { DIRECT, DM_MESSAGE, MESSAGE, MOST, ONE, api, editable, type MessageView } from "./api";
+import { DIRECT, DM_MESSAGE, MESSAGE, MOST, ONE, api, editable, type Author, type MessageView } from "./api";
 import { Mark, type MarkName } from "./icons";
 import { apply, applyDm } from "./live";
-import { Badge, PersonCard, PersonName } from "./Person";
+import { Badge, MentionName, PersonCard, PersonName } from "./Person";
 import { ReportButton } from "./Report";
 import { fromMentions, initials, toMentions, type Mention } from "./words";
 
@@ -55,6 +56,62 @@ export function Act({ icon, label, wide = false, onClick, ...rest }: { icon?: Ma
 
 export { Badge } from "./Person";
 
+/** A node of the words' HTML as the page's own element: a paragraph, a line break, a link, a
+ * mention (a button opening the member's card, while they're among `people`), else its text. */
+function element(node: Node, people: ReadonlyMap<string, Author>, place: string, key: string): ReactNode {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+  if (node.nodeType !== Node.ELEMENT_NODE) return null;
+  const found = node as Element;
+  const inner = Array.from(found.childNodes, (child, k) => element(child, people, place, `${key}.${String(k)}`));
+  switch (found.tagName) {
+    case "P":
+      return <p key={key}>{inner}</p>;
+    case "BR":
+      return <br key={key} />;
+    case "A":
+      return (
+        <a key={key} href={found.getAttribute("href") ?? undefined} rel={found.getAttribute("rel") ?? undefined}>
+          {inner}
+        </a>
+      );
+    case "SPAN": {
+      if (!found.classList.contains("mention")) return <Fragment key={key}>{inner}</Fragment>;
+      const person = people.get(found.getAttribute("data-account") ?? "");
+      return person?.id ? (
+        <MentionName key={key} person={person} place={`${place}-${person.id}`}>
+          {inner}
+        </MentionName>
+      ) : (
+        <span key={key} className="mention">
+          {inner}
+        </span>
+      );
+    }
+    default:
+      return <Fragment key={key}>{inner}</Fragment>;
+  }
+}
+
+/**
+ * The words, drawn on the server for each read (escaped, paragraphs, links made links, mentions
+ * named, cleaned by nh3), drawn here as the page's own elements: only those tags show, and a
+ * mention of someone still there opens their card under the words (DM2). The same words keep
+ * the same nodes, so a reader's selection stays as the page draws again.
+ */
+function Words({ html, mentions, place }: { html: string; mentions: readonly Author[]; place: string }) {
+  const drawn = useMemo(() => {
+    const parsed = new DOMParser().parseFromString(html, "text/html").body;
+    const people = new Map(mentions.flatMap((person) => (person.id ? [[person.id, person] as const] : [])));
+    return Array.from(parsed.childNodes, (node, k) => element(node, people, place, String(k)));
+  }, [html, mentions, place]);
+  return (
+    <div className="mf-community-words">
+      {drawn}
+      {mentions.map((person) => (person.id ? <PersonCard key={person.id} person={person} place={`${place}-${person.id}`} /> : null))}
+    </div>
+  );
+}
+
 export function Message({ message, slug, canPost, signedIn, artists, inThread = false, onReply, onThread, conversation }: Props) {
   const client = useQueryClient();
   const toast = useToast();
@@ -65,9 +122,6 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
   const [asking, setAsking] = useState(false);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const { author, card } = message;
-  // The words' HTML as one object while they're the same: a new one each render sets them again,
-  // which loses the reader's selection whenever the page draws (the typing line, a read mark).
-  const words = useMemo(() => ({ __html: message.html ?? "" }), [message.html]);
 
   if (message.html === null && card === null) {
     return (
@@ -215,8 +269,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
             </span>
           </a>
         ) : (
-          // The words are drawn on the server for each read: escaped, links made links and cleaned by nh3.
-          <div className="mf-community-words" dangerouslySetInnerHTML={words} />
+          <Words html={message.html ?? ""} mentions={message.mentions} place={`mention-${message.id}`} />
         )}
         {message.held ? (
           <p className="mf-community-held">

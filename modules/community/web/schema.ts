@@ -671,6 +671,8 @@ export interface components {
             /** Thread Id */
             thread_id: string | null;
             card: components["schemas"]["Card"] | null;
+            /** Mentions */
+            mentions: components["schemas"]["Author"][];
             /** Mine */
             mine: boolean;
             /** Held */

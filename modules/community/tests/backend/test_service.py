@@ -211,7 +211,7 @@ async def test_words_are_escaped_linked_and_mentions_drawn_by_name_now(db: Async
         db, member, channel, f"<b>hi</b> {mention(friend)}\nsee https://example.com/a."
     )
     assert posted["html"] == (
-        '<p>&lt;b&gt;hi&lt;/b&gt; <span class="mention">@Grace</span><br>see '
+        f'<p>&lt;b&gt;hi&lt;/b&gt; <span class="mention" data-account="{friend.id}">@Grace</span><br>see '
         '<a href="https://example.com/a" rel="ugc nofollow noopener">https://example.com/a</a>.</p>'
     )
     await db.execute(
@@ -219,6 +219,44 @@ async def test_words_are_escaped_linked_and_mentions_drawn_by_name_now(db: Async
     )
     await db.commit()
     assert "@Grace H</span>" in (await page_of(db, member, channel))[0]["html"]
+
+
+async def test_a_message_names_whom_it_mentions_for_their_cards(
+    db: AsyncSession, config: Configured, pages: People
+) -> None:
+    """DM2 (community 0.2.1): each account the words mention that's still there, once, in
+    the order first mentioned, with its badge and page; the words mark whose each mention
+    is. One that's gone is left out, its words "@someone"."""
+    artist_role = await make_role(db, name="Artist")
+    config.value = config.value.model_copy(update={"badges": [artist_role], "member_badge": "Fan"})
+    channel = await make_channel(db)
+    member = await make_person(db, "Ada")
+    artist = await make_person(db, "J Tone", roles=[artist_role])
+    pages.add(artist.id, "/collective/j-tone")
+    fan = await make_person(db, "Grace")
+    gone = await make_person(db, "Lin")
+    body = f"{mention(fan)} {mention(artist)} {mention(gone)} and {mention(fan)} again"
+    posted = await say(db, member, channel, body)
+    assert posted["mentions"] == [
+        {"id": str(fan.id), "name": "Grace", "badge": "Fan", "page": None},
+        {"id": str(artist.id), "name": "J Tone", "badge": "Artist", "page": "/collective/j-tone"},
+        {"id": str(gone.id), "name": "Lin", "badge": "Fan", "page": None},
+    ]
+    assert posted["html"] == (
+        f'<p><span class="mention" data-account="{fan.id}">@Grace</span> '
+        f'<span class="mention" data-account="{artist.id}">@J Tone</span> '
+        f'<span class="mention" data-account="{gone.id}">@Lin</span> and '
+        f'<span class="mention" data-account="{fan.id}">@Grace</span> again</p>'
+    )
+    await db.execute(text("DELETE FROM auth_user WHERE id = :id"), {"id": gone.id})
+    await db.commit()
+    [read] = await page_of(db, member, channel)
+    assert [each["id"] for each in read["mentions"]] == [str(fan.id), str(artist.id)]
+    assert '<span class="mention">@someone</span> and' in read["html"]
+    # Only the account's own id goes in the attribute: a typed `data-account` is words.
+    typed = await say(db, member, channel, '<span data-account="x">hi</span>')
+    assert typed["html"] == '<p>&lt;span data-account="x"&gt;hi&lt;/span&gt;</p>'
+    assert typed["mentions"] == []
 
 
 # --- held messages ----------------------------------------------------------------------------

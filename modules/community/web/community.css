@@ -353,7 +353,9 @@
   color: var(--mf-color-text-muted);
 }
 
+/* The words hold a mention's card, under them (DM2). */
 .mf-community-words {
+  position: relative;
   color: var(--mf-color-text);
   overflow-wrap: anywhere;
 }
@@ -1175,8 +1177,11 @@
   text-decoration: underline;
 }
 
+/* CM3: an Artist's name, a link to their page where it opens no card: the name's own look, as the
+   board's people column draws it (no underline). */
 .mf-community-name-link {
   color: var(--mf-color-text-strong);
+  text-decoration: none;
 }
 
 .mf-community-artists li,

@@ -229,6 +229,7 @@ async def views(
                 "thread": None,
                 "thread_id": None,
                 "card": None,
+                "mentions": [],
                 "mine": mine,
                 "held": row.status == "held" and mine,
             }

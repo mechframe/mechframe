@@ -1,5 +1,5 @@
 // community measured against VM Website's boards (canvas 149; canvas 151 for 0.1.3's CM7 to
-// CM16 and CA9 to CA11): the guest Community page (its take of 0.1.0, CM1 to CM6), the Community board's signed-in states (the words CW1 to
+// CM16 and CA9 to CA11; canvas 153 for 0.2.1's DM2 and CM3's links): the guest Community page (its take of 0.1.0, CM1 to CM6), the Community board's signed-in states (the words CW1 to
 // CW4, confirmed by the owner on 2026-12-04) and AdminChannels (CA1 to CA5), in both themes
 // at 1440 and at a phone's 390. community's reads are answered here with the boards' own
 // stand-ins, as VM Website's parity helper answers them, and the live socket opens with no
@@ -135,6 +135,10 @@ type Scene = {
   timedOut?: string | null;
   /** A message's send answered with this status, or the message. */
   sendFails?: boolean;
+  /** Direct messages on (canvas 153's `directMessages`): names and mentions open cards. */
+  directMessages?: boolean;
+  /** The Artists have pages (hook 11's account pages): CM3's links, DM1's in the card. */
+  pages?: boolean;
 };
 
 function overview(scene: Scene) {
@@ -149,14 +153,14 @@ function overview(scene: Scene) {
   }
   return {
     channels,
-    artists: ARTISTS.map((name, k) => ({ id: ID(200 + k), name, badge: "Artist", page: null })),
+    artists: ARTISTS.map((name, k) => ({ id: ID(200 + k), name, badge: "Artist", page: scene.pages ? `/collective/${String(k)}` : null })),
     fans: 120,
     // 0.2.0: who's online carries each one's account; the names the board draws.
     online: { people: scene.member ? ["J Tone", "Ama", "Kofi"].map((name, k) => ({ id: ID(400 + k), name, badge: "Fan", page: null })) : [], count: 3 },
     sign_up: "open",
     timed_out_until: scene.timedOut ?? null,
     // The board's 0.1.x states are drawn with direct messages off (canvas 153's `directMessages` Off).
-    direct_messages: false,
+    direct_messages: scene.directMessages ?? false,
   };
 }
 
@@ -166,7 +170,7 @@ const J_TONE = { id: ID(200), name: "J Tone", badge: "Artist", page: null };
 const WORDS = "<p>[Message]</p>";
 
 function message(k: number, fields: Record<string, unknown>) {
-  return { id: ID(400 + k), at: AT(k), edited: false, author: null, html: null, source: null, reply_to: null, thread: null, thread_id: null, card: null, mine: false, held: false, ...fields };
+  return { id: ID(400 + k), at: AT(k), edited: false, author: null, html: null, source: null, reply_to: null, thread: null, thread_id: null, card: null, mentions: [], mine: false, held: false, ...fields };
 }
 
 const card = (k: number, heading: string, title: string, line: string, to: string) => message(k, { author: SITE, card: { heading, title, line, image: null, path: to } });
@@ -178,11 +182,19 @@ const ANNOUNCEMENTS = [
 ];
 const ROOT = message(11, { author: J_TONE, html: WORDS, thread: { count: 2, last_at: AT(11) } });
 
-function chat(member: boolean) {
+function chat(scene: Scene) {
+  const member = scene.member;
+  // 0.2.1: a mention says whose it is, and the message names them (DM2).
+  const mentioned = { ...J_TONE, page: scene.pages ? "/collective/0" : null };
   const items = [
     message(10, { author: FAN(1), html: WORDS }),
     ROOT,
-    message(12, { author: FAN(2), html: '<p><span class="mention">@J Tone</span> [Message]</p>', reply_to: { id: ID(410), name: "[Member name]" } }),
+    message(12, {
+      author: FAN(2),
+      html: `<p><span class="mention" data-account="${J_TONE.id}">@J Tone</span> [Message]</p>`,
+      mentions: [mentioned],
+      reply_to: { id: ID(410), name: "[Member name]" },
+    }),
     message(13, { author: FAN(3), html: WORDS }),
   ];
   if (member) {
@@ -229,7 +241,7 @@ async function standIns(page: Page, scene: () => Scene): Promise<{ socket: () =>
           if (now.sendFails) return route.fulfill({ status: 500, json: { type: "about:blank", title: "Internal Server Error", status: 500 } });
           return route.fulfill({ status: 201, json: message(30, { author: FAN(4), html: "<p>Sent</p>", mine: true }) });
         }
-        const items = now.empty ? [] : parts[4] === "announcements" ? ANNOUNCEMENTS : chat(now.member);
+        const items = now.empty ? [] : parts[4] === "announcements" ? ANNOUNCEMENTS : chat(now);
         return route.fulfill({ json: { items, before: null } });
       }
       if (parts[3] === "messages" && parts[5] === "thread") return route.fulfill({ json: THREAD });
@@ -890,6 +902,87 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await styleOf(reconnecting, ["font-size", "color"]), at).toEqual({ "font-size": "14px", color: tokens.muted });
       expect.soft(await styleOf(reconnecting.locator(".mf-community-status-dot"), ["width", "background-color"]), at).toEqual({ width: "8px", "background-color": tokens.accent2 });
       live.refuse(false);
+    }
+  });
+
+  test(`an @mention opens its card, and an Artist's name links their page, as canvas 153 draws them (${name})`, async ({ page }) => {
+    const scene: Scene = { member: false, directMessages: true, pages: true };
+    await standIns(page, () => scene);
+
+    // CM3, a visitor's: each Artist's name a link to their page, in the name's own look (the board's
+    // `<a>` in Bone at 500, no underline); the people column shows at 1440 alone.
+    await page.setViewportSize(WIDTHS[0]);
+    await page.goto("/community/general");
+    await theme(page, name, canvas);
+    let tokens = await colours(page);
+    const artists = page.getByRole("complementary", { name: "People" }).getByRole("list", { name: "Artists" });
+    await expect(artists.getByRole("link")).toHaveCount(ARTISTS.length);
+    const jTone = artists.getByRole("link", { name: "J Tone" });
+    await expect.soft(jTone).toHaveAttribute("href", "/collective/0");
+    expect.soft(await styleOf(jTone, ["color", "font-weight", "font-size", "text-decoration-line"]), "CM3").toEqual({
+      color: tokens.strong,
+      "font-weight": "500",
+      "font-size": "17px",
+      "text-decoration-line": "none",
+    });
+    // A visitor's mention is the words as they were: the second accent at 600, no button.
+    const said = messageWith(page, "Replying to");
+    const words = said.locator(".mf-community-words");
+    expect.soft(await styleOf(words.getByText("@J Tone", { exact: true }), ["color", "font-weight"]), "a visitor's mention").toEqual({ color: tokens.accent2, "font-weight": "600" });
+    await expect.soft(words.getByRole("button")).toHaveCount(0);
+
+    // DM2, a member's: the mention is a button in the mention's look, and opens the member's card
+    // under the words, at their left, min(300px, the column) wide, 8px below.
+    scene.member = true;
+    await signInMember(page, "community-boards-mention");
+    for (const size of WIDTHS) {
+      await page.setViewportSize(size);
+      await page.goto("/community/general");
+      await theme(page, name, canvas);
+      tokens = await colours(page);
+      const at = `${String(size.width)}px`;
+      const message = messageWith(page, "Replying to");
+      const box = message.locator(".mf-community-words");
+      const at_ = box.getByRole("button", { name: "@J Tone" });
+      expect.soft(await styleOf(at_, ["color", "font-weight", "font-size", "padding-left", "border-top-width", "background-color", "text-decoration-line"]), at).toEqual({
+        color: tokens.accent2,
+        "font-weight": "600",
+        "font-size": "17px",
+        "padding-left": "0px",
+        "border-top-width": "0px",
+        "background-color": await computed(page, "background-color", "transparent"),
+        "text-decoration-line": "none",
+      });
+      await at_.hover();
+      expect.soft(await styleOf(at_, ["text-decoration-line"]), `hovered, ${at}`).toEqual({ "text-decoration-line": "underline" });
+      await expect(at_).toHaveAttribute("aria-expanded", "false");
+      await at_.click();
+      await expect(at_).toHaveAttribute("aria-expanded", "true");
+      const card = page.getByRole("group", { name: "J Tone" });
+      await expect(card).toBeVisible();
+      const under = await boxOf(box, "the words");
+      const drawn = await boxOf(card, "the card");
+      expect.soft(drawn.x, `the card's left, ${at}`).toBeCloseTo(under.x, 0);
+      expect.soft(drawn.y, `the card's top, ${at}`).toBeCloseTo(under.y + under.height + 8, 0);
+      expect.soft(drawn.width, `the card's width, ${at}`).toBeCloseTo(Math.min(300, under.width), 0);
+      expect.soft(await styleOf(card, ["padding-top", "border-top-left-radius", "border-top-width", "border-top-color", "background-color", "font-size"]), at).toEqual({
+        "padding-top": "18px",
+        "border-top-left-radius": "16px",
+        "border-top-width": "1px",
+        "border-top-color": tokens.line2,
+        "background-color": tokens.raised,
+        "font-size": "17px",
+      });
+      // DM1 in the mention's card: their name the underlined link to their page, 18px at 600.
+      const named = card.getByRole("link", { name: "J Tone" });
+      await expect.soft(named).toHaveAttribute("href", "/collective/0");
+      expect.soft(await styleOf(named, ["font-size", "font-weight", "text-decoration-line"]), at).toEqual({ "font-size": "18px", "font-weight": "600", "text-decoration-line": "underline" });
+      await expect.soft(card.getByRole("button", { name: "Message" })).toBeVisible();
+      // Escape shuts it, and focus stays where it was.
+      await card.getByRole("button", { name: "Message" }).focus();
+      await page.keyboard.press("Escape");
+      await expect(card).toBeHidden();
+      await expect(at_).toHaveAttribute("aria-expanded", "false");
     }
   });
 

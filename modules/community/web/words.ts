@@ -6,7 +6,8 @@
 export type Mention = { id: string; name: string };
 
 const STORED = /<@([0-9a-f-]{36})>/g;
-const DRAWN = /<span class="mention">@([^<]*)<\/span>/g;
+// A drawn mention, marked with its account while it's there (DM2, 0.2.1).
+const DRAWN = /<span class="mention"(?: data-account="[^"]*")?>@([^<]*)<\/span>/g;
 
 function unescape(text: string): string {
   return text

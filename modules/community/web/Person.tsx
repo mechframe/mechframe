@@ -4,8 +4,9 @@
 // they are, and Message, which opens the one conversation with them. An Artist's name in the
 // card links their page (hook 11's account pages, decision 0090); a visitor keeps that link on
 // the name itself. One card is open at a time, the page's (`CardsContext`); the reader's own
-// name, and everyone's for anyone else, stay as they were.
-import { createContext, useContext, useState, type KeyboardEvent } from "react";
+// name, and everyone's for anyone else, stay as they were. An @mention in a message's words
+// opens the mentioned member's card the same way (DM2, 0.2.1), under the words.
+import { createContext, useContext, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { ApiProblem, Button, useToast } from "@/kernel";
@@ -84,6 +85,29 @@ export function PersonName({
       }}
     >
       {person.name}
+    </button>
+  );
+}
+
+/**
+ * An @mention in a message's words (DM2): a button that opens the member's card where the
+ * reader may send them a message, else the words as the server drew them.
+ */
+export function MentionName({ person, place, children }: { person: Author; place: string; children: ReactNode }) {
+  const cards = useContext(CardsContext);
+  if (!opens(cards, person)) return <span className="mention">{children}</span>;
+  const open = cards.open === place;
+  return (
+    <button
+      type="button"
+      className="mention mf-community-name-button"
+      aria-expanded={open}
+      aria-controls={open ? `${place}-card` : undefined}
+      onClick={() => {
+        cards.setOpen(open ? null : place);
+      }}
+    >
+      {children}
     </button>
   );
 }

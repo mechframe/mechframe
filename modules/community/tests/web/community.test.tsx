@@ -156,6 +156,7 @@ function message(id: string, given: Partial<MessageView> = {}): MessageView {
     thread: null,
     thread_id: null,
     card: null,
+    mentions: [],
     mine: false,
     held: false,
     ...given,
@@ -180,6 +181,8 @@ describe("community's words", () => {
     expect(toMentions("@Ana and @Anabel", mentions)).toBe(`<@${ANA}> and @Anabel`);
     expect(sentLength("@Anabel", mentions)).toBe(7);
     expect(fromMentions(`Hey <@${ANA}>`, '<p>Hey <span class="mention">@Ana</span></p>')).toEqual({ text: "Hey @Ana", mentions });
+    // 0.2.1's words mark each mention with its account (DM2).
+    expect(fromMentions(`Hey <@${ANA}>`, `<p>Hey <span class="mention" data-account="${ANA}">@Ana</span></p>`)).toEqual({ text: "Hey @Ana", mentions });
     expect(mentionAt("Hey @an", 7)).toEqual({ start: 4, query: "an" });
     expect(mentionAt("mail@an", 7)).toBeNull();
     // "@an" typed in front of "abel": not a name being typed (CodeRabbit on #214).
