@@ -178,7 +178,17 @@ export type SiteDefinition = {
   header?: ComponentType;
   /** The site's footer, in place of the frame's: its root is a `<footer>`, with `site.footer`'s entries where it puts them. */
   footer?: ComponentType;
+  /**
+   * The modules whose account card the site leaves off the Account page, by id
+   * (decision 0093): it draws that module's account page itself, from the
+   * module's `public.ts`, as Vibrant Mindz draws Downloads. The module's other
+   * slots stay.
+   */
+  leaveOff?: { "account.section"?: string[] };
 };
+
+/** The slots a site may leave a module's entries out of (decision 0093). */
+const LEAVE_OFF = ["account.section"] as const;
 
 /** The parts of the site frame a site gives: its header and footer. */
 export type SiteFrameParts = Pick<SiteDefinition, "header" | "footer">;
@@ -186,6 +196,23 @@ export type SiteFrameParts = Pick<SiteDefinition, "header" | "footer">;
 /** A function component, or one React wraps (memo, forwardRef, lazy), all objects with `$$typeof`. */
 function isComponent(value: unknown): boolean {
   return typeof value === "function" || (typeof value === "object" && value !== null && "$$typeof" in value);
+}
+
+function checkLeaveOff(site: SiteDefinition): void {
+  const given: unknown = site.leaveOff;
+  if (given === undefined) return;
+  if (typeof given !== "object" || given === null || Array.isArray(given)) {
+    throw new Error(`The site's leaveOff is an object of slots, such as \`leaveOff: { "account.section": ["downloads"] }\`.`);
+  }
+  for (const [slot, ids] of Object.entries(given)) {
+    if (!(LEAVE_OFF as readonly string[]).includes(slot)) {
+      throw new Error(`The site can leave modules off ${LEAVE_OFF.join(", ")}, not "${slot}".`);
+    }
+    if (!Array.isArray(ids)) throw new Error(`The site's leaveOff "${slot}" is a list of module ids, such as ["downloads"].`);
+    for (const id of ids as unknown[]) {
+      if (typeof id !== "string" || !MODULE_ID.test(id)) throw new Error(`The site's leaveOff "${slot}" names ${JSON.stringify(id)}, which isn't a module id.`);
+    }
+  }
 }
 
 function checkFrame(site: SiteDefinition): void {
@@ -209,6 +236,7 @@ export function siteFrame(site?: SiteDefinition): SiteFrameParts {
 /** The site as the router and the slots read it: a module that's always on, under the id `SITE`. */
 export function siteModule(site: SiteDefinition): ModuleDefinition {
   checkFrame(site);
+  checkLeaveOff(site);
   const definition: ModuleDefinition = {
     id: SITE,
     routes: { public: site.routes.public, member: site.routes.member, admin: [] },
@@ -228,4 +256,30 @@ export function siteModule(site: SiteDefinition): ModuleDefinition {
 export function defineSite(site: SiteDefinition): SiteDefinition {
   siteModule(site);
   return site;
+}
+
+/**
+ * The modules as the app reads them (`mountApp`, and the tests' `renderApp`):
+ * the site's own first, then each module, less the account sections of those
+ * the site leaves off (decision 0093). A module named that draws no account
+ * card here is warned of, not refused: it may have been removed since.
+ */
+export function withSite(modules: readonly ModuleDefinition[], site?: SiteDefinition): ModuleDefinition[] {
+  if (!site) return [...modules];
+  const own = siteModule(site);
+  const left = new Set(site.leaveOff?.["account.section"] ?? []);
+  for (const id of left) {
+    if (!modules.some((module) => module.id === id && module.slots?.["account.section"]?.length)) {
+      console.warn(`The site leaves off ${id}'s account card, but ${id} draws none here: check leaveOff in site.ts.`);
+    }
+  }
+  return [
+    own,
+    ...modules.map((module) => {
+      if (!left.has(module.id) || !module.slots?.["account.section"]) return module;
+      const slots: Slots = { ...module.slots };
+      delete slots["account.section"];
+      return { ...module, slots };
+    }),
+  ];
 }

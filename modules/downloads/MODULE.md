@@ -51,6 +51,8 @@ The site's option:
 
 `mechframe add downloads`. With shop, a variant's Delivers offers downloads' files once downloads is in: upload a file on Marketplace › Downloads, then pick it on the variant. Check the Rules before the first sale.
 
+A site that draws its own account Downloads page from `useMyDownloads` leaves downloads' card off the Account page with `defineSite({ ..., leaveOff: { "account.section": ["downloads"] } })` in its `site.ts` (kernel decision 0093).
+
 ## Extension points
 
 - A module that grants files (memberships, a course): give `GRANTS` for `downloads.file` (hook 9); a person it grants downloads by `POST /files/{file_id}/link` and spends no use.
