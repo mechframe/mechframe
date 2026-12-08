@@ -3,7 +3,7 @@ feature: K2 step 9, signing in with an outside provider (OAuth 2.0 and OpenID Co
 status: approved
 approved: 2026-12-07, the owner ("Approve as written", with §8's three answers)
 plan: decision 0029 (steps 9 and 11 before the site's launch); the owner's "Step 9 contract now", 2026-12-07
-pr: — (read from GitHub just before the push)
+pr: #235 (the backend); the web in a second PR
 ---
 
 # Contract: K2 step 9, outside sign-in
@@ -64,3 +64,14 @@ All under `/api/auth/oauth`, the kernel's; `{provider}` is a provider's id: `goo
 None. The owner's answers, 2026-12-07: **Google now, the rest after** (one small PR each; Apple's cross-site POST its own); **keys in admin Settings with the host variables as a fallback**; **VM Website draws the buttons and the Connected accounts card first**.
 
 ## Changes after approval
+
+Written 2026-12-08 with the backend (decision 0095), for the owner to confirm; none changes an outcome §2 names.
+
+1. **`providers_on(db)`**, not `providers_on(config)`: the saved keys are settings, read from the database. `Provider.issuer` is `issuers`, a tuple: Google writes its issuer two ways (`https://accounts.google.com` and `accounts.google.com`).
+2. **The second-factor step** is `/sign-in?oauth=second_factor#challenge=…&methods=…&next=…`: the fragment, which no server or `Referer` sees, holds what sign-in's JSON answer holds; the page sends it on to `POST /sign-in/second-factor`.
+3. **A third landing, `/sign-in?oauth=failed`** (`next` with `oauth=failed` for a link): the person cancelled at the provider, the provider refused the code, the ID token didn't hold up, or the account can't sign in. Each is audited with its reason. A wrong state stays the 400 §2 names.
+4. **An unverified provider address makes no account** (`/sign-in?oauth=unverified`), where §2 had it sign up unverified. The threat review found the takeover: the identity is a way in added before the address is proven, which SPEC 14.3 forbids, and whoever proves the address later (a reset, the verification link) inherits an account a stranger's provider still signs in to. A link started from another site's page is refused too (403 `kernel.cross_site_write`).
+5. **The name** is kept at an identity's first use for every provider, when the account has none, in `auth_user.display_name` (§3 wrote `name`).
+6. **The keys' routes** are `GET /api/kernel/admin/oauth` and `PUT` and `DELETE /api/kernel/admin/oauth/{provider}`, for a new permission, `kernel.oauth.manage`, granted to no role (the owner's alone, as §4 asks).
+7. **§7's GitHub and Apple rows** (the verified primary address, the name kept once from Apple) are tested with those providers' changes; step 9 tests the name through the `test` provider. §7's Vitest and Playwright come with the web, after VM Website's boards (VM Website, 2026-12-08: not drawn yet).
+8. **Open for the owner:** a link refused because another account has the identity answers the JSON 409 §2 names, on a browser navigation. A redirect to `next` with `oauth=taken` would read better on the account page; it's the web PR's to decide with the boards.

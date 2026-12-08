@@ -209,6 +209,10 @@ def _notice(config: KernelConfig) -> mails.Mail:
     return mails.rendered("kernel.sign_up_exists")
 
 
+#: The role every public sign-up gets, an outside provider's too (`oauth_routes`).
+MEMBER = _MEMBER
+
+
 @router.post("/verify-email", dependencies=[Depends(public)], response_model=Verified)
 async def verify_email(
     body: VerifyEmail, request: Request, db: AsyncSession = Depends(get_db)

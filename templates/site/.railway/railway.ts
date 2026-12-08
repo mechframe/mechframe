@@ -50,6 +50,8 @@ export default defineRailway((ctx) => {
       SMTP_PASSWORD: preserve(),
       RESEND_API_KEY: preserve(),
       ANTHROPIC_API_KEY: preserve(),
+      OAUTH_GOOGLE_CLIENT_ID: preserve(),
+      OAUTH_GOOGLE_CLIENT_SECRET: preserve(),
       STORAGE_ENDPOINT_URL: preserve(),
       STORAGE_ACCESS_KEY_ID: preserve(),
       STORAGE_SECRET_ACCESS_KEY: preserve(),

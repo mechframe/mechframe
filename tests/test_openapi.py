@@ -50,9 +50,10 @@ def _app() -> FastAPI:
 
 
 def _redirects(route: Any) -> bool:
-    """A route that answers 303 to somewhere else: a mailed link's landing,
-    such as the export's download (hook 7). The typed client never calls it."""
-    return route.status_code == 303 and route.response_class is RedirectResponse
+    """A route that answers a redirect to somewhere else: a mailed link's landing,
+    such as the export's download (hook 7, 303), or a browser's way to and back
+    from an outside provider (302, decision 0095). The typed client never calls it."""
+    return route.status_code in (302, 303) and route.response_class is RedirectResponse
 
 
 def test_every_api_route_declares_a_typed_answer() -> None:

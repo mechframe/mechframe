@@ -29,6 +29,7 @@ anthropic>=1.11.0  # kernel.ai: the editor's AI writing help, Anthropic's own SD
 resvg-py>=0.5.0  # kernel.svg: a model's SVG, cleaned to an allowlist, made a PNG with resvg; wheels for every OS, no system library (decision 0065; MIT, resvg Apache-2.0)
 soundfile>=0.14.0  # discography: reads uploaded masters and writes the MP3 stream through libsndfile, LGPL-2.1, loaded as a library of its own (decision 0070)
 stripe>=17.0.0  # payments: Stripe's own SDK, hosted Checkout, refunds and the webhook's signature check, called from the server only (decision 0086)
+authlib>=1.9.11  # kernel.auth.oauth: outside sign-in, the authorization code with PKCE and the ID token's checks through joserfc (SPEC.md 14.2, decision 0095); 1.9.0 stopped a token's own claim skipping the nonce
 numpy>=2.5.0  # discography: the waveform peaks; soundfile reads into it
 
 # Installed through the packages above. Listed to hold their floors past known

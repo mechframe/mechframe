@@ -200,6 +200,22 @@ TEMPLATES: dict[str, Template] = {
         "If you didn't ask for it, someone is signed in to your account: reset your "
         "password now at $site_url/sign-in, which signs every device out.\n",
     ),
+    "kernel.identity_linked": Template(
+        "$provider was linked to your $site_name account",
+        "$provider was linked to your $site_name account on $when, so it can sign you in "
+        "on its own.\n\n"
+        "If that was you, there's nothing to do.\n\n"
+        "If it wasn't, someone controls a $provider account with your address: unlink it on "
+        "your account page, $site_url/account, and reset your password at $site_url/sign-in.\n",
+    ),
+    "kernel.identity_unlinked": Template(
+        "$provider was unlinked from your $site_name account",
+        "$provider was unlinked from your $site_name account on $when, and no longer "
+        "signs you in.\n\n"
+        "If that was you, there's nothing to do.\n\n"
+        "If it wasn't, someone is signed in to your account: reset your password now at "
+        "$site_url/sign-in, which signs every device out.\n",
+    ),
     "kernel.data_export_failed": Template(
         "We couldn't make your $site_name data",
         "We couldn't make the copy of your data you asked for on $site_name. "

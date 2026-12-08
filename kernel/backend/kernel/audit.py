@@ -99,6 +99,11 @@ KERNEL_ACTIONS = frozenset(
         "auth.passkey_renamed",
         "auth.passkey_removed",
         "auth.second_factor_undone",
+        # Outside sign-in: a provider linked or unlinked, and its keys (decision 0095).
+        "auth.identity_linked",
+        "auth.identity_unlinked",
+        "auth.oauth_keys_saved",
+        "auth.oauth_keys_removed",
         # The account's name, changed by the person or by staff (decision 0061).
         "auth.name_changed",
         # What the kernel does on its own (K3).

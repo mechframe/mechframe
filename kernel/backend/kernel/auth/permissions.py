@@ -41,6 +41,7 @@ KERNEL_PERMISSION_WORDS: dict[str, str] = {
     "kernel.taxonomy.manage": "Add, rename, move and delete the site's terms",
     "kernel.ai.write": "Use the AI's writing help",
     "kernel.writing.manage": "Keep the writing styles",
+    "kernel.oauth.manage": "Keep the keys for signing in with Google and other providers",
 }
 KERNEL_PERMISSIONS = frozenset(KERNEL_PERMISSION_WORDS)
 

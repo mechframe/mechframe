@@ -110,7 +110,7 @@
    "status_label": "Done",
    "prs": "",
    "decisions": "",
-   "note": "128 pass; 27 wait on steps 9 to 11"
+   "note": "165 pass, the 11 OAuth cases and unlinking's step-up among them (step 9); 8 wait on steps 10 and 11"
   },
   {
    "milestone": "MechFrame v1.0",
@@ -220,9 +220,9 @@
    "step": "9. OAuth and OpenID Connect",
    "status": "next",
    "status_label": "Next",
-   "prs": "",
-   "decisions": "",
-   "note": "Before the site's launch at step 5. Contract approved 2026-12-07 (dev plans/contracts/k2-oauth.md): Google first, then Apple, Microsoft, GitHub and Discord one small PR each; keys in admin Settings with host variables as the fallback; VM Website draws the sign-in buttons and the Connected accounts card first, while the backend is built"
+   "prs": "#235",
+   "decisions": "0095",
+   "note": "Before the site's launch at step 5. Contract approved 2026-12-07 (dev plans/contracts/k2-oauth.md): Google first, then Apple, Microsoft, GitHub and Discord one small PR each; keys in admin Settings with host variables as the fallback; VM Website draws the sign-in buttons and the Connected accounts card first, while the backend is built. The backend is in (#235, decision 0095): Authlib with PKCE and the nonce, the ID token checked by joserfc, the state a keyed single-use row bound to the browser, the fake test provider in the harness, the 11 contract cases passing; an address the provider hasn't verified makes no account (the threat review, SPEC 14.3). Left: the web once VM Website's boards are drawn (not yet, 2026-12-08), Google signing in on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord one PR each"
   },
   {
    "milestone": "MechFrame v1.0",
