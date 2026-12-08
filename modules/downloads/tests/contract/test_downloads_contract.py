@@ -263,6 +263,24 @@ async def test_a_members_link_spends_a_use_and_the_last_one_is_409(browser: Brow
     assert owner.email
 
 
+async def test_a_file_bought_twice_is_one_item_with_its_grants_added_up(browser: Browser) -> None:
+    # CodeRabbit on #231: `GET /mine` is one item a file, not a purchase each, as MODULE.md says.
+    await browser.ready()
+    await browser.rules(per_purchase=2)
+    file = await browser.upload("Rap battle")
+    product = await browser.product(file["id"])
+    member_browser = browser.stranger()
+    await member_browser.as_new("member")
+    await member_browser.buy(product)
+    await member_browser.buy(product)
+    grants = (await browser.http.get(f"{ADMIN}/grants", params={"file": file["id"]})).json()
+    newest, older = grants["items"]
+    assert newest["order_number"] != older["order_number"]
+    (row,) = (await member_browser.http.get(f"{API}/mine")).json()["items"]
+    assert (row["file_id"], row["uses"], row["uses_left"]) == (file["id"], 0, 4)
+    assert (row["order_number"], row["bought_at"]) == (newest["order_number"], newest["bought_at"])
+
+
 async def test_a_member_without_a_purchase_is_403(browser: Browser) -> None:
     await browser.ready()
     file = await browser.upload()
