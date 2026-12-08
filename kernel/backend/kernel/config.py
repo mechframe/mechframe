@@ -202,6 +202,12 @@ class KernelConfig(BaseSettings):
     anthropic_api_key: SecretStr = SecretStr("")
     anthropic_model: str = Field(default="claude-opus-5-5", min_length=1, max_length=100)
     ai_rate_limit: str = "20/1h"
+    #: Signing in with Google (kernel.auth.oauth, decision 0095): the client id
+    #: and secret of the owner's Google app, typed by the owner. A pair the
+    #: owner saves in Settings → Sign-in wins over these; with neither, the
+    #: sign-in page offers no Google button.
+    oauth_google_client_id: str = ""
+    oauth_google_client_secret: SecretStr = SecretStr("")
 
     rate_limit_enabled: bool = True
     #: Where counts live: memory:// for one process, redis://… once a site

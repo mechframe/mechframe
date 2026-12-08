@@ -416,6 +416,22 @@ KERNEL = [
         "The AI calls one person may make, every button sharing it: a count, then a period "
         "(`s`, `m`, `h` or `d`).",
     ),
+    # --- signing in with a provider (decision 0095) ---
+    Var(
+        "OAUTH_GOOGLE_CLIENT_ID",
+        "accounts",
+        "optional",
+        "The client id of the owner's Google app, for Sign in with Google. With its secret, "
+        "the sign-in page offers Google; a pair the owner saves in Settings → Sign-in wins "
+        "over these. Register the redirect address that page shows.",
+    ),
+    Var(
+        "OAUTH_GOOGLE_CLIENT_SECRET",
+        "accounts",
+        "optional",
+        "The Google app's client secret, beside `OAUTH_GOOGLE_CLIENT_ID`.",
+        secret=True,
+    ),
     # --- search, consent, audit ---
     Var(
         "SEARCH_LANGUAGE",

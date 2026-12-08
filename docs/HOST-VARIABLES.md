@@ -107,6 +107,8 @@ Who may make an account, and how hard each password is hashed.
 | `ARGON2_TIME_COST` | Tuning | `3` | Only if you change it | Passes over that memory for each hash. At least 2. |
 | `ARGON2_LANES` | Tuning | `4` | Only if you change it | Lanes (parallelism) in each hash. At least 1. |
 | `ARGON2_CONCURRENCY` | Tuning | `4` | Only if you change it | How many hashes run at once; each holds `ARGON2_MEMORY_KIB` while it runs. At least 1. |
+| `OAUTH_GOOGLE_CLIENT_ID` | Optional | blank | Only if you change it | The client id of the owner's Google app, for Sign in with Google. With its secret, the sign-in page offers Google; a pair the owner saves in Settings → Sign-in wins over these. Register the redirect address that page shows. |
+| `OAUTH_GOOGLE_CLIENT_SECRET` | Optional · Secret | blank | Only if you change it | The Google app's client secret, beside `OAUTH_GOOGLE_CLIENT_ID`. |
 
 ### Mail
 
@@ -475,4 +477,4 @@ Read only by tests, local runs and the CLI. None of these belong in a live host'
 
 Typed into the host by the site's owner, and rotated by typing a new value; for `ENCRYPTION_KEYS`, the new key goes in front and the old one stays behind it.
 
-`ANTHROPIC_API_KEY`, `BUFFER_ACCESS_TOKEN`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`, `CAMPAIGNS_RESEND_WEBHOOK_SECRET`, `DATABASE_URL`, `ENCRYPTION_KEYS`, `RESEND_API_KEY`, `SECRET_KEY`, `SMTP_PASSWORD`, `STORAGE_SECRET_ACCESS_KEY`.
+`ANTHROPIC_API_KEY`, `BUFFER_ACCESS_TOKEN`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`, `CAMPAIGNS_RESEND_WEBHOOK_SECRET`, `DATABASE_URL`, `ENCRYPTION_KEYS`, `OAUTH_GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SECRET_KEY`, `SMTP_PASSWORD`, `STORAGE_SECRET_ACCESS_KEY`.

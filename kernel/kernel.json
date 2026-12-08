@@ -109,6 +109,11 @@
         "admin",
         "editor"
       ]
+    },
+    {
+      "key": "kernel.oauth.manage",
+      "description": "Keep the keys for signing in with Google and other providers",
+      "default_roles": []
     }
   ],
   "pages": [

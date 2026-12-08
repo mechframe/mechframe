@@ -398,6 +398,7 @@ STEP_UP = [
     _step_up("POST", "/api/auth/passkeys/register/start", {"name": "Laptop"}, built=True),
     _step_up("PATCH", f"/api/auth/passkeys/{ZERO_ID}", {"name": "Desk"}, built=True),
     _step_up("DELETE", f"/api/auth/passkeys/{ZERO_ID}", None, built=True),
+    _step_up("DELETE", f"/api/auth/identities/{ZERO_ID}", None, built=True),
     _step_up("POST", "/api/auth/api-keys", {"name": "CI", "scopes": []}),
     _step_up("POST", "/api/auth/account/delete", None),
 ]
@@ -569,7 +570,6 @@ async def _oauth(
     )
 
 
-@not_built
 async def test_an_unverified_provider_email_never_links(api: Api) -> None:
     user = await api.make_user()
     callback = await _oauth(api, "sub-1", user.email, verified=False, next_="/account")
@@ -578,7 +578,6 @@ async def test_an_unverified_provider_email_never_links(api: Api) -> None:
     assert await api.who() is None
 
 
-@not_built
 async def test_a_verified_provider_email_never_links_to_an_unverified_account(api: Api) -> None:
     user = await api.make_user(verified=False)
     callback = await _oauth(api, "sub-4", user.email, verified=True, next_="/account")
@@ -587,7 +586,6 @@ async def test_a_verified_provider_email_never_links_to_an_unverified_account(ap
     assert await api.who() is None
 
 
-@not_built
 async def test_a_verified_provider_email_links_to_a_verified_account(api: Api) -> None:
     user = await api.make_user()
     callback = await _oauth(api, "sub-2", user.email, verified=True, next_="/account")
@@ -613,7 +611,6 @@ async def test_an_unverified_account_adds_no_second_factor(api: Api, path: str) 
 # 9. An OAuth callback with a wrong or missing state is refused
 
 
-@not_built
 @pytest.mark.parametrize("state", [None, "", "not-the-state"])
 async def test_a_callback_with_a_bad_state_is_refused(api: Api, state: str | None) -> None:
     grant = await api.http.post(
@@ -634,7 +631,6 @@ async def test_a_callback_with_a_bad_state_is_refused(api: Api, state: str | Non
     assert await api.who() is None
 
 
-@not_built
 async def test_another_browsers_state_is_refused(api: Api) -> None:
     victim, attacker = api, api.another_browser()
     start = await attacker.http.get("/api/auth/oauth/test/start", params={"next": "/"})
@@ -654,7 +650,6 @@ async def test_another_browsers_state_is_refused(api: Api) -> None:
     assert (response.status_code, response.json()["code"]) == (400, "auth.oauth_state_invalid")
 
 
-@not_built
 async def test_a_state_works_once(api: Api) -> None:
     user = await api.make_user()
     grant = await api.http.post(
@@ -677,7 +672,6 @@ async def test_a_state_works_once(api: Api) -> None:
     assert (again.status_code, again.json()["code"]) == (400, "auth.oauth_state_invalid")
 
 
-@not_built
 @pytest.mark.parametrize("next_", ["//evil.test/x", "https://evil.test/x", "javascript:alert(1)"])
 async def test_next_stays_on_this_site(api: Api, next_: str) -> None:
     user = await api.make_user()

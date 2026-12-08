@@ -644,9 +644,11 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 
 **OAuth and OpenID Connect** (Authlib as the client)
 
-- Authorization code flow with PKCE (S256), a `state` tied to the browser session, and a `nonce` for OpenID providers.
-- Redirect URIs match a per-site allowlist exactly.
-- ID tokens are checked for issuer, audience, expiry, nonce and signature against the provider's published keys.
+- Authorization code flow with PKCE (S256), a `state` tied to the browser session, and a `nonce` for OpenID providers. The state is kept as a keyed hash for 10 minutes and used once, bound to the browser by the cookie `__Host-mf_oauth`, with the verifier and nonce sealed beside it; a callback with any other state is refused before anything else happens (decision 0095).
+- Redirect URIs match a per-site allowlist exactly: `SITE_URL` + `/api/auth/oauth/<provider>/callback`, nothing else.
+- ID tokens are checked for issuer, audience, expiry, nonce and signature (RS256) against the provider's published keys.
+- A provider is switched on by its client id and secret: a pair the owner saves in Settings → Sign-in, sealed, the owner's alone (`kernel.oauth.manage`), wins over the host's `OAUTH_<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET` (decision 0095). Google first; Apple, Microsoft, GitHub and Discord after.
+- An outside sign-in is one factor: an account with a second factor still gives it. A new identity matching no account signs up only while sign-up is open and only when the provider says its address is verified: an unverified one makes no account, which would be pre-claiming (14.3).
 - Provider access tokens are not stored unless a module needs the provider's API. When stored, they are sealed.
 
 **Email codes and magic links**
@@ -660,8 +662,8 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 
 - An outside identity is keyed by the provider plus the provider's subject id, never by email.
 - A new provider identity links to an existing account automatically only when the provider says its email is verified and the existing account's email is verified too. Otherwise the person signs in the usual way first, then links from account settings.
-- GitHub: only the verified primary email from its emails API counts. Apple: relay addresses are stored as given, and the name is saved at first sign-in because Apple sends it only then.
-- Unlinking is allowed only while another sign-in method remains. Every link and unlink is audited and emailed.
+- GitHub: only the verified primary email from its emails API counts. Apple: relay addresses are stored as given. A provider's name is saved at the identity's first use when the account has none, because Apple sends it only then.
+- Linking from account settings and unlinking both need step-up (14.4). Unlinking is allowed only while another sign-in method remains: a password, a passkey or another provider. Every link and unlink is audited and emailed.
 - **No pre-claiming an address:** a provider link, a second factor or a passkey can be added only once the account's email is verified, so whoever signs up with someone else's address can't leave a way in for the real owner to inherit.
 
 ### 14.4 Second factors and step-up
@@ -674,7 +676,7 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 - Setting up a TOTP needs step-up and a verified address (14.3), and a confirmed TOTP is removed before another is set up, so a setup never takes away a factor that works. A new setup replaces one not yet confirmed. Confirming takes a right code, which then can't finish a sign-in, and gives 10 new recovery codes; a wrong code counts as a failed step-up (14.6). Setup and confirm give way to a reset that lands while they wait (decision 0026).
 - Removing a confirmed TOTP takes its recovery codes with it and is a second-factor reset (14.5). New recovery codes need a confirmed TOTP. Sign-in's second-factor step and step-up by TOTP lock the account before checking the code, as every route that touches an account's factor, session or token rows does (decision 0027).
 - Required for staff. Optional for members, unless the site's setting requires it.
-- Step-up: changing email, password, second factors or passkeys, creating API keys, changing roles or payout details, and deleting the account all need a sign-in within the last 10 minutes (`require_recent_auth`).
+- Step-up: changing email, password, second factors or passkeys, linking or unlinking a provider, creating API keys, changing roles or payout details, and deleting the account all need a sign-in within the last 10 minutes (`require_recent_auth`).
 
 ### 14.5 Sessions
 
@@ -943,6 +945,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-08 | Signing in with an outside provider, K2 step 9's backend (decision 0095, `dev plans/contracts/k2-oauth.md`): the state a keyed, single-use row bound to the browser's `__Host-mf_oauth` cookie; the redirect address exactly `SITE_URL` + the callback; ID tokens signed RS256; a provider switched on by keys the owner saves (`kernel.oauth.manage`) or the host's `OAUTH_<PROVIDER>_*`; a provider one factor; no account for an address the provider hasn't verified (14.3's pre-claiming); a name kept at an identity's first use; linking and unlinking need step-up, and unlinking leaves a password, a passkey or another provider (14.2, 14.3, 14.4) |
 | 2026-12-07 | The quality gate's Docs row names CI's check of the repo's modules (`tools.validate_schemas`, #227), not `mechframe check`, which never checked `MODULE.md` (decision 0094; the owner's "Reword SPEC 16") (16) |
 | 2026-12-07 | A site leaves a module's account card off (decision 0093; VM Website's DA9): `defineSite`'s `leaveOff: { "account.section": [ids] }`, the named modules' account sections dropped from the Account page, their other slots kept (8) |
 | 2026-12-07 | Account pages, hook 11's third part (decision 0090, `dev plans/contracts/account-pages.md`): section 6's `refs` row and section 7's hooks index gain `refs.py`'s `PAGES`, a `refs.Pages` for the page a module shows for an account, read through `refs.pages(db, ids)`; roster 0.1.4 fills it with a shown profile, so community links an Artist's name without importing roster |

@@ -23,8 +23,9 @@ answers and the requests it was sent, `harness.fake_anthropic`, decision
 and the lookups it was sent, `harness.fake_youtube`, decision 0073) and stripe
 (the fake Stripe's sessions, what happens on Stripe's side, its signed notices
 posted to the site's webhook, and its hosted page, `harness.stripe_fake`,
-decision 0086). Still to come with K2 and K3:
-oauth/grant, delete-hooks.
+decision 0086) and oauth (the fake `test` provider's codes made beforehand and its
+authorize page, `harness.oauth_fake`, decision 0095). Still to come with K3:
+delete-hooks.
 """
 
 from __future__ import annotations
@@ -48,10 +49,12 @@ from harness import probe
 from harness.fake_anthropic import FakeAnthropic
 from harness.fake_buffer import FakeBuffer
 from harness.fake_youtube import FakeYouTube
+from harness.oauth_fake import FakeOAuth
 from harness.registry import discover
 from harness.stripe_fake import FakeStripe
 from kernel import ai, clock, create_app, crypto, jobs, seed, storage
 from kernel.access import needs_step_up, public, undeclared
+from kernel.auth import oauth
 from kernel.auth.accounts import normal_email
 from kernel.auth.models import Role, Totp, User, UserRole
 from kernel.auth.passwords import normal
@@ -99,11 +102,80 @@ async def reset(request: Request, body: Reset | None = None) -> Response:
     _fake_buffer(request).forget()
     _fake_youtube(request).forget()
     _fake_stripe(request).forget()
+    _fake_oauth(request).forget()
     from harness import probe_delivery, probe_payments
 
     probe_payments.HEARD.clear()
     probe_delivery.forget()
     return Response(status_code=204)
+
+
+def _fake_oauth(request: Request) -> FakeOAuth:
+    fake: FakeOAuth = request.app.state.fake_oauth
+    return fake
+
+
+class OAuthGrant(BaseModel):
+    provider: Literal["test"]
+    subject: str = Field(min_length=1, max_length=255)
+    email: str | None = Field(default=None, max_length=320)
+    email_verified: bool
+    name: str | None = Field(default=None, max_length=200)
+
+
+@router.post("/oauth/grant")
+async def oauth_grant(body: OAuthGrant, request: Request) -> dict[str, str]:
+    """A code the fake provider accepts once, for this person: the contract
+    suite's way to sign in at the provider without its page."""
+    code = _fake_oauth(request).grant(body.subject, body.email, body.email_verified, body.name)
+    return {"code": code}
+
+
+@router.get("/oauth/authorize", response_class=HTMLResponse)
+async def oauth_page(request: Request) -> HTMLResponse:
+    """The fake provider's own page, where a browser signs in."""
+    return HTMLResponse(_fake_oauth(request).page(str(request.url)))
+
+
+@router.post("/oauth/authorize")
+async def oauth_approve(
+    request: Request,
+    challenge: str = Form(max_length=200),
+    subject: str = Form(min_length=1, max_length=255),
+    email: str = Form(default="", max_length=320),
+    email_verified: str = Form(default=""),
+    name: str = Form(default="", max_length=200),
+) -> Response:
+    back = _fake_oauth(request).approve(
+        challenge, subject, email or None, email_verified == "1", name or None
+    )
+    if back is None:
+        raise Problem("kernel.not_found", 404, "The test provider saw no such request.")
+    return RedirectResponse(back, status_code=302)
+
+
+class _SeesAuthorize:
+    """Shows the fake provider each start's redirect to it, as the browser's
+    visit to its page would: the contract suite starts and calls back without
+    that visit (`harness.oauth_fake`)."""
+
+    def __init__(self, app: Any, fake: FakeOAuth) -> None:
+        self.app = app
+        self.fake = fake
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http" or scope["path"] != "/api/auth/oauth/test/start":
+            await self.app(scope, receive, send)
+            return
+
+        async def watching(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                for name, value in message.get("headers", []):
+                    if name.lower() == b"location":
+                        self.fake.saw_authorize(value.decode("latin-1"))
+            await send(message)
+
+        await self.app(scope, receive, watching)
 
 
 def _fake_anthropic(request: Request) -> FakeAnthropic:
@@ -626,6 +698,12 @@ def build_test_app(
     fake_stripe = FakeStripe(pay_page=f"{config.site_url.rstrip('/')}/api/_test/stripe/checkout")
     payments_stripe.use_transport(fake_stripe.transport)
     app.state.fake_stripe = fake_stripe
+    # And every outside sign-in to the fake `test` provider, never to Google (decision 0095).
+    fake_oauth = FakeOAuth(site_url=config.site_url)
+    oauth.install_provider(fake_oauth.provider, fake_oauth.keys)
+    oauth.use_transport(fake_oauth.transport)
+    app.state.fake_oauth = fake_oauth
+    app.add_middleware(_SeesAuthorize, fake=fake_oauth)
     app.include_router(router, prefix="/api/_test")
     started = app.router.lifespan_context
 

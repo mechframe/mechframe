@@ -281,9 +281,34 @@ async def finish_sign_in(
     method: str = "password",
 ) -> Response:
     """Start the session, after the first factor (`method`: a password, a
-    code or a link) and any second factor. Every caller holds the account's
-    row lock already, taken before any token or session row; it is taken
-    again here, at no cost, so a new caller can't get the order wrong."""
+    code, a link or a provider) and any second factor, and answer it. Every
+    caller holds the account's row lock already, taken before any token or
+    session row; it is taken again here, at no cost, so a new caller can't
+    get the order wrong."""
+    token, session = await open_session(
+        request, db, user, second_factor=second_factor, method=method
+    )
+    shown = await accounts.view(db, user, declared=request.app.state.declared_permissions)
+    await db.commit()
+    response = answer(SignedIn, {"status": "signed_in", "user": shown})
+    sessions.set_session_cookie(response, token, session)
+    sessions.set_device_cookie(response, user)
+    return response
+
+
+async def open_session(
+    request: Request,
+    db: AsyncSession,
+    user: User,
+    *,
+    second_factor: bool,
+    method: str = "password",
+) -> tuple[str, Session]:
+    """`finish_sign_in`'s work before its answer: the session started, the
+    browser's old one ended, the sign-in audited and a new device mailed.
+    Gives the token and the session for the cookies; the caller commits, then
+    sets them (`sessions.set_session_cookie`, `set_device_cookie`). An outside
+    sign-in (`oauth_routes`) answers with a redirect instead of JSON."""
     await accounts.lock(db, user.id)
     known = sessions.knows_device(request.cookies.get(sessions.DEVICE_COOKIE), user)
     await sessions.end_by_token(db, request.cookies.get(sessions.SESSION_COOKIE))
@@ -307,14 +332,9 @@ async def finish_sign_in(
         subject=user.id,
         details={"method": method, "second_factor": second_factor, "new_device": not known},
     )
-    shown = await accounts.view(db, user, declared=request.app.state.declared_permissions)
     if not known:
         await queue_message(db, user.email, *new_device_mail(session.device_label, now))
-    await db.commit()
-    response = answer(SignedIn, {"status": "signed_in", "user": shown})
-    sessions.set_session_cookie(response, token, session)
-    sessions.set_device_cookie(response, user)
-    return response
+    return token, session
 
 
 def new_device_mail(device: str, at: datetime) -> mails.Mail:

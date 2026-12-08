@@ -115,7 +115,7 @@ from kernel import (
 )
 from kernel.admin import router as admin_router
 from kernel.ai_routes import router as ai_router
-from kernel.auth import sign_up
+from kernel.auth import oauth, sign_up
 from kernel.auth.codes import router as codes_router
 from kernel.auth.dependencies import SessionCookies
 from kernel.auth.devices import router as devices_router
@@ -126,6 +126,8 @@ from kernel.auth.exports import router as exports_router
 from kernel.auth.factor_undo import router as factor_undo_router
 from kernel.auth.mails import TEMPLATES as KERNEL_MAILS
 from kernel.auth.names import router as names_router
+from kernel.auth.oauth_routes import admin_router as oauth_admin_router
+from kernel.auth.oauth_routes import router as oauth_router
 from kernel.auth.passkeys import router as passkeys_router
 from kernel.auth.password_change import router as password_change_router
 from kernel.auth.passwords import Passwords, RangeLookup, ask_range
@@ -353,6 +355,7 @@ def assemble(
         model=config.anthropic_model,
         rate_rule=config.ai_rate_limit,
     )
+    oauth.install(config)
     # Here, not in create_app: a job in a worker of its own reads its module's
     # settings too (Codex on #63).
     settings.register(moderation.SECTION, moderation.Filters)
@@ -360,6 +363,7 @@ def assemble(
     settings.register(bot.SECTION, bot.Choice)
     settings.register(sign_up.SECTION, sign_up.settings_model(config.sign_up_mode))
     settings.register(ai.SECTION, ai.KeySettings, own_route={"model": ai.MODEL_ROUTE})
+    settings.register(oauth.SECTION, oauth.OAuthSettings, own_route=oauth.OWN_ROUTE)
     settings.register(writing.SECTION, writing.Constitution)
     for module in installed:
         if module.settings is not None:
@@ -545,6 +549,7 @@ def create_app(
     app.include_router(kernel_router, prefix="/api/kernel")
     app.include_router(admin_router, prefix="/api/kernel")
     app.include_router(ai_router, prefix="/api/kernel")
+    app.include_router(oauth_admin_router, prefix="/api/kernel")
     app.include_router(auth_router, prefix="/api/auth")
     app.include_router(sign_up_router, prefix="/api/auth")
     app.include_router(codes_router, prefix="/api/auth")
@@ -559,6 +564,7 @@ def create_app(
     app.include_router(summary_router, prefix="/api/auth")
     app.include_router(factor_undo_router, prefix="/api/auth")
     app.include_router(roles_router, prefix="/api/auth")
+    app.include_router(oauth_router, prefix="/api/auth")
     for module in installed:
         if module.router is not None:
             app.include_router(

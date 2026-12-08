@@ -248,8 +248,9 @@ class Session(Base):
 class Token(Base):
     """A one-time token, kept as a keyed hash: a verification, a reset, a
     sign-in code or link, an email change, an invite, a sign-in waiting on
-    its second factor, a passkey ceremony's challenge (decision 0028), or the
-    undo link of a second factor added (decision 0030).
+    its second factor, a passkey ceremony's challenge (decision 0028), the
+    undo link of a second factor added (decision 0030), or an outside
+    sign-in's state (decision 0095).
 
     A 32-byte token is found by its hash, which is unique. A 6-digit sign-in
     code is not: two people can be sent the same digits, so a code is found by
@@ -260,7 +261,7 @@ class Token(Base):
         CheckConstraint(
             "purpose IN ('verify_email', 'reset_password', 'sign_in_code', 'magic_link', "
             "'email_change', 'invite', 'second_factor', 'passkey_register', "
-            "'passkey_sign_in', 'passkey_step_up', 'factor_undo')",
+            "'passkey_sign_in', 'passkey_step_up', 'factor_undo', 'oauth_state')",
             name="purpose_known",
         ),
         CheckConstraint(

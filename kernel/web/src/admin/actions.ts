@@ -26,6 +26,8 @@ const STAFF: Readonly<Record<string, Words>> = {
   "auth.role.changed": "Changed a role",
   "auth.role.deleted": "Deleted a role",
   "kernel.settings_saved": "Saved settings",
+  "auth.oauth_keys_saved": "Saved a sign-in provider's keys",
+  "auth.oauth_keys_removed": "Removed a sign-in provider's keys",
   "kernel.module.enabled": "Switched a module on",
   "kernel.module.disabled": "Switched a module off",
   "kernel.job.retried": "Retried a failed job",
@@ -78,6 +80,8 @@ export const KINDS: readonly Kind[] = [
       "auth.passkey_renamed",
       "auth.passkey_removed",
       "auth.second_factor_undone",
+      "auth.identity_linked",
+      "auth.identity_unlinked",
     ],
   },
   {
@@ -95,7 +99,7 @@ export const KINDS: readonly Kind[] = [
     ],
   },
   { label: "Moderation", actions: ["kernel.moderation."] },
-  { label: "Settings", actions: ["kernel.settings_saved", "kernel.module.", "kernel.job.", "kernel.seed.", "kernel.writing_style."] },
+  { label: "Settings", actions: ["kernel.settings_saved", "auth.oauth_keys_saved", "auth.oauth_keys_removed", "kernel.module.", "kernel.job.", "kernel.seed.", "kernel.writing_style."] },
   { label: "Terms", actions: ["kernel.term."] },
 ];
 
