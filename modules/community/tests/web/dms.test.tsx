@@ -329,6 +329,21 @@ describe("a conversation", () => {
     expect(shown.container.querySelector(".mf-dm-online")).toBeNull();
   });
 
+  it("reads the card again when a block changes it (dm.card, CodeRabbit on #236)", async () => {
+    let blocked = false;
+    open({
+      [cardOf(C1)]: () => ({ status: 200, body: conversation(C1, { blocked, with: { id: ANA, name: "Ana", badge: "Fan", page: null, online: !blocked } }) }),
+    });
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("Online now")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    blocked = true;
+    live.hear({ type: "dm.card", conversation: C1 });
+    expect(await screen.findByText("You can't message this member.")).toBeInTheDocument();
+    expect(screen.queryByText("Online now")).toBeNull();
+  });
+
   it("keeps earlier messages live: an edit, a delete, its own Delete and a reconnect's read (Codex on #233)", async () => {
     // The newest page, then the one before it: two of theirs and one of the reader's.
     let fixed = false;
@@ -566,6 +581,33 @@ describe("Community's ways in", () => {
     expect(words_.map((each) => each.tagName)).toEqual(["SPAN", "SPAN"]);
     expect(words_[0]).toHaveClass("mention");
     expect(screen.queryByRole("button", { name: "@J Tone" })).toBeNull();
+  });
+
+  it("opens only the card of the copy clicked when a thread's root shows in the feed and the thread (CodeRabbit on #236)", async () => {
+    const jTone = { id: ARTIST, name: "J Tone", badge: "Artist", page: "/collective/j-tone" };
+    const root = message("m1", {
+      html: `<p>Hi <span class="mention" data-account="${ARTIST}">@J Tone</span></p>`,
+      mentions: [jTone],
+      thread: { count: 1, last_at: new Date().toISOString() },
+    });
+    community_({
+      "GET /api/community/channels/general/messages": page([root]),
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root, items: [message("r1", { thread_id: "m1", html: "<p>A reply</p>" })], channel: "general" } },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+    await screen.findByText("A reply");
+    const [inFeed, inThread] = await screen.findAllByRole("button", { name: "@J Tone" });
+    if (!inFeed || !inThread) throw new Error("The root shows twice.");
+    await user.click(inFeed);
+    expect(screen.getAllByRole("group", { name: "J Tone" })).toHaveLength(1);
+    expect(inFeed).toHaveAttribute("aria-expanded", "true");
+    expect(inThread).toHaveAttribute("aria-expanded", "false");
+    const [byFeed, byThread] = screen.getAllByRole("button", { name: "Ana" });
+    if (!byFeed || !byThread) throw new Error("The root's author shows twice.");
+    await user.click(byThread);
+    expect(screen.getAllByRole("group", { name: "Ana" })).toHaveLength(1);
+    expect(byFeed).toHaveAttribute("aria-expanded", "false");
   });
 
   it("keeps names plain, and Messages away, with direct messages off", async () => {

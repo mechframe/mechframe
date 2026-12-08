@@ -52,7 +52,9 @@ type Heard =
 export type DmHeard =
   | { type: "dm.new" | "dm.changed"; conversation: string; message: MessageView }
   | { type: "dm.gone"; conversation: string; id: string }
-  | { type: "dm.read"; conversation: string };
+  | { type: "dm.read"; conversation: string }
+  /** A block or an unblock changed the conversation's card for both (0.2.1): read it again. */
+  | { type: "dm.card"; conversation: string };
 
 /** Whether what the socket said is of a direct message. */
 function isDm(heard: Heard): heard is DmHeard {
@@ -204,8 +206,11 @@ export function applyDm(client: QueryClient, heard: DmHeard): void {
     client.setQueryData<Earlier | null>(keys.dmEarlier(heard.conversation), (now) =>
       now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now,
     );
-  } else {
+  } else if (heard.type === "dm.read") {
     void client.invalidateQueries({ queryKey: keys.unread });
+  } else {
+    // dm.card: who the reader blocked, for their other tabs' options (CodeRabbit on #236).
+    void client.invalidateQueries({ queryKey: keys.blocks });
   }
   void client.invalidateQueries({ queryKey: keys.inbox });
   void client.invalidateQueries({ queryKey: keys.conversation(heard.conversation) });

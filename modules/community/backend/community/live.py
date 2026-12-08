@@ -31,8 +31,9 @@ ping closes it.
 
 **Direct messages (0.2.0):** a signed-in socket gets its account's DM events
 without a `watch`: `dm.new` and `dm.changed` (`conversation`, `message`),
-`dm.gone` (`conversation`, `id`) and `dm.read` (`conversation`, to the
-reader's own sockets). A held one goes to its author alone; an edit that
+`dm.gone` (`conversation`, `id`), `dm.read` (`conversation`, to the
+reader's own sockets) and `dm.card` (`conversation`, to both, after a block or
+an unblock: read the card again; 0.2.1). A held one goes to its author alone; an edit that
 holds one sends the other `dm.gone`, and a dismissal `dm.new`.
 `{"typing": "dm", "conversation": id}` sends the other participant `typing`
 (`conversation`, `id`, `name`); it's dropped with no answer for a socket not
@@ -391,6 +392,10 @@ class Hub:
                         "name": what.get("n"),
                     }
                 )
+        elif kind == "dm_card":
+            people = what.get("p")
+            for each in self._of(people if isinstance(people, list) else []):
+                await each.send({"type": "dm.card", "conversation": conversation})
         elif kind == "dm_gone":
             people = what.get("p")
             for each in self._of(people if isinstance(people, list) else []):

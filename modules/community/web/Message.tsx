@@ -140,6 +140,9 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
   }
 
   const name = author?.name ?? "";
+  // Where this copy of the message is: a thread's root shows in the feed and the thread at
+  // once, and each copy opens its own cards (CodeRabbit on #236).
+  const copy = inThread ? "thread" : "feed";
   const site = author !== null && author.id === null;
   // CM23: in a conversation, an Artist's messages carry their mark, as the inbox and the head do.
   const initialled = site || Boolean(conversation && author?.id && artists.has(author.id));
@@ -215,11 +218,11 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
       <div className="mf-community-main">
         {/* The name row holds the member's card, under it (a div: the card is one). */}
         <div className="mf-community-head">
-          {author && !conversation ? <PersonName person={author} place={`message-${message.id}`} /> : <span className="mf-community-name">{name}</span>}
+          {author && !conversation ? <PersonName person={author} place={`${copy}-message-${message.id}`} /> : <span className="mf-community-name">{name}</span>}
           {author ? <Badge author={author} artists={artists} /> : null}
           <TimeAgo at={message.at} className="mf-community-time" />
           {message.edited ? <span className="mf-community-time">(edited)</span> : null}
-          {author && !conversation ? <PersonCard person={author} place={`message-${message.id}`} /> : null}
+          {author && !conversation ? <PersonCard person={author} place={`${copy}-message-${message.id}`} /> : null}
         </div>
         {message.reply_to ? (
           <p className="mf-community-replying">
@@ -271,7 +274,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
             </span>
           </a>
         ) : (
-          <Words html={message.html ?? ""} mentions={message.mentions} place={`mention-${message.id}`} />
+          <Words html={message.html ?? ""} mentions={message.mentions} place={`${copy}-mention-${message.id}`} />
         )}
         {message.held ? (
           <p className="mf-community-held">

@@ -519,6 +519,34 @@ async def test_a_dm_goes_to_its_participants_sockets_only(db: AsyncSession, hub:
     assert not [each for each in mine.sent if each["type"] == "dm.read"]
 
 
+async def test_a_block_or_unblock_tells_both_sides_to_read_the_card_again(
+    db: AsyncSession, hub: live.Hub
+) -> None:
+    """CodeRabbit on #236: a block changes the conversation's card for both (its `blocked`,
+    and who's online, CM28), so both sides' sockets hear `dm.card` and read it again; the
+    frame names the conversation alone, nothing the card doesn't say."""
+    ada = await make_person(db, "Ada")
+    bo = await make_person(db, "Bo")
+    stranger = await make_person(db)
+    theirs = await open_socket(hub, ada)
+    mine = await open_socket(hub, bo)
+    nosy = await open_socket(hub, stranger)
+    card = await start(db, ada, bo)
+    await block(db, bo, ada)
+    assert await theirs.heard("dm.card") == {"type": "dm.card", "conversation": card["id"]}
+    assert (await mine.heard("dm.card"))["conversation"] == card["id"]
+    theirs.sent.clear()
+    await dms.unblock(db, await as_reader(db, bo), ada.id)
+    await db.commit()
+    assert (await theirs.heard("dm.card"))["conversation"] == card["id"]
+    await asyncio.sleep(0.3)
+    assert not [each for each in nosy.sent if each["type"] == "dm.card"]
+    # With no conversation between them, there's no card to read: nothing goes.
+    await block(db, stranger, ada)
+    await asyncio.sleep(0.3)
+    assert len([each for each in theirs.sent if each["type"] == "dm.card"]) == 1
+
+
 async def test_a_held_dm_reaches_its_author_alone_and_an_edit_held_is_gone_for_the_other(
     db: AsyncSession, hub: live.Hub, sent: Sent
 ) -> None:

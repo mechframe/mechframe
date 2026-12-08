@@ -666,6 +666,20 @@ async def blocks(db: AsyncSession, who: service.Reader) -> list[dict[str, Any]]:
     return [{"id": str(row.blocked_id), "name": row.display_name or "A member"} for row in rows]
 
 
+async def _card_changed(db: AsyncSession, me: uuid.UUID | None, other: uuid.UUID) -> None:
+    """Both sides' sockets read the pair's conversation card again, once the caller commits:
+    a block or an unblock changes it for both (`blocked`, and who's online: CM28). The frame
+    names the conversation alone (CodeRabbit on #236). No conversation, no card, nothing sent."""
+    if me is None:
+        return
+    a, b = sorted((me, other))
+    conversation = await db.scalar(
+        select(Conversation.id).where(Conversation.a_id == a, Conversation.b_id == b)
+    )
+    if conversation is not None:
+        await service.tell(db, {"k": "dm_card", "v": str(conversation), "p": [str(a), str(b)]})
+
+
 async def block(db: AsyncSession, who: service.Reader, other: uuid.UUID) -> None:
     there = await db.scalar(select(exists().where(_users.c.id == other)))
     if other == who.id or not there:
@@ -675,10 +689,12 @@ async def block(db: AsyncSession, who: service.Reader, other: uuid.UUID) -> None
         .values(blocker_id=who.id, blocked_id=other, created_at=clock.now())
         .on_conflict_do_nothing()
     )
+    await _card_changed(db, who.id, other)
 
 
 async def unblock(db: AsyncSession, who: service.Reader, other: uuid.UUID) -> None:
     await db.execute(delete(Block).where(Block.blocker_id == who.id, Block.blocked_id == other))
+    await _card_changed(db, who.id, other)
 
 
 # --- export and erase ------------------------------------------------------------------------
