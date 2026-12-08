@@ -35,6 +35,8 @@ export const FORMER = "A former member";
  */
 export function OtherMark({ card, artists, online }: { card: ConversationCard; artists: ReadonlySet<string>; online?: boolean }) {
   const other = card.with;
+  // No one is online across a block (CM28).
+  const lit = !card.blocked && (online ?? other?.online);
   return (
     <span className="mf-dm-mark-wrap">
       {other && artists.has(other.id) ? (
@@ -48,7 +50,7 @@ export function OtherMark({ card, artists, online }: { card: ConversationCard; a
       ) : (
         <span className="mf-community-mark mf-community-mark--gone" aria-hidden="true" />
       )}
-      {(online ?? other?.online) ? <span className="mf-dm-online" aria-hidden="true" /> : null}
+      {lit ? <span className="mf-dm-online" aria-hidden="true" /> : null}
     </span>
   );
 }
@@ -106,11 +108,14 @@ export function Inbox({ open, artists }: { open: string | null; artists: Readonl
       <span className="mf-community-label mf-dm-label">Conversations</span>
       {inbox.isError ? <LoadError what="Your conversations" error={inbox.error} onRetry={() => void inbox.refetch()} inline /> : null}
       {inbox.data && !items.length ? <Empty /> : null}
-      <ul className="mf-dm-rows">
-        {items.map((card) => (
-          <Row key={card.id} card={card} open={card.id === open} artists={artists} />
-        ))}
-      </ul>
+      {/* CM32: an empty inbox draws its words alone. */}
+      {items.length ? (
+        <ul className="mf-dm-rows">
+          {items.map((card) => (
+            <Row key={card.id} card={card} open={card.id === open} artists={artists} />
+          ))}
+        </ul>
+      ) : null}
       {next ? (
         <Button size="small" className="mf-dm-more" disabled={loading} onClick={() => void loadMore()}>
           {loading ? "Loading…" : "More conversations"}
@@ -173,14 +178,18 @@ export function BlockedPeople({ returnTo, onClose }: { returnTo: React.RefObject
           <ul className="mf-dm-blocked">
             {blocks.data.map((person) => (
               <li key={person.id}>
-                <span>{person.name}</span>
-                <Button size="small" disabled={busy === person.id} onClick={() => void unblock(person)}>
+                {/* CM29: their mark before their name. */}
+                <span className="mf-community-mark" aria-hidden="true">
+                  <Mark name="person" size={20} />
+                </span>
+                <span className="mf-dm-blocked-name">{person.name}</span>
+                <Button size="small" className="mf-dm-unblock" disabled={busy === person.id} onClick={() => void unblock(person)}>
                   Unblock
                 </Button>
               </li>
             ))}
           </ul>
-          <p className="mf-community-dialog-words">Neither of you can message the other while they&apos;re blocked.</p>
+          <p className="mf-community-dialog-words mf-dm-blocked-note">Neither of you can message the other while they&apos;re blocked.</p>
         </>
       ) : null}
       <div className="mf-community-dialog-end">

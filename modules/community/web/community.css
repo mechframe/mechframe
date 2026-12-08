@@ -525,8 +525,8 @@
 
 .mf-community-page .mf-community-cancel {
   padding: 0 18px;
-  /* CM11: on the font's normal line. Save keeps the kit's (CM20, the board's to change). */
-  line-height: normal;
+  /* CM30: editing's Cancel on Save's 1.5 line, as both boards draw it (CM11 was the actions'). */
+  line-height: 1.5;
 }
 
 .mf-community-error {
@@ -1149,9 +1149,10 @@
 
 /* ---------- Direct messages (0.2.0; VM Website's Messages board and Community's ways in) ---------- */
 
-/* DW11: Messages, the kit's secondary with the mail mark; its unread mark an inbox row's dot. */
+/* DW11: Messages, the kit's secondary with the mail mark; its unread mark an inbox row's dot.
+   Its parts 10px apart (CM35). */
 .mf-community-messages-button {
-  gap: 8px;
+  gap: 10px;
 }
 
 .mf-community-unread {
@@ -1175,6 +1176,11 @@
 
 .mf-community-name-button:hover {
   text-decoration: underline;
+}
+
+/* CM34: a message's name keeps its 600 where it opens a card (`font: inherit` above resets it). */
+.mf-community-name.mf-community-name-button {
+  font-weight: 600;
 }
 
 /* CM3: an Artist's name, a link to their page where it opens no card: the name's own look, as the
@@ -1417,8 +1423,25 @@
   font-weight: 600;
 }
 
-.mf-dm-blocked li > span {
+.mf-dm-blocked-name {
   flex: 1 1 auto;
+}
+
+/* CM29: Unblock 40px high on the font's normal line, as the board's outlined button; the note under
+   the list 15px and muted on the 1.55 line. */
+.mf-dm-blocked .mf-dm-unblock {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: var(--mf-radius-pill);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.mf-dm-blocked-note {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--mf-color-text-muted);
 }
 
 /* DW3: nothing open, its words in the middle. */
@@ -1469,25 +1492,25 @@
   color: var(--mf-color-text-strong);
 }
 
+/* CM26: the way back, a phone's, in the actions' look: 32px high, its 16px icon; 32 square at 560px
+   and narrower (the actions' rule), 0 10px inside between. */
 .mf-dm-back {
   display: none;
   flex: none;
-  align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: var(--mf-color-text-muted);
-}
-
-.mf-dm-back:hover {
-  color: var(--mf-color-text-strong);
-  background: var(--mf-color-wash);
 }
 
 .mf-dm-options {
   position: relative;
   margin-left: auto;
+}
+
+/* CM25: Conversation options in the actions' look, 40px square at every width, its icon 20px. */
+.mf-community-act.mf-dm-options-button {
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
 }
 
 /* DW6: the options, 260px under their button, each 44px. */
@@ -1513,6 +1536,8 @@
   border-radius: 10px;
   font-size: 17px;
   font-weight: 400;
+  /* CM31: on the page's 1.55 line. */
+  line-height: 1.55;
   color: var(--mf-color-text-strong);
 }
 

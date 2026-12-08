@@ -404,7 +404,7 @@ class Other(Answer):
     name: str
     badge: str | None
     page: str | None
-    #: Seen by a socket within the last 75 seconds.
+    #: Seen by a socket within the last 75 seconds; never across a block, either side's (CM28).
     online: bool
 
 

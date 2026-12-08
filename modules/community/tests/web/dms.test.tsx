@@ -318,6 +318,17 @@ describe("a conversation", () => {
     expect(screen.getByText("Online now")).toBeInTheDocument();
   });
 
+  it("shows no one online across a block, though the socket names them (CM28), and no dot on the head's mark (CM24)", async () => {
+    open({}, conversation(C1, { blocked: true, with: { id: ANA, name: "Ana", badge: "Fan", page: null, online: false } }));
+    const shown = renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("Words of d1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    live.hear({ type: "online", people: [{ id: ANA, name: "Ana", badge: "Fan", page: null }], count: 1 });
+    expect(screen.queryByText("Online now")).toBeNull();
+    expect(shown.container.querySelector(".mf-dm-online")).toBeNull();
+  });
+
   it("keeps earlier messages live: an edit, a delete, its own Delete and a reconnect's read (Codex on #233)", async () => {
     // The newest page, then the one before it: two of theirs and one of the reader's.
     let fixed = false;

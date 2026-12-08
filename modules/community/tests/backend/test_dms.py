@@ -611,5 +611,26 @@ async def test_the_other_side_is_online_when_seen_within_75_seconds(
     assert not (await start(db, ada, bo))["with"]["online"]
 
 
+async def test_no_one_is_online_across_a_block(db: AsyncSession) -> None:
+    """CM28 (VM Website's measure of 0.2.0, the owner's answer): a block either way shows
+    both sides the same, with no "Online now" and no dot, in the card and the inbox."""
+    ada = await make_person(db)
+    bo = await make_person(db)
+    card = await start(db, ada, bo)
+    await service.mark_seen(db, [ada.id, bo.id])
+    await db.commit()
+    ident = uuid.UUID(card["id"])
+    assert (await dms.card(db, await as_reader(db, ada), ident))["with"]["online"]
+    await block(db, bo, ada)  # the other's block
+    assert not (await dms.card(db, await as_reader(db, ada), ident))["with"]["online"]
+    assert not (await dms.card(db, await as_reader(db, bo), ident))["with"]["online"]
+    assert [each["with"]["online"] for each in await inbox(db, ada)] == [False]
+    await dms.unblock(db, await as_reader(db, bo), ada.id)
+    await db.commit()
+    assert (await dms.card(db, await as_reader(db, ada), ident))["with"]["online"]
+    await block(db, ada, bo)  # the reader's own
+    assert not (await dms.card(db, await as_reader(db, ada), ident))["with"]["online"]
+
+
 async def until_closed(socket: FakeSocket) -> None:
     await until(lambda: socket.closed is not None)

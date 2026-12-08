@@ -139,6 +139,8 @@ type Scene = {
   directMessages?: boolean;
   /** The Artists have pages (hook 11's account pages): CM3's links, DM1's in the card. */
   pages?: boolean;
+  /** The Messages board's conversations: J Tone's (blocked, or not) and a new one; or none. */
+  dms?: { blocked?: boolean; empty?: boolean };
 };
 
 function overview(scene: Scene) {
@@ -205,6 +207,44 @@ function chat(scene: Scene) {
   return items;
 }
 
+// --- The Messages board's stand-ins (VM Website's parity/messages.mjs) -----------------------
+
+const C1 = ID(600);
+const C2 = ID(601);
+const YOU = { id: ID(399), name: "[Your name]", badge: "Fan", page: null };
+
+function conversations(scene: Scene) {
+  if (scene.dms?.empty) return [];
+  const blocked = scene.dms?.blocked ?? false;
+  return [
+    // The server says no one is online across a block (CM28).
+    { id: C1, with: { ...J_TONE, page: "/collective/0", online: !blocked }, last: { at: AT(40), excerpt: "[Message]", mine: false }, unread: false, blocked },
+    { id: C2, with: { ...FAN(7), online: false }, last: null, unread: false, blocked: false },
+  ];
+}
+
+function dmAnswer(scene: Scene, method: string, parts: string[]): { status?: number; json?: unknown } {
+  if (parts[3] === "blocks") return { json: { items: [{ id: ID(307), name: "[Member name]" }] } };
+  if (parts.length === 4) return { json: { items: conversations(scene), next_cursor: null } };
+  if (parts[4] === "unread") return { json: { unread: false } };
+  const card = conversations(scene).find((each) => each.id === parts[4]);
+  if (!card) return { status: 404, json: { type: "about:blank", title: "Not found", status: 404, code: "community.not_found" } };
+  if (parts[5] === "read") return { status: 204 };
+  if (parts[5] === "messages") {
+    if (method === "POST") return { status: 201, json: message(45, { author: YOU, html: "<p>Sent</p>", mine: true }) };
+    return {
+      json: {
+        items: [
+          message(41, { author: J_TONE, html: WORDS }),
+          message(42, { author: YOU, html: "<p>Mine</p>", source: "Mine", at: new Date().toISOString(), mine: true }),
+        ],
+        before: null,
+      },
+    };
+  }
+  return { json: card };
+}
+
 const THREAD = {
   root: ROOT,
   items: [
@@ -245,6 +285,10 @@ async function standIns(page: Page, scene: () => Scene): Promise<{ socket: () =>
         return route.fulfill({ json: { items, before: null } });
       }
       if (parts[3] === "messages" && parts[5] === "thread") return route.fulfill({ json: THREAD });
+      if (parts[3] === "dms" || parts[3] === "blocks") {
+        const answer = dmAnswer(now, method, parts);
+        return answer.status === 204 ? route.fulfill({ status: 204 }) : route.fulfill({ status: answer.status ?? 200, json: answer.json });
+      }
       return route.fallback();
     },
   );
@@ -760,8 +804,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         expect.soft((await boxOf(button, label)).height, `${label}, ${at}`).toBeCloseTo(40, 0);
         expect.soft(await styleOf(button, ["padding-left", "font-size", "font-weight"]), `${label}, ${at}`).toEqual({ "padding-left": side, "font-size": "15px", "font-weight": "600" });
       }
-      // CM11: Cancel on the font's normal line (Save keeps the kit's: CM20, the board's to change).
-      expect.soft(await styleOf(messageWith(page, "(edited)").getByRole("button", { name: "Cancel", exact: true }), ["line-height"]), at).toEqual({ "line-height": "normal" });
+      // CM30 (VM Website's measure of 0.2.0): editing's Cancel on Save's 1.5 line, as both boards draw it.
+      expect.soft(await styleOf(messageWith(page, "(edited)").getByRole("button", { name: "Cancel", exact: true }), ["line-height"]), at).toEqual({ "line-height": "22.5px" });
       await messageWith(page, "(edited)").getByRole("button", { name: "Cancel", exact: true }).click();
 
       // Delete: the dialog in the page's look, 512px, 28px in, its title the display face.
@@ -906,6 +950,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 
   test(`an @mention opens its card, and an Artist's name links their page, as canvas 153 draws them (${name})`, async ({ page }) => {
+    test.setTimeout(90_000);
     const scene: Scene = { member: false, directMessages: true, pages: true };
     await standIns(page, () => scene);
 
@@ -983,6 +1028,129 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await page.keyboard.press("Escape");
       await expect(card).toBeHidden();
       await expect(at_).toHaveAttribute("aria-expanded", "false");
+
+      // CM34: a member's name that opens their card keeps the name's 600, in the feed and the thread.
+      expect.soft(await styleOf(message.getByRole("button", { name: "[Member name]", exact: true }), ["font-weight", "color"]), `a name, ${at}`).toEqual({ "font-weight": "600", color: tokens.strong });
+      // CM35: Messages in the hero, its icon and words 10px apart.
+      expect.soft(await styleOf(page.getByRole("link", { name: /^Messages/ }), ["column-gap"]), `Messages, ${at}`).toEqual({ "column-gap": "10px" });
+    }
+  });
+
+  test(`Messages sits as VM Website's Messages board draws it (${name})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const scene: Scene = { member: true, directMessages: true, pages: true, dms: {} };
+    const live = await standIns(page, () => scene);
+    await signInMember(page, "community-boards-messages");
+    const pill = await computed(page, "border-top-left-radius", "var(--mf-radius-pill)");
+
+    for (const size of WIDTHS) {
+      await page.setViewportSize(size);
+      const at = `${String(size.width)}px`;
+      const phone = size.width <= 760;
+
+      // CM32: an empty inbox draws no list under its words.
+      scene.dms = { empty: true };
+      await page.goto("/community/messages");
+      await theme(page, name, canvas);
+      const tokens = await colours(page);
+      const inbox = page.getByRole("navigation", { name: "Conversations" });
+      await expect(inbox.getByText(/No messages yet\. Message someone/)).toBeVisible();
+      await expect.soft(inbox.getByRole("list"), `the empty inbox, ${at}`).toHaveCount(0);
+
+      // CM29: Blocked people, each with their mark, Unblock 40px on the font's normal line, the note 15px muted.
+      scene.dms = {};
+      await page.goto("/community/messages");
+      await theme(page, name, canvas);
+      await inbox.getByRole("button", { name: "Blocked people" }).click();
+      const dialog = page.getByRole("dialog", { name: "Blocked people" });
+      const row = dialog.getByRole("listitem").filter({ hasText: "[Member name]" });
+      const ring = row.locator(".mf-community-mark");
+      await expect.soft(ring, `a blocked row's mark, ${at}`).toHaveCount(1);
+      if (await ring.count()) {
+        const drawn = await boxOf(ring, "the mark");
+        expect.soft([drawn.width, drawn.height], `the mark, ${at}`).toEqual([42, 42]);
+        expect.soft(drawn.x, `the mark before the name, ${at}`).toBeLessThan((await boxOf(row.getByText("[Member name]"), "the name")).x);
+      }
+      const unblock = row.getByRole("button", { name: "Unblock" });
+      expect.soft((await boxOf(unblock, "Unblock")).height, `Unblock, ${at}`).toBeCloseTo(40, 0);
+      expect.soft(await styleOf(unblock, ["line-height", "font-size", "padding-left"]), `Unblock, ${at}`).toEqual({ "line-height": "normal", "font-size": "15px", "padding-left": "18px" });
+      const note = dialog.getByText("Neither of you can message the other while they're blocked.");
+      expect.soft(await styleOf(note, ["font-size", "color", "line-height"]), `the note, ${at}`).toEqual({ "font-size": "15px", color: tokens.muted, "line-height": "23.25px" });
+      await dialog.getByRole("button", { name: "Close" }).click();
+
+      // A conversation with an Artist (J Tone), open.
+      await page.goto(`/community/messages/${C1}`);
+      await theme(page, name, canvas);
+      const conversation = page.getByRole("region", { name: "Conversation with J Tone" });
+      const theirs = conversation.getByRole("listitem").filter({ hasText: "[Message]" });
+      const mine = conversation.getByRole("listitem").filter({ hasText: "Mine" });
+      // CM23: the other's messages carry the other's mark: an Artist's initials in the accent's circle, 40px.
+      const theirMark = theirs.locator(".mf-community-mark").first();
+      await expect.soft(theirMark, `J Tone's mark, ${at}`).toHaveText("JT");
+      const markBox = await boxOf(theirMark, "J Tone's mark");
+      expect.soft([markBox.width, markBox.height], `J Tone's mark, ${at}`).toEqual([40, 40]);
+      expect.soft(await styleOf(theirMark, ["background-color"]), `J Tone's mark, ${at}`).toEqual({ "background-color": tokens.accent });
+      const myMark = await boxOf(mine.locator(".mf-community-mark").first(), "my mark");
+      expect.soft([myMark.width, myMark.height], `my mark, ${at}`).toEqual([42, 42]);
+      // CM24: the head's mark has no online dot: "Online now" under the name says it.
+      const head = conversation.locator(".mf-dm-head");
+      await expect(head.getByText("Online now")).toBeVisible();
+      await expect.soft(head.locator(".mf-dm-online"), `the head's dot, ${at}`).toHaveCount(0);
+      // CM25: Conversation options in the actions' look: 40 square, no line, the pill, muted, a 20px icon.
+      const options = head.getByRole("button", { name: "Conversation options" });
+      const optionsBox = await boxOf(options, "the options");
+      expect.soft([optionsBox.width, optionsBox.height], `the options, ${at}`).toEqual([40, 40]);
+      expect.soft(await styleOf(options, ["border-top-width", "background-color", "border-top-left-radius", "color"]), `the options, ${at}`).toEqual({
+        "border-top-width": "0px",
+        "background-color": await computed(page, "background-color", "transparent"),
+        "border-top-left-radius": pill,
+        color: tokens.muted,
+      });
+      const icon = await boxOf(options.locator("svg"), "the options' icon");
+      expect.soft([icon.width, icon.height], `the options' icon, ${at}`).toEqual([20, 20]);
+      await options.hover();
+      expect.soft(await styleOf(options, ["color", "background-color"]), `the options hovered, ${at}`).toEqual({
+        color: tokens.strong,
+        "background-color": await computed(page, "background-color", "var(--mf-color-wash)"),
+      });
+      // CM31: the menu's item on the page's line.
+      await options.click();
+      const item = head.getByRole("button", { name: "Block J Tone" });
+      expect.soft(await styleOf(item, ["line-height"]), `the menu's item, ${at}`).toEqual({ "line-height": "26.35px" });
+      await page.keyboard.press("Escape");
+      // CM26: on a phone, the way back in the actions' look: 32 square at 560 and narrower, a 16px icon.
+      if (phone) {
+        const back = head.getByRole("link", { name: "Back to the conversations" });
+        const backBox = await boxOf(back, "the way back");
+        expect.soft([backBox.width, backBox.height], `the way back, ${at}`).toEqual([32, 32]);
+        expect.soft(await styleOf(back, ["border-top-left-radius", "color"]), `the way back, ${at}`).toEqual({ "border-top-left-radius": pill, color: tokens.muted });
+        const arrow = await boxOf(back.locator("svg"), "the way back's icon");
+        expect.soft([arrow.width, arrow.height], `the way back's icon, ${at}`).toEqual([16, 16]);
+      }
+      // CM30: editing's Cancel on the 1.5 line, as Save.
+      await act(mine, "Edit").click();
+      const cancel = conversation.getByRole("button", { name: "Cancel", exact: true });
+      expect.soft(await styleOf(cancel, ["line-height"]), `editing's Cancel, ${at}`).toEqual({ "line-height": "22.5px" });
+      await cancel.click();
+      // CM33: too long, the foot the count's words alone, no empty row after them (the words wrap at 390).
+      const write = conversation.getByRole("textbox", { name: "Message J Tone" });
+      await write.fill("x".repeat(2010));
+      const foot = conversation.locator(".mf-community-composer-foot");
+      await expect(foot).toContainText("10 characters too long");
+      await expect.soft(foot.locator("span"), `the foot's parts, ${at}`).toHaveCount(1);
+      expect.soft((await boxOf(foot, "the foot")).height, `the foot, ${at}`).toBeCloseTo((await boxOf(foot.getByText(/characters too long/), "the count")).height, 0);
+      await write.fill("");
+
+      // CM28: blocked, no one is online, though the socket names them: no "Online now", no dot.
+      scene.dms = { blocked: true };
+      await page.goto(`/community/messages/${C1}`);
+      await theme(page, name, canvas);
+      await expect(conversation.getByText("You can't message this member.")).toBeVisible();
+      await expect.poll(() => live.socket() !== null).toBe(true);
+      live.socket()?.send(JSON.stringify({ type: "online", people: [{ ...J_TONE, page: "/collective/0" }], count: 1 }));
+      await expect.soft(head.getByText("Online now"), `blocked, ${at}`).toHaveCount(0);
+      await expect.soft(page.locator(".mf-dm-online"), `blocked, ${at}`).toHaveCount(0);
+      scene.dms = {};
     }
   });
 

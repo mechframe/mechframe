@@ -151,7 +151,8 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   const name = other?.name ?? (card.data ? FORMER : "");
   const blocked = card.data?.blocked ?? false;
   const canWrite = Boolean(card.data) && !blocked && verified && timedOut === null;
-  const isOnline = other ? (online ? online.has(other.id) : other.online) : false;
+  // No one is online across a block, either side's (CM28): not by the card, nor by the socket's word.
+  const isOnline = other && !blocked ? (online ? online.has(other.id) : other.online) : false;
   const replyTo = reply && reply.id === id ? reply.message : null;
   const typingNames = typing.filter((each) => each.conversation === id && each.id === other?.id).map((each) => each.name);
   const typingLine = typingWords(typingNames);
@@ -173,7 +174,8 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
     <section className="mf-dm-conversation" aria-label={name ? `Conversation with ${name}` : "Conversation"}>
       <div className="mf-dm-head">
         <Back />
-        {card.data ? <OtherMark card={card.data} artists={artists} online={isOnline} /> : null}
+        {/* CM24: no dot on the head's mark: "Online now" under the name says it. */}
+        {card.data ? <OtherMark card={card.data} artists={artists} online={false} /> : null}
         <div className="mf-dm-head-words">
           <h2 className="mf-dm-name">{name}</h2>
           {isOnline ? (
@@ -253,8 +255,8 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
 /** The way back to the conversations, on a phone (760px and narrower). */
 function Back() {
   return (
-    <Link className="mf-dm-back" to={MESSAGES_PATH} aria-label="Back to the conversations">
-      <Mark name="back" size={20} />
+    <Link className="mf-community-act mf-dm-back" to={MESSAGES_PATH} aria-label="Back to the conversations">
+      <Mark name="back" size={16} />
     </Link>
   );
 }
@@ -313,7 +315,7 @@ function Options({ card }: { card: ConversationCard }) {
       <button
         type="button"
         ref={toggle}
-        className="mf-community-close"
+        className="mf-community-act mf-dm-options-button"
         aria-label="Conversation options"
         aria-expanded={open}
         aria-controls={open ? `${ids}-options` : undefined}
@@ -321,7 +323,7 @@ function Options({ card }: { card: ConversationCard }) {
           setOpen(!open);
         }}
       >
-        <Mark name="more" size={18} />
+        <Mark name="more" size={20} />
       </button>
       {open ? (
         <div className="mf-dm-options-list" id={`${ids}-options`}>
@@ -497,7 +499,6 @@ function DmComposer({ card, replyTo, onCancelReply, onTyping }: ComposerProps) {
       {count ? (
         <p className="mf-community-composer-foot" id={`${ids}-foot`}>
           <span className={length > MOST ? "mf-community-over" : undefined}>{count}</span>
-          <span />
         </p>
       ) : null}
       {failed ? (

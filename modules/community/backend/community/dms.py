@@ -301,11 +301,15 @@ async def cards(
     for conversation in conversations:
         other = others[conversation.id]
         last = newest.get(conversation.id)
+        stopped = other is None or other not in active or other in blocked
         found.append(
             {
                 "id": str(conversation.id),
+                # No one is online across a block, either side's (CM28): both see the same.
                 "with": (
-                    {**people[other], "online": other in online} if other is not None else None
+                    {**people[other], "online": other in online and not stopped}
+                    if other is not None
+                    else None
                 ),
                 "last": (
                     {
@@ -317,7 +321,7 @@ async def cards(
                     else None
                 ),
                 "unread": conversation.id in unread,
-                "blocked": other is None or other not in active or other in blocked,
+                "blocked": stopped,
             }
         )
     return found

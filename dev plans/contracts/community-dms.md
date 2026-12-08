@@ -91,6 +91,7 @@ A signed-in member with a verified address opens a private conversation with ano
 
 ## Changes after approval
 
+- **2026-12-08, community 0.2.1: no one is online across a block** (VM Website's measure of 0.2.0, CM28, its owner's answer "Hide, as the board"): a block either way shows both sides the same, so `Other.online` is false across one, and the page lights neither "Online now" nor a mark's dot for a blocked other, whatever the socket's list of who's online says.
 - **2026-12-08, community 0.2.1: DM2** (the owner's answer of 2026-12-05: an @mention in a channel message opens the member's card; the picker stays as it is):
   - **Each mention's account in the message's answer.** `MessageView` gains `mentions: [Author]`: each account its words mention that's still there, once, in the order first mentioned, with its badge and page as an author carries them. One that's gone is left out, and its words still read "@someone". A direct message's is always empty: it can't mention anyone.
   - **The words say whose each mention is:** `<span class="mention" data-account="<id>">@Name</span>`, the one attribute nh3 keeps beyond the channels' tags; a gone account's stays `<span class="mention">@someone</span>`.

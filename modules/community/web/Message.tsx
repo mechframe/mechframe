@@ -141,6 +141,8 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
 
   const name = author?.name ?? "";
   const site = author !== null && author.id === null;
+  // CM23: in a conversation, an Artist's messages carry their mark, as the inbox and the head do.
+  const initialled = site || Boolean(conversation && author?.id && artists.has(author.id));
   const save = async () => {
     if (!editing) return;
     const body = toMentions(editing.text, editing.mentions);
@@ -201,7 +203,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
 
   return (
     <li className={card ? "mf-community-message mf-community-message--card" : "mf-community-message"} id={`message-${message.id}`}>
-      {site ? (
+      {initialled ? (
         <span className="mf-community-mark mf-community-mark--site" aria-hidden="true">
           {initials(name)}
         </span>
