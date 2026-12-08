@@ -44,6 +44,21 @@ const MARKS = {
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
   send: <path d="M4 12l16-8-6 16-2.5-6.5L4 12z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  // Direct messages (0.2.0), as the Messages board draws them.
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
+  back: <path d="M15 5l-7 7 7 7" />,
+  block: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M6.5 6.5l11 11" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type MarkName = keyof typeof MARKS;

@@ -4,6 +4,8 @@ the kernel's footer and unsubscribe.
 
 - `community.reply`: someone replied to your message, inline or in your thread.
 - `community.mention`: someone mentioned you, once, when the message shows.
+- `community.dm`: someone sent you a direct message, for a conversation's
+  first you haven't read (0.2.0); its words stay in the site.
 """
 
 from kernel import email
@@ -18,5 +20,10 @@ EMAILS: dict[str, email.Template] = {
         subject="$name mentioned you in #$channel",
         text="$name mentioned you in #$channel.\n\nRead it: $link\n",
         html='<p>$name mentioned you in #$channel.</p><p><a href="$link">Read it</a></p>',
+    ),
+    "community.dm": email.Template(
+        subject="$name sent you a message",
+        text="$name sent you a message.\n\nRead it: $link\n",
+        html='<p>$name sent you a message.</p><p><a href="$link">Read the message</a></p>',
     ),
 }

@@ -340,6 +340,18 @@ async def names(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, s
     return {row.id: row.display_name or "A member" for row in rows}
 
 
+async def pages(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """The page the site shows for each account that has one, such as roster's
+    (hook 11's account pages, decision 0090): an Artist's name links it (DM1)."""
+    wanted = list(dict.fromkeys(ids))
+    found: dict[uuid.UUID, str] = {}
+    for start in range(0, len(wanted), refs.MAX_IDS):
+        for ident, ref in (await refs.pages(db, wanted[start : start + refs.MAX_IDS])).items():
+            if ref.path:
+                found[ident] = ref.path
+    return found
+
+
 def site_name() -> str:
     """The site's name: who posts an announcement."""
     return server_copy.named().name
@@ -388,6 +400,7 @@ class Seen:
 
     names: dict[uuid.UUID, str]
     badges: dict[uuid.UUID, str]
+    pages: dict[uuid.UUID, str]
     threads: dict[uuid.UUID, tuple[int, datetime]]
     replied: dict[uuid.UUID, Message]
     cards: dict[tuple[str, uuid.UUID], refs.Ref]
@@ -448,6 +461,7 @@ async def seen(db: AsyncSession, rows: Sequence[Message]) -> Seen:
     return Seen(
         names=await names(db, authors | mentioned),
         badges=await badges(db, authors),
+        pages=await pages(db, authors),
         threads=await threads(db, roots),
         replied=replied,
         cards=await things(db, announced),
@@ -480,7 +494,7 @@ def drawn(
             "image": ref.image,
             "path": ref.path,
         }
-        author = {"id": None, "name": found.site, "badge": AUTOMATIC}
+        author = {"id": None, "name": found.site, "badge": AUTOMATIC, "page": None}
     elif not placeholder(row, who) and row.body is not None:
         html = words.html_of(row.body, found.names)
         if row.author_id is not None:
@@ -488,6 +502,7 @@ def drawn(
                 "id": str(row.author_id),
                 "name": found.names.get(row.author_id, "A member"),
                 "badge": found.badges.get(row.author_id),
+                "page": found.pages.get(row.author_id),
             }
     reply_to = None
     if row.reply_to_id is not None:
@@ -1069,9 +1084,32 @@ async def online(db: AsyncSession) -> list[tuple[uuid.UUID, str]]:
     return [(row.user_id, row.display_name or "A member") for row in rows]
 
 
-def online_for(found: Sequence[tuple[uuid.UUID, str]], who: Reader) -> dict[str, Any]:
-    names_shown = [name for _, name in found][:MOST_ONLINE_NAMES] if who.signed_in else []
-    return {"names": names_shown, "count": len(found)}
+@dataclass(frozen=True)
+class OnlineNow:
+    """Who's online: the first 50 by name as authors (badge and page), and how many."""
+
+    people: tuple[dict[str, Any], ...]
+    count: int
+
+
+async def online_now(db: AsyncSession) -> OnlineNow:
+    found = await online(db)
+    first = found[:MOST_ONLINE_NAMES]
+    ids = [each for each, _ in first]
+    held = await badges(db, ids)
+    paged = await pages(db, ids)
+    return OnlineNow(
+        tuple(
+            {"id": str(each), "name": name, "badge": held.get(each), "page": paged.get(each)}
+            for each, name in first
+        ),
+        len(found),
+    )
+
+
+def online_for(found: OnlineNow, who: Reader) -> dict[str, Any]:
+    """Who's online as the reader sees it: people for a signed-in reader alone."""
+    return {"people": list(found.people) if who.signed_in else [], "count": found.count}
 
 
 async def _artists(db: AsyncSession) -> tuple[list[dict[str, Any]], int]:
@@ -1091,8 +1129,14 @@ async def _artists(db: AsyncSession) -> tuple[list[dict[str, Any]], int]:
         )
     )
     held = await badges(db, [row.id for row in rows])
+    paged = await pages(db, [row.id for row in rows])
     artists = [
-        {"id": str(row.id), "name": row.display_name or "A member", "badge": held.get(row.id)}
+        {
+            "id": str(row.id),
+            "name": row.display_name or "A member",
+            "badge": held.get(row.id),
+            "page": paged.get(row.id),
+        }
         for row in rows
     ]
     fans = await db.scalar(
@@ -1153,9 +1197,10 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
         "channels": cards,
         "artists": artists,
         "fans": fans,
-        "online": online_for(await online(db), who),
+        "online": online_for(await online_now(db), who),
         "sign_up": await _sign_up(db),
         "timed_out_until": timed_out_until(who),
+        "direct_messages": (await current(db)).direct_messages,
     }
 
 
@@ -1215,8 +1260,15 @@ async def people(db: AsyncSession, who: Reader, slug: str, q: str | None) -> lis
             break
         after = (rows[-1].display_name, rows[-1].id)
     held = await badges(db, [row.id for row in chosen])
+    paged = await pages(db, [row.id for row in chosen])
     return [
-        {"id": str(row.id), "name": row.display_name, "badge": held.get(row.id)} for row in chosen
+        {
+            "id": str(row.id),
+            "name": row.display_name,
+            "badge": held.get(row.id),
+            "page": paged.get(row.id),
+        }
+        for row in chosen
     ]
 
 
@@ -1397,7 +1449,10 @@ async def archive(db: AsyncSession, ident: uuid.UUID, *, archived: bool) -> dict
 
 
 async def mark_seen(db: AsyncSession, people: Iterable[uuid.UUID]) -> None:
-    """The accounts' sockets were open just now."""
+    """The accounts' sockets were open just now. A time never moves back: a mark
+    read a moment earlier and committed later (another round, another process)
+    leaves the later one, so no one drops off the online list (the gate's
+    flaky `test_who_is_online_goes_out_when_it_changes_and_expires`)."""
     wanted = sorted(set(people))
     if not wanted:
         return
@@ -1405,7 +1460,8 @@ async def mark_seen(db: AsyncSession, people: Iterable[uuid.UUID]) -> None:
     statement = insert(Presence).values([{"user_id": each, "seen_at": now} for each in wanted])
     await db.execute(
         statement.on_conflict_do_update(
-            index_elements=[Presence.user_id], set_={"seen_at": statement.excluded.seen_at}
+            index_elements=[Presence.user_id],
+            set_={"seen_at": func.greatest(Presence.seen_at, statement.excluded.seen_at)},
         )
     )
 

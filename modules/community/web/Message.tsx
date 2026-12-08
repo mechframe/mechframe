@@ -7,15 +7,20 @@
 // Delete, on anyone else's Report. Under 560px the actions are their icons, their names kept
 // for screen readers. A held message says so under a lock, with Edit and Delete only. A
 // deleted message a thread hangs on reads "This message was deleted.", its thread kept.
+//
+// In a conversation (`conversation`, 0.2.0) it's a direct message: Reply, Edit and Delete,
+// or Reply and Report, no reactions or threads; its delete goes for both. In a channel, a
+// member's name opens their card (`Person.tsx`) for a reader who may send a message.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ApiProblem, Button, Dialog, ReactionParts, TextArea, TimeAgo, useToast } from "@/kernel";
 
-import { MESSAGE, MOST, ONE, api, editable, type Author, type MessageView } from "./api";
+import { DIRECT, DM_MESSAGE, MESSAGE, MOST, ONE, api, editable, type MessageView } from "./api";
 import { Mark, type MarkName } from "./icons";
-import { apply } from "./live";
+import { apply, applyDm } from "./live";
+import { Badge, PersonCard, PersonName } from "./Person";
 import { ReportButton } from "./Report";
 import { fromMentions, initials, toMentions, type Mention } from "./words";
 
@@ -34,6 +39,8 @@ type Props = {
   inThread?: boolean;
   onReply?: (message: MessageView) => void;
   onThread?: (message: MessageView) => void;
+  /** The conversation it's a direct message in, by id; none in a channel. */
+  conversation?: string;
 };
 
 /** A message's action: its icon and its name, the name only for screen readers on a phone. */
@@ -46,19 +53,9 @@ export function Act({ icon, label, wide = false, onClick, ...rest }: { icon?: Ma
   );
 }
 
-/** An author's badge, its dot the accent's for an Artist, the second accent's for the site's own. */
-export function Badge({ author, artists }: { author: Author; artists: ReadonlySet<string> }) {
-  if (!author.badge) return null;
-  const tone = author.id === null ? " mf-community-badge-dot--site" : artists.has(author.id) ? " mf-community-badge-dot--artist" : "";
-  return (
-    <span className="mf-community-badge">
-      <span className={`mf-community-badge-dot${tone}`} aria-hidden="true" />
-      {author.badge}
-    </span>
-  );
-}
+export { Badge } from "./Person";
 
-export function Message({ message, slug, canPost, signedIn, artists, inThread = false, onReply, onThread }: Props) {
+export function Message({ message, slug, canPost, signedIn, artists, inThread = false, onReply, onThread, conversation }: Props) {
   const client = useQueryClient();
   const toast = useToast();
   const ids = useId();
@@ -68,6 +65,9 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
   const [asking, setAsking] = useState(false);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const { author, card } = message;
+  // The words' HTML as one object while they're the same: a new one each render sets them again,
+  // which loses the reader's selection whenever the page draws (the typing line, a read mark).
+  const words = useMemo(() => ({ __html: message.html ?? "" }), [message.html]);
 
   if (message.html === null && card === null) {
     return (
@@ -97,8 +97,13 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
     setBusy(true);
     setFailed(null);
     try {
-      const { data } = await api.PATCH(ONE, { params: { path: { id: message.id } }, body: { body } });
-      if (data) apply(client, slug, { type: "message.changed", message: data });
+      if (conversation) {
+        const { data } = await api.PATCH(DM_MESSAGE, { params: { path: { id: conversation, message: message.id } }, body: { body } });
+        if (data) applyDm(client, { type: "dm.changed", conversation, message: data });
+      } else {
+        const { data } = await api.PATCH(ONE, { params: { path: { id: message.id } }, body: { body } });
+        if (data) apply(client, slug, { type: "message.changed", message: data });
+      }
       setEditing(null);
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "community.too_late") {
@@ -116,6 +121,12 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
   const remove = async () => {
     setBusy(true);
     try {
+      if (conversation) {
+        await api.DELETE(DM_MESSAGE, { params: { path: { id: conversation, message: message.id } } });
+        setAsking(false);
+        applyDm(client, { type: "dm.gone", conversation, id: message.id });
+        return;
+      }
       await api.DELETE(ONE, { params: { path: { id: message.id } } });
       setAsking(false);
       if (message.thread || message.thread_id) {
@@ -146,12 +157,14 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
         </span>
       )}
       <div className="mf-community-main">
-        <p className="mf-community-head">
-          <span className="mf-community-name">{name}</span>
+        {/* The name row holds the member's card, under it (a div: the card is one). */}
+        <div className="mf-community-head">
+          {author && !conversation ? <PersonName person={author} place={`message-${message.id}`} /> : <span className="mf-community-name">{name}</span>}
           {author ? <Badge author={author} artists={artists} /> : null}
           <TimeAgo at={message.at} className="mf-community-time" />
           {message.edited ? <span className="mf-community-time">(edited)</span> : null}
-        </p>
+          {author && !conversation ? <PersonCard person={author} place={`message-${message.id}`} /> : null}
+        </div>
         {message.reply_to ? (
           <p className="mf-community-replying">
             {message.reply_to.name ? `Replying to ${message.reply_to.name}` : "Replying to a deleted message"}
@@ -203,7 +216,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
           </a>
         ) : (
           // The words are drawn on the server for each read: escaped, links made links and cleaned by nh3.
-          <div className="mf-community-words" dangerouslySetInnerHTML={{ __html: message.html ?? "" }} />
+          <div className="mf-community-words" dangerouslySetInnerHTML={words} />
         )}
         {message.held ? (
           <p className="mf-community-held">
@@ -213,7 +226,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
         ) : null}
         {!editing && !card ? (
           <div className="mf-community-actions">
-            {!message.held ? <ReactionParts type={MESSAGE} id={message.id} keys={["fire"]} small /> : null}
+            {!message.held && !conversation ? <ReactionParts type={MESSAGE} id={message.id} keys={["fire"]} small /> : null}
             {!inThread && !message.held && message.thread ? <ThreadLink message={message} onThread={onThread} /> : null}
             {canPost && !message.held && onReply ? (
               <Act
@@ -248,7 +261,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
                 <span className="mf-community-act-label">Delete</span>
               </button>
             ) : null}
-            {!message.mine && signedIn ? <ReportButton id={message.id} name={name} /> : null}
+            {!message.mine && signedIn ? <ReportButton id={message.id} name={name} type={conversation ? DIRECT : MESSAGE} /> : null}
           </div>
         ) : null}
       </div>
@@ -260,7 +273,10 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
             setAsking(false);
           }}
         >
-          <p className="mf-community-dialog-words">It goes for everyone, and this can&apos;t be undone.</p>
+          <p className="mf-community-dialog-words">
+            {/* DW9: a direct message's goes for the two of them. */}
+            {conversation ? "It goes for both of you, and this can't be undone." : "It goes for everyone, and this can't be undone."}
+          </p>
           <div className="mf-community-dialog-end">
             <Button variant="primary" className="mf-community-dialog-go" disabled={busy} onClick={() => void remove()}>
               {busy ? "Deleting…" : "Delete"}

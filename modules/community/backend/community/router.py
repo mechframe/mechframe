@@ -2,8 +2,8 @@
 kernel at /api/community behind require_module("community"). Reading is
 public, as each channel allows; posting is a verified member who may post now
 (`moderation.can_post`), against COMMUNITY_RATE_LIMIT; the channels are staff's
-(`community.channel.manage`). Reports go to the kernel's own route,
-`POST /api/kernel/moderation/reports`."""
+(`community.channel.manage`). Direct messages' routes are `dms.py`'s (0.2.0).
+Reports go to the kernel's own route, `POST /api/kernel/moderation/reports`."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, WebSocket
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from community import live, service
+from community import dms, live, service
 from community.models import MAX_SLUG
 from community.schemas import (
     AdminChannel,
@@ -42,6 +42,7 @@ from kernel import (
 )
 
 router = APIRouter()
+router.include_router(dms.router)
 
 #: The mention picker's own limit, per account.
 PICKER_RATE = "30/1m"

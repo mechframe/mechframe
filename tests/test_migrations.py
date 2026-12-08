@@ -327,6 +327,19 @@ _SEED = [
     "INSERT INTO community_last_post (channel_id, user_id, posted_at) VALUES "
     "('00000000-0000-0000-0000-0000000000e1', :user, now())",
     "INSERT INTO community_presence (user_id, seen_at) VALUES (:user, now())",
+    "INSERT INTO auth_user (id, email, email_normal, password_hash) VALUES "
+    "('00000000-0000-0000-0000-0000000000e9', 'Bo@Site.test', 'bo@site.test', 'x')",
+    "INSERT INTO community_conversation (id, a_id, b_id, a_read_at, b_read_at, last_at, "
+    "created_at) VALUES ('00000000-0000-0000-0000-0000000000ea', :user, "
+    "'00000000-0000-0000-0000-0000000000e9', now(), NULL, now(), now())",
+    "INSERT INTO community_dm (id, conversation_id, author_id, body, reply_to_id, status, "
+    "reason, created_at, edited_at) VALUES ('00000000-0000-0000-0000-0000000000eb', "
+    "'00000000-0000-0000-0000-0000000000ea', :user, 'Hello', NULL, 'held', 'repeat', now(), "
+    "now()), (gen_random_uuid(), '00000000-0000-0000-0000-0000000000ea', "
+    "'00000000-0000-0000-0000-0000000000e9', 'Hi', '00000000-0000-0000-0000-0000000000eb', "
+    "'shown', NULL, now(), NULL)",
+    "INSERT INTO community_block (blocker_id, blocked_id, created_at) VALUES "
+    "(:user, '00000000-0000-0000-0000-0000000000e9', now())",
     "INSERT INTO payments_checkout (id, provider_id, purpose, live, status, currency, subtotal, "
     "shipping, tax, total, payment_ref, user_id, created_at, expires_at, paid_at) VALUES "
     "('00000000-0000-0000-0000-0000000000e1', 'cs_test_1', 'shop.order:1', false, 'paid', 'usd', "

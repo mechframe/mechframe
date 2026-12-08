@@ -91,6 +91,14 @@ A signed-in member with a verified address opens a private conversation with ano
 
 ## Changes after approval
 
+- **2026-12-07, as built** (community 0.2.0, the side lane's PR; each a detail the contract left open, none a change of what it promised):
+  - **A conversation's card:** `GET /dms/{id}` answers the `ConversationCard` the conversation's page draws its head from.
+  - **`ConversationCard.blocked`** means no one may write there: a block either way, or the other gone or suspended (`with` is null once they've gone). `Other` carries `page` and `online` (seen within 75 seconds). The blocks' list answers `[Blocked {id, name}]`: a schema named `Person` would have renamed the kernel's in the OpenAPI.
+  - **Refusals:** a DM with an @mention is refused (422, "A direct message can't mention anyone."); an edit under a block, and a write to a departed or suspended member, answer `community.dm_blocked` (403, "You can't message this member."). The blocks' routes are behind the switch too.
+  - **The overview** gains `direct_messages`, so the page knows the switch without a refused read.
+  - **The socket:** `dm.read` goes to the reader's own sockets alone (their other tabs), not the other's; a released DM reaches its author as `dm.changed`, the other as `dm.new`. Typing in a conversation is the frame `{"typing": "dm", "conversation": id}`.
+  - **Who's online** names the first 50 by name, as `names` did; the conversation's "Online now" is the card's word unless the socket's list names everyone.
+  - **Not built:** DM2, an @mention in a channel message opening the member's card (VM Website's Community board, the owner's answer of 2026-12-05). It needs each mention's account in the message's answer; it's 0.2.1's.
 - **2026-12-07, the owner's three calls before building** (the side lane's prompt asked them; each picked as recommended):
   - **The inbox-wide mark:** `GET /dms/unread` (§2's table). The Community page reads it once; a `dm.new` from the other participant lights the button's dot, and a `dm.read` reads it again.
   - **DM1's page link:** through the kernel's account pages, hook 11's `PAGES` (`dev plans/contracts/account-pages.md`, decision 0090), which roster fills. Community's `Author` gains `page: str | null`, so the Artists, a message's author, `ConversationCard.with` and who's online carry it. Community still requires no module.

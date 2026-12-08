@@ -19,6 +19,9 @@ export type Online = Schemas["Online"];
 export type AdminChannel = Schemas["AdminChannel"];
 export type AdminChannels = Schemas["AdminChannels"];
 export type ChannelIn = Schemas["ChannelIn"];
+export type ConversationCard = Schemas["ConversationCard"];
+export type Inbox = Schemas["Inbox"];
+export type Blocked = Schemas["Blocked"];
 
 export const OVERVIEW = "/api/community";
 export const PAGE = "/api/community/channels/{slug}/messages";
@@ -33,6 +36,19 @@ export const ORDER = "/api/community/admin/channels/order";
 export const ARCHIVE = "/api/community/admin/channels/{id}/archive";
 export const RESTORE = "/api/community/admin/channels/{id}/restore";
 export const REPORT = "/api/kernel/moderation/reports";
+// Direct messages (0.2.0, `dev plans/contracts/community-dms.md`).
+export const DMS = "/api/community/dms";
+export const DMS_UNREAD = "/api/community/dms/unread";
+export const DM = "/api/community/dms/{id}";
+export const DM_MESSAGES = "/api/community/dms/{id}/messages";
+export const DM_MESSAGE = "/api/community/dms/{id}/messages/{message}";
+export const DM_READ = "/api/community/dms/{id}/read";
+export const BLOCKS = "/api/community/blocks";
+export const BLOCK = "/api/community/blocks/{account}";
+/** The content type a direct message is reported as. */
+export const DIRECT = "community.dm";
+/** The inbox's page, and a conversation's, on the site. */
+export const MESSAGES_PATH = "/community/messages";
 export const ROLES = "/api/auth/admin/roles";
 
 /** Who reads the roles (the kernel's), and who saves community's settings (the kernel's settings route). */
@@ -59,6 +75,12 @@ export const keys = {
   /** When slow mode lets the reader post again in the channel, shared by its composers. */
   wait: (slug: string) => ["community", "wait", slug] as const,
   thread: (id: string) => ["community", "thread", id] as const,
+  /** Direct messages: the inbox, its mark, one conversation's card and messages, the blocked. */
+  inbox: ["community", "dms", "inbox"] as const,
+  unread: ["community", "dms", "unread"] as const,
+  conversation: (id: string) => ["community", "dms", "card", id] as const,
+  dm: (id: string) => ["community", "dms", "messages", id] as const,
+  blocks: ["community", "dms", "blocks"] as const,
 };
 
 /** The earlier pages loaded: their messages, oldest first, and where the next one starts. */
@@ -99,4 +121,34 @@ export async function readThread(id: string): Promise<ThreadView> {
 /** Whether `message` may still be edited by its author now. */
 export function editable(message: MessageView, now: number = Date.now()): boolean {
   return message.mine && message.html !== null && message.card === null && now - Date.parse(message.at) < EDIT_WINDOW;
+}
+
+export async function readInbox(cursor?: string | null): Promise<Inbox> {
+  const { data } = await api.GET(DMS, { params: { query: cursor ? { cursor } : {} } });
+  if (!data) throw new Error("No answer");
+  return data;
+}
+
+export async function readConversation(id: string): Promise<ConversationCard> {
+  const { data } = await api.GET(DM, { params: { path: { id } } });
+  if (!data) throw new Error("No answer");
+  return data;
+}
+
+export async function readDms(id: string, before?: string | null): Promise<Messages> {
+  const { data } = await api.GET(DM_MESSAGES, { params: { path: { id }, query: before ? { before } : {} } });
+  if (!data) throw new Error("No answer");
+  return data;
+}
+
+export async function readUnread(): Promise<boolean> {
+  const { data } = await api.GET(DMS_UNREAD);
+  return Boolean(data?.unread);
+}
+
+/** The conversation with `to`, made the first time: its card. */
+export async function startDm(to: string): Promise<ConversationCard> {
+  const { data } = await api.POST(DMS, { body: { to } });
+  if (!data) throw new Error("No answer");
+  return data;
 }

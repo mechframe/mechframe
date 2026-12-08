@@ -3,7 +3,8 @@
  * Community page as the board draws a visitor's view, a locked channel and its offers,
  * posting with Enter, the @mention picker, slow mode, the unverified line, what the live
  * socket hears, held, edit and delete on the reader's own, Report, a thread, and the
- * Channels screen's order, new, edit, archive, restore and settings. Every answer comes
+ * Channels screen's order, new, edit, archive, restore and settings (Direct messages' switch
+ * among them). Direct messages' own are in `dms.test.tsx`. Every answer comes
  * from a fetch that answers by method and path; the socket is a fake the test opens and
  * speaks through.
  */
@@ -131,11 +132,13 @@ function card(slug: string, given: Partial<ChannelCard> = {}): ChannelCard {
 function overview(channels: ChannelCard[], given: Partial<Community> = {}): Answer {
   const body: Community = {
     channels,
-    artists: [{ id: "b2222222-2222-4222-8222-222222222222", name: "J Tone", badge: "Artist" }],
+    artists: [{ id: "b2222222-2222-4222-8222-222222222222", name: "J Tone", badge: "Artist", page: null }],
     fans: 120,
-    online: { names: [], count: 3 },
+    online: { people: [], count: 3 },
     sign_up: "open",
     timed_out_until: null,
+    // 0.1.x's tests run with direct messages off, as the board's 0.1.x states do.
+    direct_messages: false,
     ...given,
   };
   return { status: 200, body };
@@ -146,7 +149,7 @@ function message(id: string, given: Partial<MessageView> = {}): MessageView {
     id,
     at: new Date().toISOString(),
     edited: false,
-    author: { id: ANA, name: "Ana", badge: "Fan" },
+    author: { id: ANA, name: "Ana", badge: "Fan", page: null },
     html: `<p>Words of ${id}</p>`,
     source: null,
     reply_to: null,
@@ -204,7 +207,7 @@ describe("the Community page", () => {
   const general = card("general", { topic: "Talk about anything" });
   const vip = card("vip", { can_read: false, offers: [{ module: "shop", label: "See the plans", link: "/shop/plans" }] });
   const release = message("m1", {
-    author: { id: null, name: "Test Site", badge: "Automatic" },
+    author: { id: null, name: "Test Site", badge: "Automatic", page: null },
     html: null,
     card: { heading: "New release", title: "Catalyst", line: "Album, 2026", image: null, path: "/music/catalyst" },
   });
@@ -252,7 +255,7 @@ describe("the Community page", () => {
   });
 
   it("sends a member's message with Enter and shows it", async () => {
-    const mine = message("m2", { author: { id: ME, name: "Me", badge: "Fan" }, html: "<p>Hello there</p>", mine: true });
+    const mine = message("m2", { author: { id: ME, name: "Me", badge: "Fan", page: null }, html: "<p>Hello there</p>", mine: true });
     const sent = routed({
       [OVERVIEW]: overview([card("general", { can_post: true })]),
       [messagesOf("general")]: page([]),
@@ -274,7 +277,7 @@ describe("the Community page", () => {
       [OVERVIEW]: overview([card("general", { can_post: true })]),
       [messagesOf("general")]: page([]),
       "POST /api/community/live/ticket": TICKET,
-      "GET /api/community/channels/general/people": { status: 200, body: { items: [{ id: ANA, name: "Ana", badge: "Fan" }] } },
+      "GET /api/community/channels/general/people": { status: 200, body: { items: [{ id: ANA, name: "Ana", badge: "Fan", page: null }] } },
       [postTo("general")]: { status: 201, body: message("m3", { mine: true }) },
     });
     const user = userEvent.setup();
@@ -301,7 +304,7 @@ describe("the Community page", () => {
       [OVERVIEW]: overview([card("general", { can_post: true })]),
       [messagesOf("general")]: page([]),
       "POST /api/community/live/ticket": TICKET,
-      "GET /api/community/channels/general/people": { status: 200, body: { items: [{ id: ANA, name: "Ana", badge: "Fan" }] } },
+      "GET /api/community/channels/general/people": { status: 200, body: { items: [{ id: ANA, name: "Ana", badge: "Fan", page: null }] } },
     });
     const user = userEvent.setup();
     renderApp({ path: "/community/general", modules: [community], session: member });
@@ -413,7 +416,7 @@ describe("the Community page", () => {
     live.hear({ type: "typing", channel: "general", id: "b8", name: "Bo", thread: null });
     // Two people called Bo: each is someone typing (CodeRabbit on #214).
     expect(screen.getByText("Bo and Bo are typing…")).toBeInTheDocument();
-    live.hear({ type: "message.new", channel: "general", message: message("m9", { author: { id: "b9", name: "Bo", badge: "Fan" } }) });
+    live.hear({ type: "message.new", channel: "general", message: message("m9", { author: { id: "b9", name: "Bo", badge: "Fan", page: null } }) });
     expect(await screen.findByText("Words of m9")).toBeInTheDocument();
     expect(screen.getByText("Bo is typing…")).toBeInTheDocument();
     live.hear({ type: "message.changed", channel: "general", message: message("m9", { html: "<p>Fixed it</p>", edited: true }) });
@@ -422,8 +425,16 @@ describe("the Community page", () => {
     await waitFor(() => {
       expect(screen.queryByText("Fixed it")).toBeNull();
     });
-    live.hear({ type: "online", names: ["Ana", "Bo"], count: 2 });
+    live.hear({
+      type: "online",
+      people: [
+        { id: ANA, name: "Ana", badge: "Fan", page: null },
+        { id: "b9", name: "Bo", badge: "Fan", page: null },
+      ],
+      count: 2,
+    });
     expect(screen.getByText("2 online now")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Online" })).getByText("Bo")).toBeInTheDocument();
   });
 
   it("puts a message back in place of its placeholder when a moderator lets it through", async () => {
@@ -474,12 +485,12 @@ describe("the Community page", () => {
 
   it("marks my held message, edits mine with its mention kept, and asks before deleting", async () => {
     const mine = message("m1", {
-      author: { id: ME, name: "Me", badge: "Fan" },
+      author: { id: ME, name: "Me", badge: "Fan", page: null },
       html: `<p>Hey <span class="mention">@Ana</span></p>`,
       source: `Hey <@${ANA}>`,
       mine: true,
     });
-    const held = message("m2", { author: { id: ME, name: "Me", badge: "Fan" }, mine: true, held: true });
+    const held = message("m2", { author: { id: ME, name: "Me", badge: "Fan", page: null }, mine: true, held: true });
     const sent = routed({
       [OVERVIEW]: overview([card("general", { can_post: true })]),
       [messagesOf("general")]: page([mine, held]),
@@ -552,7 +563,7 @@ describe("the Community page", () => {
   });
 
   it("offers Edit on the thread's root to its writer who may post, and no Reply there (Codex on #224)", async () => {
-    const root = message("m1", { author: { id: ME, name: "Me", badge: "Fan" }, html: "<p>Mine</p>", mine: true, thread: { count: 1, last_at: new Date().toISOString() } });
+    const root = message("m1", { author: { id: ME, name: "Me", badge: "Fan", page: null }, html: "<p>Mine</p>", mine: true, thread: { count: 1, last_at: new Date().toISOString() } });
     routed({
       [OVERVIEW]: overview([card("general", { can_post: true })]),
       [messagesOf("general")]: page([root]),
@@ -910,7 +921,7 @@ describe("the Community page", () => {
       [OVERVIEW]: overview([card("general", { can_post: true })]),
       [messagesOf("general")]: page([]),
       "POST /api/community/live/ticket": TICKET,
-      "GET /api/community/channels/general/people": { status: 200, body: { items: [{ id: ANA, name: "Ana", badge: "Fan" }] } },
+      "GET /api/community/channels/general/people": { status: 200, body: { items: [{ id: ANA, name: "Ana", badge: "Fan", page: null }] } },
     });
     const user = userEvent.setup();
     renderApp({ path: "/community/general", modules: [community], session: member });
@@ -2004,11 +2015,16 @@ describe("the Channels screen", () => {
     expect(within(settings).getByRole("link", { name: "Change it in Settings › Site" })).toHaveAttribute("href", "/admin/settings");
     expect(within(settings).getByText("Until they've been around for 7 days.")).toBeInTheDocument();
     await user.click(within(settings).getByRole("switch", { name: /Repeated messages wait for a moderator/ }));
+    // CA5 (0.2.0): Direct messages, on until turned off.
+    const direct = within(settings).getByRole("switch", { name: /Direct messages/ });
+    expect(direct).toBeChecked();
+    expect(within(settings).getByText("Members can message each other")).toBeInTheDocument();
+    await user.click(direct);
     await user.click(within(screen.getByRole("region", { name: "Changes not saved" })).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(sentTo(sent, "PUT", "/api/kernel/admin/settings/community")).toHaveLength(1);
     });
-    expect(await json(sentTo(sent, "PUT", "/api/kernel/admin/settings/community")[0])).toEqual({ version: 2, changes: { hold_repeats: false } });
+    expect(await json(sentTo(sent, "PUT", "/api/kernel/admin/settings/community")[0])).toEqual({ version: 2, changes: { hold_repeats: false, direct_messages: false } });
   });
 
   it("draws Badges as chips to take off, with Add a role for the roles not chosen", async () => {

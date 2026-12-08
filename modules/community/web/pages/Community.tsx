@@ -6,17 +6,22 @@
 // who's online. A thread opens in the people's place (`?thread=`), 380px wide, and takes the
 // messages' place below 1100px. New messages, edits, deletes, threads and typing arrive
 // through the live socket while the page is open (`live.ts`).
+//
+// Direct messages (0.2.0): a signed-in member's Messages button where a visitor's Join free
+// is, its unread mark lit by the socket; and for a reader who may send one, a member's name
+// opens their card (`Person.tsx`), one at a time. With the switch off both leave the page.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { ApiProblem, Button, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
-import { SAID_FOR, keys, readOverview, readPage, readThread, type ChannelCard, type Community as Overview, type Earlier, type MessageView, type Said } from "../api";
+import { MESSAGES_PATH, SAID_FOR, keys, readOverview, readPage, readThread, readUnread, type ChannelCard, type Community as Overview, type Earlier, type MessageView, type Said } from "../api";
 import { Composer } from "../Composer";
 import { Mark } from "../icons";
 import { caughtUp, typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
+import { CardsContext, PersonCard, PersonName, type Cards } from "../Person";
 import { initials, timedOutWords } from "../words";
 import "../community.css";
 
@@ -201,6 +206,12 @@ export default function Community() {
   const channel = asked ? channels.find((each) => each.slug === asked) : channels[0];
   const readable = channel?.can_read ? channel.slug : null;
   const live = useLive(readable, threadId, overview.dataUpdatedAt);
+  const dms = Boolean(overview.data?.direct_messages);
+  // The Messages button's mark: read once, lit by a message from the other, read again on a read.
+  const unread = useQuery({ queryKey: keys.unread, queryFn: readUnread, enabled: signedIn && dms, staleTime: 60_000 });
+  // The one member's card open, by its place: another channel or thread shuts it.
+  const [card, setCard] = useState<{ where: string; place: string } | null>(null);
+  const cardWhere = `${readable ?? ""}|${threadId ?? ""}`;
 
   const page = useQuery({
     queryKey: keys.page(readable ?? ""),
@@ -343,6 +354,17 @@ export default function Community() {
   const artists = new Set((overview.data?.artists ?? []).flatMap((each) => (each.id ? [each.id] : [])));
   const open = overview.data?.sign_up === "open";
   const threadOpen = Boolean(threadId && channel?.can_read);
+  const online = live.online ?? overview.data?.online ?? { people: [], count: 0 };
+  const cards: Cards = {
+    open: card && card.where === cardWhere ? card.place : null,
+    setOpen: (place) => {
+      setCard(place ? { where: cardWhere, place } : null);
+    },
+    canDm: dms && verified && timedOut === null,
+    me: session.status === "signed-in" ? session.user.id : null,
+    online: new Set(online.people.flatMap((each) => (each.id ? [each.id] : []))),
+    artists,
+  };
 
   /** The composer's place when the reader may post but can't yet, or can't here at all. */
   const cantWrite = (where: "channel" | "thread") => {
@@ -378,6 +400,21 @@ export default function Community() {
           <h1 className="mf-community-title">Community</h1>
           <p className="mf-community-lead">{LEAD}</p>
         </div>
+        {signedIn && dms ? (
+          // DW11: Messages, read as "Messages, unread" with the mark.
+          <div className="mf-community-row">
+            <LinkButton to={MESSAGES_PATH} className="mf-community-button mf-community-messages-button">
+              <Mark name="mail" size={18} />
+              <span>Messages</span>
+              {unread.data ? (
+                <>
+                  <span className="mf-community-unread" aria-hidden="true" />
+                  <span className="mf-visually-hidden">, unread</span>
+                </>
+              ) : null}
+            </LinkButton>
+          </div>
+        ) : null}
         {session.status === "signed-out" ? (
           <div className="mf-community-row">
             {open ? (
@@ -391,6 +428,7 @@ export default function Community() {
           </div>
         ) : null}
       </section>
+      <CardsContext.Provider value={cards}>
       <section className="mf-community-chat" aria-label="Chat">
         {overview.isError ? <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} inline /> : null}
         <div className="mf-community-app" data-thread={threadOpen ? "true" : "false"}>
@@ -568,17 +606,21 @@ export default function Community() {
                     <span className={index % 2 ? "mf-community-initials mf-community-initials--2" : "mf-community-initials"} aria-hidden="true">
                       {initials(artist.name)}
                     </span>
-                    <span className="mf-community-person">{artist.name}</span>
+                    <span className="mf-community-person">
+                      <PersonName person={artist} place={`artist-${artist.id ?? artist.name}`} linked className="" />
+                    </span>
+                    <PersonCard person={artist} place={`artist-${artist.id ?? artist.name}`} />
                   </li>
                 ))}
               </ul>
               <span className="mf-community-label mf-community-label--later">Fans</span>
               <span className="mf-community-count">{overview.data.fans === 1 ? "1 member" : `${overview.data.fans.toLocaleString()} members`}</span>
-              <OnlineList online={live.online ?? overview.data.online} />
+              <OnlineList online={online} />
             </aside>
           ) : null}
         </div>
       </section>
+      </CardsContext.Provider>
     </div>
   );
 }
@@ -587,12 +629,13 @@ function OnlineList({ online }: { online: Overview["online"] }) {
   return (
     <>
       <span className="mf-community-label mf-community-label--later">Online</span>
-      {online.names.length ? (
+      {online.people.length ? (
         <ul className="mf-community-online" aria-label="Online">
-          {online.names.map((name) => (
-            <li key={name}>
+          {online.people.map((person) => (
+            <li key={person.id ?? person.name}>
               <span className="mf-community-online-dot" aria-hidden="true" />
-              <span>{name}</span>
+              <PersonName person={person} place={`online-${person.id ?? person.name}`} className="" />
+              <PersonCard person={person} place={`online-${person.id ?? person.name}`} />
             </li>
           ))}
         </ul>

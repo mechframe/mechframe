@@ -1,14 +1,15 @@
 {
   "id": "community",
   "name": "Community",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "status": "experimental",
   "category": "community",
-  "summary": "Live channels where members talk, reply in threads and mention each other",
+  "summary": "Live channels where members talk, reply in threads and mention each other, and direct messages between members",
   "use_when": [
     "Members and fans should talk to each other in channels, live",
     "New releases and posts should announce themselves in a channel",
-    "A channel should be for a role, or for a paid plan's members"
+    "A channel should be for a role, or for a paid plan's members",
+    "Members should message each other one to one"
   ],
   "avoid_when": [
     "People discuss one post or work under it: that's comments",
@@ -66,6 +67,13 @@
       "default": "Fan",
       "secret": false,
       "description": "The badge of a member who holds none of those roles"
+    },
+    {
+      "key": "direct_messages",
+      "type": "bool",
+      "default": true,
+      "secret": false,
+      "description": "Members can message each other; off, the inbox leaves the page and its conversations are kept"
     }
   ],
   "env": [
@@ -81,7 +89,10 @@
       "/community",
       "/community/:slug"
     ],
-    "member": [],
+    "member": [
+      "/community/messages",
+      "/community/messages/:id"
+    ],
     "admin": [
       "/admin/community"
     ]
@@ -89,7 +100,10 @@
   "tables": [
     "community_channel",
     "community_message",
-    "community_presence"
+    "community_presence",
+    "community_conversation",
+    "community_dm",
+    "community_block"
   ],
   "events": {
     "emits": [],
@@ -118,6 +132,11 @@
     {
       "key": "community.mention",
       "description": "Someone mentioned you in a channel",
+      "default": "in_site"
+    },
+    {
+      "key": "community.dm",
+      "description": "Someone sent you a direct message",
       "default": "in_site"
     }
   ],

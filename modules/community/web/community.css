@@ -1145,6 +1145,404 @@
   }
 }
 
+/* ---------- Direct messages (0.2.0; VM Website's Messages board and Community's ways in) ---------- */
+
+/* DW11: Messages, the kit's secondary with the mail mark; its unread mark an inbox row's dot. */
+.mf-community-messages-button {
+  gap: 8px;
+}
+
+.mf-community-unread {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mf-color-accent);
+}
+
+/* A member's name, where it opens their card: the words as they were, a button underlined on hover. */
+.mf-community-name-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--mf-color-text-strong);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mf-community-name-button:hover {
+  text-decoration: underline;
+}
+
+.mf-community-name-link {
+  color: var(--mf-color-text-strong);
+}
+
+.mf-community-artists li,
+.mf-community-online li {
+  position: relative;
+}
+
+.mf-community-head {
+  position: relative;
+}
+
+/* DW12: the card, under a message's name row (300px at most), or under and left of a name in the
+   People column (280px): their mark, name, badge, "Online now", and Message. */
+.mf-community-person-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 6;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(300px, 100%);
+  padding: 18px;
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: 16px;
+  background: var(--mf-color-surface-raised);
+  box-shadow: 0 30px 60px rgb(0 0 0 / 40%);
+  font-size: 17px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.mf-community-people .mf-community-person-card {
+  top: calc(100% + 6px);
+  right: 0;
+  left: auto;
+  width: 280px;
+}
+
+.mf-community-person-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.mf-community-person-card-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mf-community-person-card-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.mf-community-online-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-community-page .mf-community-message-button {
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: var(--mf-radius-pill);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* The Messages page: the chat's box, the conversations 380px beside the one open. */
+.mf-dm {
+  display: flex;
+  box-sizing: content-box;
+  height: 780px;
+  overflow: hidden;
+  border: 1px solid var(--mf-color-border);
+  border-radius: 24px;
+  background: var(--mf-color-surface);
+}
+
+.mf-dm-inbox {
+  display: flex;
+  flex: 0 0 380px;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--mf-color-border);
+}
+
+.mf-dm-label {
+  padding: 20px 24px 10px;
+}
+
+.mf-dm-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* DW2: a row, 12px 24px, the mark beside two lines: name, badge and time; the last words. */
+.mf-dm-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 24px;
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-dm-row:hover {
+  color: var(--mf-color-text-strong);
+  background: color-mix(in srgb, var(--mf-color-text-strong) 5%, transparent);
+}
+
+.mf-dm-row[aria-current="page"],
+.mf-dm-row[aria-current="page"]:hover {
+  background: color-mix(in srgb, var(--mf-color-accent) 14%, transparent);
+}
+
+.mf-dm-mark-wrap {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+/* Online: the green dot on the mark's foot, ringed in the box's colour. */
+.mf-dm-online {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--mf-color-surface);
+  border-radius: 50%;
+  background: var(--mf-color-success);
+}
+
+.mf-dm-row-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mf-dm-row-head,
+.mf-dm-row-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mf-dm-row-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mf-dm-row-time {
+  flex: none;
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-dm-row-last {
+  overflow: hidden;
+  font-size: 15px;
+  color: var(--mf-color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mf-dm-row-last--unread {
+  color: var(--mf-color-text-strong);
+}
+
+.mf-dm-row-line .mf-community-unread {
+  margin-left: auto;
+}
+
+/* DW4: the empty inbox, the dashed box 24px in. */
+.mf-dm-empty {
+  margin: 0 24px;
+  padding: 28px;
+  border: 1px dashed var(--mf-color-border-strong);
+  border-radius: 22px;
+  color: var(--mf-color-text);
+}
+
+.mf-dm-more {
+  margin: 0 24px 12px;
+}
+
+.mf-dm-inbox-foot {
+  margin-top: auto;
+  padding: 14px 16px;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+/* DW7: the blocked, each with Unblock. */
+.mf-dm-blocked {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-dm-blocked li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.mf-dm-blocked li > span {
+  flex: 1 1 auto;
+}
+
+/* DW3: nothing open, its words in the middle. */
+.mf-dm-choose {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.mf-dm-choose p {
+  max-width: 40ch;
+  margin: 0;
+  font-size: 19px;
+  color: var(--mf-color-text);
+}
+
+.mf-dm-conversation {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The conversation's head: the way back (a phone's), the mark, the name and "Online now", options. */
+.mf-dm-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 14px 24px;
+  border-bottom: 1px solid var(--mf-color-border);
+}
+
+.mf-dm-head-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mf-dm-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-dm-back {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-dm-back:hover {
+  color: var(--mf-color-text-strong);
+  background: var(--mf-color-wash);
+}
+
+.mf-dm-options {
+  position: relative;
+  margin-left: auto;
+}
+
+/* DW6: the options, 260px under their button, each 44px. */
+.mf-dm-options-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  width: 260px;
+  padding: 6px;
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: 14px;
+  background: var(--mf-color-surface-raised);
+  box-shadow: 0 30px 60px rgb(0 0 0 / 40%);
+}
+
+.mf-dm-options-list .mf-community-act {
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-dm-conversation .mf-community-foot .mf-community-cant {
+  flex: 1 1 240px;
+}
+
+/* 760px and narrower: the inbox alone, or the conversation alone with the way back. */
+@media (max-width: 760px) {
+  .mf-dm {
+    height: auto;
+  }
+
+  .mf-dm[data-open="true"] .mf-dm-inbox,
+  .mf-dm[data-open="false"] .mf-dm-choose {
+    display: none;
+  }
+
+  .mf-dm-inbox {
+    flex: 1 1 auto;
+    min-height: 560px;
+    border-right: 0;
+  }
+
+  .mf-dm-conversation {
+    min-height: 560px;
+    height: 80vh;
+    height: 80svh;
+  }
+
+  .mf-dm-back {
+    display: inline-flex;
+  }
+}
+
 /* ---------- Admin › Community › Channels (VM Website's AdminChannels board) ---------- */
 
 /* Two columns, the channels and settings at left, the standing Edit card at right 360px wide;

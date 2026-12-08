@@ -7,6 +7,10 @@ heading and topic, and its own newest cards. Members' messages are left out:
 what people say there is theirs, not the site's to hand to a crawler. A channel
 only some roles may read is a real 404, as it is on the page; one for members
 or a plan's members shows its heading and topic alone.
+
+Each page carries JSON-LD (SPEC 16's Public pages row): `/community` is a
+`CollectionPage` whose parts are the channels anyone reads, and a channel's is
+a `CollectionPage` that's part of it, with the page's own name and line.
 """
 
 from __future__ import annotations
@@ -76,6 +80,19 @@ async def _cards(db: AsyncSession, channels: Sequence[Channel]) -> list[Any]:
     return items
 
 
+def _context() -> dict[str, str]:
+    return {"@context": "https://schema.org", "@type": "CollectionPage"}
+
+
+def _channel_data(channel: Channel, line: str, url: str) -> dict[str, Any]:
+    return {
+        "@type": "CollectionPage",
+        "name": f"#{channel.slug}",
+        "description": line,
+        "url": server_copy.absolute(f"/community/{channel.slug}", url),
+    }
+
+
 def _channel_item(channel: Channel) -> Any:
     words: list[Any] = [server_copy.link(f"#{channel.slug}", f"/community/{channel.slug}")]
     if channel.topic:
@@ -87,7 +104,9 @@ class CommunityPages(server_copy.Pages):
     async def page(
         self, db: AsyncSession, path: str, params: Mapping[str, str]
     ) -> server_copy.Page | server_copy.Moved | None:
-        site = server_copy.named().name
+        named = server_copy.named()
+        site = named.name
+        hub_url = server_copy.absolute("/community", named.url)
         channels = await _open(db)
         everyone = [each for each in channels if each.read == "everyone"]
         slug = params.get("slug")
@@ -105,6 +124,18 @@ class CommunityPages(server_copy.Pages):
                     ),
                     *([server_copy.section(server_copy.h2("What's new"), *cards)] if cards else []),
                 ],
+                data=(
+                    {
+                        **_context(),
+                        "name": "Community",
+                        "description": DESCRIPTION,
+                        "url": hub_url,
+                        "hasPart": [
+                            _channel_data(each, each.topic or f"The #{each.slug} channel.", named.url)
+                            for each in everyone
+                        ],
+                    },
+                ),
             )
         channel = next((each for each in channels if each.slug == slug), None)
         if channel is None or channel.read == "roles":
@@ -120,6 +151,13 @@ class CommunityPages(server_copy.Pages):
                 *cards,
                 server_copy.p(server_copy.link("All channels", "/community")),
             ],
+            data=(
+                {
+                    "@context": "https://schema.org",
+                    **_channel_data(channel, line, named.url),
+                    "isPartOf": {"@type": "CollectionPage", "name": "Community", "url": hub_url},
+                },
+            ),
         )
 
     async def sitemap(self, db: AsyncSession) -> Iterable[server_copy.Entry]:

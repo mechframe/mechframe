@@ -616,21 +616,28 @@ async def test_who_is_online_goes_out_when_it_changes_and_expires(
     def last(socket: FakeSocket) -> dict[str, Any]:
         return [each for each in socket.sent if each["type"] == "online"][-1]
 
-    member = await make_person(db, f"Online {uuid.uuid4().hex[:6]}")
+    def ids(socket: FakeSocket) -> set[str]:
+        return {each["id"] for each in last(socket)["people"]}
+
+    # "0" sorts first: the people are the first 50 by name, and other tests' are online too.
+    name = f"0 Online {uuid.uuid4().hex[:6]}"
+    member = await make_person(db, name)
     signed_in = await open_socket(hub, member)
-    other = await make_person(db, f"Also {uuid.uuid4().hex[:6]}")
+    other = await make_person(db, f"0 Also {uuid.uuid4().hex[:6]}")
     await service.mark_seen(db, [other.id])
     await db.commit()
     await hub.presence()
-    assert {"Online", "Also"} <= {name.split()[0] for name in last(signed_in)["names"]}
+    assert {str(member.id), str(other.id)} <= ids(signed_in)
+    assert {"id": str(member.id), "name": name, "badge": "Fan", "page": None} in last(signed_in)[
+        "people"
+    ]
     visitor = await open_socket(hub)
-    assert last(visitor)["names"] == []
+    assert last(visitor)["people"] == []
     assert last(visitor)["count"] >= 2
     later.by(seconds=76)
     await hub.presence()
-    names = last(signed_in)["names"]
-    assert any(name.startswith("Online") for name in names)
-    assert not any(name.startswith("Also") for name in names)
+    assert str(member.id) in ids(signed_in)
+    assert str(other.id) not in ids(signed_in)
 
 
 async def test_past_5_sockets_for_an_account_the_next_is_refused(

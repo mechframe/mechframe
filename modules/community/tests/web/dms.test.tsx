@@ -1,0 +1,471 @@
+/**
+ * community 0.2.0's direct messages on the web (`dev plans/contracts/community-dms.md`, The
+ * web, and §6's web list): the inbox (its rows, unread, empty, and the page gone with the
+ * switch off), a conversation (read, marked read, sent with Enter, what the socket hears,
+ * the other's typing and "Online now", a held message, block and its dialog, and why not in
+ * the composer's place), and Community's ways in (Messages with its unread mark, a member's
+ * card and its Message). Every answer comes from a fetch that answers by method and path;
+ * the socket is a fake the test opens and speaks through.
+ */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { renderApp, testUser } from "@/kernel/testing";
+
+import type { ChannelCard, Community, ConversationCard, MessageView } from "../../web/api";
+import community from "../../web/module.web";
+
+type Answer = { status: number; body?: unknown };
+type Answers = Record<string, Answer | ((request: Request) => Answer | Promise<Answer>)>;
+
+const ANA = "a1111111-1111-4111-8111-111111111111";
+const ME = "00000000-0000-4000-8000-000000000001";
+const ARTIST = "b2222222-2222-4222-8222-222222222222";
+const C1 = "c1111111-1111-4111-8111-111111111111";
+const C2 = "c2222222-2222-4222-8222-222222222222";
+const C3 = "c3333333-3333-4333-8333-333333333333";
+
+function routed(answers: Answers) {
+  const sent: Request[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      sent.push(request.clone());
+      const found = answers[`${request.method} ${new URL(request.url).pathname}`];
+      if (!found) throw new TypeError("Failed to fetch");
+      const answer = typeof found === "function" ? await found(request) : found;
+      const type = answer.status >= 400 ? "application/problem+json" : "application/json";
+      return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {
+        status: answer.status,
+        headers: { "content-type": type },
+      });
+    }),
+  );
+  return sent;
+}
+
+function problem(status: number, code: string, detail: string): Answer {
+  return { status, body: { type: `urn:mechframe:problem:${code}`, title: "Refused", status, detail, code } };
+}
+
+const sentTo = (sent: Request[], method: string, path: string) => sent.filter((request) => request.method === method && new URL(request.url).pathname === path);
+
+async function json(request: Request | undefined): Promise<unknown> {
+  if (!request) throw new Error("Nothing was sent");
+  return request.json() as Promise<unknown>;
+}
+
+class FakeSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+  static made: FakeSocket[] = [];
+  readyState = 0;
+  sent: unknown[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
+
+  constructor(readonly url: string) {
+    FakeSocket.made.push(this);
+  }
+
+  send(data: string) {
+    this.sent.push(JSON.parse(data));
+  }
+
+  close() {
+    this.readyState = 3;
+  }
+
+  open() {
+    this.readyState = 1;
+    act(() => {
+      this.onopen?.();
+    });
+  }
+
+  hear(message: object) {
+    act(() => {
+      this.onmessage?.({ data: JSON.stringify(message) });
+    });
+  }
+}
+
+async function socket(): Promise<FakeSocket> {
+  await waitFor(() => {
+    expect(FakeSocket.made.length).toBeGreaterThan(0);
+  });
+  const last = FakeSocket.made.at(-1);
+  if (!last) throw new Error("No socket");
+  return last;
+}
+
+beforeEach(() => {
+  FakeSocket.made = [];
+  vi.stubGlobal("WebSocket", FakeSocket);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function channel(slug: string, given: Partial<ChannelCard> = {}): ChannelCard {
+  return {
+    id: `id-${slug}`,
+    slug,
+    topic: null,
+    announces: [],
+    post: "members",
+    can_read: true,
+    can_post: true,
+    offers: [],
+    slow_seconds: 0,
+    wait_seconds: 0,
+    ...given,
+  };
+}
+
+function overview(given: Partial<Community> = {}): Answer {
+  const body: Community = {
+    channels: [channel("general")],
+    artists: [{ id: ARTIST, name: "J Tone", badge: "Artist", page: "/collective/j-tone" }],
+    fans: 120,
+    online: { people: [], count: 0 },
+    sign_up: "open",
+    timed_out_until: null,
+    direct_messages: true,
+    ...given,
+  };
+  return { status: 200, body };
+}
+
+function conversation(id: string, given: Partial<ConversationCard> = {}): ConversationCard {
+  return {
+    id,
+    with: { id: ANA, name: "Ana", badge: "Fan", page: null, online: false },
+    last: { at: new Date().toISOString(), excerpt: "See you there", mine: false },
+    unread: false,
+    blocked: false,
+    ...given,
+  };
+}
+
+function message(id: string, given: Partial<MessageView> = {}): MessageView {
+  return {
+    id,
+    at: new Date().toISOString(),
+    edited: false,
+    author: { id: ANA, name: "Ana", badge: "Fan", page: null },
+    html: `<p>Words of ${id}</p>`,
+    source: null,
+    reply_to: null,
+    thread: null,
+    thread_id: null,
+    card: null,
+    mine: false,
+    held: false,
+    ...given,
+  };
+}
+
+const OVERVIEW = "GET /api/community";
+const INBOX = "GET /api/community/dms";
+const TICKET = { status: 200, body: { ticket: "t", expires_in: 60 } };
+const cardOf = (id: string) => `GET /api/community/dms/${id}`;
+const dmsOf = (id: string) => `GET /api/community/dms/${id}/messages`;
+const inbox = (items: ConversationCard[]): Answer => ({ status: 200, body: { items, next_cursor: null } });
+const page = (items: MessageView[]): Answer => ({ status: 200, body: { items, before: null } });
+const member = testUser({ name: "Me" });
+
+describe("the inbox", () => {
+  it("lists the conversations as the board draws them, with nothing open beside them", async () => {
+    routed({
+      [OVERVIEW]: overview(),
+      "POST /api/community/live/ticket": TICKET,
+      [INBOX]: inbox([
+        conversation(C1, { with: { id: ARTIST, name: "J Tone", badge: "Artist", page: "/collective/j-tone", online: true }, unread: true }),
+        conversation(C2, { last: null }),
+        conversation(C3, { with: null, last: { at: new Date().toISOString(), excerpt: "Bye", mine: true }, blocked: true }),
+      ]),
+    });
+    renderApp({ path: "/community/messages", modules: [community], session: member });
+
+    expect(await screen.findByRole("heading", { name: "Messages", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("Talk one to one with the artists and other fans.")).toBeInTheDocument();
+    const hero = screen.getByRole("heading", { name: "Messages", level: 1 }).closest("section");
+    if (!hero) throw new Error("No heading's section");
+    expect(within(hero).getByRole("link", { name: "Community" })).toHaveAttribute("href", "/community");
+    const rows = within(await screen.findByRole("navigation", { name: "Conversations" }));
+    // DW2: the unread one read as such, a new one's "No messages yet.", one's own "You: ", a former member.
+    expect(await rows.findByRole("link", { name: /J Tone.*See you there, unread/ })).toHaveAttribute("href", `/community/messages/${C1}`);
+    expect(rows.getByRole("link", { name: /Ana.*No messages yet\./ })).toBeInTheDocument();
+    expect(rows.getByRole("link", { name: /A former member.*You: Bye/ })).toBeInTheDocument();
+    expect(rows.getByRole("button", { name: "Blocked people" })).toBeInTheDocument();
+    // DW3.
+    expect(screen.getByText(/Choose a conversation, or message someone from their name in/)).toBeInTheDocument();
+  });
+
+  it("says how to start when there are none (DW4)", async () => {
+    routed({ [OVERVIEW]: overview(), "POST /api/community/live/ticket": TICKET, [INBOX]: inbox([]) });
+    renderApp({ path: "/community/messages", modules: [community], session: member });
+    expect(await screen.findByText(/No messages yet\. Message someone from their name in/)).toBeInTheDocument();
+  });
+
+  it("isn't there with direct messages off", async () => {
+    routed({ [OVERVIEW]: overview({ direct_messages: false }), "POST /api/community/live/ticket": TICKET, [INBOX]: problem(404, "community.dms_off", "Direct messages are off on this site.") });
+    renderApp({ path: "/community/messages", modules: [community], session: member });
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+  });
+
+  it("lists whom the reader blocked, and unblocks one (DW7)", async () => {
+    let blocked = [{ id: ANA, name: "Ana" }];
+    const sent = routed({
+      [OVERVIEW]: overview(),
+      "POST /api/community/live/ticket": TICKET,
+      [INBOX]: inbox([]),
+      "GET /api/community/blocks": () => ({ status: 200, body: blocked }),
+      [`DELETE /api/community/blocks/${ANA}`]: () => {
+        blocked = [];
+        return { status: 204 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/messages", modules: [community], session: member });
+    await user.click(await screen.findByRole("button", { name: "Blocked people" }));
+    const dialog = await screen.findByRole("dialog", { name: "Blocked people" });
+    expect(within(dialog).getByText("Neither of you can message the other while they're blocked.")).toBeInTheDocument();
+    await user.click(await within(dialog).findByRole("button", { name: "Unblock" }));
+    expect(await within(dialog).findByText("You haven't blocked anyone.")).toBeInTheDocument();
+    expect(sentTo(sent, "DELETE", `/api/community/blocks/${ANA}`)).toHaveLength(1);
+  });
+});
+
+describe("a conversation", () => {
+  const open = (given: Answers = {}, card: ConversationCard = conversation(C1)) =>
+    routed({
+      [OVERVIEW]: overview(),
+      "POST /api/community/live/ticket": TICKET,
+      [INBOX]: inbox([card]),
+      [cardOf(C1)]: { status: 200, body: card },
+      [dmsOf(C1)]: page([message("d1")]),
+      "GET /api/community/blocks": { status: 200, body: [] },
+      ...given,
+    });
+
+  it("shows the messages, marks them read, and sends with Enter", async () => {
+    let read = false;
+    const mine = message("d2", { author: { id: ME, name: "Me", badge: "Fan", page: null }, html: "<p>Hi Ana</p>", mine: true });
+    const sent = open(
+      {
+        [cardOf(C1)]: () => ({ status: 200, body: conversation(C1, { unread: !read }) }),
+        [`POST /api/community/dms/${C1}/read`]: () => {
+          read = true;
+          return { status: 204 };
+        },
+        [`POST /api/community/dms/${C1}/messages`]: { status: 201, body: mine },
+      },
+      conversation(C1, { unread: true }),
+    );
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+
+    const words = await screen.findByText("Words of d1");
+    expect(screen.getByRole("heading", { name: "Ana", level: 2 })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", `/api/community/dms/${C1}/read`)).toHaveLength(1);
+    });
+    // Read again once marked: the page draws again, and the words stay the same nodes, so a
+    // selection in them stays too (a new `__html` each render set them again).
+    await waitFor(() => {
+      expect(sentTo(sent, "GET", `/api/community/dms/${C1}`).length).toBeGreaterThan(1);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(words.isConnected).toBe(true);
+    await user.type(screen.getByRole("textbox", { name: "Message Ana" }), "Hi Ana{Enter}");
+    expect(await screen.findByText("Hi Ana")).toBeInTheDocument();
+    expect(await json(sentTo(sent, "POST", `/api/community/dms/${C1}/messages`)[0])).toEqual({ body: "Hi Ana", reply_to: null });
+    // A direct message has no reactions or threads: Reply and Report on theirs.
+    const theirs = screen.getByText("Words of d1").closest("li");
+    if (!theirs) throw new Error("No message");
+    expect(within(theirs).getByRole("button", { name: "Reply" })).toBeInTheDocument();
+    expect(within(theirs).getByRole("button", { name: "Report Ana's message" })).toBeInTheDocument();
+    expect(within(theirs).queryByRole("button", { name: "Reply in thread" })).toBeNull();
+  });
+
+  it("puts what the socket hears in place: a new message, the other's typing, and who's online", async () => {
+    open();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("Words of d1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    expect(live.sent).toEqual([]);
+
+    live.hear({ type: "typing", conversation: C1, id: ANA, name: "Ana" });
+    expect(screen.getByText("Ana is typing…")).toBeInTheDocument();
+    live.hear({ type: "dm.new", conversation: C1, message: message("d3", { html: "<p>Still there?</p>" }) });
+    expect(await screen.findByText("Still there?")).toBeInTheDocument();
+    expect(screen.queryByText("Ana is typing…")).toBeNull();
+    live.hear({ type: "dm.gone", conversation: C1, id: "d3" });
+    await waitFor(() => {
+      expect(screen.queryByText("Still there?")).toBeNull();
+    });
+    // DW5: "Online now" once the socket names them among everyone online.
+    live.hear({ type: "online", people: [{ id: ANA, name: "Ana", badge: "Fan", page: null }], count: 1 });
+    expect(screen.getByText("Online now")).toBeInTheDocument();
+  });
+
+  it("says the reader's typing over the socket, naming the conversation", async () => {
+    open();
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    const live = await socket();
+    live.open();
+    await user.type(await screen.findByRole("textbox", { name: "Message Ana" }), "H");
+    expect(live.sent).toContainEqual({ typing: "dm", conversation: C1 });
+  });
+
+  it("marks one's own held message and offers Edit and Delete alone", async () => {
+    const held = message("d2", { author: { id: ME, name: "Me", badge: "Fan", page: null }, mine: true, held: true, source: "Mine" });
+    open({ [dmsOf(C1)]: page([held]) });
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("Waiting for a moderator. Only you can see this.")).toBeInTheDocument();
+    const item = screen.getByText("Words of d2").closest("li");
+    if (!item) throw new Error("No message");
+    expect(within(item).getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    expect(within(item).queryByRole("button", { name: "Reply" })).toBeNull();
+  });
+
+  it("blocks the other from the options, after asking (DW6)", async () => {
+    let card = conversation(C1);
+    const sent = open({
+      [cardOf(C1)]: () => ({ status: 200, body: card }),
+      [`PUT /api/community/blocks/${ANA}`]: () => {
+        card = conversation(C1, { blocked: true });
+        return { status: 204 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    const options = await screen.findByRole("button", { name: "Conversation options" });
+    await user.click(options);
+    expect(options).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: "Block Ana" }));
+    const dialog = await screen.findByRole("dialog", { name: "Block Ana?" });
+    expect(within(dialog).getByText("Neither of you can message the other. They aren't told, and you can unblock them any time.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Block" }));
+    expect(await screen.findByText("You can't message this member.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(sentTo(sent, "PUT", `/api/community/blocks/${ANA}`)).toHaveLength(1);
+  });
+
+  it("offers Unblock for one the reader blocked", async () => {
+    open({ "GET /api/community/blocks": { status: 200, body: [{ id: ANA, name: "Ana" }] } }, conversation(C1, { blocked: true }));
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    await user.click(await screen.findByRole("button", { name: "Conversation options" }));
+    expect(await screen.findByRole("button", { name: "Unblock Ana" })).toBeInTheDocument();
+  });
+
+  it("says a block that began meanwhile in the composer's place when a send meets it", async () => {
+    let card = conversation(C1);
+    open({
+      [cardOf(C1)]: () => ({ status: 200, body: card }),
+      [`POST /api/community/dms/${C1}/messages`]: () => {
+        card = conversation(C1, { blocked: true });
+        return problem(403, "community.dm_blocked", "You can't message this member.");
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    await user.type(await screen.findByRole("textbox", { name: "Message Ana" }), "Hello{Enter}");
+    expect(await screen.findByText("You can't message this member.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("textbox")).toBeNull();
+    });
+  });
+
+  it("says a former member's conversation can't be answered (DW8), with no options", async () => {
+    open({}, conversation(C1, { with: null, blocked: true }));
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("You can't reply: this member's account is gone.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "A former member", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Conversation options" })).toBeNull();
+  });
+
+  it("tells a member who hasn't confirmed their address how to send (DW10)", async () => {
+    open();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: testUser({ name: "Me", verified: false }) });
+    expect(await screen.findByText(/Confirm your email address to send messages: the link is in the mail we sent you\./)).toBeInTheDocument();
+    const conversation_ = screen.getByRole("region", { name: "Conversation with Ana" });
+    expect(within(conversation_).getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/account");
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("says a conversation that isn't the reader's isn't here", async () => {
+    open({ [cardOf(C1)]: problem(404, "community.not_found", "Not found."), [dmsOf(C1)]: problem(404, "community.not_found", "Not found.") });
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("This conversation isn’t here.")).toBeInTheDocument();
+  });
+});
+
+describe("Community's ways in", () => {
+  const community_ = (given: Answers = {}) =>
+    routed({
+      [OVERVIEW]: overview(),
+      "GET /api/community/channels/general/messages": page([message("m1")]),
+      "POST /api/community/live/ticket": TICKET,
+      "GET /api/community/dms/unread": { status: 200, body: { unread: true } },
+      ...given,
+    });
+
+  it("shows Messages with its unread mark to a member (DW11)", async () => {
+    community_();
+    renderApp({ path: "/community", modules: [community], session: member });
+    expect(await screen.findByRole("link", { name: "Messages, unread" })).toHaveAttribute("href", "/community/messages");
+  });
+
+  it("opens a member's card from their name, and Message opens the conversation (DW12)", async () => {
+    const sent = community_({
+      [INBOX]: inbox([conversation(C1)]),
+      "POST /api/community/dms": { status: 200, body: conversation(C1) },
+      [cardOf(C1)]: { status: 200, body: conversation(C1) },
+      [dmsOf(C1)]: page([]),
+      "GET /api/community/blocks": { status: 200, body: [] },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community", modules: [community], session: member });
+    const name = await screen.findByRole("button", { name: "Ana" });
+    expect(name).toHaveAttribute("aria-expanded", "false");
+    await user.click(name);
+    expect(name).toHaveAttribute("aria-expanded", "true");
+    const card = screen.getByRole("group", { name: "Ana" });
+    await user.click(within(card).getByRole("button", { name: "Message" }));
+    expect(await json(sentTo(sent, "POST", "/api/community/dms")[0])).toEqual({ to: ANA });
+    expect(await screen.findByRole("heading", { name: "Ana", level: 2 })).toBeInTheDocument();
+  });
+
+  it("links an Artist's page from their card (DM1), and keeps the link on the name for a visitor", async () => {
+    community_();
+    const user = userEvent.setup();
+    const shown = renderApp({ path: "/community", modules: [community], session: member });
+    const people = within(await screen.findByRole("list", { name: "Artists" }));
+    await user.click(people.getByRole("button", { name: "J Tone" }));
+    expect(within(screen.getByRole("group", { name: "J Tone" })).getByRole("link", { name: "J Tone" })).toHaveAttribute("href", "/collective/j-tone");
+    shown.unmount();
+
+    community_();
+    renderApp({ path: "/community", modules: [community] });
+    expect(within(await screen.findByRole("list", { name: "Artists" })).getByRole("link", { name: "J Tone" })).toHaveAttribute("href", "/collective/j-tone");
+  });
+
+  it("keeps names plain, and Messages away, with direct messages off", async () => {
+    community_({ [OVERVIEW]: overview({ direct_messages: false }) });
+    renderApp({ path: "/community", modules: [community], session: member });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ana" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Messages/ })).toBeNull();
+  });
+});

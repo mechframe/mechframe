@@ -2,7 +2,8 @@
 the test's own values; the kernel's registries hold community's moderation
 kind and reference source, a source of made-up things (`music.track`) and a
 plan that grants channels (hook 9), each put back as it stood after the test;
-the filters and notices are stood in and recorded; what's told to the live
+account pages (hook 11's third part) answer for whom a test gives one; the
+filters and notices are stood in and recorded; what's told to the live
 sockets is recorded as it goes out; and the clock can move on."""
 
 from __future__ import annotations
@@ -50,10 +51,12 @@ def config(monkeypatch: pytest.MonkeyPatch) -> Configured:
 
 @pytest.fixture(autouse=True)
 def kinds() -> Iterator[None]:
-    from community.moderation import Reportable
+    from community.moderation import Reportable, ReportableDm
 
     previous = dict(moderation._kinds)
-    moderation.install({**previous, "community.message": Reportable()})
+    moderation.install(
+        {**previous, "community.message": Reportable(), "community.dm": ReportableDm()}
+    )
     yield
     moderation.install(previous)
 
@@ -89,11 +92,37 @@ class Things(refs.Source):
 def tracks() -> Iterator[Things]:
     from community.refs import Messages
 
-    previous = (dict(refs._sources), dict(refs._pointers), refs._switches)
+    previous = (dict(refs._sources), dict(refs._pointers), dict(refs._pages), refs._switches)
     things = Things()
     refs.install({"music.track": things, "community.message": Messages()}, None)
     yield things
-    refs.install(previous[0], previous[2], pointers=previous[1])
+    refs.install(previous[0], previous[3], pointers=previous[1], pages=previous[2])
+
+
+@dataclass
+class People(refs.Pages):
+    """The pages the site shows for some accounts: `add` one."""
+
+    found: dict[uuid.UUID, str] = field(default_factory=dict)
+
+    def add(self, person: uuid.UUID, path: str) -> None:
+        self.found[person] = path
+
+    async def pages(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref]:
+        return {
+            each: refs.Ref(each, "A page", "", None, self.found[each], True)
+            for each in ids
+            if each in self.found
+        }
+
+
+@pytest.fixture
+def pages() -> Iterator[People]:
+    previous = (dict(refs._sources), dict(refs._pointers), dict(refs._pages), refs._switches)
+    found = People()
+    refs.install(previous[0], None, pointers=previous[1], pages={"roster": [found]})
+    yield found
+    refs.install(previous[0], previous[3], pointers=previous[1], pages=previous[2])
 
 
 @dataclass

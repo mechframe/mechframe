@@ -6,8 +6,8 @@
 // "Anyone can join" as a line naming the kernel's sign-up mode with a link to Settings ›
 // Site, when a message waits for a moderator, the days a member counts as new, the Badges
 // and a member's badge. At right "Edit channel", a card always shown, editing the row
-// chosen (the first at the start); New channel puts a blank one there. Direct messages are
-// 0.2.0's, so their switch isn't drawn yet.
+// chosen (the first at the start); New channel puts a blank one there. Direct messages
+// (0.2.0) have their switch among the settings' (CA5).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type SubmitEvent } from "react";
 import { Link } from "react-router";
@@ -91,6 +91,7 @@ const SETTING_LABELS: Record<string, string> = {
   hold_new_member_links: "Links from new members wait for a moderator",
   new_member_days: "Days a member counts as new",
   hold_repeats: "Repeated messages wait for a moderator",
+  direct_messages: "Direct messages",
   badges: "Badges",
   member_badge: "A member's badge",
 };
@@ -687,6 +688,15 @@ function CommunitySettings({ roles, signUp }: { roles: readonly Role[] | undefin
           checked={form.values.hold_repeats !== false}
           onChange={(on) => {
             form.set("hold_repeats", on);
+          }}
+        />
+        {/* CA5 (0.2.0): off, Messages and the members' cards leave Community, and the inbox isn't there. */}
+        <Switch
+          label={SETTING_LABELS.direct_messages}
+          hint="Members can message each other"
+          checked={form.values.direct_messages !== false}
+          onChange={(on) => {
+            form.set("direct_messages", on);
           }}
         />
       </div>

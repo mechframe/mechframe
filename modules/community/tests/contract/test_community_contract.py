@@ -69,6 +69,25 @@ async def test_who_may_call_each_route(browser: Browser) -> None:
     assert (await browser.http.post(f"{API}/live/ticket")).status_code == 200
 
 
+async def test_a_member_is_refused_every_admin_write(browser: Browser) -> None:
+    """The v1.0 gate's ask: 403 on each of the five writes, not only the list."""
+    editor = await _staff(browser)
+    channel = await _channel(editor)
+    slug, ident = channel["slug"], channel["id"]
+    await browser.as_new()
+    for method, path, body in (
+        ("POST", ADMIN, {"slug": unique("c")}),
+        ("PUT", f"{ADMIN}/order", {"ids": [ident]}),
+        ("PUT", f"{ADMIN}/{ident}", {"slug": slug, "version": channel["version"]}),
+        ("POST", f"{ADMIN}/{ident}/archive", None),
+        ("POST", f"{ADMIN}/{ident}/restore", None),
+    ):
+        answer = await browser.http.request(method, path, json=body)
+        assert answer.status_code == 403, (method, path, answer.text)
+    after = (await editor.http.get(ADMIN)).json()["items"]
+    assert next(each for each in after if each["id"] == ident) == channel
+
+
 async def test_a_member_posts_replies_in_a_thread_and_a_visitor_reads(browser: Browser) -> None:
     editor = await _staff(browser)
     channel = await _channel(editor, topic="Talk")

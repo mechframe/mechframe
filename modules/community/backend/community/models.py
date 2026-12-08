@@ -21,6 +21,14 @@ end the wait.
 
 `community_presence`: when each signed-in account's socket was last seen; online
 is seen within the last 75 seconds.
+
+Direct messages (`dev plans/contracts/community-dms.md` §3, 0.2.0):
+`community_conversation` is one pair's, `a_id` the lower id, each side's last
+read and the time of its last shown message, which orders the inbox; a side
+whose account is gone is null. `community_dm` is a message in one: shown,
+held for a moderator or hidden by one (its author sees those two), replying
+to another there or not. `community_block`: who blocked whom, which stops DMs
+both ways.
 """
 
 from __future__ import annotations
@@ -143,6 +151,74 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+#: Where a direct message stands: shown; held for a moderator; hidden by one.
+DM_STATUSES = ("shown", "held", "hidden")
+
+
+class Conversation(Base):
+    __tablename__ = "community_conversation"
+    __table_args__ = (
+        CheckConstraint("a_id < b_id", name="pair_ordered"),
+        UniqueConstraint("a_id", "b_id", name="uq_community_conversation_pair"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    a_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+    )
+    b_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL"), index=True
+    )
+    a_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    b_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DirectMessage(Base):
+    __tablename__ = "community_dm"
+    __table_args__ = (
+        CheckConstraint(f"length(body) <= {MAX_BODY}", name="body_short"),
+        CheckConstraint(f"status IN ({_listed(DM_STATUSES)})", name="status_known"),
+        Index("ix_community_dm_page", "conversation_id", "created_at", "id"),
+        Index("ix_community_dm_author", "author_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("community_conversation.id", ondelete="CASCADE")
+    )
+    author_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+    )
+    body: Mapped[str] = mapped_column(Text)
+    reply_to_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("community_dm.id", ondelete="SET NULL"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(8), server_default=text("'shown'"))
+    reason: Mapped[str | None] = mapped_column(String(MAX_REASON))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Block(Base):
+    __tablename__ = "community_block"
+    __table_args__ = (CheckConstraint("blocker_id <> blocked_id", name="not_oneself"),)
+
+    blocker_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="CASCADE"), primary_key=True
+    )
+    blocked_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("auth_user.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class LastPost(Base):

@@ -23,9 +23,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Database, Problem, clock
 from kernel import privacy as kernel_privacy
+from kernel import server_copy as kernel_server_copy
 
 from ..conftest import Who, make_person, make_role
-from .conftest import Configured, Later, Plans, Sent, Things, as_reader, make_channel
+from .conftest import Configured, Later, People, Plans, Sent, Things, as_reader, make_channel
 
 pytestmark = [pytest.mark.db, pytest.mark.asyncio(loop_scope="session")]
 
@@ -606,7 +607,12 @@ async def test_a_published_thing_is_announced_once_in_each_channel_that_announce
     assert len(shown) == 1
     assert shown[0]["card"]["title"] == "Catalyst"
     assert shown[0]["card"]["heading"] == "New in Tracks"
-    assert shown[0]["author"] == {"id": None, "name": service.site_name(), "badge": "Automatic"}
+    assert shown[0]["author"] == {
+        "id": None,
+        "name": service.site_name(),
+        "badge": "Automatic",
+        "page": None,
+    }
     assert len(await page_of(db, None, also)) == 1
     assert await page_of(db, None, quiet) == []
     tracks.hide(track)
@@ -701,26 +707,54 @@ async def test_artists_carry_their_badge_and_fans_are_counted(
     artist = await make_person(db, "An artist", roles=[artist_role])
     await make_person(db, "A fan")
     found = await service.overview(db, await as_reader(db, None))
-    assert {"id": str(artist.id), "name": "An artist", "badge": "Artist"} in found["artists"]
+    assert {
+        "id": str(artist.id),
+        "name": "An artist",
+        "badge": "Artist",
+        "page": None,
+    } in found["artists"]
     assert found["fans"] == before + 1
     channel = await make_channel(db)
     posted = await say(db, artist, channel)
     assert posted["author"]["badge"] == "Artist"
 
 
-async def test_online_is_seen_within_75_seconds_and_names_only_for_the_signed_in(
-    db: AsyncSession, later: Later
+async def test_online_is_seen_within_75_seconds_and_people_only_for_the_signed_in(
+    db: AsyncSession, later: Later, pages: People
 ) -> None:
-    person = await make_person(db, "Online one")
+    # "0" sorts first: the people are the first 50 by name, and other tests' are online too.
+    person = await make_person(db, "0 Online one")
+    pages.add(person.id, "/roster/online-one")
     await service.mark_seen(db, [person.id])
     await db.commit()
-    signed_in = service.online_for(await service.online(db), await as_reader(db, person))
-    assert "Online one" in signed_in["names"]
-    visitor = service.online_for(await service.online(db), await as_reader(db, None))
-    assert visitor["names"] == []
+    now = await service.online_now(db)
+    signed_in = service.online_for(now, await as_reader(db, person))
+    assert {
+        "id": str(person.id),
+        "name": "0 Online one",
+        "badge": "Fan",
+        "page": "/roster/online-one",
+    } in signed_in["people"]
+    visitor = service.online_for(now, await as_reader(db, None))
+    assert visitor["people"] == []
     assert visitor["count"] == signed_in["count"]
     later.by(seconds=76)
     assert person.id not in [each for each, _ in await service.online(db)]
+
+
+async def test_a_mark_seen_never_moves_a_time_back(db: AsyncSession, later: Later) -> None:
+    """Two rounds of who's online at once (the hub's own and another's): the older
+    read committing last leaves the newer time, so no one drops off the list (the
+    v1.0 gate's flaky `test_who_is_online_goes_out_when_it_changes_and_expires`)."""
+    person = await make_person(db)
+    later.by(seconds=76)
+    await service.mark_seen(db, [person.id])
+    await db.commit()
+    later.by(seconds=-76)
+    await service.mark_seen(db, [person.id])  # read a moment earlier, committed later
+    await db.commit()
+    later.by(seconds=76)
+    assert person.id in [each for each, _ in await service.online(db)]
 
 
 async def test_the_picker_finds_who_may_read_by_name(db: AsyncSession) -> None:
@@ -920,6 +954,36 @@ async def test_crawlers_read_channels_and_cards_and_no_members_words(
     assert f"/community/{hidden.slug}" not in entries
 
 
+async def test_crawlers_read_json_ld_on_the_page_and_each_open_channel(db: AsyncSession) -> None:
+    """SPEC 16's Public pages row (the v1.0 gate): `/community` is a CollectionPage
+    listing the channels anyone reads; a channel one, part of it. A members' channel
+    keeps its JSON-LD to its heading and line, as its words."""
+    channel = await make_channel(db, topic="Talk about anything")
+    members = await make_channel(db, read="members", topic="For members")
+    pages = server_copy.CommunityPages()
+    hub = await pages.page(db, "/community", {})
+    assert isinstance(hub, kernel_server_copy.Page)
+    (found,) = hub.data
+    assert found["@context"] == "https://schema.org"
+    assert found["@type"] == "CollectionPage"
+    assert found["name"] == "Community"
+    assert found["url"].endswith("/community")
+    listed = {each["url"].rpartition("/")[2]: each for each in found["hasPart"]}
+    assert listed[channel.slug]["@type"] == "CollectionPage"
+    assert listed[channel.slug]["name"] == f"#{channel.slug}"
+    assert listed[channel.slug]["description"] == "Talk about anything"
+    assert members.slug not in listed
+    for each in (channel, members):
+        one = await pages.page(db, f"/community/{each.slug}", {"slug": each.slug})
+        assert isinstance(one, kernel_server_copy.Page)
+        (data,) = one.data
+        assert data["@type"] == "CollectionPage"
+        assert data["name"] == f"#{each.slug}"
+        assert data["url"].endswith(f"/community/{each.slug}")
+        assert data["isPartOf"]["url"] == found["url"]
+        assert data["description"] == one.description
+
+
 async def test_export_lists_a_persons_messages_and_erase_takes_them(db: AsyncSession) -> None:
     channel = await make_channel(db)
     person = await make_person(db)
@@ -944,7 +1008,12 @@ async def test_export_lists_a_persons_messages_and_erase_takes_them(db: AsyncSes
     assert kept.author_id is None
     assert await db.get(Presence, person.id) is None
     assert await db.get(LastPost, (channel.id, person.id)) is None
-    assert (await privacy.export_user_data(db, subject)) == {"messages": [], "last_posts": []}
+    assert (await privacy.export_user_data(db, subject)) == {
+        "messages": [],
+        "last_posts": [],
+        "direct_messages": [],
+        "blocks": [],
+    }
 
 
 async def test_seed_makes_the_boards_five_channels_once(db: AsyncSession) -> None:

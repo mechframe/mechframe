@@ -11,6 +11,11 @@
 // refuses (4403, 4404) is read again at once and watched again only once a read newer
 // than the refusal still has it on screen. Each frame about a channel names it, and one
 // for a channel no longer on screen is dropped.
+//
+// Direct messages (0.2.0) need no watch: a signed-in socket hears its account's
+// `dm.new`, `dm.changed`, `dm.gone` and `dm.read`, put in place in the conversation's,
+// the inbox's and the unread mark's queries wherever the reader is (`applyDm`), and
+// the other's typing in a conversation (`dmTyping`); `typedDm` says the reader is.
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -20,6 +25,8 @@ import { LIVE, SAID_FOR, TICKET, api, keys, type Earlier, type MessageView, type
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
+/** Someone typing in a conversation: the other participant. */
+export type DmTyping = { conversation: string; id: string; name: string };
 
 const BAD_TICKET = 4401;
 const MAY_NOT_READ = 4403;
@@ -35,10 +42,22 @@ type Heard =
   | { type: "message.new" | "message.changed"; channel?: string; message: MessageView }
   | { type: "message.gone"; channel?: string; id: string }
   | { type: "thread.changed"; channel?: string; id: string; count: number; last_at: string | null }
-  | { type: "typing"; channel?: string; id?: string; name: string; thread: string | null }
+  | { type: "typing"; channel?: string; conversation?: string; id?: string; name: string; thread?: string | null }
+  | DmHeard
   | ({ type: "online" } & Online)
   | { type: "channels.changed" }
   | { type: "ping"; n: number };
+
+/** What a signed-in socket hears of its account's direct messages. */
+export type DmHeard =
+  | { type: "dm.new" | "dm.changed"; conversation: string; message: MessageView }
+  | { type: "dm.gone"; conversation: string; id: string }
+  | { type: "dm.read"; conversation: string };
+
+/** Whether what the socket said is of a direct message. */
+function isDm(heard: Heard): heard is DmHeard {
+  return heard.type.startsWith("dm.");
+}
 
 function replace(items: MessageView[], message: MessageView): MessageView[] {
   return items.map((each) => (each.id === message.id ? message : each));
@@ -165,6 +184,28 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   }
 }
 
+/**
+ * Puts a direct message's event in place: the conversation's messages, its card and the inbox,
+ * and the Messages button's mark: lit by one from the other, read again on a read.
+ */
+export function applyDm(client: QueryClient, heard: DmHeard): void {
+  const messages = keys.dm(heard.conversation);
+  if (heard.type === "dm.new") {
+    const { message } = heard;
+    client.setQueryData<Messages>(messages, (now) => (now ? { ...now, items: upsert(now.items, message) } : now));
+    if (!message.mine) client.setQueryData<boolean>(keys.unread, true);
+  } else if (heard.type === "dm.changed") {
+    const { message } = heard;
+    client.setQueryData<Messages>(messages, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
+  } else if (heard.type === "dm.gone") {
+    client.setQueryData<Messages>(messages, (now) => (now ? { ...now, items: now.items.filter((each) => each.id !== heard.id) } : now));
+  } else {
+    void client.invalidateQueries({ queryKey: keys.unread });
+  }
+  void client.invalidateQueries({ queryKey: keys.inbox });
+  void client.invalidateQueries({ queryKey: keys.conversation(heard.conversation) });
+}
+
 function address(ticket: string | null): string {
   const scheme = window.location.protocol === "https:" ? "wss" : "ws";
   return `${scheme}://${window.location.host}${LIVE}${ticket ? `?ticket=${encodeURIComponent(ticket)}` : ""}`;
@@ -185,6 +226,8 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
   // Each one typing with the channel they were heard in, so another channel on screen shows none of them.
   // Each by their account: two people with one name are two people typing (CodeRabbit on #214).
   const [typing, setTyping] = useState<(Typing & { id: string; until: number; slug: string | null })[]>([]);
+  // The other participant typing in each conversation, faded as a channel's is.
+  const [dmTyping, setDmTyping] = useState<(DmTyping & { until: number })[]>([]);
   // A new account (signed in or out) is a new socket: connecting again, set while rendering as React asks.
   const [socketFor, setSocketFor] = useState(account);
   if (socketFor !== account) {
@@ -210,6 +253,8 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
     if (now) void client.invalidateQueries({ queryKey: keys.page(now) });
     if (threadRef.current) void client.invalidateQueries({ queryKey: keys.thread(threadRef.current) });
     void client.invalidateQueries({ queryKey: keys.overview });
+    // Direct messages missed meanwhile: the conversation on screen, the inbox and its mark.
+    void client.invalidateQueries({ queryKey: ["community", "dms"] });
   }, [client]);
 
   useEffect(() => {
@@ -280,7 +325,19 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
         if (heard.type === "ping") {
           opened.send(JSON.stringify({ pong: heard.n }));
         } else if (heard.type === "online") {
-          setOnline({ names: heard.names, count: heard.count });
+          setOnline({ people: heard.people, count: heard.count });
+        } else if (isDm(heard)) {
+          // A direct message's: wherever the reader is, with no watch.
+          if (heard.type === "dm.new") {
+            const author = heard.message.author?.id;
+            setDmTyping((now) => now.filter((each) => each.id !== author));
+          }
+          applyDm(client, heard);
+        } else if (heard.type === "typing" && heard.conversation !== undefined) {
+          const conversation = heard.conversation;
+          const who = heard.id ?? heard.name;
+          const until = Date.now() + TYPING_SHOWS;
+          setDmTyping((now) => [...now.filter((each) => !(each.id === who && each.conversation === conversation)), { conversation, id: who, name: heard.name, until }]);
         } else if (heard.type === "channels.changed") {
           // With a channel on screen or none (CodeRabbit on #214).
           void client.invalidateQueries({ queryKey: keys.overview });
@@ -290,7 +347,7 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
           const until = Date.now() + TYPING_SHOWS;
           const where = watching.current;
           const who = heard.id ?? heard.name;
-          setTyping((now) => [...now.filter((each) => each.id !== who), { id: who, name: heard.name, thread: heard.thread, until, slug: where }]);
+          setTyping((now) => [...now.filter((each) => each.id !== who), { id: who, name: heard.name, thread: heard.thread ?? null, until, slug: where }]);
         } else {
           if (heard.type === "message.new") {
             const author = heard.message.author?.id;
@@ -359,6 +416,26 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
     };
   }, [typing]);
 
+  useEffect(() => {
+    if (!dmTyping.length) return undefined;
+    const next = Math.min(...dmTyping.map((each) => each.until)) - Date.now();
+    const timer = setTimeout(() => {
+      setDmTyping((now) => now.filter((each) => each.until > Date.now()));
+    }, Math.max(next, 50));
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [dmTyping]);
+
+  /** The reader is typing in the conversation `conversation`: the other hears so, at most every 3 seconds. */
+  const typedDm = useCallback((conversation: string) => {
+    const now = socket.current;
+    const at = Date.now();
+    if (!now || now.readyState !== WebSocket.OPEN || at - lastTyped.current < TYPING_EVERY) return;
+    lastTyped.current = at;
+    now.send(JSON.stringify({ typing: "dm", conversation }));
+  }, []);
+
   const typed = useCallback((inThread: string | null) => {
     const now = socket.current;
     const at = Date.now();
@@ -368,7 +445,8 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
   }, []);
 
   const here = typing.filter((each) => each.slug === slug).map(({ name, thread: where }) => ({ name, thread: where }));
-  return { status, online, typing: here, typed };
+  const others = dmTyping.map(({ conversation, id, name }) => ({ conversation, id, name }));
+  return { status, online, typing: here, typed, dmTyping: others, typedDm };
 }
 
 /** Who's typing, in words: "Ana is typing…", "Ana and Bo are typing…", "Several people are typing…". */

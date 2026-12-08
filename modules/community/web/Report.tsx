@@ -26,7 +26,7 @@ const REASONS = [
 
 type Reason = (typeof REASONS)[number][0];
 
-export function ReportButton({ id, name }: { id: string; name: string }) {
+export function ReportButton({ id, name, type = MESSAGE }: { id: string; name: string; type?: string }) {
   const session = useSession();
   const navigate = useNavigate();
   const toast = useToast();
@@ -58,7 +58,7 @@ export function ReportButton({ id, name }: { id: string; name: string }) {
     setBusy(true);
     setFailed(null);
     try {
-      await kernelApi.POST(REPORT, { body: { target: { type: MESSAGE, id }, reason, note: note.trim() || null } });
+      await kernelApi.POST(REPORT, { body: { target: { type, id }, reason, note: note.trim() || null } });
       setOpen(false);
       toast({ tone: "success", text: "Thanks. A moderator will look at it." });
     } catch (error) {

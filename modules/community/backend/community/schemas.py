@@ -13,6 +13,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from community.text import MENTION
+
 from community.models import (
     MAX_BODY,
     MAX_SLOW,
@@ -85,6 +87,8 @@ class Settings(BaseModel):
     badges: list[str] = Field(default_factory=lambda: ["artist"], max_length=MAX_BADGES)
     #: The badge of a member who holds none of them.
     member_badge: str = Field(default="Fan", min_length=1, max_length=MAX_BADGE_WORDS)
+    #: Members can message each other (0.2.0); off, the DM routes answer 404, conversations kept.
+    direct_messages: bool = True
 
     _badges = field_validator("badges")(_roles)
 
@@ -116,6 +120,50 @@ class NewMessage(BaseModel):
     @classmethod
     def _ids(cls, value: str | None) -> str | None:
         return None if value is None else an_id(value)
+
+
+def _no_mentions(value: str) -> str:
+    value = _words(value)
+    if MENTION.search(value):
+        raise ValueError("A direct message can't mention anyone.")
+    return value
+
+
+class NewDm(BaseModel):
+    """A direct message, replying to one in the conversation (`reply_to`) or not."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    body: str = Field(max_length=MAX_BODY * 2)
+    reply_to: str | None = Field(default=None, max_length=36)
+
+    _body = field_validator("body")(_no_mentions)
+
+    @field_validator("reply_to")
+    @classmethod
+    def _id(cls, value: str | None) -> str | None:
+        return None if value is None else an_id(value)
+
+
+class DmEdit(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    body: str = Field(max_length=MAX_BODY * 2)
+
+    _body = field_validator("body")(_no_mentions)
+
+
+class StartDm(BaseModel):
+    """Whom to message: the account's id."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    to: str = Field(max_length=36)
+
+    @field_validator("to")
+    @classmethod
+    def _to(cls, value: str) -> str:
+        return an_id(value)
 
 
 class Edit(BaseModel):
@@ -198,6 +246,8 @@ class Author(Answer):
     name: str
     #: The role's name that shows beside theirs ("Artist"), or the member badge ("Fan").
     badge: str | None
+    #: The page the site shows for them, such as roster's (hook 11, decision 0090); None without one.
+    page: str | None
 
 
 class ReplyTo(Answer):
@@ -285,8 +335,8 @@ class ChannelCard(Answer):
 
 
 class Online(Answer):
-    #: Names only for a signed-in reader.
-    names: list[str]
+    #: Who, for a signed-in reader alone (the first 50 by name); empty for a visitor.
+    people: list[Author]
     count: int
 
 
@@ -299,6 +349,8 @@ class Community(Answer):
     sign_up: str
     #: When the reader's time-out ends, while one runs; None otherwise.
     timed_out_until: When | None
+    #: Whether members can message each other (the switch): the Messages button and the cards.
+    direct_messages: bool
 
 
 class Mentionable(Answer):
@@ -338,3 +390,59 @@ class Announceable(Answer):
 class AdminChannels(Answer):
     items: list[AdminChannel]
     announceable: list[Announceable]
+
+
+# --- direct messages (0.2.0) -----------------------------------------------------------------
+
+
+class Other(Answer):
+    """The other side of a conversation."""
+
+    id: Id
+    name: str
+    badge: str | None
+    page: str | None
+    #: Seen by a socket within the last 75 seconds.
+    online: bool
+
+
+class Last(Answer):
+    """A conversation's newest message the reader sees."""
+
+    at: When
+    #: Its first words, on one line.
+    excerpt: str
+    mine: bool
+
+
+class ConversationCard(Answer):
+    model_config = ConfigDict(extra="forbid", serialize_by_alias=True, validate_by_name=True)
+
+    id: Id
+    #: None once the other's account is gone: "A former member".
+    with_: Other | None = Field(alias="with")
+    last: Last | None
+    #: Something from the other the reader hasn't read.
+    unread: bool
+    #: No one may write: a block either way, or the other's account gone or not active.
+    blocked: bool
+
+
+class Inbox(Answer):
+    """The reader's conversations, newest first, 30 a page."""
+
+    items: list[ConversationCard]
+    next_cursor: str | None
+
+
+class Unread(Answer):
+    """Whether any conversation has something new, for the Messages button's mark."""
+
+    unread: bool
+
+
+class Blocked(Answer):
+    """Someone the reader blocked."""
+
+    id: Id
+    name: str

@@ -263,9 +263,9 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.1.3 (experimental)
+### `community` 0.2.0 (experimental)
 
-Live channels where members talk, reply in threads and mention each other
+Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
 | Variable | Needed | On Railway | What it's for |
 | --- | --- | --- | --- |
@@ -280,6 +280,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `hold_repeats` | bool | `true` | Hold the same words as one of the author's last 3 in that channel within 10 minutes |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a member's; their holders are the page's Artists |
 | `member_badge` | string | `Fan` | The badge of a member who holds none of those roles |
+| `direct_messages` | bool | `true` | Members can message each other; off, the inbox leaves the page and its conversations are kept |
 
 ### `contact` 0.1.2 (experimental)
 

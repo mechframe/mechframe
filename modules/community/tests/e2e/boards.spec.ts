@@ -149,17 +149,20 @@ function overview(scene: Scene) {
   }
   return {
     channels,
-    artists: ARTISTS.map((name, k) => ({ id: ID(200 + k), name, badge: "Artist" })),
+    artists: ARTISTS.map((name, k) => ({ id: ID(200 + k), name, badge: "Artist", page: null })),
     fans: 120,
-    online: { names: scene.member ? ["J Tone", "Ama", "Kofi"] : [], count: 3 },
+    // 0.2.0: who's online carries each one's account; the names the board draws.
+    online: { people: scene.member ? ["J Tone", "Ama", "Kofi"].map((name, k) => ({ id: ID(400 + k), name, badge: "Fan", page: null })) : [], count: 3 },
     sign_up: "open",
     timed_out_until: scene.timedOut ?? null,
+    // The board's 0.1.x states are drawn with direct messages off (canvas 153's `directMessages` Off).
+    direct_messages: false,
   };
 }
 
-const SITE = { id: null, name: "Vibrant Mindz", badge: "Automatic" };
-const FAN = (k: number) => ({ id: ID(300 + k), name: "[Member name]", badge: "Fan" });
-const J_TONE = { id: ID(200), name: "J Tone", badge: "Artist" };
+const SITE = { id: null, name: "Vibrant Mindz", badge: "Automatic", page: null };
+const FAN = (k: number) => ({ id: ID(300 + k), name: "[Member name]", badge: "Fan", page: null });
+const J_TONE = { id: ID(200), name: "J Tone", badge: "Artist", page: null };
 const WORDS = "<p>[Message]</p>";
 
 function message(k: number, fields: Record<string, unknown>) {
@@ -1008,8 +1011,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const badge = settings.getByRole("textbox", { name: "A member's badge" });
       if (size.width === 1440) expect.soft((await boxOf(badge, "the badge")).width, at).toBeCloseTo(360, 0);
 
-      // CA5: Direct messages are 0.2.0's.
-      await expect.soft(page.getByText("Direct messages")).toHaveCount(0);
+      // CA5 (0.2.0): Direct messages, on, with its line under it.
+      const direct = settings.getByRole("switch", { name: /Direct messages/ });
+      await expect.soft(direct).toBeVisible();
+      await expect.soft(direct).toBeChecked();
+      await expect.soft(settings.getByText("Members can message each other", { exact: true })).toBeVisible();
     }
   });
 }

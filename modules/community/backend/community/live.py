@@ -27,7 +27,18 @@ at most every 3 seconds, `{"pong": n}`. **What it gets:** `message.new`,
 from, and going only to a socket still on it, so a page that has moved on
 drops what was on its way; `online` (`names`,
 `count`), `channels.changed`, and `ping` (`n`) every 30 seconds; no pong by the next
-ping closes it. **Closes:** 4401 a ticket that's bad, ended or another
+ping closes it.
+
+**Direct messages (0.2.0):** a signed-in socket gets its account's DM events
+without a `watch`: `dm.new` and `dm.changed` (`conversation`, `message`),
+`dm.gone` (`conversation`, `id`) and `dm.read` (`conversation`, to the
+reader's own sockets). A held one goes to its author alone; an edit that
+holds one sends the other `dm.gone`, and a dismissal `dm.new`.
+`{"typing": "dm", "conversation": id}` sends the other participant `typing`
+(`conversation`, `id`, `name`); it's dropped with no answer for a socket not
+in the conversation, while either has blocked the other or with DMs off, so
+typing never tells of a block. `online` carries `people` (each an author with
+a badge and page) for a signed-in reader, and `count`. **Closes:** 4401 a ticket that's bad, ended or another
 session's, or a signed-in socket's 10 minutes; 4403 a channel it may not read;
 4404 a channel that isn't there; 4408 no pong; 4429 past 5 sockets for an
 account or 20 for an address in one process; 1008 a frame it can't read;
@@ -51,8 +62,8 @@ from urllib.parse import urlsplit
 import asyncpg
 from fastapi import Request, WebSocket, WebSocketDisconnect
 
-from community import service
-from community.models import Channel, Message
+from community import dms, service
+from community.models import Channel, Conversation, DirectMessage, Message
 from kernel import Database, Problem, client_address, clock, crypto, server_copy
 
 log = logging.getLogger(__name__)
@@ -191,7 +202,9 @@ class Hub:
         self._inbox: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self._tasks: list[asyncio.Task[None]] = []
         self._lock = asyncio.Lock()
-        self._online: tuple[int, tuple[str, ...]] | None = None
+        #: One round of who's online at a time, so an older read is never sent after a newer one.
+        self._presence_lock = asyncio.Lock()
+        self._online: tuple[int, tuple[tuple[Any, ...], ...]] | None = None
 
     @property
     def running(self) -> bool:
@@ -291,6 +304,9 @@ class Hub:
         if kind == "channels":
             await self._channels()
             return
+        if isinstance(kind, str) and kind.startswith("dm"):
+            await self._dm(kind, what)
+            return
         source = str(what.get("c"))
         watchers = self._watching(source)
         if not watchers:
@@ -354,6 +370,61 @@ class Hub:
             else:
                 await each.send({"type": "message.changed", "message": view}, source)
 
+    def _of(self, people: Any) -> list[Socket]:
+        """The signed-in sockets of the accounts `people` names, by id."""
+        wanted = {str(each) for each in people if each is not None}
+        return [each for each in self.sockets if str(each.reader.id) in wanted]
+
+    async def _dm(self, kind: str, what: Mapping[str, Any]) -> None:
+        """A direct message's event, to the participants' sockets alone."""
+        conversation = str(what.get("v"))
+        if kind == "dm_read":
+            for each in self._of([what.get("u")]):
+                await each.send({"type": "dm.read", "conversation": conversation})
+        elif kind == "dm_typing":
+            for each in self._of([what.get("to")]):
+                await each.send(
+                    {
+                        "type": "typing",
+                        "conversation": conversation,
+                        "id": what.get("u"),
+                        "name": what.get("n"),
+                    }
+                )
+        elif kind == "dm_gone":
+            people = what.get("p")
+            for each in self._of(people if isinstance(people, list) else []):
+                await each.send(
+                    {"type": "dm.gone", "conversation": conversation, "id": what.get("m")}
+                )
+        elif kind == "dm":
+            await self._dm_message(conversation, str(what.get("m")), str(what.get("e")))
+
+    async def _dm_message(self, conversation: str, ident: str, event: str) -> None:
+        async with self.database.sessions() as db:
+            found = await db.get(Conversation, uuid.UUID(conversation))
+            if found is None:
+                return
+            sockets = self._of([found.a_id, found.b_id])
+            if not sockets:
+                return
+            row = await db.get(DirectMessage, uuid.UUID(ident))
+            drawn: dict[uuid.UUID | None, dict[str, Any] | None] = {}
+            for each in sockets:
+                if row is not None and each.reader.id not in drawn:
+                    drawn[each.reader.id] = await dms.one(db, row, each.reader)
+        for each in sockets:
+            view = drawn.get(each.reader.id)
+            if view is None:
+                if event != "new":
+                    await each.send({"type": "dm.gone", "conversation": conversation, "id": ident})
+            elif event == "new" or (event == "again" and not view["mine"]):
+                await each.send({"type": "dm.new", "conversation": conversation, "message": view})
+            else:  # an edit, a hide, or its author's own held one let through
+                await each.send(
+                    {"type": "dm.changed", "conversation": conversation, "message": view}
+                )
+
     async def _channels(self) -> None:
         """The channels changed: each socket hears so, and one watching a channel
         it may no longer read (or that's archived) closes. A socket that watches
@@ -386,18 +457,19 @@ class Hub:
 
     async def presence(self) -> None:
         """Marks this process's signed-in sockets seen, and tells every socket
-        who's online when that changed."""
-        people = {each.reader.id for each in self.sockets if each.reader.id is not None}
-        async with self.database.sessions() as db:
-            await service.mark_seen(db, [each for each in people if each is not None])
-            await db.commit()
-            found = await service.online(db)
-        now = (len(found), tuple(name for _, name in found))
-        if now == self._online:
-            return
-        self._online = now
-        for each in list(self.sockets):
-            await each.send({"type": "online", **service.online_for(found, each.reader)})
+        who's online when that changed: one round at a time."""
+        async with self._presence_lock:
+            people = {each.reader.id for each in self.sockets if each.reader.id is not None}
+            async with self.database.sessions() as db:
+                await service.mark_seen(db, [each for each in people if each is not None])
+                await db.commit()
+                found = await service.online_now(db)
+            now = (found.count, tuple(tuple(each.values()) for each in found.people))
+            if now == self._online:
+                return
+            self._online = now
+            for each in list(self.sockets):
+                await each.send({"type": "online", **service.online_for(found, each.reader)})
 
     # --- one socket's life
 
@@ -470,7 +542,7 @@ class Hub:
             if socket.reader.id is not None:
                 await service.mark_seen(db, [socket.reader.id])
                 await db.commit()
-            found = await service.online(db)
+            found = await service.online_now(db)
         await socket.send({"type": "online", **service.online_for(found, socket.reader)})
 
     async def _listen_to(self, socket: Socket) -> None:
@@ -559,6 +631,10 @@ class Hub:
             return None
         if isinstance(sent.get("watch"), str):
             return await self._watch(socket, sent["watch"])
+        if "conversation" in sent:
+            if sent.get("typing") != "dm":
+                return CANT_READ
+            return await self._dm_typing(socket, sent["conversation"])
         if isinstance(sent.get("typing"), str):
             return await self._typing(socket, sent["typing"], sent.get("thread"))
         return CANT_READ
@@ -598,6 +674,42 @@ class Hub:
                     "u": str(socket.reader.id),
                     "n": socket.name,
                     "t": thread,
+                },
+            )
+            await db.commit()
+        return None
+
+
+    async def _dm_typing(self, socket: Socket, conversation: Any) -> int | None:
+        """The other participant hears the reader typing, at most every 3 seconds;
+        dropped with no answer for anyone else, under a block or with DMs off."""
+        if not isinstance(conversation, str):
+            return CANT_READ
+        try:
+            ident = uuid.UUID(conversation)
+        except ValueError:
+            return CANT_READ
+        me = socket.reader.id
+        now = clock.now()
+        if me is None or (socket.typed is not None and now - socket.typed < TYPING_EVERY):
+            return None
+        socket.typed = now
+        async with self.database.sessions() as db:
+            if not (await service.current(db)).direct_messages:
+                return None
+            found = await db.get(Conversation, ident)
+            if found is None or me not in (found.a_id, found.b_id):
+                return None
+            if not await dms.may_write(db, found, me):
+                return None
+            await service.tell(
+                db,
+                {
+                    "k": "dm_typing",
+                    "v": str(found.id),
+                    "u": str(me),
+                    "n": socket.name,
+                    "to": str(dms.other_of(found, me)),
                 },
             )
             await db.commit()
