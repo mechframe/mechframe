@@ -6,6 +6,7 @@
 - Tests: two Vitest (the warning's Allow more; the buttons' size, a used-up count and Private's tone) seen failing first, and `boards.spec.ts`, the board's numbers at 1440 and 390 in both themes with axe, its stand-ins the board's rows; a mutant of DA8's 12px caught.
 - Review (Codex on #231), before landing: a purchase's Allow more, Resend links and Revoke wait while one of its requests and the list's read again are under way, from its row or the alert, since Allow more adds uses and two would allow twice. With a test seen failing first.
 - Review (CodeRabbit on #231), before landing: a long file name with no spaces wraps inside its column on Private files, never under Private and Delete, with an end-to-end test seen failing first at 390; the Known limit on `GET /mine` states SPEC 7's rule as it is.
+- DA14 (VM Website's measure of #231), before landing: Private files' and Rules' headings in the font's own line (`line-height: normal`, the board's 21px for 16px Geist) rather than the kit's h2 line (1.3, so 20.8px), which set everything under them a fraction of a pixel high, and a whole pixel at 390; `boards.spec.ts` measures each heading against the same words in the same font, seen failing first, and the height measure fails alone on a mutant.
 - DA9, leaving the account's Downloads card off a site that draws its own page, is the kernel's (the owner, 2026-12-07): no change here.
 
 ## 0.1.1

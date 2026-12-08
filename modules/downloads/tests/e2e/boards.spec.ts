@@ -198,6 +198,30 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       ] as const) {
         expect(await styleOf(part, ["padding-top", "padding-left"]), `${what}' card, ${at}`).toEqual({ "padding-top": "18px", "padding-left": "18px" });
         expect(await styleOf(part.locator("h2"), ["font-size", "font-weight"]), `${what}' heading, ${at}`).toEqual({ "font-size": "16px", "font-weight": "600" });
+        // DA14 (VM Website's measure of #231): the heading in the font's own line, as the board's
+        // (21px for 16px Geist), not the kit's h2 line (1.3, so 20.8px), which set everything under
+        // it a fraction of a pixel high. Measured against the same words in the same font.
+        expect(await styleOf(part.locator("h2"), ["line-height"]), `${what}' heading's line, ${at}`).toEqual({ "line-height": "normal" });
+        const [drawn, ownLine] = await part.locator("h2").evaluate((node) => {
+          const style = getComputedStyle(node);
+          const probe = document.createElement("span");
+          probe.textContent = node.textContent;
+          Object.assign(probe.style, {
+            display: "block",
+            position: "absolute",
+            visibility: "hidden",
+            whiteSpace: "nowrap",
+            fontFamily: style.fontFamily,
+            fontSize: style.fontSize,
+            fontWeight: style.fontWeight,
+            lineHeight: "normal",
+          });
+          document.body.append(probe);
+          const own = probe.getBoundingClientRect().height;
+          probe.remove();
+          return [node.getBoundingClientRect().height, own];
+        });
+        expect(drawn, `${what}' heading's height, ${at}`).toBeCloseTo(ownLine, 1);
       }
 
       // DA7: "In the private storage bucket" 13px beside the heading, at 390 too; a file's name
