@@ -12,6 +12,10 @@
  * `SlotOutlet` (`nav.public`) and `useSite`, and put `SlotOutlet` for
  * `site.footer` in the footer, so the modules' links still show. A page that
  * runs edge to edge says `bleed: true` beside its path (SPEC 8).
+ *
+ * A module's account card the site draws on a page of its own (Downloads from
+ * downloads' `useMyDownloads`) is left off the Account page with
+ * `leaveOff: { "account.section": ["downloads"] }` (decision 0093).
  */
 import { defineSite } from "@/kernel";
 

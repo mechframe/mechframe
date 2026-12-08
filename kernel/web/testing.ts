@@ -16,7 +16,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import type { AdminSection } from "./src/app/context";
 import { KernelProviders, drawNow } from "./src/app/mount";
 import { buildRoutes } from "./src/app/routes";
-import { siteFrame, siteModule, type ModuleDefinition, type SiteDefinition } from "./src/modules";
+import { siteFrame, withSite, type ModuleDefinition, type SiteDefinition } from "./src/modules";
 import { SESSION_KEY, type SessionUser } from "./src/session/session";
 import { ADMIN_SECTIONS } from "./src/slots/sidebar";
 import type { Site } from "./src/site/site";
@@ -96,8 +96,7 @@ export function testQueryClient(options: KernelRenderOptions = {}): QueryClient 
 
 /** The modules as `mountApp` holds them: the site's own first, when given. */
 function allModules(options: KernelRenderOptions): ModuleDefinition[] {
-  const modules = options.modules ?? [];
-  return options.sitePages ? [siteModule(options.sitePages), ...modules] : modules;
+  return withSite(options.modules ?? [], options.sitePages);
 }
 
 function drawn(router: ReturnType<typeof createMemoryRouter>, options: KernelRenderOptions): KernelRender {

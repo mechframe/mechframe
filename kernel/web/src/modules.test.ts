@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { defineModule, type LinkLoaders, type ModuleDefinition, type Slots } from "../index";
+import { defineModule, defineSite, type LinkLoaders, type ModuleDefinition, type SiteDefinition, type Slots } from "../index";
+import { withSite } from "./modules";
 import kernelManifest from "../../kernel.json";
 import { KERNEL_WEB_VERSION } from "./version";
 
@@ -183,5 +184,46 @@ describe("a module's loaded links (decision 0056)", () => {
 
   it("checks a fixed nav.footer link as it does the others", () => {
     expect(() => defineModule({ ...bare, slots: { "nav.footer": [{ label: "Out", to: "//elsewhere.test" }] } })).toThrow(/path on this site/);
+  });
+});
+
+describe("the account cards a site leaves off (decision 0093)", () => {
+  const section = { id: "downloads", title: "Downloads", lazy: page };
+  const downloads: ModuleDefinition = {
+    id: "downloads",
+    routes: { public: [], member: [], admin: [] },
+    slots: { "account.section": [section], "nav.admin": [{ label: "Downloads", to: "/admin/downloads" }] },
+  };
+  const routes = { public: [], member: [] };
+
+  it("drops the named modules' account sections and keeps the rest of each", () => {
+    const site = defineSite({ routes, leaveOff: { "account.section": ["downloads"] } });
+    const [own, kept, other] = withSite([downloads, blog()], site);
+    expect(own?.id).toBe("site");
+    expect(kept?.slots?.["account.section"]).toBeUndefined();
+    expect(kept?.slots?.["nav.admin"]).toEqual([{ label: "Downloads", to: "/admin/downloads" }]);
+    expect(other).toEqual(blog());
+    expect(downloads.slots?.["account.section"]).toEqual([section]);
+  });
+
+  it("keeps every card when the site names none, and the modules alone with no site", () => {
+    expect(withSite([downloads], defineSite({ routes }))[1]).toBe(downloads);
+    expect(withSite([downloads])).toEqual([downloads]);
+  });
+
+  it("refuses a list that isn't module ids, and a slot it can't leave off", () => {
+    expect(() => defineSite({ routes, leaveOff: { "account.section": ["Downloads"] } })).toThrow(/module id/);
+    expect(() => defineSite({ routes, leaveOff: { "account.section": "downloads" } as unknown as NonNullable<SiteDefinition["leaveOff"]> })).toThrow(/list/);
+    expect(() => defineSite({ routes, leaveOff: { "nav.admin": ["downloads"] } as unknown as NonNullable<SiteDefinition["leaveOff"]> })).toThrow(/account\.section/);
+  });
+
+  it("warns of a module named that draws no account card here", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      withSite([blog()], defineSite({ routes, leaveOff: { "account.section": ["downloads"] } }));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("downloads"));
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

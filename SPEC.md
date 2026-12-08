@@ -400,7 +400,7 @@ export default defineModule({
 | `nav.footer` | A link in the footer's menu (decision 0056) |
 | `admin.dashboard.widget` | A dashboard card: scannable, one line of status, a link to the detail |
 | `admin.settings.section` | A section on the admin Settings page |
-| `account.section` | A section on the member's account page |
+| `account.section` | A section on the member's account page; a site leaves a module's off with `defineSite`'s `leaveOff` (decision 0093) |
 | `site.footer` | Footer content |
 | `editor.tools` | A button in every `MarkdownEditor`, after its own and the page's `tools` (decision 0060) |
 | `prose.embed` | A player for the links it claims, where `Prose` draws one alone in its paragraph (decision 0060) |
@@ -416,6 +416,8 @@ The slots are typed (`Slots`): links take `{label, to, permission?}`, with `sect
 **The site's own pages** are `defineSite({ routes: { public, member }, slots })` in `src/site/site.ts`, given to `mountApp({ modules, site })` (decision 0048). They sit in the site frame as a module's do, member pages behind `RequireAuth`, but they're always on: no switch on Features, and nothing waits for one. Their routes come first, so a site's route wins a tie with a module's; a module's more specific route still wins. The site has no admin pages, and its slot entries show whatever modules are on. `site` is the kernel's id for them, which no module may take.
 
 **The site's own header and footer** are `defineSite({ ..., header, footer })`, two components (decision 0048, amended; `dev plans/contracts/site-frame.md`). The site frame draws them in place of its own on every public and member page, the kernel's home, account pages and 404 pages included, after its skip link and around its `<main>`; the sign-in and admin frames keep theirs. The site's header draws its own `<header>` and the footer its own `<footer>`, so either can be sticky; it builds the header from `SiteAccountLinks` (Sign in, or the member's links, Your account, Admin for staff and Sign out), `SlotOutlet` and `useSite`, and puts `nav.public`, `nav.footer` and `site.footer` where they belong, or the modules' entries there don't show. One that fails to draw is replaced by the frame's own, and the page stays. A public or member route marked `bleed: true`, a module's or the site's, runs edge to edge: the frame's `<main>` drops its padding while it's open, set as the route matches, inside the module's switch; an admin route can't be bleed. A page draws a part after the site frame's footer with `<AfterFooter>` (`dev plans/contracts/after-footer.md`), such as a player docked at the window's foot: a portal to a holder the frame draws last in `.mf-site`, with no box of its own, so a sticky bar sticks over the whole page and settles below the footer. It goes when its page closes, draws nothing in the sign-in or admin frames, and brings its own landmark, being outside `<main>`. While the frame's `<main>` is empty (a page's code on its way, the module switches still being read) or holds only the session guard's empty busy mark, nothing after it is drawn, the footer and the part after it included, so the page and the footer arrive together and a first load never moves the footer (decision 0066, `dev plans/contracts/footer-shift.md`).
+
+**A module's account card the site draws itself** is left off with `defineSite({ ..., leaveOff: { "account.section": ["downloads"] } })` (decision 0093): the site draws that module's account page on its own, from the module's `public.ts`, and the Account page drops the module's `account.section` entries. The module's other slots stay. `account.section` is the one slot it takes; an id that isn't a module id, or another slot, is refused as `defineSite` is checked, and a module named that draws no account card is warned of in the console, not refused, since it may have been removed since.
 
 **Rules**
 
@@ -941,6 +943,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | A site leaves a module's account card off (decision 0093; VM Website's DA9): `defineSite`'s `leaveOff: { "account.section": [ids] }`, the named modules' account sections dropped from the Account page, their other slots kept (8) |
 | 2026-12-07 | Account pages, hook 11's third part (decision 0090, `dev plans/contracts/account-pages.md`): section 6's `refs` row and section 7's hooks index gain `refs.py`'s `PAGES`, a `refs.Pages` for the page a module shows for an account, read through `refs.pages(db, ids)`; roster 0.1.4 fills it with a shown profile, so community links an Artist's name without importing roster |
 | 2026-12-05 | shop 0.1.1 (decision 0089, `dev plans/contracts/marketplace.md` §2 B): section 8's slots gain `shop.order.actions`, its part given `{orderId, number, status, delivers}`, drawn by the kernel's `OrderActionParts` on shop's order panel |
 | 2026-12-04 | shop 0.1.0 (decision 0087, `dev plans/contracts/marketplace.md` §2 B): section 6's events row gains `events.listeners(name)`, the modules that hear an event, so a module offers only what another acts on (shop's Delivers) |
