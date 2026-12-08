@@ -36,3 +36,13 @@ VM Website measures the PR before it lands, as with #231: send it the PR number 
 - **Reporting:** in the PR and in a "Result" section you add here, never in `docs/HANDOFF.md`.
 
 ## Result
+
+- **#233** had landed already (3953460, `main`'s head when this lane began).
+- **community 0.2.1, #236** (branch `feat/community-021`): DM2, CM3 and VM Website's measure of 0.2.0, one PR.
+  - **DM2:** an @mention in a channel message opens the member's card under the words, for a reader who may send a message. `MessageView.mentions` and the mention span's `data-account` are written under `dev plans/contracts/community-dms.md`'s "Changes after approval" first. The words are drawn as the page's own elements, not set as HTML.
+  - **CM3:** a visitor's Artist names link their pages with no underline (0.2.0 had built the links, underlined).
+  - **VM Website's measure** (VM Website Dev 45; its record is VM Website's `dev plans/2026-12-08-measure-community-020.md`): CM23 to CM26 and CM28 to CM35. CM28 hides who's online across a block, on the server and the page, its owner's answer, with a contract line. CM27 stays with the board (its owner's answer). VM Website's note on a feed keeping its scroll when the composer grows isn't built: a note, not a row.
+  - **Checks:** each item seen failing first: two backend tests, two Vitest, and `boards.spec.ts`'s new Messages board check plus the @mention and Artist-link check, both themes at 1440 and 390; a mutant proved the card's place check bites. The targeted set green; community's e2e specs green, the main lane told before and after.
+  - **Landed** on VM Website's word (Dev 45 measured d097c8a against canvas 160: everything closed), after the main lane's #235, merging `main` first.
+- **IDs used:** none (no decision or migration). Free still: decisions 0079, 0092 and 0097; migrations `community_0003`, `discography_0004`, `embeds_0001` and `kernel_0020`.
+- **For the next side lane:** VM Website's feed-scroll note, if its owner wants it (a feed keeps its newest message in view as the composer grows, as the board's `column-reverse` feed does), in channels and conversations alike.
