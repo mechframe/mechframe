@@ -3,13 +3,13 @@
 // last message's first words ("You: " before one's own), with the accent's dot, read as
 // ", unread", while something from them waits. A new conversation reads "No messages yet.", a
 // departed member's "A former member" with an empty mark. Blocked people opens from its foot.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { Button, Dialog, LoadError, TimeAgo, useToast } from "@/kernel";
 
-import { BLOCK, BLOCKS, MESSAGES_PATH, api, keys, readInbox, type Blocked, type ConversationCard, type Inbox as InboxPage } from "./api";
+import { BLOCK, BLOCKS, MESSAGES_PATH, api, keys, readInbox, type Blocked, type ConversationCard } from "./api";
 import { Mark } from "./icons";
 import { Badge } from "./Person";
 import { initials } from "./words";
@@ -84,25 +84,18 @@ function Row({ card, open, artists }: { card: ConversationCard; open: boolean; a
 }
 
 export function Inbox({ open, artists }: { open: string | null; artists: ReadonlySet<string> }) {
-  const inbox = useQuery({ queryKey: keys.inbox, queryFn: () => readInbox() });
-  // Pages past the first, loaded by "More conversations"; the first is the socket's to keep fresh.
-  const [more, setMore] = useState<InboxPage | null>(null);
-  const [loading, setLoading] = useState(false);
+  // Every page "More conversations" loaded is one query, so the socket's word reads them all
+  // again, each from the cursor the page before it now gives (CodeRabbit on #236).
+  const inbox = useInfiniteQuery({
+    queryKey: keys.inbox,
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => readInbox(pageParam || null),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
   const [blocked, setBlocked] = useState(false);
   const blockedRef = useRef<HTMLButtonElement>(null);
-  const first = inbox.data?.items ?? [];
-  const items = [...first, ...(more?.items ?? []).filter((each) => !first.some((one) => one.id === each.id))];
-  const next = more ? more.next_cursor : (inbox.data?.next_cursor ?? null);
-  const loadMore = async () => {
-    if (!next) return;
-    setLoading(true);
-    try {
-      const found = await readInbox(next);
-      setMore((now) => ({ items: [...(now?.items ?? []), ...found.items], next_cursor: found.next_cursor }));
-    } finally {
-      setLoading(false);
-    }
-  };
+  // A conversation that moved up between two reads is shown once.
+  const items = (inbox.data?.pages.flatMap((page) => page.items) ?? []).filter((card, at, all) => all.findIndex((one) => one.id === card.id) === at);
   return (
     <nav className="mf-dm-inbox" aria-label="Conversations">
       <span className="mf-community-label mf-dm-label">Conversations</span>
@@ -116,9 +109,9 @@ export function Inbox({ open, artists }: { open: string | null; artists: Readonl
           ))}
         </ul>
       ) : null}
-      {next ? (
-        <Button size="small" className="mf-dm-more" disabled={loading} onClick={() => void loadMore()}>
-          {loading ? "Loading…" : "More conversations"}
+      {inbox.hasNextPage ? (
+        <Button size="small" className="mf-dm-more" disabled={inbox.isFetchingNextPage} onClick={() => void inbox.fetchNextPage()}>
+          {inbox.isFetchingNextPage ? "Loading…" : "More conversations"}
         </Button>
       ) : null}
       <div className="mf-dm-inbox-foot">

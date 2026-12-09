@@ -344,6 +344,37 @@ describe("a conversation", () => {
     expect(screen.queryByText("Online now")).toBeNull();
   });
 
+  it("reads every loaded page again: a block reaches a row past the first page, which stays (CodeRabbit on #236)", async () => {
+    let blocked = false;
+    routed({
+      [OVERVIEW]: overview(),
+      "POST /api/community/live/ticket": TICKET,
+      [INBOX]: (request) =>
+        new URL(request.url).searchParams.get("cursor") === "p2"
+          ? { status: 200, body: { items: [conversation(C2, { blocked, with: { id: ANA, name: "Ana", badge: "Fan", page: null, online: !blocked } })], next_cursor: null } }
+          : {
+              status: 200,
+              body: { items: [conversation(C1, { with: { id: ARTIST, name: "J Tone", badge: "Artist", page: "/collective/j-tone", online: false } })], next_cursor: "p2" },
+            },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/messages", modules: [community], session: member });
+    await user.click(await screen.findByRole("button", { name: "More conversations" }));
+    const ana = async () => screen.findByRole("link", { name: /Ana/ });
+    await waitFor(async () => {
+      expect((await ana()).querySelector(".mf-dm-online")).not.toBeNull();
+    });
+    const live = await socket();
+    live.open();
+    blocked = true;
+    live.hear({ type: "dm.card", conversation: C2 });
+    await waitFor(async () => {
+      expect((await ana()).querySelector(".mf-dm-online")).toBeNull();
+    });
+    expect(screen.getByRole("link", { name: /J Tone/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More conversations" })).toBeNull();
+  });
+
   it("keeps earlier messages live: an edit, a delete, its own Delete and a reconnect's read (Codex on #233)", async () => {
     // The newest page, then the one before it: two of theirs and one of the reader's.
     let fixed = false;
