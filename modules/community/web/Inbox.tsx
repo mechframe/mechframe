@@ -92,8 +92,21 @@ export function Inbox({ open, artists }: { open: string | null; artists: Readonl
     queryFn: ({ pageParam }) => readInbox(pageParam || null),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
+  const client = useQueryClient();
+  const [loading, setLoading] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const blockedRef = useRef<HTMLButtonElement>(null);
+  const loadMore = async () => {
+    setLoading(true);
+    try {
+      // A read the socket began runs to its end first: fetchNextPage would cancel it and add the
+      // page to the rows it was replacing (CodeRabbit on #236).
+      if (client.isFetching({ queryKey: keys.inbox })) await inbox.refetch({ cancelRefetch: false });
+      await inbox.fetchNextPage({ cancelRefetch: false });
+    } finally {
+      setLoading(false);
+    }
+  };
   // A conversation that moved up between two reads is shown once.
   const items = (inbox.data?.pages.flatMap((page) => page.items) ?? []).filter((card, at, all) => all.findIndex((one) => one.id === card.id) === at);
   return (
@@ -110,8 +123,8 @@ export function Inbox({ open, artists }: { open: string | null; artists: Readonl
         </ul>
       ) : null}
       {inbox.hasNextPage ? (
-        <Button size="small" className="mf-dm-more" disabled={inbox.isFetchingNextPage} onClick={() => void inbox.fetchNextPage()}>
-          {inbox.isFetchingNextPage ? "Loading…" : "More conversations"}
+        <Button size="small" className="mf-dm-more" disabled={loading} onClick={() => void loadMore()}>
+          {loading ? "Loading…" : "More conversations"}
         </Button>
       ) : null}
       <div className="mf-dm-inbox-foot">

@@ -375,6 +375,43 @@ describe("a conversation", () => {
     expect(screen.queryByRole("button", { name: "More conversations" })).toBeNull();
   });
 
+  it("lets a refresh the socket began finish before More conversations adds a page (CodeRabbit on #236)", async () => {
+    let blocked = false;
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    const sent = routed({
+      [OVERVIEW]: overview(),
+      "POST /api/community/live/ticket": TICKET,
+      [INBOX]: async (request) => {
+        if (new URL(request.url).searchParams.get("cursor") === "p2") return { status: 200, body: { items: [conversation(C2)], next_cursor: null } };
+        if (blocked) await held;
+        return { status: 200, body: { items: [conversation(C1, { blocked, with: { id: ANA, name: "Ana", badge: "Fan", page: null, online: !blocked } })], next_cursor: "p2" } };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/messages", modules: [community], session: member });
+    const row = (id: string) => document.querySelector(`a[href="/community/messages/${id}"]`);
+    await waitFor(() => {
+      expect(row(C1)?.querySelector(".mf-dm-online")).not.toBeNull();
+    });
+    const live = await socket();
+    live.open();
+    blocked = true;
+    live.hear({ type: "dm.card", conversation: C1 });
+    const firsts = () => sent.filter((each) => each.url.endsWith("/api/community/dms")).length;
+    await waitFor(() => {
+      expect(firsts()).toBe(2);
+    });
+    await user.click(screen.getByRole("button", { name: "More conversations" }));
+    release();
+    await waitFor(() => {
+      expect(row(C2)).not.toBeNull();
+    });
+    expect(row(C1)?.querySelector(".mf-dm-online")).toBeNull();
+  });
+
   it("keeps earlier messages live: an edit, a delete, its own Delete and a reconnect's read (Codex on #233)", async () => {
     // The newest page, then the one before it: two of theirs and one of the reader's.
     let fixed = false;
