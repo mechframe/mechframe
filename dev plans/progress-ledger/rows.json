@@ -236,7 +236,7 @@
    "status_label": "Waiting",
    "prs": "",
    "decisions": "",
-   "note": "Invites before the site's step 4; API keys after"
+   "note": "Invites before the site's step 4; API keys after. After step 11, contract first, when the owner says (2026-12-08)"
   },
   {
    "milestone": "MechFrame v1.0",
@@ -246,11 +246,11 @@
    "gate": "not passed",
    "step_order": 11,
    "step": "11. Abuse protection, deletion and data export",
-   "status": "waiting",
-   "status_label": "Waiting",
+   "status": "next",
+   "status_label": "Next",
    "prs": "",
    "decisions": "",
-   "note": "Before the site's launch at step 5"
+   "note": "Before the site's launch at step 5. The owner chose it next (2026-12-08): its contract first, for approval, then test-first from the 5 contract cases it owns"
   },
   {
    "milestone": "MechFrame v1.0",
