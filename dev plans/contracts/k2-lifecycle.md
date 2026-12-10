@@ -44,10 +44,10 @@ A hook that raises rolls back that account alone. It's logged with the module's 
 Races are settled by the account's row lock, taken in `accounts.lock`'s order:
 - A sign-in, a step-up or a request that waited on the lock while the job deleted the row finds no row once it gets the lock. It answers as for an unknown account (sign-in) or 401 `kernel.not_signed_in`, never a 500.
 - An export queued before the deletion and run after it writes nothing and mails nothing. `exports._made` already returns once the account is gone; a test holds it there.
-- An export try already collecting when the deletion runs can store its ZIP afterwards. Its row stays (D) under its own key (`exports.storage_key`), so the hourly `kernel.prune_exports` deletes that file even when the try's own delete fails (CodeRabbit on #239).
+- An export try already collecting when the deletion runs can store its ZIP afterwards. Its row stays (D) under its own key (`exports.storage_key`), and the hourly `kernel.prune_exports` leaves a row whose `kernel.privacy_export` job is still queued or running, between retries included. It already tells live jobs apart from stuck ones. So the prune deletes the row and its key's file only once no try can store a ZIP any more, even when a try's own delete failed (CodeRabbit on #239, twice).
 
 **D. The kernel's own data.**
-- `kernel_export`: a ready copy's file is deleted at once. Every copy of the account's is marked `failed` with `expires_at` set to now, so the next hourly prune deletes the row with its key's file (the prune already takes rows by `expires_at`). The row isn't deleted in the job, so a ZIP a running try stores afterwards is still found by its key.
+- `kernel_export`: a ready copy's file is deleted at once. Every copy of the account's is marked `failed` with `expires_at` set to now, so the first hourly prune after its job has ended deletes the row with its key's file (the prune already takes rows by `expires_at`). The row isn't deleted in the job, so a ZIP a running try stores afterwards is still found by its key.
 - `kernel_moderation_report`: the person's reports keep their reason and lose their `note`. The reporter's id stays plain, as ids do in the audit log, so the case's counts and open queue don't change.
 - `kernel_moderation_case`: what the person wrote, as cases quote it (§8, 4).
 - `kernel_audit_event`: the entries keep their ids (§8, 3).
@@ -90,7 +90,7 @@ The downgrade drops both. It's not destructive.
   - `auth/routes.py` (the cancel's audit entry and mail);
   - `auth/mails.py` (three templates);
   - `kernel/backend/kernel/moderation.py` (`forget(db, user_id)`, called from `deletion.py`);
-  - `kernel/backend/kernel/privacy.py` (`by_account(user_id) -> Subject`) and `auth/exports.py` (the account's copies failed, with `expires_at` now);
+  - `kernel/backend/kernel/privacy.py` (`by_account(user_id) -> Subject`) and `auth/exports.py` (the account's copies failed, with `expires_at` now; the prune leaves a row whose job is live);
   - `kernel/backend/kernel/audit.py` (the scrub, if chosen);
   - the migration.
 - **Harness:** `harness/probe.py`, `harness/testing.py`.
@@ -125,7 +125,7 @@ The downgrade drops both. It's not destructive.
   - the last owner is refused, and a second owner's request is taken; two owners asking at once, each the other's only fellow owner, leave one taken and one refused;
   - an unconfirmed address is refused (403 `auth.email_unverified`);
   - an account whose address an undo put back unconfirmed during the grace has its own data erased by its id (the probe's notes), while a guest's contact message and order held at that address stay;
-  - an export try that collected before the deletion and stores its ZIP after leaves no file once the prune has run, even when its own delete fails;
+  - an export try that collected before the deletion and stores its ZIP after leaves no file once the prune has run, even when its own delete fails; and a prune run before the try stores its ZIP leaves the row, then removes it and the file once the job has ended;
   - the request ends every session and voids the live codes and links, but not an undo link;
   - each sign-in method cancels a deletion, with its audit entry and mail, while a sign-in stopped at the second factor doesn't;
   - after 14 days and 1 minute, every module's hook runs, the row and its factors are gone, the address can sign up again and `auth.user.deleted` is heard once;
