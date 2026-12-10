@@ -18,6 +18,7 @@
   - SERIALIZABLE transactions with retries. Not taken: the site runs READ COMMITTED, and a retry machine for two calls is more than they need.
   - A lock on every `find`. Not taken: display reads would take locks and wait for nothing.
 - **Consequences:**
+  - A holder's delete is safe only against pointers that pin: a site that upgrades media or downloads keeps the race with featured older than 0.2.3 or shop older than 0.1.4, and nothing refuses that pair, since a manifest's `conflicts` names modules, not versions. Each holder's `MODULE.md` names it as a Known limit, and a site upgrades the pointers with the holders (CodeRabbit on #240).
   - Postgres doesn't enforce the rules: a module that forgets the flag is unguarded. Each pointer's and holder's tests check that its save or delete holds the lock, and `skills/module-contract-lint` names the rule; the owner's account copy of the skill waits for the next skill batch (`docs/SKILL-BACKLOG.md`).
   - At most 200 locks a call go into Postgres's shared lock table, freed at the transaction's end.
   - media's images are untouched: `media_use` already guards them with a `RESTRICT` foreign key, outside hook 11.

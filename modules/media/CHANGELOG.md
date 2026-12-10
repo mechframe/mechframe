@@ -2,7 +2,7 @@
 
 ## 0.2.5
 
-- Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a video's delete reads its uses with `kernel.refs.uses(..., deleting=True)`, after locking its row, so a player saving it meanwhile waits, then finds it gone, and a save already under way is waited for and its placement seen. A video can no longer be deleted as a player places it.
+- Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a video's delete reads its uses with `kernel.refs.uses(..., deleting=True)`, after locking its row, so a player saving it meanwhile waits, then finds it gone, and a save already under way is waited for and its placement seen. A video can no longer be deleted as a player places it, against featured 0.2.3 or later, which pins what a player places: a site on an older featured upgrades it too, or the race stays, as the new Known limit says (CodeRabbit on #240).
 - Tests: a delete holds off a save placing the video until it ends, seen failing first, and failing again with the lock taken out.
 
 ## 0.2.4
