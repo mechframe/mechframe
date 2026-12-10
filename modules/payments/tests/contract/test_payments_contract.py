@@ -269,8 +269,12 @@ async def test_a_bad_or_stale_signature_is_refused_and_changes_nothing(browser: 
     event = _completed(await browser.session_of(made["id"]), "evt_test_" + unique("sig")[-12:])
     for how in (
         {"secret": "whsec_" + "notThisSitesSigningSecret01"},
+        # Stripe's window is 300 s. 301 catches a wider window: a second boundary
+        # between signing and checking only adds to its gap. The future side stays
+        # at -330: signed and checked in whole seconds, -301 could read as 300.
         {"age": 301},
-        {"age": -301},
+        {"age": 330},
+        {"age": -330},
         {"signature": "t=1,v1=" + "0" * 64},
         {"signature": ""},
     ):

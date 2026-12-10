@@ -8,7 +8,7 @@ Written 2026-12-08 by the main lane (M5b), from the verified state. You are the 
 
 ## The state (verified at M5b's close)
 
-- **`main`:** the main lane's close-out, #237, on top of 8f042b23 (#235, K2 step 9's backend, which added `kernel_0018` and decision 0095).
+- **`main`:** #238 (CI's Python job to 45 min; payments' stale-signature flake) on the main lane's close-out, #237, on top of 8f042b23 (#235, K2 step 9's backend, which added `kernel_0018` and decision 0095).
 - **#236** (community 0.2.1, `feat/community-021`, 9ecc4540 at the close): CI was green and VM Website cleared it. CodeRabbit then left two minor findings: a block didn't reach the other side's open conversation live, and a thread root's mention opened two cards. The last side-lane session was fixing them inside `modules/community/`. Check `gh pr view 236` and its worktree before redoing anything.
 - **Nothing is deployed.** The other open PRs: none.
 
