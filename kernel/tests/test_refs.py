@@ -1,23 +1,26 @@
 """Item references (decision 0072, hook 11; `dev plans/contracts/featured.md`
-Â§2, "The hook"): a module's `refs.py`'s `REFS`, found by `load_module`, checked
+§2, "The hook"): a module's `refs.py`'s `REFS`, found by `load_module`, checked
 at the start, and read through `kernel.refs` for the modules that are on;
 its `USES` (decision 0081) and `PAGES`, an account's page (decision 0090)."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 import textwrap
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import AsyncIterator, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import refs
+from kernel import refs, search
+from kernel.db import Database
 from kernel.modules import InstalledModule, Manifest, load_module
 
 ALBUM = uuid.UUID("11111111-1111-4111-8111-111111111111")
@@ -66,6 +69,15 @@ class Switches:
 
     async def on(self, db: Any, *, fresh: bool = False) -> frozenset[str]:
         return self.on_now
+
+
+@pytest.fixture(autouse=True)
+def kept() -> Iterator[None]:
+    """What stood before a test installs its own, put back after it: an
+    empty install would wipe what a session's app installed earlier."""
+    before = (refs._sources, refs._switches, refs._pointers, refs._pages)
+    yield
+    refs.install(before[0], before[1], pointers=before[2], pages=before[3])
 
 
 @pytest.fixture
@@ -370,14 +382,6 @@ def _paging(module_id: str, *pages: Any) -> InstalledModule:
     return InstalledModule(_module(module_id).manifest, account_pages=tuple(pages))
 
 
-@pytest.fixture
-def kept() -> Iterator[None]:
-    """What stood before a test installs its own, put back after it."""
-    before = (refs._sources, refs._switches, refs._pointers, refs._pages)
-    yield
-    refs.install(before[0], before[1], pointers=before[2], pages=before[3])
-
-
 def test_only_a_module_with_pages_gives_them() -> None:
     members = MemberPages({})
     found = refs.build_pages([_paging("members", members), _module("music", Tracks())])
@@ -504,3 +508,189 @@ async def test_a_failing_source_is_no_page_and_the_next_still_answers(
     assert "DBAPIError" in logged
     assert "division by zero" not in logged  # the error's type, never its message
     assert "b-answers" in logged
+
+
+# --- pins and deletes: a delete can't race a new reference (decision 0092) ------------------
+
+SHELF = "kernel_refs_race"
+FIRST = uuid.UUID("55555555-5555-4555-8555-555555555555")
+SECOND = uuid.UUID("66666666-6666-4666-8666-666666666666")
+TRY = {
+    True: text("SELECT pg_try_advisory_xact_lock_shared(:kind, :key)"),
+    False: text("SELECT pg_try_advisory_xact_lock(:kind, :key)"),
+}
+
+
+def _key(each: uuid.UUID) -> int:
+    """A thing's lock, as the contract gives it: `type:id`'s crc32, as kernel.search makes one."""
+    return search.lock_key("music.track", each)
+
+
+async def _free(database: Database, each: uuid.UUID, *, shared: bool) -> bool:
+    """Whether another connection could take the thing's lock now: tried, then let go."""
+    async with database.sessions() as other:
+        got = await other.scalar(TRY[shared], {"kind": 84712036, "key": _key(each)})
+        await other.rollback()
+    return bool(got)
+
+
+class Shelf(refs.Source):
+    """music's tracks, rows of a real table, so a read sees only what's committed."""
+
+    type = "music.track"
+    label = "Tracks"
+
+    async def find(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref]:
+        there = await db.scalars(
+            text(
+                "SELECT id FROM kernel_refs_race WHERE kind = 'thing' AND id = ANY(CAST(:ids AS uuid[]))"
+            ),
+            {"ids": list(ids)},
+        )
+        return {each: refs.Ref(each, "Track", "", None, None, True) for each in there}
+
+    async def pick(
+        self, db: AsyncSession, q: str | None, *, cursor: str | None, limit: int
+    ) -> refs.RefPage:
+        return {"items": [], "next_cursor": None}
+
+
+class Lists(refs.Pointer):
+    """A players module's lists of tracks, rows of the same table."""
+
+    async def uses(
+        self, db: AsyncSession, type: str, ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, list[refs.Use]]:
+        placed = await db.scalars(
+            text(
+                "SELECT id FROM kernel_refs_race WHERE kind = 'use' AND id = ANY(CAST(:ids AS uuid[]))"
+            ),
+            {"ids": list(ids)},
+        )
+        return {each: [refs.Use("Lists player", "/admin/lists")] for each in placed}
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def shelf(database: Database) -> AsyncIterator[Database]:
+    """The table, holding FIRST as a track, with music and players on."""
+    async with database.sessions() as db:
+        await db.execute(text("DROP TABLE IF EXISTS kernel_refs_race"))
+        await db.execute(
+            text("CREATE TABLE kernel_refs_race (id uuid NOT NULL, kind text NOT NULL)")
+        )
+        await db.execute(text("INSERT INTO kernel_refs_race VALUES (:id, 'thing')"), {"id": FIRST})
+        await db.commit()
+    refs.install(
+        refs.build([_module("music", Shelf())]),
+        None,
+        pointers=refs.build_pointers([_pointing("players", Lists())]),
+    )
+    try:
+        yield database
+    finally:
+        async with database.sessions() as db:
+            await db.execute(text("DROP TABLE kernel_refs_race"))
+            await db.commit()
+
+
+async def _waits(task: asyncio.Task[Any], what: str) -> None:
+    await asyncio.sleep(0.5)
+    assert not task.done(), f"{what} didn't wait for the lock"
+
+
+@pytest.mark.db
+async def test_a_pin_holds_off_a_delete_but_not_another_pin(shelf: Database) -> None:
+    async with shelf.sessions() as saving:
+        found = await refs.find(saving, "music.track", [FIRST], pin=True)
+        assert set(found) == {FIRST}
+        assert not await _free(shelf, FIRST, shared=False)  # a delete waits
+        assert await _free(shelf, FIRST, shared=True)  # another save doesn't
+        await saving.commit()
+    assert await _free(shelf, FIRST, shared=False)  # until the transaction ends
+    async with shelf.sessions() as reading:
+        await refs.find(reading, "music.track", [FIRST])  # a read for display takes none
+        assert await _free(shelf, FIRST, shared=False)
+
+
+@pytest.mark.db
+async def test_a_delete_holds_off_a_pin(shelf: Database) -> None:
+    async with shelf.sessions() as deleting:
+        assert await refs.uses(deleting, "music.track", [FIRST], deleting=True) == {}
+        assert not await _free(shelf, FIRST, shared=True)
+        await deleting.rollback()
+    assert await _free(shelf, FIRST, shared=True)
+    async with shelf.sessions() as showing:
+        await refs.uses(showing, "music.track", [FIRST])  # "Used in" takes none
+        assert await _free(shelf, FIRST, shared=True)
+
+
+@pytest.mark.db
+async def test_a_delete_waiting_on_a_pin_then_sees_its_use(shelf: Database) -> None:
+    async with shelf.sessions() as saving:
+        assert set(await refs.find(saving, "music.track", [FIRST], pin=True)) == {FIRST}
+        await saving.execute(
+            text("INSERT INTO kernel_refs_race VALUES (:id, 'use')"), {"id": FIRST}
+        )
+
+        async def delete() -> dict[uuid.UUID, list[refs.Use]]:
+            async with shelf.sessions() as deleting:
+                return await refs.uses(deleting, "music.track", [FIRST], deleting=True)
+
+        waiting = asyncio.create_task(delete())
+        await _waits(waiting, "the delete")
+        await saving.commit()
+    assert await waiting == {FIRST: [refs.Use("Lists player", "/admin/lists")]}
+
+
+@pytest.mark.db
+async def test_a_pin_waiting_on_a_delete_then_finds_it_gone(shelf: Database) -> None:
+    async with shelf.sessions() as deleting:
+        assert await refs.uses(deleting, "music.track", [FIRST], deleting=True) == {}
+        await deleting.execute(text("DELETE FROM kernel_refs_race WHERE id = :id"), {"id": FIRST})
+
+        async def save() -> dict[uuid.UUID, refs.Ref]:
+            async with shelf.sessions() as saving:
+                return await refs.find(saving, "music.track", [FIRST], pin=True)
+
+        waiting = asyncio.create_task(save())
+        await _waits(waiting, "the save")
+        await deleting.commit()
+    assert await waiting == {}
+
+
+@pytest.mark.db
+async def test_deletes_of_the_same_things_in_any_order_never_deadlock(shelf: Database) -> None:
+    backwards = sorted([FIRST, SECOND], key=_key, reverse=True)  # given against the locks' order
+    async with shelf.sessions() as first, shelf.sessions() as second:
+        await refs.uses(first, "music.track", [backwards[1]], deleting=True)
+
+        async def both() -> None:
+            await refs.uses(second, "music.track", backwards, deleting=True)
+
+        waiting = asyncio.create_task(both())
+        await _waits(waiting, "the second delete")
+        # Taken in their order, the second holds nothing yet, so the first takes the other.
+        await asyncio.wait_for(refs.uses(first, "music.track", [backwards[0]], deleting=True), 5)
+        await first.commit()
+        await asyncio.wait_for(waiting, 5)
+        await second.rollback()
+
+
+@pytest.mark.db
+async def test_the_checks_come_before_any_lock(shelf: Database) -> None:
+    many = [FIRST, *(uuid.uuid4() for _ in range(refs.MAX_IDS))]
+    async with shelf.sessions() as db:
+        with pytest.raises(refs.UnknownType):
+            await refs.find(db, "radio.show", [FIRST], pin=True)
+        with pytest.raises(ValueError, match="At most"):
+            await refs.find(db, "music.track", many, pin=True)
+        with pytest.raises(ValueError, match="At most"):
+            await refs.uses(db, "music.track", many, deleting=True)
+        with pytest.raises(ValueError, match="type"):
+            await refs.uses(db, "Music", [FIRST], deleting=True)
+        assert await _free(shelf, FIRST, shared=False)
+        await db.rollback()
+
+
+def test_the_lock_class_is_the_kernels_next() -> None:
+    assert refs.LOCK_CLASS == 84712036

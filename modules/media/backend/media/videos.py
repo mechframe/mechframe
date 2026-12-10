@@ -335,9 +335,13 @@ def as_public(video: MediaVideo, pictured: dict[uuid.UUID, public.Picture]) -> d
     }
 
 
-async def used_in(db: AsyncSession, video_id: uuid.UUID) -> list[refs.Use]:
-    """Where other modules place the video (hook 11's `USES`)."""
-    return (await refs.uses(db, TYPE, [video_id])).get(video_id, [])
+async def used_in(
+    db: AsyncSession, video_id: uuid.UUID, *, deleting: bool = False
+) -> list[refs.Use]:
+    """Where other modules place the video (hook 11's `USES`). `deleting`
+    holds off a save placing it until the delete's transaction ends, so the
+    save then finds it gone (decision 0092)."""
+    return (await refs.uses(db, TYPE, [video_id], deleting=deleting)).get(video_id, [])
 
 
 async def find(db: AsyncSession, ids: Sequence[uuid.UUID]) -> list[MediaVideo]:
@@ -714,7 +718,7 @@ async def delete(db: AsyncSession, video_id: uuid.UUID, *, by: uuid.UUID) -> Non
     """The video gone, once nothing places it (409 `media.in_use` naming the
     places); its files after the commit."""
     video = await get(db, video_id, lock=True)
-    places = await used_in(db, video_id)
+    places = await used_in(db, video_id, deleting=True)
     if places:
         raise Problem(
             "media.in_use",

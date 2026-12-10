@@ -9,9 +9,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from media import refs as media_refs
-from media import service
+from media import service, videos
 from media.models import MediaVideo
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from kernel import Database, refs
 
 from ..conftest import Bucket, make_person, unique_image
 
@@ -76,3 +79,28 @@ async def test_find_answers_with_the_bucket_off_a_picked_poster_too(
     assert found[video.id].title == "Live"
     assert found[video.id].image is None
     assert found[video.id].line == "Uploaded, 3:12, no captions yet"
+
+
+async def test_a_delete_holds_off_a_player_saving_the_video_until_it_ends(
+    db: AsyncSession, database: Database
+) -> None:
+    # Decision 0092: featured's save waits for it, then finds the video gone.
+    person = await make_person(db)
+    video = _video(person, "Doomed", datetime.now(UTC))
+    db.add(video)
+    await db.commit()
+    video_id = video.id  # the rollback below expires the row
+
+    async def pinnable() -> bool:
+        async with database.sessions() as other:
+            got = await other.scalar(
+                text("SELECT pg_try_advisory_xact_lock_shared(:kind, :key)"),
+                {"kind": refs.LOCK_CLASS, "key": refs.lock_key(videos.TYPE, video_id)},
+            )
+            await other.rollback()
+        return bool(got)
+
+    await videos.delete(db, video_id, by=person)
+    assert not await pinnable()
+    await db.rollback()
+    assert await pinnable()

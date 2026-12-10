@@ -39,6 +39,12 @@ where it places them (decision 0081), so the module that owns them shows
 
     USES = (Lists(),)
 
+A save and a delete of the same thing queue rather than race (decision 0092):
+the module that points checks each thing it newly stores with
+`kernel.refs.find(db, type, ids, pin=True)`, in the transaction that stores
+it; the module that owns the things locks its row, then reads
+`kernel.refs.uses(db, type, ids, deleting=True)` before it deletes.
+
 A module with a public page for a person (roster's member page) may say
 which account each belongs to (decision 0090), so a module that shows names
 (community's) links them through `kernel.refs.pages`, without importing it:

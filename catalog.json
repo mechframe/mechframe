@@ -173,7 +173,7 @@
     {
       "id": "downloads",
       "name": "Downloads",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "status": "experimental",
       "category": "commerce",
       "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
@@ -218,7 +218,7 @@
     {
       "id": "featured",
       "name": "Featured",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "status": "experimental",
       "category": "content",
       "summary": "Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.",
@@ -242,7 +242,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -385,7 +385,7 @@
     {
       "id": "shop",
       "name": "Shop",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "status": "experimental",
       "category": "commerce",
       "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",

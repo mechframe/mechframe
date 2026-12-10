@@ -272,10 +272,12 @@ async def add_file(db: AsyncSession, *, upload_id: str, title: str, by: uuid.UUI
     return file
 
 
-async def _uses_of(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[refs.Use]]:
+async def _uses_of(
+    db: AsyncSession, ids: Sequence[uuid.UUID], *, deleting: bool = False
+) -> dict[uuid.UUID, list[refs.Use]]:
     if not ids:
         return {}
-    return await refs.uses(db, TYPE, ids)
+    return await refs.uses(db, TYPE, ids, deleting=deleting)
 
 
 async def _grant_counts(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
@@ -361,7 +363,8 @@ async def delete_file(db: AsyncSession, file_id: uuid.UUID, *, by: uuid.UUID) ->
     """The file gone, from the bucket after the commit: 409 `downloads.in_use`
     while a product sells it (`uses`) or anyone may download it (`grants`)."""
     file = await get_file(db, file_id, lock=True)
-    uses = (await _uses_of(db, [file.id])).get(file.id, [])
+    # A save that would sell it waits for this delete, then finds it gone (decision 0092).
+    uses = (await _uses_of(db, [file.id], deleting=True)).get(file.id, [])
     grants = (await _grant_counts(db, [file.id])).get(file.id, 0)
     if uses or grants:
         where = [use.label for use in uses]

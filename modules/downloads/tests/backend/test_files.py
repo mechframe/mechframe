@@ -10,9 +10,9 @@ from datetime import timedelta
 import pytest
 from downloads import service
 from downloads.models import File
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, text
 
-from kernel import Database, Problem, clock
+from kernel import Database, Problem, clock, refs
 
 from .conftest import a_file, an_account, paid
 
@@ -88,3 +88,27 @@ async def test_a_file_bought_once_is_held_by_its_grant_alone(
     async with database.sessions() as db:
         left = set((await db.scalars(select(File.id).where(File.id.in_([file_id, spare])))).all())
     assert left == {file_id}
+
+
+async def _pinnable(database: Database, file_id: uuid.UUID) -> bool:
+    """Whether a save could pin the file now (hook 11's lock, decision 0092): tried, then let go."""
+    async with database.sessions() as other:
+        got = await other.scalar(
+            text("SELECT pg_try_advisory_xact_lock_shared(:kind, :key)"),
+            {"kind": refs.LOCK_CLASS, "key": refs.lock_key(service.TYPE, file_id)},
+        )
+        await other.rollback()
+    return bool(got)
+
+
+async def test_a_delete_holds_off_a_save_that_would_sell_the_file_until_it_ends(
+    database: Database, installed: None
+) -> None:
+    # Decision 0092: shop's save waits for it, then finds the file gone.
+    staff = await an_account(database, f"staff-{uuid.uuid4().hex[:8]}@example.test")
+    file_id = await a_file(database, "Doomed")
+    async with database.sessions() as db:
+        await service.delete_file(db, file_id, by=staff)
+        assert not await _pinnable(database, file_id)
+        await db.rollback()
+    assert await _pinnable(database, file_id)
