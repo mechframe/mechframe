@@ -10,7 +10,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-08)
+## Current state (2026-12-10)
 
 - **v1.0 is at 85%** (53 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029). Step 9's backend, outside sign-in, is in (#235, decision 0095; `dev plans/contracts/k2-oauth.md`); its web waits for VM Website's boards. Step 11 is next, contract first (the owner, 2026-12-08), then step 10.
@@ -31,7 +31,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.1 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.4 |
   | payments, shop, downloads | 0.1.5, 0.1.3, 0.1.2 |
-  | community | 0.2.0 |
+  | community | 0.2.1 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -45,8 +45,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates; 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards; 0.1.3 (#228, b7157bd), VM Website's board check of 0.1.1;
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232).
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
-- **Next, main lane** (`dev plans/2026-12-08-next-session-m5c-k2-step11-contract.md`): K2 step 11's contract (deletion with its grace, data export, abuse protection, the remaining security mails) for the owner's approval, then test-first from its 5 contract cases. Step 9's web when VM Website's boards are drawn; step 10 after 11, on the owner's word.
-- **Side lane** (`dev plans/2026-12-08-side-lane-m28-community-then-221.md`): community 0.2.0, direct messages, is in (#233); 0.2.1 (VM Website's measure of 0.2.0, DM2, CM3's Artist links) lands after VM Website's measure; then #221's two kernel contracts on the owner's word. Account pages, hook 11's third part, are in (#229, decision 0090).
+- **Next, main lane** (`dev plans/2026-12-08-next-session-m5c-k2-step11-contract.md`): K2 step 11's contract is written (`dev plans/contracts/k2-lifecycle.md`): account deletion with its 14-day grace, plus a census of the export, abuse protection and security mails, which are already built. It waits on the owner's five answers, then is built test-first from its 5 contract cases. Step 9's web when VM Website's boards are drawn; step 10 after 11, on the owner's word.
+- **Side lane** (`dev plans/2026-12-08-side-lane-m28-community-then-221.md`): community 0.2.0, direct messages, is in (#233), and 0.2.1 (VM Website's measure of 0.2.0, DM2, CM3's Artist links) is in (#236, 3aaca9e1). Next: #221's two kernel contracts, on the owner's word. Account pages, hook 11's third part, are in (#229, decision 0090).
   - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2, measured and deployed by VM Website.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
