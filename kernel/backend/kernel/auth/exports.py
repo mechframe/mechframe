@@ -254,7 +254,30 @@ async def _made(ctx: jobs.Context, export_id: uuid.UUID) -> None:
     # Made in a thread: compressing a big copy would hold the event loop
     # (CodeRabbit on #109).
     data = await asyncio.to_thread(privacy.archive, files, at=clock.now())
-    # Stored outside any session: an upload holds no connection.
+    # Stored, then checked, in a task the try's running out of time doesn't
+    # stop: an upload's thread goes on regardless, so the check after it must
+    # too, or a ZIP landing after a deletion and the prune took its row would
+    # stay with nothing to find it (CodeRabbit on #241).
+    storing = asyncio.ensure_future(_store(ctx, export_id, data, modules=len(files) - 1))
+    _storing.add(storing)
+    storing.add_done_callback(_stored)
+    await asyncio.shield(storing)
+
+
+#: Stores still at work: the loop holds a task only weakly.
+_storing: set[asyncio.Future[None]] = set()
+
+
+def _stored(storing: asyncio.Future[None]) -> None:
+    _storing.discard(storing)
+    if not storing.cancelled() and storing.exception() is not None:
+        log.warning("A copy's store failed: %s", type(storing.exception()).__name__)
+
+
+async def _store(ctx: jobs.Context, export_id: uuid.UUID, data: bytes, *, modules: int) -> None:
+    """Stores the ZIP outside any session (an upload holds no connection),
+    then records it and mails its owner, or deletes it if its copy went or
+    was failed meanwhile."""
     key = storage_key(export_id)
     await storage.put(key, data, content_type="application/zip", filename="your-data.zip")
     async with ctx.sessions() as db:
@@ -284,7 +307,7 @@ async def _made(ctx: jobs.Context, export_id: uuid.UUID) -> None:
             "auth.data_export_ready",
             "success",
             subject=user.id,
-            details={"export_id": str(export_id), "modules": len(files) - 1},
+            details={"export_id": str(export_id), "modules": modules},
         )
         await db.commit()
 

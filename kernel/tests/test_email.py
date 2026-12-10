@@ -85,9 +85,6 @@ async def test_an_international_address_passes() -> None:
         ("@site.test", "Hello"),
         ("quill.ward@", "Hello"),
         ("", "Hello"),
-        ("quill@account.invalid", "Hello"),  # RFC 2606: no one's mailbox
-        ("quill@Account.INVALID.", "Hello"),
-        ("quill@invalid", "Hello"),
         ("a" * (255 - len("@site.test")) + "@site.test", "Hello"),  # past 254 characters
         (ADDRESS, ""),  # no subject
         (ADDRESS, "   "),

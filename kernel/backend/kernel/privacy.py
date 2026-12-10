@@ -54,16 +54,18 @@ class Subject:
     email: str
 
 
-#: RFC 2606's `.invalid` is no one's mailbox, and the account's id in front
-#: makes the address no other account's either.
+#: RFC 2606's `.invalid` is no one's mailbox.
 _NO_ONES = "account.invalid"
 
 
 def by_account(user_id: uuid.UUID) -> Subject:
-    """The account found by its id alone: its address is
-    `<id>@account.invalid`, which no row held by address matches. For an
-    account whose own address isn't confirmed (decision 0096)."""
-    return Subject(user_id, f"{user_id}@{_NO_ONES}")
+    """The account found by its id alone, for an account whose own address
+    isn't confirmed (decision 0096): its address is the id in angle brackets
+    at `account.invalid`, which no row held by address matches. The kernel's
+    address check (`email.is_address`) has refused `<` and `>` since it was
+    written, so no form has ever stored one, whatever it stored before
+    (CodeRabbit on #241, twice); the id makes it no other account's."""
+    return Subject(user_id, f"<{user_id}>@{_NO_ONES}")
 
 
 class EraseFailed(Exception):

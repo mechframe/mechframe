@@ -625,6 +625,12 @@ async def test_an_address_unconfirmed_by_the_due_date_is_erased_by_its_account_a
     own data goes by its id (Codex and CodeRabbit on #239)."""
     person = await _person(site)
     note, thing = await _probe_data(site, person)
+    # A guest's row at the address an account alone was once found at, which
+    # the forms took before this: it stays too (CodeRabbit on #241).
+    older = f"{person.id}@account.invalid"
+    async with site.db() as db:
+        db.add(probe.ProbeGrant(thing=thing, email=older))
+        await db.commit()
     assert (await _ask(person)).status_code == 202
     async with site.db() as db:
         await db.execute(update(User).where(User.id == person.id).values(email_verified_at=None))
@@ -636,7 +642,7 @@ async def test_an_address_unconfirmed_by_the_due_date_is_erased_by_its_account_a
         written = await db.get(probe.ProbeNote, note)
     assert written is not None
     assert written.author_id is None
-    assert await _grants(site, thing) == [(None, person.email.lower())]
+    assert set(await _grants(site, thing)) == {(None, older), (None, person.email.lower())}
     [entry] = await _audit(site, "auth.user.deleted", person.id)
     assert entry.details == {"by": "account"}
     gone = [m for m in await _mails(site, person.email) if m.subject.endswith("has been deleted")]
@@ -646,8 +652,8 @@ async def test_an_address_unconfirmed_by_the_due_date_is_erased_by_its_account_a
 def test_an_account_alone_is_found_at_an_address_that_is_no_ones() -> None:
     user_id = uuid.uuid4()
     subject = privacy.by_account(user_id)
-    assert subject == privacy.Subject(user_id, f"{user_id}@account.invalid")
-    # No form takes it, so no row held by address can be at it (CodeRabbit on #241).
+    assert subject == privacy.Subject(user_id, f"<{user_id}>@account.invalid")
+    # No form has ever taken it, so no row held by address can be at it (CodeRabbit on #241).
     assert not is_address(subject.email)
 
 
@@ -748,6 +754,58 @@ async def test_a_zip_stored_after_the_deletion_goes_once_its_job_has_ended(
     assert bucket.files == {}
     async with site.db() as db:
         assert await db.get(ExportRow, copy) is None
+
+
+async def test_a_zip_landing_after_its_try_ran_out_of_time_goes(
+    site: Site, bucket: Bucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An upload's thread can't be stopped: a try whose time runs out while
+    it stores, once the deletion and the prune have taken its row, still
+    deletes the ZIP when it lands (CodeRabbit on #241)."""
+    person = await _person(site)
+    copy = await _copy(site, person)
+    uploading, landing = asyncio.Event(), asyncio.Event()
+    writes: list[asyncio.Task[None]] = []
+
+    async def write(key: str, data: Any, **kwargs: Any) -> None:
+        await landing.wait()
+        await bucket.put(key, data, **kwargs)
+
+    async def put(key: str, data: Any, **kwargs: Any) -> None:
+        # Like the store's thread, the write goes on when its caller stops waiting.
+        writes.append(asyncio.ensure_future(write(key, data, **kwargs)))
+        uploading.set()
+        await asyncio.shield(writes[-1])
+
+    monkeypatch.setattr(storage, "put", put)
+    trying = asyncio.create_task(exports._made(_context(site, exports.MAKE), copy))
+    await asyncio.wait_for(uploading.wait(), 5)
+    async with site.db() as db:
+        await exports.forget(db, person.id)
+        await db.execute(
+            update(Job)
+            .where(Job.name == exports.MAKE.name, Job.key == str(copy))
+            .values(state="dead")
+        )
+        await db.commit()
+    await _run(site, exports.PRUNE)
+    async with site.db() as db:
+        assert await db.get(ExportRow, copy) is None
+    deleted = asyncio.Event()
+
+    async def delete(key: str, **kwargs: Any) -> None:
+        await bucket.delete(key, **kwargs)
+        deleted.set()
+
+    monkeypatch.setattr(storage, "delete", delete)
+    trying.cancel()  # its time ran out
+    with pytest.raises(asyncio.CancelledError):
+        await trying
+    landing.set()
+    await asyncio.gather(*writes)
+    await asyncio.wait_for(deleted.wait(), 5)
+    await asyncio.gather(*exports._storing)  # its session closed too, before the loop goes
+    assert bucket.files == {}
 
 
 async def test_every_copy_is_held_before_the_ready_ones_are_named(site: Site) -> None:
