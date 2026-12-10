@@ -269,8 +269,11 @@ async def test_a_bad_or_stale_signature_is_refused_and_changes_nothing(browser: 
     event = _completed(await browser.session_of(made["id"]), "evt_test_" + unique("sig")[-12:])
     for how in (
         {"secret": "whsec_" + "notThisSitesSigningSecret01"},
-        {"age": 301},
-        {"age": -301},
+        # Well past Stripe's 300 s either way: signed and checked in whole seconds,
+        # a second boundary between the two made -301 read as 300 and pass. The
+        # exact boundary is test_stripe_api.py's, at a fixed time.
+        {"age": 330},
+        {"age": -330},
         {"signature": "t=1,v1=" + "0" * 64},
         {"signature": ""},
     ):

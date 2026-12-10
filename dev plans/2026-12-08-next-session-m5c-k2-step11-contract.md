@@ -14,7 +14,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 ## 3. The state (verified at M5b's close)
 
-- **`main`:** the close-out's docs PR, #237, on top of 8f042b23 (#235, step 9's backend). The checkout is on `main`, clean.
+- **`main`:** #238 (CI's Python job to 45 min; a payments test's flake) on the close-out's #237 and 8f042b23 (#235, step 9's backend). The checkout is on `main`, clean.
 - **Open:** the side lane's #236 (community 0.2.1, `feat/community-021`, 9ecc4540 at the close), being fixed for two CodeRabbit findings. Run `gh pr list` to see where it stands.
 - **Deployed:** nothing of MechFrame's. VM Website's staging runs its own copy.
 - **Contract suite:** the 11 OAuth cases pass. 8 still wait: 5 on step 11, 2 on step 10's API keys, 1 on both. Progress: 85 % (53 of 62).

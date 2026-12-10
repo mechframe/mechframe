@@ -1,9 +1,9 @@
 # Handoff
 
 Overwritten every session. This one: 2026-12-08, Claude Code on the owner's machine, session M5b, the main lane (one context compaction partway through).
-- **Landed:** #235, K2 step 9's backend (outside sign-in, decision 0095), at 8f042b23; then this close-out's docs PR, #237.
+- **Landed:** #235, K2 step 9's backend (outside sign-in, decision 0095), at 8f042b23; then this close-out's docs PR, #237; then #238, CI's Python job to 45 minutes (a slow runner passed 30 three times) and payments' stale-signature contract case off a second boundary (±301 became ±330).
 - **The owner's answers (2026-12-08):** step 11's contract next, before step 10's invites and Google on staging; a link refused because another account has the identity lands on `next` with `oauth=taken` (not the contract's JSON 409); an address the provider hasn't verified makes no account (the threat review's change, kept).
-- **`main`** is #237 on top of 8f042b23 (#235). Open: the side lane's #236 only. Progress is 85 % to v1.0 (53 of 62 steps).
+- **`main`** is #238 on top of #237 and 8f042b23 (#235). Open: the side lane's #236 only. Progress is 85 % to v1.0 (53 of 62 steps).
 
 ## State
 
