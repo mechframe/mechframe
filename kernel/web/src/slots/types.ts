@@ -8,6 +8,7 @@
 import type { ComponentType } from "react";
 
 import { safeNext as onThisSite } from "../guards/next";
+import type { Permission } from "../session/permission";
 import type { IconName } from "../ui/icons";
 import type { MarkdownTools } from "../ui/MarkdownEditor";
 
@@ -107,8 +108,8 @@ export type RefUploadEntry = {
 export type LinkEntry = {
   label: string;
   to: string;
-  /** Hidden unless the person holds this permission. */
-  permission?: string;
+  /** Hidden unless the person holds this permission, or any one of an `anyOf`'s (decision 0097). */
+  permission?: Permission;
 };
 
 export type AdminLinkEntry = LinkEntry & {

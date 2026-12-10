@@ -126,6 +126,34 @@ describe("defineModule", () => {
   });
 });
 
+describe("a page any of its permissions opens (decision 0097)", () => {
+  const either = { anyOf: ["blog.post.write", "blog.post.publish"] };
+
+  it("takes an admin route and an admin link that name anyOf", () => {
+    const routes = { ...blog().routes, admin: [{ path: "/admin/blog", lazy: page, permission: either }] };
+    const definition = blog({ routes, slots: { "nav.admin": [{ label: "Posts", to: "/admin/blog", permission: either }] } });
+    expect(defineModule(definition)).toBe(definition);
+  });
+
+  // Each row is one anyOf, wrapped so `it.each` hands it over whole.
+  const wrong: [readonly string[]][] = [[[]], [["blog.post.write"]], [["blog.post.write", "blog.post.write"]], [[""]], [["blog.post.write", ""]]];
+
+  it.each(wrong)("refuses an admin route's anyOf of %j, naming the module and the path", (anyOf) => {
+    const routes = { ...blog().routes, admin: [{ path: "/admin/blog", lazy: page, permission: { anyOf } }] };
+    expect(() => defineModule(blog({ routes }))).toThrow(/^blog's admin route \/admin\/blog .*two or more different permissions/);
+  });
+
+  it.each(wrong)("refuses a fixed nav.admin link's anyOf of %j, naming the module and the path", (anyOf) => {
+    const slots = { "nav.admin": [{ label: "Posts", to: "/admin/blog", permission: { anyOf } }] };
+    expect(() => defineModule(blog({ slots }))).toThrow(/^blog's nav.admin link \/admin\/blog .*two or more different permissions/);
+  });
+
+  it("refuses a link's permission that isn't a key or an anyOf", () => {
+    const slots = { "nav.public": [{ label: "Blog", to: "/blog", permission: 7 }] } as unknown as Slots;
+    expect(() => defineModule(blog({ slots }))).toThrow(/^blog's nav.public link \/blog .*permission/);
+  });
+});
+
 describe("refs.upload (decision 0081)", () => {
   const uploader = () => Promise.resolve({ default: { upload: () => Promise.resolve({ id: "1", title: "t" }) } });
   const entry = {

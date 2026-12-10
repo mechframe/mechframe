@@ -9,11 +9,11 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OrderActionParts } from "@/kernel";
+import { OrderActionParts, useSlot } from "@/kernel";
 import { renderWithKernel, testUser } from "@/kernel/testing";
 
 import AccountDownloads from "../../web/AccountDownloads";
-import { MANAGE_ACCESS, browser, described, size, usesLeft } from "../../web/api";
+import { MANAGE_ACCESS, MANAGE_FILES, browser, described, size, usesLeft } from "../../web/api";
 import downloads from "../../web/module.web";
 import KeyPage from "../../web/pages/KeyPage";
 import AdminDownloads from "../../web/pages/AdminDownloads";
@@ -302,6 +302,45 @@ describe("Marketplace › Downloads", () => {
 
   // Codex on #221: past a page, the older purchases and files load on asking, by the
   // answer's cursor, so each stays in reach of Allow more, Resend links and Revoke.
+  // Decision 0097 (downloads 0.1.4): the page opens for either of its permissions, and each
+  // card draws for its own, so someone who only manages access reaches the purchases.
+  it("opens, and is in the sidebar, for someone who manages files or access", () => {
+    for (const entry of [downloads.routes.admin[0], downloads.slots?.["nav.admin"]?.[0]]) {
+      expect(entry?.permission).toEqual({ anyOf: [MANAGE_FILES, MANAGE_ACCESS] });
+    }
+    function AdminLabels() {
+      return <output>{useSlot("nav.admin").map((entry) => entry.label).join(",")}</output>;
+    }
+    const access = testUser({ roles: ["member", "admin"], second_factor: true, permissions: [MANAGE_ACCESS] });
+    renderWithKernel(<AdminLabels />, { modules: [downloads], session: access });
+    expect(screen.getByRole("status")).toHaveTextContent(/^Downloads$/);
+  });
+
+  it("shows someone who only manages access the purchases and the rules, and no files", async () => {
+    serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": { status: 200, body: { items: [grant(1)], next_cursor: null } },
+    });
+    const access = testUser({ roles: ["member", "admin"], second_factor: true, permissions: [MANAGE_ACCESS] });
+    renderWithKernel(<AdminDownloads />, { session: access, path: "/admin/downloads" });
+    expect(await screen.findByText("Buyer 1")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Rules" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Private files" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a file" })).toBeNull();
+  });
+
+  it("shows someone who only manages files the files and Add a file, and no purchases or rules", async () => {
+    serve({
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [file(1)], next_cursor: null } },
+    });
+    const files = testUser({ roles: ["member", "editor"], second_factor: true, permissions: [MANAGE_FILES] });
+    renderWithKernel(<AdminDownloads />, { session: files, path: "/admin/downloads" });
+    expect(await screen.findByText("track-1.wav")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a file" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Rules" })).toBeNull();
+    expect(screen.queryByText("Buyer 1")).toBeNull();
+  });
+
   it("shows older purchases and more files, a page at a time, by the cursor", async () => {
     const asked = serve({
       "GET /api/downloads/admin/rules": { status: 200, body: rules },

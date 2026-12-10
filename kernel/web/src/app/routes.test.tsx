@@ -231,6 +231,27 @@ describe("the admin", () => {
     expect(await screen.findByRole("heading", { name: "Posts" })).toBeInTheDocument();
   });
 
+  // Decision 0097: a page whose sections need different permissions opens for any of them.
+  const hub: ModuleDefinition = defineModule({
+    id: "blog",
+    routes: {
+      public: [],
+      member: [],
+      admin: [{ path: "/admin/blog", lazy: pageSaying("Posts"), permission: { anyOf: ["blog.post.write", "blog.post.publish"] } }],
+    },
+  });
+
+  it("opens a page naming anyOf for a holder of its second key alone (decision 0097)", async () => {
+    renderApp({ path: "/admin/blog", session: { ...staff, permissions: ["blog.post.publish"] }, modules: [hub] });
+    expect(await screen.findByRole("heading", { name: "Posts" })).toBeInTheDocument();
+  });
+
+  it("shows the no-access page for a page naming anyOf to someone who holds neither (decision 0097)", async () => {
+    const { router } = renderApp({ path: "/admin/blog", session: staff, modules: [hub] });
+    expect(await screen.findByRole("heading", { name: "You can't open this page" })).toBeInTheDocument();
+    expect(at(router)).toBe("/admin/blog");
+  });
+
   it("is the 404 page in its own frame for an admin address no one has", async () => {
     renderApp({ path: "/admin/nowhere", session: staff });
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();

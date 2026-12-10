@@ -9,6 +9,7 @@
 import type { ComponentType } from "react";
 
 import { kernelPageTaken } from "./app/pages";
+import { PERMISSION_SHAPE, isPermission, type Permission } from "./session/permission";
 import { LINK_SLOTS, SLOT_NAMES, linkFits, type LinkLoaders, type LinkSlotName, type Slots } from "./slots/types";
 
 export type ModuleRoute = {
@@ -16,8 +17,12 @@ export type ModuleRoute = {
   path: string;
   /** Loads the page, so each module's pages are their own chunk. */
   lazy: () => Promise<{ default: ComponentType }>;
-  /** For admin routes: the permission a user needs, such as "blog.post.write". */
-  permission?: string;
+  /**
+   * For admin routes: the permission a user needs, such as "blog.post.write",
+   * or any one of several, `{ anyOf: [...] }`, for a page whose sections each
+   * need their own (decision 0097).
+   */
+  permission?: Permission;
   /**
    * A public or member page drawn edge to edge: the site frame's `<main>`
    * drops its padding while it's open. Not for an admin route.
@@ -64,6 +69,9 @@ function checkRoutes(definition: ModuleDefinition): void {
       }
       if (level === "admin" && !route.permission) {
         throw new Error(`${definition.id}'s admin route ${route.path} must name a permission.`);
+      }
+      if (route.permission !== undefined && !isPermission(route.permission)) {
+        throw new Error(`${definition.id}'s ${level} route ${route.path} names a permission that isn't one: ${PERMISSION_SHAPE}.`);
       }
       if (level === "admin" && route.bleed) {
         throw new Error(`${definition.id}'s admin route ${route.path} can't be bleed: the admin frame has its own layout.`);
@@ -115,6 +123,9 @@ function checkSlots(definition: ModuleDefinition): void {
         }
         if (!linkFits(name as LinkSlotName, entry.to)) {
           throw new Error(`${definition.id}'s nav.admin link ${String(entry.to)} must go under /admin/.`);
+        }
+        if (entry.permission !== undefined && !isPermission(entry.permission)) {
+          throw new Error(`${definition.id}'s ${name} link ${String(entry.to)} names a permission that isn't one: ${PERMISSION_SHAPE}.`);
         }
       } else if (typeof entry.lazy !== "function") {
         throw new Error(`${definition.id}'s ${name} entry must load its part (lazy).`);

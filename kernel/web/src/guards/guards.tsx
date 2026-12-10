@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 
 import { NoAccess, NotFound, Unreachable } from "../app/pages/KernelPages";
+import { holds, type Permission } from "../session/permission";
 import { useSession, type Session } from "../session/session";
 import { signInFor } from "./next";
 
@@ -40,10 +41,10 @@ export function RequireAuth({ children }: Guarded) {
   return gate ?? children ?? <Outlet />;
 }
 
-export function RequirePermission({ permission, children }: Guarded & { permission: string }) {
+export function RequirePermission({ permission, children }: Guarded & { permission: Permission }) {
   const { session, gate } = useSignedIn();
   if (gate) return gate;
-  if (session.status === "signed-in" && !session.can(permission)) return <NoAccess />;
+  if (session.status === "signed-in" && !holds(session.can, permission)) return <NoAccess />;
   return children ?? <Outlet />;
 }
 

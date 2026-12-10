@@ -7,6 +7,7 @@ import { defineModule } from "../modules";
 import { SESSION_KEY } from "../session/session";
 import { ADMIN_SECTIONS, adminSidebar } from "./sidebar";
 import { SlotOutlet, useSlot, type Placed } from "./slots";
+import type { LinkEntry } from "./types";
 
 const part = (words: string) => () => Promise.resolve({ default: () => <span>{words}</span> });
 
@@ -303,6 +304,63 @@ describe("the admin sidebar's order", () => {
       () => false,
     );
     expect(groups[1]?.items.map((item) => item.label)).toEqual(["Pages", "Blog", "Newsletter", "Inbox", "Media"]);
+  });
+});
+
+describe("links any of several permissions open (decision 0097)", () => {
+  const either = { anyOf: ["blog.post.write", "blog.post.publish"] };
+  const hub = defineModule({
+    id: "blog",
+    routes: { public: [], member: [], admin: [] },
+    slots: {
+      "nav.admin": [
+        { label: "Posts", to: "/admin/blog" },
+        { label: "Desk", to: "/admin/blog/desk", permission: either },
+      ],
+    },
+  });
+
+  function AdminLabels() {
+    return <output>{useSlot("nav.admin").map((entry) => entry.label).join(",")}</output>;
+  }
+
+  it.each(["blog.post.write", "blog.post.publish"])("shows a nav.admin entry naming anyOf to a holder of %s", (key) => {
+    renderWithKernel(<AdminLabels />, { modules: [hub], session: testUser({ roles: ["member", "editor"], permissions: [key] }) });
+    expect(screen.getByRole("status")).toHaveTextContent("Posts,Desk");
+  });
+
+  it("hides it from someone who holds neither", () => {
+    renderWithKernel(<AdminLabels />, {
+      modules: [hub],
+      session: testUser({ roles: ["member", "editor"], permissions: ["shop.order.manage"] }),
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/^Posts$/);
+  });
+
+  it("leaves out a loaded link whose permission isn't a key or an anyOf of two or more, with a warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const pages = defineModule({
+      id: "pages",
+      routes: { public: [], member: [], admin: [] },
+      slots: { "nav.public": [{ label: "Fixed", to: "/fixed" }] },
+      links: {
+        "nav.public": () =>
+          Promise.resolve([
+            { label: "Odd", to: "/odd", permission: { anyOf: "pages.page.write" } },
+            { label: "Lone", to: "/lone", permission: { anyOf: ["pages.page.write"] } },
+            { label: "About", to: "/about" },
+          ] as unknown as LinkEntry[]),
+      },
+    });
+    renderWithKernel(<Labels />, {
+      modules: [pages],
+      session: testUser({ roles: ["member", "editor"], permissions: ["pages.page.write"] }),
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(/^pages:Fixed,pages:About$/);
+    });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("permission"), expect.anything());
+    warn.mockRestore();
   });
 });
 

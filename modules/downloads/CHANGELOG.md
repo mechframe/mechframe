@@ -1,5 +1,10 @@
 # Changelog: downloads
 
+## 0.1.4
+
+- Changed (decision 0097, `dev plans/contracts/admin-any-permission.md`): Marketplace › Downloads, and its link in the sidebar, are for staff holding `downloads.file.manage` or `downloads.access.manage` (`permission: { anyOf: [...] }`). The page already draws Purchases and Rules for those who manage access, and Private files and Add a file for those who manage files, so a role given only `downloads.access.manage` now reaches its purchases from the sidebar. For someone who holds both, the page is drawn as before. The Known limit on it is gone.
+- Tests: three Vitest (the route and the link for either permission, the sidebar for access alone, each card for its own permission), the route's seen failing first, and failing again with the page back on `downloads.file.manage` alone.
+
 ## 0.1.3
 
 - Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a file's delete reads its uses with `kernel.refs.uses(..., deleting=True)`, after locking its row, so shop saving a variant that delivers it meanwhile waits, then refuses it as gone, and a save already under way is waited for and its variant seen (409 `downloads.in_use`). The Known limit on a file deleted as shop saves it is gone.

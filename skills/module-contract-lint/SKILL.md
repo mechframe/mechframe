@@ -70,7 +70,7 @@ Also check:
 ## 6. Front end
 
 - Colours, spacing and radii come only from theme tokens: `grep -rnE "#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(" modules/<id>/web` finds nothing.
-- `defineModule` admin routes start with `/admin/` and name a permission.
+- `defineModule` admin routes start with `/admin/` and name a permission: one key, or `{ anyOf: [...] }` of two or more different keys for a page whose sections each need their own, which then draws each section, and each control, only for the holders of the permission its routes ask (decision 0097).
 - Every page has a component test.
 
 ## 7. The quality gate (SPEC.md section 16)

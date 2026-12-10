@@ -59,6 +59,9 @@ export { useSession, useSignOut } from "./src/session/session";
 // at the moment it acts, not at its last render (`reactions`' writes, decision 0068).
 export { SESSION_KEY } from "./src/session/session";
 export type { Session, SessionUser } from "./src/session/session";
+// One permission, or any one of several (decision 0097), and whether someone holds it.
+export { holds } from "./src/session/permission";
+export type { Permission } from "./src/session/permission";
 export { RequireAuth, RequirePermission } from "./src/guards/guards";
 // The sign-in page's address that brings the person back to a path on this site.
 export { signInFor } from "./src/guards/next";

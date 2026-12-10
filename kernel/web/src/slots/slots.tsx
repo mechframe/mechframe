@@ -11,6 +11,7 @@ import { NavLink } from "react-router";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { useKernelSetup } from "../app/context";
 import { lazyPart } from "../app/lazy";
+import { PERMISSION_SHAPE, holds, isPermission, type Permission } from "../session/permission";
 import { useSession } from "../session/session";
 import { SITE, useModulesOn } from "../site/site";
 import {
@@ -55,10 +56,17 @@ function useLoadedLinks(name: SlotName, on: (id: string) => boolean): Map<string
 
 /** A loaded entry `useSlot` may show: a link that fits the slot, as a fixed one must; else it's left out, with a warning. */
 function fits(name: LinkSlotName, module: string, entry: unknown): entry is SlotEntryOf<LinkSlotName> {
-  const link = entry as { label?: unknown; to?: unknown } | null;
-  if (typeof link === "object" && link !== null && typeof link.label === "string" && linkFits(name, link.to)) return true;
-  console.warn(`${module} loaded a ${name} link that isn't a path on this site, so it's left out.`, entry);
-  return false;
+  const link = entry as { label?: unknown; to?: unknown; permission?: unknown } | null;
+  if (typeof link !== "object" || link === null || typeof link.label !== "string" || !linkFits(name, link.to)) {
+    console.warn(`${module} loaded a ${name} link that isn't a path on this site, so it's left out.`, entry);
+    return false;
+  }
+  // Decision 0097: as the start refuses a fixed link's, a loaded link's permission is a key or an anyOf.
+  if (link.permission !== undefined && !isPermission(link.permission)) {
+    console.warn(`${module} loaded a ${name} link whose permission isn't ${PERMISSION_SHAPE}, so it's left out.`, entry);
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -74,8 +82,8 @@ export function useSlot<Name extends SlotName>(name: Name): Placed<Name>[] {
   const { modules } = useKernelSetup();
   const on = useModulesOn();
   const session = useSession();
-  const may = (permission: string | undefined) =>
-    permission === undefined || (session.status === "signed-in" && session.can(permission));
+  const may = (permission: Permission | undefined) =>
+    permission === undefined || (session.status === "signed-in" && holds(session.can, permission));
   // The site's are always on, even while the switches are read; a module's wait for them (CodeRabbit on #92).
   const isOn = (id: string) => id === SITE || on?.has(id) === true;
   const loaded = useLoadedLinks(name, isOn);
