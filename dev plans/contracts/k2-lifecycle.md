@@ -16,7 +16,9 @@ The step's other three parts are already built: the data export, the abuse prote
 
 ## 2. Interfaces
 
-**A. Asking.** `POST /api/auth/account/delete`, no body. It needs a signed-in session, step-up (`require_recent_auth`, listed in the harness's `step_up` routes) and the same origin. It answers 202 `{"status": "deletion_scheduled", "at": "<ISO 8601>"}` (`docs/contracts/auth-api.md`, as written) and clears the session cookie. The last active owner is refused with 409 `auth.last_owner`, the code `roles.py` already gives. Everything happens in one transaction, under the account's lock (`accounts.held`):
+**A. Asking.** `POST /api/auth/account/delete`, no body. It needs a signed-in session, step-up (`require_recent_auth`, listed in the harness's `step_up` routes) and the same origin. It answers 202 `{"status": "deletion_scheduled", "at": "<ISO 8601>"}` (`docs/contracts/auth-api.md`, as written) and clears the session cookie. Two refusals come first:
+- An address not yet confirmed gets 403 `auth.email_unverified`, as the export does (`exports._verified`). Modules find data by address, so an unconfirmed one could be someone else's: a stranger who signed up with a guest's address could otherwise erase that guest's messages and orders (Codex on #239). An unconfirmed account goes after 7 days anyway (`kernel.remove_unverified`).
+- The last active owner gets 409 `auth.last_owner`, the code `roles.py` already gives. Everything happens in one transaction, under the account's lock (`accounts.held`):
 - `status` becomes `deleting`, and `deletion_due_at` is set to `kernel.clock.now()` plus 14 days.
 - `session_epoch` goes up, so every session ends, this one too (§8, 1).
 - The account's live sign-in codes, links, reset link and email-change link are voided. Undo links stay, as they outlive everything (decision 0030); an undo signs nobody in.
@@ -27,7 +29,7 @@ A `deleting` account already counts as no owner (`owners.py`, `roles.py`), can't
 
 **B. Cancelling.** Any sign-in that finishes cancels the deletion: a password, a passkey, a code, a link or a provider, after the second factor where there is one. `routes.open_session` already does this. Step 11 adds the audit entry `auth.deletion_cancelled` and the mail `kernel.deletion_cancelled`. A sign-in that stops at the second-factor step cancels nothing, and neither does a reset, which signs nobody in.
 
-**C. Completing.** The hourly job `kernel.delete_accounts` (`auth/deletion.py`) is built like `kernel.remove_unverified`. It locks due rows (`status = 'deleting'` and `deletion_due_at <= kernel.clock.now()`) with `skip_locked`, up to 100 a batch, and handles each account in a transaction of its own. Inside it, it checks both conditions again, then:
+**C. Completing.** The hourly job `kernel.delete_accounts` (`auth/deletion.py`) is built like `kernel.remove_unverified`. It locks due rows (`status = 'deleting'` and `deletion_due_at <= kernel.clock.now()`) with `skip_locked`, up to 100 a batch, and handles each account in a transaction of its own. Inside it, it checks both conditions again. It also checks that the address is still confirmed, because an email change's undo can put back one that never was; the export checks the same at its run (`exports._made`). If the address isn't confirmed, nothing is erased by it: the account goes the way `kernel.remove_unverified` removes one, through its row's foreign keys and `auth.user.deleted`'s listeners alone, and the audit entry says so. Otherwise it:
 1. runs `privacy.erase(db, Subject(id, email))`, which is every installed module's `delete_user_data`, on or off;
 2. erases the kernel's own data (D);
 3. queues `kernel.account_deleted` to the address;
@@ -39,7 +41,7 @@ A hook that raises rolls back that account alone. It's logged with the module's 
 
 Races are settled by the account's row lock, taken in `accounts.lock`'s order:
 - A sign-in, a step-up or a request that waited on the lock while the job deleted the row finds no row once it gets the lock. It answers as for an unknown account (sign-in) or 401 `kernel.not_signed_in`, never a 500.
-- An export queued before the deletion and run after it writes nothing and mails nothing.
+- An export queued before the deletion and run after it writes nothing and mails nothing. `exports._made` already returns once the account is gone; a test holds it there.
 
 **D. The kernel's own data.**
 - `kernel_export`: the account's copies and their files go at once, instead of waiting for the 7-day prune.
@@ -117,6 +119,7 @@ The downgrade drops both. It's not destructive.
 - **`test_auth_contract.py`:** the 2 `account/delete` step-up cases and the 3 deletion cases lose `@not_built` and pass. `test_every_step_up_action_is_marked` keeps waiting on step 10's API keys.
 - **`test_deletion.py`:**
   - the last owner is refused, and a second owner's request is taken;
+  - an unconfirmed address is refused (403 `auth.email_unverified`); an account whose address an undo put back unconfirmed during the grace goes without its hooks, and a guest's contact message and order held at that address stay;
   - the request ends every session and voids the live codes and links, but not an undo link;
   - each sign-in method cancels a deletion, with its audit entry and mail, while a sign-in stopped at the second factor doesn't;
   - after 14 days and 1 minute, every module's hook runs, the row and its factors are gone, the address can sign up again and `auth.user.deleted` is heard once;

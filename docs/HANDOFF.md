@@ -24,6 +24,7 @@ Overwritten every session. This one: 2026-12-10, Claude Code on the owner's mach
   - Then the hourly `kernel.delete_accounts` runs every module's delete hook and the kernel's own erasure, deletes the account and emits `auth.user.deleted`.
   - The export, the abuse limits and every security mail but deletion's three (and the API key's, step 10's) were already built: the contract lists each.
   - The threat review added five tests: races with the job, a queued export, the freed address, the log line, and the Activity pages' words.
+  - Codex added a sixth on #239: an address not yet confirmed can't ask, as with the export, and nothing is erased by an address unconfirmed at the due time. Otherwise a stranger who signed up with a guest's address could erase the guest's data.
   - Migration `kernel_0021` is a partial index. Five questions wait for the owner (§8).
 - **The side lane: community 0.2.1 is in** (#236, fast-forwarded to 3aaca9e1 after #237 and #238, with `main` merged in and the progress files made again). Its full report is `dev plans/2026-12-07-side-lane-community-021.md`'s Result.
   - **CodeRabbit's five findings** were each seen failing first, then fixed:
