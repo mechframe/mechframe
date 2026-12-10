@@ -1,7 +1,7 @@
 ---
 feature: K2 step 11, deleting an account (SPEC 14.7), with the step's census of abuse protection (14.6), the security mails and the data export
-status: draft
-approved: —
+status: approved
+approved: 2026-12-10, the owner ("All recommended": §8's five answers)
 plan: decision 0029 (steps 9 and 11 before the site's launch); the owner's "step 11 next", 2026-12-08
 pr: — (read from GitHub at the push)
 ---
@@ -79,9 +79,9 @@ No new column. `auth_user.status` (`deleting`) and `deletion_due_at` have been t
 
 Migration `kernel/migrations/0021_deletion_due.py` (`kernel_0021`, after `kernel_0018`; the side lane's `kernel_0020`, when it comes, goes after whichever lands first):
 - a partial index `ix_auth_user_deletion_due` on `deletion_due_at` `WHERE deletion_due_at IS NOT NULL`, so the hourly job doesn't scan `auth_user`;
-- only if §8, 3 is "scrub": the audit trigger lets an UPDATE set `ip` to NULL and `user_agent` to `''` (its empty value: the column is NOT NULL with a default of `''`), and nothing else, in a transaction that set `kernel.audit_scrub` (CodeRabbit on #239).
+- ~~only if §8, 3 is "scrub": the audit trigger lets an UPDATE set `ip` to NULL and `user_agent` to `''`~~. Not chosen (§8, 3): the audit trigger doesn't change.
 
-The downgrade drops both. It's not destructive.
+The downgrade drops the index. It's not destructive.
 
 ## 4. Files
 
@@ -91,7 +91,6 @@ The downgrade drops both. It's not destructive.
   - `auth/mails.py` (three templates);
   - `kernel/backend/kernel/moderation.py` (`forget(db, user_id)`, called from `deletion.py`);
   - `kernel/backend/kernel/privacy.py` (`by_account(user_id) -> Subject`) and `auth/exports.py` (the account's copies failed, with `expires_at` now; the prune leaves a row whose job is live);
-  - `kernel/backend/kernel/audit.py` (the scrub, if chosen);
   - the migration.
 - **Harness:** `harness/probe.py`, `harness/testing.py`.
 - **Web:** `kernel/web/src/account/Account.tsx`, a new `DeleteAccount.tsx`, the notice on `/`, and the Activity pages' words for the three new audit actions (the account's own and the admin's).
@@ -140,6 +139,15 @@ The downgrade drops both. It's not destructive.
 - Live: nothing is deployed; VM Website's staging after it takes `main`.
 
 ## 8. Open questions
+
+None. The owner's answers (2026-12-10) were "All recommended":
+- **1 (a):** every session ends at the request.
+- **2 (a):** the row is deleted.
+- **3 (a):** the audit keeps the IP and browser until the normal prune, so there's no scrub.
+- **4 (a):** a case keeps its record and blanks the person's words.
+- **5 (a):** the dialog is drawn in the kit's style now, and VM Website measures it after.
+
+The questions as they were asked:
 
 1. **Sessions at the request.** (a) Every session ends, this one too. *For:* "signing in cancels it" means exactly that, and a stolen session can't keep using an account its owner is leaving. *Against:* the person can't download a copy after asking, since signing in cancels, so the dialog has to send them to the export first. (b) The other sessions end and this one stays, with a "Keep my account" button. *For:* they can still fetch a copy. *Against:* it adds a route and a state to every page, and departs from 14.7's "signing in cancels it". **Recommended: (a).**
 2. **What's left after 14 days.** (a) Delete the `auth_user` row, as the unverified sweep does. *For:* one path for both sweeps, every foreign key already says what happens, and the address is free to sign up again. *Against:* nothing on the site can say "a deleted account" by id; modules show an author of NULL as they already do. (b) Keep a tombstone: `status = 'deleted'`, the address replaced, no hash. *For:* ids still resolve. *Against:* a second shape every query has to exclude, and a row that is still personal data by its id. **Recommended: (a).** `deleted` stays allowed in the CHECK, unused.
