@@ -291,7 +291,25 @@ async def _store(ctx: jobs.Context, export_id: uuid.UUID, data: bytes, *, module
         if row is None or user is None or row.status != "queued":
             # Its account went, or it was failed meanwhile: the file goes,
             # and nothing more is mailed (CodeRabbit on #109).
-            await storage.delete(key)
+            try:
+                await storage.delete(key)
+            except Exception:
+                if row is None:
+                    # The prune took the row before this ZIP landed: one is put
+                    # back, failed and due, so the prune tries the delete again
+                    # each hour until it goes (CodeRabbit on #241).
+                    now = clock.now()
+                    db.add(
+                        ExportRow(
+                            id=export_id,
+                            user_id=None,
+                            status="failed",
+                            created_at=now,
+                            expires_at=now,
+                        )
+                    )
+                    await db.commit()
+                raise
             return
         now = clock.now()
         row.status, row.storage_key, row.expires_at = "ready", key, now + KEEP

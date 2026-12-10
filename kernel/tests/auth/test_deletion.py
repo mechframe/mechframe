@@ -756,12 +756,14 @@ async def test_a_zip_stored_after_the_deletion_goes_once_its_job_has_ended(
         assert await db.get(ExportRow, copy) is None
 
 
+@pytest.mark.parametrize("delete_fails", [False, True])
 async def test_a_zip_landing_after_its_try_ran_out_of_time_goes(
-    site: Site, bucket: Bucket, monkeypatch: pytest.MonkeyPatch
+    site: Site, bucket: Bucket, monkeypatch: pytest.MonkeyPatch, delete_fails: bool
 ) -> None:
     """An upload's thread can't be stopped: a try whose time runs out while
     it stores, once the deletion and the prune have taken its row, still
-    deletes the ZIP when it lands (CodeRabbit on #241)."""
+    deletes the ZIP when it lands; if that delete fails, a row is put back
+    for the prune to try again (CodeRabbit on #241, twice)."""
     person = await _person(site)
     copy = await _copy(site, person)
     uploading, landing = asyncio.Event(), asyncio.Event()
@@ -794,17 +796,32 @@ async def test_a_zip_landing_after_its_try_ran_out_of_time_goes(
     deleted = asyncio.Event()
 
     async def delete(key: str, **kwargs: Any) -> None:
-        await bucket.delete(key, **kwargs)
-        deleted.set()
+        try:
+            await bucket.delete(key, **kwargs)
+        finally:
+            deleted.set()
 
     monkeypatch.setattr(storage, "delete", delete)
+    if delete_fails:
+        bucket.failing.add(exports.storage_key(copy))
     trying.cancel()  # its time ran out
     with pytest.raises(asyncio.CancelledError):
         await trying
     landing.set()
     await asyncio.gather(*writes)
     await asyncio.wait_for(deleted.wait(), 5)
-    await asyncio.gather(*exports._storing)  # its session closed too, before the loop goes
+    # Its session closed too, before the loop goes.
+    await asyncio.gather(*exports._storing, return_exceptions=True)
+    if delete_fails:
+        assert list(bucket.files) == [exports.storage_key(copy)]
+        async with site.db() as db:
+            row = await db.get(ExportRow, copy)
+        assert row is not None
+        assert (row.status, row.user_id) == ("failed", None)
+        assert row.expires_at <= clock.now()
+        await _run(site, exports.PRUNE)
+        async with site.db() as db:
+            assert await db.get(ExportRow, copy) is None
     assert bucket.files == {}
 
 
