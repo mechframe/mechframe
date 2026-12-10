@@ -10,27 +10,28 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pyotp
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
-from sqlalchemy import delete, func, insert, select, text, update
+from sqlalchemy import Update, delete, func, insert, select, text, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from harness import probe
-from kernel import clock, crypto, jobs, privacy, storage
+from kernel import clock, crypto, jobs, moderation, privacy, storage
 from kernel.app import create_app
 from kernel.auth import deletion, exports, roles, routes, sessions, tokens
 from kernel.auth.accounts import normal_email
 from kernel.auth.models import AuditEvent, Session, Token, Totp, User, UserRole
-from kernel.email import Captured, CapturingMailer, LogMailer
+from kernel.email import Captured, CapturingMailer, LogMailer, is_address
 from kernel.models import Export as ExportRow
 from kernel.models import Job, ModerationCase, ModerationReport
 
@@ -284,6 +285,42 @@ async def _copy(site: Site, person: Person, *, status: str = "queued") -> uuid.U
             await jobs.enqueue(db, exports.MAKE.name, {"export_id": str(row.id)}, key=str(row.id))
         await db.commit()
         return row.id
+
+
+async def _copy_free(site: Site, copy: uuid.UUID) -> bool:
+    """Whether another transaction can take the copy's row now."""
+    async with site.db() as other:
+        try:
+            await other.execute(
+                text("SELECT id FROM kernel_export WHERE id = :id FOR UPDATE NOWAIT"), {"id": copy}
+            )
+        except DBAPIError as held:
+            if "lock" not in str(held):
+                raise
+            return False
+        await other.rollback()
+        return True
+
+
+class _Written(moderation.Kind):
+    """A thing the account wrote, as a module's kind describes it; `meanwhile`
+    runs once it has been read, before its case is made."""
+
+    name = "probe.note"
+
+    def __init__(
+        self, item: moderation.Item, meanwhile: Callable[[], Awaitable[None]] | None = None
+    ) -> None:
+        self.item = item
+        self.meanwhile = meanwhile
+
+    async def describe(self, db: AsyncSession, id: str) -> moderation.Item | None:
+        if self.meanwhile is not None:
+            await self.meanwhile()
+        return self.item
+
+    async def apply(self, db: AsyncSession, id: str, action: str) -> None:
+        raise AssertionError("nothing is applied here")
 
 
 # --- the job -------------------------------------------------------------------------------
@@ -610,6 +647,8 @@ def test_an_account_alone_is_found_at_an_address_that_is_no_ones() -> None:
     user_id = uuid.uuid4()
     subject = privacy.by_account(user_id)
     assert subject == privacy.Subject(user_id, f"{user_id}@account.invalid")
+    # No form takes it, so no row held by address can be at it (CodeRabbit on #241).
+    assert not is_address(subject.email)
 
 
 async def test_an_account_made_later_at_the_freed_address_inherits_nothing(site: Site) -> None:
@@ -709,6 +748,80 @@ async def test_a_zip_stored_after_the_deletion_goes_once_its_job_has_ended(
     assert bucket.files == {}
     async with site.db() as db:
         assert await db.get(ExportRow, copy) is None
+
+
+async def test_every_copy_is_held_before_the_ready_ones_are_named(site: Site) -> None:
+    """A copy its job made ready between reading the ready ones and failing
+    them all would miss `drop_files`, its file left for the prune: `forget`
+    holds every copy first (CodeRabbit on #241)."""
+    person = await _person(site)
+    queued = await _copy(site, person)
+    free: list[bool] = []
+
+    class Watched:
+        """The deletion's session, asking whether the copy is free just
+        before the copies are failed."""
+
+        def __init__(self, db: AsyncSession) -> None:
+            self.db = db
+
+        async def scalars(self, *args: Any, **kwargs: Any) -> Any:
+            return await self.db.scalars(*args, **kwargs)
+
+        async def execute(self, statement: Any, *args: Any, **kwargs: Any) -> Any:
+            if isinstance(statement, Update):
+                free.append(await _copy_free(site, queued))
+            return await self.db.execute(statement, *args, **kwargs)
+
+    async with site.db() as db:
+        assert await exports.forget(cast(AsyncSession, Watched(db)), person.id) == []
+        await db.rollback()
+    assert free == [False]
+
+
+# --- moderation -----------------------------------------------------------------------------
+
+
+async def test_a_report_read_before_the_deletion_keeps_no_words_after_it(site: Site) -> None:
+    """A report reads what the account wrote, and the deletion commits before
+    its case is made: the case keeps no excerpt (CodeRabbit on #241)."""
+    person = await _person(site)
+    assert (await _ask(person)).status_code == 202
+    clock.advance(PAST_DUE)
+
+    async def deleted_meanwhile() -> None:
+        await _run(site, deletion.DELETE)
+
+    written = _Written(moderation.Item(person.id, "what I wrote"), deleted_meanwhile)
+    async with site.db() as db:
+        case_id = await moderation._open_case(db, written, uuid.uuid4().hex, "report")
+        await db.commit()
+    assert await _user(site, person.id) is None
+    async with site.db() as db:
+        case = await db.get(ModerationCase, case_id)
+    assert case is not None
+    assert (case.excerpt, case.author_name, case.author_id) == ("", None, person.id)
+
+
+async def test_a_report_being_made_holds_its_authors_deletion_back_an_hour(site: Site) -> None:
+    """The report holds the author's row until its case is made, so the job
+    leaves the account for its next run, which takes the words out (CodeRabbit
+    on #241)."""
+    person = await _person(site)
+    assert (await _ask(person)).status_code == 202
+    clock.advance(PAST_DUE)
+    written = _Written(moderation.Item(person.id, "what I wrote"))
+    async with site.db() as db:
+        case_id = await moderation._open_case(db, written, uuid.uuid4().hex, "report")
+        await _run(site, deletion.DELETE)
+        assert await _status(site, person.id) == "deleting"
+        await db.commit()
+    await _run(site, deletion.DELETE)
+    assert await _user(site, person.id) is None
+    async with site.db() as db:
+        case = await db.get(ModerationCase, case_id)
+    assert case is not None
+    assert (case.excerpt, case.author_id) == ("", person.id)
 
 
 # --- the kernel's own data -----------------------------------------------------------------
@@ -831,7 +944,7 @@ def test_the_deleted_mail_is_the_last_word() -> None:
         "Your Vibe Site account has been deleted",
         "Your Vibe Site account has been deleted, as you asked 14 days ago, and what the "
         "site held about you has been removed or made anonymous.\n\n"
-        "This is the last message about it. You can make a new account with this "
-        "address at any time at https://vibe.test/sign-up.\n",
+        "This is the last message about it. The address is free again: if the site "
+        "takes new accounts, you can make one with it at https://vibe.test/sign-up.\n",
         None,
     )

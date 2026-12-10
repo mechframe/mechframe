@@ -92,10 +92,23 @@ def _has_break(value: str) -> bool:
     return any(unicodedata.category(character) in _BREAKS for character in value)
 
 
+def _no_ones(text: str) -> bool:
+    """Whether the address is at RFC 2606's `.invalid`, which is no one's
+    mailbox: no form takes one, so `privacy.by_account`'s address matches no
+    row held by address (decision 0096; CodeRabbit on #241)."""
+    domain = text.rpartition("@")[2].rstrip(".").lower()
+    return domain == "invalid" or domain.endswith(".invalid")
+
+
 def is_address(text: str) -> bool:
     """Whether `text` is one bare address a message can go to: what a form
     taking an address (sign-up) accepts, so mail to it can't fail `check`."""
-    return len(text) <= MAX_ADDRESS and not _has_break(text) and bool(_ADDRESS.fullmatch(text))
+    return (
+        len(text) <= MAX_ADDRESS
+        and not _has_break(text)
+        and bool(_ADDRESS.fullmatch(text))
+        and not _no_ones(text)
+    )
 
 
 def check(

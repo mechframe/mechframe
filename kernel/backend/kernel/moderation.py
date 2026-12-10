@@ -347,11 +347,25 @@ def _item(item: Item) -> dict[str, str | None]:
 # --- reporting -----------------------------------------------------------------------
 
 
+async def _author_stays(db: AsyncSession, author_id: uuid.UUID) -> bool:
+    """Whether the author's account is still here, held until the case is
+    made: the deletion job leaves an account a report holds for its next run,
+    and a report that waited on a deletion finds the account gone, so a
+    deleted account's words never come back into a case (decision 0096;
+    CodeRabbit on #241). A key share, which holds back nothing else."""
+    held = await db.scalar(
+        select(User.id).where(User.id == author_id).with_for_update(read=True, key_share=True)
+    )
+    return held is not None
+
+
 async def _open_case(db: AsyncSession, found: Kind, ident: str, source: str) -> uuid.UUID:
     item = await found.describe(db, ident)
     if item is None:
         raise no_target()
     kept = _item(item)
+    if item.author_id is not None and not await _author_stays(db, item.author_id):
+        kept |= {"excerpt": "", "author_name": None}
     now = clock.now()
     statement = insert(ModerationCase).values(
         id=uuid.uuid4(),

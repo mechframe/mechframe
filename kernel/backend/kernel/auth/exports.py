@@ -403,14 +403,14 @@ PRUNE = jobs.scheduled("23 * * * *", "kernel.prune_exports")(_prune)
 async def forget(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
     """An account is being deleted (decision 0096): each of its copies is
     failed and due now, in the caller's transaction, and the ready ones are
-    named for `drop_files` once it commits. The rows stay for the prune, which
-    deletes each with its key's file once no try of it can store one, so a
-    ZIP a running try stores after this is still found."""
-    ready = list(
-        await db.scalars(
-            select(ExportRow.id).where(ExportRow.user_id == user_id, ExportRow.status == "ready")
-        )
+    named for `drop_files` once it commits. Every copy is held first, so one
+    its job makes ready meanwhile is named too (CodeRabbit on #241). The rows
+    stay for the prune, which deletes each with its key's file once no try of
+    it can store one, so a ZIP a running try stores after this is still found."""
+    held = await db.execute(
+        select(ExportRow.id, ExportRow.status).where(ExportRow.user_id == user_id).with_for_update()
     )
+    ready = [export_id for export_id, status in held if status == "ready"]
     await db.execute(
         update(ExportRow)
         .where(ExportRow.user_id == user_id)

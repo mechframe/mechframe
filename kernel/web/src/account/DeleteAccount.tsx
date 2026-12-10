@@ -5,15 +5,16 @@
  * before it asks: every device signed out now, the account gone in 14 days,
  * signing in before then keeping it, and a copy of the data to be asked for
  * first, since signing in to fetch it cancels. "Delete my account" goes
- * through the step-up dialog; once it's taken the browser goes home with a
- * note naming the date, and the session is read again, now gone.
+ * through the step-up dialog, and while it's on its way the dialog can't be
+ * put away; once it's taken the browser goes home with a note naming the
+ * date, and the session, ended by the answer, is forgotten.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router";
 
 import { api } from "../api/client";
-import { refreshSession } from "../session/session";
+import { setSessionUser } from "../session/session";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Dialog } from "../ui/Dialog";
@@ -51,11 +52,18 @@ export function DeleteAccount({ copyRef }: { copyRef?: RefObject<HTMLButtonEleme
     if (open || !toCopy.current) return;
     toCopy.current = false;
     const button = copyRef?.current;
-    button?.scrollIntoView({ block: "center" });
-    button?.focus();
+    if (!button) return;
+    // A copy already on its way leaves the button disabled, which takes no focus: its card's heading does.
+    const heading = button.disabled ? button.closest("section")?.querySelector<HTMLElement>("h2, h3") : null;
+    const target = heading ?? button;
+    if (heading) heading.tabIndex = -1;
+    target.scrollIntoView({ block: "center" });
+    target.focus();
   }, [open, copyRef]);
 
+  // Put away while the request is on its way, the dialog would look cancelled though the deletion goes on.
   const close = () => {
+    if (busy) return;
     setDue(null);
     setError("");
   };
@@ -75,9 +83,10 @@ export function DeleteAccount({ copyRef }: { copyRef?: RefObject<HTMLButtonEleme
         return;
       }
       toast({ tone: "neutral", text: `Your account will be deleted on ${dayOf(at)}. Sign in before then to keep it.` });
-      // Home drawn first: read while this page is still drawn, the session's end would send its guard to sign-in.
+      // Home drawn first: ended while this page is still drawn, the session would send its guard to sign-in.
       await navigate("/", { replace: true, flushSync: true });
-      await refreshSession(queryClient);
+      // The answer itself says this session is over, so nothing needs reading again to forget it.
+      await setSessionUser(queryClient, null);
     })();
   };
 
@@ -113,6 +122,7 @@ export function DeleteAccount({ copyRef }: { copyRef?: RefObject<HTMLButtonEleme
             ) : null}
             <div className="mf-dialog-actions">
               <Button
+                disabled={busy}
                 onClick={() => {
                   toCopy.current = true;
                   close();
@@ -120,7 +130,9 @@ export function DeleteAccount({ copyRef }: { copyRef?: RefObject<HTMLButtonEleme
               >
                 Ask for a copy first
               </Button>
-              <Button onClick={close}>Cancel</Button>
+              <Button disabled={busy} onClick={close}>
+                Cancel
+              </Button>
               <Button variant="primary" disabled={busy} onClick={confirm}>
                 Delete my account
               </Button>

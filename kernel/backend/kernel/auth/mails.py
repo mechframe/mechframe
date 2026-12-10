@@ -248,7 +248,7 @@ TEMPLATES: dict[str, Template] = {
         "Your $site_name account has been deleted",
         "Your $site_name account has been deleted, as you asked $days days ago, and what the "
         "site held about you has been removed or made anonymous.\n\n"
-        "This is the last message about it. You can make a new account with this address at "
-        "any time at $site_url/sign-up.\n",
+        "This is the last message about it. The address is free again: if the site takes new "
+        "accounts, you can make one with it at $site_url/sign-up.\n",
     ),
 }
