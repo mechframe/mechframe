@@ -344,6 +344,28 @@ describe("a conversation", () => {
     expect(screen.queryByText("Online now")).toBeNull();
   });
 
+  it("reads the card again once the socket is in the hub: a block between the page's read and the join (CodeRabbit on #236)", async () => {
+    let blocked = false;
+    const sent = open({
+      [cardOf(C1)]: () => ({ status: 200, body: conversation(C1, { blocked, with: { id: ANA, name: "Ana", badge: "Fan", page: null, online: !blocked } }) }),
+    });
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("Online now")).toBeInTheDocument();
+    const live = await socket();
+    // Committed after the card's read and before the socket joined: its dm.card reached no socket.
+    blocked = true;
+    live.open();
+    // The server's first word, said once the socket is in its hub.
+    live.hear({ type: "online", people: [], count: 0 });
+    expect(await screen.findByText("You can't message this member.")).toBeInTheDocument();
+    // Only the first: who's online, said again, reads nothing again.
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    const reads = sentTo(sent, "GET", `/api/community/dms/${C1}`).length;
+    live.hear({ type: "online", people: [], count: 0 });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(sentTo(sent, "GET", `/api/community/dms/${C1}`)).toHaveLength(reads);
+  });
+
   it("reads every loaded page again: a block reaches a row past the first page, which stays (CodeRabbit on #236)", async () => {
     let blocked = false;
     routed({

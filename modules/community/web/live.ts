@@ -307,6 +307,8 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
       if (over) return;
       const opened = new WebSocket(address(ticket));
       socket.current = opened;
+      // The server says who's online first once this socket is in its hub (`presence_for`).
+      let inHub = false;
       opened.onopen = () => {
         if (tries > 0) readAgain();
         tries = 0;
@@ -336,6 +338,12 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
           opened.send(JSON.stringify({ pong: heard.n }));
         } else if (heard.type === "online") {
           setOnline({ people: heard.people, count: heard.count });
+          if (!inHub) {
+            // A message, a read or a block between the page's read and the join reached no
+            // socket: the direct messages are read again now, once a socket (CodeRabbit on #236).
+            inHub = true;
+            void client.invalidateQueries({ queryKey: ["community", "dms"] });
+          }
         } else if (isDm(heard)) {
           // A direct message's: wherever the reader is, with no watch.
           if (heard.type === "dm.new") {
