@@ -25,6 +25,12 @@ Overwritten every session. This one: 2026-12-10, Claude Code on the owner's mach
   - The export, the abuse limits and every security mail but deletion's three (and the API key's, step 10's) were already built: the contract lists each.
   - The threat review added five tests: races with the job, a queued export, the freed address, the log line, and the Activity pages' words.
   - Codex added a sixth on #239: an address not yet confirmed can't ask, as with the export, and nothing is erased by an address unconfirmed at the due time. Otherwise a stranger who signed up with a guest's address could erase the guest's data.
+  - CodeRabbit's five on #239 are folded in too:
+    - two owners asking at once take turns on the `owner` role row;
+    - an account with an unconfirmed address is erased by its id through `privacy.by_account`;
+    - export copies are failed and left for the prune, so a late ZIP is still found;
+    - a scrub, if chosen, writes `''` to the NOT NULL `user_agent`;
+    - the audit promise in §1 is worded to fit §8, 3.
   - Migration `kernel_0021` is a partial index. Five questions wait for the owner (§8).
 - **The side lane: community 0.2.1 is in** (#236, fast-forwarded to 3aaca9e1 after #237 and #238, with `main` merged in and the progress files made again). Its full report is `dev plans/2026-12-07-side-lane-community-021.md`'s Result.
   - **CodeRabbit's five findings** were each seen failing first, then fixed:

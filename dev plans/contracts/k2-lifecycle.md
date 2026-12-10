@@ -10,7 +10,7 @@ pr: — (read from GitHub at the push)
 
 ## 1. Goal
 
-A person deletes their own account. They ask with step-up and are signed out everywhere. For 14 days, signing in keeps the account. After that, every module's `delete_user_data` runs, the account goes, and `auth.user.deleted` is emitted. The audit log keeps only the account's id (SPEC 14.7). The contract suite's 5 waiting cases for step 11 pass: `POST /api/auth/account/delete` is refused without step-up and taken with it, the delete hooks run, nothing goes before 14 days, and a sign-in cancels a deletion.
+A person deletes their own account. They ask with step-up and are signed out everywhere. For 14 days, signing in keeps the account. After that, every module's `delete_user_data` runs, the account goes, and `auth.user.deleted` is emitted. The audit log keeps the account's id and never its name or address (SPEC 14.7). Whether the person's IP and browser stay in it until the normal prune is §8, 3. The contract suite's 5 waiting cases for step 11 pass: `POST /api/auth/account/delete` is refused without step-up and taken with it, the delete hooks run, nothing goes before 14 days, and a sign-in cancels a deletion.
 
 The step's other three parts are already built: the data export, the abuse protection and all but one of the security mails (§2 E). Step 11 adds what deletion needs and closes no other gap.
 
@@ -18,7 +18,9 @@ The step's other three parts are already built: the data export, the abuse prote
 
 **A. Asking.** `POST /api/auth/account/delete`, no body. It needs a signed-in session, step-up (`require_recent_auth`, listed in the harness's `step_up` routes) and the same origin. It answers 202 `{"status": "deletion_scheduled", "at": "<ISO 8601>"}` (`docs/contracts/auth-api.md`, as written) and clears the session cookie. Two refusals come first:
 - An address not yet confirmed gets 403 `auth.email_unverified`, as the export does (`exports._verified`). Modules find data by address, so an unconfirmed one could be someone else's: a stranger who signed up with a guest's address could otherwise erase that guest's messages and orders (Codex on #239). An unconfirmed account goes after 7 days anyway (`kernel.remove_unverified`).
-- The last active owner gets 409 `auth.last_owner`, the code `roles.py` already gives. Everything happens in one transaction, under the account's lock (`accounts.held`):
+- The last active owner gets 409 `auth.last_owner`, the code `roles.py` already gives. Before counting the other active owners, an owner's request locks `owner`'s `auth_role` row for update, after the account's own row, as `roles._lock_roles` does before it removes an owner. Two owners asking at once then take turns, and the second is refused (CodeRabbit on #239).
+
+Everything happens in one transaction, under the account's lock (`accounts.held`):
 - `status` becomes `deleting`, and `deletion_due_at` is set to `kernel.clock.now()` plus 14 days.
 - `session_epoch` goes up, so every session ends, this one too (§8, 1).
 - The account's live sign-in codes, links, reset link and email-change link are voided. Undo links stay, as they outlive everything (decision 0030); an undo signs nobody in.
@@ -29,8 +31,8 @@ A `deleting` account already counts as no owner (`owners.py`, `roles.py`), can't
 
 **B. Cancelling.** Any sign-in that finishes cancels the deletion: a password, a passkey, a code, a link or a provider, after the second factor where there is one. `routes.open_session` already does this. Step 11 adds the audit entry `auth.deletion_cancelled` and the mail `kernel.deletion_cancelled`. A sign-in that stops at the second-factor step cancels nothing, and neither does a reset, which signs nobody in.
 
-**C. Completing.** The hourly job `kernel.delete_accounts` (`auth/deletion.py`) is built like `kernel.remove_unverified`. It locks due rows (`status = 'deleting'` and `deletion_due_at <= kernel.clock.now()`) with `skip_locked`, up to 100 a batch, and handles each account in a transaction of its own. Inside it, it checks both conditions again. It also checks that the address is still confirmed, because an email change's undo can put back one that never was; the export checks the same at its run (`exports._made`). If the address isn't confirmed, nothing is erased by it: the account goes the way `kernel.remove_unverified` removes one, through its row's foreign keys and `auth.user.deleted`'s listeners alone, and the audit entry says so. Otherwise it:
-1. runs `privacy.erase(db, Subject(id, email))`, which is every installed module's `delete_user_data`, on or off;
+**C. Completing.** The hourly job `kernel.delete_accounts` (`auth/deletion.py`) is built like `kernel.remove_unverified`. It locks due rows (`status = 'deleting'` and `deletion_due_at <= kernel.clock.now()`) with `skip_locked`, up to 100 a batch, and handles each account in a transaction of its own. Inside it, it checks both conditions again. It also checks that the address is still confirmed, because an email change's undo can put back one that never was; the export checks the same at its run (`exports._made`). If the address isn't confirmed, what the account itself holds is still erased, but nothing held at that address is. The hooks get `privacy.by_account(id)`, a `Subject` whose address is `<id>@account.invalid`: RFC 2606's `.invalid` is no one's mailbox, and the id makes it no one else's either. Every hook then finds the account's own rows by its id, while a guest's rows at the unconfirmed address stay (CodeRabbit on #239). The audit entry says which way it went. Then it:
+1. runs `privacy.erase(db, subject)`, which is every installed module's `delete_user_data`, on or off, with `Subject(id, email)` or `by_account(id)`;
 2. erases the kernel's own data (D);
 3. queues `kernel.account_deleted` to the address;
 4. deletes the row (§8, 2), which takes the sessions, tokens, factors, identities and roles with it by cascade, and sets the other keys to NULL;
@@ -42,9 +44,10 @@ A hook that raises rolls back that account alone. It's logged with the module's 
 Races are settled by the account's row lock, taken in `accounts.lock`'s order:
 - A sign-in, a step-up or a request that waited on the lock while the job deleted the row finds no row once it gets the lock. It answers as for an unknown account (sign-in) or 401 `kernel.not_signed_in`, never a 500.
 - An export queued before the deletion and run after it writes nothing and mails nothing. `exports._made` already returns once the account is gone; a test holds it there.
+- An export try already collecting when the deletion runs can store its ZIP afterwards. Its row stays (D) under its own key (`exports.storage_key`), so the hourly `kernel.prune_exports` deletes that file even when the try's own delete fails (CodeRabbit on #239).
 
 **D. The kernel's own data.**
-- `kernel_export`: the account's copies and their files go at once, instead of waiting for the 7-day prune.
+- `kernel_export`: a ready copy's file is deleted at once. Every copy of the account's is marked `failed` with `expires_at` set to now, so the next hourly prune deletes the row with its key's file (the prune already takes rows by `expires_at`). The row isn't deleted in the job, so a ZIP a running try stores afterwards is still found by its key.
 - `kernel_moderation_report`: the person's reports keep their reason and lose their `note`. The reporter's id stays plain, as ids do in the audit log, so the case's counts and open queue don't change.
 - `kernel_moderation_case`: what the person wrote, as cases quote it (§8, 4).
 - `kernel_audit_event`: the entries keep their ids (§8, 3).
@@ -76,7 +79,7 @@ No new column. `auth_user.status` (`deleting`) and `deletion_due_at` have been t
 
 Migration `kernel/migrations/0021_deletion_due.py` (`kernel_0021`, after `kernel_0018`; the side lane's `kernel_0020`, when it comes, goes after whichever lands first):
 - a partial index `ix_auth_user_deletion_due` on `deletion_due_at` `WHERE deletion_due_at IS NOT NULL`, so the hourly job doesn't scan `auth_user`;
-- only if §8, 3 is "scrub": the audit trigger lets an UPDATE null `ip` and `user_agent`, and nothing else, in a transaction that set `kernel.audit_scrub`.
+- only if §8, 3 is "scrub": the audit trigger lets an UPDATE set `ip` to NULL and `user_agent` to `''` (its empty value: the column is NOT NULL with a default of `''`), and nothing else, in a transaction that set `kernel.audit_scrub` (CodeRabbit on #239).
 
 The downgrade drops both. It's not destructive.
 
@@ -87,6 +90,7 @@ The downgrade drops both. It's not destructive.
   - `auth/routes.py` (the cancel's audit entry and mail);
   - `auth/mails.py` (three templates);
   - `kernel/backend/kernel/moderation.py` (`forget(db, user_id)`, called from `deletion.py`);
+  - `kernel/backend/kernel/privacy.py` (`by_account(user_id) -> Subject`) and `auth/exports.py` (the account's copies failed, with `expires_at` now);
   - `kernel/backend/kernel/audit.py` (the scrub, if chosen);
   - the migration.
 - **Harness:** `harness/probe.py`, `harness/testing.py`.
@@ -118,8 +122,10 @@ The downgrade drops both. It's not destructive.
 
 - **`test_auth_contract.py`:** the 2 `account/delete` step-up cases and the 3 deletion cases lose `@not_built` and pass. `test_every_step_up_action_is_marked` keeps waiting on step 10's API keys.
 - **`test_deletion.py`:**
-  - the last owner is refused, and a second owner's request is taken;
-  - an unconfirmed address is refused (403 `auth.email_unverified`); an account whose address an undo put back unconfirmed during the grace goes without its hooks, and a guest's contact message and order held at that address stay;
+  - the last owner is refused, and a second owner's request is taken; two owners asking at once, each the other's only fellow owner, leave one taken and one refused;
+  - an unconfirmed address is refused (403 `auth.email_unverified`);
+  - an account whose address an undo put back unconfirmed during the grace has its own data erased by its id (the probe's notes), while a guest's contact message and order held at that address stay;
+  - an export try that collected before the deletion and stores its ZIP after leaves no file once the prune has run, even when its own delete fails;
   - the request ends every session and voids the live codes and links, but not an undo link;
   - each sign-in method cancels a deletion, with its audit entry and mail, while a sign-in stopped at the second factor doesn't;
   - after 14 days and 1 minute, every module's hook runs, the row and its factors are gone, the address can sign up again and `auth.user.deleted` is heard once;
@@ -137,7 +143,7 @@ The downgrade drops both. It's not destructive.
 
 1. **Sessions at the request.** (a) Every session ends, this one too. *For:* "signing in cancels it" means exactly that, and a stolen session can't keep using an account its owner is leaving. *Against:* the person can't download a copy after asking, since signing in cancels, so the dialog has to send them to the export first. (b) The other sessions end and this one stays, with a "Keep my account" button. *For:* they can still fetch a copy. *Against:* it adds a route and a state to every page, and departs from 14.7's "signing in cancels it". **Recommended: (a).**
 2. **What's left after 14 days.** (a) Delete the `auth_user` row, as the unverified sweep does. *For:* one path for both sweeps, every foreign key already says what happens, and the address is free to sign up again. *Against:* nothing on the site can say "a deleted account" by id; modules show an author of NULL as they already do. (b) Keep a tombstone: `status = 'deleted'`, the address replaced, no hash. *For:* ids still resolve. *Against:* a second shape every query has to exclude, and a row that is still personal data by its id. **Recommended: (a).** `deleted` stays allowed in the CHECK, unused.
-3. **The person's audit entries.** (a) Keep them, with their IP and browser, until the normal prune (`AUDIT_KEEP_DAYS`, a year). *For:* the log stays append-only with no exception, and security records are kept on legitimate interest. *Against:* an IP is personal data, kept up to a year after deletion. (b) Scrub `ip` and `user_agent` from their entries at deletion. *For:* only the id is left, which is 14.7's "pseudonymous" read strictly. *Against:* the trigger gains a second switch that allows UPDATE, which is a crack in append-only, however narrow. **Recommended: (a)**, with SPEC 14.10 saying so.
+3. **The person's audit entries.** (a) Keep them, with their IP and browser, until the normal prune (`AUDIT_KEEP_DAYS`, a year). *For:* the log stays append-only with no exception, and security records are kept on legitimate interest. *Against:* an IP is personal data, kept up to a year after deletion. (b) Scrub their entries at deletion: `ip` to NULL and `user_agent` to `''`. *For:* only the id is left, which is 14.7's "pseudonymous" read strictly. *Against:* the trigger gains a second switch that allows UPDATE, which is a crack in append-only, however narrow. **Recommended: (a)**, with SPEC 14.10 saying so.
 4. **Moderation cases about the person's own words.** (a) Keep the case and blank its `excerpt` and `author_name`. *For:* the moderation history and its counts stay. *Against:* a case with no words to read. (b) Delete closed cases about them and blank open ones. *For:* less kept. *Against:* the "earlier cases" counts change after the fact. (c) Keep the excerpt. *For:* the evidence stays. *Against:* it keeps the person's words after deletion. **Recommended: (a).**
 5. **The web.** (a) Build the row from the board and draw the dialog in the kit's style now; VM Website measures it after. *For:* the step ships whole. *Against:* the dialog isn't on a board yet. (b) Ask VM Website to draw the dialog first, and ship the backend meanwhile (step 9's way). *For:* it's drawn before it's built. *Against:* the step stays half-open until the board exists. **Recommended: (a).** The board already draws the row, and the dialog is the kit's `Dialog`.
 
