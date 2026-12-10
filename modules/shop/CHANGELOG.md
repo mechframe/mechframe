@@ -1,5 +1,10 @@
 # Changelog: shop
 
+## 0.1.4
+
+- Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a product's save pins what it's about and what its variants deliver (`kernel.refs.find(..., pin=True)`), so a delete of one under way meanwhile makes the save wait, then refuse it as gone (`shop.no_such_thing`, `shop.cant_deliver`), and a delete asked meanwhile waits for the save, then sees the product as a use. A buyer can no longer pay for a file deleted as its variant was saved.
+- Tests: a save holds what it's about and delivers until it ends, seen failing first, and failing again with either pin taken out.
+
 ## 0.1.3
 
 VM Website's board check of 0.1.1 (Dev 43, its `dev plans/2026-12-06-take-shop-011.md`), measured at 1440 and 390 in `boards.spec.ts`:

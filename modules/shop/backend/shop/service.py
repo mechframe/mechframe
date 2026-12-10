@@ -312,16 +312,18 @@ def _thing(ref: refs.Ref, kind: str) -> dict[str, Any]:
 
 
 async def _found(
-    db: AsyncSession, wanted: Iterable[tuple[str, uuid.UUID]]
+    db: AsyncSession, wanted: Iterable[tuple[str, uuid.UUID]], *, pin: bool = False
 ) -> dict[tuple[str, uuid.UUID], refs.Ref]:
-    """The things among `wanted` there are, by (type, id); a type no module on gives finds none."""
+    """The things among `wanted` there are, by (type, id); a type no module on gives finds none.
+    `pin` for a save storing them: a delete of one waits for it, then sees the use (decision 0092).
+    """
     by_type: dict[str, list[uuid.UUID]] = {}
     for kind, ident in wanted:
         by_type.setdefault(kind, []).append(ident)
     found: dict[tuple[str, uuid.UUID], refs.Ref] = {}
     for kind, ids in by_type.items():
         try:
-            answered = await refs.find(db, kind, ids)
+            answered = await refs.find(db, kind, ids, pin=pin)
         except refs.UnknownType:
             continue
         found.update({(kind, ident): ref for ident, ref in answered.items()})
@@ -334,7 +336,7 @@ async def _check_about(
     if sent is None:
         return None
     wanted = (sent["type"], _uuid(sent["id"], "about"))
-    if wanted not in await _found(db, [wanted]):
+    if wanted not in await _found(db, [wanted], pin=True):
         raise _invalid("about", "shop.no_such_thing", "There's no such thing to be about.")
     return wanted
 
@@ -362,7 +364,7 @@ async def _check_delivers(db: AsyncSession, variants: Sequence[dict[str, Any]]) 
                     f"Nothing on this site delivers {thing['type']} when an order is paid.",
                 )
             wanted.append((thing["type"], _uuid(thing["id"], "variants")))
-    found = await _found(db, wanted)
+    found = await _found(db, wanted, pin=True)
     if any(each not in found for each in wanted):
         raise _invalid("variants", "shop.cant_deliver", "A thing it delivers is gone.")
 

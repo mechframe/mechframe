@@ -11,9 +11,10 @@ import pytest
 from featured import service
 from featured.refs import USES
 from featured.schemas import PlacementIn
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import clock, refs
+from kernel import Database, clock, refs
 
 from ..conftest import key
 from .conftest import Sources
@@ -78,3 +79,27 @@ async def test_a_thing_whose_module_is_off_is_still_placed(
     assert await USES[0].uses(db, "music.track", [ident]) == {
         ident: [refs.Use("Spotlight player", f"/admin/featured?slot={slot}")]
     }
+
+
+async def test_a_save_pins_each_thing_it_places_until_it_ends(
+    db: AsyncSession, database: Database, sources: Sources
+) -> None:
+    # Decision 0092: a delete of the track waits for the save, then sees its use.
+    track = sources.tracks.add()
+    slot = await service.create_slot(db, key(), "Spotlight", ["music.track"], [], None, by=None)
+    spot, version = slot.key, slot.version
+    await db.commit()
+
+    async def deletable() -> bool:
+        async with database.sessions() as other:
+            got = await other.scalar(
+                text("SELECT pg_try_advisory_xact_lock(:kind, :key)"),
+                {"kind": refs.LOCK_CLASS, "key": refs.lock_key("music.track", track)},
+            )
+            await other.rollback()
+        return bool(got)
+
+    await service.save_placements(db, spot, version, [_item(track)], by=None)
+    assert not await deletable()
+    await db.rollback()
+    assert await deletable()

@@ -59,6 +59,7 @@ None of its own. Uploads need the kernel's public bucket: `STORAGE_PUBLIC_BUCKET
 
 ## Known limits
 
+- A video's delete waits for a player's save that places it only with featured 0.2.3 or later, which pins what it stores (decision 0092). With an older featured, the video can be deleted all the same as the player is saved, and the player then shows nothing in its place. Upgrade featured with media. A manifest's `conflicts` names modules, not versions, so nothing stops the older pair.
 - No audio or documents. Videos are kept as uploaded: no transcoding, resizing, live streams or resumable uploads; one captions file each, in the site's language.
 - No crops, focal points or sizes made on request.
 - No folders or tags in the library.

@@ -1,5 +1,10 @@
 # Changelog: media
 
+## 0.2.5
+
+- Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a video's delete reads its uses with `kernel.refs.uses(..., deleting=True)`, after locking its row, so a player saving it meanwhile waits, then finds it gone, and a save already under way is waited for and its placement seen. A video can no longer be deleted as a player places it, against featured 0.2.3 or later, which pins what a player places: a site on an older featured upgrades it too, or the race stays, as the new Known limit says (CodeRabbit on #240).
+- Tests: a delete holds off a save placing the video until it ends, seen failing first, and failing again with the lock taken out.
+
 ## 0.2.4
 
 - **Replace for a video** (VM Website's ask V1, `dev plans/contracts/video-replace.md`): the open video's panel has Replace between Copy link and Delete, for `media.video.manage`. The new file gets an upload's checks in the browser (MP4 or WebM, 500 MB, H.264 and AAC, that it plays, its first frame) and goes straight to the bucket under the video's own id; its row ("Replacing video-4.webm", the bar, Cancel until the file is in the bucket) holds the preview's place while the panel's buttons wait. The id, title, poster, captions and YouTube link stay, so every page that places it plays the new file; a title or link typed and not saved stays and saves on the new version.

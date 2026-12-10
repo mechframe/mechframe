@@ -1,5 +1,10 @@
 # Changelog: downloads
 
+## 0.1.3
+
+- Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a file's delete reads its uses with `kernel.refs.uses(..., deleting=True)`, after locking its row, so shop saving a variant that delivers it meanwhile waits, then refuses it as gone, and a save already under way is waited for and its variant seen (409 `downloads.in_use`). It holds against shop 0.1.4 or later, which pins what a variant delivers: a site on an older shop upgrades it too, or the race stays, so the Known limit on it now names that (CodeRabbit on #240).
+- Tests: a delete holds off a save that would sell the file until it ends, seen failing first, and failing again with the lock taken out.
+
 ## 0.1.2
 
 - Changed (VM Website's board check of 0.1.1, DA1 to DA8): Marketplace › Downloads drawn as the AdminDownloads board. DA1, someone who used all their downloads is a warning, with Allow more in it, which does what that purchase's row does (the kit's Attention takes only a link, so the note is drawn in its classes); DA2, the purchases' table fills its card, Show older purchases under it; DA3, a row's buttons the kit's default size at the start of their column, so a row is 63px; DA4, a customer's second line 13px, 400, muted; DA5, a used-up count in the danger colour; DA6, the item, the counts and the day in the soft text colour; DA7, Private files' heading 16px, the bucket's words 13px beside it at 390 too, a file's name 14px, 400 and its line 13px, Private in the info tone at the row's end; DA8, Rules' heading 16px and its two fields 12px apart. Private files and Rules are 18px in, 20px apart and 20px under the purchases, and stack at 960 and below, as every admin board does.

@@ -10,10 +10,13 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from shop import service
 from shop.models import Product, Variant
 from shop.refs import USES
+from sqlalchemy import text
 
-from kernel import Database, clock
+from harness import probe_delivery
+from kernel import Database, clock, refs
 
 pytestmark = pytest.mark.db
 
@@ -75,3 +78,45 @@ async def test_uses_of_another_type_finds_nothing(database: Database, installed:
     (pointer,) = USES
     async with database.sessions() as db:
         assert await pointer.uses(db, "media.video", [thing]) == {}
+
+
+async def _deletable(database: Database, thing: uuid.UUID) -> bool:
+    """Whether a delete could lock the thing now (hook 11's lock, decision 0092): tried, then let go."""
+    async with database.sessions() as other:
+        got = await other.scalar(
+            text("SELECT pg_try_advisory_xact_lock(:kind, :key)"),
+            {"kind": refs.LOCK_CLASS, "key": refs.lock_key(TYPE, thing)},
+        )
+        await other.rollback()
+    return bool(got)
+
+
+async def test_a_save_pins_what_a_product_is_about_and_delivers_until_it_ends(
+    database: Database, installed: None
+) -> None:
+    # Decision 0092: a delete of either waits for the save, then sees its use.
+    about, delivered = uuid.uuid4(), uuid.uuid4()
+    probe_delivery.FILES.update({about: "Cover", delivered: "Stems"})
+    sent = {
+        "title": "Stems pack",
+        "about": {"type": TYPE, "id": str(about)},
+        "variants": [
+            {
+                "label": "Stems",
+                "price": 1500,
+                "ships": False,
+                "delivers": [{"type": TYPE, "id": str(delivered)}],
+            }
+        ],
+    }
+    try:
+        async with database.sessions() as db:
+            await service.create(db, sent, by=uuid.uuid4())
+            assert not await _deletable(database, about)
+            assert not await _deletable(database, delivered)
+            await db.rollback()
+        assert await _deletable(database, about)
+        assert await _deletable(database, delivered)
+    finally:
+        for each in (about, delivered):
+            probe_delivery.FILES.pop(each, None)

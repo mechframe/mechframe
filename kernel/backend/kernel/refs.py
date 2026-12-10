@@ -42,6 +42,14 @@ delete. Its `refs.py` gives `USES`, each a `refs.Pointer`:
 `kernel.refs.uses(db, type, ids)` asks the pointers of the modules that are
 on. A pointer's error is its caller's: a delete it guards fails rather than
 lose a use.
+
+**Pins and deletes** (decision 0092): a save and a delete of the same thing
+queue rather than race, so a use is never saved for a thing just deleted. A
+module that gives `USES` checks each thing it newly stores with
+`find(db, type, ids, pin=True)`, in the transaction that stores it; a module
+that holds a delete while there's a use locks its own row, then reads
+`uses(db, type, ids, deleting=True)` in the transaction that deletes. A read
+for display passes neither and takes no lock.
 """
 
 from __future__ import annotations
@@ -49,11 +57,13 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+import zlib
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, TypedDict
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 if TYPE_CHECKING:
@@ -72,6 +82,26 @@ PICK_LIMIT = 20
 MAX_PICK = 50
 #: The characters of a `pick`'s words.
 MAX_QUERY = 200
+#: The first key of a thing's lock (decision 0092):
+#: pg_advisory_xact_lock[_shared](LOCK_CLASS, lock_key(type, id)).
+LOCK_CLASS = 84712036
+
+_PIN = text("SELECT pg_advisory_xact_lock_shared(:kind, :key)")
+_DELETE = text("SELECT pg_advisory_xact_lock(:kind, :key)")
+
+
+def lock_key(type: str, id: uuid.UUID) -> int:
+    """The second key of a thing's lock: `type:id`'s crc32, made as
+    `kernel.search.lock_key` makes one. Two things that share a key only
+    queue behind each other."""
+    return zlib.crc32(f"{type}:{id}".encode()) - 2**31
+
+
+async def _lock(db: AsyncSession, type: str, ids: Sequence[uuid.UUID], *, shared: bool) -> None:
+    """Each thing's lock until the transaction ends, taken in the keys'
+    order, so two calls locking the same things never deadlock."""
+    for key in sorted({lock_key(type, each) for each in ids}):
+        await db.execute(_PIN if shared else _DELETE, {"kind": LOCK_CLASS, "key": key})
 
 
 @dataclass(frozen=True)
@@ -265,16 +295,26 @@ async def types(db: AsyncSession) -> dict[str, str]:
     return {kind: source.label for kind, source in sorted((await _on(db)).items())}
 
 
-async def find(db: AsyncSession, type: str, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, Ref]:
+async def find(
+    db: AsyncSession, type: str, ids: Iterable[uuid.UUID], *, pin: bool = False
+) -> dict[uuid.UUID, Ref]:
     """The things of `type` among `ids` that are there, by id: an id left out
     is gone. Each id is asked once, and only what was asked is answered.
-    UnknownType for a type no module on gives; ValueError past MAX_IDS."""
+    UnknownType for a type no module on gives; ValueError past MAX_IDS.
+
+    `pin`, for a module storing them as uses (decision 0092): each thing is
+    locked, shared, before the source is asked, until the transaction ends.
+    A delete reading `uses(..., deleting=True)` waits for it and then sees
+    the use; one already under way makes this wait, then find the thing
+    gone. Pins never wait for each other."""
     wanted = list(dict.fromkeys(ids))
     source = await _source(db, type)
     if not wanted:
         return {}
     if len(wanted) > MAX_IDS:
         raise ValueError(f"At most {MAX_IDS} ids are looked up at once.")
+    if pin:
+        await _lock(db, type, wanted, shared=True)
     answered = await source.find(db, wanted)
     asked = set(wanted)
     return {
@@ -314,12 +354,19 @@ async def pick(
     return {"items": items, "next_cursor": after}
 
 
-async def uses(db: AsyncSession, type: str, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[Use]]:
+async def uses(
+    db: AsyncSession, type: str, ids: Iterable[uuid.UUID], *, deleting: bool = False
+) -> dict[uuid.UUID, list[Use]]:
     """Where each thing of `type` among `ids` is placed, by every pointer of
     the modules that are on, in their id order: an id left out is placed
     nowhere. Each id is asked once, and only what was asked is answered.
     ValueError for a type that isn't `<id>.<name>`, past MAX_IDS, and for a
-    pointer's answer that isn't lists of `refs.Use`, naming its module."""
+    pointer's answer that isn't lists of `refs.Use`, naming its module.
+
+    `deleting`, for the module about to delete them (decision 0092), after
+    it has locked its own rows: each thing is locked, alone, before the
+    pointers are asked, until the transaction ends. It waits for every pin
+    held, so it sees each one's use; a pin asked meanwhile waits for it."""
     if len(type) > MAX_TYPE or not TYPE.fullmatch(type):
         raise ValueError(f"{type!r} isn't a type: <module id>.<name>.")
     wanted = list(dict.fromkeys(ids))
@@ -327,6 +374,8 @@ async def uses(db: AsyncSession, type: str, ids: Iterable[uuid.UUID]) -> dict[uu
         return {}
     if len(wanted) > MAX_IDS:
         raise ValueError(f"At most {MAX_IDS} ids are looked up at once.")
+    if deleting:
+        await _lock(db, type, wanted, shared=False)
     on = await _modules_on(db)
     asked = set(wanted)
     found: dict[uuid.UUID, list[Use]] = {}

@@ -278,16 +278,18 @@ Found = refs.Ref | _Off | None
 
 
 async def _look_up(
-    db: AsyncSession, wanted: Iterable[tuple[str, uuid.UUID]]
+    db: AsyncSession, wanted: Iterable[tuple[str, uuid.UUID]], *, pin: bool = False
 ) -> dict[tuple[str, uuid.UUID], Found]:
-    """Each item through its type's source, one `refs.find` a type."""
+    """Each item through its type's source, one `refs.find` a type. `pin`
+    for a save storing them: a delete of one waits for it, then sees the
+    placement (decision 0092)."""
     by_type: dict[str, list[uuid.UUID]] = defaultdict(list)
     for kind, ident in dict.fromkeys(wanted):
         by_type[kind].append(ident)
     answered: dict[tuple[str, uuid.UUID], Found] = {}
     for kind, ids in by_type.items():
         try:
-            found = await refs.find(db, kind, ids)
+            found = await refs.find(db, kind, ids, pin=pin)
         except refs.UnknownType:
             answered.update({(kind, each): OFF for each in ids})
             continue
@@ -777,7 +779,7 @@ async def _check_items(db: AsyncSession, wanted: list[_Wanted]) -> list[_Wanted]
     item whose module is off stays as it is, and one that's gone is left out;
     a new one must be there: `featured.not_accepted` while its module is off,
     `featured.not_found` once its source hasn't got it."""
-    found = await _look_up(db, [each.ref for each in wanted if each.ref is not None])
+    found = await _look_up(db, [each.ref for each in wanted if each.ref is not None], pin=True)
     kept: list[_Wanted] = []
     for each in wanted:
         if each.ref is None:
