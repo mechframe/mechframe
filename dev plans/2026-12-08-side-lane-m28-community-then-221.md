@@ -39,5 +39,19 @@ Written 2026-12-08 by the main lane (M5b), from the verified state. You are the 
   - **CodeRabbit on #236**, five findings, each seen failing first: a block or an unblock tells both sides' sockets to read the card again (`dm.card`, live.py and live.ts); a thread root's mention opens the clicked copy's card alone (Message.tsx); and the inbox, its pages past the first held in the component, is one infinite query, so the socket's word reads every loaded page again, each from the cursor the page before it now gives (Inbox.tsx), so a block reaches a row past the first page; and More conversations lets a read the socket began finish before it adds a page, where `fetchNextPage` would have cancelled it (Inbox.tsx). The fifth, from its look at the merge of #238: a block between the page's read and the socket joining the hub reached no socket, so each socket now reads the direct messages again once, on the server's first `online` frame, which `presence_for` sends only after the join (live.ts, client only).
   - **VM Website** re-measured 4f43291 (Dev 45, "Re-measured at 4f43291" in its record): every earlier result the same to the pixel, and the thread copy's card exact at 1440 and 390. It re-measured 438ee4a, with the inbox's infinite query, the same to the pixel. The last fix, More conversations waiting for the socket's read, came after it, drawing the same button; VM Website gave its word on it before the landing.
   - **Checks at the landing:** community's tests, payments' contract tests, `tests/` and `kernel/tests/contract/` (941 passed, 1 skipped, 8 xfailed, after merging #238), Vitest (1,620 after the fifth fix), community's e2e specs (18), ruff, black, mypy, typecheck and lint, all green; CI and the review bots clear on the head.
-- **Job 2, #221's two kernel contracts:** not started; it's the next side lane's first job, on the owner's word.
-- **IDs used:** none. Free still: decisions 0079, 0092 and 0097; migrations `community_0003`, `discography_0004`, `embeds_0001` and `kernel_0020`.
+- **Job 2, #221's two kernel contracts, is done** (2026-12-10, worktree `discography-single-from-file-2fee24`). Each was written first as a one-page contract; the owner approved both as recommended ("Approve both"). Each contract's "Changes after approval" holds what the build changed.
+  - **#240, `feat/refs-pins`, a delete can't race a new reference** (decision 0092, `contracts/refs-delete-race.md`):
+    - `kernel.refs.find(..., pin=True)` takes a shared transaction lock on each thing a save stores; `kernel.refs.uses(..., deleting=True)` takes an exclusive one before a delete reads its uses.
+    - The lock is on `(refs.LOCK_CLASS 84712036, refs.lock_key(type, id))`, taken in the keys' order and after the checks.
+    - shop 0.1.4 and featured 0.2.3 pin; media 0.2.5 and downloads 0.1.3 lock their deletes.
+    - Tests: seven kernel race tests on real Postgres with two sessions, and one per module path, each seen failing first; eleven mutants caught.
+    - Local checks: the targeted set (1,184 passed), Vitest and the four modules' e2e (30 of 30) were green.
+  - **{anyof-pr}, `feat/admin-any-permission`, an admin page any one of several permissions opens** (decision 0097, `contracts/admin-any-permission.md`):
+    - `Permission = string | { anyOf }` and `holds` come from `@/kernel`; admin routes, every link slot and `RequirePermission` take one.
+    - The start refuses an `anyOf` of fewer than two different keys, and a loaded link with one is left out with a warning.
+    - downloads 0.1.4's Marketplace › Downloads opens for `downloads.file.manage` or `downloads.access.manage`.
+    - Tests: Vitest, each seen failing first; eleven mutants caught.
+    - Local checks: Vitest (1,644), the typecheck, lint, and downloads' e2e plus the kernel's admin spec (22 of 22) were green.
+    - It was pushed after #240 landed, since it builds on #240's downloads 0.1.3.
+  - **Left to the main lane:** `docs/progress.json`'s rows for both PRs.
+- **IDs used:** decisions 0092 and 0097, and the kernel's lock class 84712036 (`refs.LOCK_CLASS`); no migration. Free still: decision 0079; migrations `community_0003`, `discography_0004`, `embeds_0001` and `kernel_0020`.
