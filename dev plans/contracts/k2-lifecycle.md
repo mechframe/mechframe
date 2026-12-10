@@ -156,3 +156,13 @@ The questions as they were asked:
 5. **The web.** (a) Build the row from the board and draw the dialog in the kit's style now; VM Website measures it after. *For:* the step ships whole. *Against:* the dialog isn't on a board yet. (b) Ask VM Website to draw the dialog first, and ship the backend meanwhile (step 9's way). *For:* it's drawn before it's built. *Against:* the step stays half-open until the board exists. **Recommended: (a).** The board already draws the row, and the dialog is the kit's `Dialog`.
 
 ## Changes after approval
+
+Made while building it (2026-12-10, decision 0096):
+
+- **No deletion mail to an unconfirmed address.** §2 C's step 3 queues `kernel.account_deleted` to the address; the job sends it only while the address is still confirmed, for the reason the hooks get `by_account(id)`: the address may be someone else's.
+- **The guest's rows in the test** are the probe module's: its address grant stands in for contact's message and shop's order, which the kernel's tests can't install. The probe's `delete_user_data` records the accounts it erased once their transaction commits, and the harness reads them at `GET /api/_test/delete-hooks`.
+- **The contract suite runs the hourly job by name** (`run_hourly`, through `POST /api/_test/jobs`, as `test_hook_privacy` runs the export's prune): `/api/_test/jobs/run` runs only jobs already due, and the scheduler doesn't tick there.
+- **The three mails' wording** is checked in `test_deletion.py`, beside the job that sends them.
+- **`privacy.erase` wraps a hook's error** in `EraseFailed(module)`, so the job's log can name the module without the error's words, which may hold the address.
+- **The end-to-end step-up**: the spec's session is seconds old, so the server would take the request at once. Its first answer is stubbed to the step-up's 403, as after 10 minutes, without moving the clock every spec shares; the step-up and the request sent again reach the server.
+- **`docs/TESTING.md`** doesn't exist in this repo; decision 0096's Consequences name the tests.

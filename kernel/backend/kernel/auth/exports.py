@@ -30,7 +30,7 @@ from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import String, delete, select
+from sqlalchemy import String, delete, select, update
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -339,10 +339,15 @@ async def _prune(ctx: jobs.Context) -> None:
     its own queued or running, lost its job: a worker that died on the last
     try leaves the job dead without running it again. It's failed, and its
     owner told; one whose job is only late or still at work waits for it
-    (CodeRabbit on #109)."""
-    live = select(JobRow.key).where(
-        JobRow.name == MAKE.name, JobRow.state.in_(("queued", "running"))
-    )
+    (CodeRabbit on #109).
+
+    A copy whose job is still queued or running, between tries included,
+    stays past its days: a try can still store its ZIP, and only the row
+    finds that file once the try's own delete has failed. An account's
+    deletion fails its copies at once (`forget`), with a try perhaps still at
+    work (CodeRabbit on #239, twice)."""
+    live_job = JobRow.state.in_(("queued", "running"))
+    live = select(JobRow.key).where(JobRow.name == MAKE.name, live_job)
     async with ctx.sessions() as db:
         stuck = list(
             (
@@ -363,7 +368,12 @@ async def _prune(ctx: jobs.Context) -> None:
     async with ctx.sessions() as db:
         gone = list(
             (
-                await db.scalars(select(ExportRow.id).where(ExportRow.expires_at <= clock.now()))
+                await db.scalars(
+                    select(ExportRow.id).where(
+                        ExportRow.expires_at <= clock.now(),
+                        sql_cast(ExportRow.id, String).not_in(live),
+                    )
+                )
             ).all()
         )
     for export_id in gone:
@@ -373,9 +383,51 @@ async def _prune(ctx: jobs.Context) -> None:
             row = await db.get(ExportRow, export_id, with_for_update=True)
             if row is None or row.expires_at > clock.now():
                 continue
+            if await db.scalar(
+                select(JobRow.key)
+                .where(JobRow.name == MAKE.name, JobRow.key == str(export_id), live_job)
+                .limit(1)
+            ):
+                continue  # its job came back to life meanwhile: a retry
             await storage.delete(storage_key(export_id))
             await db.execute(delete(ExportRow).where(ExportRow.id == export_id))
             await db.commit()
 
 
 PRUNE = jobs.scheduled("23 * * * *", "kernel.prune_exports")(_prune)
+
+
+# --- an account's deletion ---------------------------------------------------------------
+
+
+async def forget(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """An account is being deleted (decision 0096): each of its copies is
+    failed and due now, in the caller's transaction, and the ready ones are
+    named for `drop_files` once it commits. The rows stay for the prune, which
+    deletes each with its key's file once no try of it can store one, so a
+    ZIP a running try stores after this is still found."""
+    ready = list(
+        await db.scalars(
+            select(ExportRow.id).where(ExportRow.user_id == user_id, ExportRow.status == "ready")
+        )
+    )
+    await db.execute(
+        update(ExportRow)
+        .where(ExportRow.user_id == user_id)
+        .values(status="failed", expires_at=clock.now())
+        .execution_options(synchronize_session=False)
+    )
+    return ready
+
+
+async def drop_files(export_ids: list[uuid.UUID]) -> None:
+    """The files of copies `forget` failed, deleted after its commit, so a
+    rolled-back deletion never loses a copy its row still offers. A file that
+    can't be deleted now is the prune's, within the hour."""
+    if not export_ids or storage_missing(get_config()):
+        return
+    for export_id in export_ids:
+        try:
+            await storage.delete(storage_key(export_id))
+        except Exception as error:  # the prune deletes it by its row
+            log.warning("A deleted account's copy %s waits for the prune: %s", export_id, error)

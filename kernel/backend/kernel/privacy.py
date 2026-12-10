@@ -21,7 +21,10 @@ switched-off module holds is still the person's. The job
 of JSON, one file per module and the kernel's own `kernel.json` first, to
 private storage, and mails a link. **The deletion** is `erase(db,
 subject)`, which K2's step 11 calls once an account's grace period is over
-(decision 0029): nothing calls it before.
+(`kernel.delete_accounts`, decision 0096). An account whose address isn't
+confirmed by then is erased as `by_account(user_id)`: an address no one
+holds, so each module finds the account's own rows by its id and leaves
+what it holds under the unconfirmed address, which may be a guest's.
 """
 
 from __future__ import annotations
@@ -49,6 +52,27 @@ class Subject:
 
     user_id: uuid.UUID
     email: str
+
+
+#: RFC 2606's `.invalid` is no one's mailbox, and the account's id in front
+#: makes the address no other account's either.
+_NO_ONES = "account.invalid"
+
+
+def by_account(user_id: uuid.UUID) -> Subject:
+    """The account found by its id alone: its address is
+    `<id>@account.invalid`, which no row held by address matches. For an
+    account whose own address isn't confirmed (decision 0096)."""
+    return Subject(user_id, f"{user_id}@{_NO_ONES}")
+
+
+class EraseFailed(Exception):
+    """A module's `delete_user_data` raised: `module` names it. The cause is
+    chained, and never logged, since it may hold the address."""
+
+    def __init__(self, module: str) -> None:
+        super().__init__(f"{module}'s delete_user_data raised")
+        self.module = module
 
 
 Exported = dict[str, list[dict[str, Any]]]
@@ -136,12 +160,16 @@ async def export(db: AsyncSession, subject: Subject) -> dict[str, Exported]:
 async def erase(db: AsyncSession, subject: Subject) -> list[str]:
     """Runs every module's `delete_user_data` for `subject` in the caller's
     transaction, in id order; answers the modules that deleted. For K2's
-    step 11, once an account's grace period is over."""
+    step 11, once an account's grace period is over. `EraseFailed`, naming
+    the module, when one raises: the caller rolls back."""
     done = []
     for module in sorted(_hooks):
         function = _hooks[module].delete
         if function is not None:
-            await function(db, subject)
+            try:
+                await function(db, subject)
+            except Exception as error:
+                raise EraseFailed(module) from error
             done.append(module)
     return done
 

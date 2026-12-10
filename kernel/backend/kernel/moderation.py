@@ -1221,6 +1221,29 @@ def log_item(entry: AuditEvent) -> dict[str, Any]:
     return shown
 
 
+# --- an account's deletion ---------------------------------------------------------------
+
+
+async def forget(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """A deleted account's words leave moderation, in the caller's transaction
+    (decision 0096; the owner's answer 4 (a)): the cases about what it wrote
+    keep their record and counts, with no excerpt and no name, and its reports
+    keep their reason without their note. Its id stays plain on both, as ids
+    do in the audit log, so the queue's counts don't change after the fact."""
+    await db.execute(
+        update(ModerationCase)
+        .where(ModerationCase.author_id == user_id)
+        .values(excerpt="", author_name=None)
+        .execution_options(synchronize_session=False)
+    )
+    await db.execute(
+        update(ModerationReport)
+        .where(ModerationReport.reporter_id == user_id)
+        .values(note=None)
+        .execution_options(synchronize_session=False)
+    )
+
+
 # --- the kernel's own job: pruning --------------------------------------------------------
 
 

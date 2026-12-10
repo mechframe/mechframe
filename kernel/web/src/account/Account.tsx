@@ -2,16 +2,17 @@
  * `/account`, "Sign-in and security" (K4 contract §2; VM Website
  * design/site/Account.dc.html): passkeys, the authenticator app and its
  * recovery codes, the password, the email, the signed-in devices, a copy of
- * the account's data (14.7, hook 7), then each module's `account.section`. Every change but a sign-out asks for a recent
- * sign-in, which the step-up dialog gives.
+ * the account's data (14.7, hook 7), each module's `account.section`, then
+ * deleting the account (14.7, decision 0096). Every change but a sign-out asks
+ * for a recent sign-in, which the step-up dialog gives.
  *
  * Staff sent here from the admin without a second factor
  * (`?needs=second-factor`) are told why first.
  *
- * The board's "Delete account" waits for K2 step 11, and "Last changed" under
- * the password for a record of when it was: neither is faked.
+ * "Last changed" under the password waits for a record of when it was: it isn't
+ * faked.
  */
-import { Suspense, useCallback, useState, type SubmitEvent } from "react";
+import { Suspense, useCallback, useRef, useState, type RefObject, type SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
 
 import { api, useApiQuery } from "../api/client";
@@ -27,6 +28,7 @@ import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Field, Input } from "../ui/Field";
 import { LoadError } from "../ui/LoadError";
 import { AccountPage, Row, Rows, useAction } from "./AccountPage";
+import { DeleteAccount } from "./DeleteAccount";
 import { Devices } from "./Devices";
 import { Authenticator, Passkeys } from "./Factors";
 
@@ -37,6 +39,7 @@ export default function Account() {
   const [params] = useSearchParams();
   const devices = useApiQuery("get", "/api/auth/sessions");
   const here = devices.data?.items.find((item) => item.current)?.device_label ?? "";
+  const copyRef = useRef<HTMLButtonElement>(null);
   if (session.status !== "signed-in") return null;
   const needs = params.get("needs") === "second-factor" && !session.user.second_factor;
   return (
@@ -58,8 +61,9 @@ export default function Account() {
         <Password />
         <Email user={session.user} />
         <Devices />
-        <YourData />
+        <YourData copyRef={copyRef} />
         <Sections />
+        <DeleteAccount copyRef={copyRef} />
       </div>
     </AccountPage>
   );
@@ -70,7 +74,7 @@ export default function Account() {
  * here, made in the background, and mailed as a link that works for 7 days.
  * Once an hour; asking needs a recent sign-in, which the step-up dialog gives.
  */
-function YourData() {
+function YourData({ copyRef }: { copyRef: RefObject<HTMLButtonElement | null> }) {
   const { busy, run } = useAction();
   const [asked, setAsked] = useState(false);
   const ask = () => {
@@ -95,7 +99,7 @@ function YourData() {
           name="Download a copy"
           meta={asked ? "On its way to your email. The link works for 7 days." : "We email you a link once it's made. You can ask once an hour."}
           actions={
-            <Button disabled={busy || asked} onClick={ask}>
+            <Button ref={copyRef} disabled={busy || asked} onClick={ask}>
               Email me a copy
             </Button>
           }

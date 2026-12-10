@@ -72,6 +72,12 @@ class User(Base):
         CheckConstraint(
             "status IN ('active', 'suspended', 'deleting', 'deleted')", name="status_known"
         ),
+        # The hourly deletion's due accounts, and no others (kernel_0021, decision 0096).
+        Index(
+            "ix_auth_user_deletion_due",
+            "deletion_due_at",
+            postgresql_where=text("deletion_due_at IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()

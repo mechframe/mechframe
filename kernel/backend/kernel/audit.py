@@ -142,6 +142,10 @@ KERNEL_ACTIONS = frozenset(
         "auth.data_export_requested",
         "auth.data_export_ready",
         "auth.data_export_downloaded",
+        # Deleting an account, and its cancel by a sign-in (14.7; decision 0096).
+        "auth.deletion_scheduled",
+        "auth.deletion_cancelled",
+        "auth.user.deleted",
     }
 )
 

@@ -1065,6 +1065,7 @@ def test_create_worker_builds_what_create_app_would() -> None:
         "kernel.send_mail",
         "kernel.prune_jobs",
         "kernel.remove_unverified",
+        "kernel.delete_accounts",
         "kernel.prune_audit",
         "kernel.prune_notifications",
         "kernel.prune_moderation",

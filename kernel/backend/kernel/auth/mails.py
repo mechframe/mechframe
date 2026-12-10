@@ -222,4 +222,33 @@ TEMPLATES: dict[str, Template] = {
         "Ask again on your account page, $site_url/account, in an hour; if it fails "
         "again, tell the site's team.\n",
     ),
+    # Deleting an account (14.7; decision 0096).
+    "kernel.deletion_scheduled": Template(
+        "Your $site_name account will be deleted",
+        "You asked to delete your $site_name account. It will be deleted on $when, and "
+        "every device has been signed out.\n\n"
+        "To keep your account, sign in before then at $site_url/sign-in: signing in "
+        "cancels the deletion.\n\n"
+        "Signing in cancels it, so if you want a copy of your data first, sign in, ask for "
+        "the copy on your account page, and ask to delete your account again once it has "
+        "arrived.\n\n"
+        "If you didn't ask, sign in now to keep your account, then change your password: "
+        "someone else may know it.\n",
+    ),
+    "kernel.deletion_cancelled": Template(
+        "Your $site_name account is no longer being deleted",
+        "Someone signed in to your $site_name account on $when, so the deletion you asked "
+        "for is cancelled and the account stays.\n\n"
+        "If that was you, there's nothing to do. To delete your account after all, ask again "
+        "on your account page.\n\n"
+        "If it wasn't you, reset your password now at $site_url/sign-in: that signs every "
+        "device out.\n",
+    ),
+    "kernel.account_deleted": Template(
+        "Your $site_name account has been deleted",
+        "Your $site_name account has been deleted, as you asked $days days ago, and what the "
+        "site held about you has been removed or made anonymous.\n\n"
+        "This is the last message about it. You can make a new account with this address at "
+        "any time at $site_url/sign-up.\n",
+    ),
 }

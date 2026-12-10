@@ -41,7 +41,18 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import ColumnElement, DateTime, MetaData, String, Text, delete, func, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    DateTime,
+    MetaData,
+    String,
+    Text,
+    delete,
+    event,
+    func,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -606,13 +617,22 @@ async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privac
     }
 
 
+#: The accounts whose erasure committed, by id: the test support's
+#: `GET /api/_test/delete-hooks` (docs/contracts/auth-api.md), emptied by its reset.
+DELETED: list[str] = []
+
+
 async def delete_user_data(db: AsyncSession, subject: privacy.Subject) -> None:
-    """A person's notes stay, theirs no longer: the author goes. Their grants go (hook 9)."""
+    """A person's notes stay, theirs no longer: the author goes. Their grants go (hook 9).
+    The account is recorded in `DELETED` once the caller commits, so an erasure
+    rolled back with its account (another module's raised) is never listed."""
     for note in await db.scalars(
         select(ProbeNote).where(ProbeNote.author_id == subject.user_id).with_for_update()
     ):
         note.author_id = None
     await db.execute(delete(ProbeGrant).where(_grants_of(subject)))
+    deleted = str(subject.user_id)
+    event.listen(db.sync_session, "after_commit", lambda _: DELETED.append(deleted), once=True)
 
 
 # --- hook 8, dashboard cards ----------------------------------------------------------------

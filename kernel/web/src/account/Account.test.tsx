@@ -500,3 +500,52 @@ describe("the signed-in devices", () => {
     expect(await screen.findByText("That device was signed out already.")).toBeInTheDocument();
   });
 });
+
+describe("deleting the account", () => {
+  const scheduled = { status: 202, body: { status: "deletion_scheduled", at: "2026-12-24T15:00:00+00:00" } };
+
+  it("says what happens, then goes home naming the date, signed out", async () => {
+    const { sent } = page({ "POST /api/auth/account/delete": scheduled, "GET /api/auth/session": { status: 200, body: { user: null } } });
+    const { router, queryClient } = renderApp({ path: "/account", session: me });
+    const deleting = await card("Delete account");
+    expect(within(deleting).getByText("Closes your account for good. We ask you to sign in again first.")).toBeInTheDocument();
+    await userEvent.click(within(deleting).getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete your account?" });
+    expect(within(dialog).getByText(/signed out now, this one too/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/go in 14 days/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Signing in before then keeps your account/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/ask for it first/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete my account" }));
+    expect(await screen.findByText(/Your account will be deleted on (December 24, 2026|24 December 2026)\. Sign in before then to keep it\./)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/");
+    });
+    await waitFor(() => {
+      expect(queryClient.getQueryData(["kernel", "session"])).toBeNull();
+    });
+    expect(sent.filter((request) => request.url.endsWith("/account/delete"))).toHaveLength(1);
+  });
+
+  it("tells the site's last owner why, and stays", async () => {
+    page({ "POST /api/auth/account/delete": problem(409, "auth.last_owner") });
+    const { router } = renderApp({ path: "/account", session: me });
+    await userEvent.click(within(await card("Delete account")).getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete your account?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete my account" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("You're the site's last owner. Make someone else an owner first, then ask again.");
+    expect(router.state.location.pathname).toBe("/account");
+  });
+
+  it("sends the person to ask for a copy first", async () => {
+    const { sent } = page();
+    renderApp({ path: "/account", session: me });
+    await userEvent.click(within(await card("Delete account")).getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete your account?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Ask for a copy first" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(within(await card("Your data")).getByRole("button", { name: "Email me a copy" })).toHaveFocus();
+    expect(sent.some((request) => request.url.endsWith("/account/delete"))).toBe(false);
+  });
+});
