@@ -593,9 +593,25 @@ async def shelf(database: Database) -> AsyncIterator[Database]:
             await db.commit()
 
 
-async def _waits(task: asyncio.Task[Any], what: str) -> None:
-    await asyncio.sleep(0.5)
-    assert not task.done(), f"{what} didn't wait for the lock"
+WAITER = text(
+    "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objsubid = 2"
+    " AND classid = CAST(:kind AS oid) AND objid = CAST(:key AS oid) AND NOT granted"
+)
+
+
+async def _waits(database: Database, task: asyncio.Task[Any], each: uuid.UUID, what: str) -> None:
+    """Until Postgres shows a request waiting on the thing's lock, at most 5 s.
+
+    A task not yet done may not have asked for the lock at all (CodeRabbit on #240).
+    """
+    key = _key(each) & 0xFFFFFFFF  # pg_locks shows the second int4 as an oid
+    async with database.sessions() as looking:
+        for _ in range(100):
+            assert not task.done(), f"{what} didn't wait for the lock"
+            if await looking.scalar(WAITER, {"kind": 84712036, "key": key}):
+                return
+            await asyncio.sleep(0.05)
+    raise AssertionError(f"{what} never asked for the lock")
 
 
 @pytest.mark.db
@@ -637,7 +653,7 @@ async def test_a_delete_waiting_on_a_pin_then_sees_its_use(shelf: Database) -> N
                 return await refs.uses(deleting, "music.track", [FIRST], deleting=True)
 
         waiting = asyncio.create_task(delete())
-        await _waits(waiting, "the delete")
+        await _waits(shelf, waiting, FIRST, "the delete")
         await saving.commit()
     assert await waiting == {FIRST: [refs.Use("Lists player", "/admin/lists")]}
 
@@ -653,7 +669,7 @@ async def test_a_pin_waiting_on_a_delete_then_finds_it_gone(shelf: Database) -> 
                 return await refs.find(saving, "music.track", [FIRST], pin=True)
 
         waiting = asyncio.create_task(save())
-        await _waits(waiting, "the save")
+        await _waits(shelf, waiting, FIRST, "the save")
         await deleting.commit()
     assert await waiting == {}
 
@@ -668,7 +684,8 @@ async def test_deletes_of_the_same_things_in_any_order_never_deadlock(shelf: Dat
             await refs.uses(second, "music.track", backwards, deleting=True)
 
         waiting = asyncio.create_task(both())
-        await _waits(waiting, "the second delete")
+        # Waiting on the lock the first holds, the lowest key, which it asks first.
+        await _waits(shelf, waiting, backwards[1], "the second delete")
         # Taken in their order, the second holds nothing yet, so the first takes the other.
         await asyncio.wait_for(refs.uses(first, "music.track", [backwards[0]], deleting=True), 5)
         await first.commit()

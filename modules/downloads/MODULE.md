@@ -61,6 +61,7 @@ A site that draws its own account Downloads page from `useMyDownloads` leaves do
 
 ## Known limits
 
+- A file's delete waits for shop's save of a variant that delivers it only with shop 0.1.4 or later, which pins what it stores (decision 0092). With an older shop, the file can be deleted all the same as the variant is saved; a paid order then delivers nothing of it, and the admin's Activity says so. Upgrade shop with downloads. A manifest's `conflicts` names modules, not versions, so nothing stops the older pair.
 - Marketplace › Downloads asks `downloads.file.manage` (an admin route names one permission): a role given only `downloads.access.manage` reaches purchases and the Rules through the API, not the page. The default roles give admins both.
 - "Resend download links" on shop's order needs shop 0.1.1 or later, which draws the slot. downloads declares no range for shop, since it runs without shop (hook 9's grants), so with shop 0.1.0 the part is registered and never drawn; Purchases' Resend links does each purchase there.
 - It's on an order with nothing to ship only: an order that also ships offers Mark as shipped instead, and Purchases' Resend links does its downloads.

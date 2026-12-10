@@ -2,7 +2,7 @@
 
 ## 0.1.3
 
-- Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a file's delete reads its uses with `kernel.refs.uses(..., deleting=True)`, after locking its row, so shop saving a variant that delivers it meanwhile waits, then refuses it as gone, and a save already under way is waited for and its variant seen (409 `downloads.in_use`). The Known limit on a file deleted as shop saves it is gone.
+- Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a file's delete reads its uses with `kernel.refs.uses(..., deleting=True)`, after locking its row, so shop saving a variant that delivers it meanwhile waits, then refuses it as gone, and a save already under way is waited for and its variant seen (409 `downloads.in_use`). It holds against shop 0.1.4 or later, which pins what a variant delivers: a site on an older shop upgrades it too, or the race stays, so the Known limit on it now names that (CodeRabbit on #240).
 - Tests: a delete holds off a save that would sell the file until it ends, seen failing first, and failing again with the lock taken out.
 
 ## 0.1.2
