@@ -1,69 +1,34 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-10, Claude Code on the owner's machine, session M5c, the main lane. It wrote K2 step 11's contract, which the owner approved (#239).
-- **Landed since M5b began:**
-  - #235, K2 step 9's backend (outside sign-in, decision 0095), at 8f042b23.
-  - #237, M5b's close-out docs.
-  - #238: CI's Python job went to 45 minutes, since a slow runner passed 30 three times. Payments' stale-signature contract case moved off a second boundary; it now tests +301, +330 and -330.
-  - The side lane's #236 (community 0.2.1), at 3aaca9e1.
-- **The owner's answers (2026-12-08):**
-  - Step 11's contract comes next, before step 10's invites and Google on staging.
-  - A link refused because another account has the identity lands on `next` with `oauth=taken`, not the contract's JSON 409.
-  - An address the provider hasn't verified makes no account (the threat review's change, kept).
-- **`main`** is 3aaca9e1 (#236), on top of #238, #237 and 8f042b23 (#235). The only open PR is this contract's. Progress is 85 % to v1.0 (53 of 62 steps).
+Overwritten every session. This one: 2026-12-10 to 12-11, Claude Code on the owner's machine, session M5c, the main lane. It wrote K2 step 11's contract, which the owner approved (#239), and built it (#241).
+- **Landed this session:** #239 (step 11's contract, approved "All recommended"); #241 (step 11, account deletion, decision 0096) at af57a707 (2026-12-11); the side lane's #240 (refs pins, decision 0092) at 35753a16.
+- **`main`** is af57a707 before this docs PR. No other PR is open: the side lane pushes `feat/admin-any-permission` (decision 0097) now that #241 is in. Progress is 54 of 62 steps to v1.0 (87%).
 
 ## State
 
-- **K2 step 9, outside sign-in: the backend is in (#235, decision 0095).** Google first, through Authlib (PKCE S256, the nonce), the ID token checked by joserfc (RS256, issuer, audience, expiry, nonce, by `kernel.clock`). The state is a keyed, single-use `auth_token` row (`oauth_state`, `kernel_0018`) bound to the browser's `__Host-mf_oauth` cookie. The owner's keys page is `/api/kernel/admin/oauth` (`kernel.oauth.manage`, no role holds it); a saved pair wins over `OAUTH_GOOGLE_CLIENT_ID` and `_SECRET`. The harness's `test` provider (`harness/oauth_fake.py`) stands in for Google in every suite.
-  - The contract suite's 11 OAuth cases pass. 8 cases still wait: 5 on step 11, the API keys' 2 on step 10, and one that needs both.
-  - `kernel/tests/test_oauth.py` has 49 tests. Nine mutants were planted in the security checks, and each was caught.
-  - The threat review closed a pre-claiming takeover (an unverified provider address signing up). Codex and CodeRabbit found 6 more, each fixed test-first: an address changed between lookup and lock; the keys out of reach giving a 500; the missing `auth.user.verified` on a provider sign-up; the keys page naming the wrong pair; two test-isolation gaps.
-  - **Left for step 9:** the web (sign-in buttons, the `oauth=` landings, Connected accounts, Settings → Sign-in), drawn to VM Website's boards, which aren't drawn yet (VM Website, 2026-12-08); Google signing in on staging with the owner's keys; then Apple, Microsoft, GitHub and Discord, one PR each.
-- **K2 step 11: the contract is approved** (`dev plans/contracts/k2-lifecycle.md`; the owner, 2026-12-10, "All recommended"). The build is next.
-  - A person asks with step-up, is signed out everywhere, and has 14 days in which a sign-in keeps the account.
-  - Then the hourly `kernel.delete_accounts` runs every module's delete hook and the kernel's own erasure, deletes the account and emits `auth.user.deleted`.
-  - The export, the abuse limits and every security mail but deletion's three (and the API key's, step 10's) were already built: the contract lists each.
-  - The threat review added five tests: races with the job, a queued export, the freed address, the log line, and the Activity pages' words.
-  - Codex added a sixth on #239: an address not yet confirmed can't ask, as with the export, and nothing is erased by an address unconfirmed at the due time. Otherwise a stranger who signed up with a guest's address could erase the guest's data.
-  - CodeRabbit's five on #239 are folded in too:
-    - two owners asking at once take turns on the `owner` role row;
-    - an account with an unconfirmed address is erased by its id through `privacy.by_account`;
-    - export copies are failed and left for the prune, so a late ZIP is still found;
-    - a scrub, if chosen, would write `''` to the NOT NULL `user_agent` (not chosen);
-    - the audit promise in §1 is worded to fit §8, 3;
-    - and, on a second look, the export prune waits for a live export job.
-  - Migration `kernel_0021` is a partial index.
-  - **The owner's answers (2026-12-10), "All recommended":**
-    - every session ends at the request;
-    - the row is deleted;
-    - the audit keeps the IP and browser until the normal prune;
-    - a case blanks the person's words;
-    - the dialog is drawn in the kit's style now, and VM Website measures it after.
-- **The side lane: community 0.2.1 is in** (#236, fast-forwarded to 3aaca9e1 after #237 and #238, with `main` merged in and the progress files made again). Its full report is `dev plans/2026-12-07-side-lane-community-021.md`'s Result.
-  - **CodeRabbit's five findings** were each seen failing first, then fixed:
-    - a block or an unblock tells both sides' sockets to read the card again;
-    - a thread root's mention opens the clicked copy's card alone;
-    - the inbox is one infinite query, re-read page by page on the socket's word, so a block reaches a row past the first page;
-    - More conversations lets the socket's read finish first;
-    - each socket reads the direct messages again on the server's first `online` frame, so a block between the page's read and the socket joining reaches it.
-  - **VM Website** re-measured 4f43291 and 438ee4a, the same to the pixel, and gave its word on the last fix before the landing.
-  - **At the landing:** `tests/`, `kernel/tests/contract/` and the targeted tests gave 941 passed, 1 skipped and 8 xfailed. Vitest ran 1,620 and community's 18 e2e specs passed. Lint and types were clean, and CI and the bots were clear.
-  - **Job 2, #221's two kernel contracts,** waits on the owner's word. The side lane used no IDs.
+- **K2 step 11, deleting an account, is in** (#241, decision 0096, `dev plans/contracts/k2-lifecycle.md` and its "Changes after approval").
+  - `POST /api/auth/account/delete` asks with step-up and a confirmed address. The site's last active owner gets 409 `auth.last_owner`; an owner's request locks `owner`'s role row first. It ends every session, this one too, voids the live codes and links but no undo link, and audits and mails the date.
+  - A sign-in that finishes, after its second factor, cancels the deletion, audited and mailed (`open_session`).
+  - The hourly `kernel.delete_accounts` (`41 * * * *`) takes each due account in its own transaction. It runs hook 7 by the address, or by `privacy.by_account(id)` once the address is unconfirmed: the id in angle brackets at `account.invalid`, an address the kernel's check (`email.is_address`) has always refused, so no stored row matches it. It fails the account's export copies (`exports.forget`; the prune waits for a live export job) and blanks moderation's quotes and report notes (`moderation.forget`). Then it deletes the row and records and emits `auth.user.deleted`. A raising hook (`privacy.EraseFailed`) holds back its account alone, logged without the address.
+  - The web: the account page's last card, "Delete account", from VM Website's `Account.dc.html`, with its dialog in the kit's style ("Ask for a copy first" focuses "Your data"'s button). It goes through the step-up dialog, then home with a notice naming the date. **VM Website measures the card and the dialog** (the owner's answer 5).
+  - Tests: the contract suite's 5 step 11 cases pass (`test_auth_contract.py`: 170 pass, 3 wait on step 10's API keys). `kernel/tests/auth/test_deletion.py` has 31 tests; 30 mutants were planted in the route, the job, the prune and the cancel, and each was caught, as was each review fix's. The threat review's two gaps (the confirmed check under the lock, a cross-site request) got tests. Vitest covers the dialog and the Activity words; `sign-in.spec.ts` drives the card, the dialog and the step-up in both themes with axe.
+  - **Review:** CodeRabbit found 10 in three rounds, each fixed test-first; no other bot left a finding. The fixes: every export copy is held before the ready ones are named (`exports.forget`); a ZIP landing after its try ran out of time is deleted, and its row put back for the prune if that delete fails (`_store`, shielded and kept in `exports._storing`); a report being made holds its author's deletion back with `FOR KEY SHARE`, and one read before the deletion keeps no words (`moderation._author_stays`); the account-only address is the bracketed id above; the dialog can't be put away while its request is out, and the session is forgotten (`setSessionUser(queryClient, null)`) even when it can't be read again; the last mail says the address is free again. CI was green on af57a707, end to end included.
+- **K2 step 9's web** waits for VM Website's boards (the sign-in buttons, the `oauth=` landings with `taken`, Connected accounts, Settings → Sign-in). After that: Google on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord, one PR each.
+- **The side lane** (`dev plans/2026-12-08-side-lane-m28-community-then-221.md`, its Result on its branch): community 0.2.1 (#236) and #221's two kernel contracts, both approved as recommended. #240 (decision 0092: `refs.find(pin=True)` and `refs.uses(deleting=True)`, with shop 0.1.4, featured 0.2.3, media 0.2.5 and downloads 0.1.3) is in, its progress row added here. `feat/admin-any-permission` (decision 0097: `Permission = string | { anyOf }`, downloads 0.1.4's Marketplace › Downloads for either of two permissions; worktree `discography-single-from-file-2fee24`) merged #241 in at c81b73e9 and is being pushed. This close-out PR adds its number and 0097 to step 5's progress row, so the side lane leaves `docs/progress.json` alone.
 - **Step 2b** waits for the owner's CORS and VM Website's measures. **The v1.0 gate's** answers stand (2026-12-07); the freeze is the owner's word.
 
 ## Next
 
-1. **Main lane:** step 11 is built test-first in one PR, from the contract suite's 5 waiting cases and the contract's §7.
-2. **Side lane:** #221's two kernel contracts, on the owner's word (`dev plans/2026-12-08-side-lane-m28-community-then-221.md`, job 2).
-3. **VM Website** draws K2's sign-in boards (the buttons, the three `oauth=` landings plus `taken`, Connected accounts); the main lane builds step 9's web to them.
+1. **Main lane:** VM Website's DA16 (2026-12-11, sent with the owner's OK): a site's own pages in the kernel's account pills (`AccountPage.tsx`'s `PAGES`), likely `defineSite`'s `accountPages: [{ to, label }]` beside `leaveOff`, decision 0098. It goes after the side lane's anyOf PR lands, since both touch `kernel/web/src/modules.ts`, and lands on VM Website's measure. Then K2 step 10 (invites and API keys), contract first, on the owner's word, or step 9's web once VM Website's boards are drawn.
+2. **VM Website** measures #241's card and dialog when the owner says, redraws the Account boards with DA16's fifth pill, and draws K2's sign-in boards.
+3. **Side lane** (`dev plans/2026-12-11-side-lane-m29-anyof-landing.md`): land `feat/admin-any-permission`; then a new job on the owner's word.
 
 ## Open questions for the owner
 
+- **Step 10's invites and API keys:** when to write its contract (roster's "Invite an artist" waits on invites).
 - **The freeze** (decision 0091 and SPEC's change log), on your word.
-- **Step 10's invites and API keys:** when, after step 11 (roster's "Invite an artist" waits on invites).
-- **Google on staging:** your Google app's keys, saved in Settings → Sign-in once the web is in; its redirect address is the page's.
-- **The side lane's two kernel asks:** `auth.user.verified` carrying the address it confirmed, and a way to read a listener's oldest queued job. **A public `is_live`** for modules (#214).
-- **Two kernel contracts from downloads 0.1.0 (#221):** hook 11's delete racing a new reference; admin routes and nav naming one permission.
+- **Google on staging:** your Google app's keys, saved in Settings → Sign-in once the web is in.
+- **The side lane's kernel asks:** `auth.user.verified` carrying the address it confirmed; a way to read a listener's oldest queued job; a public `is_live` for modules (#214).
 - **Guest erasure (#219), to confirm:** a guest's checkout pending at erasure keeps the buyer's details once paid.
 - **Stripe:** test keys on staging and the webhook, before the launch. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
 - **Clean-up:** old worktrees (`cmd /c rmdir` each `node_modules` junction first) and the ledger's old assets.
@@ -72,12 +37,15 @@ Overwritten every session. This one: 2026-12-10, Claude Code on the owner's mach
 ## Notes
 
 - **IDs:**
-  - **Main lane:** used 0095 and `kernel_0018`. It has 0091 (the freeze's) and 0096; `kernel_0021`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`.
-  - **Side lane:** 0079, 0092 and 0097; `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`.
+  - **Main lane:** used 0096 and `kernel_0021`. It has 0091 (the freeze's), 0098 (DA16's) and 0099; `kernel_0022`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`.
+  - **Side lane:** used 0092 (#240) and 0097 (its open anyOf PR); it has 0079; `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`.
 - **Traps met:**
-  - The targeted set needs Vitest and the whole of each test file touched: CI caught the Activity pages' words for new audit actions, and `test_openapi.py`'s list of chosen redirects.
-  - A new kernel setting goes in the site template's `railway.ts` and `.env.example`, then `tools.host_variables` (its guide reads `railway.ts`).
-  - The contract suite's note in `progress.json` had drifted (128 and 27); count from a collect-only run and the `-rx` list.
+  - The worker test lists every kernel job (`test_create_worker_builds_what_create_app_would`): a new scheduled job goes there too.
+  - A page that ends its own session must move away before reading the session again: the account page's sign-in guard otherwise sends the browser to `/sign-in` first (`DeleteAccount.tsx`, `flushSync`).
+  - An end-to-end step-up needs an old session; stub the request's first answer to the step-up's 403 rather than move the clock every spec shares.
+  - Mixed line endings in a file defeat a mutant script's exact match: normalize first.
+  - `asyncio.shield` keeps a store running past its try's timeout only while something holds the task: keep a reference (`exports._storing`), and have a test await those tasks before it ends, or its session's asyncpg connection leaks (`ResourceWarning`).
+  - `FOR KEY SHARE` holds a row against a delete without blocking ordinary updates: `with_for_update(read=True, key_share=True)`.
 - **Still true:** no full local suite before a push; CI's full suite gates landing, and Auto-fix doesn't wake on success.
 
 ## Warnings

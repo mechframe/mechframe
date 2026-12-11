@@ -10,10 +10,10 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-10)
+## Current state (2026-12-11)
 
-- **v1.0 is at 85%** (53 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
-  - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 to 11 waiting until the site needs them (decision 0029). Step 9's backend, outside sign-in, is in (#235, decision 0095; `dev plans/contracts/k2-oauth.md`); its web waits for VM Website's boards. Step 11 is next, contract first (the owner, 2026-12-08), then step 10.
+- **v1.0 is at 87%** (54 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
+  - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 and 10 waiting until the site needs them (decision 0029). Step 9's backend, outside sign-in, is in (#235, decision 0095; `dev plans/contracts/k2-oauth.md`); its web waits for VM Website's boards. Step 11, deleting an account after a 14-day grace, is in (#241, decision 0096; `dev plans/contracts/k2-lifecycle.md`). Step 10 is on the owner's word.
   - `mechframe upgrade kernel` is in (#111, #114; decision 0053).
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080).
   - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
@@ -25,12 +25,12 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.2.4 |
+  | media | 0.2.5 |
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
-  | audio-player, featured, social | 0.1.2, 0.2.2, 0.1.1 |
+  | audio-player, featured, social | 0.1.2, 0.2.3, 0.1.1 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.4 |
-  | payments, shop, downloads | 0.1.5, 0.1.3, 0.1.2 |
+  | payments, shop, downloads | 0.1.5, 0.1.4, 0.1.3 |
   | community | 0.2.1 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
@@ -43,10 +43,10 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Step 5, the Marketplace,** to its approved contract (`dev plans/contracts/marketplace.md`), has every module in:
   - payments 0.1.0 (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217);
   - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates; 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards; 0.1.3 (#228, b7157bd), VM Website's board check of 0.1.1;
-  - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232).
+  - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232); 0.1.3 with shop 0.1.4, featured 0.2.3 and media 0.2.5 (#240, 35753a16, decision 0092), the side lane's: a delete can't race a new reference (`refs.find(pin=True)`, `refs.uses(deleting=True)`).
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
-- **Next, main lane** (`dev plans/2026-12-08-next-session-m5c-k2-step11-contract.md`): K2 step 11's contract is written (`dev plans/contracts/k2-lifecycle.md`): account deletion with its 14-day grace, plus a census of the export, abuse protection and security mails, which are already built. The owner approved it (2026-12-10, all recommended); it's built test-first next, from its 5 contract cases. Step 9's web when VM Website's boards are drawn; step 10 after 11, on the owner's word.
-- **Side lane** (`dev plans/2026-12-08-side-lane-m28-community-then-221.md`): community 0.2.0, direct messages, is in (#233), and 0.2.1 (VM Website's measure of 0.2.0, DM2, CM3's Artist links) is in (#236, 3aaca9e1). Next: #221's two kernel contracts, on the owner's word. Account pages, hook 11's third part, are in (#229, decision 0090).
+- **Next, main lane** (`dev plans/2026-12-11-next-session-m5d-da16-account-pills.md`): VM Website's DA16, a site's own pages in the kernel's account pills (decision 0098), after the side lane's anyOf PR lands; then K2 step 10's contract on the owner's word, or step 9's web once VM Website's boards are drawn.
+- **Side lane** (`dev plans/2026-12-11-side-lane-m29-anyof-landing.md`): community 0.2.0, direct messages, is in (#233), and 0.2.1 (#236, 3aaca9e1). #221's two kernel contracts, approved as recommended: #240 is in (decision 0092); `feat/admin-any-permission` (decision 0097, an admin page any one of several permissions opens, with downloads 0.1.4) lands next. Account pages, hook 11's third part, are in (#229, decision 0090).
   - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2, measured and deployed by VM Website.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
@@ -54,12 +54,12 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Last Completed Task
 
-2026-12-08, Eastern (Claude Code, the owner's machine): session M5b, the main lane.
+2026-12-10 to 12-11, Eastern (Claude Code, the owner's machine): session M5c, the main lane.
 
-- **K2 step 9's backend (#235, decision 0095):** signing in with Google, through Authlib (PKCE S256, the nonce) and joserfc (RS256 ID token by `kernel.clock`). The state is a keyed, single-use row bound to the browser (`kernel_0018`). The owner's keys page (`kernel.oauth.manage`) has the host's variables as fallback, and the harness's `test` provider stands in for Google. The contract suite's 11 OAuth cases pass, `test_oauth.py` has 49 tests, and nine mutants were each caught.
-- **The threat review** closed a pre-claiming takeover: an unverified provider address makes no account. The owner kept it (2026-12-08), and chose `oauth=taken` over a JSON 409 for a refused link.
-- **Review:** Codex and CodeRabbit found 6, each fixed test-first; CI's Vitest caught the Activity pages' words for the four new audit actions.
-- **The owner's next:** step 11's contract first, then step 10.
+- **K2 step 11's contract (#239):** account deletion with a 14-day grace, plus a census of the export, abuse protection and security mails, already built. The owner approved it, all recommended (2026-12-10).
+- **K2 step 11 (#241, af57a707, decision 0096):** `POST /api/auth/account/delete` with step-up and a confirmed address, the last owner refused; a finished sign-in cancels; the hourly `kernel.delete_accounts` runs hook 7, fails the export copies, blanks moderation's words and deletes the row (`kernel_0021`). The account page's Delete account card and dialog, from VM Website's board. The contract suite's 5 step 11 cases pass; `test_deletion.py` has 31 tests, and every planted mutant was caught.
+- **Review:** CodeRabbit found 10 in three rounds, each fixed test-first: export copies held before they're named, a late ZIP deleted, a report's author held with `FOR KEY SHARE`, the account-only address as the bracketed id, the dialog held while its request is out.
+- **The side lane's #240** (decision 0092) landed between; DA16 came in from VM Website at the end and is the next main-lane job.
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order
