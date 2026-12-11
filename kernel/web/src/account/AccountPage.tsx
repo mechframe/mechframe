@@ -42,7 +42,8 @@ export function AccountPage({ page, title, lead, children }: { page: string; tit
           <ul>
             {pages.map((each) => (
               <li key={each.to}>
-                <NavLink to={each.to} end>
+                {/* Case by case, as the router matches (routes.tsx; CodeRabbit on #246). */}
+                <NavLink to={each.to} end caseSensitive>
                   {each.label}
                 </NavLink>
               </li>

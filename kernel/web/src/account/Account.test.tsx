@@ -132,6 +132,20 @@ describe("the account page", () => {
     expect(within(nav).getByRole("link", { name: "Downloads" })).not.toHaveAttribute("aria-current");
     expect(within(nav).getByRole("link", { name: "Sign-in and security" })).toHaveAttribute("aria-current", "page");
   });
+
+  // CodeRabbit on #246: the router matches case by case, so a pill must too, or the site's
+  // /account/Profile would be marked current on the kernel's /account/profile.
+  it("marks only the pill whose address matches, case by case", async () => {
+    const own = () => Promise.resolve({ default: () => <p>The site's page.</p> });
+    const site = defineSite({
+      routes: { public: [], member: [{ path: "/account/Profile", lazy: own }] },
+      accountPages: [{ to: "/account/Profile", label: "Public profile" }],
+    });
+    renderApp({ path: "/account/profile", session: me, sitePages: site });
+    const nav = await screen.findByRole("navigation", { name: "Your account" });
+    expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Public profile" })).not.toHaveAttribute("aria-current");
+  });
 });
 
 describe("a card whose read failed", () => {

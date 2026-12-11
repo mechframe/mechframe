@@ -420,7 +420,7 @@ The slots are typed (`Slots`): links take `{label, to, permission?}`, `permissio
 
 **A module's account card the site draws itself** is left off with `defineSite({ ..., leaveOff: { "account.section": ["downloads"] } })` (decision 0093): the site draws that module's account page on its own, from the module's `public.ts`, and the Account page drops the module's `account.section` entries. The module's other slots stay. `account.section` is the one slot it takes; an id that isn't a module id, or another slot, is refused as `defineSite` is checked, and a module named that draws no account card is warned of in the console, not refused, since it may have been removed since.
 
-**The site's own account pages** join the account's pills with `defineSite({ ..., accountPages: [{ to: "/account/downloads", label: "Downloads" }] })` (decision 0098): after the kernel's four (Profile, Sign-in and security, Notifications, Activity), in the site's order, each marked current only on its own page. Each is one of the site's own member routes under `/account/`, at a fixed address; another address, one of the kernel's, or one given twice is refused as `defineSite` is checked.
+**The site's own account pages** join the account's pills with `defineSite({ ..., accountPages: [{ to: "/account/downloads", label: "Downloads" }] })` (decision 0098): after the kernel's four (Profile, Sign-in and security, Notifications, Activity), in the site's order, each marked current only on its own page (matched case by case, as the router does). Each is one of the site's own member routes under `/account/`, a plain path at a fixed address; another address, one of the kernel's, or one given twice is refused as `defineSite` is checked.
 
 **Rules**
 
