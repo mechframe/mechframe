@@ -58,7 +58,7 @@
       "gate": "Every 14.13 contract test passes; each sign-in method works by hand; brand check, gitleaks and pip-audit clean.",
       "gate_passed": false,
       "items": [
-        {"name": "1. The contract suite, written first", "status": "done", "note": "165 pass, the 11 OAuth cases and unlinking's step-up among them (step 9); 8 wait on steps 10 and 11"},
+        {"name": "1. The contract suite, written first", "status": "done", "note": "170 pass, the 11 OAuth cases and unlinking's step-up among them (step 9), and deletion's 5 (step 11); 3 wait on step 10"},
         {"name": "2. Accounts, roles and per-resource overrides", "status": "done", "prs": [36, 56], "decisions": ["0031"]},
         {"name": "3. Passwords", "status": "done", "prs": [7, 10]},
         {"name": "4. Sessions", "status": "done", "prs": [32, 33], "note": "The device list's three routes were never built, and no contract test calls them (found 2026-11-18): they moved to K4's step \"Auth and account screens, with the device routes\""},
@@ -67,8 +67,8 @@
         {"name": "7. Second factors and step-up", "status": "done", "prs": [38, 47, 48, 52], "decisions": ["0019", "0026", "0027"]},
         {"name": "8. Passkeys, and the undo link for an added factor", "status": "done", "prs": [50, 54], "decisions": ["0028", "0030"]},
         {"name": "9. OAuth and OpenID Connect", "status": "next", "prs": [235], "decisions": ["0095"], "note": "Before the site's launch at step 5. Contract approved 2026-12-07 (dev plans/contracts/k2-oauth.md): Google first, then Apple, Microsoft, GitHub and Discord one small PR each; keys in admin Settings with host variables as the fallback; VM Website draws the sign-in buttons and the Connected accounts card first, while the backend is built. The backend is in (#235, decision 0095): Authlib with PKCE and the nonce, the ID token checked by joserfc, the state a keyed single-use row bound to the browser, the fake test provider in the harness, the 11 contract cases passing; an address the provider hasn't verified makes no account (the threat review, SPEC 14.3). Left: the web once VM Website's boards are drawn (not yet, 2026-12-08), Google signing in on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord one PR each"},
-        {"name": "10. Invites and API keys", "status": "waiting", "note": "Invites before the site's step 4; API keys after. After step 11, contract first, when the owner says (2026-12-08)"},
-        {"name": "11. Abuse protection, deletion and data export", "status": "next", "note": "Before the site's launch at step 5. The owner chose it next (2026-12-08): its contract first, for approval, then test-first from the 5 contract cases it owns"}
+        {"name": "10. Invites and API keys", "status": "waiting", "note": "Invites before the site's step 4; API keys after. Contract first, when the owner says (2026-12-08)"},
+        {"name": "11. Abuse protection, deletion and data export", "status": "done", "prs": [239, 241], "decisions": ["0096"], "note": "Contract approved 2026-12-10, all recommended (dev plans/contracts/k2-lifecycle.md). Deletion built: step-up, the last owner refused, 14 days a sign-in cancels, then the hourly kernel.delete_accounts; abuse protection, the export and the security mails were built already (the contract's census). VM Website measures the account page's dialog"}
       ]
     },
     {

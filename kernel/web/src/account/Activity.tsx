@@ -50,6 +50,8 @@ export const DONE: Readonly<Record<string, string>> = {
   "auth.data_export_requested": "Asked for a copy of the account's data",
   "auth.data_export_ready": "A copy of the account's data was made",
   "auth.data_export_downloaded": "Downloaded a copy of the account's data",
+  "auth.deletion_scheduled": "Asked to delete the account",
+  "auth.deletion_cancelled": "Signing in kept the account from being deleted",
 };
 
 function When({ at }: { at: string }) {

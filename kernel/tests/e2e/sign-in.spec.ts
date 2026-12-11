@@ -2,7 +2,8 @@
 // (K4 contract §7, K4.5): every sign-in method (a password; a password then the app's code,
 // a recovery code or a passkey; a passkey alone, on a virtual authenticator; a code by
 // email; a link by email), sign-up and its link, a reset, the authenticator app set up and
-// removed, a passkey added, and a device signed out from another. Mail is read through the
+// removed, a passkey added, a device signed out from another, and the account deleted through
+// the step-up then kept by a sign-in (K2 step 11, decision 0096). Mail is read through the
 // harness's test support. axe checks the account's pages, a dialog open on them, in both
 // themes; the sign-in pages are in parity.spec.ts's run.
 import AxeBuilder from "@axe-core/playwright";
@@ -350,6 +351,47 @@ test.describe("the account", () => {
     await page.reload();
     await onAccount(page);
     await phoneContext.close();
+  });
+
+  test("deletes the account through the step-up, goes home naming the date, and a sign-in keeps it", async ({ page }) => {
+    const user = await makeUser(page.request, "leaving");
+    await signInWithPassword(page, user.email);
+    await onAccount(page);
+    const deleting = page.getByRole("region", { name: "Delete account" });
+    await expect(deleting.getByText("Closes your account for good. We ask you to sign in again first.")).toBeVisible();
+    await deleting.getByRole("button", { name: "Delete account" }).click();
+    const dialog = page.getByRole("dialog", { name: "Delete your account?" });
+    await expect(dialog.getByText(/go in 14 days/)).toBeVisible();
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete dialog in ${name}`).toEqual([]);
+    }
+    // The session is a moment old, so the server would take it at once; its first answer is the
+    // step-up's, as after 10 minutes, without moving the clock every spec shares. The step-up
+    // and the request the client sends again go to the server.
+    let refused = false;
+    await page.route("**/api/auth/account/delete", async (route) => {
+      if (refused) return route.fallback();
+      refused = true;
+      const body = { type: "urn:mechframe:problem:auth.step_up_required", title: "Forbidden", status: 403, detail: "Confirm it's you to continue.", code: "auth.step_up_required" };
+      return route.fulfill({ status: 403, contentType: "application/problem+json", body: JSON.stringify(body) });
+    });
+    await dialog.getByRole("button", { name: "Delete my account" }).click();
+    const confirming = page.getByRole("dialog", { name: "Confirm it's you" });
+    await confirming.getByLabel("Password").fill(PASSWORD);
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the step-up over the delete dialog in ${name}`).toEqual([]);
+    }
+    await confirming.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByText(/^Your account will be deleted on .+\. Sign in before then to keep it\.$/)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await mailed(page.request, user.email, /You asked to delete your .+ account\. It will be deleted on/);
+
+    await signInWithPassword(page, user.email);
+    await onAccount(page);
+    await mailed(page.request, user.email, /so the deletion you asked for is cancelled and the account stays/);
   });
 });
 

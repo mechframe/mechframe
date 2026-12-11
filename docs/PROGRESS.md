@@ -8,9 +8,9 @@ Updated 2026-12-07, `main` at `d639173`. Progress counts steps, not effort: each
 
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| MechFrame v1.0 | 53 | 0 | 5 | 1 | 1 | 2 | ████████░░ 85% (53 of 62) |
+| MechFrame v1.0 | 54 | 0 | 4 | 1 | 1 | 2 | ████████░░ 87% (54 of 62) |
 | After v1.0 | 0 | 0 | 0 | 86 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 89) |
-| Everything | 53 | 0 | 5 | 87 | 1 | 5 | ███░░░░░░░ 35% (53 of 151) |
+| Everything | 54 | 0 | 4 | 87 | 1 | 5 | ███░░░░░░░ 35% (54 of 151) |
 
 ## MechFrame v1.0
 
@@ -44,7 +44,7 @@ Gate: Tests for each piece, secret refusal, CSP headers, a switched-off module a
 
 Done: `Database, settings and module switches`, `Crypto, errors, rate limits and access marks`, `The app factory, security headers and CSP`.
 
-### K2: auth · 8 of 11 done · gate not passed yet
+### K2: auth · 9 of 11 done · gate not passed yet
 
 The complete auth system of SPEC 14, test-first.
 
@@ -52,7 +52,7 @@ Gate: Every 14.13 contract test passes; each sign-in method works by hand; brand
 
 | Step | Status | PRs | Decisions | Note |
 | --- | --- | --- | --- | --- |
-| 1. The contract suite, written first | Done |  |  | 165 pass, the 11 OAuth cases and unlinking's step-up among them (step 9); 8 wait on steps 10 and 11 |
+| 1. The contract suite, written first | Done |  |  | 170 pass, the 11 OAuth cases and unlinking's step-up among them (step 9), and deletion's 5 (step 11); 3 wait on step 10 |
 | 2. Accounts, roles and per-resource overrides | Done | [#36](https://github.com/mechframe/mechframe/pull/36), [#56](https://github.com/mechframe/mechframe/pull/56) | [0031](decisions/0031-moderation-permission.md) |  |
 | 3. Passwords | Done | [#7](https://github.com/mechframe/mechframe/pull/7), [#10](https://github.com/mechframe/mechframe/pull/10) |  |  |
 | 4. Sessions | Done | [#32](https://github.com/mechframe/mechframe/pull/32), [#33](https://github.com/mechframe/mechframe/pull/33) |  | The device list's three routes were never built, and no contract test calls them (found 2026-11-18): they moved to K4's step "Auth and account screens, with the device routes" |
@@ -61,8 +61,8 @@ Gate: Every 14.13 contract test passes; each sign-in method works by hand; brand
 | 7. Second factors and step-up | Done | [#38](https://github.com/mechframe/mechframe/pull/38), [#47](https://github.com/mechframe/mechframe/pull/47), [#48](https://github.com/mechframe/mechframe/pull/48), [#52](https://github.com/mechframe/mechframe/pull/52) | [0019](decisions/0019-sign-in-limits-as-tiers.md), [0026](decisions/0026-totp-setup-and-confirm.md), [0027](decisions/0027-totp-removal-and-recovery-codes.md) |  |
 | 8. Passkeys, and the undo link for an added factor | Done | [#50](https://github.com/mechframe/mechframe/pull/50), [#54](https://github.com/mechframe/mechframe/pull/54) | [0028](decisions/0028-passkeys.md), [0030](decisions/0030-second-factor-undo.md) |  |
 | 9. OAuth and OpenID Connect | Next | [#235](https://github.com/mechframe/mechframe/pull/235) | [0095](decisions/0095-outside-sign-in.md) | Before the site's launch at step 5. Contract approved 2026-12-07 (dev plans/contracts/k2-oauth.md): Google first, then Apple, Microsoft, GitHub and Discord one small PR each; keys in admin Settings with host variables as the fallback; VM Website draws the sign-in buttons and the Connected accounts card first, while the backend is built. The backend is in (#235, decision 0095): Authlib with PKCE and the nonce, the ID token checked by joserfc, the state a keyed single-use row bound to the browser, the fake test provider in the harness, the 11 contract cases passing; an address the provider hasn't verified makes no account (the threat review, SPEC 14.3). Left: the web once VM Website's boards are drawn (not yet, 2026-12-08), Google signing in on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord one PR each |
-| 10. Invites and API keys | Waiting |  |  | Invites before the site's step 4; API keys after. After step 11, contract first, when the owner says (2026-12-08) |
-| 11. Abuse protection, deletion and data export | Next |  |  | Before the site's launch at step 5. The owner chose it next (2026-12-08): its contract first, for approval, then test-first from the 5 contract cases it owns |
+| 10. Invites and API keys | Waiting |  |  | Invites before the site's step 4; API keys after. Contract first, when the owner says (2026-12-08) |
+| 11. Abuse protection, deletion and data export | Done | [#239](https://github.com/mechframe/mechframe/pull/239), [#241](https://github.com/mechframe/mechframe/pull/241) | [0096](decisions/0096-account-deletion.md) | Contract approved 2026-12-10, all recommended (dev plans/contracts/k2-lifecycle.md). Deletion built: step-up, the last owner refused, 14 days a sign-in cancels, then the hourly kernel.delete_accounts; abuse protection, the export and the security mails were built already (the contract's census). VM Website measures the account page's dialog |
 
 ### K3: kernel services · 10 of 11 done · gate passed
 

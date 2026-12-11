@@ -30,7 +30,7 @@ from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import String, delete, select
+from sqlalchemy import String, delete, select, update
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -254,7 +254,30 @@ async def _made(ctx: jobs.Context, export_id: uuid.UUID) -> None:
     # Made in a thread: compressing a big copy would hold the event loop
     # (CodeRabbit on #109).
     data = await asyncio.to_thread(privacy.archive, files, at=clock.now())
-    # Stored outside any session: an upload holds no connection.
+    # Stored, then checked, in a task the try's running out of time doesn't
+    # stop: an upload's thread goes on regardless, so the check after it must
+    # too, or a ZIP landing after a deletion and the prune took its row would
+    # stay with nothing to find it (CodeRabbit on #241).
+    storing = asyncio.ensure_future(_store(ctx, export_id, data, modules=len(files) - 1))
+    _storing.add(storing)
+    storing.add_done_callback(_stored)
+    await asyncio.shield(storing)
+
+
+#: Stores still at work: the loop holds a task only weakly.
+_storing: set[asyncio.Future[None]] = set()
+
+
+def _stored(storing: asyncio.Future[None]) -> None:
+    _storing.discard(storing)
+    if not storing.cancelled() and storing.exception() is not None:
+        log.warning("A copy's store failed: %s", type(storing.exception()).__name__)
+
+
+async def _store(ctx: jobs.Context, export_id: uuid.UUID, data: bytes, *, modules: int) -> None:
+    """Stores the ZIP outside any session (an upload holds no connection),
+    then records it and mails its owner, or deletes it if its copy went or
+    was failed meanwhile."""
     key = storage_key(export_id)
     await storage.put(key, data, content_type="application/zip", filename="your-data.zip")
     async with ctx.sessions() as db:
@@ -268,7 +291,25 @@ async def _made(ctx: jobs.Context, export_id: uuid.UUID) -> None:
         if row is None or user is None or row.status != "queued":
             # Its account went, or it was failed meanwhile: the file goes,
             # and nothing more is mailed (CodeRabbit on #109).
-            await storage.delete(key)
+            try:
+                await storage.delete(key)
+            except Exception:
+                if row is None:
+                    # The prune took the row before this ZIP landed: one is put
+                    # back, failed and due, so the prune tries the delete again
+                    # each hour until it goes (CodeRabbit on #241).
+                    now = clock.now()
+                    db.add(
+                        ExportRow(
+                            id=export_id,
+                            user_id=None,
+                            status="failed",
+                            created_at=now,
+                            expires_at=now,
+                        )
+                    )
+                    await db.commit()
+                raise
             return
         now = clock.now()
         row.status, row.storage_key, row.expires_at = "ready", key, now + KEEP
@@ -284,7 +325,7 @@ async def _made(ctx: jobs.Context, export_id: uuid.UUID) -> None:
             "auth.data_export_ready",
             "success",
             subject=user.id,
-            details={"export_id": str(export_id), "modules": len(files) - 1},
+            details={"export_id": str(export_id), "modules": modules},
         )
         await db.commit()
 
@@ -339,10 +380,15 @@ async def _prune(ctx: jobs.Context) -> None:
     its own queued or running, lost its job: a worker that died on the last
     try leaves the job dead without running it again. It's failed, and its
     owner told; one whose job is only late or still at work waits for it
-    (CodeRabbit on #109)."""
-    live = select(JobRow.key).where(
-        JobRow.name == MAKE.name, JobRow.state.in_(("queued", "running"))
-    )
+    (CodeRabbit on #109).
+
+    A copy whose job is still queued or running, between tries included,
+    stays past its days: a try can still store its ZIP, and only the row
+    finds that file once the try's own delete has failed. An account's
+    deletion fails its copies at once (`forget`), with a try perhaps still at
+    work (CodeRabbit on #239, twice)."""
+    live_job = JobRow.state.in_(("queued", "running"))
+    live = select(JobRow.key).where(JobRow.name == MAKE.name, live_job)
     async with ctx.sessions() as db:
         stuck = list(
             (
@@ -363,7 +409,12 @@ async def _prune(ctx: jobs.Context) -> None:
     async with ctx.sessions() as db:
         gone = list(
             (
-                await db.scalars(select(ExportRow.id).where(ExportRow.expires_at <= clock.now()))
+                await db.scalars(
+                    select(ExportRow.id).where(
+                        ExportRow.expires_at <= clock.now(),
+                        sql_cast(ExportRow.id, String).not_in(live),
+                    )
+                )
             ).all()
         )
     for export_id in gone:
@@ -373,9 +424,51 @@ async def _prune(ctx: jobs.Context) -> None:
             row = await db.get(ExportRow, export_id, with_for_update=True)
             if row is None or row.expires_at > clock.now():
                 continue
+            if await db.scalar(
+                select(JobRow.key)
+                .where(JobRow.name == MAKE.name, JobRow.key == str(export_id), live_job)
+                .limit(1)
+            ):
+                continue  # its job came back to life meanwhile: a retry
             await storage.delete(storage_key(export_id))
             await db.execute(delete(ExportRow).where(ExportRow.id == export_id))
             await db.commit()
 
 
 PRUNE = jobs.scheduled("23 * * * *", "kernel.prune_exports")(_prune)
+
+
+# --- an account's deletion ---------------------------------------------------------------
+
+
+async def forget(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """An account is being deleted (decision 0096): each of its copies is
+    failed and due now, in the caller's transaction, and the ready ones are
+    named for `drop_files` once it commits. Every copy is held first, so one
+    its job makes ready meanwhile is named too (CodeRabbit on #241). The rows
+    stay for the prune, which deletes each with its key's file once no try of
+    it can store one, so a ZIP a running try stores after this is still found."""
+    held = await db.execute(
+        select(ExportRow.id, ExportRow.status).where(ExportRow.user_id == user_id).with_for_update()
+    )
+    ready = [export_id for export_id, status in held if status == "ready"]
+    await db.execute(
+        update(ExportRow)
+        .where(ExportRow.user_id == user_id)
+        .values(status="failed", expires_at=clock.now())
+        .execution_options(synchronize_session=False)
+    )
+    return ready
+
+
+async def drop_files(export_ids: list[uuid.UUID]) -> None:
+    """The files of copies `forget` failed, deleted after its commit, so a
+    rolled-back deletion never loses a copy its row still offers. A file that
+    can't be deleted now is the prune's, within the hour."""
+    if not export_ids or storage_missing(get_config()):
+        return
+    for export_id in export_ids:
+        try:
+            await storage.delete(storage_key(export_id))
+        except Exception as error:  # the prune deletes it by its row
+            log.warning("A deleted account's copy %s waits for the prune: %s", export_id, error)

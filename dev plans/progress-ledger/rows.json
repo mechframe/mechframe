@@ -110,7 +110,7 @@
    "status_label": "Done",
    "prs": "",
    "decisions": "",
-   "note": "165 pass, the 11 OAuth cases and unlinking's step-up among them (step 9); 8 wait on steps 10 and 11"
+   "note": "170 pass, the 11 OAuth cases and unlinking's step-up among them (step 9), and deletion's 5 (step 11); 3 wait on step 10"
   },
   {
    "milestone": "MechFrame v1.0",
@@ -236,7 +236,7 @@
    "status_label": "Waiting",
    "prs": "",
    "decisions": "",
-   "note": "Invites before the site's step 4; API keys after. After step 11, contract first, when the owner says (2026-12-08)"
+   "note": "Invites before the site's step 4; API keys after. Contract first, when the owner says (2026-12-08)"
   },
   {
    "milestone": "MechFrame v1.0",
@@ -246,11 +246,11 @@
    "gate": "not passed",
    "step_order": 11,
    "step": "11. Abuse protection, deletion and data export",
-   "status": "next",
-   "status_label": "Next",
-   "prs": "",
-   "decisions": "",
-   "note": "Before the site's launch at step 5. The owner chose it next (2026-12-08): its contract first, for approval, then test-first from the 5 contract cases it owns"
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#239 #241",
+   "decisions": "0096",
+   "note": "Contract approved 2026-12-10, all recommended (dev plans/contracts/k2-lifecycle.md). Deletion built: step-up, the last owner refused, 14 days a sign-in cancels, then the hourly kernel.delete_accounts; abuse protection, the export and the security mails were built already (the contract's census). VM Website measures the account page's dialog"
   },
   {
    "milestone": "MechFrame v1.0",

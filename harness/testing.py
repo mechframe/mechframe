@@ -24,8 +24,9 @@ and the lookups it was sent, `harness.fake_youtube`, decision 0073) and stripe
 (the fake Stripe's sessions, what happens on Stripe's side, its signed notices
 posted to the site's webhook, and its hosted page, `harness.stripe_fake`,
 decision 0086) and oauth (the fake `test` provider's codes made beforehand and its
-authorize page, `harness.oauth_fake`, decision 0095). Still to come with K3:
-delete-hooks.
+authorize page, `harness.oauth_fake`, decision 0095) and delete-hooks (the
+accounts the probe module's erasure took, `harness.probe.DELETED`, decision
+0096).
 """
 
 from __future__ import annotations
@@ -107,7 +108,16 @@ async def reset(request: Request, body: Reset | None = None) -> Response:
 
     probe_payments.HEARD.clear()
     probe_delivery.forget()
+    probe.DELETED.clear()
     return Response(status_code=204)
+
+
+@router.get("/delete-hooks")
+async def delete_hooks() -> dict[str, list[str]]:
+    """The accounts the probe module's `delete_user_data` erased, by id, since
+    the last reset: an erasure rolled back with its account isn't listed
+    (K2 step 11, decision 0096)."""
+    return {"deleted": list(probe.DELETED)}
 
 
 def _fake_oauth(request: Request) -> FakeOAuth:

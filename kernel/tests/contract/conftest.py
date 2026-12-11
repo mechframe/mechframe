@@ -310,6 +310,13 @@ class Api:
         response = await self.http.post("/api/_test/jobs/run")
         assert response.status_code == 204, response.text
 
+    async def run_hourly(self, name: str) -> None:
+        """A scheduled kernel job's next run, now, then every due job: the
+        suite's jobs/run doesn't tick the scheduler."""
+        queued = await self.http.post("/api/_test/jobs", json={"name": name})
+        assert queued.status_code == 201, queued.text
+        await self.run_jobs()
+
     async def mark_breached(self, *passwords: str) -> None:
         response = await self.http.post("/api/_test/breached", json={"passwords": list(passwords)})
         assert response.status_code == 204, response.text

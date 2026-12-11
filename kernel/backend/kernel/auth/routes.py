@@ -313,8 +313,12 @@ async def open_session(
     known = sessions.knows_device(request.cookies.get(sessions.DEVICE_COOKIE), user)
     await sessions.end_by_token(db, request.cookies.get(sessions.SESSION_COOKIE))
     now = clock.now()
-    if user.status == "deleting":  # signing in cancels a deletion (14.7)
+    if user.status == "deleting":  # signing in cancels a deletion (14.7; decision 0096)
         user.status, user.deletion_due_at = "active", None
+        audit.record(
+            db, request, "auth.deletion_cancelled", "success", actor=user.id, subject=user.id
+        )
+        await queue_message(db, user.email, *cancelled_mail(now))
     user.last_sign_in_at = now
     token, session = await sessions.start(
         db,
@@ -335,6 +339,11 @@ async def open_session(
     if not known:
         await queue_message(db, user.email, *new_device_mail(session.device_label, now))
     return token, session
+
+
+def cancelled_mail(at: datetime) -> mails.Mail:
+    """The mail a sign-in that cancels the account's deletion sends."""
+    return mails.rendered("kernel.deletion_cancelled", when=mails.when(at))
 
 
 def new_device_mail(device: str, at: datetime) -> mails.Mail:

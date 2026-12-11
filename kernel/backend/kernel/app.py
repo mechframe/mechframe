@@ -117,6 +117,8 @@ from kernel.admin import router as admin_router
 from kernel.ai_routes import router as ai_router
 from kernel.auth import oauth, sign_up
 from kernel.auth.codes import router as codes_router
+from kernel.auth.deletion import DELETE as DELETE_ACCOUNTS
+from kernel.auth.deletion import router as deletion_router
 from kernel.auth.dependencies import SessionCookies
 from kernel.auth.devices import router as devices_router
 from kernel.auth.email_change import router as email_change_router
@@ -170,7 +172,8 @@ from kernel.worker import Worker
 log = logging.getLogger(__name__)
 
 #: The kernel's own jobs: queued mail, pruning the queue, removing accounts
-#: whose address isn't verified (decision 0035), and pruning the audit log
+#: whose address isn't verified (decision 0035), deleting the accounts whose
+#: 14 days are up (decision 0096), and pruning the audit log
 #: (decision 0037), the notices (decision 0038) and closed moderation cases
 #: (decision 0039), publishing what's due, rebuilding site search on
 #: demand, making and pruning the account's exports (decision 0052), and
@@ -179,6 +182,7 @@ KERNEL_JOBS: tuple[jobs.Job, ...] = (
     email.SEND_MAIL,
     jobs.PRUNE,
     REMOVE_UNVERIFIED,
+    DELETE_ACCOUNTS,
     audit.PRUNE,
     notifications.PRUNE,
     moderation.PRUNE,
@@ -556,6 +560,7 @@ def create_app(
     app.include_router(resets_router, prefix="/api/auth")
     app.include_router(email_change_router, prefix="/api/auth")
     app.include_router(exports_router, prefix="/api/auth")
+    app.include_router(deletion_router, prefix="/api/auth")
     app.include_router(password_change_router, prefix="/api/auth")
     app.include_router(totp_router, prefix="/api/auth")
     app.include_router(passkeys_router, prefix="/api/auth")

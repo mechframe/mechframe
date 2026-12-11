@@ -137,6 +137,8 @@ describe("the activity log", () => {
       "auth.data_export_requested",
       "auth.data_export_ready",
       "auth.data_export_downloaded",
+      "auth.deletion_scheduled",
+      "auth.deletion_cancelled",
       "auth.name_changed",
       "auth.user.",
       "auth.role.",

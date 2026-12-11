@@ -400,7 +400,7 @@ STEP_UP = [
     _step_up("DELETE", f"/api/auth/passkeys/{ZERO_ID}", None, built=True),
     _step_up("DELETE", f"/api/auth/identities/{ZERO_ID}", None, built=True),
     _step_up("POST", "/api/auth/api-keys", {"name": "CI", "scopes": []}),
-    _step_up("POST", "/api/auth/account/delete", None),
+    _step_up("POST", "/api/auth/account/delete", None, built=True),
 ]
 
 
@@ -948,29 +948,26 @@ async def test_five_second_factor_failures_end_the_sign_in(api: Api) -> None:
 # 14. Deleting an account runs every module's delete hook
 
 
-@not_built
 async def test_deleting_an_account_runs_every_delete_hook(api: Api) -> None:
     user = await api.make_user()
     await api.signed_in_as(user)
     scheduled = await api.http.post("/api/auth/account/delete")
     assert (scheduled.status_code, scheduled.json()["status"]) == (202, "deletion_scheduled")
     await api.advance(14 * DAY + MINUTE)
-    await api.run_jobs()
+    await api.run_hourly("kernel.delete_accounts")
     assert user.id in (await api.http.get("/api/_test/delete-hooks")).json()["deleted"]
     assert (await api.sign_in(user)).status_code == 401
 
 
-@not_built
 async def test_nothing_is_deleted_before_the_14_days(api: Api) -> None:
     user = await api.make_user()
     await api.signed_in_as(user)
     await api.http.post("/api/auth/account/delete")
     await api.advance(13 * DAY)
-    await api.run_jobs()
+    await api.run_hourly("kernel.delete_accounts")
     assert user.id not in (await api.http.get("/api/_test/delete-hooks")).json()["deleted"]
 
 
-@not_built
 async def test_signing_in_cancels_a_deletion(api: Api) -> None:
     keeps, leaves = await api.make_user(), await api.make_user()
     for user in (keeps, leaves):
@@ -980,7 +977,7 @@ async def test_signing_in_cancels_a_deletion(api: Api) -> None:
     await api.advance(3 * DAY)
     await api.another_browser().signed_in_as(keeps)  # cancels its deletion
     await api.advance(12 * DAY)
-    await api.run_jobs()
+    await api.run_hourly("kernel.delete_accounts")
     deleted = (await api.http.get("/api/_test/delete-hooks")).json()["deleted"]
     assert leaves.id in deleted  # the jobs ran
     assert keeps.id not in deleted
