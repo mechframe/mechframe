@@ -2,7 +2,7 @@
 
 ## 0.1.4
 
-- Changed (decision 0097, `dev plans/contracts/admin-any-permission.md`): Marketplace › Downloads, and its link in the sidebar, are for staff holding `downloads.file.manage` or `downloads.access.manage` (`permission: { anyOf: [...] }`). The page already draws Purchases and Rules for those who manage access, and Private files and Add a file for those who manage files, so a role given only `downloads.access.manage` now reaches its purchases from the sidebar. For someone who holds both, the page is drawn as before. The Known limit on it is gone.
+- Changed (decision 0097, `dev plans/contracts/admin-any-permission.md`): Marketplace › Downloads, and its link in the sidebar, are for staff holding `downloads.file.manage` or `downloads.access.manage` (`permission: { anyOf: [...] }`). The page already draws Purchases and Rules for those who manage access, and Private files and Add a file for those who manage files, so a role given only `downloads.access.manage` now reaches its purchases from the sidebar. For someone who holds both, the page is drawn as before. The Known limit on it is gone. It needs a kernel with decision 0097: an older one never matches the `anyOf`, so the page and its link are shut to everyone. The Install notes say to upgrade the kernel, and a new Known limit says nothing refuses the older pair.
 - Tests: three Vitest (the route and the link for either permission, the sidebar for access alone, each card for its own permission), the route's seen failing first, and failing again with the page back on `downloads.file.manage` alone.
 
 ## 0.1.3
