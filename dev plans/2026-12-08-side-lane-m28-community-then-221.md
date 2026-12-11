@@ -46,12 +46,13 @@ Written 2026-12-08 by the main lane (M5b), from the verified state. You are the 
     - shop 0.1.4 and featured 0.2.3 pin; media 0.2.5 and downloads 0.1.3 lock their deletes.
     - Tests: seven kernel race tests on real Postgres with two sessions, and one per module path, each seen failing first; eleven mutants caught.
     - Local checks: the targeted set (1,184 passed), Vitest and the four modules' e2e (30 of 30) were green.
-  - **{anyof-pr}, `feat/admin-any-permission`, an admin page any one of several permissions opens** (decision 0097, `contracts/admin-any-permission.md`):
+  - **#242, `feat/admin-any-permission`, an admin page any one of several permissions opens** (decision 0097, `contracts/admin-any-permission.md`):
     - `Permission = string | { anyOf }` and `holds` come from `@/kernel`; admin routes, every link slot and `RequirePermission` take one.
     - The start refuses an `anyOf` of fewer than two different keys, and a loaded link with one is left out with a warning.
     - downloads 0.1.4's Marketplace › Downloads opens for `downloads.file.manage` or `downloads.access.manage`.
     - Tests: Vitest, each seen failing first; eleven mutants caught.
-    - Local checks: Vitest (1,644), the typecheck, lint, and downloads' e2e plus the kernel's admin spec (22 of 22) were green.
-    - It was pushed after #240 landed, since it builds on #240's downloads 0.1.3.
+    - Local checks: Vitest (1,644), the typecheck, lint, and downloads' e2e plus the kernel's admin spec (22 of 22) were green. After merging #241: the targeted set (849 passed), ruff, black, mypy, typecheck, lint, Vitest (1,650) and downloads' e2e (7 of 7), all green.
+    - downloads' Install notes say to upgrade a kernel older than 0097, which never matches the `anyOf` and shuts the page; a Known limit says nothing refuses that pair, since a manifest can't require a kernel version (the owner's open question).
+    - It was pushed after #240 and #241 landed, since it builds on #240's downloads 0.1.3.
   - **Left to the main lane:** `docs/progress.json`'s rows for both PRs.
 - **IDs used:** decisions 0092 and 0097, and the kernel's lock class 84712036 (`refs.LOCK_CLASS`); no migration. Free still: decision 0079; migrations `community_0003`, `discography_0004`, `embeds_0001` and `kernel_0020`.
