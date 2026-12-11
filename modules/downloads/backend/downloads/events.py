@@ -6,7 +6,9 @@
 - `shop.order.refunded`: the order's grants revoked, and the refund kept, so a
   delivery heard after it makes none (`service.refunded`).
 - `auth.user.verified`: the guest purchases at the address an account just
-  confirmed become the account's (`service.joined`).
+  confirmed become the account's (`service.joined`). Version 2 names that
+  address (decision 0079), so a move before the join runs loses none; a
+  version 1 delivery still queued joins on the account's confirmed address.
 
 Each delivery is a job of its own, at least once and in any order, so both are
 safe to run twice. downloads doesn't import shop: it reads its own view of
@@ -38,11 +40,13 @@ class OrderPaid(BaseModel):
 
 
 class UserVerified(BaseModel):
-    """downloads' view of the kernel's `auth.user.verified` v1."""
+    """downloads' view of the kernel's `auth.user.verified`, v1 and v2."""
 
     model_config = ConfigDict(extra="ignore")
 
     user_id: uuid.UUID
+    #: The address confirmed (v2); None in a v1 delivery queued before it.
+    email: str | None = None
 
 
 class OrderRefunded(BaseModel):
@@ -80,7 +84,7 @@ async def _verified(ctx: jobs.Context, event: events.Event) -> None:
 
     heard = event.parse(UserVerified)
     async with ctx.sessions() as db:
-        await service.joined(db, heard.user_id)
+        await service.joined(db, heard.user_id, heard.email)
         await db.commit()
 
 

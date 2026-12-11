@@ -797,7 +797,8 @@ async def test_a_new_account_and_its_verification_are_each_heard_once(
     token = _token(site.mail.to(email)[0].text)
     assert (await site.verify(token)).status_code == 200
     assert (await site.verify(token)).status_code == 400
-    assert await heard.drain() == [made, ("auth.user.verified", {"user_id": str(user.id)})]
+    verified = ("auth.user.verified", {"user_id": str(user.id), "email": user.email})
+    assert await heard.drain() == [made, verified]
 
 
 async def test_a_link_for_an_address_already_verified_isn_t_heard(site: Site, heard: Heard) -> None:

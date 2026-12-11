@@ -1,5 +1,10 @@
 # Changelog: downloads
 
+## 0.1.5
+
+- Fixed (decision 0079, `dev plans/contracts/verified-address.md`): a guest's purchases join the account at the address `auth.user.verified` names, from its version 2. Until now the join read the account's address when its delivery ran, so an account that confirmed one address and moved to another before the worker ran lost the first one's purchases: they stayed a guest's. A version 1 delivery still queued joins on the account's confirmed address, as before. It needs a kernel that sends version 2; an older one sends version 1, and the join stays as it was.
+- Tests: a version 2 delivery joins the address it names after the account moved, seen failing first; a version 1 delivery still joins.
+
 ## 0.1.4
 
 - Changed (decision 0097, `dev plans/contracts/admin-any-permission.md`): Marketplace › Downloads, and its link in the sidebar, are for staff holding `downloads.file.manage` or `downloads.access.manage` (`permission: { anyOf: [...] }`). The page already draws Purchases and Rules for those who manage access, and Private files and Add a file for those who manage files, so a role given only `downloads.access.manage` now reaches its purchases from the sidebar. For someone who holds both, the page is drawn as before. The Known limit on it is gone. It needs a kernel with decision 0097: an older one never matches the `anyOf`, so the page and its link are shut to everyone. The Install notes say to upgrade the kernel, and a new Known limit says nothing refuses the older pair.

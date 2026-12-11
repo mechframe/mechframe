@@ -268,7 +268,9 @@ async def confirm_email_change(
     user.email_verified_at = now
     user.email_set_at = now
     await _write_address(db)
-    await events.emit(db, "auth.user.verified", events.UserVerified(user_id=user.id))
+    await events.emit(
+        db, "auth.user.verified", events.UserVerified(user_id=user.id, email=user.email)
+    )
     await _void_confirms(db, user.id)
     undo = await tokens.issue(
         db,

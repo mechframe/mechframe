@@ -1019,20 +1019,27 @@ async def forget(db: AsyncSession, user_id: uuid.UUID, address: str) -> None:
     await db.flush()
 
 
-async def joined(db: AsyncSession, user_id: uuid.UUID) -> int:
+async def joined(db: AsyncSession, user_id: uuid.UUID, confirmed: str | None = None) -> int:
     """`auth.user.verified`: the guest purchases at the address the account just
     confirmed become the account's, so they stay its when it moves, and an
-    erasure finds them (CodeRabbit on #221). Answers how many."""
+    erasure finds them (CodeRabbit on #221). `confirmed` is the address the
+    event names (v2, decision 0079): the account proved it, so it joins though
+    the account has moved since. Without it (a v1 delivery), the account's
+    confirmed address now. Answers how many."""
     row = (
         await db.execute(
             select(_people.c.email, _people.c.email_verified_at).where(_people.c.id == user_id)
         )
     ).first()
-    if row is None or row.email_verified_at is None:
+    if row is None:
         return 0
+    if confirmed is None:
+        if row.email_verified_at is None:
+            return 0
+        confirmed = row.email
     joined_ = await db.execute(
         update(Grant)
-        .where(Grant.user_id.is_(None), Grant.email == normal(row.email))
+        .where(Grant.user_id.is_(None), Grant.email == normal(confirmed))
         .values(user_id=user_id)
         .returning(Grant.id)
     )

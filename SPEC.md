@@ -516,7 +516,7 @@ Modules talk to each other through durable events written in the same database t
 | Event | When |
 | --- | --- |
 | `auth.user.created` | An account is created by any method |
-| `auth.user.verified` | An email address is confirmed: sign-up's link, a reset that confirms it, or an email change's confirmation |
+| `auth.user.verified` | An email address is confirmed: sign-up's link, a reset that confirms it, an email change's confirmation, or an outside sign-in's verified address. Version 2, `{user_id, email}`, names the address confirmed (decision 0079) |
 | `auth.user.role_changed` | Roles are granted or removed |
 | `auth.user.suspended` | Staff suspend an account: it's signed out everywhere |
 | `auth.user.restored` | A suspended account is active again |
@@ -946,6 +946,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-11 | `auth.user.verified` names the address it confirmed (decision 0079, `dev plans/contracts/verified-address.md`): section 11's row, version 2 `{user_id, email}`, so a listener hears which address was confirmed, not whichever the account holds when its delivery runs. downloads 0.1.5 joins a guest's purchases at it |
 | 2026-12-10 | An admin page any one of several permissions opens (decision 0097, `dev plans/contracts/admin-any-permission.md`, #221's second kernel contract): section 6's front end gains `Permission` and `holds`, and `RequirePermission` takes a `Permission`; section 8's admin routes and typed slots' links take `permission: { anyOf: [...] }` of two or more different keys, the start refusing any other and a loaded link's left out with a warning, and a page that names one draws each section only for its own permission's holders. downloads 0.1.4's Marketplace › Downloads opens for either of its permissions |
 | 2026-12-10 | Deleting an account, K2 step 11 (decision 0096, `dev plans/contracts/k2-lifecycle.md`): `POST /api/auth/account/delete` with step-up and a confirmed address, refused to the last owner; every session ended at the request; 14 days in which a finished sign-in cancels; then the hourly `kernel.delete_accounts` erases through hook 7 by the address, or by `privacy.by_account(id)` once it's unconfirmed (an address no form has ever taken), and deletes the row; moderation cases keep their record without the person's words; the audit log keeps a deleted account's entries until the pruning (11, 14.7, 14.10) |
 | 2026-12-10 | A delete can't race a new reference (decision 0092, `dev plans/contracts/refs-delete-race.md`, #221's first kernel contract): section 6's `refs` row gains `find(..., pin=True)`, a save's shared lock on each thing it stores, and `uses(..., deleting=True)`, a delete's exclusive one, taken before the pointers are read, with `refs.LOCK_CLASS` and `refs.lock_key`, and the rule that a module giving `USES` pins and a module holding a delete locks; section 7's hooks index says so. shop 0.1.4 and featured 0.2.3 pin, media 0.2.5 and downloads 0.1.3 lock their deletes |

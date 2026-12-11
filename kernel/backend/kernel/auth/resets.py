@@ -184,7 +184,9 @@ async def reset_password(
     user.password_hash = hashed
     if user.email_verified_at is None:
         user.email_verified_at = now
-        await events.emit(db, "auth.user.verified", events.UserVerified(user_id=user.id))
+        await events.emit(
+            db, "auth.user.verified", events.UserVerified(user_id=user.id, email=user.email)
+        )
     await sessions.end_all(db, user)
     await tokens.void(db, user.id, _ENDED)
     audit.record(db, request, "auth.password_reset", "success", actor=user.id, subject=user.id)

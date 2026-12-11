@@ -670,4 +670,6 @@ async def test_only_a_reset_that_verifies_the_address_is_heard(site: Site, heard
     for person in (unverified, verified):
         await _ask(site.http, person.email)
         assert (await _reset(site.http, _mailed(site, person))).status_code == 200
-    assert await heard.drain() == [("auth.user.verified", {"user_id": str(unverified.id)})]
+    assert await heard.drain() == [
+        ("auth.user.verified", {"user_id": str(unverified.id), "email": unverified.email})
+    ]
