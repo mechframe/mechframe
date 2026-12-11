@@ -11,7 +11,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing is
 ## 2. Rules beyond the CLAUDE.md files
 
 - **Never write** `docs/HANDOFF.md`, `CLAUDE.md`'s state or the ledger: they're the main lane's. Report in your PR and in this file's "Result".
-- **`docs/progress.json`** is the main lane's this time. It adds your anyOf PR's number and decision 0097 to step 5's row in its close-out PR, so send it the number when GitHub gives it.
+- **`docs/progress.json`** is the main lane's this time. Its close-out PR adds #242 to step 5's row, and the main lane adds decision 0097 there once #242 is on `main`.
 - **Don't touch** `kernel/web/src/account/AccountPage.tsx`: it belongs to DA16, the main lane's next job.
 - **Before and after every end-to-end run,** tell the other lane: there's only one `mechframe_e2e`.
 - **The owner's word, not yours:** a new job and anything outward-facing.
@@ -19,7 +19,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing is
 ## 3. The state (verified at M5c's close)
 
 - **`main`:** af57a707 (#241, K2 step 11), then the main lane's docs PR.
-- **`feat/admin-any-permission`** (decision 0097: `Permission = string | { anyOf }`, with downloads 0.1.4's Marketplace › Downloads opening for either of two permissions):
+- **#242, `feat/admin-any-permission`** (decision 0097: `Permission = string | { anyOf }`, with downloads 0.1.4's Marketplace › Downloads opening for either of two permissions):
   - #241 is merged in at c81b73e9;
   - the targeted set was running, and the push came next;
   - see where it stands with `gh pr list --state all --limit 5`.

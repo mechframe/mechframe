@@ -15,7 +15,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 ## 3. The state (verified at M5c's close)
 
 - **`main`:** M5c's docs PR on af57a707 (#241, K2 step 11, account deletion, decision 0096). The checkout is on `main`.
-- **Open:** the side lane's `feat/admin-any-permission` (decision 0097), pushed once #241 landed. Run `gh pr list` to see where it stands.
+- **Open:** the side lane's #242, `feat/admin-any-permission` (decision 0097), pushed once #241 landed. Run `gh pr list` to see where it stands.
 - **Deployed:** nothing of MechFrame's.
 - **Contract suite:** step 11's 5 cases pass, and 3 wait on step 10's API keys. Progress is 87% (54 of 62).
 - **Half-done:** nothing in the main lane.
@@ -33,7 +33,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
    - **The rest:** the template's `site.ts`, decision 0098 and SPEC's change log.
    - **Push,** then send VM Website (session "VM Website Dev 45") the PR's number and head.
 2. **K2 step 10** (invites, then API keys), contract first, when the owner says. Do step 9's web once VM Website's sign-in boards are drawn.
-3. **Fold the side lane's Result** into the next handoff.
+3. **Fold the side lane's Result** into the next handoff, and add decision 0097 to step 5's progress row once #242 is on `main`.
 
 ## 5. Ask the owner, don't decide
 
