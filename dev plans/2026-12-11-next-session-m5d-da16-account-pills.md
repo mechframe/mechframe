@@ -1,4 +1,4 @@
-# Main lane (M5d): DA16, a site's own pages in the account pills
+# Main lane (M5d): DA16 and the account pages' parity, one PR
 
 Written 2026-12-11 at M5c's close, from the verified state. Main checkout `C:\DEV\AI-DevKit`, on `main`. The side lane runs beside you (`CLAUDE.md`, "Two lanes"); its prompt is `dev plans/2026-12-11-side-lane-m29-anyof-landing.md`.
 
@@ -31,22 +31,19 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
    - **Wait** for the side lane's anyOf PR to land, or merge it, since both touch `kernel/web/src/modules.ts`.
    - **Tests first:** `modules.test.ts`'s leaveOff tests and `Account.test.tsx`.
    - **The rest:** the template's `site.ts`, decision 0098 and SPEC's change log.
-   - **Push,** then send VM Website (session "VM Website Dev 45") the PR's number and head.
+   - **In the same PR, the account pages' parity** (VM Website's AC1, AC3, AC4, AC7 and AC10, the owner's "Split", 2026-12-11). Its record, read-only: `C:\DEV\VM Website\dev plans\2026-12-11-account-pages-parity.md`. They are measured against `Account.dc.html` and `AccountProfile.dc.html` at 1440 and 390:
+     - AC1: 1360 px of content at 1440, so `.mf-account`'s padding goes outside its 85rem;
+     - AC3: 56 px above and 120 below at 390, not 40 and 80;
+     - AC4: cards padded 1.75rem at every width;
+     - AC7: the On and Now pills neutral (rgba(242,239,232,.07)) with only the dot coloured, On VOLT #36B4FF and Now FIRE #FF7A1F (the tone names are yours), at line height normal;
+     - AC10: the dialogs' fields in the site look (label, hint above, 54 px field, error below; the record has the sizes).
+   - **Push,** then send VM Website (session "VM Website Dev 45") the PR's number and head. It lands on VM Website's measure.
 2. **K2 step 10** (invites, then API keys), contract first, when the owner says. Do step 9's web once VM Website's sign-in boards are drawn.
 3. **Fold the side lane's Result** into the next handoff, and add decision 0097 to step 5's progress row once #242 is on `main`.
 
 ## 5. Ask the owner, don't decide
 
-These are `docs/HANDOFF.md`'s open questions:
-- the freeze;
-- step 10's timing;
-- Google on staging;
-- the side lane's kernel asks;
-- guest erasure;
-- Stripe's test keys;
-- the bucket's CORS;
-- clean-up;
-- wording.
+`docs/HANDOFF.md`'s open questions: the freeze, step 10's timing, Google on staging, the side lane's kernel asks, guest erasure, Stripe's test keys, the bucket's CORS, clean-up and wording.
 
 ## 6. Environment and traps
 
@@ -58,13 +55,9 @@ These are `docs/HANDOFF.md`'s open questions:
 
 ## 7. IDs and evidence
 
-- **Main lane:**
-  - decisions 0091 (the freeze's), 0098 (DA16's) and 0099;
-  - migrations `kernel_0022`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003` and `downloads_0002`.
-- **Side lane:**
-  - decision 0079;
-  - migrations `community_0003`, `discography_0004`, `embeds_0001` and `kernel_0020`.
-- **Step 11's evidence:** #241's body, `dev plans/contracts/k2-lifecycle.md`'s "Changes after approval" and decision 0096.
+- **Main lane:** decisions 0091 (the freeze's), 0098 (DA16's) and 0099; migrations `kernel_0022`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`.
+- **Side lane:** decision 0079; `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`.
+- **Step 11's evidence:** #241's body, `dev plans/contracts/k2-lifecycle.md`'s "Changes after approval", decision 0096.
 
 ## 8. Promotion candidates
 
