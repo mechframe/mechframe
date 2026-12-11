@@ -17,10 +17,12 @@ export type DialogProps = {
   heading?: RefObject<HTMLHeadingElement | null>;
   /** Room for a list, not a few fields. */
   wide?: boolean;
+  /** More classes on the `<dialog>`: a look, for one drawn outside its frame (the step-up). */
+  className?: string;
   children: ReactNode;
 };
 
-export function Dialog({ title, onClose, returnTo, heading, wide = false, children }: DialogProps) {
+export function Dialog({ title, onClose, returnTo, heading, wide = false, className, children }: DialogProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const own = useRef<HTMLHeadingElement>(null);
@@ -52,7 +54,7 @@ export function Dialog({ title, onClose, returnTo, heading, wide = false, childr
   return (
     <dialog
       ref={dialog}
-      className={wide ? "mf-dialog mf-dialog--wide" : "mf-dialog"}
+      className={["mf-dialog", wide ? "mf-dialog--wide" : "", className ?? ""].filter(Boolean).join(" ")}
       aria-labelledby={`${id}-title`}
       // Escape: a browser cancels and closes it; jsdom doesn't, so it's met here too.
       // Each dismissal is this dialog's alone: one inside another closes only

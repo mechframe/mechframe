@@ -171,41 +171,52 @@
     white-space: nowrap;
   }
 
-  /* AC7: a state's pill (On, Now) on a neutral wash, its tone only in the dot. */
+  /* AC7: a state's pill (On, Now) on a neutral wash, its tone only in the dot, at the body's line height. */
   .mf-account .mf-pill {
     background: color-mix(in srgb, var(--mf-color-text-strong) 7%, transparent);
-    line-height: normal;
-  }
-
-  /*
-   * AC10: a dialog's field in the site's look, as the sign-in's large one but
-   * with the hint above it: the label in the body's words, the hint and what's
-   * wrong 15px, the field 54px at a 14px radius.
-   */
-  .mf-account .mf-dialog-title {
     line-height: 1.55;
   }
 
-  .mf-account .mf-dialog .mf-field-label {
+  /*
+   * AC10: a dialog's field in the site's look, the account's and the step-up's
+   * on the site (a dialog in the site's look itself, drawn at the app's root):
+   * as the sign-in's large one but with the hint above it. The label in the
+   * body's words, its parts 8px apart, the hint (400) and what's wrong 15px at
+   * the body's line height, the field 54px at a 14px radius, its typed words at
+   * line height normal (AC13).
+   */
+  :is(.mf-account .mf-dialog, .mf-dialog.mf-site-look) .mf-dialog-title {
+    line-height: 1.55;
+  }
+
+  :is(.mf-account .mf-dialog, .mf-dialog.mf-site-look) .mf-field {
+    gap: 0.5rem;
+  }
+
+  :is(.mf-account .mf-dialog, .mf-dialog.mf-site-look) .mf-field-label {
     font: inherit;
     font-weight: 600;
     color: var(--mf-color-text-strong);
   }
 
-  .mf-account .mf-dialog .mf-field-hint {
-    font-size: 0.9375rem;
-  }
-
-  .mf-account .mf-dialog .mf-field-error {
+  :is(.mf-account .mf-dialog, .mf-dialog.mf-site-look) .mf-field-hint {
     font-size: 0.9375rem;
     font-weight: 400;
+    line-height: inherit;
   }
 
-  .mf-account .mf-dialog .mf-input {
+  :is(.mf-account .mf-dialog, .mf-dialog.mf-site-look) .mf-field-error {
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: inherit;
+  }
+
+  :is(.mf-account .mf-dialog, .mf-dialog.mf-site-look) .mf-input {
     min-height: 3.375rem;
     padding: 0 1.125rem;
     border-radius: 0.875rem;
     font: inherit;
+    line-height: normal;
   }
 
   /* AC3: a phone keeps the 56px above and 120px below; only the sides narrow. */

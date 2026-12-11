@@ -37,7 +37,7 @@ export function AccountPage({ page, title, lead, children }: { page: string; tit
     <div className="mf-account">
       <Seo title={heading} noindex />
       <div className="mf-account-head">
-        {session.status === "signed-in" ? <p className="mf-account-who">Signed in as {session.user.name ?? session.user.email}</p> : null}
+        {session.status === "signed-in" ? <p className="mf-account-who">{`Signed in as ${session.user.name ?? session.user.email}`}</p> : null}
         <nav aria-label="Your account" className="mf-account-nav">
           <ul>
             {pages.map((each) => (
@@ -77,11 +77,15 @@ export function Row({ name, meta, actions }: { name: ReactNode; meta?: ReactNode
   );
 }
 
-/** A day, as the reader's browser writes one ("18 Nov 2026"), in a `<time>`. */
-export function Day({ at }: { at: string }) {
+/** A day as the reader's browser writes one ("18 Nov 2026"), for a line written as one text (VM Website's AC15). */
+export function dayWords(at: string): string {
   const day = new Date(at);
-  const shown = Number.isNaN(day.getTime()) ? at : day.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  return <time dateTime={at}>{shown}</time>;
+  return Number.isNaN(day.getTime()) ? at : day.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** A day, as `dayWords` writes it, in a `<time>`. */
+export function Day({ at }: { at: string }) {
+  return <time dateTime={at}>{dayWords(at)}</time>;
 }
 
 type Outcome = { done?: string; refused?: Readonly<Record<string, string>>; reads?: readonly QueryKey[] };

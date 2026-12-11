@@ -198,6 +198,22 @@ describe("the step-up dialog", () => {
     expect(await sent.find((request) => request.url.endsWith("/api/auth/step-up"))?.clone().json()).toMatchObject({ passkey: { id: "k" } });
   });
 
+  // VM Website's measure of #246: drawn at the app's root, the step-up on the site is in the
+  // site's look itself, so the account dialogs' rules reach it; the admin's keeps it inside.
+  it("is in the site's look itself on the site, and only inside it in the admin", async () => {
+    routedFetch(guarded().answers);
+    const { unmount } = renderWithKernel(writer([]), { session: testUser() });
+    await userEvent.click(screen.getByRole("button", { name: "Write" }));
+    expect(await screen.findByRole("dialog", { name: "Confirm it's you" })).toHaveClass("mf-dialog", "mf-site-look");
+    unmount();
+    routedFetch(guarded().answers);
+    renderWithKernel(<div className="mf-admin-look">{writer([])}</div>, { session: testUser() });
+    await userEvent.click(screen.getByRole("button", { name: "Write" }));
+    const admin = await screen.findByRole("dialog", { name: "Confirm it's you" });
+    expect(admin).not.toHaveClass("mf-site-look");
+    expect(admin).not.toHaveClass("mf-admin-look");
+  });
+
   it("lets a closed dialog's late answer leave the next one alone (CodeRabbit on #83)", async () => {
     routedFetch(guarded().answers);
     const base = globalThis.fetch;

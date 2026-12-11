@@ -1,6 +1,7 @@
 // The account's pages measured against VM Website's Account and AccountProfile boards, the rows
 // its parity record (2026-12-11-account-pages-parity.md) asks of the kernel: AC1, AC3, AC4, AC7
-// and AC10, and AC11 from its Delete account record, at 1440 and at a phone's 390. Sizes the boards fix are compared as numbers, a gap as
+// and AC10, AC11 from its Delete account record, and AC13 to AC15 and the step-up from its measure
+// of #246, at 1440 and at a phone's 390. Sizes the boards fix are compared as numbers, a gap as
 // the space between two boxes, and a colour as the theme's token as the page computes it (the
 // harness has no Geist, so no height that rides on the font). axe checks the words' contrast as
 // drawn, the page and the name dialog, in both themes at both widths: the rendered-contrast gate
@@ -102,6 +103,15 @@ for (const size of WIDTHS) {
           "padding-left": "28px",
         });
       }
+
+      // AC14: a card with nothing after its head (Delete account) ends at its head, no margin under it:
+      // its padding and its edge only (146.08 on the board).
+      const deleting = page.getByRole("region", { name: "Delete account" });
+      const card = await boxOf(deleting, "Delete account's card");
+      const cardHead = await boxOf(deleting.locator(".mf-card-head"), "Delete account's head");
+      const edge = await styleOf(deleting, ["border-top-width", "border-bottom-width"]);
+      const edges = Number.parseFloat(edge["border-top-width"] ?? "") + Number.parseFloat(edge["border-bottom-width"] ?? "");
+      expect(card.height).toBeCloseTo(cardHead.height + 56 + edges, 1);
     });
 
     test("AC10: the name dialog's field in the site's look, its hint above and its error below", async ({ page }) => {
@@ -114,9 +124,13 @@ for (const size of WIDTHS) {
       const hint = dialog.locator(".mf-field-hint");
       const input = dialog.getByRole("textbox", { name: "Name" });
       expect(await styleOf(label, ["font-size", "font-weight", "color"])).toEqual({ "font-size": "17px", "font-weight": "600", color: strong });
-      expect(await styleOf(hint, ["font-size"])).toEqual({ "font-size": "15px" });
-      expect(await styleOf(input, ["font-size", "border-top-left-radius", "padding-left", "padding-right"])).toEqual({
+      // The hint 400 at the body's line height (15 x 1.55), the field's parts 8 apart.
+      expect(await styleOf(hint, ["font-size", "font-weight", "line-height"])).toEqual({ "font-size": "15px", "font-weight": "400", "line-height": "23.25px" });
+      expect(await styleOf(dialog.locator(".mf-field"), ["row-gap"])).toEqual({ "row-gap": "8px" });
+      // AC13: the typed words at line height normal.
+      expect(await styleOf(input, ["font-size", "line-height", "border-top-left-radius", "padding-left", "padding-right"])).toEqual({
         "font-size": "17px",
+        "line-height": "normal",
         "border-top-left-radius": "14px",
         "padding-left": "18px",
         "padding-right": "18px",
@@ -130,7 +144,7 @@ for (const size of WIDTHS) {
       await dialog.getByRole("button", { name: "Save" }).click();
       const error = dialog.locator(".mf-field-error");
       await expect(error).toHaveText("A name is up to 120 characters, on one line.");
-      expect(await styleOf(error, ["font-size", "font-weight"])).toEqual({ "font-size": "15px", "font-weight": "400" });
+      expect(await styleOf(error, ["font-size", "font-weight", "line-height"])).toEqual({ "font-size": "15px", "font-weight": "400", "line-height": "23.25px" });
       // The dialog is centred, so it moves as the error grows it: the field is measured again.
       const after = await boxOf(input, "The name's field");
       expect((await boxOf(error, "The error")).y).toBeGreaterThanOrEqual(after.y + after.height);
@@ -148,6 +162,38 @@ for (const size of WIDTHS) {
       const deleting = await boxOf(page.getByRole("dialog", { name: "Delete your account?" }), "The delete dialog");
       expect(deleting.width).toBeCloseTo(wide, 1);
       expect(deleting.x).toBeCloseTo((size.width - wide) / 2, 1);
+    });
+
+    test("the step-up in the site's look: AC10's title and field, AC11's width, AC13's typed words", async ({ page }) => {
+      const wide = size.width === 1440 ? 512 : 358;
+      await signedIn(page, "/account");
+      // The session is a moment old, so the delete's first answer is made the step-up's, as
+      // sign-in.spec does; nothing is confirmed, so nothing is deleted.
+      let refused = false;
+      await page.route("**/api/auth/account/delete", async (route) => {
+        if (refused) return route.fallback();
+        refused = true;
+        const body = { type: "urn:mechframe:problem:auth.step_up_required", title: "Forbidden", status: 403, detail: "Confirm it's you to continue.", code: "auth.step_up_required" };
+        return route.fulfill({ status: 403, contentType: "application/problem+json", body: JSON.stringify(body) });
+      });
+      await page.getByRole("region", { name: "Delete account" }).getByRole("button", { name: "Delete account" }).click();
+      await page.getByRole("dialog", { name: "Delete your account?" }).getByRole("button", { name: "Delete my account" }).click();
+      const confirming = page.getByRole("dialog", { name: "Confirm it's you" });
+      const password = confirming.getByLabel("Password", { exact: true });
+      await expect(password).toBeVisible();
+      const box = await boxOf(confirming, "The step-up");
+      expect(box.width).toBeCloseTo(wide, 1);
+      expect(box.x).toBeCloseTo((size.width - wide) / 2, 1);
+      const strong = await computed(page, "color", "var(--mf-color-text-strong)");
+      expect(await styleOf(confirming.locator(".mf-dialog-title"), ["line-height"])).toEqual({ "line-height": "24.8px" });
+      expect(await styleOf(confirming.locator(".mf-field-label").first(), ["font-size", "font-weight", "color"])).toEqual({ "font-size": "17px", "font-weight": "600", color: strong });
+      expect(await styleOf(password, ["font-size", "line-height", "border-top-left-radius", "padding-left"])).toEqual({
+        "font-size": "17px",
+        "line-height": "normal",
+        "border-top-left-radius": "14px",
+        "padding-left": "18px",
+      });
+      expect((await boxOf(password, "The password's field")).height).toBeCloseTo(54, 1);
     });
 
     test("axe finds no serious problem on the account page and the name dialog, in both themes", async ({ page }) => {
@@ -171,7 +217,7 @@ for (const size of WIDTHS) {
   });
 }
 
-test("AC7: On and Now are neutral pills, the tone only in the dot, at line height normal", async ({ page }) => {
+test("AC7: On and Now are neutral pills, the tone only in the dot, at the body's line height", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signedIn(page, "/account");
   const on = page.getByRole("region", { name: "Authenticator app" }).locator(".mf-pill", { hasText: "On" });
@@ -183,7 +229,10 @@ test("AC7: On and Now are neutral pills, the tone only in the dot, at line heigh
     const neutral = await computed(page, "background-color", "color-mix(in srgb, var(--mf-color-text-strong) 7%, transparent)");
     const strong = await computed(page, "color", "var(--mf-color-text-strong)");
     for (const pill of [on, now]) {
-      expect(await styleOf(pill, ["background-color", "color", "line-height"])).toEqual({ "background-color": neutral, color: strong, "line-height": "normal" });
+      const drawn = await styleOf(pill, ["background-color", "color", "font-size", "line-height"]);
+      expect({ background: drawn["background-color"], color: drawn.color }).toEqual({ background: neutral, color: strong });
+      // 1.55 of its words (13px, 20.15px a line, on the board).
+      expect(Number.parseFloat(drawn["line-height"] ?? "")).toBeCloseTo(1.55 * Number.parseFloat(drawn["font-size"] ?? ""), 2);
     }
     expect((await styleOf(on.locator(".mf-pill-dot"), ["background-color"]))["background-color"]).toBe(await computed(page, "background-color", "var(--mf-color-info)"));
     expect((await styleOf(now.locator(".mf-pill-dot"), ["background-color"]))["background-color"]).toBe(await computed(page, "background-color", "var(--mf-color-accent)"));

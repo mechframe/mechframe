@@ -144,6 +144,10 @@ export function StepUpDialog({ onDone }: { onDone: (confirmed: boolean) => void 
   return (
     <Dialog
       title="Confirm it's you"
+      // Drawn at the app's root, outside the site frame: on the site it takes the site's look
+      // itself, so the account dialogs' rules reach it (VM Website's measure of #246). The
+      // admin's step-up keeps the look on its inside alone, as it was measured.
+      {...(look === "mf-site-look" ? { className: "mf-site-look" } : {})}
       onClose={() => {
         onDone(false);
       }}

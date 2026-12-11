@@ -61,6 +61,22 @@ describe("the account page", () => {
     expect(screen.queryByText("Add a second factor to open the admin")).toBeNull();
   });
 
+  // VM Website's AC15: a line written in pieces is shaped in pieces, its glyphs a fraction of a
+  // pixel off the board's. Each is one text.
+  it("writes Signed in as, a passkey's days and the app's day as one text each", async () => {
+    page({ "GET /api/auth/passkeys": passkeys("Laptop", "Phone"), "GET /api/auth/security": security({ totp: { since: DAY } }) });
+    renderApp({ path: "/account", session: me });
+    const whole = (element: HTMLElement) => {
+      expect(element.childNodes).toHaveLength(1);
+      expect(element.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+    };
+    whole(await screen.findByText("Signed in as ann@mechframe.test"));
+    const keys = within(await card("Passkeys"));
+    whole(await keys.findByText(/^Added .+, never used$/));
+    whole(keys.getByText(/^Added .+, last used .+$/));
+    whole(await within(await card("Authenticator app")).findByText(/^Set up .+$/));
+  });
+
   it("tells staff sent here from the admin why", async () => {
     page();
     renderApp({ path: "/account?needs=second-factor", session: { ...me, roles: ["member", "admin"] } });

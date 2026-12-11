@@ -21,8 +21,13 @@
     - AC1: 1360px of content at 1440, the side padding outside the 85rem.
     - AC3: 56px above and 120px below at every width.
     - AC4: cards padded 28px at every width.
-    - AC7: On and Now on a neutral wash (the strongest words at 7%), the tone only in the dot, at line height normal. On takes `info` (VOLT on Vibrant Mindz), and Now a new `accent` tone (FIRE).
-    - AC10: the account dialogs' fields in the site's look: the label 17px 600 in the strongest colour, the hint above at 15px, the field 54px at a 14px radius in the body's words, what's wrong 15px 400, the title's line height 1.55.
+    - AC7: On and Now on a neutral wash (the strongest words at 7%), the tone only in the dot, at the body's line height (1.55; VM Website first said normal, its slip). On takes `info` (VOLT on Vibrant Mindz), and Now a new `accent` tone (FIRE).
+    - AC10: the account dialogs' fields in the site's look: the label 17px 600 in the strongest colour, the field's parts 8px apart, the hint above at 15px 400, the field 54px at a 14px radius in the body's words, what's wrong 15px 400, the hint and what's wrong at the body's line height, the title's line height 1.55.
     - AC11 (VM Website's Delete account record, the owner's "Ask MechFrame", 2026-12-11): a dialog in the site's look 16px from each edge on a phone (`max-width: none`), not the browser's modal limit, which drew it 350px wide at 390. The admin's look keeps its own.
+    - From VM Website's measure of this PR (its `2026-12-11-premerge-kernel-246.md`, the owner's "Send it" and "Ask for one string"):
+      - The step-up ("Confirm it's you") is drawn at the app's root, outside the site frame, so AC10 and AC11 missed it. On the site its `<dialog>` now carries the site's look itself (`Dialog`'s new `className`), and the account dialogs' rules name it. The admin's step-up is unchanged.
+      - AC13: the typed words in those fields at line height normal.
+      - AC14: a site-look card with nothing after its head ends at it (no margin under the head): Delete account's card, from #241.
+      - AC15: "Signed in as …", a passkey's "Added …, last used …" and the app's "Set up …" are written as one text each (`dayWords`), not in pieces the browser shapes apart.
     - `kernel/tests/e2e/account-boards.spec.ts` measures each row at 1440 and 390.
 - **See:** decisions 0048 and 0093; VM Website's `dev plans/2026-12-10-downloads-page.md` (DA16).
