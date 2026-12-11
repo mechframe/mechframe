@@ -1,7 +1,7 @@
 {
   "id": "media",
   "name": "Media library",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "status": "experimental",
   "category": "media",
   "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -17,7 +17,7 @@
     "Videos must be transcoded, streamed live or uploaded by visitors: media keeps the file it's given, from staff"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.1",
     "modules": {
       "embeds": "^0.1"
     }

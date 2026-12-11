@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `kernel.session_live` (decision 0101), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.
+
 ## 0.2.2
 
 - Fixed (decision 0101, `dev plans/contracts/session-live.md`): a signed-in socket's session is checked by the kernel's own rule, `kernel.session_live`, when the socket opens and at each 30-second ping. Until now community read the kernel's `auth_session` itself and checked only the session's end, its epoch and the account's status. So a session idle past its limit, or a member made staff past the staff limits, kept its socket open until the 10-minute ticket was renewed over HTTP. community no longer reads `auth_session`. It needs a kernel with `session_live`.

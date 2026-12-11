@@ -1,7 +1,7 @@
 {
   "id": "featured",
   "name": "Featured",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "status": "experimental",
   "category": "content",
   "summary": "Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.",
@@ -15,7 +15,7 @@
     "Each item needs its own fields and pages; build it in its own module"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.1",
     "modules": {
       "embeds": "^0.1"
     }

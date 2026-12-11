@@ -1,5 +1,9 @@
 # Changelog: media
 
+## 0.2.6
+
+- Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `refs.uses(..., deleting=True)` (decision 0092), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.
+
 ## 0.2.5
 
 - Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a video's delete reads its uses with `kernel.refs.uses(..., deleting=True)`, after locking its row, so a player saving it meanwhile waits, then finds it gone, and a save already under way is waited for and its placement seen. A video can no longer be deleted as a player places it, against featured 0.2.3 or later, which pins what a player places: a site on an older featured upgrades it too, or the race stays, as the new Known limit says (CodeRabbit on #240).

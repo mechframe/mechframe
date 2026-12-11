@@ -1,5 +1,9 @@
 # Changelog: downloads
 
+## 0.1.7
+
+- Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `refs.uses(..., deleting=True)` (decision 0092), `permission: { anyOf }` (decision 0097) and `jobs.oldest` (decision 0100), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.
+
 ## 0.1.6
 
 - Fixed (decision 0100, `dev plans/contracts/jobs-oldest.md`): an erasure is kept past its 30 days while a delivery enqueued before it may still run, as the kernel's `jobs.oldest` says. Until now it went at 30 days, so a purchase queued before it and run later gave the erased person their file again, with their address on the grant. That could happen with downloads switched off for more than 30 days, or with a dead delivery an admin retried. It needs a kernel with `jobs.oldest`.

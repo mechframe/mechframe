@@ -571,6 +571,8 @@ The CLI runs from a MechFrame checkout, with MechFrame's Python, and copies from
 
 The kernel, each module and this spec carry their own semver. Because copies don't update themselves, security fixes travel as advisories that `mechframe check` flags in every site.
 
+**The kernel before 1.0.0** is `0.1.0-dev.N` (decision 0102). Each change to the kernel's contract steps N in its own PR (`kernel.json`, `version.py` and `version.ts`, held equal by tests). A module that calls what a build added MUST require it, as `^0.1.0-dev.N`: a range's bound may be a whole version with a pre-release, compared by precedence, so `^0.1.0-dev.1` is `>=0.1.0-dev.1 <0.2.0` and `^0.1` still takes every build. `mechframe add` and `mechframe check` then refuse the module on an older kernel. `tests/test_kernel_requires.py` lists each build's additions and holds every module to them. At 1.0.0 the kernel becomes `1.0.0` and modules require `^1.0`.
+
 **What counts as a major version**
 
 - A breaking change to the kernel's public surface or a module's `public.py`.
@@ -949,6 +951,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-11 | The kernel counts dev builds (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): section 13 gains the kernel before 1.0.0, `0.1.0-dev.N` stepped by each kernel contract change, and a range's bound may be a pre-release. The kernel is `0.1.0-dev.1`; community 0.2.3, downloads 0.1.7, featured 0.2.4, media 0.2.6 and shop 0.1.5 require it |
 | 2026-12-11 | A module asks whether a session still counts (decision 0101, `dev plans/contracts/session-live.md`): section 6 gains `session_live(db, user_id, token_hash)`, the kernel's session rule for a module holding a session's hash. community 0.2.2's socket asks it, closing at the next tick once idle or past staff limits, and no longer reads `auth_session` |
 | 2026-12-11 | A module reads its oldest job that may still run (decision 0100, `dev plans/contracts/jobs-oldest.md`): section 6's `jobs` row gains `jobs.oldest(db, name)`, queued, running or dead with its payload. downloads 0.1.6 keeps an erasure while a delivery enqueued before it may still run, not only 30 days |
 | 2026-12-11 | A site's own pages in the account's pills (decision 0098; VM Website's DA16): `defineSite`'s `accountPages: [{ to, label }]`, each one of the site's member routes under `/account/`, drawn after the kernel's four in the site's order (8) |
