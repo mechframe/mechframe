@@ -71,7 +71,7 @@ for (const size of WIDTHS) {
 
     test("AC1, AC3 and AC4: the page's width, the space above and below, the cards' padding", async ({ page }) => {
       await signedIn(page, "/account");
-      await expect(page.getByRole("region", { name: "Signed-in devices" }).getByText("Now")).toBeVisible();
+      await expect(page.getByRole("region", { name: "Signed-in devices" }).getByText("Now", { exact: true })).toBeVisible();
       const head = await boxOf(page.locator(".mf-account-head"), "The account's head");
       // AC1: the board's 1360 of content from x 40 at 1440; at 390 the phone's 350 from x 20.
       expect(head.x).toBeCloseTo(size.width === 1440 ? 40 : 20, 1);
@@ -152,7 +152,7 @@ for (const size of WIDTHS) {
 
     test("axe finds no serious problem on the account page and the name dialog, in both themes", async ({ page }) => {
       await signedIn(page, "/account");
-      await expect(page.getByRole("region", { name: "Signed-in devices" }).getByText("Now")).toBeVisible();
+      await expect(page.getByRole("region", { name: "Signed-in devices" }).getByText("Now", { exact: true })).toBeVisible();
       for (const [themeName, canvas] of Object.entries(THEMES)) {
         await theme(page, themeName, canvas);
         expect(await axe(page), `/account in ${themeName}`).toEqual([]);
