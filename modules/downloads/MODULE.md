@@ -37,7 +37,7 @@ Delivers files: private files in the bucket, granted to whoever bought them thro
 - **Hooks:** entitlements (`GRANTS`: purchases of `downloads.file`), refs (`REFS`: `downloads.file`), privacy, the site's options (`SITE_OPTIONS`), and server copy (the key page, `noindex`).
 - **Web:** Marketplace › Downloads (`/admin/downloads`); the account's Downloads section; the key page at `/downloads/:key`. `public.ts`: `useMyDownloads`, `useDownloadLink`, `useKey`, with `follow`, `size`, `described`, `usesLeft` and the answers' types.
 - **Permissions:** `downloads.file.manage` (admin, editor), `downloads.access.manage` (admin).
-- **Export and erase:** a person's purchases (`downloads`: the file, when, the order, the name and address, the downloads used and left); erasing deletes their grants, and keeps the erasure 30 days without a name or address (the account's id, the address's SHA-256), so a purchase they paid before it and heard after makes nothing. The files are the site's and stay.
+- **Export and erase:** a person's purchases (`downloads`: the file, when, the order, the name and address, the downloads used and left); erasing deletes their grants, and keeps the erasure without a name or address (the account's id, the address's SHA-256), so a purchase they paid before it and heard after makes nothing: 30 days at least, and longer while a delivery enqueued before it may still run (`jobs.oldest`, decision 0100). The files are the site's and stay.
 
 ## Settings and env vars
 

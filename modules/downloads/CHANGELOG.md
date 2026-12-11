@@ -1,5 +1,10 @@
 # Changelog: downloads
 
+## 0.1.6
+
+- Fixed (decision 0100, `dev plans/contracts/jobs-oldest.md`): an erasure is kept past its 30 days while a delivery enqueued before it may still run, as the kernel's `jobs.oldest` says. Until now it went at 30 days, so a purchase queued before it and run later gave the erased person their file again, with their address on the grant. That could happen with downloads switched off for more than 30 days, or with a dead delivery an admin retried. It needs a kernel with `jobs.oldest`.
+- Tests: a 40-day-old erasure is kept while a delivery from before it waits, seen failing first, and pruned at the next erasure once that delivery is done.
+
 ## 0.1.5
 
 - Fixed (decision 0079, `dev plans/contracts/verified-address.md`): a guest's purchases join the account at the address `auth.user.verified` names, from its version 2. Until now the join read the account's address when its delivery ran, so an account that confirmed one address and moved to another before the worker ran lost the first one's purchases: they stayed a guest's. A version 1 delivery still queued joins on the account's confirmed address, as before. It needs a kernel that sends version 2; an older one sends version 1, and the join stays as it was.

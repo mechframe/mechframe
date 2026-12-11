@@ -90,8 +90,10 @@ REVOKED = "This purchase was refunded or revoked, so it no longer downloads."
 PAGE_SIZE = 50
 #: How long a used-up grant stays on the Dashboard after its last download.
 USED_UP_DAYS = 14
-#: How long an erasure is kept, so a purchase paid before it and heard after makes nothing.
+#: How long an erasure is kept at least, so a purchase paid before it and heard after makes nothing.
 FORGOTTEN_DAYS = 30
+#: The job that delivers a paid order (`events.PAID`): an erasure waits for any older (decision 0100).
+DELIVER = "downloads.deliver"
 #: The first key of the advisory lock a source's delivery and refund share.
 LOCK_CLASS = 84712088
 #: A file's key in the bucket: `downloads/<file id>/<random hex>`.
@@ -1000,14 +1002,18 @@ async def theirs(db: AsyncSession, user_id: uuid.UUID, address: str) -> list[tup
 
 async def forget(db: AsyncSession, user_id: uuid.UUID, address: str) -> None:
     """A person's grants deleted: who bought what goes, and the downloads with it.
-    The erasure is kept `FORGOTTEN_DAYS`, without a name or an address, so a
-    purchase they paid before it and heard after makes nothing."""
+    The erasure is kept, without a name or an address, so a purchase they paid
+    before it and heard after makes nothing: `FORGOTTEN_DAYS` at least, and
+    longer while a delivery enqueued before it may still run, queued while
+    downloads is off or dead and retried (`jobs.oldest`, decision 0100)."""
     found = normal(address)
     await db.execute(sa.delete(Grant).where(or_(Grant.user_id == user_id, Grant.email == found)))
     now = clock.now()
-    await db.execute(
-        sa.delete(Forgotten).where(Forgotten.erased_at < now - timedelta(days=FORGOTTEN_DAYS))
-    )
+    before = now - timedelta(days=FORGOTTEN_DAYS)
+    waiting = await jobs.oldest(db, DELIVER)
+    if waiting is not None:
+        before = min(before, waiting)
+    await db.execute(sa.delete(Forgotten).where(Forgotten.erased_at < before))
     db.add(
         Forgotten(
             id=uuid.uuid4(),

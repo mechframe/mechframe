@@ -32,6 +32,10 @@ same transaction as the change they follow:
 - **Scheduled jobs** run once a slot (UTC, `kernel.cron`); missed slots
   collapse into one run, and a scheduled job tries once by default: its next
   slot is its retry.
+- **`oldest(db, name)`** says when the oldest job of a name that may still run
+  was enqueued: queued (a switched-off module's wait), running, or dead with
+  its payload, which an admin may retry until it's pruned (decision 0100). A
+  module keeps what a late delivery needs until then.
 """
 
 from __future__ import annotations
@@ -47,7 +51,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import and_, delete, or_, select, text
+from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -317,6 +321,24 @@ def backoff(tries: int) -> float:
     hour, give or take 10 % so failures that came together spread out."""
     base = min(FIRST_WAIT * float(2 ** min(tries - 1, 20)), LONGEST_WAIT)
     return base * _random.uniform(0.9, 1.1)
+
+
+async def oldest(db: AsyncSession, name: str) -> datetime | None:
+    """When the oldest job named `name` that may still run was enqueued, or None
+    when there's none (decision 0100). It may still run while queued, a
+    switched-off module's included, while running, and while dead with its
+    payload kept: an admin may retry it until `kernel.prune_jobs` deletes it,
+    30 days after it died. A sealed one whose payload was wiped can't run again.
+    An event's delivery is its listener's job, enqueued as the event is emitted."""
+    check_name(name)
+    may_run = or_(
+        JobRow.state.in_(("queued", "running")),
+        and_(JobRow.state == "dead", JobRow.payload.is_not(None)),
+    )
+    found: datetime | None = await db.scalar(
+        select(func.min(JobRow.created_at)).where(JobRow.name == name, may_run)
+    )
+    return found
 
 
 # --- the kernel's own job: pruning -------------------------------------------------------

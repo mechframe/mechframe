@@ -1,0 +1,22 @@
+# 0100: A module reads its oldest job that may still run, `jobs.oldest`
+
+- **Date:** 2026-12-11
+- **Status:** Decided; applied with its PR. The owner chose this job ("Let's do all of them in order"): the side lane's second kernel ask. The contract is `dev plans/contracts/jobs-oldest.md`.
+- **Context:**
+  - downloads keeps an erasure 30 days, so a purchase paid before it and heard after makes nothing (decision 0088). That assumed every delivery runs within 30 days.
+  - Two don't:
+    - a switched-off module's queued jobs wait and are never pruned;
+    - an admin may retry a dead job until it's pruned, 30 days after it died (decision 0035).
+  - Either one, heard after the erasure was pruned, gave the erased person their file again, their address on the grant.
+- **Decision:**
+  1. **`jobs.oldest(db, name) -> datetime | None`,** public: when the oldest job of that name that may still run was enqueued. A job may still run while queued, running, or dead with its payload kept; a wiped sealed one and a done one don't count. A bad name is a `ValueError`.
+  2. **An event's delivery is its listener's job,** so a module asks by its listener's name.
+  3. **downloads 0.1.6** keeps an erasure for at least 30 days, and for as long as a `downloads.deliver` enqueued before it may still run.
+- **Alternatives:**
+  - **`events.oldest_delivery(listener)`.** Not taken: the same rule for every job is simpler, and covers a module's own queued jobs too.
+  - **Keeping erasures forever.** Not taken: they're small, but a record kept with no end goes against keeping only what's needed. The rule above keeps one exactly as long as it can matter.
+  - **Wiping an erased person from queued payloads.** Not taken: the kernel would have to read and edit other modules' payloads. The kept erasure already makes the delivery make nothing.
+- **Consequences:**
+  - Any module that keeps a record "until a late delivery can't arrive" now has a rule to read, instead of a guessed window.
+  - The query reads one name's unpruned rows once per erasure. No index is needed.
+- **See:** `dev plans/contracts/jobs-oldest.md`; decisions 0035, 0036 and 0088.

@@ -15,12 +15,13 @@ import pytest
 from downloads import events as downloads_events
 from downloads import privacy as downloads_privacy
 from downloads import service
-from downloads.models import Grant
-from sqlalchemy import select, update
+from downloads.models import Forgotten, Grant
+from sqlalchemy import exists, select, update
 
 from kernel import Database, clock, entitlements, jobs, privacy
 from kernel.auth.models import User
 from kernel.email import LogMailer
+from kernel.models import Job as JobRow
 
 from .conftest import a_file, an_account, paid
 
@@ -194,3 +195,52 @@ async def test_a_purchase_paid_before_an_erasure_and_heard_after_makes_nothing(
     async with database.sessions() as db:
         kept = (await db.scalars(select(Grant.email).where(Grant.file_id == file_id))).all()
     assert kept == [address]
+
+
+async def _erase(database: Database) -> uuid.UUID:
+    address = f"erased-{uuid.uuid4().hex[:8]}@example.test"
+    account = await an_account(database, address)
+    async with database.sessions() as db:
+        await downloads_privacy.delete_user_data(db, privacy.Subject(account, address))
+        await db.commit()
+    return account
+
+
+async def _kept(database: Database, account: uuid.UUID) -> bool:
+    async with database.sessions() as db:
+        return bool(await db.scalar(select(exists().where(Forgotten.user_id == account))))
+
+
+async def test_an_erasure_outlives_its_30_days_while_a_delivery_from_before_it_may_run(
+    database: Database, installed: None
+) -> None:
+    """Decision 0100: a purchase queued before an erasure, and heard after its
+    30 days (downloads switched off meanwhile, or its delivery dead and retried),
+    must still find it, or it gives the erased person their file again."""
+    account = await _erase(database)
+    waiting = JobRow(
+        id=uuid.uuid4(),
+        name=downloads_events.PAID.job.name,
+        module="downloads",
+        payload="{}",
+        state="queued",
+        run_at=clock.now() - timedelta(days=41),
+        created_at=clock.now() - timedelta(days=41),
+    )
+    async with database.sessions() as db:
+        await db.execute(
+            update(Forgotten)
+            .where(Forgotten.user_id == account)
+            .values(erased_at=clock.now() - timedelta(days=40))
+        )
+        db.add(waiting)
+        await db.commit()
+
+    await _erase(database)  # an erasure prunes the old ones
+    assert await _kept(database, account)
+
+    async with database.sessions() as db:
+        await db.execute(update(JobRow).where(JobRow.id == waiting.id).values(state="done"))
+        await db.commit()
+    await _erase(database)
+    assert not await _kept(database, account)

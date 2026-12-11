@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -349,3 +349,56 @@ async def test_an_owner_longer_than_its_column_is_refused_before_the_insert(
         await jobs.enqueue(db, "a" * 65 + ".send", {})
     assert await jobs.enqueue(db, "a" * 64 + ".send", {}) is not None
     await db.rollback()
+
+
+# --- the oldest that may still run (decision 0100) ---------------------------------------
+
+
+def _ago(days: float) -> datetime:
+    return clock.now() - timedelta(days=days)
+
+
+def _job(name: str, state: str, days: float, *, wiped: bool = False) -> JobRow:
+    """A row of `name`, enqueued `days` ago; `wiped`, a sealed one whose payload is gone."""
+    return JobRow(
+        id=uuid.uuid4(),
+        name=name,
+        module=name.partition(".")[0],
+        payload=None if wiped else "{}",
+        sealed=wiped,
+        state=state,
+        run_at=_ago(days),
+        created_at=_ago(days),
+    )
+
+
+async def test_oldest_is_none_while_no_job_of_the_name_may_run(db: AsyncSession) -> None:
+    name = f"{unique_id()}.deliver"
+    assert await jobs.oldest(db, name) is None
+    db.add_all(
+        [
+            _job(name, "done", 3),
+            _job(f"{unique_id()}.deliver", "queued", 9),  # another name's
+            _job(name, "dead", 8, wiped=True),  # nothing left to run again
+        ]
+    )
+    await db.commit()
+    assert await jobs.oldest(db, name) is None
+
+
+@pytest.mark.parametrize("state", ["queued", "running", "dead"])
+async def test_oldest_is_when_the_oldest_job_that_may_still_run_was_enqueued(
+    db: AsyncSession, state: str
+) -> None:
+    """A dead job counts: an admin may retry it until `kernel.prune_jobs` deletes it."""
+    name = f"{unique_id()}.deliver"
+    db.add_all([_job(name, "queued", 1), _job(name, state, 5), _job(name, "done", 9)])
+    await db.commit()
+    found = await jobs.oldest(db, name)
+    assert found is not None
+    assert abs((found - _ago(5)).total_seconds()) < 5
+
+
+async def test_oldest_checks_the_name(db: AsyncSession) -> None:
+    with pytest.raises(ValueError, match="name"):
+        await jobs.oldest(db, "not a job name")
