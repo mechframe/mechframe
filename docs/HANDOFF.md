@@ -19,7 +19,7 @@ Overwritten every session. This one: 2026-12-10 to 12-11, Claude Code on the own
 
 ## Next
 
-1. **Main lane:** VM Website's DA16 (2026-12-11, sent with the owner's OK): a site's own pages in the kernel's account pills (`AccountPage.tsx`'s `PAGES`), likely `defineSite`'s `accountPages: [{ to, label }]` beside `leaveOff`, decision 0098. It goes after the side lane's anyOf PR lands, since both touch `kernel/web/src/modules.ts`, and lands on VM Website's measure. Then K2 step 10 (invites and API keys), contract first, on the owner's word, or step 9's web once VM Website's boards are drawn.
+1. **Main lane:** VM Website's DA16 (2026-12-11, sent with the owner's OK): a site's own pages in the kernel's account pills (`AccountPage.tsx`'s `PAGES`), likely `defineSite`'s `accountPages: [{ to, label }]` beside `leaveOff`, decision 0098. In the same PR: VM Website's account-page parity, AC1, AC3, AC4, AC7 and AC10 (2026-12-11; its `dev plans/2026-12-11-account-pages-parity.md`). It goes after the side lane's anyOf PR lands, since both touch `kernel/web/src/modules.ts`, and lands on VM Website's measure. Then K2 step 10 (invites and API keys), contract first, on the owner's word, or step 9's web once VM Website's boards are drawn.
 2. **VM Website** measures #241's card and dialog when the owner says, redraws the Account boards with DA16's fifth pill, and draws K2's sign-in boards.
 3. **Side lane** (`dev plans/2026-12-11-side-lane-m29-anyof-landing.md`): land #242 (`feat/admin-any-permission`); then a new job on the owner's word.
 
