@@ -685,8 +685,9 @@ async def test_a_confirmed_change_is_heard_as_a_verification_and_its_undo_isn_t(
     site: Site, heard: Heard
 ) -> None:
     person = await _person(site)
-    _, undo = await _changed(site, person)
-    verified = ("auth.user.verified", {"user_id": str(person.id)})
+    new, undo = await _changed(site, person)
+    # v2 names the address confirmed: the new one (decision 0079).
+    verified = ("auth.user.verified", {"user_id": str(person.id), "email": new})
     assert await heard.drain() == [verified]
     assert (await _undo(site.browser(), undo)).status_code == 200
     assert await heard.drain() == [verified]

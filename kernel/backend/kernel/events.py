@@ -188,12 +188,17 @@ class UserCreated(Payload):
     user_id: uuid.UUID
 
 
-@payload("auth.user.verified", v=1)
+@payload("auth.user.verified", v=2)
 class UserVerified(Payload):
     """An account's address was confirmed: sign-up's link, a reset that
-    confirmed it, or an email change's confirmation."""
+    confirmed it, an email change's confirmation, or an outside sign-in's
+    verified address. Version 2 names the address (decision 0079), so a
+    listener hears which one was confirmed, not whichever the account holds
+    by the time the delivery runs."""
 
     user_id: uuid.UUID
+    #: The address confirmed, as the account holds it (v2).
+    email: str
 
 
 @payload("auth.user.role_changed", v=1)

@@ -12,7 +12,7 @@ from tools import event_schemas
 
 KERNEL_FILES = {
     "auth.user.created.v1.schema.json",
-    "auth.user.verified.v1.schema.json",
+    "auth.user.verified.v2.schema.json",
     "auth.user.deleted.v1.schema.json",
     "kernel.settings.changed.v1.schema.json",
 }

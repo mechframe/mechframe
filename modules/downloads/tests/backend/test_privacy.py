@@ -12,13 +12,15 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from downloads import events as downloads_events
 from downloads import privacy as downloads_privacy
 from downloads import service
 from downloads.models import Grant
 from sqlalchemy import select, update
 
-from kernel import Database, clock, entitlements, privacy
+from kernel import Database, clock, entitlements, jobs, privacy
 from kernel.auth.models import User
+from kernel.email import LogMailer
 
 from .conftest import a_file, an_account, paid
 
@@ -109,6 +111,63 @@ async def test_a_purchase_made_before_its_address_is_confirmed_joins_the_account
     async with database.sessions() as db:
         exported = await downloads_privacy.export_user_data(db, privacy.Subject(account, later))
     assert [each["email"] for each in exported["downloads"]] == [first]
+
+
+def _heard(user_id: uuid.UUID, v: int, payload: dict[str, str]) -> dict[str, object]:
+    """`auth.user.verified`'s delivery, as `emit` writes it and the worker hands it over."""
+    return {
+        "id": str(uuid.uuid4()),
+        "name": "auth.user.verified",
+        "v": v,
+        "emitted_at": clock.now().isoformat(),
+        "payload": {"user_id": str(user_id), **payload},
+    }
+
+
+def _context(database: Database) -> jobs.Context:
+    return jobs.Context(uuid.uuid4(), downloads_events.VERIFIED.job.name, 1, database, LogMailer())
+
+
+async def test_the_address_the_event_names_joins_though_the_account_moved_before_it_was_heard(
+    database: Database, installed: None
+) -> None:
+    """Decision 0079: v2 says which address was confirmed, so a move between
+    the confirmation and the join can't lose the purchases paid at it."""
+    file_id = await a_file(database)
+    first = f"confirmed-{uuid.uuid4().hex[:8]}@example.test"
+    account = await an_account(database, first, confirmed=False)
+    async with database.sessions() as db:
+        await service.deliver(db, paid(file_id, email=first))
+        await db.commit()
+    await _moved(database, account, f"moved-{uuid.uuid4().hex[:8]}@example.test")
+
+    await downloads_events.VERIFIED.job.run(
+        _context(database), _heard(account, 2, {"email": first.upper()})
+    )
+
+    async with database.sessions() as db:
+        owner = await db.scalar(select(Grant.user_id).where(Grant.file_id == file_id))
+    assert owner == account
+
+
+async def test_a_version_1_delivery_still_queued_joins_on_the_account_s_confirmed_address(
+    database: Database, installed: None
+) -> None:
+    file_id = await a_file(database)
+    address = f"queued-{uuid.uuid4().hex[:8]}@example.test"
+    account = await an_account(database, address, confirmed=False)
+    async with database.sessions() as db:
+        await service.deliver(db, paid(file_id, email=address))
+        await db.execute(
+            update(User).where(User.id == account).values(email_verified_at=clock.now())
+        )
+        await db.commit()
+
+    await downloads_events.VERIFIED.job.run(_context(database), _heard(account, 1, {}))
+
+    async with database.sessions() as db:
+        owner = await db.scalar(select(Grant.user_id).where(Grant.file_id == file_id))
+    assert owner == account
 
 
 async def test_a_purchase_paid_before_an_erasure_and_heard_after_makes_nothing(

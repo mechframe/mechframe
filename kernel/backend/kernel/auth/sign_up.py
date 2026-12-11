@@ -241,7 +241,9 @@ async def verify_email(
         )
     if user.email_verified_at is None:
         user.email_verified_at = clock.now()
-        await events.emit(db, "auth.user.verified", events.UserVerified(user_id=user.id))
+        await events.emit(
+            db, "auth.user.verified", events.UserVerified(user_id=user.id, email=user.email)
+        )
     audit.record(db, request, "auth.email_verified", "success", actor=user.id, subject=user.id)
     await db.commit()
     return {"status": "verified"}

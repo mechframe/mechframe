@@ -511,7 +511,7 @@ async def test_a_provider_sign_up_is_heard_made_and_verified(site: Site, heard: 
     assert made is not None
     assert await heard.drain() == [
         ("auth.user.created", {"user_id": str(made)}),
-        ("auth.user.verified", {"user_id": str(made)}),
+        ("auth.user.verified", {"user_id": str(made), "email": email}),
     ]
 
 

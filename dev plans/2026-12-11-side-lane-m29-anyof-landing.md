@@ -73,7 +73,13 @@ Written by the side lane that built #242, still running when this prompt landed 
   - downloads' e2e: 7 of 7. The kernel's admin spec was last run before #241 (22 of 22 with downloads'); CI's e2e runs it.
   - After #243 and #244 (docs only): `tests/`, 507 passed, 1 skipped.
 - **Review:** Codex had no findings on 84d4c70. CodeRabbit had two Minor findings, both fixed test-first in one push: `isPermission` refuses an `anyOf` with a hole (`Array.from` first, since `every` skips holes), and Add a file closes when the session stops holding `downloads.file.manage` and doesn't come back with it. Each test was seen failing, and each fix's mutant was caught. After the fixes, typecheck, lint and Vitest (1,653) are green.
-- **Landing:** by fast-forward once "CI result", "End to end" and the bots were clear; the branch deleted; the main lane told.
+- **Landed** (the next side-lane session) at 15921592 by fast-forward, 2026-12-11 at 15:07 Eastern (20:07 UTC); GitHub shows #242 merged.
+  - On that head: "CI result", "End to end (Playwright, Chromium)", Python, Web and gitleaks all passed.
+  - Codex found nothing; CodeRabbit's two threads are resolved; cubic is neutral.
+  - `main` hadn't moved past a7289d31, already merged in. The targeted set wasn't run again: CI's full suites passed on the exact commit that landed.
+  - `feat/admin-any-permission` is deleted here and on GitHub. The worktree stays, detached at `main`.
+  - The main lane (session 83) is told: decision 0097 for step 5's row; DA16 can start; this lane has no end-to-end run going.
+  - No new IDs.
 - **For the owner:**
   - The next job: the three candidates in section 4.
   - A module can't require a kernel version. Both #240 (shop 0.1.4) and #242 (the kernel's `anyOf`) document an older pairing instead of refusing it.

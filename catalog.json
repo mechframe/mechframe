@@ -173,7 +173,7 @@
     {
       "id": "downloads",
       "name": "Downloads",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "status": "experimental",
       "category": "commerce",
       "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
