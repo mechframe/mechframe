@@ -19,13 +19,10 @@ export function holds(can: (key: string) => boolean, permission: Permission | un
 export function isPermission(value: unknown): value is Permission {
   if (typeof value === "string") return value !== "";
   if (typeof value !== "object" || value === null || !("anyOf" in value)) return false;
-  const keys: unknown = value.anyOf;
-  return (
-    Array.isArray(keys) &&
-    keys.length >= 2 &&
-    keys.every((key) => typeof key === "string" && key !== "") &&
-    new Set(keys).size === keys.length
-  );
+  if (!Array.isArray(value.anyOf)) return false;
+  // Array.from makes a sparse array's holes undefined, which `every` would skip (CodeRabbit on #242).
+  const keys: unknown[] = Array.from(value.anyOf as unknown[]);
+  return keys.length >= 2 && keys.every((key) => typeof key === "string" && key !== "") && new Set(keys).size === keys.length;
 }
 
 /** What the start's error and a loaded link's warning say a permission must be. */

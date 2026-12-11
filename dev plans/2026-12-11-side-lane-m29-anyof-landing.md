@@ -60,4 +60,20 @@ The next job; any kernel change beyond the anyOf PR.
 
 ## Result
 
-(The side lane writes this.)
+Written by the side lane that built #242, still running when this prompt landed (worktree `discography-single-from-file-2fee24`, 2026-12-11). What #242 holds, and its checks before the push, are in `2026-12-08-side-lane-m28-community-then-221.md`'s Result.
+
+- **#242 merged `main` three times:**
+  - #241 at c81b73e9. SPEC's change log runs 0097, 0096, 0092 under 2026-12-10, and the decisions README runs 0095, 0096, 0097.
+  - #243 at 33cbebdc and #244 at dc2197d2, both clean. `dev plans/README.md` was the only file shared.
+- **Before the push** (42334e8c): an older kernel's `session.can` never matches the `anyOf` object, so downloads 0.1.4's page and link would be shut to everyone. downloads' Install notes say to run `mechframe upgrade kernel`, and a Known limit says nothing refuses that pairing.
+- **Checks after #241:**
+  - targeted set: 849 passed, 1 skipped, 3 xfailed;
+  - ruff, black, mypy (380 files), typecheck and lint;
+  - Vitest: 1,650;
+  - downloads' e2e: 7 of 7. The kernel's admin spec was last run before #241 (22 of 22 with downloads'); CI's e2e runs it.
+  - After #243 and #244 (docs only): `tests/`, 507 passed, 1 skipped.
+- **Review:** Codex had no findings on 84d4c70. CodeRabbit had two Minor findings, both fixed test-first in one push: `isPermission` refuses an `anyOf` with a hole (`Array.from` first, since `every` skips holes), and Add a file closes when the session stops holding `downloads.file.manage` and doesn't come back with it. Each test was seen failing, and each fix's mutant was caught. After the fixes, typecheck, lint and Vitest (1,653) are green.
+- **Landing:** by fast-forward once "CI result", "End to end" and the bots were clear; the branch deleted; the main lane told.
+- **For the owner:**
+  - The next job: the three candidates in section 4.
+  - A module can't require a kernel version. Both #240 (shop 0.1.4) and #242 (the kernel's `anyOf`) document an older pairing instead of refusing it.

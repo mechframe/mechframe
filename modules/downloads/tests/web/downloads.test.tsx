@@ -4,12 +4,12 @@
  * paid order. Download asks the site for a fresh link (spending a use) and sends
  * the browser there; a refusal says why, in the board's words.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OrderActionParts, useSlot } from "@/kernel";
+import { OrderActionParts, SESSION_KEY, useSlot } from "@/kernel";
 import { renderWithKernel, testUser } from "@/kernel/testing";
 
 import AccountDownloads from "../../web/AccountDownloads";
@@ -339,6 +339,31 @@ describe("Marketplace › Downloads", () => {
     expect(screen.getByRole("button", { name: "Add a file" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Rules" })).toBeNull();
     expect(screen.queryByText("Buyer 1")).toBeNull();
+  });
+
+  // CodeRabbit on #242: the page stays open for someone who keeps access, so Add a file
+  // closes when the session stops holding downloads.file.manage, and doesn't come back with it.
+  it("closes Add a file when the session stops holding downloads.file.manage", async () => {
+    serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": { status: 200, body: { items: [], next_cursor: null } },
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const both = testUser({ roles: ["member", "admin"], second_factor: true, permissions: [MANAGE_FILES, MANAGE_ACCESS] });
+    const { queryClient } = renderWithKernel(<AdminDownloads />, { session: both, path: "/admin/downloads" });
+    await userEvent.click(await screen.findByRole("button", { name: "Add a file" }));
+    expect(screen.getByRole("dialog", { name: "Add a file" })).toBeInTheDocument();
+    act(() => {
+      queryClient.setQueryData(SESSION_KEY, { ...both, permissions: [MANAGE_ACCESS] });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Add a file" })).toBeNull();
+    });
+    act(() => {
+      queryClient.setQueryData(SESSION_KEY, both);
+    });
+    expect(await screen.findByRole("button", { name: "Add a file" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Add a file" })).toBeNull();
   });
 
   it("shows older purchases and more files, a page at a time, by the cursor", async () => {

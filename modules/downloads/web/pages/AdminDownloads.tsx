@@ -520,6 +520,9 @@ export default function AdminDownloads() {
   const files = can(MANAGE_FILES);
   const rules = useApiQuery("get", RULES, {}, { enabled: access });
   const [adding, setAdding] = useState(false);
+  // Add a file is for files' holders: someone who loses downloads.file.manage keeps the page
+  // through downloads.access.manage, so the dialog closes, and stays closed (CodeRabbit on #242).
+  if (adding && !files) setAdding(false);
 
   return (
     <AdminPage
@@ -547,7 +550,7 @@ export default function AdminDownloads() {
           {access && rules.data ? <RulesCard rules={rules.data} /> : null}
         </div>
       </div>
-      {adding ? (
+      {adding && files ? (
         <AddFile
           onClose={() => {
             setAdding(false);
