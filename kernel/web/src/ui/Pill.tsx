@@ -12,8 +12,12 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 
 import { Icon } from "./Icon";
 
-/** A state's tone. Each has its words' colour and a tint behind them, from the theme; `info` is worth knowing, nothing wrong (K4.6). */
-export type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+/**
+ * A state's tone. Each has its words' colour and a tint behind them, from the
+ * theme; `info` is worth knowing, nothing wrong (K4.6); `accent` marks the one
+ * that's this one, as the account's Now (decision 0098).
+ */
+export type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "accent";
 
 export function Pill({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
   return (

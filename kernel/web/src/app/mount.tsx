@@ -15,7 +15,7 @@ import { flushSync } from "react-dom";
 import { RouterProvider, createBrowserRouter } from "react-router";
 
 import { apiQueryOptions, retryUnlessRefused } from "../api/client";
-import { defineModule, siteFrame, withSite, type ModuleDefinition, type SiteDefinition } from "../modules";
+import { defineModule, siteAccountPages, siteFrame, withSite, type ModuleDefinition, type SiteDefinition } from "../modules";
 import { StepUpProvider } from "../auth/StepUp";
 import { SessionHandlers } from "../session/session";
 import { ADMIN_SECTIONS } from "../slots/sidebar";
@@ -116,7 +116,7 @@ export function mountApp(options: AppOptions): Promise<Root> {
   if (!root) throw new Error("The page has no #root to mount the app in.");
   checkModules(options.modules);
   const modules = withSite(options.modules, options.site);
-  const setup: KernelSetup = { modules, adminSections: options.adminSections ?? ADMIN_SECTIONS, frame: siteFrame(options.site) };
+  const setup: KernelSetup = { modules, adminSections: options.adminSections ?? ADMIN_SECTIONS, frame: siteFrame(options.site), accountPages: siteAccountPages(options.site) };
   const queryClient = kernelQueryClient();
   return modulesOn(queryClient).then((on) => {
     const router = createBrowserRouter(buildRoutes(setup.modules, on));

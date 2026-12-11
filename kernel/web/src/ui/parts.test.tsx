@@ -18,6 +18,11 @@ describe("Pill", () => {
     render(<Pill tone="info">Scheduled</Pill>);
     expect(screen.getByText("Scheduled")).toHaveClass("mf-pill", "mf-pill--info");
   });
+
+  it("draws the accent in its own tone, for what's this one (the account's Now)", () => {
+    render(<Pill tone="accent">Now</Pill>);
+    expect(screen.getByText("Now")).toHaveClass("mf-pill", "mf-pill--accent");
+  });
 });
 
 describe("Card", () => {

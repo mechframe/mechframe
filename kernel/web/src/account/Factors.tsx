@@ -435,7 +435,7 @@ export function Authenticator() {
         {security.isPending || security.error ? null : totp ? (
           <>
             <Row
-              name={<Pill tone="success">On</Pill>}
+              name={<Pill tone="info">On</Pill>}
               meta={
                 <>
                   Set up <Day at={totp.since} />

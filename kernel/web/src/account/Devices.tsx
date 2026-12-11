@@ -56,7 +56,7 @@ export function Devices() {
           <Row
             name="This device"
             meta={mine.location ? `${mine.device_label}, ${mine.location}` : mine.device_label}
-            actions={<Pill>Now</Pill>}
+            actions={<Pill tone="accent">Now</Pill>}
           />
         ) : null}
         {others.map((device) => (

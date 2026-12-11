@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { defineModule, defineSite, type LinkLoaders, type ModuleDefinition, type SiteDefinition, type Slots } from "../index";
-import { withSite } from "./modules";
+import { siteAccountPages, withSite } from "./modules";
 import kernelManifest from "../../kernel.json";
 import { KERNEL_WEB_VERSION } from "./version";
 
@@ -253,5 +253,52 @@ describe("the account cards a site leaves off (decision 0093)", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+describe("the site's own account pages (decision 0098)", () => {
+  const routes = {
+    public: [],
+    member: [
+      { path: "/account/downloads", lazy: page },
+      { path: "/account/orders", lazy: page },
+      { path: "/library", lazy: page },
+      { path: "/account/orders/:id", lazy: page },
+    ],
+  };
+  type Pages = NonNullable<SiteDefinition["accountPages"]>;
+
+  it("gives the site's pages for the pills, in the site's order", () => {
+    const pages = [
+      { to: "/account/orders", label: "Orders" },
+      { to: "/account/downloads", label: "Downloads" },
+    ];
+    expect(siteAccountPages(defineSite({ routes, accountPages: pages }))).toEqual(pages);
+  });
+
+  it("gives none for a site that names none, and for no site", () => {
+    expect(siteAccountPages(defineSite({ routes }))).toEqual([]);
+    expect(siteAccountPages()).toEqual([]);
+  });
+
+  it("refuses what isn't a list of pages, each with its words", () => {
+    expect(() => defineSite({ routes, accountPages: { to: "/account/downloads", label: "Downloads" } as unknown as Pages })).toThrow(/list/);
+    expect(() => defineSite({ routes, accountPages: ["/account/downloads"] as unknown as Pages })).toThrow(/to.*label/);
+    expect(() => defineSite({ routes, accountPages: [{ to: "/account/downloads", label: " " }] })).toThrow(/label/);
+  });
+
+  it("refuses a page that isn't one of the site's own member pages under /account/", () => {
+    expect(() => defineSite({ routes, accountPages: [{ to: "/library", label: "Library" }] })).toThrow(/under \/account\//);
+    expect(() => defineSite({ routes, accountPages: [{ to: "/account/wishlist", label: "Wishlist" }] })).toThrow(/routes\.member/);
+    expect(() => defineSite({ routes, accountPages: [{ to: "/account/orders/:id", label: "An order" }] })).toThrow(/fixed address/);
+    expect(() => defineSite({ routes, accountPages: [{ to: "/account/profile", label: "Profile" }] })).toThrow(/kernel's/);
+  });
+
+  it("refuses a page given twice", () => {
+    const twice = [
+      { to: "/account/downloads", label: "Downloads" },
+      { to: "/account/downloads", label: "Files" },
+    ];
+    expect(() => defineSite({ routes, accountPages: twice })).toThrow(/twice/);
   });
 });

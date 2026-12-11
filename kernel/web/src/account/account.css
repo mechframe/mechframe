@@ -1,14 +1,17 @@
 /*
- * The account's pages (VM Website design/site/Account.dc.html), on the
- * theme's tokens, in the site's look (kit.css). Sizes are the board's: the
- * page 1360px wide, the display title from 52px to 92px, cards two to a row
- * from 540px each, rows split by the card edge.
+ * The account's pages (VM Website design/site/Account.dc.html and
+ * AccountProfile.dc.html), on the theme's tokens, in the site's look
+ * (kit.css). Sizes are the board's: 1360px of content, the display title from
+ * 52px to 92px, cards two to a row from 540px each and padded 28px at every
+ * width, rows split by the card edge; 56px above and 120px below at every
+ * width. VM Website's AC1, AC3, AC4, AC7 and AC10 (decision 0098's PR).
  */
 @layer mf.base, mf.kit, mf.screens;
 
 @layer mf.screens {
+  /* AC1: the 85rem is the content's, the side padding outside it. */
   .mf-account {
-    box-sizing: border-box;
+    box-sizing: content-box;
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
@@ -168,13 +171,47 @@
     white-space: nowrap;
   }
 
+  /* AC7: a state's pill (On, Now) on a neutral wash, its tone only in the dot. */
+  .mf-account .mf-pill {
+    background: color-mix(in srgb, var(--mf-color-text-strong) 7%, transparent);
+    line-height: normal;
+  }
+
+  /*
+   * AC10: a dialog's field in the site's look, as the sign-in's large one but
+   * with the hint above it: the label in the body's words, the hint and what's
+   * wrong 15px, the field 54px at a 14px radius.
+   */
+  .mf-account .mf-dialog-title {
+    line-height: 1.55;
+  }
+
+  .mf-account .mf-dialog .mf-field-label {
+    font: inherit;
+    font-weight: 600;
+    color: var(--mf-color-text-strong);
+  }
+
+  .mf-account .mf-dialog .mf-field-hint {
+    font-size: 0.9375rem;
+  }
+
+  .mf-account .mf-dialog .mf-field-error {
+    font-size: 0.9375rem;
+    font-weight: 400;
+  }
+
+  .mf-account .mf-dialog .mf-input {
+    min-height: 3.375rem;
+    padding: 0 1.125rem;
+    border-radius: 0.875rem;
+    font: inherit;
+  }
+
+  /* AC3: a phone keeps the 56px above and 120px below; only the sides narrow. */
   @media (max-width: 37.5rem) {
     .mf-account {
-      padding: 1.5rem 0.25rem 4rem;
-    }
-
-    .mf-site-look .mf-account .mf-card {
-      padding: 1.375rem;
+      padding-inline: 0.25rem;
     }
   }
 }

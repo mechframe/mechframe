@@ -94,6 +94,28 @@ describe("the account page", () => {
     expect(screen.queryByRole("region", { name: "Downloads" })).toBeNull();
     expect(screen.queryByText("Downloads here.")).toBeNull();
   });
+
+  // Decision 0098 (VM Website's DA16): the site's own account pages join the pills, after
+  // the kernel's four, in the site's order; the kernel's page stays the current one.
+  it("links the site's own account pages after the kernel's four", async () => {
+    page();
+    const own = () => Promise.resolve({ default: () => <p>The site's page.</p> });
+    const site = defineSite({
+      routes: { public: [], member: [{ path: "/account/orders", lazy: own }, { path: "/account/downloads", lazy: own }] },
+      accountPages: [
+        { to: "/account/downloads", label: "Downloads" },
+        { to: "/account/orders", label: "Orders" },
+      ],
+    });
+    renderApp({ path: "/account", session: me, sitePages: site });
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign-in and security" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Your account" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Profile", "Sign-in and security", "Notifications", "Activity", "Downloads", "Orders"]);
+    expect(within(nav).getByRole("link", { name: "Downloads" })).toHaveAttribute("href", "/account/downloads");
+    expect(within(nav).getByRole("link", { name: "Downloads" })).not.toHaveAttribute("aria-current");
+    expect(within(nav).getByRole("link", { name: "Sign-in and security" })).toHaveAttribute("aria-current", "page");
+  });
 });
 
 describe("a card whose read failed", () => {
@@ -266,7 +288,8 @@ describe("the authenticator app", () => {
     });
     renderApp({ path: "/account", session: me });
     const app = await card("Authenticator app");
-    expect(await within(app).findByText("On")).toBeInTheDocument();
+    // VM Website's AC7: On's dot in the info tone (VOLT on Vibrant Mindz).
+    expect(await within(app).findByText("On")).toHaveClass("mf-pill", "mf-pill--info");
     expect(within(app).getByText(/7 of 10 left/)).toBeInTheDocument();
     await userEvent.click(within(app).getByRole("button", { name: "Make new codes" }));
     await userEvent.click(within(await screen.findByRole("dialog", { name: "Make new recovery codes?" })).getByRole("button", { name: "Make new codes" }));
@@ -453,7 +476,8 @@ describe("the signed-in devices", () => {
     const list = within(await card("Signed-in devices"));
     expect(await list.findByText("This device")).toBeInTheDocument();
     expect(list.getByText("Chrome on Windows, Boston, US")).toBeInTheDocument();
-    expect(list.getByText("Now")).toBeInTheDocument();
+    // VM Website's AC7: Now's dot in the accent (FIRE on Vibrant Mindz).
+    expect(list.getByText("Now")).toHaveClass("mf-pill", "mf-pill--accent");
     expect(list.getByText("Safari on iPhone")).toBeInTheDocument();
     expect(list.getByText(/Last active/)).toBeInTheDocument();
   });

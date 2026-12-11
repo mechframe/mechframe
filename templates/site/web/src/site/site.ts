@@ -15,7 +15,10 @@
  *
  * A module's account card the site draws on a page of its own (Downloads from
  * downloads' `useMyDownloads`) is left off the Account page with
- * `leaveOff: { "account.section": ["downloads"] }` (decision 0093).
+ * `leaveOff: { "account.section": ["downloads"] }` (decision 0093), and
+ * linked in the account's pills, after the kernel's four, with
+ * `accountPages: [{ to: "/account/downloads", label: "Downloads" }]`, each
+ * one of the member routes below (decision 0098).
  */
 import { defineSite } from "@/kernel";
 

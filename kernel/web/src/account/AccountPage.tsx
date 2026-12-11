@@ -1,7 +1,8 @@
 /**
  * What every account page shares (VM Website design/site/Account.dc.html):
- * who is signed in, the account's pages as pills, the page's display title
- * and its lead; then the page. And the small parts its cards are made of:
+ * who is signed in, the account's pages as pills (the kernel's four, then the
+ * site's own, decision 0098), the page's display title and its lead; then the
+ * page. And the small parts its cards are made of:
  * rows of a name, a line under it and its actions; a day as words; and
  * `useAction`, which runs a write, says how it went and asks the caches
  * that changed to read again.
@@ -13,6 +14,7 @@ import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router";
 
 import { ApiProblem } from "../api/problem";
+import { useKernelSetup } from "../app/context";
 import { useTitle } from "../app/pages/KernelPages";
 import { refusedQuietly } from "../auth/StepUp";
 import { said } from "../auth/words";
@@ -30,6 +32,7 @@ const PAGES = [
 export function AccountPage({ page, title, lead, children }: { page: string; title: string; lead: ReactNode; children: ReactNode }) {
   const session = useSession();
   const heading = useTitle(page);
+  const pages = [...PAGES, ...(useKernelSetup().accountPages ?? [])];
   return (
     <div className="mf-account">
       <Seo title={heading} noindex />
@@ -37,7 +40,7 @@ export function AccountPage({ page, title, lead, children }: { page: string; tit
         {session.status === "signed-in" ? <p className="mf-account-who">Signed in as {session.user.name ?? session.user.email}</p> : null}
         <nav aria-label="Your account" className="mf-account-nav">
           <ul>
-            {PAGES.map((each) => (
+            {pages.map((each) => (
               <li key={each.to}>
                 <NavLink to={each.to} end>
                   {each.label}
