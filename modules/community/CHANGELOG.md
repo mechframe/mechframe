@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Fixed (decision 0101, `dev plans/contracts/session-live.md`): a signed-in socket's session is checked by the kernel's own rule, `kernel.session_live`, when the socket opens and at each 30-second ping. Until now community read the kernel's `auth_session` itself and checked only the session's end, its epoch and the account's status. So a session idle past its limit, or a member made staff past the staff limits, kept its socket open until the 10-minute ticket was renewed over HTTP. community no longer reads `auth_session`. It needs a kernel with `session_live`.
+- Tests: a socket whose session has been idle 15 days closes 4401 at the next tick, seen failing first (it stayed open, then closed 4408 for a missed pong).
+
 ## 0.2.1
 
 - **DM2, the owner's answer of 2026-12-05:** an @mention in a channel message opens the mentioned member's card (canvas 153's "Person card", the @mention's) for a reader who may send a message, under the message's words, one card at a time as a name's; for anyone else, and the reader's own, it reads as before. A message's answer gains `mentions`: each account its words mention that's still there, once, in the order first mentioned, with its badge and page; its words mark whose each mention is (`<span class="mention" data-account="…">`), a gone account's still "@someone" (`dev plans/contracts/community-dms.md`, Changes after approval). The words are drawn from the server's HTML as the page's own elements, not set as HTML, so only its tags show, and the same words keep the same nodes.

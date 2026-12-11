@@ -281,6 +281,35 @@ def is_live(
     )
 
 
+async def session_live(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    token_hash: str,
+    *,
+    now: datetime | None = None,
+    lifetimes: Lifetimes = DEFAULT_LIFETIMES,
+) -> bool:
+    """Whether the account's session with this token's hash still counts, by
+    `is_live`'s rule: its account active, its epoch the account's, inside its
+    absolute and idle limits, a staff account's shorter ones once it holds a
+    role but `member`. For a module that holds a session's hash rather than a
+    request, such as a live socket (decision 0101; public as
+    `kernel.session_live`). It reads the rows fresh and never touches them:
+    asking isn't a visit."""
+    row = await db.scalar(
+        select(Session)
+        .where(Session.token_hash == token_hash, Session.user_id == user_id)
+        .execution_options(populate_existing=True)
+    )
+    if row is None:
+        return False
+    user = await db.get(User, user_id, populate_existing=True)
+    if user is None:
+        return False
+    staff = await is_staff(db, user_id)
+    return is_live(row, user, staff=staff, now=now, lifetimes=lifetimes)
+
+
 def recent(session: Session, *, within: timedelta = RECENT, now: datetime | None = None) -> bool:
     """Whether the session signed in or stepped up within `within` (14.4)."""
     return (now or clock.now()) - session.authenticated_at <= within
@@ -563,6 +592,7 @@ __all__ = [
     "new_token",
     "recent",
     "resume",
+    "session_live",
     "set_device_cookie",
     "set_session_cookie",
     "set_session_cookie_until",

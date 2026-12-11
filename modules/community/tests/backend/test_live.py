@@ -459,6 +459,29 @@ async def test_a_session_past_its_end_closes_its_socket_at_the_next_tick(
     assert await fake.closes() == live.BAD_TICKET
 
 
+async def test_a_session_idle_past_its_limit_closes_its_socket_at_the_next_tick(
+    database: Database, db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its stored end is still a day off, but it's been idle 15 days: the
+    kernel's `session_live` says it no longer counts (decision 0101), so the
+    socket closes as the cookie would be refused, not 10 minutes later."""
+    member = await make_person(db)
+    fake, ticket = await signed_socket(hub, member)
+    monkeypatch.setattr(live, "PING_EVERY", 0.2)
+    serving(hub, fake, ticket)
+    await fake.heard("online")
+    async with database.sessions() as other:
+        await other.execute(
+            text(
+                "UPDATE auth_session SET started_at = now() - interval '15 days',"
+                " last_seen_at = now() - interval '15 days' WHERE user_id = :id"
+            ),
+            {"id": member.id},
+        )
+        await other.commit()
+    assert await fake.closes() == live.BAD_TICKET
+
+
 async def test_a_plan_that_ends_closes_a_socket_on_its_channel_at_the_next_tick(
     db: AsyncSession, hub: live.Hub, plans: Plans, monkeypatch: pytest.MonkeyPatch
 ) -> None:

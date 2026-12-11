@@ -60,6 +60,7 @@ from kernel.auth.dependencies import (
     require_permission,
     require_recent_auth,
 )
+from kernel.auth.sessions import session_live
 from kernel.bot import BotProof
 from kernel.db import Base, Database, for_saving, get_db, one_row_only
 from kernel.errors import Problem
@@ -115,6 +116,7 @@ __all__ = [
     "search",
     "seed",
     "server_copy",
+    "session_live",
     "settings",
     "setup",
     "site_options",

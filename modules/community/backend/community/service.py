@@ -47,6 +47,7 @@ from kernel import (
     notifications,
     refs,
     server_copy,
+    session_live,
 )
 from kernel import settings as module_settings
 
@@ -100,13 +101,6 @@ _users = sa.table(
     sa.column("email_verified_at"),
     sa.column("created_at"),
     sa.column("session_epoch"),
-)
-_sessions = sa.table(
-    "auth_session",
-    sa.column("token_hash"),
-    sa.column("user_id"),
-    sa.column("epoch"),
-    sa.column("expires_at"),
 )
 _user_roles = sa.table("auth_user_role", sa.column("user_id"), sa.column("role_id"))
 _roles = sa.table("auth_role", sa.column("id"), sa.column("name"))
@@ -204,24 +198,12 @@ async def account(db: AsyncSession, user_id: uuid.UUID) -> Reader | None:
 
 async def session_counts(db: AsyncSession, user_id: uuid.UUID, token_hash: str) -> bool:
     """Whether the account's session with the token `token_hash` (its SHA-256, as
-    the kernel keeps it) still counts: its row is there, its end not passed and
-    its epoch the account's, the account active. Signing out, ending it or every
-    session, its end, or a suspension makes it not (SPEC 14.5). Its idle limit
-    is the kernel's to keep: a signed-in socket lasts 10 minutes, then asks for a
-    ticket over HTTP, where the kernel checks the whole session again."""
-    found = await db.scalar(
-        select(
-            exists().where(
-                _sessions.c.token_hash == token_hash,
-                _sessions.c.user_id == user_id,
-                _sessions.c.expires_at > clock.now(),
-                _users.c.id == _sessions.c.user_id,
-                _users.c.status == "active",
-                _users.c.session_epoch == _sessions.c.epoch,
-            )
-        )
-    )
-    return bool(found)
+    the kernel keeps it) still counts, by the kernel's own rule
+    (`kernel.session_live`, decision 0101): signing out, ending it or every
+    session, its end, its idle limit, a staff account's shorter limits or a
+    suspension makes it not (SPEC 14.5). It reads; it doesn't keep the session
+    alive: the 10-minute ticket over HTTP does."""
+    return await session_live(db, user_id, token_hash)
 
 
 async def manages(db: AsyncSession, who: Reader) -> bool:
