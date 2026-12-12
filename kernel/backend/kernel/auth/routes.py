@@ -144,11 +144,21 @@ def _challenge_ended() -> Problem:
 
 
 async def forget_sign_in_failures(limiter: RateLimiter, email: str) -> None:
-    """Clear the address's failed sign-ins: a finished reset calls this. It
-    makes every browser a stranger (the epoch), so a stranger's guesses
-    mustn't keep the owner's new password waiting for up to a day."""
-    for rule in SIGN_IN_FAILURES:
-        await limiter.forget(rule, _SIGN_IN_SCOPE, accounts.normal_email(email))
+    """Clear the address's failed sign-ins: a finished reset or an accepted
+    invite calls this, once it's committed. It makes every browser a stranger
+    (the epoch), so a stranger's guesses mustn't keep the owner's new password
+    waiting for up to a day.
+
+    A store that fails is logged and no more: the password is saved and its
+    link used, so an error would only send the person back to a dead link."""
+    try:
+        for rule in SIGN_IN_FAILURES:
+            await limiter.forget(rule, _SIGN_IN_SCOPE, accounts.normal_email(email))
+    except Exception as error:  # never the address in the log
+        log.warning(
+            "An address's failed sign-ins weren't cleared after its new password: %s.",
+            type(error).__name__,
+        )
 
 
 async def _wait(limiter: RateLimiter, rules: tuple[str, ...], scope: str, key: str) -> int:

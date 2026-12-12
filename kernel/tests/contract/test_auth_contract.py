@@ -435,9 +435,7 @@ async def test_step_up_actions_go_through_after_a_recent_sign_in(
 async def test_every_step_up_action_is_marked(api: Api) -> None:
     """Every built step-up action is marked now; the rest are not built."""
     listed = set((await api.test_routes()).get("step_up", []))
-    built = {_route(p) for p in STEP_UP if not p.marks}  # type: ignore[attr-defined]
-    assert built <= listed
-    expected = {_route(p) for p in STEP_UP} | {
+    built = {_route(p) for p in STEP_UP if not p.marks} | {  # type: ignore[attr-defined]
         "PUT /api/auth/admin/users/{id}/roles",
         "POST /api/auth/admin/roles",
         "PUT /api/auth/admin/roles/{id}",
@@ -445,6 +443,8 @@ async def test_every_step_up_action_is_marked(api: Api) -> None:
         "POST /api/auth/admin/invites",
         "POST /api/auth/admin/invites/{id}/resend",
     }
+    assert built <= listed
+    expected = built | {_route(p) for p in STEP_UP}
     if not expected <= listed:
         raise NotBuilt(f"not built yet: {sorted(expected - listed)}")
 

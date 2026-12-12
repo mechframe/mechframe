@@ -317,6 +317,26 @@ async def test_a_reset_sets_the_password_and_signs_nobody_in(site: Site) -> None
     assert (await _sign_in(site.browser(), person, NEW)).json()["status"] == "signed_in"
 
 
+async def test_a_reset_stands_when_the_limits_store_fails_after_it(
+    site: Site, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The password is saved and the link used by then: an error would send
+    the person back to a dead link."""
+    person = await _person(site)
+    await _ask(site.http, person.email)
+    token = _mailed(site, person)
+
+    async def down(*_: object) -> None:
+        raise ConnectionError(f"the store is down for {person.email}")
+
+    monkeypatch.setattr(site.app.state.limiter, "forget", down)
+    with caplog.at_level("WARNING"):
+        assert (await _reset(site.browser(), token)).status_code == 200
+    assert "ConnectionError" in caplog.text
+    assert person.email not in caplog.text
+    assert (await _sign_in(site.browser(), person, NEW)).json()["status"] == "signed_in"
+
+
 async def test_a_reset_ends_every_session(site: Site) -> None:
     person = await _person(site)
     signed = site.browser()

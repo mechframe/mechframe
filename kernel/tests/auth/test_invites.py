@@ -434,6 +434,28 @@ async def test_one_that_ended_is_replaced(site: Site) -> None:
     assert (await _accept(site, token)).status_code == 200
 
 
+async def test_one_its_sender_could_no_longer_send_is_replaced(site: Site) -> None:
+    """Listed as ended, so it's no invite waiting: staff who can't grant its
+    role could neither resend nor revoke it, and it'd hold the address for days."""
+    person, browser = await _staff(site, "kernel.settings.manage")
+    above = await _role(site, "kernel.settings.manage")
+    email = _address()
+    old, stale = await _invited(site, browser, email, above)
+    _, other = await _staff(site)
+    waiting = (409, "auth.invite_waiting")
+    assert _code(await _send(other, email, "member")) == waiting  # the control: still live
+    await _set_roles(site, person.id, "member", await _role(site, *SENDER))
+    assert _code(await other.delete(f"{INVITES}/{old}")) == (403, "auth.role_not_yours")
+    new = await _sent(other, email, "member")
+    assert new["id"] != old
+    await _set_roles(site, person.id, *person.roles)  # the rank back, and the link still dead
+    assert await _dead(site, stale)
+    assert (await _accept(site, await _link(site, email))).status_code == 200
+    made = await _account(site, email)
+    assert made is not None
+    assert set(await _roles(site, made.id)) == {"member"}
+
+
 async def test_a_site_that_sends_no_mail_says_so_and_sends_nothing(site: Site) -> None:
     _, browser = await _owner(site)
     invite, _ = await _invited(site, browser, _address())
@@ -470,8 +492,14 @@ async def test_3_mails_to_one_address_in_15_minutes(site: Site) -> None:
     for _ in range(2):
         assert (await browser.post(f"{INVITES}/{invite}/resend")).status_code == 200
     _, other = await _owner(site)
-    assert _code(await other.post(f"{INVITES}/{invite}/resend")) == (429, "kernel.rate_limited")
+    for _ in range(25):  # more than an hour's sends, and none of them counts
+        refused = await other.post(f"{INVITES}/{invite}/resend")
+        assert _code(refused) == (429, "kernel.rate_limited")
+    assert int(refused.headers["retry-after"]) >= 1
     assert len(await _mails(site, email)) == 3
+    for _ in range(20):
+        await _sent(other, _address())
+    assert _code(await _send(other, _address())) == (429, "kernel.rate_limited")
 
 
 async def test_a_refused_send_counts_toward_no_limit(site: Site) -> None:
@@ -892,6 +920,26 @@ async def test_a_claimed_account_isnt_kept_waiting_for_a_strangers_guesses(site:
     await _signed_in(site, Person(squatter.id, squatter.email), FRESH)
 
 
+async def test_an_accept_stands_when_the_limits_store_fails_after_it(
+    site: Site, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The account is made and the link used by then: an error would send the
+    invitee back to a dead link."""
+    _, browser = await _owner(site)
+    email = _address()
+    _, token = await _invited(site, browser, email)
+
+    async def down(*_: object) -> None:
+        raise ConnectionError(f"the store is down for {email}")
+
+    monkeypatch.setattr(site.app.state.limiter, "forget", down)
+    with caplog.at_level("WARNING"):
+        assert (await _accept(site, token)).status_code == 200
+    assert "ConnectionError" in caplog.text
+    assert email not in caplog.text
+    await _signed_in(site, Person(uuid.uuid4(), email), FRESH)
+
+
 async def _with_passkey(db: AsyncSession, user_id: uuid.UUID) -> None:
     db.add(Passkey(user_id=user_id, credential_id=uuid.uuid4().bytes, public_key=b"k", name="Key"))
 
@@ -978,6 +1026,36 @@ async def test_two_invites_to_one_address_at_once_leave_one(site: Site) -> None:
     assert len(await _mails(site, email)) == 1
 
 
+async def test_a_send_at_the_same_moment_waits_on_the_index_and_counts_toward_no_limit(
+    site: Site,
+) -> None:
+    """Past its own look for one waiting, only `uq_auth_token_live_invite` can
+    stop the second: without it the send wouldn't wait."""
+    sender, _ = await _owner(site)
+    email = _address()
+
+    async def sending(db: AsyncSession) -> None:
+        await tokens.issue(
+            db,
+            invites.PURPOSE,
+            sender.id,
+            email,
+            data={"email": email, "role": "editor"},
+            lifetime=invites.LIFETIME,
+        )
+        await db.flush()
+
+    _, other = await _owner(site)
+    response = await _held_while(site, sending, _send(other, email))
+    assert _code(response) == (409, "auth.invite_waiting")
+    async with site.db() as db:
+        (held,) = await db.scalars(select(Token.id).where(Token.email_normal == email))
+    assert (await other.delete(f"{INVITES}/{held}")).status_code == 204
+    again = (await _sent(other, email))["id"]
+    for _ in range(2):  # all 3 of the address's mails are still there
+        assert (await other.post(f"{INVITES}/{again}/resend")).status_code == 200
+
+
 async def _held_while(site: Site, holding: Any, request: Any) -> httpx.Response:
     """Runs `holding` in a transaction left open until `request` waits on a
     lock it took, then commits it and gives the request's answer."""
@@ -1038,6 +1116,64 @@ async def test_a_suspension_being_written_stops_a_send_at_the_same_moment(site: 
     async with site.db() as db:
         found = select(func.count()).select_from(Token).where(Token.email_normal == email)
         assert await db.scalar(found) == 0
+
+
+async def test_a_senders_roles_going_at_the_same_moment_stop_a_send(site: Site) -> None:
+    """Even to `member`, which is no rank: the link would be dead on arrival."""
+    person, browser = await _staff(site)
+    email = _address()
+
+    async def taking_away(db: AsyncSession) -> None:
+        await db.execute(select(User.id).where(User.id == person.id).with_for_update())
+        await db.execute(
+            delete(UserRole).where(UserRole.user_id == person.id, UserRole.role_id != "member")
+        )
+
+    response = await _held_while(site, taking_away, _send(browser, email, "member"))
+    assert _code(response) == (403, "kernel.forbidden")
+    assert await _mails(site, email) == []
+    async with site.db() as db:
+        found = select(func.count()).select_from(Token).where(Token.email_normal == email)
+        assert await db.scalar(found) == 0
+
+
+async def test_a_role_being_raised_is_waited_for_by_an_accept(site: Site) -> None:
+    """Judged on what the role carries when it's given, never a moment before."""
+    _, browser = await _staff(site)
+    role = await _role(site)
+    email = _address()
+    _, token = await _invited(site, browser, email, role)
+
+    async def raising(db: AsyncSession) -> None:  # as `roles.change_role` locks it
+        await db.execute(select(Role.id).where(Role.id == role).with_for_update(key_share=True))
+        db.add(RolePermission(role_id=role, permission="kernel.settings.manage"))
+        await db.flush()
+
+    assert _code(await _held_while(site, raising, _accept(site, token))) == DEAD
+    assert await _account(site, email) is None
+
+
+async def test_a_change_to_the_senders_own_role_and_an_accept_never_deadlock(site: Site) -> None:
+    """A change locks the role, then its holders; the accept takes them in the
+    same order when the role offered is the sender's own."""
+    person, browser = await _staff(site)
+    own = person.roles[-1]
+    email = _address()
+    _, token = await _invited(site, browser, email, own)
+    async with site.db() as db:
+        await db.execute(select(Role.id).where(Role.id == own).with_for_update(key_share=True))
+        db.add(RolePermission(role_id=own, permission="kernel.settings.manage"))
+        await db.flush()
+        accepting = asyncio.create_task(_accept(site, token))
+        assert await _until_one_waits_on_a_lock(site)
+        await db.execute(
+            update(User)
+            .where(User.id == person.id)
+            .values(role_version=User.role_version + 1)
+            .execution_options(synchronize_session=False)
+        )
+        await db.commit()
+    assert (await accepting).status_code == 200  # the sender holds what was added
 
 
 async def test_a_role_being_deleted_ends_an_accept_at_the_same_moment(site: Site) -> None:
@@ -1135,6 +1271,26 @@ async def test_every_invite_goes_30_days_after_its_end_and_no_other_token(
     clock.advance(2 * 3600)
     await invites.PRUNE.run(_context(site), {})
     assert await left() == {young, kept}
+
+
+async def test_an_invite_resent_while_the_prune_runs_is_kept(site: Site) -> None:
+    """The prune picked it as 30 days over, then waited for the resend."""
+    _, browser = await _owner(site)
+    invite = uuid.UUID((await _sent(browser, _address()))["id"])
+    clock.advance(38 * DAY)
+    async with site.db() as db:
+        await db.execute(
+            update(Token)
+            .where(Token.id == invite)
+            .values(created_at=clock.now(), expires_at=clock.now() + invites.LIFETIME)
+        )
+        pruning = asyncio.create_task(invites.PRUNE.run(_context(site), {}))
+        waited = await _until_one_waits_on_a_lock(site)
+        await db.commit()
+        await pruning
+    assert waited
+    async with site.db() as db:
+        assert await db.scalar(select(Token.id).where(Token.id == invite)) == invite
 
 
 async def test_deleting_an_account_deletes_the_invites_sent_to_its_address(site: Site) -> None:

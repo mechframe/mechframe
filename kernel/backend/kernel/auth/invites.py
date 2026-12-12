@@ -193,7 +193,7 @@ async def _could_send(db: AsyncSession, request: Request, sender: User, role: st
 async def _sending(db: AsyncSession, request: Request, actor: User, role: str) -> User:
     """Locks the sender and the role, and refuses a role they can't invite
     to. Locked, a suspension being written is waited for, so it can't miss
-    an invite written beside it."""
+    an invite written beside it, and what they hold is asked again."""
     sender: User | None = await db.scalar(
         select(User)
         .where(User.id == actor.id)
@@ -221,6 +221,9 @@ async def _sending(db: AsyncSession, request: Request, actor: User, role: str) -
             errors={"role": ["Choose another role."]},
         )
     await _yours(db, request, sender.id, role)
+    if not await _could_send(db, request, sender, role):  # not since the route's own checks
+        await db.rollback()
+        raise Problem("kernel.forbidden", 403, "You don't have permission to do that.")
     return sender
 
 
@@ -234,10 +237,11 @@ async def _yours(db: AsyncSession, request: Request, sender: uuid.UUID, role: st
         )
 
 
-async def _role_held(db: AsyncSession, role: str) -> bool:
-    """Whether the role exists, kept from being deleted until the commit."""
-    found = select(Role.id).where(Role.id == role).with_for_update(read=True, key_share=True)
-    return await db.scalar(found) is not None
+async def _role_held(db: AsyncSession, role: str, *, as_it_is: bool = False) -> bool:
+    """Whether the role exists, kept from being deleted until the commit, and
+    from being changed too when it's wanted `as_it_is`."""
+    found = select(Role.id).where(Role.id == role)
+    return await db.scalar(found.with_for_update(read=True, key_share=not as_it_is)) is not None
 
 
 async def _claimable(db: AsyncSession, user: User) -> bool:
@@ -266,7 +270,8 @@ async def _no_account(db: AsyncSession, normal: str) -> None:
 
 
 async def _count(db: AsyncSession, request: Request, sender: uuid.UUID, normal: str) -> None:
-    """503 when the site sends no mail, then 429 past either limit."""
+    """503 when the site sends no mail, then 429 past either limit, a refusal
+    counting toward neither. Called once nothing else can refuse the send."""
     mailer = request.app.state.mailer
     inner = mailer.inner if isinstance(mailer, Checked) else mailer
     if isinstance(inner, LogMailer) and not request.app.state.config.debug:
@@ -277,13 +282,17 @@ async def _count(db: AsyncSession, request: Request, sender: uuid.UUID, normal: 
             "This site can't send mail yet, so the invite would never arrive. Set up mail first.",
         )
     limiter = cast(RateLimiter, request.app.state.limiter)
-    for rule, scope, key in (
-        (SENDS_PER_ACCOUNT, _ACCOUNT_SCOPE, str(sender)),
-        (MAILS_PER_ADDRESS, _ADDRESS_SCOPE, normal),
-    ):
-        if not await limiter.hit(rule, scope, key):
-            await db.rollback()
-            raise too_many(await limiter.wait_seconds(rule, scope, key))
+    account = (SENDS_PER_ACCOUNT, _ACCOUNT_SCOPE, str(sender))
+    address = (MAILS_PER_ADDRESS, _ADDRESS_SCOPE, normal)
+    # The sender's row is locked, so their own count can't fill up between
+    # being looked at here and counted below.
+    spent = account if await limiter.used_up(*account) else None
+    if spent is None and not await limiter.hit(*address):
+        spent = address
+    if spent is not None:
+        await db.rollback()
+        raise too_many(await limiter.wait_seconds(*spent))
+    await limiter.hit(*account)
 
 
 async def _mail(
@@ -378,21 +387,30 @@ async def send_invite(
     actor: User = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """Mails the address an invite to the role."""
+    """Mails the address an invite to the role, in place of one that ended."""
     normal = accounts.normal_email(body.email)
     sender = await _sending(db, request, actor, body.role)
+    # Locked before looking for an account, so an accept of it is either over,
+    # and its account found, or finds the link gone.
+    there = (
+        await db.execute(
+            select(Token, User)
+            .join(User, User.id == Token.user_id)
+            .where(Token.purpose == PURPOSE, Token.email_normal == normal, Token.used_at.is_(None))
+            .with_for_update(of=Token)
+        )
+    ).first()
     await _no_account(db, normal)
     now = clock.now()
-    here = (Token.purpose == PURPOSE, Token.email_normal == normal, Token.used_at.is_(None))
-    if await db.scalar(select(exists().where(*here, Token.expires_at > now))):
-        await db.rollback()
-        raise _waiting()
-    await _count(db, request, sender.id, normal)
-    await db.execute(
-        delete(Token)
-        .where(*here, Token.expires_at <= now)
-        .execution_options(synchronize_session=False)
-    )
+    if there is not None:
+        if not await _ended(db, request, there[0], there[1], now):
+            await db.rollback()
+            raise _waiting()
+        await db.execute(
+            delete(Token)
+            .where(Token.id == there[0].id)
+            .execution_options(synchronize_session=False)
+        )
     token = secrets.token_urlsafe(32)
     made = await db.scalar(
         insert(Token)
@@ -411,6 +429,7 @@ async def send_invite(
     if made is None:
         await db.rollback()
         raise _waiting()
+    await _count(db, request, sender.id, normal)
     audit.record(
         db,
         "auth.invite.sent",
@@ -423,6 +442,16 @@ async def send_invite(
     view = _view(made, sender, waiting=True)
     await db.commit()
     return answer(InviteView, view, status_code=201)
+
+
+async def _ended(
+    db: AsyncSession, request: Request, invite: Token, sender: User, now: datetime
+) -> bool:
+    """Whether an unused invite is over, by the list's own rule: its link works
+    no more, so another may take its place."""
+    return invite.expires_at <= now or not await _could_send(
+        db, request, sender, str(invite.data["role"])
+    )
 
 
 def _waiting() -> Problem:
@@ -612,7 +641,12 @@ async def accept_invite(
 async def _take(db: AsyncSession, request: Request, token: str, offer: _Offer, hashed: str) -> bool:
     """The invite used and the account made or claimed, in one transaction,
     committed. False, having changed nothing, when someone signed up with the
-    address since it was looked for: look again."""
+    address since it was looked for: look again.
+
+    The role comes before the accounts here, as a change to it takes them
+    (`roles.change_role`): one being written is waited for, so what's judged
+    is what's given, and the two can't deadlock when the sender holds it."""
+    offered = await _role_held(db, offer.role, as_it_is=True)
     people = {
         person.id: person
         for person in await db.scalars(
@@ -625,11 +659,7 @@ async def _take(db: AsyncSession, request: Request, token: str, offer: _Offer, h
     }
     sender = people.pop(offer.sender, None)
     there = next(iter(people.values()), None)
-    if (
-        sender is None
-        or not await _role_held(db, offer.role)
-        or not await _could_send(db, request, sender, offer.role)
-    ):
+    if sender is None or not offered or not await _could_send(db, request, sender, offer.role):
         await db.rollback()
         raise _invalid()
     # A resend changes the hash, so a token that redeems is still this sender's.
@@ -717,7 +747,8 @@ async def _prune(ctx: jobs.Context) -> None:
     while True:
         async with ctx.sessions() as db:
             doomed = select(Token.id).where(*gone).limit(BATCH)
-            result = await db.execute(delete(Token).where(Token.id.in_(doomed)))
+            # `gone` again on the row itself: a resend may have just renewed it.
+            result = await db.execute(delete(Token).where(Token.id.in_(doomed), *gone))
             await db.commit()
         if getattr(result, "rowcount", 0) < BATCH:
             return

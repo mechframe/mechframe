@@ -1202,7 +1202,7 @@ export interface paths {
         put?: never;
         /**
          * Send Invite
-         * @description Mails the address an invite to the role.
+         * @description Mails the address an invite to the role, in place of one that ended.
          */
         post: operations["send_invite_api_auth_admin_invites_post"];
         delete?: never;

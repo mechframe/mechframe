@@ -36,7 +36,9 @@ role versions.
 
 An invite gives a role to an address with no account yet (`kernel.auth.invites`,
 decision 0099) and asks the same question, `why_not_grant`; deleting a role
-ends its invites.
+ends its invites. Accepting one takes the role's row in share mode before any
+account's, the order a change takes them in, so it waits for a change being
+written and is judged on the role as it's given.
 """
 
 from __future__ import annotations
