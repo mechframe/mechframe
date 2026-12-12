@@ -11,6 +11,7 @@
 - **Decision:**
   1. **`jobs.oldest(db, name) -> datetime | None`,** public: when the oldest job of that name that may still run was enqueued. A job may still run while queued, running, or dead with its payload kept; a wiped sealed one and a done one don't count. A bad name is a `ValueError`.
   2. **An event's delivery is its listener's job,** so a module asks by its listener's name.
+     - **A retry keeps when the job was first enqueued.** An admin's retry queues it as a new job, and the new job takes the old one's `created_at`, so a delivery from before an erasure stays older than it (Codex on #247).
   3. **downloads 0.1.6** keeps an erasure for at least 30 days, and for as long as a `downloads.deliver` enqueued before it may still run.
 - **Alternatives:**
   - **`events.oldest_delivery(listener)`.** Not taken: the same rule for every job is simpler, and covers a module's own queued jobs too.

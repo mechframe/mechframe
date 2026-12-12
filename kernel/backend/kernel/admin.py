@@ -469,7 +469,9 @@ async def retry_job(
     with the old one's name, module, payload and key, the old one removed.
     The worker knows a claim by its job's id and try, so a worker that lost
     the old job's lease and wakes late can never write over the new run, as
-    resetting the old row's tries would let it (CodeRabbit on #87)."""
+    resetting the old row's tries would let it (CodeRabbit on #87). It keeps
+    when the old one was enqueued, which `jobs.oldest` reads (decision 0100):
+    a delivery from before an erasure stays older than it (Codex on #247)."""
     job = await _dead_held(db, job_id)
     name = job.name
     if job.name not in _declared(request):
@@ -492,6 +494,7 @@ async def retry_job(
                 sealed=job.sealed,
                 key=job.key,
                 run_at=clock.now(),
+                created_at=job.created_at,
             )
         )
     except IntegrityError:

@@ -29,6 +29,7 @@ After this change, the erasure stays for as long as such a delivery could still 
   - dead with its payload kept.
 
   A sealed job whose payload was wiped can't run again, and a done one is over. `ValueError` for a name that isn't one (`check_name`). An event's delivery is its listener's job, enqueued when the event is emitted, so `oldest(db, "downloads.deliver")` is the oldest delivery of `shop.order.paid` downloads hasn't finished.
+- **The admin's retry** (`kernel/backend/kernel/admin.py`, `retry_job`) queues a dead job again as a new one. The new job keeps the old one's `created_at`, so a retried delivery from before an erasure still counts as older than it (Codex on #247; the test is in `kernel/tests/test_admin.py`).
 - **downloads** (`service.forget`): an erasure is deleted once it's older than `FORGOTTEN_DAYS` (30) **and** older than `jobs.oldest(db, DELIVER)`. Pruning still happens at the next erasure, as now.
 
 ## 3. Data
@@ -38,6 +39,7 @@ None. The query runs once per erasure, over one job name's rows not yet pruned: 
 ## 4. Files
 
 - `kernel/backend/kernel/jobs.py`, with tests in `kernel/tests/test_jobs.py`;
+- `kernel/backend/kernel/admin.py`'s `retry_job`, with a test in `kernel/tests/test_admin.py`;
 - `modules/downloads/backend/downloads/service.py`, with tests in its `tests/backend/test_privacy.py`;
 - SPEC section 6's `jobs` row and the change log;
 - decision 0100;

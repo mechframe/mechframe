@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import admin, clock
+from kernel import admin, clock, jobs
 from kernel.auth import sessions
 from kernel.auth.models import Totp, User, UserRole
 from kernel.models import Job
@@ -88,6 +88,36 @@ async def test_a_dead_job_nothing_declares_can_only_be_discarded(
             assert gone.status_code == 204, gone.text
     finally:
         await db.execute(delete(Job).where(Job.id == ghost.id))
+        await db.commit()
+
+
+async def test_a_retried_job_keeps_when_it_was_first_enqueued(
+    db: AsyncSession, app_factory: AppFactory
+) -> None:
+    """`jobs.oldest` reads when a job was enqueued, so a retry keeps that: a
+    delivery from before an erasure still holds the erasure's record once an
+    admin retries it (Codex on #247, decision 0100)."""
+    app = app_factory([])
+    first = clock.now() - timedelta(days=41)
+    dead = _job("kernel.send_mail", "dead", created_at=first)
+    db.add(dead)
+    await db.commit()
+    cookie = await _owner(db)
+    made: list[uuid.UUID] = [dead.id]
+    try:
+        async with Client(app) as client:
+            retried = await client.post(f"/api/kernel/admin/jobs/{dead.id}/retry", headers=cookie)
+            assert retried.status_code == 200, retried.text
+            anew = uuid.UUID(retried.json()["id"])
+        made.append(anew)
+        again = await db.get(Job, anew, populate_existing=True)
+        assert again is not None
+        assert again.created_at == first
+        oldest = await jobs.oldest(db, "kernel.send_mail")
+        assert oldest is not None
+        assert oldest <= first
+    finally:
+        await db.execute(delete(Job).where(Job.id.in_(made)))
         await db.commit()
 
 
