@@ -18,7 +18,7 @@ def test_the_catalog_holds_built_modules_only_with_what_picking_needs(checkout: 
     entry = data["modules"][1]
     assert list(entry) == list(catalog.FIELDS)
     assert entry["use_when"] == ["A site that needs demo-shop", "A second concrete sentence"]
-    assert entry["requires"] == {"kernel": "^0.1", "modules": {}}
+    assert entry["requires"] == {"kernel": "^0.1.0-dev.1", "modules": {}}  # the template's
     assert data["spec"] == source.kernel_manifest(checkout)["spec"]
     assert data["generated_at"] is None
 

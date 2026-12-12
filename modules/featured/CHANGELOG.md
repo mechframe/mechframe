@@ -1,5 +1,9 @@
 # Changelog: featured
 
+## 0.2.4
+
+- Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `refs.find(..., pin=True)` (decision 0092), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.
+
 ## 0.2.3
 
 - Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a player's save pins each thing it places (`kernel.refs.find(..., pin=True)`), so a delete of one under way meanwhile makes the save wait, then find it gone, and a delete asked meanwhile waits for the save, then sees the placement.

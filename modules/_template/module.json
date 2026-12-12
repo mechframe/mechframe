@@ -12,7 +12,7 @@
     "TODO: a concrete sentence that names the better choice"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.1",
     "modules": {}
   },
   "conflicts": [],

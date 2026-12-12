@@ -11,8 +11,13 @@ A range is one or more comparators separated by spaces, all of which must hold:
 | `*` | any |
 
 A pre-release meets a range as its precedence says, from the lowest pre-release
-of each lower bound: MechFrame's kernel is `0.1.0-dev.0` until it's released,
-and a module that requires `^0.1` takes it (decision 0050).
+of each lower bound: MechFrame's kernel is `0.1.0-dev.N` until it's released,
+and a module that requires `^0.1` takes every build (decision 0050).
+
+A bound MAY be a whole version with a pre-release (decision 0102): `^0.1.0-dev.1`
+is `>=0.1.0-dev.1 <0.2.0`, `~1.2.4-rc.1` is `>=1.2.4-rc.1 <1.3.0`, and `>=`, `>`,
+`<=` and `<` compare with it as precedence says. So a module that needs what the
+kernel added at a build requires that build, and an older one is refused.
 """
 
 from __future__ import annotations
@@ -47,11 +52,45 @@ def _partial(text: str, written: str) -> tuple[int, int | None, int | None]:
 Test = Callable[[Version], bool]
 
 
+def _prerelease(text: str) -> Version | None:
+    """`text` as a whole version with a pre-release, or None (decision 0102)."""
+    try:
+        found = parse(text)
+    except ValueError:
+        return None
+    return found if found.pre else None
+
+
+def _from_prerelease(operator: str, low: Version) -> list[Test]:
+    """A comparator whose bound is a pre-release: from it, as precedence says."""
+    if operator == ">=":
+        return [lambda v: v >= low]
+    if operator == ">":
+        return [lambda v: v > low]
+    if operator == "<":
+        return [lambda v: v < low]
+    if operator == "<=":
+        return [lambda v: v <= low]
+    if operator == "^":
+        if low.major > 0:
+            high = (low.major + 1, 0, 0)
+        elif low.minor > 0:
+            high = (0, low.minor + 1, 0)
+        else:
+            high = (0, 0, low.patch + 1)
+    else:  # "~"
+        high = (low.major, low.minor + 1, 0)
+    return [lambda v: v >= low, lambda v: v < _floor(*high)]
+
+
 def _comparator(part: str, written: str) -> list[Test]:
     found = _COMPARATOR.match(part)
     if found is None:  # `.+` matches any part but an empty one
         raise RangeError(f"{written!r} isn't a semver range (such as ^0.1 or >=1.2.0 <2.0.0).")
     operator, rest = found.groups()
+    bound = _prerelease(rest) if operator not in (None, "=") else None
+    if bound is not None:
+        return _from_prerelease(operator, bound)
     if operator in (None, "=") and rest != "*":
         try:
             exact = parse(rest)

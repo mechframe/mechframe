@@ -2,8 +2,8 @@
 feature: "A module reads when its oldest job that may still run was enqueued: `jobs.oldest` (decision 0100)"
 status: approved
 approved: 2026-12-11, the owner ("Let's do all of them in order": the second of the side lane's four kernel asks; the technical calls are the agent's)
-plan: `dev plans/2026-12-11-side-lane-m29-anyof-landing.md`, section 4's second kernel ask
-pr: — (read from GitHub just before the push)
+plan: `dev plans/done/2026-12-11-side-lane-m29-anyof-landing.md`, section 4's second kernel ask
+pr: #247
 ---
 
 # Contract: `jobs.oldest`, the oldest job that may still run

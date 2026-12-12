@@ -1,7 +1,7 @@
 {
   "id": "downloads",
   "name": "Downloads",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "status": "experimental",
   "category": "commerce",
   "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
@@ -15,7 +15,7 @@
     "People stream it rather than download it: use media's videos or audio-player"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.1",
     "modules": {}
   },
   "conflicts": [],

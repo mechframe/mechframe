@@ -22,6 +22,7 @@ def test_an_unedited_site_is_clean(site: Path, checkout: Path) -> None:
     assert report.problems == []
     assert (report.edited, report.missing, report.added) == ([], [], [])
     assert report.behind == []
+    assert report.unmet == []
     assert report.advisories == []
     assert report.exit_code() == 0
 
@@ -80,6 +81,67 @@ def test_a_module_the_checkout_doesn_t_have_is_named(site: Path, checkout: Path)
     assert run(site, checkout).unknown == ["gone"]
 
 
+def _needing(site: Path, checkout: Path, needs: str, kernel: str) -> None:
+    """`demo-shop`'s copy requires the kernel `needs`, on a site whose lock says `kernel`."""
+    path = site / "backend" / "modules" / "demo_shop" / "module.json"
+    data = json.loads(path.read_text("utf-8"))
+    data["requires"]["kernel"] = needs
+    path.write_text(json.dumps(data), encoding="utf-8")
+    held = lock.read(site, root=checkout)
+    held["kernel"]["version"] = kernel
+    lock.write(site, held, root=checkout)
+
+
+def test_a_module_the_site_s_kernel_is_too_old_for_fails_the_check(
+    site: Path, checkout: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Copied in without `mechframe add`, which refuses it (decision 0102; Codex on #250)."""
+    _needing(site, checkout, "^0.1.0-dev.1", "0.1.0-dev.0")
+    report = run(site, checkout)
+    assert report.exit_code() == 1
+    assert report.unmet == [check.Unmet("demo-shop", "^0.1.0-dev.1", "0.1.0-dev.0")]
+    assert report.problems == []
+    assert main(["check", "--site", str(site), "--root", str(checkout)]) == 1
+    printed = capsys.readouterr().out
+    assert "demo-shop needs the kernel ^0.1.0-dev.1; the site's is 0.1.0-dev.0" in printed
+    assert "Result: failed: a module the site's kernel doesn't meet" in printed
+    assert main(["check", "--site", str(site), "--root", str(checkout), "--json"]) == 1
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["kernel_unmet"] == [
+        {"id": "demo-shop", "needs": "^0.1.0-dev.1", "kernel": "0.1.0-dev.0"}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("needs", "kernel"),
+    [("^0.1.0-dev.1", "0.1.0-dev.1"), ("^0.1.0-dev.1", "0.1.0-dev.2"), ("^0.1", "0.1.0-dev.0")],
+)
+def test_a_module_the_site_s_kernel_meets_passes(
+    site: Path, checkout: Path, needs: str, kernel: str
+) -> None:
+    _needing(site, checkout, needs, kernel)
+    report = run(site, checkout)
+    assert report.unmet == []
+    assert report.exit_code() == 0
+
+
+def test_the_result_names_both_reasons_to_fail(site: Path, checkout: Path) -> None:
+    _needing(site, checkout, "^0.1.0-dev.1", "0.1.0-dev.0")
+    set_advisories(checkout, advisory(severity="high"))
+    assert run(site, checkout).lines()[-1] == (
+        "Result: failed: a module the site's kernel doesn't meet; an open high or critical advisory"
+    )
+
+
+def test_a_kernel_range_that_can_t_be_read_is_refused(site: Path, checkout: Path) -> None:
+    _needing(site, checkout, "latest", "0.1.0-dev.1")
+    report = run(site, checkout)
+    assert any(
+        "demo_shop/module.json" in problem and "'latest'" in problem for problem in report.problems
+    )
+    assert report.exit_code() == 2
+
+
 @pytest.mark.parametrize("severity", ["high", "critical"])
 def test_an_open_high_advisory_fails_the_check(site: Path, checkout: Path, severity: str) -> None:
     set_advisories(checkout, advisory(severity=severity))
@@ -120,10 +182,13 @@ def test_a_missing_or_invalid_lock_is_refused(site: Path, checkout: Path) -> Non
     assert run(site, checkout).exit_code() == 2
 
 
-def test_a_copied_manifest_that_doesn_t_validate_is_refused(site: Path, checkout: Path) -> None:
+@pytest.mark.parametrize("field", ["summary", "requires"])
+def test_a_copied_manifest_that_doesn_t_validate_is_refused(
+    site: Path, checkout: Path, field: str
+) -> None:
     path = site / "backend" / "modules" / "demo_shop" / "module.json"
     data = json.loads(path.read_text("utf-8"))
-    del data["summary"]
+    del data[field]
     path.write_text(json.dumps(data), encoding="utf-8")
     report = run(site, checkout)
     assert any("module.json" in problem for problem in report.problems)

@@ -101,7 +101,7 @@
     {
       "id": "community",
       "name": "Community",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "status": "experimental",
       "category": "community",
       "summary": "Live channels where members talk, reply in threads and mention each other, and direct messages between members",
@@ -116,7 +116,7 @@
         "Only staff talk to visitors: that's contact"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.1",
         "modules": {}
       },
       "conflicts": []
@@ -173,7 +173,7 @@
     {
       "id": "downloads",
       "name": "Downloads",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "status": "experimental",
       "category": "commerce",
       "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
@@ -187,7 +187,7 @@
         "People stream it rather than download it: use media's videos or audio-player"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.1",
         "modules": {}
       },
       "conflicts": []
@@ -218,7 +218,7 @@
     {
       "id": "featured",
       "name": "Featured",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "status": "experimental",
       "category": "content",
       "summary": "Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.",
@@ -232,7 +232,7 @@
         "Each item needs its own fields and pages; build it in its own module"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.1",
         "modules": {
           "embeds": "^0.1"
         }
@@ -242,7 +242,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.5",
+      "version": "0.2.6",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -258,7 +258,7 @@
         "Videos must be transcoded, streamed live or uploaded by visitors: media keeps the file it's given, from staff"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.1",
         "modules": {
           "embeds": "^0.1"
         }
@@ -385,7 +385,7 @@
     {
       "id": "shop",
       "name": "Shop",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "status": "experimental",
       "category": "commerce",
       "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -400,7 +400,7 @@
         "Nothing is sold and products are only shown: use portfolio or pages"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.1",
         "modules": {
           "payments": "^0.1",
           "media": "^0.2"

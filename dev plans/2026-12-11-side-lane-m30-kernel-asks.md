@@ -26,7 +26,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 1. **Land #247:** merge `main`, take the generated files from `main` and make them again, run the targeted set, land on green.
 2. **Part 3:** push `feat/session-live` once #247 is in, then land it the same way. Community's specs run under parallel load with timing flakes in live and DM (a different one each run, the baseline clean): read the log before blaming the change.
 3. **Part 4:** the version for dev builds (decision 0102): `kernel/kernel.json`, `kernel/backend/kernel/version.py`, `kernel/web/src/version.ts`, kept in step by their tests.
-4. **Write the Result** below, move `2026-12-11-side-lane-m29-anyof-landing.md` to `done/`, then stop. The next job is the owner's choice: ask with each option's pros and cons.
+4. **Write the Result** below, move `2026-12-11-side-lane-m29-anyof-landing.md` to `done/` (done), then stop. The next job is the owner's choice: ask with each option's pros and cons.
 
 ## 5. Ask the owner, don't decide
 
@@ -45,4 +45,17 @@ The next side-lane job, and anything outward-facing.
 
 ## Result
 
-(Written by the side lane at its close.)
+Written 2026-12-12 (Eastern) in part 4's PR, before it landed. The state after that is GitHub's.
+
+- **Part 2, #247** (`jobs.oldest`, decision 0100, downloads 0.1.6): on `main` at 06c966d2 by fast-forward, 2026-12-12 at 08:17 Eastern (13:17 UTC), CI green on that commit. Its review changed the kernel too:
+  - an admin's retry keeps the job's first `created_at` (Codex);
+  - `created_at` is the kernel's clock, and a delivery's is its event's `emitted_at` (CodeRabbit);
+  - no migration for older rows: none exist (decision 0100's alternatives; CodeRabbit withdrew it).
+- **Part 3, #249** (`kernel.session_live`, decision 0101, community 0.2.2): on `main` at 1d566774 by fast-forward, 2026-12-12 at 10:05 Eastern (15:05 UTC), CI green on that commit, its full end-to-end run included. CodeRabbit found two:
+  - community could be added to a kernel without `session_live`: part 4 closes it;
+  - the idle-socket test could close for a missed pong: fixed there and in the older test beside it, both seen failing under a one-second delay.
+- **Part 4, this PR** (the kernel counts dev builds, decision 0102): `0.1.0-dev.1`, #246 included; community 0.2.3, downloads 0.1.7, featured 0.2.4, media 0.2.6 and shop 0.1.5 require it. The targeted set: 1,541 passed, 1 skipped, 3 xfailed; Vitest 1,664; lint, types and the generators' checks.
+- **Not proven:** community's specs had 8 of 18 time out in a busy local parallel run. The live pair passed 6 of 6 alone; the 6 board specs weren't run again locally. CI's full run on #249 passed them all, which points to load.
+- **For the main lane:** step 5's row in `docs/progress.json` gains #247, #249 and this PR, with decisions 0100 to 0102. K2 step 10 steps the kernel to `0.1.0-dev.2`.
+- **IDs used:** 0100 to 0102. 0105, 0106 and the migrations are free.
+- **Next:** `2026-12-12-side-lane-m31-owner-picks.md`.

@@ -162,7 +162,12 @@ def test_add_refuses_a_version_the_site_doesnt_meet(
     site_maker: Path, made: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _manifest(site_maker, "fixture-notes", requires={"kernel": "^9.0", "modules": {}})
-    assert "needs the kernel ^9.0; the site's is 0.1.0-dev.0" in _refused(
+    assert "needs the kernel ^9.0; the site's is 0.1.0-dev.1" in _refused(
+        site_maker, made, "fixture-notes", capsys
+    )
+    # A build the site's kernel predates (decision 0102): refused, not added to fail later.
+    _manifest(site_maker, "fixture-notes", requires={"kernel": "^0.1.0-dev.2", "modules": {}})
+    assert "needs the kernel ^0.1.0-dev.2; the site's is 0.1.0-dev.1" in _refused(
         site_maker, made, "fixture-notes", capsys
     )
     _manifest(site_maker, "fixture-notes", requires={"kernel": "^0.1", "modules": {}})

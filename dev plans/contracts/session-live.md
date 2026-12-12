@@ -2,8 +2,8 @@
 feature: "A module asks the kernel whether a session still counts: `kernel.session_live` (decision 0101)"
 status: approved
 approved: 2026-12-11, the owner ("Let's do all of them in order": the third of the side lane's four kernel asks; the technical calls are the agent's)
-plan: `dev plans/2026-12-11-side-lane-m29-anyof-landing.md`, section 4's third kernel ask (#214's "a public `is_live`")
-pr: — (read from GitHub just before the push)
+plan: `dev plans/done/2026-12-11-side-lane-m29-anyof-landing.md`, section 4's third kernel ask (#214's "a public `is_live`")
+pr: #249
 ---
 
 # Contract: `kernel.session_live`

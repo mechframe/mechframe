@@ -1,7 +1,7 @@
 {
   "id": "community",
   "name": "Community",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "status": "experimental",
   "category": "community",
   "summary": "Live channels where members talk, reply in threads and mention each other, and direct messages between members",
@@ -16,7 +16,7 @@
     "Only staff talk to visitors: that's contact"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.1",
     "modules": {}
   },
   "conflicts": [],

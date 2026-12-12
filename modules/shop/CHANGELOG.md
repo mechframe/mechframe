@@ -1,5 +1,9 @@
 # Changelog: shop
 
+## 0.1.5
+
+- Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `refs.find(..., pin=True)` (decision 0092), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.
+
 ## 0.1.4
 
 - Fixed (decision 0092, `dev plans/contracts/refs-delete-race.md`): a product's save pins what it's about and what its variants deliver (`kernel.refs.find(..., pin=True)`), so a delete of one under way meanwhile makes the save wait, then refuse it as gone (`shop.no_such_thing`, `shop.cant_deliver`), and a delete asked meanwhile waits for the save, then sees the product as a use. A buyer can no longer pay for a file deleted as its variant was saved.
