@@ -10,7 +10,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-11)
+## Current state (2026-12-11, M5d)
 
 - **v1.0 is at 87%** (54 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with K2's steps 9 and 10 waiting until the site needs them (decision 0029). Step 9's backend, outside sign-in, is in (#235, decision 0095; `dev plans/contracts/k2-oauth.md`); its web waits for VM Website's boards. Step 11, deleting an account after a 14-day grace, is in (#241, decision 0096; `dev plans/contracts/k2-lifecycle.md`). Step 10 is on the owner's word.
@@ -19,7 +19,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
   - `events.listeners(name)` names the modules that hear an event (#219, decision 0087).
   - The slot `shop.order.actions`, drawn by `OrderActionParts`, puts other modules' actions on an order (#222, decision 0089).
-  - A site leaves a module's account card off with `defineSite`'s `leaveOff: { "account.section": [ids] }` (#232, decision 0093).
+  - A site leaves a module's account card off with `defineSite`'s `leaveOff: { "account.section": [ids] }` (#232, decision 0093), and puts its own pages in the account's pills with `accountPages` (#246, decision 0098; the account pages drawn to VM Website's boards, measured by it).
 - **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses, uploads and account pages (#153, #179, #229; decisions 0072, 0081 and 0090); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
@@ -30,7 +30,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.3, 0.1.1 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.4 |
-  | payments, shop, downloads | 0.1.5, 0.1.4, 0.1.3 |
+  | payments, shop, downloads | 0.1.5, 0.1.4, 0.1.5 |
   | community | 0.2.1 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
@@ -45,8 +45,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates; 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards; 0.1.3 (#228, b7157bd), VM Website's board check of 0.1.1;
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232); 0.1.3 with shop 0.1.4, featured 0.2.3 and media 0.2.5 (#240, 35753a16, decision 0092), the side lane's: a delete can't race a new reference (`refs.find(pin=True)`, `refs.uses(deleting=True)`).
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
-- **Next, main lane** (`dev plans/2026-12-11-next-session-m5d-da16-account-pills.md`): VM Website's DA16, a site's own pages in the kernel's account pills (decision 0098), with its account-page parity (AC1, AC3, AC4, AC7, AC10) in the same PR, after the side lane's anyOf PR lands; then K2 step 10's contract on the owner's word, or step 9's web once VM Website's boards are drawn.
-- **Side lane** (`dev plans/2026-12-11-side-lane-m29-anyof-landing.md`): community 0.2.0, direct messages, is in (#233), and 0.2.1 (#236, 3aaca9e1). #221's two kernel contracts, approved as recommended: #240 is in (decision 0092); #242, `feat/admin-any-permission` (decision 0097, an admin page any one of several permissions opens, with downloads 0.1.4) lands next. Account pages, hook 11's third part, are in (#229, decision 0090).
+- **Next, main lane** (`dev plans/2026-12-11-next-session-m5e-k2-step10-contract.md`): K2 step 10's contract, invites then API keys (the owner's go, 2026-12-11), for the owner's approval; then its build; step 9's web once VM Website's boards are drawn.
+- **Side lane** (`dev plans/2026-12-11-side-lane-m30-kernel-asks.md`): the owner's four kernel asks, one PR each: `auth.user.verified` names its address (#245, decision 0079, downloads 0.1.5), in; `jobs.oldest` (#247, decision 0100); `kernel.session_live` (decision 0101); a version for dev builds (decision 0102). Before them: #240 (decision 0092) and #242 (decision 0097, an admin page any one of several permissions opens, downloads 0.1.4); community 0.2.0 and 0.2.1 (#233, #236); account pages, hook 11's third part (#229, decision 0090).
   - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2, measured and deployed by VM Website.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
@@ -54,12 +54,11 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Last Completed Task
 
-2026-12-10 to 12-11, Eastern (Claude Code, the owner's machine): session M5c, the main lane.
+2026-12-11, Eastern (Claude Code, the owner's machine): session M5d, the main lane.
 
-- **K2 step 11's contract (#239):** account deletion with a 14-day grace, plus a census of the export, abuse protection and security mails, already built. The owner approved it, all recommended (2026-12-10).
-- **K2 step 11 (#241, af57a707, decision 0096):** `POST /api/auth/account/delete` with step-up and a confirmed address, the last owner refused; a finished sign-in cancels; the hourly `kernel.delete_accounts` runs hook 7, fails the export copies, blanks moderation's words and deletes the row (`kernel_0021`). The account page's Delete account card and dialog, from VM Website's board. The contract suite's 5 step 11 cases pass; `test_deletion.py` has 31 tests, and every planted mutant was caught.
-- **Review:** CodeRabbit found 10 in three rounds, each fixed test-first: export copies held before they're named, a late ZIP deleted, a report's author held with `FOR KEY SHARE`, the account-only address as the bracketed id, the dialog held while its request is out.
-- **The side lane's #240** (decision 0092) landed between; DA16 came in from VM Website at the end and is the next main-lane job.
+- **DA16 (#246, 042c1b0d, decision 0098):** the owner picked the site's `accountPages` over a module slot and over both (2026-12-11). Each entry is a plain path under `/account/` that is one of the site's own member routes; `siteModule` refuses anything else, and the pills match case by case.
+- **The account pages to VM Website's boards, in the same PR:** AC1, AC3, AC4, AC7, AC10, AC11, then VM Website's two measures' AC13 to AC15, AC14 with a dialog open, and the step-up in the site's look. `account-boards.spec.ts` measures each row at 1440 and 390; it landed on VM Website's word.
+- **Review:** CodeRabbit found 3, each fixed test-first; Codex none. The side lane's #242 and #245 landed between, merged in.
 - **Docs PR:** this one. The ledger is republished.
 
 ## Read order

@@ -2,7 +2,7 @@
 feature: An admin page any one of several permissions opens: `permission: { anyOf }` on admin routes and links (decision 0097)
 status: approved
 approved: 2026-12-10, the owner ("Approve both", as recommended)
-plan: `dev plans/2026-12-08-side-lane-m28-community-then-221.md`, job 2 (#221's second kernel contract)
+plan: `dev plans/done/2026-12-08-side-lane-m28-community-then-221.md`, job 2 (#221's second kernel contract)
 pr: — (read from GitHub just before the push)
 ---
 
