@@ -10,6 +10,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { PASSWORD, THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
+// Two or three browsers each, with a channel opened first: 4 to 11 seconds in CI, 10 to 26 on a PC,
+// past the usual 30 on a busy one.
+test.describe.configure({ timeout: 90_000 });
+
 /** A member signed in through the API in `page`'s own browser. */
 async function member(page: Page, name: string): Promise<void> {
   await page.goto("/");
@@ -59,8 +63,6 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 
   test(`a direct message reaches the other's inbox live (${name})`, async ({ page, browser }) => {
-    // Three browsers and a channel opened first: more than one test's usual 30 seconds.
-    test.setTimeout(90_000);
     const slug = await opened(page);
     const said = `Hello from ${randomBytes(3).toString("hex")}`;
     const words = `Just you and me ${randomBytes(3).toString("hex")}`;

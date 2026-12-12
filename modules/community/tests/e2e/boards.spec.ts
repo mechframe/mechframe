@@ -25,6 +25,28 @@ async function boxOf(locator: Locator, what: string): Promise<Box> {
   return box;
 }
 
+/** Several elements' boxes read at one moment. What answers late (a feed's reactions) moves the
+ * page, so boxes read one after another can be from before and after the move. */
+async function boxesOf<Name extends string>(page: Page, parts: Record<Name, Locator>): Promise<Record<Name, Box>> {
+  const names = Object.keys(parts) as Name[];
+  const nodes = await Promise.all(names.map((name) => parts[name].elementHandle()));
+  const boxes = await page.evaluate(
+    (found) =>
+      found.map((node) => {
+        const box = (node as Element | null)?.getBoundingClientRect();
+        return box && box.width > 0 && box.height > 0 ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
+      }),
+    nodes,
+  );
+  return Object.fromEntries(
+    names.map((name, k) => {
+      const box = boxes[k];
+      if (!box) throw new Error(`${name} isn't drawn`);
+      return [name, box];
+    }),
+  ) as Record<Name, Box>;
+}
+
 async function styleOf(locator: Locator, names: string[], pseudo?: string): Promise<Record<string, string>> {
   return locator.evaluate(
     (node, [wanted, part]) => {
@@ -37,6 +59,17 @@ async function styleOf(locator: Locator, names: string[], pseudo?: string): Prom
 
 async function px(locator: Locator, name: string): Promise<number> {
   return Number.parseFloat((await styleOf(locator, [name]))[name] ?? "");
+}
+
+/** `locator`'s look with the pointer on it. The pointer stays where it was put while the page moves
+ * under it: the feed grows when its reactions answer, and keeps to its end. So it goes back to
+ * the element until the look is right (a trace of 2026-12-12: the hover, then the answers 64 ms
+ * later, then the style read with nothing hovered). */
+async function expectHovered(locator: Locator, look: Record<string, string>, what: string): Promise<void> {
+  await expect(async () => {
+    await locator.hover();
+    expect(await styleOf(locator, Object.keys(look)), what).toEqual(look);
+  }).toPass({ timeout: 15_000 });
 }
 
 /** `value` for `property` as the page computes it: a token's colour, the display font. */
@@ -339,6 +372,10 @@ function act(within: Locator, name: string | RegExp): Locator {
 // The page writes dates in the browser's locale; the board's checks read US English (CodeRabbit on #218).
 test.use({ locale: "en-US" });
 
+// Each test walks its board's states at two widths, some 100 reads: 3 to 9 seconds in CI, 10 to 16
+// on a PC, and past the usual 30 on one that's busy. A state that never shows still fails in 5.
+test.describe.configure({ timeout: 120_000 });
+
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`the guest Community page sits as VM Website's board draws it (${name})`, async ({ page }) => {
     let scene: Scene = { member: false };
@@ -390,8 +427,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await styleOf(join, ["background-color", "color"]), at).toEqual({ "background-color": tokens.accent, color: tokens.onAccent });
       if (size.width === 1440) {
         // Beside the lead, their foot on its line's.
-        const leadBox = await boxOf(lead, "the lead");
-        const joinBox = await boxOf(join, "Join free");
+        const { lead: leadBox, join: joinBox } = await boxesOf(page, { lead, join });
         expect.soft(joinBox.x, at).toBeGreaterThan(leadBox.x + leadBox.width);
         expect.soft(joinBox.y + joinBox.height, at).toBeCloseTo(leadBox.y + leadBox.height, -1);
       }
@@ -738,8 +774,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         "border-top-color": tokens.line2,
         "background-color": tokens.raised,
       });
-      expect.soft((await boxOf(picker, "the picker")).width, at).toBeLessThanOrEqual(340.5);
-      expect.soft((await boxOf(picker, "the picker")).y + (await boxOf(picker, "the picker")).height, at).toBeLessThan((await boxOf(box, "the words")).y);
+      const placed = await boxesOf(page, { picker, box });
+      expect.soft(placed.picker.width, at).toBeLessThanOrEqual(340.5);
+      expect.soft(placed.picker.y + placed.picker.height, at).toBeLessThan(placed.box.y);
       const chosen = picker.getByRole("option", { selected: true });
       expect.soft((await boxOf(chosen, "the chosen")).height, at).toBeCloseTo(44, 0);
       expect.soft(await styleOf(chosen, ["background-color", "border-top-left-radius", "padding-left"]), at).toEqual({
@@ -839,8 +876,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const report = page.getByRole("dialog", { name: "Report this message" });
       await expect(report).toBeVisible();
       expect.soft(await styleOf(report, ["border-top-left-radius", "padding-top"]), at).toEqual({ "border-top-left-radius": "24px", "padding-top": "28px" });
-      const spam = await boxOf(report.getByText("Spam", { exact: true }), "Spam");
-      const harassment = await boxOf(report.getByText("Harassment", { exact: true }), "Harassment");
+      const { spam, harassment } = await boxesOf(page, {
+        spam: report.getByText("Spam", { exact: true }),
+        harassment: report.getByText("Harassment", { exact: true }),
+      });
       if (size.width > 700) expect.soft(harassment.y, at).toBeCloseTo(spam.y, 0);
       else expect.soft(harassment.y, at).toBeGreaterThan(spam.y + spam.height - 1);
       // CM19: the note's box 14px 18px inside, its words off the box's top line.
@@ -950,7 +989,6 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 
   test(`an @mention opens its card, and an Artist's name links their page, as canvas 153 draws them (${name})`, async ({ page }) => {
-    test.setTimeout(90_000);
     const scene: Scene = { member: false, directMessages: true, pages: true };
     await standIns(page, () => scene);
 
@@ -998,15 +1036,13 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         "background-color": await computed(page, "background-color", "transparent"),
         "text-decoration-line": "none",
       });
-      await at_.hover();
-      expect.soft(await styleOf(at_, ["text-decoration-line"]), `hovered, ${at}`).toEqual({ "text-decoration-line": "underline" });
+      await expectHovered(at_, { "text-decoration-line": "underline" }, `hovered, ${at}`);
       await expect(at_).toHaveAttribute("aria-expanded", "false");
       await at_.click();
       await expect(at_).toHaveAttribute("aria-expanded", "true");
       const card = page.getByRole("group", { name: "J Tone" });
       await expect(card).toBeVisible();
-      const under = await boxOf(box, "the words");
-      const drawn = await boxOf(card, "the card");
+      const { box: under, card: drawn } = await boxesOf(page, { box, card });
       expect.soft(drawn.x, `the card's left, ${at}`).toBeCloseTo(under.x, 0);
       expect.soft(drawn.y, `the card's top, ${at}`).toBeCloseTo(under.y + under.height + 8, 0);
       expect.soft(drawn.width, `the card's width, ${at}`).toBeCloseTo(Math.min(300, under.width), 0);
@@ -1037,7 +1073,6 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 
   test(`Messages sits as VM Website's Messages board draws it (${name})`, async ({ page }) => {
-    test.setTimeout(120_000);
     const scene: Scene = { member: true, directMessages: true, pages: true, dms: {} };
     const live = await standIns(page, () => scene);
     await signInMember(page, "community-boards-messages");
@@ -1067,9 +1102,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const ring = row.locator(".mf-community-mark");
       await expect.soft(ring, `a blocked row's mark, ${at}`).toHaveCount(1);
       if (await ring.count()) {
-        const drawn = await boxOf(ring, "the mark");
-        expect.soft([drawn.width, drawn.height], `the mark, ${at}`).toEqual([42, 42]);
-        expect.soft(drawn.x, `the mark before the name, ${at}`).toBeLessThan((await boxOf(row.getByText("[Member name]"), "the name")).x);
+        const drawn = await boxesOf(page, { ring, name: row.getByText("[Member name]") });
+        expect.soft([drawn.ring.width, drawn.ring.height], `the mark, ${at}`).toEqual([42, 42]);
+        expect.soft(drawn.ring.x, `the mark before the name, ${at}`).toBeLessThan(drawn.name.x);
       }
       const unblock = row.getByRole("button", { name: "Unblock" });
       expect.soft((await boxOf(unblock, "Unblock")).height, `Unblock, ${at}`).toBeCloseTo(40, 0);
@@ -1108,11 +1143,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       });
       const icon = await boxOf(options.locator("svg"), "the options' icon");
       expect.soft([icon.width, icon.height], `the options' icon, ${at}`).toEqual([20, 20]);
-      await options.hover();
-      expect.soft(await styleOf(options, ["color", "background-color"]), `the options hovered, ${at}`).toEqual({
-        color: tokens.strong,
-        "background-color": await computed(page, "background-color", "var(--mf-color-wash)"),
-      });
+      const wash = await computed(page, "background-color", "var(--mf-color-wash)");
+      await expectHovered(options, { color: tokens.strong, "background-color": wash }, `the options hovered, ${at}`);
       // CM31: the menu's item on the page's line.
       await options.click();
       const item = head.getByRole("button", { name: "Block J Tone" });
@@ -1138,7 +1170,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const foot = conversation.locator(".mf-community-composer-foot");
       await expect(foot).toContainText("10 characters too long");
       await expect.soft(foot.locator("span"), `the foot's parts, ${at}`).toHaveCount(1);
-      expect.soft((await boxOf(foot, "the foot")).height, `the foot, ${at}`).toBeCloseTo((await boxOf(foot.getByText(/characters too long/), "the count")).height, 0);
+      const counted = await boxesOf(page, { foot, count: foot.getByText(/characters too long/) });
+      expect.soft(counted.foot.height, `the foot, ${at}`).toBeCloseTo(counted.count.height, 0);
       await write.fill("");
 
       // CM28: blocked, no one is online, though the socket names them: no "Online now", no dot.
@@ -1220,9 +1253,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await expect.soft(edit.getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
       await expect.soft(page.getByRole("dialog")).toHaveCount(0);
       const settings = page.getByRole("region", { name: "Community settings" });
-      const listBox = await boxOf(list, "the list");
-      const editBox = await boxOf(edit, "the editor");
-      const settingsBox = await boxOf(settings, "the settings");
+      const { list: listBox, edit: editBox, settings: settingsBox } = await boxesOf(page, { list, edit, settings });
       expect.soft(await styleOf(edit, ["padding-top"]), at).toEqual({ "padding-top": "18px" });
       if (size.width === 1440) {
         expect.soft(editBox.width, at).toBeCloseTo(360, 0);

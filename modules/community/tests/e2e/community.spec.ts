@@ -4,17 +4,26 @@
 // screen, its New channel card and both pages have nothing serious for axe, in both themes.
 import { randomBytes } from "node:crypto";
 
-import { expect, test, type Page, type WebSocket } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { PASSWORD, THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
-/** The page's live socket, once it has asked to watch `slug`. */
-async function watching(page: Page, path: string, slug: string): Promise<WebSocket> {
-  const opened = page.waitForEvent("websocket", { predicate: (socket) => socket.url().includes("/api/community/live") });
+// Three browsers, an admin's sign-in and five axe runs: 10 seconds in CI, 24 on a PC, past the usual 30 on a busy one.
+test.describe.configure({ timeout: 90_000 });
+
+/** `path`, once its live socket has asked to watch `slug`. The frame is listened for from the socket's
+ * first moment: the page can send it before it has finished loading, and one waited for after was
+ * missed for good. */
+async function watching(page: Page, path: string, slug: string): Promise<void> {
+  let asked = false;
+  page.on("websocket", (socket) => {
+    if (!socket.url().includes("/api/community/live")) return;
+    socket.on("framesent", (frame) => {
+      if (String(frame.payload).includes(`"watch":"${slug}"`)) asked = true;
+    });
+  });
   await page.goto(path);
-  const socket = await opened;
-  await socket.waitForEvent("framesent", { predicate: (frame) => String(frame.payload).includes(`"watch":"${slug}"`) });
-  return socket;
+  await expect.poll(() => asked, { message: `the live socket watches #${slug}`, timeout: 15_000 }).toBe(true);
 }
 
 for (const [name, canvas] of Object.entries(THEMES)) {
