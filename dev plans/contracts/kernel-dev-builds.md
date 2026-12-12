@@ -19,6 +19,7 @@ pr: — (read from GitHub just before the push)
   - `^0.1.0-dev.1` is `>=0.1.0-dev.1 <0.2.0`, and `~1.2.4-rc.1` is `>=1.2.4-rc.1 <1.3.0`.
   - `>=`, `>`, `<=` and `<` compare with such a bound by precedence.
   - Every range that was readable before reads the same, so `^0.1` still takes every dev build.
+- **`mechframe check`** names each copied module whose `requires.kernel` the lock's kernel doesn't meet, and exits 1 (`kernel_unmet` in `--json`). A range it can't read is a manifest that doesn't validate: exit 2.
 - **A module that calls what a build added** requires `^0.1.0-dev.N`. This PR makes these require `^0.1.0-dev.1`, each with a patch bump:
   - community 0.2.3 (`session_live`);
   - downloads 0.1.7 (pins, `anyOf`, `jobs.oldest`);
@@ -34,10 +35,10 @@ None. The lock file already records the kernel's version (SPEC 13). `mechframe u
 ## 4. Files
 
 - `kernel/kernel.json`, `kernel/backend/kernel/version.py`, `kernel/web/src/version.ts` and `kernel/openapi.json` (generated);
-- `cli/mechframe/ranges.py`, with `cli/tests/test_ranges.py`, `test_add_remove.py` and `test_catalog.py`;
+- `cli/mechframe/ranges.py` and `check.py`, with `cli/tests/test_ranges.py`, `test_check.py`, `test_add_remove.py` and `test_catalog.py`; `cli/README.md`;
 - `tests/test_kernel_requires.py` (new);
 - the five modules' `module.json`, `CHANGELOG.md` and `openapi.json` (the version only), downloads' `MODULE.md`, and `modules/_template/module.json`;
-- SPEC 13 and the change log; decision 0102;
+- SPEC 12 (`check`), 13 and the change log; decision 0102;
 - the generated `catalog.json` and `docs/HOST-VARIABLES.md`.
 
 ## 5. Conventions this follows
@@ -48,7 +49,7 @@ SPEC 5 and 13 (semver; the lock file); decisions 0050 (ranges, `add`) and 0053 (
 
 - **Minor bumps per change.** Not taken (the owner): under 0.x a minor breaks, so every `^0.1` would refuse the new kernel.
 - **Setting the 1.0.0 policy.** That's the freeze's (decision 0091). At release the kernel becomes `1.0.0`, every module requires `^1.0`, and these bounds go.
-- **Upgrading installed modules.** There's no `mechframe upgrade <module>` yet. `check` reports an installed module whose range the site's kernel no longer meets, as it already does.
+- **Upgrading installed modules.** There's no `mechframe upgrade <module>` yet. `check` fails a site whose kernel an installed module's range doesn't take; it upgrades nothing.
 
 ## 7. Acceptance
 
@@ -56,6 +57,7 @@ SPEC 5 and 13 (semver; the lock file); decisions 0050 (ranges, `add`) and 0053 (
 2. `add` refuses a module that needs `^0.1.0-dev.2` on a `0.1.0-dev.1` site.
 3. The guard fails on today's manifests (seen: `_template`, community, downloads, featured, media and shop), and passes once they require `^0.1.0-dev.1`.
 4. Every module takes the kernel `0.1.0-dev.1`.
+5. `check` exits 1 on a site whose lock says `0.1.0-dev.0` and that holds a module needing `^0.1.0-dev.1` (seen passing with exit 0 first; Codex on #250).
 
 ## 8. Open questions
 

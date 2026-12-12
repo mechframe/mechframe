@@ -4,12 +4,15 @@
 - Each recorded file: edited or missing; each file in a copied folder the lock
   doesn't record: added.
 - Each copy's version against the checkout's: behind, or not in this checkout.
+- Each module's `requires.kernel` against the kernel the lock records, as
+  `mechframe add` compares them: a module copied in without `add`, or left
+  beside an older kernel, is named (decision 0102).
 - Every open advisory in `advisories.json` for the site's versions (the K5
   contract's change 1).
 
 Edits and versions behind are reported, not failures. It exits 2 when the
-lock or a copied manifest doesn't validate, 1 on an open high or critical
-advisory, and 0 otherwise.
+lock or a copied manifest doesn't validate, 1 on a module the site's kernel
+doesn't meet or an open high or critical advisory, and 0 otherwise.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from mechframe import layout, lock, versions
+from mechframe import layout, lock, ranges, versions
 from mechframe.hashes import digest
 from mechframe.source import (
     ROOT,
@@ -39,6 +42,15 @@ class Behind:
     latest: str
 
 
+@dataclass(frozen=True)
+class Unmet:
+    """A module whose `requires.kernel` the site's kernel doesn't meet."""
+
+    id: str
+    needs: str
+    kernel: str
+
+
 @dataclass
 class Report:
     site: Path
@@ -48,13 +60,23 @@ class Report:
     added: list[str] = field(default_factory=list)
     behind: list[Behind] = field(default_factory=list)
     unknown: list[str] = field(default_factory=list)
+    unmet: list[Unmet] = field(default_factory=list)
     advisories: list[dict[str, Any]] = field(default_factory=list)
     versions: dict[str, str] = field(default_factory=dict)
+
+    def failures(self) -> list[str]:
+        """Why the site fails, when its lock and its manifests validate."""
+        found = []
+        if self.unmet:
+            found.append("a module the site's kernel doesn't meet")
+        if any(entry["severity"] in FAILING for entry in self.advisories):
+            found.append("an open high or critical advisory")
+        return found
 
     def exit_code(self) -> int:
         if self.problems:
             return 2
-        return 1 if any(entry["severity"] in FAILING for entry in self.advisories) else 0
+        return 1 if self.failures() else 0
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -68,6 +90,9 @@ class Report:
                 {"id": each.id, "copy": each.copy, "latest": each.latest} for each in self.behind
             ],
             "not_in_checkout": self.unknown,
+            "kernel_unmet": [
+                {"id": each.id, "needs": each.needs, "kernel": each.kernel} for each in self.unmet
+            ],
             "advisories": self.advisories,
             "exit": self.exit_code(),
         }
@@ -93,6 +118,12 @@ class Report:
         ]
         if self.unknown:
             found.append(listed("Not in this checkout", self.unknown))
+        if self.unmet:
+            found.append("Kernel not met:")
+            found += [
+                f"  {each.id} needs the kernel {each.needs}; the site's is {each.kernel}"
+                for each in self.unmet
+            ]
         if self.advisories:
             found.append("Advisories:")
             for entry in self.advisories:
@@ -102,28 +133,41 @@ class Report:
                 )
         else:
             found.append("Advisories: none open")
-        verdict = "failed: an open high or critical advisory" if self.exit_code() else "passed"
+        failures = self.failures()
+        verdict = f"failed: {'; '.join(failures)}" if failures else "passed"
         return [*found, f"Result: {verdict}"]
 
 
-def _manifest_problems(site: Path, data: dict[str, Any], root: Path) -> list[str]:
-    found = []
-    targets = [("kernel", "backend/kernel/kernel.json")]
+def _manifests(report: Report, site: Path, data: dict[str, Any], root: Path) -> None:
+    """Each copied manifest against its schema, and each module's against the
+    kernel the lock records."""
+    kernel = data["kernel"]["version"]
+    targets = [("kernel", "kernel", "backend/kernel/kernel.json")]
     targets += [
-        ("module", f"backend/modules/{package(module_id)}/module.json")
-        for module_id in data["modules"]
+        ("module", module_id, f"backend/modules/{package(module_id)}/module.json")
+        for module_id in sorted(data["modules"])
     ]
-    for schema, target in targets:
+    for schema, name, target in targets:
         path = site / target
         if not path.is_file():
             continue  # the hashes name it as missing
         try:
             manifest = load_json(path)
         except (OSError, UnicodeDecodeError, ValueError) as error:
-            found.append(f"{target}: can't be read as JSON ({error})")
+            report.problems.append(f"{target}: can't be read as JSON ({error})")
             continue
-        found += [f"{target}: {problem}" for problem in schema_problems(schema, manifest, root)]
-    return found
+        problems = schema_problems(schema, manifest, root)
+        report.problems += [f"{target}: {problem}" for problem in problems]
+        if problems or schema == "kernel":
+            continue
+        needs = manifest["requires"]["kernel"]
+        try:
+            met = ranges.satisfies(kernel, needs)
+        except ranges.RangeError as error:
+            report.problems.append(f"{target}: requires.kernel: {error}")
+            continue
+        if not met:
+            report.unmet.append(Unmet(name, needs, kernel))
 
 
 def _files(report: Report, site: Path, recorded: dict[str, str], copies: list[layout.Copy]) -> None:
@@ -168,7 +212,7 @@ def check(site: Path, root: Path = ROOT) -> Report:
     report.versions = {"kernel": data["kernel"]["version"]} | {
         module_id: entry["version"] for module_id, entry in sorted(data["modules"].items())
     }
-    report.problems = _manifest_problems(site, data, root)
+    _manifests(report, site, data, root)
 
     _files(report, site, data["kernel"]["files"], layout.kernel_copies())
     for module_id, entry in sorted(data["modules"].items()):
