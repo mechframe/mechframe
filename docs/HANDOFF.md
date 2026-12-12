@@ -22,13 +22,16 @@ Overwritten every session. This one: 2026-12-11, Claude Code on the owner's mach
   - part 2: #247, `jobs.oldest`, decision 0100, downloads 0.1.6, in;
   - part 3: #249, `kernel.session_live`, decision 0101, community 0.2.2, in;
   - part 4: #250, the kernel's dev builds, decision 0102, in: `0.1.0-dev.1` holds DA16 too. Each kernel contract change steps the build; invites make it `0.1.0-dev.2`.
-- **Step 2b** waits for the owner's CORS and VM Website's measures. **K2 step 9's web** waits for VM Website's sign-in boards. **The v1.0 gate's** answers stand; the freeze is the owner's word.
+- **Step 2b** waits for the owner's CORS and VM Website's measures. **K2 step 9's web** can start: VM Website's sign-in boards are ready (Next, 3). **The v1.0 gate's** answers stand; the freeze is the owner's word.
 
 ## Next
 
 1. **K2 step 10's invites**, to the contract approved 2026-12-12 (`dev plans/contracts/k2-invites-and-keys.md`, part A). API keys wait for the first thing that needs one. Roster's "Invite an artist" waits on invites. `test_every_step_up_action_is_marked`'s 3 API-key cases wait on the keys.
 2. Fold in the side lane's results. Republish the ledger after each step change.
-3. K2 step 9's web once VM Website's boards are drawn.
+3. K2 step 9's web (Google sign-in, Connected accounts): VM Website's boards are ready (2026-12-12). Every state, the words and six asks are in `C:\DEV\VM Website\dev plans\2026-12-12-k2-signin-boards.md`; the boards are `design/site/Auth.dc.html` and `Account.dc.html` at 65561bc. Read first, never edit there.
+   - KS1, Google on `/sign-up` too, goes past `dev plans/contracts/k2-oauth.md`, which names the sign-in page only: it's relayed as the owner's pick, so confirm it with the owner and write it in the contract.
+   - KS2, a page instead of JSON when a browser meets a refusal at `/oauth/{provider}/start` or `/callback`, changes the backend.
+   - KS3, on to `/account` after `?link=google`; KS4, the toast; KS5, no Connect before the email is confirmed; KS8, Google's own G and its fixed colours.
 
 ## Open questions for the owner
 

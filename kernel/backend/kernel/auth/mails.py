@@ -90,6 +90,15 @@ TEMPLATES: dict[str, Template] = {
         "reset your password if you've forgotten it.\n\n"
         "If it wasn't you, there's nothing to do.\n",
     ),
+    "kernel.invite": Template(
+        "You're invited to join $site_name",
+        "$sender has invited you to join $site_name. Your role there will be $role.\n\n"
+        "To accept, open this link within $days days and choose a password:\n\n"
+        "$link\n\n"
+        "The link works once and is for this address only.\n\n"
+        "If you weren't expecting this, ignore this message: nothing is made until you "
+        "accept.\n",
+    ),
     "kernel.password_reset": Template(
         "Reset your $site_name password",
         "Someone asked to reset the password of your $site_name account. "

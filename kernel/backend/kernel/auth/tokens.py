@@ -79,6 +79,21 @@ async def void(db: AsyncSession, user_id: uuid.UUID, purposes: Iterable[str]) ->
     )
 
 
+async def void_invites_to(db: AsyncSession, role: str) -> None:
+    """Use up every live invite to this role (decision 0099). The caller
+    holds the role's row lock, as deleting a role does, and commits."""
+    await db.execute(
+        update(Token)
+        .where(
+            Token.purpose == "invite",
+            Token.data["role"].astext == role,
+            Token.used_at.is_(None),
+        )
+        .values(used_at=clock.now())
+        .execution_options(synchronize_session=False)
+    )
+
+
 async def owner_of(db: AsyncSession, purpose: str, token: str) -> uuid.UUID | None:
     """Whose live token this is, locking nothing: a route that must lock the
     account before the token (so every path takes rows in one order) asks

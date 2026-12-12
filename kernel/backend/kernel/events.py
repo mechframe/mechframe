@@ -191,8 +191,8 @@ class UserCreated(Payload):
 @payload("auth.user.verified", v=2)
 class UserVerified(Payload):
     """An account's address was confirmed: sign-up's link, a reset that
-    confirmed it, an email change's confirmation, or an outside sign-in's
-    verified address. Version 2 names the address (decision 0079), so a
+    confirmed it, an email change's confirmation, an outside sign-in's
+    verified address, or an invite accepted. Version 2 names the address (decision 0079), so a
     listener hears which one was confirmed, not whichever the account holds
     by the time the delivery runs."""
 

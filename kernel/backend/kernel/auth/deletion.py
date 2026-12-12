@@ -228,6 +228,13 @@ async def _delete_one(ctx: jobs.Context, user_id: uuid.UUID) -> None:
             ready = await exports.forget(db, user_id)
             await moderation.forget(db, user_id)
             if confirmed:
+                # Invites sent to the address: it was theirs (decision 0099).
+                await db.execute(
+                    delete(Token).where(
+                        Token.purpose == "invite",
+                        Token.email_normal == accounts.normal_email(email),
+                    )
+                )
                 await queue_message(db, email, *deleted_mail())
             await db.execute(delete(User).where(User.id == user_id))
             audit.record_by_kernel(

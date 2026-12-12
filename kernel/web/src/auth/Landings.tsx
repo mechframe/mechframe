@@ -1,22 +1,26 @@
 /**
  * The pages a link in the kernel's mail opens (K4 contract §2): confirming
- * an address, signing in by link, choosing a new password, confirming or
+ * an address, signing in by link, choosing a new password, accepting an
+ * invite (decision 0099), confirming or
  * undoing an email change, removing a second factor someone else added, and
  * unsubscribing. Each takes its `?token=` out of the address bar first, and
  * acts only when the person presses its button, never on load: mail
  * scanners open links (auth-api.md). None of them signs anybody in but the
  * sign-in link, whose answer may still ask for the second step.
  */
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 
 import { ApiProblem, api, useApiQuery } from "../api/client";
+import type { components } from "../api/schema";
 import { useTitle } from "../app/pages/KernelPages";
 import { Seo } from "../seo/Seo";
 import { refreshSession, useSession, type SessionUser } from "../session/session";
+import { useSite } from "../site/site";
 import { Button } from "../ui/Button";
 import { Field, Input } from "../ui/Field";
+import { LoadError } from "../ui/LoadError";
 import { AuthPanel, FormError } from "./AuthFrame";
 import { PASSWORD_HINT } from "./SignUp";
 import { SecondStep, useSignedIn, type Method } from "./SignIn";
@@ -230,6 +234,130 @@ export function ResetPassword() {
               Ask for a new link
             </Link>
           </p>
+        </AuthPanel>
+      )}
+    </>
+  );
+}
+
+const INVITE_OVER = "This invite was used already, was taken back, or is more than 7 days old. Ask whoever invited you for a new one.";
+
+/**
+ * `/auth/invite` (decision 0099): the invite's address and role, read without
+ * changing anything, then a password in the sign-up page's look. The account
+ * is made on the press and signed in nowhere, as a reset leaves it.
+ */
+export function AcceptInvite() {
+  const token = useAddressToken();
+  const session = useSession();
+  const site = useSite();
+  const heading = useTitle("Accept your invite");
+  const { checked, check } = useChecked();
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // Once accepted, the invite as it was: reading the session again empties the
+  // cache of what was read before, and the link has nothing left to offer.
+  const [taken, setTaken] = useState<components["schemas"]["InviteOffer"] | null>(null);
+  const [finished, setFinished] = useState(false);
+  const [there, setThere] = useState(false);
+  const offer = useQuery({
+    queryKey: ["invite", token],
+    enabled: Boolean(token) && !taken,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const { data } = await api.POST("/api/auth/invites/read", { body: { token } });
+      if (!data) throw ApiProblem.unreachable();
+      return data;
+    },
+  });
+
+  const accept = (event: SubmitEvent) => {
+    event.preventDefault();
+    setPasswordError(password.length >= 12 ? "" : "Use at least 12 characters.");
+    if (password.length < 12) return;
+    setBusy(true);
+    setError("");
+    void (async () => {
+      try {
+        await api.POST("/api/auth/invites/accept", { body: { token, password } });
+        setTaken(offer.data ?? null);
+        // A claimed account's sessions ended, this browser's maybe among them.
+        await check();
+        setFinished(true);
+      } catch (caught) {
+        if (!(caught instanceof ApiProblem)) throw caught;
+        if (caught.code === "auth.password_rejected") setPasswordError(caught.detail || "Choose another password.");
+        else {
+          setThere(caught.code === "auth.invite_has_account");
+          setError(
+            said(caught, {
+              "auth.token_invalid": INVITE_OVER,
+              "auth.invite_has_account": "This address has an account now. Sign in to it, and ask whoever invited you to give it the role.",
+            }),
+          );
+        }
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
+  const invite = taken ?? offer.data;
+  const over = !token ? NO_TOKEN : offer.error instanceof ApiProblem && offer.error.code === "auth.token_invalid" ? INVITE_OVER : "";
+  return (
+    <>
+      <Seo title={heading} noindex />
+      {finished && invite ? (
+        <AuthPanel title="Your account is ready" lead={`Sign in as ${invite.email} with the password you just chose.`} step="done" focus>
+          <Checked checked={checked} onRetry={() => void check()}>
+            {session.status === "signed-in" ? (
+              <p className="mf-auth-note">
+                You&apos;re signed in as {session.user.email} in this browser. <Link className="mf-text-link" to="/account">Sign out of it first</Link>.
+              </p>
+            ) : (
+              <p className="mf-auth-note">
+                <Link className="mf-text-link" to="/sign-in" state={{ email: invite.email }}>
+                  Sign in
+                </Link>
+              </p>
+            )}
+          </Checked>
+        </AuthPanel>
+      ) : invite ? (
+        <AuthPanel title="You're invited" lead={`Join ${site?.name ?? "this site"}. Your role will be ${invite.role_name}. Choose a password to make your account.`} step="ask">
+          <form className="mf-auth-form" noValidate onSubmit={accept}>
+            <Field label="Email" size="large" hint="Your invite is for this address.">
+              <Input type="email" name="email" autoComplete="username" value={invite.email} readOnly />
+            </Field>
+            <Field label="Password" size="large" hint={PASSWORD_HINT} error={passwordError}>
+              <Input
+                type="password"
+                name="new-password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                }}
+              />
+            </Field>
+            <FormError>{error}</FormError>
+            <Button type="submit" variant="primary" size="large" disabled={busy}>
+              Create account
+            </Button>
+          </form>
+          {there ? <SignInLink words="Go to sign in" /> : null}
+        </AuthPanel>
+      ) : over ? (
+        <AuthPanel title="This invite is over" lead={over} step="over">
+          <SignInLink words="Have an account? Sign in" />
+        </AuthPanel>
+      ) : offer.error ? (
+        <LoadError what="Your invite" error={offer.error} onRetry={() => void offer.refetch()} />
+      ) : (
+        <AuthPanel title="Your invite" lead="Opening your invite…" step="reading">
+          {null}
         </AuthPanel>
       )}
     </>

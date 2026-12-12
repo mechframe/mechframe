@@ -142,6 +142,7 @@ describe("the activity log", () => {
       "auth.name_changed",
       "auth.user.",
       "auth.role.",
+      "auth.invite.",
     ]);
     // Pressed again, a kind lets go: All.
     await userEvent.click(within(kinds).getByRole("button", { name: /Accounts and roles/ }));

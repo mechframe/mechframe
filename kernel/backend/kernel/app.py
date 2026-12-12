@@ -126,6 +126,8 @@ from kernel.auth.exports import MAKE as MAKE_EXPORT
 from kernel.auth.exports import PRUNE as PRUNE_EXPORTS
 from kernel.auth.exports import router as exports_router
 from kernel.auth.factor_undo import router as factor_undo_router
+from kernel.auth.invites import PRUNE as PRUNE_INVITES
+from kernel.auth.invites import router as invites_router
 from kernel.auth.mails import TEMPLATES as KERNEL_MAILS
 from kernel.auth.names import router as names_router
 from kernel.auth.oauth_routes import admin_router as oauth_admin_router
@@ -177,7 +179,8 @@ log = logging.getLogger(__name__)
 #: (decision 0037), the notices (decision 0038) and closed moderation cases
 #: (decision 0039), publishing what's due, rebuilding site search on
 #: demand, making and pruning the account's exports (decision 0052), and
-#: pruning the uploads nobody finished (decision 0080).
+#: pruning the uploads nobody finished (decision 0080) and the invites long
+#: over (decision 0099).
 KERNEL_JOBS: tuple[jobs.Job, ...] = (
     email.SEND_MAIL,
     jobs.PRUNE,
@@ -191,6 +194,7 @@ KERNEL_JOBS: tuple[jobs.Job, ...] = (
     MAKE_EXPORT,
     PRUNE_EXPORTS,
     uploads.PRUNE,
+    PRUNE_INVITES,
 )
 
 #: The kernel's own listeners: site search hearing content published and
@@ -556,6 +560,7 @@ def create_app(
     app.include_router(oauth_admin_router, prefix="/api/kernel")
     app.include_router(auth_router, prefix="/api/auth")
     app.include_router(sign_up_router, prefix="/api/auth")
+    app.include_router(invites_router, prefix="/api/auth")
     app.include_router(codes_router, prefix="/api/auth")
     app.include_router(resets_router, prefix="/api/auth")
     app.include_router(email_change_router, prefix="/api/auth")

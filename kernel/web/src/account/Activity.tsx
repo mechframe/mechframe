@@ -19,6 +19,7 @@ type Entry = components["schemas"]["OwnActivityEntry"];
 /** What each of auth's entries says, as the person reads it. */
 export const DONE: Readonly<Record<string, string>> = {
   "auth.sign_up": "Created the account",
+  "auth.invite.accepted": "Accepted an invite",
   "auth.email_verified": "Confirmed the email",
   "auth.verification_resent": "Asked for a new confirmation link",
   "auth.sign_in": "Signed in",

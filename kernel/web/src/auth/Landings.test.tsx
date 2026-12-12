@@ -287,3 +287,99 @@ describe("unsubscribing", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This link isn't one this site sent.");
   });
 });
+
+describe("accepting an invite (decision 0099)", () => {
+  const READ = "POST /api/auth/invites/read";
+  const ACCEPT = "POST /api/auth/invites/accept";
+  const OFFER = { status: 200, body: { email: "new@site.test", role: "artist", role_name: "Artist", ends_at: "2027-01-01T00:00:00Z" } };
+  const SIGNED_OUT = { "GET /api/auth/session": { status: 200, body: { user: null } } };
+
+  it("shows whose it is and the role, takes a password, and hands the address to sign in", async () => {
+    const { sent } = routedFetch({ ...SIGNED_OUT, [READ]: OFFER, [ACCEPT]: { status: 200, body: { status: "invite_accepted" } } });
+    const { router } = renderApp({ path: "/auth/invite?token=i-1" });
+    const address = await screen.findByLabelText("Email");
+    // The page opening isn't a step the person took, so its heading is left unringed.
+    expect(screen.getByRole("heading", { level: 1, name: "You're invited" })).not.toHaveFocus();
+    expect(at(router)).toBe("/auth/invite");
+    expect(screen.getByText(/Your role will be Artist/)).toBeInTheDocument();
+    expect(address).toHaveValue("new@site.test");
+    expect(address).toHaveAttribute("readonly");
+    // Read alone: opening the link, as a mail scanner does, makes nothing.
+    expect(sent.map((request) => new URL(request.url).pathname)).toEqual(["/api/auth/invites/read"]);
+    expect(await sent[0]?.clone().json()).toEqual({ token: "i-1" });
+    await userEvent.type(screen.getByLabelText("Password"), "copper heron valley");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Your account is ready" })).toHaveFocus();
+    const posted = sent.find((request) => request.url.endsWith("/accept"));
+    expect(await posted?.clone().json()).toEqual({ token: "i-1", password: "copper heron valley" });
+    await userEvent.click(await screen.findByRole("link", { name: "Sign in" }));
+    expect(await screen.findByLabelText("Email")).toHaveValue("new@site.test");
+    expect(at(router)).toBe("/sign-in");
+  });
+
+  it("says one that's used, revoked or old is over, and asks for nothing", async () => {
+    routedFetch({ [READ]: problem(400, "auth.token_invalid") });
+    renderApp({ path: "/auth/invite?token=old" });
+    expect(await screen.findByRole("heading", { level: 1, name: "This invite is over" })).toBeInTheDocument();
+    expect(screen.getByText(/Ask whoever invited you for a new one/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  it("says a link without its code, and asks the server nothing", async () => {
+    const { fetch } = routedFetch({});
+    renderApp({ path: "/auth/invite" });
+    expect(await screen.findByText(/This link is missing its code/)).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("offers another try when it can't be read", async () => {
+    let tries = 0;
+    routedFetch({ [READ]: () => (++tries === 1 ? problem(503, "kernel.busy") : OFFER) });
+    renderApp({ path: "/auth/invite?token=i-1" });
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "You're invited" })).toBeInTheDocument();
+  });
+
+  it("asks for 12 characters, puts a rejected password on its field, and says one that ended meanwhile", async () => {
+    let tries = 0;
+    const { sent } = routedFetch({
+      [READ]: OFFER,
+      [ACCEPT]: () => {
+        tries += 1;
+        return tries === 1 ? problem(422, "auth.password_rejected") : problem(400, "auth.token_invalid");
+      },
+    });
+    renderApp({ path: "/auth/invite?token=i-1" });
+    await userEvent.type(await screen.findByLabelText("Password"), "short");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(expect.stringContaining("Use at least 12 characters.") as string);
+    expect(sent).toHaveLength(1);
+    await userEvent.type(screen.getByLabelText("Password"), " and longer now");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(expect.stringContaining("Refused.") as string);
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ask whoever invited you for a new one.");
+  });
+
+  it("sends someone whose address has an account by now to sign in", async () => {
+    routedFetch({ [READ]: OFFER, [ACCEPT]: problem(409, "auth.invite_has_account") });
+    renderApp({ path: "/auth/invite?token=i-1" });
+    await userEvent.type(await screen.findByLabelText("Password"), "copper heron valley");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This address has an account now.");
+    expect(screen.getByRole("link", { name: "Go to sign in" })).toHaveAttribute("href", "/sign-in");
+  });
+
+  it("tells someone signed in as another person to sign out first, as signing in would only send them home", async () => {
+    const me = testUser({ email: "me@site.test" });
+    routedFetch({ [READ]: OFFER, [ACCEPT]: { status: 200, body: { status: "invite_accepted" } }, "GET /api/auth/session": { status: 200, body: { user: me } } });
+    renderApp({ path: "/auth/invite?token=i-1", session: me });
+    await userEvent.type(await screen.findByLabelText("Password"), "copper heron valley");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText(/You're signed in as me@site\.test in this browser/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign out of it first" })).toHaveAttribute("href", "/account");
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  });
+});

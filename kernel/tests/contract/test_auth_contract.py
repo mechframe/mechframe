@@ -442,6 +442,8 @@ async def test_every_step_up_action_is_marked(api: Api) -> None:
         "POST /api/auth/admin/roles",
         "PUT /api/auth/admin/roles/{id}",
         "DELETE /api/auth/admin/roles/{id}",
+        "POST /api/auth/admin/invites",
+        "POST /api/auth/admin/invites/{id}/resend",
     }
     if not expected <= listed:
         raise NotBuilt(f"not built yet: {sorted(expected - listed)}")
@@ -754,6 +756,101 @@ async def test_the_last_owner_stays(api: Api) -> None:
         f"/api/auth/admin/users/{owner.id}/roles", json={"roles": ["admin"]}
     )
     assert (demote.status_code, demote.json()["code"]) == (409, "auth.last_owner")
+
+
+# An invite works once, for 7 days, on its sender's rank (14.7, decision 0099)
+
+INVITES = "/api/auth/admin/invites"
+
+
+async def _invited(api: Api, email: str, role: str = "editor") -> str:
+    """The token of an invite an owner sends to the address, on a browser of their own."""
+    staff = api.another_browser()
+    await staff.signed_in_as(await api.make_user(roles=["owner"], totp=True))
+    sent = await staff.http.post(INVITES, json={"email": email, "role": role})
+    assert sent.status_code == 201, sent.text
+    mail = (await api.last_mail(email))["text"]
+    token = token_in(mail, "/auth/invite")
+    assert token not in sent.text
+    return token
+
+
+async def _accepts(api: Api, token: str, password: str = NEW_PASSWORD) -> tuple[int, str | None]:
+    response = await api.http.post(
+        "/api/auth/invites/accept", json={"token": token, "password": password}
+    )
+    return response.status_code, response.json().get("code")
+
+
+async def test_an_invite_makes_one_account_with_its_role_and_signs_nobody_in(api: Api) -> None:
+    email = f"invited-{uuid.uuid4().hex[:8]}@site.test"
+    token = await _invited(api, email)
+    for _ in range(2):  # a mail scanner's visit, then the person's
+        read = await api.http.post("/api/auth/invites/read", json={"token": token})
+        assert (read.status_code, read.json()["email"], read.json()["role"]) == (
+            200,
+            email,
+            "editor",
+        )
+    assert await _accepts(api, token) == (200, None)
+    assert api.session_cookie is None
+    assert await _accepts(api, token, OTHER_PASSWORD) == (400, "auth.token_invalid")
+    signed = await api.http.post(
+        "/api/auth/sign-in", json={"email": email, "password": NEW_PASSWORD}
+    )
+    user = signed.json()["user"]
+    assert (user["roles"], user["verified"]) == (["editor", "member"], True)
+
+
+async def test_an_invite_lasts_7_days(api: Api) -> None:
+    first, second = (f"invited-{uuid.uuid4().hex[:8]}@site.test" for _ in range(2))
+    lasting, late = await _invited(api, first), await _invited(api, second)
+    await api.advance(7 * DAY - MINUTE)
+    assert await _accepts(api, lasting) == (200, None)
+    await api.advance(2 * MINUTE)
+    assert await _accepts(api, late) == (400, "auth.token_invalid")
+
+
+async def test_an_admin_cant_invite_above_what_they_hold(api: Api) -> None:
+    """`owner` by anyone, and a role by someone who lacks what it carries."""
+    owner_side, admin_side = api.another_browser(), api.another_browser()
+    await owner_side.signed_in_as(await api.make_user(roles=["owner"], totp=True))
+    await admin_side.signed_in_as(await api.make_user(roles=["admin"], totp=True))
+    held = (await admin_side.who() or {})["permissions"]
+    declared = [
+        item["key"]
+        for item in (await owner_side.http.get("/api/auth/admin/roles")).json()["permissions"]
+    ]
+    beyond = next(key for key in declared if key not in held)
+    role = {"id": f"r-{uuid.uuid4().hex[:10]}", "name": "Above", "permissions": [beyond]}
+    assert (await owner_side.http.post("/api/auth/admin/roles", json=role)).status_code == 201
+    email = f"invited-{uuid.uuid4().hex[:8]}@site.test"
+    for browser, wanted, expected in (
+        (admin_side, role["id"], (403, "auth.role_not_yours")),
+        (owner_side, "owner", (422, "auth.invite_not_owner")),
+    ):
+        refused = await browser.http.post(INVITES, json={"email": email, "role": wanted})
+        assert (refused.status_code, refused.json()["code"]) == expected
+    assert await api.mail(email) == []
+
+
+async def test_an_invite_takes_an_unconfirmed_account_from_whoever_made_it(api: Api) -> None:
+    squatter = await api.make_user(verified=False)
+    theirs = api.another_browser()
+    await theirs.signed_in_as(squatter)
+    token = await _invited(api, squatter.email)
+    assert await _accepts(api, token) == (200, None)
+    assert await theirs.who() is None
+    assert (await theirs.sign_in(squatter)).status_code == 401
+    assert (await api.sign_in(squatter, NEW_PASSWORD)).status_code == 200
+
+
+async def test_an_invite_is_refused_for_an_address_with_an_account(api: Api) -> None:
+    member = await api.make_user()
+    await api.signed_in_as(await api.make_user(roles=["owner"], totp=True))
+    refused = await api.http.post(INVITES, json={"email": member.email, "role": "editor"})
+    assert (refused.status_code, refused.json()["code"]) == (409, "auth.invite_has_account")
+    assert await api.mail(member.email) == []
 
 
 # 12. Each rate limit in 14.6 triggers at its threshold

@@ -7,7 +7,7 @@
 import type { Lazy } from "../slots/types";
 
 const landing =
-  (name: "VerifyEmail" | "SignInByLink" | "ResetPassword" | "ConfirmEmailChange" | "UndoEmailChange" | "UndoSecondFactor" | "Unsubscribe"): Lazy =>
+  (name: "VerifyEmail" | "SignInByLink" | "ResetPassword" | "AcceptInvite" | "ConfirmEmailChange" | "UndoEmailChange" | "UndoSecondFactor" | "Unsubscribe"): Lazy =>
   () =>
     import("../auth/Landings").then((screens) => ({ default: screens[name] }));
 
@@ -18,6 +18,7 @@ export const SCREENS: Readonly<Record<string, Lazy>> = {
   "/auth/verify": landing("VerifyEmail"),
   "/auth/link": landing("SignInByLink"),
   "/auth/reset": landing("ResetPassword"),
+  "/auth/invite": landing("AcceptInvite"),
   "/auth/email": landing("ConfirmEmailChange"),
   "/auth/email/undo": landing("UndoEmailChange"),
   "/auth/second-factor/undo": landing("UndoSecondFactor"),
@@ -28,6 +29,7 @@ export const SCREENS: Readonly<Record<string, Lazy>> = {
   "/account/activity": () => import("../account/Activity"),
   "/admin": () => import("../admin/Dashboard"),
   "/admin/people": () => import("../admin/People"),
+  "/admin/people/invites": () => import("../admin/Invites"),
   "/admin/roles": () => import("../admin/Roles"),
   "/admin/activity": () => import("../admin/Activity"),
   "/admin/moderation": () => import("../admin/Moderation"),

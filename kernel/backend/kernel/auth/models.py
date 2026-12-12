@@ -281,6 +281,13 @@ class Token(Base):
             unique=True,
             postgresql_where=text("purpose <> 'sign_in_code'"),
         ),
+        # One waiting invite per address (kernel_0022, decision 0099).
+        Index(
+            "uq_auth_token_live_invite",
+            "email_normal",
+            unique=True,
+            postgresql_where=text("purpose = 'invite' AND used_at IS NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()

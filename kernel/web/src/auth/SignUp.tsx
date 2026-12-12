@@ -60,7 +60,7 @@ export default function SignUp() {
           setError(
             said(caught, {
               "auth.sign_up_closed": "This site isn't taking new accounts right now.",
-              "auth.invite_required": "This site is invite-only: you need an invite to join.",
+              "auth.invite_required": "This site is invite-only. If you were invited, open the link in that email.",
             }),
           );
       } finally {
