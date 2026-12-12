@@ -18,19 +18,17 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-import sqlalchemy as sa
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem, audit, clock, lifecycle, markdown, search, server_copy
+from kernel import people as kernel_people
 from pages import addresses
 from pages.models import MAX_SEARCH_DESCRIPTION, Move, Page
 
 CONTENT_TYPE = "pages.page"
-#: The kernel's people, read for the name the last editor goes by.
-_people = sa.table("auth_user", sa.column("id"), sa.column("display_name"), sa.column("email"))
 #: What a save may change.
 FIELDS = (
     "title",
@@ -58,14 +56,8 @@ async def get(db: AsyncSession, page_id: uuid.UUID, *, lock: bool = False) -> Pa
 
 async def names(db: AsyncSession, people: set[uuid.UUID]) -> dict[uuid.UUID, str]:
     """The name each editor goes by: their display name, else their address."""
-    if not people:
-        return {}
-    rows = await db.execute(
-        select(_people.c.id, _people.c.display_name, _people.c.email).where(
-            _people.c.id.in_(people)
-        )
-    )
-    return {row.id: (row.display_name or row.email) for row in rows}
+    found = await kernel_people.by_ids(db, people)
+    return {each.id: each.display_name or each.email for each in found.values()}
 
 
 async def moves_of(db: AsyncSession, page_id: uuid.UUID) -> list[str]:

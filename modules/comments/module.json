@@ -1,7 +1,7 @@
 {
   "id": "comments",
   "name": "Comments",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "status": "experimental",
   "category": "community",
   "summary": "Discussions under posts and work",
@@ -14,7 +14,7 @@
     "Nobody can approve comments: a guest's, and anyone's first, wait for staff"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.2",
     "modules": {
       "reactions": "^0.2"
     }

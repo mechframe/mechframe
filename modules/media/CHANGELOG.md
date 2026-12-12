@@ -1,5 +1,9 @@
 # Changelog: media
 
+## 0.2.7
+
+- Changed (decision 0105, `dev plans/contracts/kernel-people.md`): uploaders' names are read through the kernel's public `kernel.people`, not the kernel's own account table, so the kernel may change them without breaking this module. Which video a cancelled replacement was for is asked through `kernel.uploads.key_of`, not read from the kernel's upload tickets. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.
+
 ## 0.2.6
 
 - Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `refs.uses(..., deleting=True)` (decision 0092), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.

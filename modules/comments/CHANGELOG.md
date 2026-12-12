@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Changed (decision 0105, `dev plans/contracts/kernel-people.md`): members' names and badges are read through the kernel's public `kernel.people`, not the kernel's own account and role tables, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.
+
 ## 0.1.4
 
 - A reported comment tells the kernel's Moderation queue what it is, "A comment on [its thing's title]", and a guest's name (`moderation.Item.what` and `author_name`, decision 0078).

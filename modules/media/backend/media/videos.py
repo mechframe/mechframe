@@ -52,14 +52,6 @@ TYPE = "media.video"
 DELETE_FILES = "media.delete_files"
 #: How long a replaced video's old files stay: a page already playing one plays to the end.
 KEEP_REPLACED = timedelta(days=1)
-#: The kernel's tickets, read only to see which video a replace's ticket was begun for.
-_tickets = sa.table(
-    "kernel_upload",
-    sa.column("id"),
-    sa.column("module"),
-    sa.column("key"),
-    sa.column("uploaded_by"),
-)
 WATCH = "https://www.youtube.com/watch?v="
 
 _KEY = re.compile(r"media/videos/([0-9a-f-]{36})/[0-9a-f]{32}\.(?:mp4|webm)")
@@ -417,14 +409,8 @@ async def cancel(
     """The upload given up. With `video_id`, only a replace's ticket begun for
     that video: any other is 404 `kernel.upload_not_found`, as the kernel answers."""
     if video_id is not None:
-        key = await db.scalar(
-            select(_tickets.c.key).where(
-                _tickets.c.id == ticket_id,
-                _tickets.c.module == "media",
-                _tickets.c.uploaded_by == by,
-            )
-        )
-        if key is None or not str(key).startswith(f"media/videos/{video_id}/"):
+        key = await uploads.key_of(db, ticket_id, module="media", by=by)
+        if key is None or not key.startswith(f"media/videos/{video_id}/"):
             raise Problem("kernel.upload_not_found", 404, "There's no such upload.")
     await uploads.cancel(db, ticket_id, module="media", by=by)
 

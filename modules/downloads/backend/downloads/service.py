@@ -70,6 +70,7 @@ from kernel import (
     storage,
     uploads,
 )
+from kernel import people as kernel_people
 from kernel import settings as module_settings
 
 log = logging.getLogger(__name__)
@@ -103,13 +104,8 @@ _KEY = re.compile(
 #: A content type as storage signs it: one lowercase type/subtype, no parameters.
 _CONTENT_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}")
 
-_people = sa.table(
-    "auth_user",
-    sa.column("id"),
-    sa.column("display_name"),
-    sa.column("email"),
-    sa.column("email_verified_at"),
-)
+#: The kernel's accounts, for the list of grants, searched by a customer's name (decision 0105).
+_people = kernel_people.accounts
 
 
 # --- small things ------------------------------------------------------------------------------
@@ -408,21 +404,13 @@ def _delivered(heard: OrderPaid) -> list[uuid.UUID]:
 
 
 async def _account_exists(db: AsyncSession, user_id: uuid.UUID | None) -> bool:
-    if user_id is None:
-        return False
-    return bool(await db.scalar(select(exists().where(_people.c.id == user_id))))
+    return user_id is not None and user_id in await kernel_people.by_ids(db, [user_id])
 
 
 async def _confirmed_at(db: AsyncSession, address: str | None) -> uuid.UUID | None:
     """The account whose confirmed address is `address`, if one is."""
-    if address is None:
-        return None
-    found = await db.scalar(
-        select(_people.c.id).where(
-            func.lower(_people.c.email) == address, _people.c.email_verified_at.is_not(None)
-        )
-    )
-    return cast("uuid.UUID | None", found)
+    found = await kernel_people.at_address(db, address) if address is not None else None
+    return found.id if found is not None else None
 
 
 def _digest(address: str) -> str:
@@ -858,8 +846,8 @@ async def _address_of(db: AsyncSession, grant: Grant) -> str | None:
         return grant.email
     if grant.user_id is None:
         return None
-    found = await db.scalar(select(_people.c.email).where(_people.c.id == grant.user_id))
-    return normal(found)
+    found = (await kernel_people.by_ids(db, [grant.user_id])).get(grant.user_id)
+    return normal(found.email) if found is not None else None
 
 
 async def _resend(db: AsyncSession, grants: Sequence[Grant]) -> int:
@@ -1032,17 +1020,13 @@ async def joined(db: AsyncSession, user_id: uuid.UUID, confirmed: str | None = N
     event names (v2, decision 0079): the account proved it, so it joins though
     the account has moved since. Without it (a v1 delivery), the account's
     confirmed address now. Answers how many."""
-    row = (
-        await db.execute(
-            select(_people.c.email, _people.c.email_verified_at).where(_people.c.id == user_id)
-        )
-    ).first()
-    if row is None:
+    person = (await kernel_people.by_ids(db, [user_id])).get(user_id)
+    if person is None:
         return 0
     if confirmed is None:
-        if row.email_verified_at is None:
+        if not person.verified:
             return 0
-        confirmed = row.email
+        confirmed = person.email
     joined_ = await db.execute(
         update(Grant)
         .where(Grant.user_id.is_(None), Grant.email == normal(confirmed))

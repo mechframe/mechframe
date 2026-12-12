@@ -29,7 +29,7 @@
     {
       "id": "blog",
       "name": "Blog",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "status": "experimental",
       "category": "content",
       "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -44,7 +44,7 @@
         "The posts are mailed out rather than read on the site: that's campaigns"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.2",
         "modules": {
           "media": ">=0.1.4 <0.3"
         }
@@ -78,7 +78,7 @@
     {
       "id": "comments",
       "name": "Comments",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "status": "experimental",
       "category": "community",
       "summary": "Discussions under posts and work",
@@ -91,7 +91,7 @@
         "Nobody can approve comments: a guest's, and anyone's first, wait for staff"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.2",
         "modules": {
           "reactions": "^0.2"
         }
@@ -173,7 +173,7 @@
     {
       "id": "downloads",
       "name": "Downloads",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "status": "experimental",
       "category": "commerce",
       "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
@@ -187,7 +187,7 @@
         "People stream it rather than download it: use media's videos or audio-player"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.1",
+        "kernel": "^0.1.0-dev.2",
         "modules": {}
       },
       "conflicts": []
@@ -242,7 +242,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.6",
+      "version": "0.2.7",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -258,7 +258,7 @@
         "Videos must be transcoded, streamed live or uploaded by visitors: media keeps the file it's given, from staff"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.1",
+        "kernel": "^0.1.0-dev.2",
         "modules": {
           "embeds": "^0.1"
         }
@@ -268,7 +268,7 @@
     {
       "id": "pages",
       "name": "Pages",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "content",
       "summary": "The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.",
@@ -283,7 +283,7 @@
         "The page is drawn from the site's own code and never changes: put it in the site's own pages"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.2",
         "modules": {}
       },
       "conflicts": []
@@ -314,7 +314,7 @@
     {
       "id": "portfolio",
       "name": "Portfolio",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "content",
       "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -329,7 +329,7 @@
         "The work is music or writing: that's discography or blog"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.2",
         "modules": {
           "media": ">=0.1.4 <0.3",
           "embeds": "^0.1"
@@ -361,7 +361,7 @@
     {
       "id": "roster",
       "name": "Roster",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "status": "experimental",
       "category": "community",
       "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
@@ -375,7 +375,7 @@
         "It's a single artist with one about page; use pages"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.2",
         "modules": {
           "media": ">=0.1.4 <0.3"
         }

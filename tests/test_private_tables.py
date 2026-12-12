@@ -20,8 +20,6 @@ ROOT = Path(__file__).resolve().parent.parent
 TABLES = sorted(name for name in Base.metadata.tables if name.startswith(("auth_", "kernel_")))
 NAMED = re.compile(rf"\b(?:{'|'.join(TABLES)})\b")
 FOREIGN_KEY = "auth_user.id"
-#: The modules still to move, each taken off by the PR that moves it (decision 0105's second).
-WAITING = frozenset({"blog", "comments", "downloads", "media", "pages", "portfolio", "roster"})
 
 
 def _modules() -> list[Path]:
@@ -70,9 +68,6 @@ def test_the_guard_sees_a_table_and_raw_sql_and_passes_a_foreign_key_and_words()
 @pytest.mark.parametrize("module", _modules(), ids=lambda path: path.name)
 def test_a_module_names_none_of_the_kernel_s_tables(module: Path) -> None:
     named = _named_by(module)
-    if module.name in WAITING:
-        assert named, f"{module.name} has moved: take it off WAITING"
-        return
     assert not named, (
         f"{module.name} names the kernel's {', '.join(sorted(named))}: ask `kernel.people`, or "
         "another part of the kernel's public surface, instead (decision 0105)"

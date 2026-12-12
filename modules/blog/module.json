@@ -1,7 +1,7 @@
 {
   "id": "blog",
   "name": "Blog",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "status": "experimental",
   "category": "content",
   "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -16,7 +16,7 @@
     "The posts are mailed out rather than read on the site: that's campaigns"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.2",
     "modules": {
       "media": ">=0.1.4 <0.3"
     }

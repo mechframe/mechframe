@@ -1,5 +1,9 @@
 # Changelog: roster
 
+## 0.1.5
+
+- Changed (decision 0105, `dev plans/contracts/kernel-people.md`): accounts' names and who may edit a profile are read through the kernel's public `kernel.people`, not the kernel's own account and role tables, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.
+
 ## 0.1.4
 
 - `refs.py`'s `PAGES` (hook 11's account pages, decision 0090): each account's page is its profile's while it's shown, read through `kernel.refs.pages`, so community links an Artist's name to their page without importing roster. Roster's own routes still never answer an account. It names the kernel's new `refs.Pages`, so a site takes the kernel from this release with it (`mechframe upgrade kernel`).

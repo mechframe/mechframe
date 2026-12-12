@@ -12,7 +12,7 @@
   3. **Six columns are the promise,** `Person`'s: id, display name, address, when it was confirmed, status, and when the account was made. Never the password hash, the session epoch or a time-out.
   4. **`holding` is the one rule for who holds a permission:** an active owner, or an active account with a role that grants it. `notifications.notify_holders` uses it.
   5. **`uploads.key_of(db, ticket_id, module=, by=)`** answers what a person's ticket is for, so media needn't read the tickets.
-  6. **`tests/test_private_tables.py` holds it:** no module's code names a kernel table, a foreign key to `auth_user` aside (SPEC 10). Its `WAITING` list names the seven modules the second PR moves, and empties with it.
+  6. **`tests/test_private_tables.py` holds it:** no module's code names a kernel table, a foreign key to `auth_user` aside (SPEC 10). community moved with the first PR (#252), and the other seven with the second.
 - **Alternatives:**
   - **Functions only, with no `accounts` to join.** Not taken: a page of grants sorted or searched by name can't be cut in Python without reading every row.
   - **Exporting the `User` model.** Not taken: it makes every column the promise, the password hash's among them, and a module could write through it.

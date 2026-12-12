@@ -39,6 +39,7 @@ from sqlalchemy.orm import aliased
 from comments.models import DECIDED, WAS_SHOWN, Comment, Guest
 from comments.schemas import NewComment, Settings
 from kernel import Problem, bot, clock, crypto, email, moderation, notifications, refs
+from kernel import people as kernel_people
 from kernel import settings as module_settings
 
 CONTENT_TYPE = "comments.comment"
@@ -70,12 +71,6 @@ REASON_WORDS = {
     "links": "Too many links",
     "spam_before": "Marked as spam before",
 }
-
-_people = sa.table(
-    "auth_user", sa.column("id"), sa.column("display_name"), sa.column("email_verified_at")
-)
-_user_roles = sa.table("auth_user_role", sa.column("user_id"), sa.column("role_id"))
-_roles = sa.table("auth_role", sa.column("id"), sa.column("name"))
 
 #: An http(s) link in a comment's words, up to a space or a character that
 #: can't end one; a closing bracket or full stop right after it stays outside.
@@ -185,26 +180,12 @@ async def _members(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID
     if not ids:
         return {}
     badges = (await current(db)).badges
-    names = {
-        row.id: row.display_name or "A member"
-        for row in await db.execute(
-            select(_people.c.id, _people.c.display_name).where(_people.c.id.in_(ids))
-        )
-    }
-    held: dict[uuid.UUID, dict[str, str]] = {}
-    if badges:
-        rows = await db.execute(
-            select(_user_roles.c.user_id, _roles.c.id, _roles.c.name)
-            .join(_roles, _roles.c.id == _user_roles.c.role_id)
-            .where(_user_roles.c.user_id.in_(ids), _roles.c.id.in_(badges))
-        )
-        for row in rows:
-            held.setdefault(row.user_id, {})[row.id] = row.name
+    held = await kernel_people.roles(db, ids) if badges else {}
     found: dict[uuid.UUID, Author] = {}
-    for ident, name in names.items():
-        theirs = held.get(ident, {})
+    for each in (await kernel_people.by_ids(db, ids)).values():
+        theirs = held.get(each.id, {})
         badge = next((theirs[key] for key in badges if key in theirs), None)
-        found[ident] = Author(name, badge)
+        found[each.id] = Author(each.display_name or "A member", badge)
     return found
 
 
