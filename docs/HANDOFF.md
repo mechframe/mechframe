@@ -2,7 +2,7 @@
 
 Overwritten every session. This one: 2026-12-11, Claude Code on the owner's machine, session M5d, the main lane. It built VM Website's DA16 with the account pages' parity and landed it on VM Website's measure (#246).
 - **Landed this session:** #246 (DA16 and the account-page parity, decision 0098) at 042c1b0d by fast-forward, 2026-12-11 21:39 Eastern (02:39 UTC on the 12th). The side lane's #242 (decision 0097) at 15921592 and #245 (decision 0079, downloads 0.1.5) at 7a6e0fbc, with the owner's OK.
-- **`main`** (2026-12-12) is 1d566774: M5d's docs PR, then the side lane's #247 and #249. Its #250 (decision 0102) is open. Progress: 54 of 62 steps to v1.0 (87%).
+- **`main`** (2026-12-12) is 2bb78a75: M5d's docs PR, then the side lane's #247, #249 and #250 (decision 0102). The kernel is `0.1.0-dev.1`. Progress: 54 of 62 steps to v1.0 (87%).
 
 ## State
 
@@ -17,17 +17,17 @@ Overwritten every session. This one: 2026-12-11, Claude Code on the owner's mach
   - The step-up: on the site, "Confirm it's you" takes the site's look itself (`Dialog`'s new `className`).
   - `kernel/tests/e2e/account-boards.spec.ts` measures each row at both widths. Axe stands in for the contrast gate, which can't sign in.
 - **Review:** CodeRabbit found 3 (a `//` address, a case-blind pill, dot segments), each fixed test-first. Codex found nothing. One CI end-to-end run failed when Microsoft's apt mirror returned 403 to the browser install. It was a one-off, and the re-run passed.
-- **The side lane** (session 84, worktree `discography-single-from-file-2fee24`) runs the owner's four kernel asks, one PR at a time:
+- **The side lane** (session 84, worktree `discography-single-from-file-2fee24`) finished the owner's four kernel asks; the owner picks its next job (`dev plans/2026-12-12-side-lane-m31-owner-picks.md`):
   - part 1: #245, `auth.user.verified` v2 `{user_id, email}`, decision 0079, in;
   - part 2: #247, `jobs.oldest`, decision 0100, downloads 0.1.6, in;
   - part 3: #249, `kernel.session_live`, decision 0101, community 0.2.2, in;
-  - part 4: a kernel version for dev builds, decision 0102. #246 landed first, so part 4 folds DA16 into `0.1.0-dev.1`.
+  - part 4: #250, the kernel's dev builds, decision 0102, in: `0.1.0-dev.1` holds DA16 too. Each kernel contract change steps the build; invites make it `0.1.0-dev.2`.
 - **Step 2b** waits for the owner's CORS and VM Website's measures. **K2 step 9's web** waits for VM Website's sign-in boards. **The v1.0 gate's** answers stand; the freeze is the owner's word.
 
 ## Next
 
 1. **K2 step 10's invites**, to the contract approved 2026-12-12 (`dev plans/contracts/k2-invites-and-keys.md`, part A). API keys wait for the first thing that needs one. Roster's "Invite an artist" waits on invites. `test_every_step_up_action_is_marked`'s 3 API-key cases wait on the keys.
-2. Fold in the side lane's results as its parts land. Republish the ledger after each step change.
+2. Fold in the side lane's results. Republish the ledger after each step change.
 3. K2 step 9's web once VM Website's boards are drawn.
 
 ## Open questions for the owner

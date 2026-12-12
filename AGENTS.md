@@ -25,13 +25,13 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.2.5 |
+  | media | 0.2.6 |
   | pages, blog, contact | 0.1.1, 0.1.10, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.1, 0.1.8 |
-  | audio-player, featured, social | 0.1.2, 0.2.3, 0.1.1 |
+  | audio-player, featured, social | 0.1.2, 0.2.4, 0.1.1 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.1, 0.1.4, 0.1.4 |
-  | payments, shop, downloads | 0.1.5, 0.1.4, 0.1.6 |
-  | community | 0.2.2 |
+  | payments, shop, downloads | 0.1.5, 0.1.5, 0.1.7 |
+  | community | 0.2.3 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -46,7 +46,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232); 0.1.3 with shop 0.1.4, featured 0.2.3 and media 0.2.5 (#240, 35753a16, decision 0092), the side lane's: a delete can't race a new reference (`refs.find(pin=True)`, `refs.uses(deleting=True)`).
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
 - **Next, main lane** (`dev plans/2026-12-11-next-session-m5e-k2-step10-contract.md`): K2 step 10's invites, to their approved contract (`dev plans/contracts/k2-invites-and-keys.md`, part A); VM Website measures them before they land; step 9's web once VM Website's boards are drawn.
-- **Side lane** (`dev plans/2026-12-11-side-lane-m30-kernel-asks.md`): the owner's four kernel asks, one PR each: `auth.user.verified` names its address (#245, decision 0079, downloads 0.1.5), `jobs.oldest` (#247, decision 0100, downloads 0.1.6) and `kernel.session_live` (#249, decision 0101, community 0.2.2), in; a version for dev builds (#250, decision 0102), open. Before them: #240 (decision 0092) and #242 (decision 0097, an admin page any one of several permissions opens, downloads 0.1.4); community 0.2.0 and 0.2.1 (#233, #236); account pages, hook 11's third part (#229, decision 0090).
+- **Side lane** (next: `dev plans/2026-12-12-side-lane-m31-owner-picks.md`, the owner picks its job): the owner's four kernel asks are all in: `auth.user.verified` names its address (#245, decision 0079, downloads 0.1.5), `jobs.oldest` (#247, decision 0100, downloads 0.1.6) and `kernel.session_live` (#249, decision 0101, community 0.2.2); and the kernel's dev builds, `0.1.0-dev.1` the first (#250, decision 0102): a change to the kernel's contract steps the build in its own PR, and a module names the build it needs. Before them: #240 (decision 0092) and #242 (decision 0097, an admin page any one of several permissions opens, downloads 0.1.4); community 0.2.0 and 0.2.1 (#233, #236); account pages, hook 11's third part (#229, decision 0090).
   - community 0.1.0 is in (#214, decision 0085): channels, threads and the live socket through Postgres `LISTEN`/`NOTIFY`; 0.1.2 (#218) VM Website's boards; 0.1.3 (#224, d363cd6) VM Website's board patch of 0.1.2, measured and deployed by VM Website.
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
