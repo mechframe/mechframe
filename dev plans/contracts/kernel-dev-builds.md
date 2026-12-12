@@ -2,7 +2,7 @@
 feature: "The kernel counts dev builds, and a module requires the build it needs (decision 0102)"
 status: approved
 approved: 2026-12-11, the owner ("Let's do all of them in order"; "Count dev builds", as recommended)
-plan: `dev plans/2026-12-11-side-lane-m29-anyof-landing.md`, section 4's fourth job (the #240 and #242 Results' "a module can't require a kernel version")
+plan: `dev plans/done/2026-12-11-side-lane-m29-anyof-landing.md`, section 4's fourth job (the #240 and #242 Results' "a module can't require a kernel version")
 pr: — (read from GitHub just before the push)
 ---
 

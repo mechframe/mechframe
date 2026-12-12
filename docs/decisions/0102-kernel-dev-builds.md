@@ -7,7 +7,7 @@
   - So #240 (pins) and #242 (`anyOf`) could only write down that an older kernel breaks their modules. `jobs.oldest` and `kernel.session_live` (decisions 0100 and 0101) would fail outright on one.
   - A range's lower bound couldn't be a pre-release.
 - **Decision:**
-  1. **Until 1.0.0 the kernel is `0.1.0-dev.N`.** Each kernel contract change steps N in its own PR, in `kernel.json`, `version.py` and `version.ts`. This PR makes it `0.1.0-dev.1`: decisions 0092, 0097, 0079, 0100 and 0101.
+  1. **Until 1.0.0 the kernel is `0.1.0-dev.N`.** Each kernel contract change steps N in its own PR, in `kernel.json`, `version.py` and `version.ts`. This PR makes it `0.1.0-dev.1`: decisions 0092, 0097, 0079, 0098, 0100 and 0101.
   2. **A range's bound may be a whole version with a pre-release.** `^0.1.0-dev.1` is `>=0.1.0-dev.1 <0.2.0`; `~`, `>=`, `>`, `<=` and `<` follow precedence. Every range readable before reads the same.
   3. **A module that calls what a build added requires that build:** community 0.2.3, downloads 0.1.7, featured 0.2.4, media 0.2.6, shop 0.1.5 and the module template, at `^0.1.0-dev.1`.
   4. **`tests/test_kernel_requires.py` holds it:** `ADDED` lists each build's additions as patterns. A module whose code calls one must refuse the build before, and every module must take the current kernel. A kernel contract PR adds its build's row.
@@ -17,6 +17,6 @@
   - **A separate "kernel features" list in the manifest.** Not taken: a version is what `add`, `check` and the lock already compare.
 - **Consequences:**
   - `mechframe add` and `check` refuse such a module on an older kernel with "needs the kernel ^0.1.0-dev.1": the fix is `mechframe upgrade kernel`.
-  - Each later kernel contract PR (the main lane's DA16, decision 0098, among them) steps the build and adds its `ADDED` row if modules may call what it adds.
+  - Each later kernel contract PR steps the build and adds its `ADDED` row if modules may call what it adds.
   - At 1.0.0 the kernel becomes `1.0.0`, every module `^1.0`, and these bounds go (decision 0091).
 - **See:** `dev plans/contracts/kernel-dev-builds.md`; decisions 0050, 0053, 0092, 0097, 0100 and 0101.

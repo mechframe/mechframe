@@ -2,8 +2,8 @@
 feature: "`auth.user.verified` names the address it confirmed (decision 0079)"
 status: approved
 approved: 2026-12-11, the owner ("Let's do all of them in order"; the address "Plain, like shop's event", as recommended)
-plan: `dev plans/2026-12-11-side-lane-m29-anyof-landing.md`, section 4's first kernel ask
-pr: — (read from GitHub just before the push)
+plan: `dev plans/done/2026-12-11-side-lane-m29-anyof-landing.md`, section 4's first kernel ask
+pr: #245
 ---
 
 # Contract: `auth.user.verified` names the address it confirmed
