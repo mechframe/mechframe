@@ -1,41 +1,34 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-11, Claude Code on the owner's machine, session M5d, the main lane. It built VM Website's DA16 with the account pages' parity and landed it on VM Website's measure (#246).
-- **Landed this session:** #246 (DA16 and the account-page parity, decision 0098) at 042c1b0d by fast-forward, 2026-12-11 21:39 Eastern (02:39 UTC on the 12th). The side lane's #242 (decision 0097) at 15921592 and #245 (decision 0079, downloads 0.1.5) at 7a6e0fbc, with the owner's OK.
-- **`main`** (2026-12-12) is 2bb78a75: M5d's docs PR, then the side lane's #247, #249 and #250 (decision 0102). The kernel is `0.1.0-dev.1`. Progress: 54 of 62 steps to v1.0 (87%).
+Overwritten every session. This one: 2026-12-12, Claude Code on the owner's machine, session M5e, the main lane. It wrote K2 step 10's contract, then built invites and landed them on VM Website's measure.
+- **Landed this session:** #251 (the contract) at 9e66ab48, and #253 (invites, decision 0099) at f56da782 by fast-forward, 2026-12-12 17:02 Eastern (22:02 UTC). The side lane's #252 and #254 (`kernel.people`, decision 0105) at f9f97f3c and f70924be, between them.
+- **`main`** is f56da782, then the two lanes' docs PRs. The kernel is `0.1.0-dev.3`. Progress: 55 of 62 steps to v1.0 (88%).
 
 ## State
 
-- **DA16 is in** (#246, decision 0098): `defineSite({ accountPages: [{ to, label }] })` puts a site's own member pages in the account's pills, after the kernel's four. Each entry must be a plain path under `/account/` that is one of the site's own member routes, never the kernel's; `siteModule` refuses anything else when it's checked. The pills match case by case, as the routes do. SPEC 8 and `kernel/web/README.md` say so.
-- **The account pages are drawn to VM Website's boards**, measured by VM Website at 1440 and 390 (its record: `C:\DEV\VM Website\dev plans\2026-12-11-premerge-kernel-246.md`).
-  - AC1, AC3, AC4: the page's width, the space above and below, the cards' padding.
-  - AC7: On and Now as neutral pills, the tone only in the dot. Now is drawn in the kit's new `accent` tone.
-  - AC10, AC13: the dialogs' fields.
-  - AC11: the dialogs' width.
-  - AC14: a card ends at its head when only dialogs follow it.
-  - AC15: one text per line.
-  - The step-up: on the site, "Confirm it's you" takes the site's look itself (`Dialog`'s new `className`).
-  - `kernel/tests/e2e/account-boards.spec.ts` measures each row at both widths. Axe stands in for the contrast gate, which can't sign in.
-- **Review:** CodeRabbit found 3 (a `//` address, a case-blind pill, dot segments), each fixed test-first. Codex found nothing. One CI end-to-end run failed when Microsoft's apt mirror returned 403 to the browser install. It was a one-off, and the re-run passed.
-- **The side lane** (session 84, worktree `discography-single-from-file-2fee24`) finished the owner's four kernel asks; the owner picks its next job (`dev plans/2026-12-12-side-lane-m31-owner-picks.md`):
-  - part 1: #245, `auth.user.verified` v2 `{user_id, email}`, decision 0079, in;
-  - part 2: #247, `jobs.oldest`, decision 0100, downloads 0.1.6, in;
-  - part 3: #249, `kernel.session_live`, decision 0101, community 0.2.2, in;
-  - part 4: #250, the kernel's dev builds, decision 0102, in: `0.1.0-dev.1` holds DA16 too. Each kernel contract change steps the build; `kernel.people` made it `0.1.0-dev.2` (#252, decision 0105), and invites make it `0.1.0-dev.3`.
-- **Step 2b** waits for the owner's CORS and VM Website's measures. **K2 step 9's web** can start: VM Website's sign-in boards are ready (Next, 3). **The v1.0 gate's** answers stand; the freeze is the owner's word.
+- **Invites are in** (#253; `dev plans/contracts/k2-invites-and-keys.md`, part A; SPEC 14.7; `docs/contracts/auth-api.md`). Staff send one from People's Invites tab, with a role they could grant themselves. It's a single-use link, good for 7 days, in the site's mail, and works in every sign-up mode.
+  - The invited person picks a password at `/auth/invite`. An address with an account by then gets a page of its own, with Sign in.
+  - Accepting asks again whether the sender could still grant the role, and takes the role's row before the accounts'. Two people can't deadlock on it.
+  - A send replaces the address's ended invite, and a refused send counts toward no limit.
+  - The kit's `Table` takes `stacks`: each row is a block at 600 px and under. Modules may use it from kernel `0.1.0-dev.3`.
+- **API keys (part B) wait** for the first thing that needs one (the owner, 2026-12-12). Their design is in the same contract; 3 contract cases stay expected failures until then. The rest of the auth contract suite passes (175).
+- **VM Website measured #253 twice** at 1440 and 390, and takes it when the owner says. It brings migration `kernel_0022`. Its record: `C:\DEV\VM Website\dev plans\2026-12-12-premerge-invites-253.md`.
+- **Review:** CodeRabbit found 13 in two passes: 12 fixed, one answered. It was rate-limited on the last push, and cubic skipped it as a merge, so no bot read 6489ab25 (a long role name on a phone, and the build check's reader).
+- **The side lane** (worktree `discography-single-from-file-2fee24`) moved all eight modules that named kernel tables onto `kernel.people` (#252, #254). It reports the owner's picks for what's next, all three in this order: community's shaky end-to-end tests (under way on `test/community-e2e-steady`), a gap in community (unread counts in channels, or pins), then the wording items below. `dev plans/2026-12-12-side-lane-m32-owner-picks.md` has them as candidates until its close.
+- **Step 2b** waits for the owner's CORS and VM Website's measures. **The v1.0 gate's** answers stand; the freeze is the owner's word.
 
 ## Next
 
-1. **K2 step 10's invites**, to the contract approved 2026-12-12 (`dev plans/contracts/k2-invites-and-keys.md`, part A). API keys wait for the first thing that needs one. Roster's "Invite an artist" waits on invites. `test_every_step_up_action_is_marked`'s 3 API-key cases wait on the keys.
-2. Fold in the side lane's results. Republish the ledger after each step change.
-3. K2 step 9's web (Google sign-in, Connected accounts): VM Website's boards are ready (2026-12-12). Every state, the words and six asks are in `C:\DEV\VM Website\dev plans\2026-12-12-k2-signin-boards.md`; the boards are `design/site/Auth.dc.html` and `Account.dc.html` at 65561bc. Read first, never edit there.
-   - **The sign-in pages to VM Website's boards,** a PR of its own, also the owner's picks (2026-12-12; `C:\DEV\VM Website\dev plans\2026-12-12-ask-signin-invites.md`, part 2): the frame's look (SI1 to SI11, SI21; SI2 is a slip, the page 80px in at 1440 where the site's are 40), a site's own mark, art, words and footer, and a Name field and a news box on Create an account, which go past `{email, password}` and need a contract first. Which values become every site's default is ours to say.
-   - KS1, Google on `/sign-up` too, goes past `dev plans/contracts/k2-oauth.md`, which names the sign-in page only: it's relayed as the owner's pick, so confirm it with the owner and write it in the contract.
-   - KS2, a page instead of JSON when a browser meets a refusal at `/oauth/{provider}/start` or `/callback`, changes the backend.
-   - KS3, on to `/account` after `?link=google`; KS4, the toast; KS5, no Connect before the email is confirmed; KS8, Google's own G and its fixed colours.
+`dev plans/2026-12-12-next-session-m5f-signin-pages.md` has the detail.
+
+1. **The sign-in pages to VM Website's boards** (SI1 to SI11, SI21), a PR of its own, also the owner's picks (2026-12-12). With it, one contract for the owner: a site's own mark, art, words and footer there, a Name and a news box on Create an account, and KS1 and KS2.
+2. **K2 step 9's web** (Continue with Google, Connected accounts): the boards are ready. It's K2's last step.
+3. Roster's "Invite an artist" can now open `/admin/people/invites?role=…`.
+4. Fold in the side lane's results, and republish the ledger after each step change.
 
 ## Open questions for the owner
 
+- **KS1, Google on `/sign-up` too:** VM Website relays it as your pick. The contract you approved names the sign-in page only, so it needs your word here.
 - **The freeze** (decision 0091), on your word. **Google on staging:** your app's keys once step 9's web is in.
 - **Guest erasure (#219), to confirm:** a guest's checkout pending at erasure keeps the buyer's details once paid.
 - **Stripe:** test keys and the webhook on staging, before the launch. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
@@ -45,17 +38,17 @@ Overwritten every session. This one: 2026-12-11, Claude Code on the owner's mach
 ## Notes
 
 - **IDs:**
-  - **Main lane:** used 0098. It has 0091 (the freeze's), 0099, 0103 and 0104; migrations `kernel_0022`, `kernel_0023`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`.
-  - **Side lane:** used 0079 (#245) and 0100 to 0102 (parts 2 to 4). It has 0105 and 0106; migrations `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`.
+  - **Main lane:** used 0099. It has 0091 (the freeze's), 0103, 0104 and 0111 to 0114; migrations `kernel_0023`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`.
+  - **Side lane:** used 0105. It has 0106 to 0110; migrations `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`.
 - **Traps met:**
-  - A modal `<dialog>`'s user-agent `max-width` (100% − 6px − 2em) beats a width rule: set `max-width: none`.
-  - The step-up dialog mounts at the app's root, outside `.mf-site-look`: a look's rules must name the dialog itself (`:is(.mf-site-look .mf-dialog, .mf-dialog.mf-site-look)`).
-  - A card that draws its dialog inside it loses `:last-child` while the dialog is open: `:not(:has(~ :not(dialog)))`.
-  - `getByText("Now")` also matched "open right now": pass `{ exact: true }`.
-  - `exactOptionalPropertyTypes` refuses an explicit `undefined` prop: spread it in only when set.
-  - Through `npx.cmd`, a `|` in `-g` or `-t` reaches cmd as a pipe: use a pattern without one.
-  - `api:check` fails locally on CRLF copies of the module schemas, though their content matches. Only the kernel's schema is pinned to LF in `.gitattributes`; CI on Linux is unaffected.
-- **Still true:** no full local suite before a push; CI's full suite gates landing, and Auto-fix doesn't wake on success.
+  - A path that doesn't exist stops pytest before any test, and a background command that ends in `echo` still reports success: end it in the tests' own exit code.
+  - `audit.record` must be called directly: `tests` read the action off the call, so a helper that takes it fails them.
+  - `refreshSession` drops personal queries: a landing that finishes after it keeps its data in state.
+  - A `tr` drawn as a grid loses its table roles in some browsers: give the roles by hand.
+  - A grid's `auto` column takes a long word's whole width: `minmax(0, 1fr) fit-content(50%)`.
+  - Four admin Vitest files and 18 community specs can time out while other projects render on this PC: check the CPU, then run them again before blaming the change.
+  - A bot's quota can run out mid-PR: CodeRabbit's check says "skipping", not failed. Say so; don't count it as a review.
+- **Still true:** no full local suite before a push; CI's full suite gates landing (about 35 minutes), and Auto-fix doesn't wake on success.
 
 ## Warnings
 
