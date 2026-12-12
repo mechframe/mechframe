@@ -15,15 +15,15 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 ## 3. The state: check it, don't trust it
 
-- **The owner's four kernel asks:** #245 (0079) and #247 (0100) are on `main`. #249 (`kernel.session_live`, 0101) and `feat/kernel-dev-builds` (0102) were to land in that order.
-- **Check both:** `gh pr list --state all --limit 5`, and `git log --oneline -5 origin/main`. If this file is on `main`, both are in. If either is open, land it first, as section 2 says.
+- **The owner's four kernel asks:** #245 (0079), #247 (0100) and #249 (0101) are on `main`. `feat/kernel-dev-builds` (0102) is the last.
+- **Check it:** `gh pr list --state all --limit 5`, and `git log --oneline -5 origin/main`. If this file is on `main`, it's in. If its PR is open, land it first, as section 2 says.
 - **The worktree** `discography-single-from-file-2fee24` was this lane's. Reuse it on a new branch from `main`.
 
 ## 4. The job, in order
 
 1. **Finish any landing** section 3 finds.
 2. **Ask the owner for the next job,** with each option's pros and cons. Nothing is approved yet. Candidates:
-   - **Community's specs under load:** 8 of 18 timed out in a busy local parallel run (2026-12-12); the live pair passed 6 of 6 alone, and the 6 board specs weren't run again. Find out whether it's load, then fix or quarantine. Test work only.
+   - **Community's specs under load:** 8 of 18 timed out in a busy local parallel run (2026-12-12); CI passed them all on the same code. Confirm it's load, then fix or quarantine. Test work only.
    - **community's other reads of kernel tables** (`users`, `roles`, grants): the kernel's public surface instead, as decision 0101 did for sessions. It needs a contract, and it touches the kernel beside the main lane.
    - **A gap in community** (its `MODULE.md`, Known limits): unread counts in channels, or pins. It needs a contract and VM Website's boards.
    - **The wording items** in `docs/HANDOFF.md`'s open questions. Small; they need the owner's words.

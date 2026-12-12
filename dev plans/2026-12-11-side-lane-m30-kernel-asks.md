@@ -51,11 +51,11 @@ Written 2026-12-12 (Eastern) in part 4's PR, before it landed. The state after t
   - an admin's retry keeps the job's first `created_at` (Codex);
   - `created_at` is the kernel's clock, and a delivery's is its event's `emitted_at` (CodeRabbit);
   - no migration for older rows: none exist (decision 0100's alternatives; CodeRabbit withdrew it).
-- **Part 3, #249** (`kernel.session_live`, decision 0101, community 0.2.2). CodeRabbit found two:
+- **Part 3, #249** (`kernel.session_live`, decision 0101, community 0.2.2): on `main` at 1d566774 by fast-forward, 2026-12-12 at 10:05 Eastern (15:05 UTC), CI green on that commit, its full end-to-end run included. CodeRabbit found two:
   - community could be added to a kernel without `session_live`: part 4 closes it;
   - the idle-socket test could close for a missed pong: fixed there and in the older test beside it, both seen failing under a one-second delay.
 - **Part 4, this PR** (the kernel counts dev builds, decision 0102): `0.1.0-dev.1`, #246 included; community 0.2.3, downloads 0.1.7, featured 0.2.4, media 0.2.6 and shop 0.1.5 require it. The targeted set: 1,541 passed, 1 skipped, 3 xfailed; Vitest 1,664; lint, types and the generators' checks.
-- **Not proven:** community's specs had 8 of 18 time out in a busy local parallel run. The live pair passed 6 of 6 alone; the 6 board specs weren't run again.
+- **Not proven:** community's specs had 8 of 18 time out in a busy local parallel run. The live pair passed 6 of 6 alone; the 6 board specs weren't run again locally. CI's full run on #249 passed them all, which points to load.
 - **For the main lane:** step 5's row in `docs/progress.json` gains #247, #249 and this PR, with decisions 0100 to 0102. K2 step 10 steps the kernel to `0.1.0-dev.2`.
 - **IDs used:** 0100 to 0102. 0105, 0106 and the migrations are free.
 - **Next:** `2026-12-12-side-lane-m31-owner-picks.md`.
