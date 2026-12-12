@@ -66,6 +66,18 @@ async function signedIn(page: Page, path: string): Promise<void> {
   await theme(page, "vibrant-mindz", THEMES["vibrant-mindz"]);
 }
 
+// AC14: a card with nothing after its head but its dialogs (Delete account) ends at its head, no
+// margin under it: its padding and its edge only (146.08 on the board), with its dialog shut or open
+// (VM Website's measure of 2002e59: the dialog is drawn inside the card, after the head).
+async function endsAtItsHead(page: Page) {
+  const deleting = page.getByRole("region", { name: "Delete account" });
+  const card = await boxOf(deleting, "Delete account's card");
+  const cardHead = await boxOf(deleting.locator(".mf-card-head"), "Delete account's head");
+  const edge = await styleOf(deleting, ["border-top-width", "border-bottom-width"]);
+  const edges = Number.parseFloat(edge["border-top-width"] ?? "") + Number.parseFloat(edge["border-bottom-width"] ?? "");
+  expect(card.height).toBeCloseTo(cardHead.height + 56 + edges, 1);
+}
+
 for (const size of WIDTHS) {
   test.describe(`at ${String(size.width)}`, () => {
     test.use({ viewport: size });
@@ -104,14 +116,7 @@ for (const size of WIDTHS) {
         });
       }
 
-      // AC14: a card with nothing after its head (Delete account) ends at its head, no margin under it:
-      // its padding and its edge only (146.08 on the board).
-      const deleting = page.getByRole("region", { name: "Delete account" });
-      const card = await boxOf(deleting, "Delete account's card");
-      const cardHead = await boxOf(deleting.locator(".mf-card-head"), "Delete account's head");
-      const edge = await styleOf(deleting, ["border-top-width", "border-bottom-width"]);
-      const edges = Number.parseFloat(edge["border-top-width"] ?? "") + Number.parseFloat(edge["border-bottom-width"] ?? "");
-      expect(card.height).toBeCloseTo(cardHead.height + 56 + edges, 1);
+      await endsAtItsHead(page);
     });
 
     test("AC10: the name dialog's field in the site's look, its hint above and its error below", async ({ page }) => {
@@ -162,6 +167,7 @@ for (const size of WIDTHS) {
       const deleting = await boxOf(page.getByRole("dialog", { name: "Delete your account?" }), "The delete dialog");
       expect(deleting.width).toBeCloseTo(wide, 1);
       expect(deleting.x).toBeCloseTo((size.width - wide) / 2, 1);
+      await endsAtItsHead(page);
     });
 
     test("the step-up in the site's look: AC10's title and field, AC11's width, AC13's typed words", async ({ page }) => {
@@ -194,6 +200,7 @@ for (const size of WIDTHS) {
         "padding-left": "18px",
       });
       expect((await boxOf(password, "The password's field")).height).toBeCloseTo(54, 1);
+      await endsAtItsHead(page);
     });
 
     test("axe finds no serious problem on the account page and the name dialog, in both themes", async ({ page }) => {

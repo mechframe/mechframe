@@ -27,7 +27,7 @@
     - From VM Website's measure of this PR (its `2026-12-11-premerge-kernel-246.md`, the owner's "Send it" and "Ask for one string"):
       - The step-up ("Confirm it's you") is drawn at the app's root, outside the site frame, so AC10 and AC11 missed it. On the site its `<dialog>` now carries the site's look itself (`Dialog`'s new `className`), and the account dialogs' rules name it. The admin's step-up is unchanged.
       - AC13: the typed words in those fields at line height normal.
-      - AC14: a site-look card with nothing after its head ends at it (no margin under the head): Delete account's card, from #241.
+      - AC14: a site-look card with nothing after its head but its dialogs ends at it (no margin under the head), the dialog shut or open: Delete account's card, from #241, which draws its dialog inside it (`:not(:has(~ :not(dialog)))`, from VM Website's second measure).
       - AC15: "Signed in as …", a passkey's "Added …, last used …" and the app's "Set up …" are written as one text each (`dayWords`), not in pieces the browser shapes apart.
     - `kernel/tests/e2e/account-boards.spec.ts` measures each row at 1440 and 390.
 - **See:** decisions 0048 and 0093; VM Website's `dev plans/2026-12-10-downloads-page.md` (DA16).
