@@ -31,9 +31,16 @@ ADDED: dict[str, dict[str, str]] = {
         ),
         "decision 0105, uploads.key_of": r"\buploads\.key_of\(",
     },
+    "0.1.0-dev.3": {
+        "decision 0099, the kit's Table that stacks on a phone": r"(?m)^\s+stacks(?:=\{.*\})?$|\sstacks(?:=\{\w+\})?\s*/?>",
+    },
 }
 #: The build before each, which the module's range must refuse.
-BEFORE = {"0.1.0-dev.1": "0.1.0-dev.0", "0.1.0-dev.2": "0.1.0-dev.1"}
+BEFORE = {
+    "0.1.0-dev.1": "0.1.0-dev.0",
+    "0.1.0-dev.2": "0.1.0-dev.1",
+    "0.1.0-dev.3": "0.1.0-dev.2",
+}
 
 
 def _modules() -> list[Path]:

@@ -1,4 +1,4 @@
-/** A day as the admin's tables show it: "12 Dec 2026", or "Never" for none. */
+/** A day as the admin's tables and an invite's page show it: "12 Dec 2026", or "Never" for none. */
 export function Day({ at }: { at: string | null }) {
   if (at === null) return <>Never</>;
   const moment = new Date(at);

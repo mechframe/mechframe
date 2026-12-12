@@ -304,6 +304,12 @@ describe("accepting an invite (decision 0099)", () => {
     expect(screen.getByText(/Your role will be Artist/)).toBeInTheDocument();
     expect(address).toHaveValue("new@site.test");
     expect(address).toHaveAttribute("readonly");
+    // When it ends, and that doing nothing is fine (VM Website's IV2).
+    const ends = new Date("2027-01-01T00:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    const note = screen.getByText(/^This invite works until/);
+    expect(note).toHaveTextContent(`This invite works until ${ends}. Not expecting it? Close this page. Nothing happens until you create the account.`);
+    expect(note.querySelector("time")).toHaveAttribute("datetime", "2027-01-01T00:00:00Z");
+    expect(screen.getByRole("button", { name: "Create account" }).compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     // Read alone: opening the link, as a mail scanner does, makes nothing.
     expect(sent.map((request) => new URL(request.url).pathname)).toEqual(["/api/auth/invites/read"]);
     expect(await sent[0]?.clone().json()).toEqual({ token: "i-1" });
@@ -363,13 +369,45 @@ describe("accepting an invite (decision 0099)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Ask whoever invited you for a new one.");
   });
 
-  it("sends someone whose address has an account by now to sign in", async () => {
-    routedFetch({ [READ]: OFFER, [ACCEPT]: problem(409, "auth.invite_has_account") });
-    renderApp({ path: "/auth/invite?token=i-1" });
+  // The form goes: pressed again it could only fail again (VM Website's IV5).
+  const taken = async (session?: ReturnType<typeof testUser>) => {
+    routedFetch({ ...(session ? {} : SIGNED_OUT), [READ]: OFFER, [ACCEPT]: problem(409, "auth.invite_has_account") });
+    const { router } = renderApp({ path: "/auth/invite?token=i-1", ...(session ? { session } : {}) });
     await userEvent.type(await screen.findByLabelText("Password"), "copper heron valley");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("This address has an account now.");
-    expect(screen.getByRole("link", { name: "Go to sign in" })).toHaveAttribute("href", "/sign-in");
+    expect(await screen.findByRole("heading", { level: 1, name: "You have an account" })).toHaveFocus();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
+    expect(screen.queryByText(/^This invite works until/)).toBeNull();
+    return router;
+  };
+
+  it("sends someone whose address has an account by now to sign in, with the address filled in", async () => {
+    const router = await taken();
+    expect(
+      screen.getByText("new@site.test has an account here already, so this invite can't make one. Sign in, and ask whoever invited you to give it the role."),
+    ).toBeInTheDocument();
+    const next = screen.getByRole("link", { name: "Sign in" });
+    expect(next).toHaveClass("mf-button--primary", "mf-button--large");
+    await userEvent.click(next);
+    expect(await screen.findByLabelText("Email")).toHaveValue("new@site.test");
+    expect(at(router)).toBe("/sign-in");
+  });
+
+  it("sends someone already signed in to that account there, since signing in would only send them home", async () => {
+    await taken(testUser({ email: "New@site.test" }));
+    expect(
+      screen.getByText("new@site.test has an account here already, so this invite can't make one. Ask whoever invited you to give it the role."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to your account" })).toHaveAttribute("href", "/account");
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  });
+
+  it("tells someone signed in to another account to sign out of it before signing in to that one", async () => {
+    await taken(testUser({ email: "me@site.test" }));
+    expect(screen.getByText(/You're signed in as me@site\.test in this browser/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign out of it first" })).toHaveAttribute("href", "/account");
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
   });
 
   it("tells someone signed in as another person to sign out first, as signing in would only send them home", async () => {

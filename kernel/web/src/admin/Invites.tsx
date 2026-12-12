@@ -25,7 +25,7 @@ import { LoadError } from "../ui/LoadError";
 import { Pill } from "../ui/Pill";
 import { Table, type Column } from "../ui/Table";
 import { useToast } from "../ui/Toast";
-import { Day } from "./Day";
+import { Day } from "../ui/Day";
 import { PeoplePage, useCanAssign } from "./PeoplePage";
 import { MEMBER, OWNER, roleName, useHeld, useRoles, whyNotGrant, type RoleView } from "./roleAccess";
 
@@ -300,6 +300,7 @@ export default function Invites() {
               columns={columns}
               rows={invites}
               rowKey={(invite) => invite.id}
+              stacks
               empty={<p className="mf-needs-clear">No invite is waiting.</p>}
             />
             {pages.hasNextPage ? (

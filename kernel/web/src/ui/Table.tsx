@@ -11,6 +11,9 @@
  *
  * Each column says how to draw its cell; `empty` is what shows when there are
  * no rows, an `EmptyState` by default.
+ *
+ * `stacks`, for a table whose rows hold more than a phone is wide: at 600px
+ * and under each row is a block instead (VM Website's AdminPeople board).
  */
 import { useId, useLayoutEffect, useState, type FocusEvent, type Key, type ReactNode } from "react";
 
@@ -40,6 +43,12 @@ export type TableProps<Row> = {
    * row has one name at most (cubic on #158).
    */
   rowHeader?: string;
+  /**
+   * At 600px and under, draw each row as a block rather than slide the table
+   * sideways: the first column with the second at its right, then each other
+   * column on a line of its own, the column heads for screen readers only.
+   */
+  stacks?: boolean;
 };
 
 /** Scrolls the control that took the focus into view inside the scroller: Chrome won't if part of it shows. */
@@ -74,10 +83,12 @@ function useOverflows(): [(element: HTMLDivElement | null) => void, boolean] {
   return [setElement, overflows];
 }
 
-export function Table<Row>({ caption, captionHidden = false, columns, rows, rowKey, empty, rowHeader }: TableProps<Row>) {
+export function Table<Row>({ caption, captionHidden = false, columns, rows, rowKey, empty, rowHeader, stacks = false }: TableProps<Row>) {
   const id = useId();
   const [scroller, overflows] = useOverflows();
   const captionClass = captionHidden ? "mf-visually-hidden" : "mf-table-caption";
+  // A row drawn as a grid can lose its table roles in a browser, so a table that stacks says them.
+  const said = (role: string) => (stacks ? { role } : {});
   // Empty, it keeps its caption, so two empty tables are told apart (cubic on #82).
   if (rows.length === 0) {
     return (
@@ -96,29 +107,34 @@ export function Table<Row>({ caption, captionHidden = false, columns, rows, rowK
       onFocus={keepFocusInView}
       {...(overflows ? { tabIndex: 0, role: "region", "aria-labelledby": `${id}-caption` } : {})}
     >
-      <table className="mf-table">
+      <table className={stacks ? "mf-table mf-table--stacks" : "mf-table"} {...said("table")}>
         <caption id={`${id}-caption`} className={captionClass}>
           {caption}
         </caption>
-        <thead>
-          <tr>
+        <thead {...said("rowgroup")}>
+          <tr {...said("row")}>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={column.align === "end" ? "mf-cell-end" : undefined}>
+              <th key={column.key} scope="col" {...said("columnheader")} className={column.align === "end" ? "mf-cell-end" : undefined}>
                 {column.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody {...said("rowgroup")}>
           {rows.map((row) => (
-            <tr key={rowKey(row)}>
+            <tr key={rowKey(row)} {...said("row")}>
               {columns.map((column) =>
                 column.key === rowHeader ? (
-                  <th key={column.key} scope="row" className={column.align === "end" ? "mf-table-name mf-cell-end" : "mf-table-name"}>
+                  <th
+                    key={column.key}
+                    scope="row"
+                    {...said("rowheader")}
+                    className={column.align === "end" ? "mf-table-name mf-cell-end" : "mf-table-name"}
+                  >
                     {column.cell(row)}
                   </th>
                 ) : (
-                  <td key={column.key} className={column.align === "end" ? "mf-cell-end" : undefined}>
+                  <td key={column.key} {...said("cell")} className={column.align === "end" ? "mf-cell-end" : undefined}>
                     {column.cell(row)}
                   </td>
                 ),

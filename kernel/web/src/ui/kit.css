@@ -872,6 +872,53 @@
     text-align: right;
   }
 
+  /* A table that stacks, on a phone: each row a block, the first two columns side by side and the
+     others on lines of their own (VM Website's AdminPeople board). `Table` says the roles a grid
+     can lose. */
+  @media (max-width: 600px) {
+    .mf-table--stacks,
+    .mf-table--stacks tbody {
+      display: block;
+    }
+
+    .mf-table--stacks thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .mf-table--stacks tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px 12px;
+      align-items: start;
+      padding: 14px 16px;
+      border-top: 1px solid var(--mf-color-border);
+    }
+
+    .mf-table--stacks tbody tr:first-child {
+      border-top: 0;
+    }
+
+    .mf-table--stacks td,
+    .mf-table--stacks tbody th {
+      min-width: 0;
+      padding: 0;
+      border-top: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .mf-table--stacks tbody tr > :nth-child(n + 3) {
+      grid-column: 1 / -1;
+    }
+
+    .mf-table--stacks td:empty {
+      display: none;
+    }
+  }
+
   /* --- Dialog ----------------------------------------------------------- */
 
   .mf-dialog {

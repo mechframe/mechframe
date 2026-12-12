@@ -18,7 +18,8 @@ import { useTitle } from "../app/pages/KernelPages";
 import { Seo } from "../seo/Seo";
 import { refreshSession, useSession, type SessionUser } from "../session/session";
 import { useSite } from "../site/site";
-import { Button } from "../ui/Button";
+import { Button, LinkButton } from "../ui/Button";
+import { Day } from "../ui/Day";
 import { Field, Input } from "../ui/Field";
 import { LoadError } from "../ui/LoadError";
 import { AuthPanel, FormError } from "./AuthFrame";
@@ -240,6 +241,45 @@ export function ResetPassword() {
   );
 }
 
+/** For someone signed in to another account, whom the sign-in page would only send home. */
+function SignedInAs({ email }: { email: string }) {
+  return (
+    <p className="mf-auth-note">
+      You&apos;re signed in as {email} in this browser. <Link className="mf-text-link" to="/account">Sign out of it first</Link>.
+    </p>
+  );
+}
+
+/**
+ * The address got an account after the invite was sent: the form gives way to
+ * this, since pressed again it could only fail again (VM Website's IV5).
+ */
+function HasAccount({ email }: { email: string }) {
+  const session = useSession();
+  const signedIn = session.status === "signed-in" ? session.user.email : "";
+  const mine = signedIn.toLowerCase() === email.toLowerCase();
+  return (
+    <AuthPanel
+      title="You have an account"
+      lead={`${email} has an account here already, so this invite can't make one. ${mine ? "Ask" : "Sign in, and ask"} whoever invited you to give it the role.`}
+      step="there"
+      focus
+    >
+      {mine ? (
+        <LinkButton variant="primary" size="large" to="/account">
+          Go to your account
+        </LinkButton>
+      ) : signedIn ? (
+        <SignedInAs email={signedIn} />
+      ) : (
+        <LinkButton variant="primary" size="large" to="/sign-in" state={{ email }}>
+          Sign in
+        </LinkButton>
+      )}
+    </AuthPanel>
+  );
+}
+
 const INVITE_OVER = "This invite was used already, was taken back, or is more than 7 days old. Ask whoever invited you for a new one.";
 
 /**
@@ -289,15 +329,8 @@ export function AcceptInvite() {
       } catch (caught) {
         if (!(caught instanceof ApiProblem)) throw caught;
         if (caught.code === "auth.password_rejected") setPasswordError(caught.detail || "Choose another password.");
-        else {
-          setThere(caught.code === "auth.invite_has_account");
-          setError(
-            said(caught, {
-              "auth.token_invalid": INVITE_OVER,
-              "auth.invite_has_account": "This address has an account now. Sign in to it, and ask whoever invited you to give it the role.",
-            }),
-          );
-        }
+        else if (caught.code === "auth.invite_has_account") setThere(true);
+        else setError(said(caught, { "auth.token_invalid": INVITE_OVER }));
       } finally {
         setBusy(false);
       }
@@ -313,9 +346,7 @@ export function AcceptInvite() {
         <AuthPanel title="Your account is ready" lead={`Sign in as ${invite.email} with the password you just chose.`} step="done" focus>
           <Checked checked={checked} onRetry={() => void check()}>
             {session.status === "signed-in" ? (
-              <p className="mf-auth-note">
-                You&apos;re signed in as {session.user.email} in this browser. <Link className="mf-text-link" to="/account">Sign out of it first</Link>.
-              </p>
+              <SignedInAs email={session.user.email} />
             ) : (
               <p className="mf-auth-note">
                 <Link className="mf-text-link" to="/sign-in" state={{ email: invite.email }}>
@@ -325,6 +356,8 @@ export function AcceptInvite() {
             )}
           </Checked>
         </AuthPanel>
+      ) : there && invite ? (
+        <HasAccount email={invite.email} />
       ) : invite ? (
         <AuthPanel title="You're invited" lead={`Join ${site?.name ?? "this site"}. Your role will be ${invite.role_name}. Choose a password to make your account.`} step="ask">
           <form className="mf-auth-form" noValidate onSubmit={accept}>
@@ -347,7 +380,9 @@ export function AcceptInvite() {
               Create account
             </Button>
           </form>
-          {there ? <SignInLink words="Go to sign in" /> : null}
+          <p className="mf-auth-note">
+            This invite works until <Day at={invite.ends_at} />. Not expecting it? Close this page. Nothing happens until you create the account.
+          </p>
         </AuthPanel>
       ) : over ? (
         <AuthPanel title="This invite is over" lead={over} step="over">

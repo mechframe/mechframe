@@ -31,7 +31,7 @@ import { LoadError } from "../ui/LoadError";
 import { Pill, type Tone } from "../ui/Pill";
 import { Table, type Column } from "../ui/Table";
 import { useToast } from "../ui/Toast";
-import { Day } from "./Day";
+import { Day } from "../ui/Day";
 import { PeoplePage, useCanAssign } from "./PeoplePage";
 import { MEMBER, roleName, useHeld, useRoles, whyNotGrant, whyNotRename, type RoleView } from "./roleAccess";
 

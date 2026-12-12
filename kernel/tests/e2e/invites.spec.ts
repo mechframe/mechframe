@@ -157,13 +157,40 @@ for (const [width, height] of [
     const note = page.getByText("Fans don't need an invite while sign-up is open", { exact: false });
     expect.soft((await boxOf(note, "the note")).y - foot(await boxOf(table, "the list"))).toBeCloseTo(14, 0);
     expect.soft(await note.evaluate((found) => getComputedStyle(found).fontSize)).toBe("13px");
-    // The address stands on the row's middle, as its pill does, and the dates keep to two lines.
+    // The dates keep to two lines, and the table keeps its roles however its rows are drawn.
     const row = page.getByRole("row").filter({ hasText: email });
     const named = await boxOf(row.getByText(email), "the name");
     const pill = await boxOf(row.getByText("Editor"), "the role's pill");
-    expect.soft(named.y + named.height / 2 - (pill.y + pill.height / 2)).toBeCloseTo(0, 0);
-    expect.soft((await boxOf(row.getByText(/^Sent /).first(), "the dates")).height).toBeLessThanOrEqual(44);
-    // The page itself never scrolls sideways; a wide table slides in its card.
+    const dates = await boxOf(row.getByText(/^Sent /).first(), "the dates");
+    expect.soft(dates.height).toBeLessThanOrEqual(44);
+    expect.soft(await page.getByRole("columnheader").allInnerTexts()).toHaveLength(4);
+    if (width === 1440) {
+      // The address stands on the row's middle, as its pill does.
+      expect.soft(named.y + named.height / 2 - (pill.y + pill.height / 2)).toBeCloseTo(0, 0);
+    } else {
+      // Each invite is a block (VM Website's IV11): who, with the role at its right; the dates; the
+      // two buttons; 16px in, 14 above and below, 10 between; nothing out of sight to the side.
+      const list = await boxOf(table, "the list");
+      const block = await boxOf(row, "the invite");
+      const who = await boxOf(row.getByRole("cell").first(), "who it's for");
+      const resend = await boxOf(row.getByRole("button", { name: `Resend the invite to ${email}` }), "Resend");
+      const revoke = await boxOf(row.getByRole("button", { name: `Revoke the invite to ${email}` }), "Revoke");
+      expect.soft(named.x - block.x).toBeCloseTo(16, 0);
+      expect.soft(end(block) - end(pill)).toBeCloseTo(16, 0);
+      expect.soft(who.y - block.y).toBeGreaterThanOrEqual(14);
+      expect.soft(who.y - block.y).toBeLessThanOrEqual(15); // the line between invites
+      const given = await boxOf(row.getByRole("cell").nth(1), "the role's cell");
+      const when = await boxOf(row.getByRole("cell").nth(2), "the dates' cell");
+      // Under the taller of the two: this inviter has no name, so who it's for is one line.
+      expect.soft(when.y - Math.max(foot(who), foot(given))).toBeCloseTo(10, 0);
+      expect.soft(resend.y - foot(when)).toBeCloseTo(10, 0);
+      expect.soft(foot(block) - foot(resend)).toBeCloseTo(14, 0);
+      expect.soft(resend.x).toBeCloseTo(named.x, 0);
+      expect.soft(revoke.y).toBeCloseTo(resend.y, 0);
+      expect.soft(end(revoke)).toBeLessThan(end(list));
+      expect.soft(await table.locator("thead").evaluate((found) => found.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+      expect.soft(await table.locator(".mf-table-scroll").evaluate((found) => found.scrollWidth - found.clientWidth)).toBe(0);
+    }
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: info.outputPath(`invites-${String(width)}.png`), fullPage: true });
   });
@@ -189,6 +216,17 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await visitor.screenshot({ path: info.outputPath(`accept-390-${name}.png`), fullPage: true });
     await visitor.setViewportSize({ width: 1440, height: 900 });
     await visitor.screenshot({ path: info.outputPath(`accept-1440-${name}.png`), fullPage: true });
+    // Its address got an account since: the form gives way to a page of its own.
+    await visitor.setViewportSize({ width: 390, height: 844 });
+    await visitor.route("**/api/auth/invites/accept", (route) =>
+      route.fulfill({ status: 409, contentType: "application/problem+json", json: { code: "auth.invite_has_account", status: 409, title: "Conflict", detail: "" } }),
+    );
+    await visitor.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await visitor.getByRole("button", { name: "Create account" }).click();
+    await expect(visitor.getByRole("heading", { level: 1, name: "You have an account" })).toBeFocused();
+    expect(await axe(visitor), "an address with an account").toEqual([]);
+    expect.soft((await boxOf(visitor.getByRole("link", { name: "Sign in", exact: true }), "Sign in")).height).toBeGreaterThanOrEqual(44);
+    await visitor.screenshot({ path: info.outputPath(`has-account-390-${name}.png`), fullPage: true });
     await visitor.goto("/auth/invite?token=old");
     await expect(visitor.getByRole("heading", { level: 1, name: "This invite is over" })).toBeVisible();
     await theme(visitor, name, canvas);

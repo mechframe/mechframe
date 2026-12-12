@@ -756,7 +756,8 @@
     outline: none;
   }
 
-  /* Its dates on two lines at most: on a phone the table slides in its card instead. */
+  /* Its dates on two lines at most beside the other columns; on a phone each invite is a block
+     (`stacks`), and they have the card's width. */
   .mf-invite-when {
     display: flex;
     flex-direction: column;
@@ -768,6 +769,13 @@
   .mf-invite-actions {
     display: flex;
     gap: 0.5rem;
+  }
+
+  @media (max-width: 600px) {
+    .mf-invite-list .mf-people-who,
+    .mf-invite-when {
+      min-width: 0;
+    }
   }
 
   .mf-invite-foot {
