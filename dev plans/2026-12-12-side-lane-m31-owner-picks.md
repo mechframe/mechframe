@@ -54,4 +54,12 @@ The next job, any kernel contract, and anything outward-facing.
 
 ## Result
 
-(Written by the side lane at its close.)
+Closed 2026-12-12.
+
+- **#250** (decision 0102) landed at 2bb78a75. Codex's finding was right: `mechframe check` passed a site whose kernel was older than a copied module's `requires.kernel`. It fails now, test-first.
+- **The owner's pick: account reads** (decision 0105, `dev plans/contracts/kernel-people.md`), in two PRs:
+  - #252, f9f97f3c: `kernel.people` and `uploads.key_of`, the kernel `0.1.0-dev.2`, community 0.2.4, and the guard `tests/test_private_tables.py`. SPEC 6 and the change log.
+  - #254, f70924be: blog 0.1.11, comments 0.1.5, downloads 0.1.8, media 0.2.7, pages 0.1.2, portfolio 0.1.2 and roster 0.1.5. No module names a kernel table now.
+- **Local database tests could skip without a word** on a busy PC: `conftest.py` waits 20 seconds now, not 3. Set `MECHFRAME_REQUIRE_DB=1` so a miss fails instead.
+- **Left for a later job:** community's "an @mention opens its card" missed its hover underline once, then passed ten repeats (section 4's first candidate).
+- **Next:** `dev plans/2026-12-12-side-lane-m32-owner-picks.md`.
