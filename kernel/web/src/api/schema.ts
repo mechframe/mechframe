@@ -612,7 +612,9 @@ export interface paths {
          *     with the old one's name, module, payload and key, the old one removed.
          *     The worker knows a claim by its job's id and try, so a worker that lost
          *     the old job's lease and wakes late can never write over the new run, as
-         *     resetting the old row's tries would let it (CodeRabbit on #87).
+         *     resetting the old row's tries would let it (CodeRabbit on #87). It keeps
+         *     when the old one was enqueued, which `jobs.oldest` reads (decision 0100):
+         *     a delivery from before an erasure stays older than it (Codex on #247).
          */
         post: operations["retry_job_api_kernel_admin_jobs__id__retry_post"];
         delete?: never;
