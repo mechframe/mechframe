@@ -196,6 +196,21 @@ async def _held(db: AsyncSession, ticket_id: uuid.UUID, module: str, by: uuid.UU
     return row
 
 
+async def key_of(
+    db: AsyncSession, ticket_id: uuid.UUID, *, module: str, by: uuid.UUID
+) -> str | None:
+    """The key the ticket is for, when it's this person's and this module's, or
+    None (decision 0105): what a module asks before it cancels a ticket begun
+    for one thing of its own. A spent or an expired ticket still answers;
+    `finish` and `cancel` are what refuse one."""
+    found: str | None = await db.scalar(
+        select(Upload.key).where(
+            Upload.id == ticket_id, Upload.module == module, Upload.uploaded_by == by
+        )
+    )
+    return found
+
+
 async def finish(
     db: AsyncSession,
     ticket_id: uuid.UUID,

@@ -21,6 +21,7 @@ sent from the browser straight to the bucket. Hook 12 (decision 0082):
 `site_options`, what the site's code gives a module. Hook 9 (decision 0052):
 `entitlements`, one lock a module puts on a thing and whichever module sold or
 granted the way in opens, and `require_access`, the route dependency for it.
+`people` (decision 0105): accounts and roles as a module may read them.
 """
 
 from kernel import (
@@ -37,6 +38,7 @@ from kernel import (
     lifecycle,
     moderation,
     notifications,
+    people,
     privacy,
     refs,
     search,
@@ -104,6 +106,7 @@ __all__ = [
     "notifications",
     "one_row_only",
     "optional_user",
+    "people",
     "privacy",
     "public",
     "rate_limit",
