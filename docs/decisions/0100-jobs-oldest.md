@@ -18,6 +18,7 @@
   - **`events.oldest_delivery(listener)`.** Not taken: the same rule for every job is simpler, and covers a module's own queued jobs too.
   - **Keeping erasures forever.** Not taken: they're small, but a record kept with no end goes against keeping only what's needed. The rule above keeps one exactly as long as it can matter.
   - **Keeping an erasure longer, by a margin for clock skew** (CodeRabbit's other way). Not taken: stamping both times from one clock removes the skew instead of guessing how big it could be.
+  - **A migration giving each waiting delivery its event's `emitted_at` as its enqueue time** (CodeRabbit on #247), for rows stamped before this change, a retry's time among them. Not taken: there are none. The one site on MechFrame, VM Website's staging, has taken no order (Stripe isn't connected) and has no members, so no `downloads.deliver` was ever enqueued there (its `CLAUDE.md`, 2026-12-11), and every new site starts on this kernel.
   - **Wiping an erased person from queued payloads.** Not taken: the kernel would have to read and edit other modules' payloads. The kept erasure already makes the delivery make nothing.
 - **Consequences:**
   - Any module that keeps a record "until a late delivery can't arrive" now has a rule to read, instead of a guessed window.
