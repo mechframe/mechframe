@@ -275,6 +275,18 @@ async def test_what_landed_must_be_what_was_signed(s3: Any, db: AsyncSession, wh
     assert await storage.head(held, public=True) is None
 
 
+async def test_key_of_answers_its_own_person_and_module_alone(s3: Any, db: AsyncSession) -> None:
+    """What a module asks before it cancels: which file the ticket is for (decision 0105)."""
+    user, other = await _user(db), await _user(db)
+    ticket = await _begin(db, user)
+    key = await _key(db, ticket)
+    assert key is not None
+    assert await uploads.key_of(db, ticket.id, module="probe", by=user.id) == key
+    assert await uploads.key_of(db, ticket.id, module="probe", by=other.id) is None
+    assert await uploads.key_of(db, ticket.id, module="media", by=user.id) is None
+    assert await uploads.key_of(db, uuid.uuid4(), module="probe", by=user.id) is None
+
+
 async def test_a_cancel_takes_the_file_and_the_ticket(s3: Any, db: AsyncSession) -> None:
     user = await _user(db)
     ticket = await _begin(db, user)

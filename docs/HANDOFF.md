@@ -21,7 +21,7 @@ Overwritten every session. This one: 2026-12-11, Claude Code on the owner's mach
   - part 1: #245, `auth.user.verified` v2 `{user_id, email}`, decision 0079, in;
   - part 2: #247, `jobs.oldest`, decision 0100, downloads 0.1.6, in;
   - part 3: #249, `kernel.session_live`, decision 0101, community 0.2.2, in;
-  - part 4: #250, the kernel's dev builds, decision 0102, in: `0.1.0-dev.1` holds DA16 too. Each kernel contract change steps the build; invites make it `0.1.0-dev.2`.
+  - part 4: #250, the kernel's dev builds, decision 0102, in: `0.1.0-dev.1` holds DA16 too. Each kernel contract change steps the build; `kernel.people` made it `0.1.0-dev.2` (#252, decision 0105), and invites make it `0.1.0-dev.3`.
 - **Step 2b** waits for the owner's CORS and VM Website's measures. **K2 step 9's web** can start: VM Website's sign-in boards are ready (Next, 3). **The v1.0 gate's** answers stand; the freeze is the owner's word.
 
 ## Next

@@ -66,6 +66,8 @@ ADMIN_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql://mechframe:mechframe@localhost:5432/postgres"
 )
 REQUIRE_DB = os.environ.get("MECHFRAME_REQUIRE_DB") == "1"
+#: How long the test Postgres has to answer a connection.
+CONNECT_SECONDS = 20
 DB_FIXTURES = {"server_url", "database_url", "empty_database_url", "migrated_url", "db", "engine"}
 
 
@@ -89,7 +91,9 @@ def _plain(url: str) -> str:
 
 async def _admin() -> asyncpg.Connection:
     try:
-        return await asyncpg.connect(_plain(ADMIN_URL), timeout=3)
+        # A busy machine takes seconds to connect, and 3 of them skipped every database test there
+        # without a word (2026-12-12). A server that isn't there refuses in about 4, on Windows.
+        return await asyncpg.connect(_plain(ADMIN_URL), timeout=CONNECT_SECONDS)
     except (OSError, asyncpg.PostgresError, TimeoutError) as error:
         message = (
             f"No test Postgres at {urlsplit(ADMIN_URL).hostname}:{urlsplit(ADMIN_URL).port} "

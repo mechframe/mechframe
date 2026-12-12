@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Changed (decision 0105, `dev plans/contracts/kernel-people.md`): names, roles, badges, the mention picker and who manages channels are read through the kernel's public `kernel.people`. Until now community named the kernel's account and role tables itself, so a change to them would have broken it without a word. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.
+
 ## 0.2.3
 
 - Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `kernel.session_live` (decision 0101), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.

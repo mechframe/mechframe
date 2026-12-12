@@ -16,14 +16,10 @@ from pathlib import Path
 import pytest
 from dotenv import dotenv_values
 
-from mechframe import check, lock, modules, registries, settings
+from mechframe import check, lock, modules, registries, settings, source
 from mechframe.__main__ import main
 
 from .conftest import tree, write
-
-REPO = Path(__file__).resolve().parents[2]
-#: The kernel's own version, which every made site records.
-KERNEL = json.loads((REPO / "kernel" / "kernel.json").read_text("utf-8"))["version"]
 
 
 def _run(root: Path, *argv: str) -> int:
@@ -166,14 +162,13 @@ def test_add_refuses_a_version_the_site_doesnt_meet(
     site_maker: Path, made: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _manifest(site_maker, "fixture-notes", requires={"kernel": "^9.0", "modules": {}})
-    assert f"needs the kernel ^9.0; the site's is {KERNEL}" in _refused(
+    kernel = source.kernel_manifest(site_maker)["version"]
+    assert f"needs the kernel ^9.0; the site's is {kernel}" in _refused(
         site_maker, made, "fixture-notes", capsys
     )
     # A build the site's kernel predates (decision 0102): refused, not added to fail later.
-    build, number = KERNEL.rsplit(".", 1)
-    newer = f"{build}.{int(number) + 1}"
-    _manifest(site_maker, "fixture-notes", requires={"kernel": f"^{newer}", "modules": {}})
-    assert f"needs the kernel ^{newer}; the site's is {KERNEL}" in _refused(
+    _manifest(site_maker, "fixture-notes", requires={"kernel": "^0.1.0-dev.999", "modules": {}})
+    assert f"needs the kernel ^0.1.0-dev.999; the site's is {kernel}" in _refused(
         site_maker, made, "fixture-notes", capsys
     )
     _manifest(site_maker, "fixture-notes", requires={"kernel": "^0.1", "modules": {}})

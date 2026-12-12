@@ -24,9 +24,16 @@ ADDED: dict[str, dict[str, str]] = {
         "decision 0100, jobs.oldest": r"\bjobs\.oldest\(",
         "decision 0101, kernel.session_live": r"\bsession_live\b",
     },
+    "0.1.0-dev.2": {
+        "decision 0105, kernel.people": (
+            r"\bkernel_people\b"
+            r"|\bpeople\.(accounts|at_address|by_ids|can|holders|holding|roles|Person)\b"
+        ),
+        "decision 0105, uploads.key_of": r"\buploads\.key_of\(",
+    },
 }
 #: The build before each, which the module's range must refuse.
-BEFORE = {"0.1.0-dev.1": "0.1.0-dev.0"}
+BEFORE = {"0.1.0-dev.1": "0.1.0-dev.0", "0.1.0-dev.2": "0.1.0-dev.1"}
 
 
 def _modules() -> list[Path]:

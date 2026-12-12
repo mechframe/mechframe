@@ -49,6 +49,7 @@ from kernel import (
     server_copy,
     session_live,
 )
+from kernel import people as kernel_people
 from kernel import settings as module_settings
 
 MODULE = "community"
@@ -92,19 +93,8 @@ HEADINGS = {
     "shop.product": "New in the Marketplace",
 }
 
-_users = sa.table(
-    "auth_user",
-    sa.column("id"),
-    sa.column("display_name"),
-    sa.column("status"),
-    sa.column("email"),
-    sa.column("email_verified_at"),
-    sa.column("created_at"),
-    sa.column("session_epoch"),
-)
-_user_roles = sa.table("auth_user_role", sa.column("user_id"), sa.column("role_id"))
-_roles = sa.table("auth_role", sa.column("id"), sa.column("name"))
-_grants = sa.table("auth_role_permission", sa.column("role_id"), sa.column("permission"))
+#: The kernel's accounts, for a list sorted or searched by name (decision 0105).
+_users = kernel_people.accounts
 
 
 def rate_rule() -> str:
@@ -147,9 +137,7 @@ VISITOR = Reader(None)
 
 
 async def roles_of(db: AsyncSession, user_id: uuid.UUID) -> frozenset[str]:
-    return frozenset(
-        await db.scalars(select(_user_roles.c.role_id).where(_user_roles.c.user_id == user_id))
-    )
+    return frozenset((await kernel_people.roles(db, [user_id])).get(user_id, {}))
 
 
 async def reader(db: AsyncSession, user: Any) -> Reader:
@@ -165,35 +153,12 @@ async def reader(db: AsyncSession, user: Any) -> Reader:
     )
 
 
-@dataclass(frozen=True)
-class Account:
-    """An account as hook 9 is asked about it, read for a socket (no request)."""
-
-    id: uuid.UUID
-    email: str
-    email_verified_at: datetime | None
-    created_at: datetime | None
-
-
 async def account(db: AsyncSession, user_id: uuid.UUID) -> Reader | None:
-    """The reader an active account is, or None."""
-    row = (
-        await db.execute(
-            select(
-                _users.c.id, _users.c.email, _users.c.email_verified_at, _users.c.created_at
-            ).where(_users.c.id == user_id, _users.c.status == "active")
-        )
-    ).one_or_none()
-    if row is None:
+    """The reader an active account is, or None: for a socket, which has no request."""
+    found = (await kernel_people.by_ids(db, [user_id])).get(user_id)
+    if found is None or not found.active:
         return None
-    found = Account(row.id, row.email, row.email_verified_at, row.created_at)
-    return Reader(
-        found.id,
-        await roles_of(db, found.id),
-        found.email_verified_at is not None,
-        found.created_at,
-        found,
-    )
+    return Reader(found.id, await roles_of(db, found.id), found.verified, found.created_at, found)
 
 
 async def session_counts(db: AsyncSession, user_id: uuid.UUID, token_hash: str) -> bool:
@@ -210,12 +175,9 @@ async def manages(db: AsyncSession, who: Reader) -> bool:
     """Whether the reader holds community.channel.manage (an owner holds every permission)."""
     if who.owner:
         return True
-    if not who.roles:
+    if who.id is None or not who.roles:
         return False
-    held = await db.scalar(
-        select(exists().where(_grants.c.role_id.in_(who.roles), _grants.c.permission == MANAGE))
-    )
-    return bool(held)
+    return await kernel_people.can(db, who.id, MANAGE)
 
 
 # --- who may read and post where --------------------------------------------------------------
@@ -293,15 +255,7 @@ async def badges(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, 
     if not wanted:
         return {}
     settings = await current(db)
-    held: dict[uuid.UUID, dict[str, str]] = {}
-    if settings.badges:
-        rows = await db.execute(
-            select(_user_roles.c.user_id, _roles.c.id, _roles.c.name)
-            .join(_roles, _roles.c.id == _user_roles.c.role_id)
-            .where(_user_roles.c.user_id.in_(wanted), _roles.c.id.in_(settings.badges))
-        )
-        for row in rows:
-            held.setdefault(row.user_id, {})[row.id] = row.name
+    held = await kernel_people.roles(db, wanted) if settings.badges else {}
     found: dict[uuid.UUID, str] = {}
     for ident in wanted:
         theirs = held.get(ident, {})
@@ -313,13 +267,8 @@ async def badges(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, 
 
 async def names(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
     """Each account's shown name, "A member" without one (never its address)."""
-    wanted = list(set(ids))
-    if not wanted:
-        return {}
-    rows = await db.execute(
-        select(_users.c.id, _users.c.display_name).where(_users.c.id.in_(wanted))
-    )
-    return {row.id: row.display_name or "A member" for row in rows}
+    found = await kernel_people.by_ids(db, ids)
+    return {each.id: each.display_name or "A member" for each in found.values()}
 
 
 async def pages(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -717,36 +666,20 @@ async def _may_read_all(
     db: AsyncSession, channel: Channel, people: Sequence[uuid.UUID]
 ) -> set[uuid.UUID]:
     """Those of `people` who are active accounts and may read the channel."""
-    if not people:
-        return set()
-    rows = list(
-        await db.execute(
-            select(_users.c.id, _users.c.email, _users.c.email_verified_at).where(
-                _users.c.id.in_(people), _users.c.status == "active"
-            )
-        )
-    )
-    held: dict[uuid.UUID, set[str]] = {}
-    for user_id, role_id in await db.execute(
-        select(_user_roles.c.user_id, _user_roles.c.role_id).where(
-            _user_roles.c.user_id.in_([row.id for row in rows])
-        )
-    ):
-        held.setdefault(user_id, set()).add(role_id)
+    active = [each for each in (await kernel_people.by_ids(db, people)).values() if each.active]
+    held = await kernel_people.roles(db, [each.id for each in active])
     found: set[uuid.UUID] = set()
-    for row in rows:
-        roles = held.get(row.id, set())
+    for each in active:
+        roles = set(held.get(each.id, {}))
         if OWNER in roles or channel.read in ("everyone", "members"):
-            found.add(row.id)
+            found.add(each.id)
         elif channel.read == "roles":
             if roles & set(channel.read_roles):
-                found.add(row.id)
+                found.add(each.id)
         else:
-            subject = entitlements.Subject(
-                row.id, row.email if row.email_verified_at is not None else None
-            )
+            subject = entitlements.Subject(each.id, each.email if each.verified else None)
             if await entitlements.check(db, ENTITLED, str(channel.id), subject) is not None:
-                found.add(row.id)
+                found.add(each.id)
     return found
 
 
@@ -1108,11 +1041,7 @@ def online_for(found: OnlineNow, who: Reader) -> dict[str, Any]:
 async def _artists(db: AsyncSession) -> tuple[list[dict[str, Any]], int]:
     """The badge roles' holders (the Artists), and how many other active accounts there are."""
     settings = await current(db)
-    badged = (
-        select(_user_roles.c.user_id).where(_user_roles.c.role_id.in_(settings.badges))
-        if settings.badges
-        else select(_user_roles.c.user_id).where(sa.false())
-    )
+    badged = kernel_people.holders(*settings.badges)
     rows = list(
         await db.execute(
             select(_users.c.id, _users.c.display_name)
@@ -1217,14 +1146,7 @@ async def people(db: AsyncSession, who: Reader, slug: str, q: str | None) -> lis
     if (
         channel.read == "roles"
     ):  # those holding a role it names, or the owner's (CodeRabbit on #214)
-        query = query.where(
-            select(_user_roles.c.user_id)
-            .where(
-                _user_roles.c.user_id == _users.c.id,
-                _user_roles.c.role_id.in_([*channel.read_roles, OWNER]),
-            )
-            .exists()
-        )
+        query = query.where(_users.c.id.in_(kernel_people.holders(*channel.read_roles, OWNER)))
     if words_:
         escaped = words_.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         query = query.where(

@@ -46,10 +46,9 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import clock, email, jobs
+from kernel import clock, email, jobs, people
 from kernel.auth.hashing import keyed_hash, same
-from kernel.auth.models import RolePermission, User, UserRole
-from kernel.auth.permissions import OWNER
+from kernel.auth.models import User
 from kernel.errors import Problem
 from kernel.models import Notification, NotificationPreference
 
@@ -273,21 +272,11 @@ async def notify_holders(
     ):
         raise ValueError(f"{permission!r} isn't a permission: <id>.<resource>.<action>.")
     _kind(key)  # an unknown key is refused before anyone is read
-    granting = select(RolePermission.role_id).where(RolePermission.permission == permission)
-    people = await db.scalars(
-        select(UserRole.user_id)
-        .join(User, User.id == UserRole.user_id)
-        .where(
-            User.status == "active", or_(UserRole.role_id == OWNER, UserRole.role_id.in_(granting))
-        )
-        .distinct()
-        .order_by(UserRole.user_id)
-    )
     reached = []
-    for person in people.all():
-        sent = await notify(db, person, key, context, link=link)
+    for person in await people.holding(db, permission):
+        sent = await notify(db, person.id, key, context, link=link)
         if sent.in_site or sent.email:
-            reached.append(person)
+            reached.append(person.id)
     return reached
 
 
