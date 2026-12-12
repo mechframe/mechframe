@@ -15,7 +15,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -478,6 +478,25 @@ async def test_a_committed_event_reaches_each_listener_once_with_one_id(migrated
     assert (a.name, a.v, a.payload) == (f"{owner}.post.published", 1, {"post_id": 7})
     assert isinstance(a.id, uuid.UUID)
     assert before <= a.emitted_at <= after
+
+
+async def test_a_delivery_is_enqueued_at_the_instant_its_event_was_emitted(
+    migrated_url: str,
+) -> None:
+    """A delivery's `created_at` is its event's `emitted_at`, to the
+    microsecond: an erasure made between the two can never read as after the
+    delivery's event yet before its job (`jobs.oldest`, CodeRabbit on #247)."""
+    owner, first = unique_id(), unique_id()
+    published = _payload(owner)
+    one, _ = _ear(first, f"{owner}.post.published")
+    async with _site(
+        migrated_url, _module(owner, payloads=[published]), _module(first, listeners=[one])
+    ) as app:
+        assert await _emit(app, f"{owner}.post.published", published(post_id=7)) == 1
+        (row,) = await _deliveries(app, one)
+    envelope = json.loads(row.payload or "")
+    assert row.created_at == datetime.fromisoformat(envelope["emitted_at"])
+    assert row.created_at <= row.run_at
 
 
 async def test_a_failing_listener_retries_alone(migrated_url: str) -> None:

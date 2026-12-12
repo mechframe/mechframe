@@ -270,7 +270,8 @@ async def enqueue(
 ) -> uuid.UUID | None:
     """Adds a job to the caller's transaction, which the caller commits: due
     at `run_at` (now if None). Returns its id, or None when a job of this
-    name and `key` is already queued or running."""
+    name and `key` is already queued or running. It's stamped as enqueued
+    by the kernel's clock, as every time it's compared with is (`oldest`)."""
     return await enqueue_up_to(
         db, name, payload, run_at=run_at, key=key, sealed=sealed, limit=MAX_PAYLOAD
     )
@@ -285,16 +286,24 @@ async def enqueue_up_to(
     key: str | None,
     sealed: bool,
     limit: int,
+    enqueued_at: datetime | None = None,
 ) -> uuid.UUID | None:
     """`enqueue` with another payload limit: the kernel's mail job, whose
-    bodies may be bigger than a module's ids (kernel.email.queue)."""
+    bodies may be bigger than a module's ids (kernel.email.queue). An event's
+    delivery gives `enqueued_at`, the instant it was emitted, so no erasure
+    can fall between the two (`oldest`, decision 0100); else it's now."""
     check_name(name)
     encoded = _encoded(payload, limit)
     _check_key(key)
+    now = clock.now()
     if run_at is None:
-        run_at = clock.now()
+        run_at = now
     elif run_at.tzinfo is None:
         raise ValueError("A job's run_at must say its zone: give a UTC datetime.")
+    if enqueued_at is None:
+        enqueued_at = now
+    elif enqueued_at.tzinfo is None:
+        raise ValueError("A job's enqueued_at must say its zone: give a UTC datetime.")
     statement = (
         insert(JobRow)
         .values(
@@ -305,6 +314,7 @@ async def enqueue_up_to(
             sealed=sealed,
             key=key,
             run_at=run_at,
+            created_at=enqueued_at,
         )
         .on_conflict_do_nothing(
             index_elements=[JobRow.name, JobRow.key],

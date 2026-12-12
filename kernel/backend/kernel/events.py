@@ -408,11 +408,12 @@ async def emit(db: AsyncSession, name: str, payload: Payload) -> int:
     model, version = declared
     if type(payload) is not model:
         raise TypeError(f"{name}'s payload is a {model.__name__}, not a {type(payload).__name__}.")
+    emitted = clock.now()
     body = {
         "id": str(uuid.uuid4()),
         "name": name,
         "v": version,
-        "emitted_at": clock.now().isoformat(),
+        "emitted_at": emitted.isoformat(),
         "payload": payload.model_dump(mode="json"),
     }
     encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
@@ -422,5 +423,16 @@ async def emit(db: AsyncSession, name: str, payload: Payload) -> int:
         )
     heard = catalog.listeners.get(name, ())
     for listener in heard:
-        await jobs.enqueue(db, listener.name, body)
+        # Enqueued at the instant it was emitted, so `jobs.oldest` and the
+        # envelope never disagree about which came first (decision 0100).
+        await jobs.enqueue_up_to(
+            db,
+            listener.name,
+            body,
+            run_at=None,
+            key=None,
+            sealed=False,
+            limit=jobs.MAX_PAYLOAD,
+            enqueued_at=emitted,
+        )
     return len(heard)

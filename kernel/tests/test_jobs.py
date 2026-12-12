@@ -212,6 +212,25 @@ async def test_enqueue_adds_a_queued_row_in_the_caller_s_transaction(db: AsyncSe
     assert abs((row.run_at - clock.now()).total_seconds()) < 5
 
 
+async def test_a_job_is_stamped_by_the_kernel_s_clock_not_the_database_s(
+    db: AsyncSession,
+) -> None:
+    """`jobs.oldest` is compared with times the kernel's clock made (an
+    erasure's, an event's), so a job's enqueue time is that clock's too: the
+    database's clock may run ahead of it (CodeRabbit on #247)."""
+    owner = unique_id()
+    clock.advance(10 * 24 * 3600)
+    try:
+        job_id = await jobs.enqueue(db, f"{owner}.send", {"post_id": 7})
+        assert job_id is not None
+        await db.commit()
+        row = await _row(db, job_id)
+        assert abs((row.created_at - clock.now()).total_seconds()) < 5
+        assert row.created_at <= row.run_at
+    finally:
+        clock.reset()
+
+
 async def test_a_rolled_back_enqueue_leaves_no_job(db: AsyncSession) -> None:
     owner = unique_id()
     await jobs.enqueue(db, f"{owner}.send", {"post_id": 7})

@@ -29,6 +29,7 @@ After this change, the erasure stays for as long as such a delivery could still 
   - dead with its payload kept.
 
   A sealed job whose payload was wiped can't run again, and a done one is over. `ValueError` for a name that isn't one (`check_name`). An event's delivery is its listener's job, enqueued when the event is emitted, so `oldest(db, "downloads.deliver")` is the oldest delivery of `shop.order.paid` downloads hasn't finished.
+- **One clock:** `jobs.enqueue` stamps `created_at` with the kernel's clock, as it does `run_at`, not the database's `now()`: `oldest` is compared with an erasure's time and an event's, which that clock made. `events.emit` stamps each delivery with the instant it was emitted (`enqueue_up_to`'s `enqueued_at`), so an erasure made between the two can't be pruned while the delivery waits (CodeRabbit on #247; tests in `kernel/tests/test_jobs.py` and `test_events.py`).
 - **The admin's retry** (`kernel/backend/kernel/admin.py`, `retry_job`) queues a dead job again as a new one. The new job keeps the old one's `created_at`, so a retried delivery from before an erasure still counts as older than it (Codex on #247; the test is in `kernel/tests/test_admin.py`).
 - **downloads** (`service.forget`): an erasure is deleted once it's older than `FORGOTTEN_DAYS` (30) **and** older than `jobs.oldest(db, DELIVER)`. Pruning still happens at the next erasure, as now.
 
@@ -40,6 +41,7 @@ None. The query runs once per erasure, over one job name's rows not yet pruned: 
 
 - `kernel/backend/kernel/jobs.py`, with tests in `kernel/tests/test_jobs.py`;
 - `kernel/backend/kernel/admin.py`'s `retry_job`, with a test in `kernel/tests/test_admin.py`;
+- `kernel/backend/kernel/events.py`'s `emit`, with a test in `kernel/tests/test_events.py`;
 - `modules/downloads/backend/downloads/service.py`, with tests in its `tests/backend/test_privacy.py`;
 - SPEC section 6's `jobs` row and the change log;
 - decision 0100;
