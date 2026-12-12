@@ -447,16 +447,23 @@ async def test_a_session_past_its_end_closes_its_socket_at_the_next_tick(
     monkeypatch.setattr(live, "PING_EVERY", 0.2)
     serving(hub, fake, ticket)
     await fake.heard("online")
-    async with database.sessions() as other:
-        await other.execute(
-            text(
-                "UPDATE auth_session SET expires_at = now() - interval '1 minute'"
-                " WHERE user_id = :id"
-            ),
-            {"id": member.id},
-        )
-        await other.commit()
-    assert await fake.closes() == live.BAD_TICKET
+    # It answers its pings, so a slow update can't close it for a missed pong.
+    keeping = asyncio.create_task(answering(fake))
+    try:
+        async with database.sessions() as other:
+            await other.execute(
+                text(
+                    "UPDATE auth_session SET expires_at = now() - interval '1 minute'"
+                    " WHERE user_id = :id"
+                ),
+                {"id": member.id},
+            )
+            await other.commit()
+        assert await fake.closes() == live.BAD_TICKET
+    finally:
+        keeping.cancel()
+        with contextlib.suppress(asyncio.CancelledError, TimeoutError):
+            await keeping
 
 
 async def test_a_session_idle_past_its_limit_closes_its_socket_at_the_next_tick(
@@ -470,16 +477,23 @@ async def test_a_session_idle_past_its_limit_closes_its_socket_at_the_next_tick(
     monkeypatch.setattr(live, "PING_EVERY", 0.2)
     serving(hub, fake, ticket)
     await fake.heard("online")
-    async with database.sessions() as other:
-        await other.execute(
-            text(
-                "UPDATE auth_session SET started_at = now() - interval '15 days',"
-                " last_seen_at = now() - interval '15 days' WHERE user_id = :id"
-            ),
-            {"id": member.id},
-        )
-        await other.commit()
-    assert await fake.closes() == live.BAD_TICKET
+    # It answers its pings, so a slow update can't close it for a missed pong.
+    keeping = asyncio.create_task(answering(fake))
+    try:
+        async with database.sessions() as other:
+            await other.execute(
+                text(
+                    "UPDATE auth_session SET started_at = now() - interval '15 days',"
+                    " last_seen_at = now() - interval '15 days' WHERE user_id = :id"
+                ),
+                {"id": member.id},
+            )
+            await other.commit()
+        assert await fake.closes() == live.BAD_TICKET
+    finally:
+        keeping.cancel()
+        with contextlib.suppress(asyncio.CancelledError, TimeoutError):
+            await keeping
 
 
 async def test_a_plan_that_ends_closes_a_socket_on_its_channel_at_the_next_tick(
