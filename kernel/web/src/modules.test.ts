@@ -296,7 +296,7 @@ describe("the site's own account pages (decision 0098)", () => {
 
   // CodeRabbit on #246: the router reads "//account/downloads" as another host's address.
   it("refuses an address that isn't a plain path, such as one starting //", () => {
-    for (const to of ["//account/downloads", "/account//downloads", "/\\account/downloads", "/account/downloads?tab=all"]) {
+    for (const to of ["//account/downloads", "/account//downloads", "/\\account/downloads", "/account/downloads?tab=all", "/account/downloads/../profile", "/account/./downloads"]) {
       expect(() => defineSite({ routes, accountPages: [{ to, label: "Downloads" }] }), to).toThrow(/plain path/);
     }
     expect(siteAccountPages(defineSite({ routes, accountPages: [{ to: "/account/downloads", label: "Downloads" }] }))).toHaveLength(1);

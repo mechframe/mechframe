@@ -256,9 +256,10 @@ function checkAccountPages(site: SiteDefinition): void {
     }
     if (label.trim() === "") throw new Error(`The site's account page ${to} needs its pill's words (label).`);
     const parts = to.split("/").filter(Boolean);
-    // The pill links `to` as given, and the router reads "//host/path" as another site (CodeRabbit on #246).
+    // The pill links `to` as given: the router reads "//host/path" as another site, and resolves
+    // "." and ".." to another page (CodeRabbit on #246).
     const plain = `/${parts.join("/")}`;
-    if ((to !== plain && to !== `${plain}/`) || /[\\?#]/.test(to)) {
+    if ((to !== plain && to !== `${plain}/`) || /[\\?#]/.test(to) || parts.some((part) => part === "." || part === "..")) {
       throw new Error(`The site's account page ${to} must be a plain path on this site, such as /account/downloads.`);
     }
     if (!to.startsWith("/") || parts[0] !== "account" || parts.length < 2) {
