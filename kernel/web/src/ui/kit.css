@@ -293,6 +293,11 @@
     --mf-tint: var(--mf-color-info-tint);
   }
 
+  .mf-pill--accent {
+    --mf-tone: var(--mf-color-accent);
+    --mf-tint: color-mix(in srgb, var(--mf-color-accent) 12%, transparent);
+  }
+
   .mf-pill-dot {
     width: 6px;
     height: 6px;
@@ -1293,10 +1298,25 @@
     border-radius: 1.375rem;
   }
 
+  /* A dialog at its own width, 16px from each edge on a phone, not the browser's modal limit
+     (100% - 6px - 2em), as the boards draw it (VM Website's AC11; comments and community did
+     the same for theirs). The admin's look keeps its own. */
+  :is(.mf-site-look .mf-dialog, .mf-dialog.mf-site-look) {
+    max-width: none;
+  }
+
   .mf-site-look .mf-card-head {
     align-items: flex-start;
     gap: 1rem;
     margin-bottom: 1rem;
+  }
+
+  /*
+   * AC14: a card with nothing after its head but its dialogs (Delete account,
+   * whose dialog is drawn inside it) ends at the head, the dialog shut or open.
+   */
+  .mf-site-look .mf-card-head:not(:has(~ :not(dialog))) {
+    margin-bottom: 0;
   }
 
   /* Shrinks before the actions wrap under it: they stay beside the title while there's room. */

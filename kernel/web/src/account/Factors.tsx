@@ -18,7 +18,7 @@ import { Field, Input } from "../ui/Field";
 import { LoadError } from "../ui/LoadError";
 import { Pill } from "../ui/Pill";
 import { QrCode } from "../ui/QrCode";
-import { Day, Row, Rows, useAction } from "./AccountPage";
+import { dayWords, Row, Rows, useAction } from "./AccountPage";
 
 type Passkey = components["schemas"]["PasskeyView"];
 
@@ -196,18 +196,7 @@ export function Passkeys({ suggested }: { suggested: string }) {
             <Row
               key={passkey.id}
               name={passkey.name}
-              meta={
-                <>
-                  Added <Day at={passkey.created_at} />,{" "}
-                  {passkey.last_used_at ? (
-                    <>
-                      last used <Day at={passkey.last_used_at} />
-                    </>
-                  ) : (
-                    "never used"
-                  )}
-                </>
-              }
+              meta={`Added ${dayWords(passkey.created_at)}, ${passkey.last_used_at ? `last used ${dayWords(passkey.last_used_at)}` : "never used"}`}
               actions={
                 <>
                   <Button
@@ -435,12 +424,8 @@ export function Authenticator() {
         {security.isPending || security.error ? null : totp ? (
           <>
             <Row
-              name={<Pill tone="success">On</Pill>}
-              meta={
-                <>
-                  Set up <Day at={totp.since} />
-                </>
-              }
+              name={<Pill tone="info">On</Pill>}
+              meta={`Set up ${dayWords(totp.since)}`}
               actions={
                 <Button
                   aria-label="Remove the authenticator app"

@@ -196,7 +196,17 @@ export type SiteDefinition = {
    * slots stay.
    */
   leaveOff?: { "account.section"?: string[] };
+  /**
+   * The site's own account pages, linked in the account's pills after the
+   * kernel's four, in this order (decision 0098): each one of the site's
+   * member routes under /account/, such as the Downloads page it draws from
+   * downloads' `useMyDownloads`.
+   */
+  accountPages?: AccountPageLink[];
 };
+
+/** A page of the site's own in the account's pills: its address and the pill's words. */
+export type AccountPageLink = { to: string; label: string };
 
 /** The slots a site may leave a module's entries out of (decision 0093). */
 const LEAVE_OFF = ["account.section"] as const;
@@ -226,6 +236,52 @@ function checkLeaveOff(site: SiteDefinition): void {
   }
 }
 
+const ACCOUNT_PAGES_SHAPE = '`accountPages: [{ to: "/account/downloads", label: "Downloads" }]`';
+
+/** A path as the router matches it: its segments, so a trailing slash counts for nothing. */
+function pathKey(path: string): string {
+  return path.split("/").filter(Boolean).join("/");
+}
+
+function checkAccountPages(site: SiteDefinition): void {
+  const given: unknown = site.accountPages;
+  if (given === undefined) return;
+  if (!Array.isArray(given)) throw new Error(`The site's accountPages is a list of pages, such as ${ACCOUNT_PAGES_SHAPE}.`);
+  const own = new Set(site.routes.member.map((route) => pathKey(route.path)));
+  const seen = new Set<string>();
+  for (const entry of given as unknown[]) {
+    const { to, label } = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
+    if (typeof to !== "string" || typeof label !== "string") {
+      throw new Error(`Each of the site's accountPages has its address and words, { to, label }, such as ${ACCOUNT_PAGES_SHAPE}.`);
+    }
+    if (label.trim() === "") throw new Error(`The site's account page ${to} needs its pill's words (label).`);
+    const parts = to.split("/").filter(Boolean);
+    // The pill links `to` as given: the router reads "//host/path" as another site, and resolves
+    // "." and ".." to another page (CodeRabbit on #246).
+    const plain = `/${parts.join("/")}`;
+    if ((to !== plain && to !== `${plain}/`) || /[\\?#]/.test(to) || parts.some((part) => part === "." || part === "..")) {
+      throw new Error(`The site's account page ${to} must be a plain path on this site, such as /account/downloads.`);
+    }
+    if (!to.startsWith("/") || parts[0] !== "account" || parts.length < 2) {
+      throw new Error(`The site's account page ${to} must be under /account/, beside the kernel's.`);
+    }
+    if (parts.some((part) => part.startsWith(":") || part.includes("*") || part.endsWith("?"))) {
+      throw new Error(`The site's account page ${to} must be a fixed address, with no :name or *, for its pill to link.`);
+    }
+    if (kernelPageTaken(to)) throw new Error(`The site's account page ${to} is the kernel's own: its pill is drawn already.`);
+    if (!own.has(pathKey(to))) {
+      throw new Error(`The site's account page ${to} is none of its own pages: give it in routes.member.`);
+    }
+    if (seen.has(pathKey(to))) throw new Error(`The site gives the account page ${to} twice.`);
+    seen.add(pathKey(to));
+  }
+}
+
+/** The site's own account pages for the pills, in its order (decision 0098); none for a site that gives none. */
+export function siteAccountPages(site?: SiteDefinition): readonly AccountPageLink[] {
+  return (site?.accountPages ?? []).map(({ to, label }) => ({ to, label }));
+}
+
 function checkFrame(site: SiteDefinition): void {
   for (const part of ["header", "footer"] as const) {
     const given: unknown = site[part];
@@ -248,6 +304,7 @@ export function siteFrame(site?: SiteDefinition): SiteFrameParts {
 export function siteModule(site: SiteDefinition): ModuleDefinition {
   checkFrame(site);
   checkLeaveOff(site);
+  checkAccountPages(site);
   const definition: ModuleDefinition = {
     id: SITE,
     routes: { public: site.routes.public, member: site.routes.member, admin: [] },

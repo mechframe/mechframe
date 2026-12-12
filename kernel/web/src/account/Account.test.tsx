@@ -61,6 +61,22 @@ describe("the account page", () => {
     expect(screen.queryByText("Add a second factor to open the admin")).toBeNull();
   });
 
+  // VM Website's AC15: a line written in pieces is shaped in pieces, its glyphs a fraction of a
+  // pixel off the board's. Each is one text.
+  it("writes Signed in as, a passkey's days and the app's day as one text each", async () => {
+    page({ "GET /api/auth/passkeys": passkeys("Laptop", "Phone"), "GET /api/auth/security": security({ totp: { since: DAY } }) });
+    renderApp({ path: "/account", session: me });
+    const whole = (element: HTMLElement) => {
+      expect(element.childNodes).toHaveLength(1);
+      expect(element.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+    };
+    whole(await screen.findByText("Signed in as ann@mechframe.test"));
+    const keys = within(await card("Passkeys"));
+    whole(await keys.findByText(/^Added .+, never used$/));
+    whole(keys.getByText(/^Added .+, last used .+$/));
+    whole(await within(await card("Authenticator app")).findByText(/^Set up .+$/));
+  });
+
   it("tells staff sent here from the admin why", async () => {
     page();
     renderApp({ path: "/account?needs=second-factor", session: { ...me, roles: ["member", "admin"] } });
@@ -93,6 +109,42 @@ describe("the account page", () => {
     expect(await within(await card("Your orders")).findByText("Your orders here.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Downloads" })).toBeNull();
     expect(screen.queryByText("Downloads here.")).toBeNull();
+  });
+
+  // Decision 0098 (VM Website's DA16): the site's own account pages join the pills, after
+  // the kernel's four, in the site's order; the kernel's page stays the current one.
+  it("links the site's own account pages after the kernel's four", async () => {
+    page();
+    const own = () => Promise.resolve({ default: () => <p>The site's page.</p> });
+    const site = defineSite({
+      routes: { public: [], member: [{ path: "/account/orders", lazy: own }, { path: "/account/downloads", lazy: own }] },
+      accountPages: [
+        { to: "/account/downloads", label: "Downloads" },
+        { to: "/account/orders", label: "Orders" },
+      ],
+    });
+    renderApp({ path: "/account", session: me, sitePages: site });
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign-in and security" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Your account" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Profile", "Sign-in and security", "Notifications", "Activity", "Downloads", "Orders"]);
+    expect(within(nav).getByRole("link", { name: "Downloads" })).toHaveAttribute("href", "/account/downloads");
+    expect(within(nav).getByRole("link", { name: "Downloads" })).not.toHaveAttribute("aria-current");
+    expect(within(nav).getByRole("link", { name: "Sign-in and security" })).toHaveAttribute("aria-current", "page");
+  });
+
+  // CodeRabbit on #246: the router matches case by case, so a pill must too, or the site's
+  // /account/Profile would be marked current on the kernel's /account/profile.
+  it("marks only the pill whose address matches, case by case", async () => {
+    const own = () => Promise.resolve({ default: () => <p>The site's page.</p> });
+    const site = defineSite({
+      routes: { public: [], member: [{ path: "/account/Profile", lazy: own }] },
+      accountPages: [{ to: "/account/Profile", label: "Public profile" }],
+    });
+    renderApp({ path: "/account/profile", session: me, sitePages: site });
+    const nav = await screen.findByRole("navigation", { name: "Your account" });
+    expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Public profile" })).not.toHaveAttribute("aria-current");
   });
 });
 
@@ -266,7 +318,8 @@ describe("the authenticator app", () => {
     });
     renderApp({ path: "/account", session: me });
     const app = await card("Authenticator app");
-    expect(await within(app).findByText("On")).toBeInTheDocument();
+    // VM Website's AC7: On's dot in the info tone (VOLT on Vibrant Mindz).
+    expect(await within(app).findByText("On")).toHaveClass("mf-pill", "mf-pill--info");
     expect(within(app).getByText(/7 of 10 left/)).toBeInTheDocument();
     await userEvent.click(within(app).getByRole("button", { name: "Make new codes" }));
     await userEvent.click(within(await screen.findByRole("dialog", { name: "Make new recovery codes?" })).getByRole("button", { name: "Make new codes" }));
@@ -453,7 +506,8 @@ describe("the signed-in devices", () => {
     const list = within(await card("Signed-in devices"));
     expect(await list.findByText("This device")).toBeInTheDocument();
     expect(list.getByText("Chrome on Windows, Boston, US")).toBeInTheDocument();
-    expect(list.getByText("Now")).toBeInTheDocument();
+    // VM Website's AC7: Now's dot in the accent (FIRE on Vibrant Mindz).
+    expect(list.getByText("Now")).toHaveClass("mf-pill", "mf-pill--accent");
     expect(list.getByText("Safari on iPhone")).toBeInTheDocument();
     expect(list.getByText(/Last active/)).toBeInTheDocument();
   });

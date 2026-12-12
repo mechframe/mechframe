@@ -1,7 +1,8 @@
 /**
  * What every account page shares (VM Website design/site/Account.dc.html):
- * who is signed in, the account's pages as pills, the page's display title
- * and its lead; then the page. And the small parts its cards are made of:
+ * who is signed in, the account's pages as pills (the kernel's four, then the
+ * site's own, decision 0098), the page's display title and its lead; then the
+ * page. And the small parts its cards are made of:
  * rows of a name, a line under it and its actions; a day as words; and
  * `useAction`, which runs a write, says how it went and asks the caches
  * that changed to read again.
@@ -13,6 +14,7 @@ import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router";
 
 import { ApiProblem } from "../api/problem";
+import { useKernelSetup } from "../app/context";
 import { useTitle } from "../app/pages/KernelPages";
 import { refusedQuietly } from "../auth/StepUp";
 import { said } from "../auth/words";
@@ -30,16 +32,18 @@ const PAGES = [
 export function AccountPage({ page, title, lead, children }: { page: string; title: string; lead: ReactNode; children: ReactNode }) {
   const session = useSession();
   const heading = useTitle(page);
+  const pages = [...PAGES, ...(useKernelSetup().accountPages ?? [])];
   return (
     <div className="mf-account">
       <Seo title={heading} noindex />
       <div className="mf-account-head">
-        {session.status === "signed-in" ? <p className="mf-account-who">Signed in as {session.user.name ?? session.user.email}</p> : null}
+        {session.status === "signed-in" ? <p className="mf-account-who">{`Signed in as ${session.user.name ?? session.user.email}`}</p> : null}
         <nav aria-label="Your account" className="mf-account-nav">
           <ul>
-            {PAGES.map((each) => (
+            {pages.map((each) => (
               <li key={each.to}>
-                <NavLink to={each.to} end>
+                {/* Case by case, as the router matches (routes.tsx; CodeRabbit on #246). */}
+                <NavLink to={each.to} end caseSensitive>
                   {each.label}
                 </NavLink>
               </li>
@@ -74,11 +78,15 @@ export function Row({ name, meta, actions }: { name: ReactNode; meta?: ReactNode
   );
 }
 
-/** A day, as the reader's browser writes one ("18 Nov 2026"), in a `<time>`. */
-export function Day({ at }: { at: string }) {
+/** A day as the reader's browser writes one ("18 Nov 2026"), for a line written as one text (VM Website's AC15). */
+export function dayWords(at: string): string {
   const day = new Date(at);
-  const shown = Number.isNaN(day.getTime()) ? at : day.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  return <time dateTime={at}>{shown}</time>;
+  return Number.isNaN(day.getTime()) ? at : day.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** A day, as `dayWords` writes it, in a `<time>`. */
+export function Day({ at }: { at: string }) {
+  return <time dateTime={at}>{dayWords(at)}</time>;
 }
 
 type Outcome = { done?: string; refused?: Readonly<Record<string, string>>; reads?: readonly QueryKey[] };

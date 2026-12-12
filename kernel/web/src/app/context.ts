@@ -3,7 +3,7 @@
  */
 import { createContext, useContext } from "react";
 
-import type { ModuleDefinition, SiteFrameParts } from "../modules";
+import type { AccountPageLink, ModuleDefinition, SiteFrameParts } from "../modules";
 import type { IconName } from "../slots/types";
 
 /**
@@ -18,6 +18,8 @@ export type KernelSetup = {
   adminSections: readonly AdminSection[];
   /** The site's own header and footer for the site frame (`defineSite`); the frame's own where none. */
   frame?: SiteFrameParts;
+  /** The site's own account pages, after the kernel's four in the account's pills (`defineSite`, decision 0098). */
+  accountPages?: readonly AccountPageLink[];
 };
 
 export const KernelContext = createContext<KernelSetup>({ modules: [], adminSections: [] });
