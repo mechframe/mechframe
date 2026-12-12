@@ -23,14 +23,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem, audit, storage
+from kernel import people as kernel_people
 from media import pictures
 from media.models import FILE_VERSIONS, MAX_FILENAME, MediaImage, MediaUse
 
 #: A page of the library.
 PAGE = 40
 _CURSOR = re.compile(r"(\d{1,20})\.([0-9a-f]{32})")
-#: The kernel's people, read for the name an image's uploader goes by.
-_people = sa.table("auth_user", sa.column("id"), sa.column("display_name"), sa.column("email"))
 
 
 def now() -> datetime:
@@ -266,14 +265,8 @@ async def uses_of(db: AsyncSession, image_id: uuid.UUID) -> list[MediaUse]:
 
 async def names(db: AsyncSession, people: set[uuid.UUID]) -> dict[uuid.UUID, str]:
     """The name each uploader goes by: their display name, else their address."""
-    if not people:
-        return {}
-    rows = await db.execute(
-        select(_people.c.id, _people.c.display_name, _people.c.email).where(
-            _people.c.id.in_(people)
-        )
-    )
-    return {row.id: (row.display_name or row.email) for row in rows}
+    found = await kernel_people.by_ids(db, people)
+    return {each.id: each.display_name or each.email for each in found.values()}
 
 
 def as_answer(

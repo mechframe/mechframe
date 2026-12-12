@@ -1,5 +1,9 @@
 # Changelog: pages
 
+## 0.1.2
+
+- Changed (decision 0105, `dev plans/contracts/kernel-people.md`): editors' names are read through the kernel's public `kernel.people`, not the kernel's own account table, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.
+
 ## 0.1.1
 
 - Its page read, for a site whose own page answers `/:address`: `web/public.ts` (`usePage`, `isMoved`, `day` and the answer's types `LivePage` and `PageMoved`, as `@/modules/pages/public`). pages' own page reads through the same hook (MODULE.md, "Extension points").

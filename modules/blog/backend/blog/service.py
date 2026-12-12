@@ -33,7 +33,7 @@ from typing import Any
 
 import sqlalchemy as sa
 from media import public as media
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -48,6 +48,7 @@ from blog.models import (
     SlugMove,
 )
 from kernel import Problem, audit, clock, lifecycle, markdown, search, server_copy, taxonomy
+from kernel import people as kernel_people
 
 CONTENT_TYPE = "blog.post"
 VOCABULARY = "blog_category"
@@ -63,18 +64,6 @@ WRITE = "blog.post.write"
 _SLUG = re.compile(SLUG_PATTERN)
 #: The categories read in one page of the kernel's terms.
 MAX_CATEGORIES = 500
-
-#: The kernel's people and their roles, read for the names authors go by and
-#: who may be one.
-_people = sa.table(
-    "auth_user",
-    sa.column("id"),
-    sa.column("display_name"),
-    sa.column("email"),
-    sa.column("status"),
-)
-_user_roles = sa.table("auth_user_role", sa.column("user_id"), sa.column("role_id"))
-_grants = sa.table("auth_role_permission", sa.column("role_id"), sa.column("permission"))
 
 #: What a save may change, as its body names them.
 FIELDS = (
@@ -186,45 +175,33 @@ async def _free(db: AsyncSession, slug: str, post_id: uuid.UUID | None) -> None:
 # --- people ----------------------------------------------------------------------------------
 
 
-async def _people_of(db: AsyncSession, ids: Iterable[uuid.UUID | None]) -> dict[uuid.UUID, Any]:
-    wanted = {each for each in ids if each is not None}
-    if not wanted:
-        return {}
-    rows = await db.execute(
-        select(_people.c.id, _people.c.display_name, _people.c.email).where(
-            _people.c.id.in_(wanted)
-        )
-    )
-    return {row.id: row for row in rows}
+async def _people_of(
+    db: AsyncSession, ids: Iterable[uuid.UUID | None]
+) -> dict[uuid.UUID, kernel_people.Person]:
+    return await kernel_people.by_ids(db, (each for each in ids if each is not None))
 
 
-def _staff_name(row: Any) -> str:
-    return str(row.display_name or row.email)
+def _staff_name(person: kernel_people.Person) -> str:
+    return person.display_name or person.email
 
 
-def _public_name(row: Any | None) -> str | None:
+def _public_name(person: kernel_people.Person | None) -> str | None:
     """The name a reader sees: a display name, never an address."""
-    return str(row.display_name) if row is not None and row.display_name else None
+    return (person.display_name or None) if person is not None else None
 
 
 async def authors(db: AsyncSession) -> list[dict[str, str]]:
     """Every active account that may write posts, by name: an owner, or anyone
     whose role holds `blog.post.write`."""
-    writing_roles = select(_grants.c.role_id).where(_grants.c.permission == WRITE)
-    may = select(_user_roles.c.user_id).where(
-        or_(_user_roles.c.role_id == "owner", _user_roles.c.role_id.in_(writing_roles))
-    )
-    rows = await db.execute(
-        select(_people.c.id, _people.c.display_name, _people.c.email).where(
-            _people.c.id.in_(may), _people.c.status == "active"
-        )
-    )
-    found = [{"id": str(row.id), "name": _staff_name(row)} for row in rows]
+    found = [
+        {"id": str(each.id), "name": _staff_name(each)}
+        for each in await kernel_people.holding(db, WRITE)
+    ]
     return sorted(found, key=lambda each: (each["name"].casefold(), each["id"]))
 
 
 async def _check_author(db: AsyncSession, author_id: uuid.UUID) -> None:
-    if str(author_id) not in {each["id"] for each in await authors(db)}:
+    if not await kernel_people.holding(db, WRITE, [author_id]):
         raise _invalid(
             "author_id",
             "blog.author_not_allowed",

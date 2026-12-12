@@ -33,11 +33,12 @@ from typing import Any
 import sqlalchemy as sa
 from embeds.public import recognise
 from media import public as media
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem, audit, clock, events, lifecycle, search, taxonomy
+from kernel import people as kernel_people
 from portfolio.events import PieceDeleted
 from portfolio.models import MAX_SLUG, MIN_YEAR, SLUG_PATTERN, Piece
 
@@ -59,18 +60,6 @@ FIELDS = ("title", "slug", "artist_id", "year", "about", "image_id", "video_url"
 #: Fields a save may send as null to clear.
 _CLEARABLE = ("artist_id", "year", "video_url")
 _SLUG = re.compile(SLUG_PATTERN)
-
-#: The kernel's people and their roles, read for the names artists go by and
-#: who may be one (blog's authors).
-_people = sa.table(
-    "auth_user",
-    sa.column("id"),
-    sa.column("display_name"),
-    sa.column("email"),
-    sa.column("status"),
-)
-_user_roles = sa.table("auth_user_role", sa.column("user_id"), sa.column("role_id"))
-_grants = sa.table("auth_role_permission", sa.column("role_id"), sa.column("permission"))
 
 WATCH = "https://www.youtube.com/watch?v="
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}", re.ASCII)
@@ -197,45 +186,33 @@ async def _flushed(db: AsyncSession, slug: str) -> None:
 # --- people ----------------------------------------------------------------------------------
 
 
-async def _people_of(db: AsyncSession, ids: Iterable[uuid.UUID | None]) -> dict[uuid.UUID, Any]:
-    wanted = {each for each in ids if each is not None}
-    if not wanted:
-        return {}
-    rows = await db.execute(
-        select(_people.c.id, _people.c.display_name, _people.c.email).where(
-            _people.c.id.in_(wanted)
-        )
-    )
-    return {row.id: row for row in rows}
+async def _people_of(
+    db: AsyncSession, ids: Iterable[uuid.UUID | None]
+) -> dict[uuid.UUID, kernel_people.Person]:
+    return await kernel_people.by_ids(db, (each for each in ids if each is not None))
 
 
-def _staff_name(row: Any) -> str:
-    return str(row.display_name or row.email)
+def _staff_name(person: kernel_people.Person) -> str:
+    return person.display_name or person.email
 
 
-def _public_name(row: Any | None) -> str | None:
+def _public_name(person: kernel_people.Person | None) -> str | None:
     """The name a visitor sees: a display name, never an address."""
-    return str(row.display_name) if row is not None and row.display_name else None
+    return (person.display_name or None) if person is not None else None
 
 
 async def artists(db: AsyncSession) -> list[dict[str, str]]:
     """Every active account that may add pieces, by name: an owner, or anyone
     whose role holds `portfolio.piece.add`."""
-    adding_roles = select(_grants.c.role_id).where(_grants.c.permission == ADD)
-    may = select(_user_roles.c.user_id).where(
-        or_(_user_roles.c.role_id == "owner", _user_roles.c.role_id.in_(adding_roles))
-    )
-    rows = await db.execute(
-        select(_people.c.id, _people.c.display_name, _people.c.email).where(
-            _people.c.id.in_(may), _people.c.status == "active"
-        )
-    )
-    found = [{"id": str(row.id), "name": _staff_name(row)} for row in rows]
+    found = [
+        {"id": str(each.id), "name": _staff_name(each)}
+        for each in await kernel_people.holding(db, ADD)
+    ]
     return sorted(found, key=lambda each: (each["name"].casefold(), each["id"]))
 
 
 async def _check_artist(db: AsyncSession, artist_id: uuid.UUID) -> None:
-    if str(artist_id) not in {each["id"] for each in await artists(db)}:
+    if not await kernel_people.holding(db, ADD, [artist_id]):
         raise _invalid(
             "artist_id",
             "portfolio.not_an_artist",

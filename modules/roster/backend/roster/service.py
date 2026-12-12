@@ -38,6 +38,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem, audit, clock, events, refs, search, settings, taxonomy
+from kernel import people as kernel_people
 from roster.events import ProfileDeleted
 from roster.models import (
     MAX_LINK,
@@ -86,18 +87,6 @@ SERVICES = {
     "youtu.be": "YouTube",
 }
 WEBSITE = "Website"
-
-#: The kernel's people and their roles, read for the names accounts go by and
-#: who may edit a profile (portfolio's artists).
-_people = sa.table(
-    "auth_user",
-    sa.column("id"),
-    sa.column("display_name"),
-    sa.column("email"),
-    sa.column("status"),
-)
-_user_roles = sa.table("auth_user_role", sa.column("user_id"), sa.column("role_id"))
-_grants = sa.table("auth_role_permission", sa.column("role_id"), sa.column("permission"))
 
 
 def _not_found() -> Problem:
@@ -246,33 +235,29 @@ async def _leave(db: AsyncSession, profile: Profile, old: str) -> None:
 # --- accounts --------------------------------------------------------------------------------
 
 
-def _staff_name(row: Any) -> str:
-    return str(row.display_name or row.email)
-
-
-def _may_edit_ids() -> Any:
-    """The accounts that may edit a profile: an owner, or a role holding `edit`."""
-    editing_roles = select(_grants.c.role_id).where(_grants.c.permission == EDIT)
-    return select(_user_roles.c.user_id).where(
-        or_(_user_roles.c.role_id == "owner", _user_roles.c.role_id.in_(editing_roles))
-    )
+def _staff_name(person: kernel_people.Person) -> str:
+    return person.display_name or person.email
 
 
 async def accounts(db: AsyncSession) -> list[dict[str, Any]]:
     """Every active account that may edit a profile, by name, with the profile
     it's linked to."""
-    rows = await db.execute(
-        select(_people.c.id, _people.c.display_name, _people.c.email, Profile.id.label("linked"))
-        .outerjoin(Profile, Profile.user_id == _people.c.id)
-        .where(_people.c.id.in_(_may_edit_ids()), _people.c.status == "active")
-    )
+    editors = await kernel_people.holding(db, EDIT)
+    linked = {
+        row.user_id: row.id
+        for row in await db.execute(
+            select(Profile.user_id, Profile.id).where(
+                Profile.user_id.in_([each.id for each in editors])
+            )
+        )
+    }
     found = [
         {
-            "id": str(row.id),
-            "name": _staff_name(row),
-            "profile_id": str(row.linked) if row.linked else None,
+            "id": str(each.id),
+            "name": _staff_name(each),
+            "profile_id": str(linked[each.id]) if each.id in linked else None,
         }
-        for row in rows
+        for each in editors
     ]
     return sorted(found, key=lambda each: (each["name"].casefold(), each["id"]))
 
@@ -282,26 +267,15 @@ async def _accounts_of(
 ) -> dict[uuid.UUID, dict[str, Any]]:
     """Each linked account's name, and whether it may edit a profile."""
     wanted = {each for each in ids if each is not None}
-    if not wanted:
-        return {}
-    may = set(await db.scalars(_may_edit_ids().where(_user_roles.c.user_id.in_(wanted))))
-    rows = await db.execute(
-        select(_people.c.id, _people.c.display_name, _people.c.email, _people.c.status).where(
-            _people.c.id.in_(wanted)
-        )
-    )
+    may = {each.id for each in await kernel_people.holding(db, EDIT, wanted)}
     return {
-        row.id: {
-            "id": str(row.id),
-            "name": _staff_name(row),
-            "may_edit": row.id in may and row.status == "active",
-        }
-        for row in rows
+        each.id: {"id": str(each.id), "name": _staff_name(each), "may_edit": each.id in may}
+        for each in (await kernel_people.by_ids(db, wanted)).values()
     }
 
 
 async def _check_account(db: AsyncSession, user_id: uuid.UUID) -> None:
-    if str(user_id) not in {each["id"] for each in await accounts(db)}:
+    if not await kernel_people.holding(db, EDIT, [user_id]):
         raise _invalid(
             "user_id",
             "roster.not_a_member_account",

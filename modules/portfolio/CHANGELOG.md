@@ -1,5 +1,9 @@
 # Changelog: portfolio
 
+## 0.1.2
+
+- Changed (decision 0105, `dev plans/contracts/kernel-people.md`): artists' names and who may be one are read through the kernel's public `kernel.people`, not the kernel's own account and role tables, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.
+
 ## 0.1.1
 
 - Requires media `>=0.1.4 <0.3`, so a site takes media 0.2.0's videos with it; it uses nothing of media's that changed (decision 0083).

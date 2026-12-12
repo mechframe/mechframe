@@ -1,7 +1,7 @@
 {
   "id": "portfolio",
   "name": "Portfolio",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "status": "experimental",
   "category": "content",
   "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -16,7 +16,7 @@
     "The work is music or writing: that's discography or blog"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.2",
     "modules": {
       "media": ">=0.1.4 <0.3",
       "embeds": "^0.1"

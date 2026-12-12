@@ -1,7 +1,7 @@
 {
   "id": "pages",
   "name": "Pages",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "status": "experimental",
   "category": "content",
   "summary": "The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.",
@@ -16,7 +16,7 @@
     "The page is drawn from the site's own code and never changes: put it in the site's own pages"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.2",
     "modules": {}
   },
   "conflicts": [],
