@@ -17,7 +17,8 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 ## 3. The state: check it, don't trust it
 
 - **Account reads** (decision 0105): #252 is on `main` at f9f97f3c, and #254 at f70924be (landed 2026-12-12, 20:12 UTC). Both branches are deleted.
-- **The main lane's #253** (invites, decision 0099, kernel `0.1.0-dev.3`) was open, waiting for VM Website's measure.
+- **The main lane's #253** (invites, decision 0099) is on `main` at f56da782, and the kernel is `0.1.0-dev.3`. The next change to its contract takes dev.4.
+- **No other PR was open** at this close but this file's own.
 - **Check it:** `gh pr list --state all --limit 5`, and `git log --oneline -5 origin/main`.
 - **The worktree** `discography-single-from-file-2fee24` was this lane's. Reuse it on a new branch from `main`.
 
@@ -44,8 +45,8 @@ Any kernel contract, any wording, and anything outward-facing.
 
 ## 7. IDs
 
-- **Side lane:** has 0106; migrations `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`. Ask the main lane for the next decision numbers.
-- **Main lane:** has 0091, 0099, 0103 and 0104; its migrations are in `docs/HANDOFF.md`.
+- **Side lane:** has decisions 0106 to 0110; migrations `community_0003`, `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`. Tell the main lane before using a kernel migration.
+- **Main lane:** has decisions 0091, 0103, 0104 and 0111 to 0114, and holds `kernel_0023` for step 9's web.
 
 ## 8. Promotion candidates (the owner approves)
 
