@@ -9,8 +9,8 @@ Updated 2026-12-07, `main` at `d639173`. Progress counts steps, not effort: each
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 54 | 0 | 5 | 1 | 0 | 2 | ████████░░ 87% (54 of 62) |
-| After v1.0 | 0 | 0 | 0 | 86 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 89) |
-| Everything | 54 | 0 | 5 | 87 | 0 | 5 | ███░░░░░░░ 35% (54 of 151) |
+| After v1.0 | 0 | 0 | 0 | 87 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 90) |
+| Everything | 54 | 0 | 5 | 88 | 0 | 5 | ███░░░░░░░ 35% (54 of 152) |
 
 ## MechFrame v1.0
 
@@ -61,7 +61,7 @@ Gate: Every 14.13 contract test passes; each sign-in method works by hand; brand
 | 7. Second factors and step-up | Done | [#38](https://github.com/mechframe/mechframe/pull/38), [#47](https://github.com/mechframe/mechframe/pull/47), [#48](https://github.com/mechframe/mechframe/pull/48), [#52](https://github.com/mechframe/mechframe/pull/52) | [0019](decisions/0019-sign-in-limits-as-tiers.md), [0026](decisions/0026-totp-setup-and-confirm.md), [0027](decisions/0027-totp-removal-and-recovery-codes.md) |  |
 | 8. Passkeys, and the undo link for an added factor | Done | [#50](https://github.com/mechframe/mechframe/pull/50), [#54](https://github.com/mechframe/mechframe/pull/54) | [0028](decisions/0028-passkeys.md), [0030](decisions/0030-second-factor-undo.md) |  |
 | 9. OAuth and OpenID Connect | Next | [#235](https://github.com/mechframe/mechframe/pull/235) | [0095](decisions/0095-outside-sign-in.md) | Before the site's launch at step 5. Contract approved 2026-12-07 (dev plans/contracts/k2-oauth.md): Google first, then Apple, Microsoft, GitHub and Discord one small PR each; keys in admin Settings with host variables as the fallback; VM Website draws the sign-in buttons and the Connected accounts card first, while the backend is built. The backend is in (#235, decision 0095): Authlib with PKCE and the nonce, the ID token checked by joserfc, the state a keyed single-use row bound to the browser, the fake test provider in the harness, the 11 contract cases passing; an address the provider hasn't verified makes no account (the threat review, SPEC 14.3). Left: the web once VM Website's boards are drawn (not yet, 2026-12-08), Google signing in on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord one PR each |
-| 10. Invites and API keys | Next | [#251](https://github.com/mechframe/mechframe/pull/251) |  | The owner's go, 2026-12-11. The contract is drafted (dev plans/contracts/k2-invites-and-keys.md) and waits for the owner's answers to its ten questions, whether API keys are built now among them; then invites, then keys, one PR each |
+| 10. Invites | Next | [#251](https://github.com/mechframe/mechframe/pull/251) |  | Contract approved 2026-12-12, all recommended (dev plans/contracts/k2-invites-and-keys.md, part A): staff give an address a role by a single-use 7-day link in the site's mail, in every sign-up mode; VM Website measures the Invites tab and the invitee's page before it lands |
 | 11. Abuse protection, deletion and data export | Done | [#239](https://github.com/mechframe/mechframe/pull/239), [#241](https://github.com/mechframe/mechframe/pull/241) | [0096](decisions/0096-account-deletion.md) | Contract approved 2026-12-10, all recommended (dev plans/contracts/k2-lifecycle.md). Deletion built: step-up, the last owner refused, 14 days a sign-in cancels, then the hourly kernel.delete_accounts; abuse protection, the export and the security mails were built already (the contract's census). VM Website measures the account page's dialog |
 
 ### K3: kernel services · 10 of 11 done · gate passed
@@ -196,11 +196,24 @@ docs/plans/module-roadmap.md
 
 To do: `video`, `radio`, `podcast`, `music-import`, `press-kit`, `short-links`, `social-feeds`, `transfer`.
 
-### Wave 3a: agency handoff · 0 of 11 done
+### Wave 3a: agency handoff · 0 of 12 done
 
 docs/plans/module-roadmap.md
 
-To do: `migrate`, `invoices`, `client-portal`, `white-label`, `onboarding-tours`, `crm`, `reports`, `email-builder`, `announcements`, `editorial-calendar`, `zapier`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| migrate | To do |  |  |  |
+| invoices | To do |  |  |  |
+| client-portal | To do |  |  |  |
+| white-label | To do |  |  |  |
+| onboarding-tours | To do |  |  |  |
+| crm | To do |  |  |  |
+| reports | To do |  |  |  |
+| email-builder | To do |  |  |  |
+| announcements | To do |  |  |  |
+| editorial-calendar | To do |  |  |  |
+| API keys (K2 step 10, part B) | To do | [#251](https://github.com/mechframe/mechframe/pull/251) |  | Wait for the first thing that needs one, the roadmap's zapier, public-api or agent-ready (the owner, 2026-12-12). Their design is the contract's part B; the contract suite keeps its 3 API-key cases as expected failures at v1.0 |
+| zapier | To do |  |  |  |
 
 ### Wave 3b: service businesses · 0 of 7 done
 

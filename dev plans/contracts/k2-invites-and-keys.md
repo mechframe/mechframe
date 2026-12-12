@@ -1,14 +1,14 @@
 ---
 feature: K2 step 10, invites (SPEC 14.7), then API keys (SPEC 14.9)
-status: draft
-approved: —
+status: approved for part A, invites; part B, API keys, is a draft that waits (§8, 6)
+approved: 2026-12-12, the owner ("All recommended": §8's ten answers)
 plan: decision 0029 (invites before API keys); the owner's go for this step, 2026-12-11
-pr: — (read from GitHub at the push)
+pr: #251 (this contract); A's is read from GitHub at its push
 ---
 
 # Contract: K2 step 10, invites and API keys
 
-Two parts, each its own PR: **A, invites**, then **B, API keys**. §8 asks whether B is built now. If it waits, A is approved alone and B stays a draft.
+Two parts, each its own PR: **A, invites**, then **B, API keys**. A is approved and built now. B waits for the first thing that needs a key (§8, 6): it's the design to start from then, and its questions 7 to 9 are confirmed with the owner before it's built.
 
 ## 1. Goal
 
@@ -173,6 +173,18 @@ An invite is an `auth_token` row: `user_id` the inviter (NOT NULL for this purpo
 - Live: nothing of MechFrame's is deployed. VM Website measures the tab, then invites a real artist on staging.
 
 ## 8. Open questions
+
+None for A. The owner's answer (2026-12-12) was "All recommended", so (a) in each:
+- **1:** invites are made in People's Invites tab only.
+- **2:** the link travels only by the site's mail.
+- **3:** whoever may grant a role may invite someone to it.
+- **4:** an invite works in every sign-up mode, closed too.
+- **5:** an address that has an account is refused, and People is where it gets the role.
+- **6:** API keys wait for the first thing that needs one. The contract suite keeps its 3 API-key cases as expected failures.
+- **7 to 9:** recommended answers noted as the start for B; they're confirmed when it's picked up.
+- **10:** the Invites tab is built to its board now and the invitee's page in the sign-up page's look, and VM Website measures both before the PR lands.
+
+The questions as they were asked:
 
 1. **Where invites are made.**
    - **(a) Admin › People › Invites**, as the board draws it, with the buttons on People and Roles opening it. *For:* one place to see, resend and revoke them all. *Against:* from Collective › Members it's a jump to another page.

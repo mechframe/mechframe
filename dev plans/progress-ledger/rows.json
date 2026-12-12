@@ -231,12 +231,12 @@
    "phase": "K2: auth",
    "gate": "not passed",
    "step_order": 10,
-   "step": "10. Invites and API keys",
+   "step": "10. Invites",
    "status": "next",
    "status_label": "Next",
    "prs": "#251",
    "decisions": "",
-   "note": "The owner's go, 2026-12-11. The contract is drafted (dev plans/contracts/k2-invites-and-keys.md) and waits for the owner's answers to its ten questions, whether API keys are built now among them; then invites, then keys, one PR each"
+   "note": "Contract approved 2026-12-12, all recommended (dev plans/contracts/k2-invites-and-keys.md, part A): staff give an address a role by a single-use 7-day link in the site's mail, in every sign-up mode; VM Website measures the Invites tab and the invitee's page before it lands"
   },
   {
    "milestone": "MechFrame v1.0",
@@ -1659,6 +1659,20 @@
    "phase": "Wave 3a: agency handoff",
    "gate": "",
    "step_order": 11,
+   "step": "API keys (K2 step 10, part B)",
+   "status": "todo",
+   "status_label": "To do",
+   "prs": "#251",
+   "decisions": "",
+   "note": "Wait for the first thing that needs one, the roadmap's zapier, public-api or agent-ready (the owner, 2026-12-12). Their design is the contract's part B; the contract suite keeps its 3 API-key cases as expected failures at v1.0"
+  },
+  {
+   "milestone": "After v1.0",
+   "phase_order": 16,
+   "phase_id": "wave-3a",
+   "phase": "Wave 3a: agency handoff",
+   "gate": "",
+   "step_order": 12,
    "step": "zapier",
    "status": "todo",
    "status_label": "To do",

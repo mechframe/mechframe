@@ -26,13 +26,12 @@ Overwritten every session. This one: 2026-12-11, Claude Code on the owner's mach
 
 ## Next
 
-1. **K2 step 10** (invites, then API keys): its contract is drafted, `dev plans/contracts/k2-invites-and-keys.md`, and waits for the owner's answers to its §8. Build nothing before them; then invites, then keys. Roster's "Invite an artist" waits on invites. `test_every_step_up_action_is_marked`'s 3 API-key cases wait on the keys.
+1. **K2 step 10's invites**, to the contract approved 2026-12-12 (`dev plans/contracts/k2-invites-and-keys.md`, part A). API keys wait for the first thing that needs one. Roster's "Invite an artist" waits on invites. `test_every_step_up_action_is_marked`'s 3 API-key cases wait on the keys.
 2. Fold in the side lane's results as its parts land. Republish the ledger after each step change.
 3. K2 step 9's web once VM Website's boards are drawn.
 
 ## Open questions for the owner
 
-- **Step 10's contract:** its §8's ten questions, each with its pros and cons. The one that shapes the rest is whether API keys are built now or wait for something that needs one.
 - **The freeze** (decision 0091), on your word. **Google on staging:** your app's keys once step 9's web is in.
 - **Guest erasure (#219), to confirm:** a guest's checkout pending at erasure keeps the buyer's details once paid.
 - **Stripe:** test keys and the webhook on staging, before the launch. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
