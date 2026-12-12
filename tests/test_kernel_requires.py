@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -16,8 +17,35 @@ from mechframe.ranges import satisfies
 ROOT = Path(__file__).resolve().parent.parent
 KERNEL = json.loads((ROOT / "kernel" / "kernel.json").read_text(encoding="utf-8"))["version"]
 
-#: What each dev build added that a module may call, found by a pattern in its code.
-ADDED: dict[str, dict[str, str]] = {
+
+def _stacks_a_table(code: str) -> bool:
+    """Whether the code gives the kit's `Table` its `stacks`, wherever it comes
+    among the tag's own props. What's in quotes or braces is passed over: an
+    arrow function's `>` there doesn't end the tag, and another component's
+    `stacks` there isn't the table's."""
+    for tag in re.finditer(r"<Table\b(?:<[^<>]*>)?", code):
+        own, depth, quote = "", 0, ""
+        for char in code[tag.end() :]:
+            if quote:
+                quote = "" if char == quote else quote
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+            elif depth == 0 and char in "\"'":
+                quote = char
+            elif depth == 0 and char == ">":
+                break
+            elif depth == 0:
+                own += char
+        if re.search(r"(?<![\w-])stacks(?![\w-])", own):
+            return True
+    return False
+
+
+#: What each dev build added that a module may call, found in its code by a
+#: pattern, or by a reader where a pattern can't tell.
+ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     "0.1.0-dev.1": {
         "decision 0092, refs pins": r"\b(pin|deleting)=True\b",
         "decision 0097, an admin page any of several permissions open": r"\banyOf\b",
@@ -32,7 +60,7 @@ ADDED: dict[str, dict[str, str]] = {
         "decision 0105, uploads.key_of": r"\buploads\.key_of\(",
     },
     "0.1.0-dev.3": {
-        "decision 0099, the kit's Table that stacks on a phone": r"(?m)^\s+stacks(?:=\{.*\})?$|\sstacks(?:=\{\w+\})?\s*/?>",
+        "decision 0099, the kit's Table that stacks on a phone": _stacks_a_table,
     },
 }
 #: The build before each, which the module's range must refuse.
@@ -78,12 +106,33 @@ def test_every_module_takes_this_kernel(module: Path) -> None:
 def test_a_module_that_calls_a_dev_build_s_addition_requires_that_build(module: Path) -> None:
     code, written = _code(module), _requires(module)
     for build, added in ADDED.items():
-        uses = [what for what, pattern in added.items() if re.search(pattern, code)]
+        uses = [
+            what
+            for what, found in added.items()
+            if (found(code) if callable(found) else re.search(found, code))
+        ]
         if uses:
             assert not satisfies(BEFORE[build], written), (
                 f"{module.name} calls {', '.join(uses)}, added at the kernel {build}, "
                 f"but its requires.kernel {written!r} takes {BEFORE[build]}"
             )
+
+
+@pytest.mark.parametrize(
+    ("code", "stacks"),
+    [
+        ("<Table stacks columns={columns} />", True),
+        ("<Table\n  rowKey={(row) => row.id}\n  stacks\n/>", True),
+        ("<Table<Person> caption='a > b' rows={rows} stacks={narrow}>", True),
+        ('<Table caption="It stacks" rows={rows} />', False),
+        ("<Table empty={<Other stacks />} rowKey={(row) => row.id} />\nconst stacks = 1;", False),
+        ("<Other stacks />", False),
+        ("<TableOfContents stacks />", False),
+        ("// The <Table> here never stacks\n<Table data-stacks rows={rows} />", False),
+    ],
+)
+def test_a_table_that_stacks_is_found_whatever_its_other_props(code: str, stacks: bool) -> None:
+    assert _stacks_a_table(code) is stacks
 
 
 def test_the_newest_build_named_is_this_kernel_or_older() -> None:

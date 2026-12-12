@@ -177,6 +177,7 @@ for (const [width, height] of [
       const revoke = await boxOf(row.getByRole("button", { name: `Revoke the invite to ${email}` }), "Revoke");
       expect.soft(named.x - block.x).toBeCloseTo(16, 0);
       expect.soft(end(block) - end(pill)).toBeCloseTo(16, 0);
+      expect.soft(pill.height).toBeCloseTo(24, 0); // a short name on one line, as at 1440
       expect.soft(who.y - block.y).toBeGreaterThanOrEqual(14);
       expect.soft(who.y - block.y).toBeLessThanOrEqual(15); // the line between invites
       const given = await boxOf(row.getByRole("cell").nth(1), "the role's cell");
@@ -195,6 +196,33 @@ for (const [width, height] of [
     await page.screenshot({ path: info.outputPath(`invites-${String(width)}.png`), fullPage: true });
   });
 }
+
+test("a role's long name leaves the address its room on a phone", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // As long as a role's name may be (120), with one word wider than half the card.
+  const long = "Supercalifragilisticexpialidociousness ".repeat(4).slice(0, 120).trim();
+  await page.route("**/api/auth/admin/roles", async (route) => {
+    const answer = await route.fetch();
+    const body = (await answer.json()) as { roles: { id: string; name: string }[] };
+    await route.fulfill({ response: answer, json: { ...body, roles: body.roles.map((role) => (role.id === "editor" ? { ...role, name: long } : role)) } });
+  });
+  await signedInAdmin(page);
+  const email = someone();
+  await invite(page, email, long);
+  const row = page.getByRole("row").filter({ hasText: email });
+  const block = await boxOf(row, "the invite");
+  const inside = block.width - 2 * 16;
+  const who = await boxOf(row.getByRole("cell").first(), "who it's for");
+  const pill = await boxOf(row.locator(".mf-pill"), "the role's pill");
+  expect.soft(who.width).toBeGreaterThanOrEqual(inside / 2 - 12);
+  expect.soft(pill.x).toBeGreaterThanOrEqual(end(who) + 12 - 1);
+  expect.soft(end(block) - end(pill)).toBeGreaterThanOrEqual(16 - 1);
+  // Its words all show: they wrap in the pill, and none runs out of it.
+  expect.soft(await row.locator(".mf-pill").evaluate((found) => found.scrollWidth - found.clientWidth)).toBe(0);
+  expect.soft(pill.height).toBeGreaterThan(24);
+  expect.soft(await page.locator(".mf-table-scroll").evaluate((found) => found.scrollWidth - found.clientWidth)).toBe(0);
+  await page.screenshot({ path: info.outputPath("invites-390-long-role.png"), fullPage: true });
+});
 
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`axe finds nothing serious on the Invites tab and the invitee's page in ${name}`, async ({ page, browser }, info) => {

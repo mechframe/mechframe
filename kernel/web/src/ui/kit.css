@@ -891,7 +891,8 @@
 
     .mf-table--stacks tbody tr {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      /* The second column is as wide as its words, up to half: a long one wraps, and never squeezes out the first. */
+      grid-template-columns: minmax(0, 1fr) fit-content(50%);
       gap: 10px 12px;
       align-items: start;
       padding: 14px 16px;
@@ -916,6 +917,16 @@
 
     .mf-table--stacks td:empty {
       display: none;
+    }
+
+    .mf-table--stacks .mf-pill {
+      max-width: 100%;
+      padding-block: 2px;
+      white-space: normal;
+    }
+
+    .mf-table--stacks .mf-pill-dot {
+      flex: none;
     }
   }
 
