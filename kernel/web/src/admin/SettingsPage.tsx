@@ -5,13 +5,11 @@
  * links, the current one marked as the page; a tab shows only for those who
  * may open its page.
  */
-import "./settings.css";
-
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
 
 import { useSession } from "../session/session";
 import { AdminPage } from "./AdminPage";
+import { PageTabs } from "./PageTabs";
 
 export const SETTINGS_TABS = [
   { to: "/admin/settings", label: "Site", permission: "kernel.settings.manage" },
@@ -34,17 +32,7 @@ export function SettingsPage({ page, actions, children }: SettingsPageProps) {
   const tabs = SETTINGS_TABS.filter((tab) => session.status === "signed-in" && session.can(tab.permission));
   return (
     <AdminPage page={page} title="Settings" lead="How the site runs. Changes are written to the activity log." actions={actions}>
-      <nav aria-label="Settings" className="mf-settings-tabs">
-        <ul className="mf-tab-row">
-          {tabs.map((tab) => (
-            <li key={tab.to}>
-              <NavLink to={tab.to} end={!("under" in tab)} className="mf-tab mf-tab-link">
-                {tab.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <PageTabs label="Settings" tabs={tabs} />
       <div className="mf-settings">{children}</div>
     </AdminPage>
   );

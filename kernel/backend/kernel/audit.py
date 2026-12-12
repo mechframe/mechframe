@@ -146,6 +146,11 @@ KERNEL_ACTIONS = frozenset(
         "auth.deletion_scheduled",
         "auth.deletion_cancelled",
         "auth.user.deleted",
+        # Invites: an address given a role before it has an account (decision 0099).
+        "auth.invite.sent",
+        "auth.invite.resent",
+        "auth.invite.revoked",
+        "auth.invite.accepted",
     }
 )
 

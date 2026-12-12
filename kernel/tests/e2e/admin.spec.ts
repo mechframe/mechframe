@@ -12,6 +12,7 @@ import { PASSWORD, THEMES, axe, makeUser, signInTo, theme } from "./support";
 const ADMIN_PAGES = [
   ["/admin", /^Good (morning|afternoon|evening)$/],
   ["/admin/people", "People"],
+  ["/admin/people/invites", "People"],
   ["/admin/roles", "Roles and permissions"],
   ["/admin/activity", "Activity log"],
   ["/admin/settings", "Settings"],
@@ -20,7 +21,7 @@ const ADMIN_PAGES = [
 ] as const;
 
 /** The admin pages the phone and axe loops open; Settings' three tabs (K4.8) have an axe test of their own. */
-const OTHERS = ["/admin", "/admin/activity", "/admin/people", "/admin/roles"];
+const OTHERS = ["/admin", "/admin/activity", "/admin/people", "/admin/people/invites", "/admin/roles"];
 const SETTINGS = ["/admin/settings", "/admin/settings/features", "/admin/settings/system"];
 const LOOPED = [...OTHERS, ...SETTINGS];
 

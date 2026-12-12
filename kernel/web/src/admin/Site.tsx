@@ -84,8 +84,8 @@ function LinesArea({ value, onList, ...rest }: { value: unknown; onList: (list: 
 /** What the sign-up switch says under itself, by the mode saved. */
 export function signUpHint(mode: unknown): string {
   if (mode === "open") return "New accounts are members. Staff roles are given in People.";
-  if (mode === "invite") return "Invite only, so no one can join until invites arrive. Switch it on to let anyone sign up.";
-  return "The site takes no new accounts. Switch it on to let anyone sign up as a member.";
+  if (mode === "invite") return "Invite only: the people you invite in People can join. Switch it on to let anyone sign up.";
+  return "The site takes no new accounts but the people you invite in People. Switch it on to let anyone sign up as a member.";
 }
 
 const SAVE_PROBLEMS: Readonly<Record<string, string>> = {

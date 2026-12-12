@@ -33,6 +33,12 @@ a role never goes from under a grant (the grant finds it gone,
 `auth.role_unknown`) and its holders are counted after. Changing a role locks
 its row against other changes only (no key update), then raises its holders'
 role versions.
+
+An invite gives a role to an address with no account yet (`kernel.auth.invites`,
+decision 0099) and asks the same question, `why_not_grant`; deleting a role
+ends its invites. Accepting one takes the role's row in share mode before any
+account's, the order a change takes them in, so it waits for a change being
+written and is judged on the role as it's given.
 """
 
 from __future__ import annotations
@@ -52,6 +58,7 @@ from starlette.responses import Response
 
 from kernel import audit, events
 from kernel.answers import answer
+from kernel.auth import tokens
 from kernel.auth.accounts import permissions_of
 from kernel.auth.answers import People, Person, Roles, RoleView
 from kernel.auth.dependencies import current_user, require_permission, require_recent_auth
@@ -229,8 +236,8 @@ def _not_yours(what: str) -> Problem:
     return Problem("auth.role_not_yours", 403, what)
 
 
-async def _held(db: AsyncSession, request: Request, user_id: uuid.UUID) -> tuple[set[str], bool]:
-    """What the caller holds now, and whether they're an owner."""
+async def held(db: AsyncSession, request: Request, user_id: uuid.UUID) -> tuple[set[str], bool]:
+    """What the person holds now, and whether they're an owner."""
     roles = await roles_of(db, user_id)
     declared = request.app.state.declared_permissions
     return set(await permissions_of(db, user_id, roles, declared)), OWNER in roles
@@ -359,17 +366,27 @@ async def _may_grant(
     db: AsyncSession, request: Request, actor: uuid.UUID, added: list[str], removed: list[str]
 ) -> None:
     """403 unless the caller may grant every role added and remove every
-    role removed (decision 0013; `member` is no rank)."""
-    held, owner = await _held(db, request, actor)
+    role removed."""
+    why = await why_not_grant(db, request, actor, added, removed)
+    if why is not None:
+        await db.rollback()
+        raise _not_yours(why)
+
+
+async def why_not_grant(
+    db: AsyncSession, request: Request, actor: uuid.UUID, added: list[str], removed: list[str]
+) -> str | None:
+    """Why this person may not grant every role added and remove every role
+    removed, or None when they may (decision 0013; `member` is no rank)."""
+    holds, owner = await held(db, request, actor)
     if owner:
-        return
+        return None
     if OWNER in added or OWNER in removed:
-        await db.rollback()
-        raise _not_yours("Only an owner grants or removes the owner role.")
+        return "Only an owner grants or removes the owner role."
     judged = [role for role in added + removed if role != MEMBER]
-    if any(not permissions <= held for permissions in (await _grants(db, judged)).values()):
-        await db.rollback()
-        raise _not_yours("You can grant or remove only a role whose permissions you all hold.")
+    if any(not permissions <= holds for permissions in (await _grants(db, judged)).values()):
+        return "You can grant or remove only a role whose permissions you all hold."
+    return None
 
 
 # --- Roles --------------------------------------------------------------------------
@@ -425,8 +442,8 @@ def _known(request: Request, permissions: Iterable[str]) -> set[str]:
 
 
 async def _yours(db: AsyncSession, request: Request, actor: User, permissions: set[str]) -> None:
-    held, owner = await _held(db, request, actor.id)
-    if not owner and not permissions <= held:
+    holds, owner = await held(db, request, actor.id)
+    if not owner and not permissions <= holds:
         await db.rollback()
         raise _not_yours("A role can carry only permissions you hold.")
 
@@ -568,6 +585,7 @@ async def delete_role(
             "Someone holds this role. Take it from them first.",
             extra={"people": held_by},
         )
+    await tokens.void_invites_to(db, role_id)
     await db.execute(delete(Role).where(Role.id == role_id))
     audit.record(
         db, "auth.role.deleted", actor=actor.id, target=("auth.role", role_id), request=request

@@ -11,7 +11,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 
 import { ApiProblem, api } from "../api/client";
 import type { components } from "../api/schema";
@@ -34,6 +34,12 @@ type Answer = components["schemas"]["SignedIn"] | components["schemas"]["SecondF
 export function useNextPath(): string {
   const [params] = useSearchParams();
   return safeNext(params.get("next")) ?? "/";
+}
+
+/** The address a page that just made the account hands over, kept in the move and never in the address bar. */
+function useAddressGiven(): string {
+  const state: unknown = useLocation().state;
+  return typeof state === "object" && state !== null && "email" in state && typeof state.email === "string" ? state.email : "";
 }
 
 /** Shows the person signed in; the page they're on then moves on (it watches the session). */
@@ -129,7 +135,7 @@ function Start({
   onCodeSent: (email: string) => void;
 }) {
   const [params] = useSearchParams();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(useAddressGiven());
   const [password, setPassword] = useState("");
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");

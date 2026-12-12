@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mechframe.local/schema/events/auth.user.verified.v2.schema.json",
   "additionalProperties": false,
-  "description": "An account's address was confirmed: sign-up's link, a reset that\nconfirmed it, an email change's confirmation, or an outside sign-in's\nverified address. Version 2 names the address (decision 0079), so a\nlistener hears which one was confirmed, not whichever the account holds\nby the time the delivery runs.",
+  "description": "An account's address was confirmed: sign-up's link, a reset that\nconfirmed it, an email change's confirmation, an outside sign-in's\nverified address, or an invite accepted. Version 2 names the address (decision 0079), so a\nlistener hears which one was confirmed, not whichever the account holds\nby the time the delivery runs.",
   "properties": {
     "user_id": {
       "format": "uuid",

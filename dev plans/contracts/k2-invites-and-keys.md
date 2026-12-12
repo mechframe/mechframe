@@ -3,7 +3,7 @@ feature: K2 step 10, invites (SPEC 14.7), then API keys (SPEC 14.9)
 status: approved for part A, invites; part B, API keys, is a draft that waits (§8, 6)
 approved: 2026-12-12, the owner ("All recommended": §8's ten answers)
 plan: decision 0029 (invites before API keys); the owner's go for this step, 2026-12-11
-pr: #251 (this contract); A's is read from GitHub at its push
+pr: #251 (this contract), #253 (A)
 ---
 
 # Contract: K2 step 10, invites and API keys
@@ -233,4 +233,18 @@ The questions as they were asked:
 
 ## Changes after approval
 
-None yet.
+Made while building A (2026-12-12). None changes an answer in §8; each fills a gap §2 left or tightens it.
+
+1. **Sending, resending and revoking need `auth.user.manage` too,** beside `auth.role.assign`. §2 says "has an account" is for staff who can already search People, and `auth.role.assign` alone doesn't let anyone search. Admins hold both.
+2. **The sender is judged on more when the link is opened and accepted:** a second factor and both permissions, not only their status and the role. The role rule can come back (a demotion undone); a suspension voids for good, as §2 says.
+3. **An invite whose sender could no longer send it is listed as `ended`,** and the tab says so, since its link no longer works. Resending starts it again under whoever resends it.
+4. **`invited_by` is never null.** The rows go with their sender's account, so there's always one; its `name` may be null.
+5. **404 `auth.invite_not_found`** for an invite that was accepted, revoked or never was. §2 named no answer.
+6. **Sending also refuses an unconfirmed account that accepting couldn't claim** (one with a passkey, a provider or another role), so nobody is mailed a link that can only fail.
+7. **A claim voids every live token,** an email change's undo link among them. A reset leaves that one; here it would take the account to the address of whoever made it.
+8. **The accepted entry in the audit log says `claimed: true`** when the account was there already.
+9. **The note under the table** is true in every mode: "Fans don't need an invite while sign-up is open: anyone can join as a member." The board's says anyone can sign up, which a closed site doesn't allow.
+10. **`PageTabs`** (`admin/PageTabs.tsx`) draws People's two tabs and Settings' five from one place, and People's dialog no longer shares a class with its list's names, which had put 20px under each name.
+11. **An invite that ended is replaced by the next send,** not only one past its 7 days (CodeRabbit on #253). Staff who couldn't grant its role could neither resend nor revoke it, so it would have held the address for days.
+12. **A refused send counts toward no limit,** whichever limit or other send refused it (CodeRabbit on #253).
+13. **VM Website's measure of #253** (2026-12-12; its `dev plans/2026-12-12-ask-signin-invites.md`, part 1, the owner's "Those three"): the invitee's page says when the invite ends (IV2); an address with an account by now gets a page of its own in place of the form, with Sign in (IV5), or Go to your account for someone signed in to it already; and on a phone each invite is a block (IV11), through the kit's new `Table` prop `stacks`. Its boards took the rest as built.

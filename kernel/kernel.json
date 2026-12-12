@@ -1,6 +1,6 @@
 {
   "id": "kernel",
-  "version": "0.1.0-dev.2",
+  "version": "0.1.0-dev.3",
   "spec": "0.1",
   "status": "experimental",
   "services": [
@@ -148,6 +148,11 @@
       "access": "public"
     },
     {
+      "path": "/auth/invite",
+      "title": "Accept your invite",
+      "access": "public"
+    },
+    {
       "path": "/auth/email",
       "title": "Confirm your new email",
       "access": "public"
@@ -195,6 +200,11 @@
     {
       "path": "/admin/people",
       "title": "People",
+      "access": "admin"
+    },
+    {
+      "path": "/admin/people/invites",
+      "title": "Invites",
       "access": "admin"
     },
     {

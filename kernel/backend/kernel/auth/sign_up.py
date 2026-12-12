@@ -5,9 +5,9 @@ docs/contracts/auth-api.md; decision 0020).
 `sign_up_mode`, whose default is `SIGN_UP_MODE` (the deploy's variable stands
 until someone saves the setting; K4 contract change 19, decision 0020's
 plan). Closed answers 403 `auth.sign_up_closed`, invite-only 403
-`auth.invite_required`. Until invites
-arrive (K2's API keys and invites) no invite is valid, so an invite-only site
-takes no sign-ups at all. Public sign-up makes only `member` accounts (14.1).
+`auth.invite_required`: an invite is accepted on its own page, in every mode
+(`kernel.auth.invites`, decision 0099), never here. Public sign-up makes only
+`member` accounts (14.1).
 
 **Nothing says whether an account exists.** The password is judged before the
 address is looked at, and either way one Argon2 hash is spent and one audit
@@ -86,7 +86,6 @@ class SignUp(BaseModel):
 
     email: str = Field(max_length=MAX_ADDRESS + 64)
     password: str = Field(max_length=1024)
-    invite: str | None = Field(default=None, max_length=128)
 
     @field_validator("email")
     @classmethod

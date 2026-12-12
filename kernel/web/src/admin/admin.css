@@ -686,14 +686,14 @@
   }
 
   /* The name, above the roles, with its own Save (decision 0061). */
-  .mf-people-name {
+  .mf-people-rename {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     margin: 0 0 1.25rem;
   }
 
-  .mf-people-name .mf-dialog-actions {
+  .mf-people-rename .mf-dialog-actions {
     margin: 0;
   }
 
@@ -714,6 +714,74 @@
     font: var(--mf-type-small);
     font-weight: 600;
     color: var(--mf-color-text-muted);
+  }
+
+  /* --- Invites (decision 0099; AdminPeople.dc.html's Invites tab) ---------- */
+
+  .mf-invite {
+    margin-bottom: 1rem;
+  }
+
+  .mf-invite-aside {
+    color: var(--mf-color-text-muted);
+    font-size: 0.8125rem;
+  }
+
+  .mf-invite-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+  }
+
+  .mf-invite-email {
+    flex: 1 1 17.5rem;
+    min-width: 0;
+  }
+
+  .mf-invite-role {
+    width: 12.5rem;
+  }
+
+  .mf-invite-send {
+    min-height: 2.5rem;
+  }
+
+  .mf-invite-there {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+  }
+
+  .mf-invite-list:focus {
+    outline: none;
+  }
+
+  /* Its dates on two lines at most beside the other columns; on a phone each invite is a block
+     (`stacks`), and they have the card's width. */
+  .mf-invite-when {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 12rem;
+    color: var(--mf-color-text);
+  }
+
+  .mf-invite-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  @media (max-width: 600px) {
+    .mf-invite-list .mf-people-who,
+    .mf-invite-when {
+      min-width: 0;
+    }
+  }
+
+  .mf-invite-foot {
+    margin: 0.875rem 0 0;
+    color: var(--mf-color-text-muted);
+    font-size: 0.8125rem;
   }
 
   /* --- Roles (K4.7) ----------------------------------------------------- */

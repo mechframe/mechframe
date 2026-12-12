@@ -520,7 +520,7 @@ Modules talk to each other through durable events written in the same database t
 | Event | When |
 | --- | --- |
 | `auth.user.created` | An account is created by any method |
-| `auth.user.verified` | An email address is confirmed: sign-up's link, a reset that confirms it, an email change's confirmation, or an outside sign-in's verified address. Version 2, `{user_id, email}`, names the address confirmed (decision 0079) |
+| `auth.user.verified` | An email address is confirmed: sign-up's link, a reset that confirms it, an email change's confirmation, an outside sign-in's verified address, or an invite accepted. Version 2, `{user_id, email}`, names the address confirmed (decision 0079) |
 | `auth.user.role_changed` | Roles are granted or removed |
 | `auth.user.suspended` | Staff suspend an account: it's signed out everywhere |
 | `auth.user.restored` | A suspended account is active again |
@@ -683,7 +683,7 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 - Setting up a TOTP needs step-up and a verified address (14.3), and a confirmed TOTP is removed before another is set up, so a setup never takes away a factor that works. A new setup replaces one not yet confirmed. Confirming takes a right code, which then can't finish a sign-in, and gives 10 new recovery codes; a wrong code counts as a failed step-up (14.6). Setup and confirm give way to a reset that lands while they wait (decision 0026).
 - Removing a confirmed TOTP takes its recovery codes with it and is a second-factor reset (14.5). New recovery codes need a confirmed TOTP. Sign-in's second-factor step and step-up by TOTP lock the account before checking the code, as every route that touches an account's factor, session or token rows does (decision 0027).
 - Required for staff. Optional for members, unless the site's setting requires it.
-- Step-up: changing email, password, second factors or passkeys, linking or unlinking a provider, creating API keys, changing roles or payout details, and deleting the account all need a sign-in within the last 10 minutes (`require_recent_auth`).
+- Step-up: changing email, password, second factors or passkeys, linking or unlinking a provider, creating API keys, changing roles or payout details, sending an invite, and deleting the account all need a sign-in within the last 10 minutes (`require_recent_auth`).
 
 ### 14.5 Sessions
 
@@ -716,6 +716,8 @@ Both limits are site settings (Q6).
 | Email change | 3 per account per 15 minutes; a request within 60 seconds of the last link sends nothing; past 3 mails to one address in 15 minutes, no more (decision 0024) |
 | Sign-up | 5 per IP per hour; past 3 sign-up mails to one address in 15 minutes, the same answer and no notice sent, though an account's one verification link always goes (decision 0020) |
 | Passkey sign-in | 10 per IP per minute for each of its two steps (decision 0028) |
+| Invite sent or resent | 20 per account per hour; 3 mails to one address in 15 minutes (decision 0099) |
+| Invite opened or accepted | 10 per IP per minute for each (decision 0099) |
 | Second-factor check | 5 failures per sign-in, then the sign-in starts over; past 10 failures on one account in an hour, its challenges wait out the hour (decision 0019); a passkey counts as a code does (decision 0028) |
 | Step-up | 5 failures per session in 15 minutes, then the session ends; a wrong current password at a password change counts as one (decision 0025), and so does a wrong code confirming a TOTP (decision 0026) or a wrong passkey (decision 0028) |
 
@@ -728,7 +730,8 @@ Both limits are site settings (Q6).
 
 ### 14.7 Account lifecycle
 
-- **Sign-up modes,** per site: open, invite-only or closed (VybeMindz `invite-only-access-control`), closed until a site opens it (decision 0020). The settings section `kernel.auth` holds the mode, set on the admin's Site tab; until it's saved, the deploy's `SIGN_UP_MODE` stands (decision 0046). Invites are single use, expire in 7 days and may name a role. Until invites exist, an invite-only site takes no sign-ups.
+- **Sign-up modes,** per site: open, invite-only or closed (VybeMindz `invite-only-access-control`), closed until a site opens it (decision 0020). The settings section `kernel.auth` holds the mode, set on the admin's Site tab; until it's saved, the deploy's `SIGN_UP_MODE` stands (decision 0046). An invite-only site's accounts come from invites, and an invite works in every mode, `closed` too.
+- **Invites** (decision 0099): staff holding `auth.user.manage` and `auth.role.assign` give an address a role before it has an account, with step-up, at `POST /api/auth/admin/invites`; `owner` is never invited, and a role is invited to only by someone who could grant it (14.1). The site's mail alone carries the link, single use and valid 7 days, so opening it proves the mailbox: whoever opens it picks a password and has a confirmed account holding `member` and the role, and is signed in nowhere. One invite waits per address, and one that ended is replaced by the next; resending it makes a new link on the resender's word, and revoking it kills the link. An invite is worth what its sender could do now: it's refused at acceptance, with the same 400 as a used link, if the sender isn't active, has no second factor, or no longer holds both permissions and the role's. A suspension voids its sender's invites for good, deleting a role voids the invites to it, and a sender's deletion takes theirs. An address with an account is refused with 409, except an unconfirmed one holding no other role, passkey, authenticator or provider, which the invite claims as a reset does: its password, name, sessions and live links and codes go. `kernel.prune_invites` deletes each invite 30 days after its end, and deleting an account deletes the invites sent to its address.
 - **Email verification** is required before posting public content or linking a provider. The link lasts 24 hours, works once, verifies only the address it was sent to, and signs nobody in (decision 0020). A signed-in account can ask for a new one, which voids the last; once the address is verified it is told so (decision 0023). Unverified accounts are removed 7 days after their address was set (at sign-up, an email change, or an email change's undo, which so gives the address it puts back a full week), by the kernel's hourly job; an account holding any role but `member`, and a suspended or departing one, never is (decision 0035).
 - **Email change:** step-up, then the new address confirms the change within 24 hours; the old one stays active until then and gets the undo link, valid 7 days. Confirming marks the new address verified. A change link dies if the session epoch changes first (a reset, a password change, a suspension). An undo restores the old address, ends every session and voids every way in sent since, but never an earlier undo link. An address that has an account is sent a notice, not a link, and the answer is the same (decision 0024).
 - **Password reset:** a 32-byte token, valid 30 minutes, single use, stored hashed. Success raises the session epoch and sends a security email. Staff get resets too: a reset signs nobody in and leaves the second factor in place. One link is live per account, and asking again within 60 seconds sends nothing. A refused new password leaves the link working. Success also voids the account's live sign-in codes, links and second-factor challenges, clears the address's failed sign-ins, and marks the address verified, which gives a pre-claimed address back to its real owner (decision 0022).
@@ -771,7 +774,7 @@ Both limits are site settings (Q6).
 | `auth_totp` | Sealed secret, last used step |
 | `auth_recovery_code` | Keyed hashes of the codes, unique per person; used time |
 | `auth_session` | Token hash, user, start, last seen, expiry, user agent and device details |
-| `auth_token` | One-time tokens as keyed hashes: verification, reset, sign-in code, magic link, email change, invite, second-factor undo. A 32-byte token is unique by its hash; a 6-digit code is found by its purpose and address |
+| `auth_token` | One-time tokens as keyed hashes: verification, reset, sign-in code, magic link, email change, invite, second-factor undo. A 32-byte token is unique by its hash; a 6-digit code is found by its purpose and address. An invite belongs to its sender and keeps the invited address and the role; one waits per address (decision 0099) |
 | `auth_api_key` | Id, secret hash, scopes, expiry, last use |
 | `kernel_audit_event` | The audit log, every module's: auth's table renamed when it became the kernel's (decision 0037) |
 | `kernel_moderation_case`, `kernel_moderation_report` | One case per reported thing, at most one open, with the excerpt as first reported, and the reports on it; closed cases go after `AUDIT_KEEP_DAYS` (decision 0039) |
@@ -806,6 +809,7 @@ These run against the HTTP API, not Python internals, so the same suite can test
 - [ ] Each rate limit in 14.6 triggers at its threshold
 - [ ] A route with no declared access fails the route audit
 - [ ] Deleting an account runs every module's delete hook
+- [ ] An invite works once, for 7 days, and gives only a role its sender could grant now
 
 ### 14.14 Later: desktop and mobile
 
@@ -952,6 +956,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-12 | Invites (K2 step 10, decision 0099, `dev plans/contracts/k2-invites-and-keys.md` part A): 14.7 gains how one is sent, what it's worth, what ends it and the unconfirmed account it claims, and an invite works in every sign-up mode; 14.4's step-up list, 14.6's limits, 14.11's `auth_token` row and 14.13's tests with it. `POST /api/auth/sign-up` loses its unused `invite`. API keys (14.9) wait for the first thing that needs one |
 | 2026-12-12 | A module reads accounts and roles through the kernel (decision 0105, `dev plans/contracts/kernel-people.md`): section 6 gains `people`, and `uploads.key_of`; a module's code names none of the kernel's tables, a foreign key to `auth_user` aside, held by `tests/test_private_tables.py` |
 | 2026-12-11 | The kernel counts dev builds (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): section 13 gains the kernel before 1.0.0, `0.1.0-dev.N` stepped by each kernel contract change, and a range's bound may be a pre-release; section 12's `mechframe check` exits 1 on a module the site's recorded kernel doesn't meet. The kernel is `0.1.0-dev.1`; community 0.2.3, downloads 0.1.7, featured 0.2.4, media 0.2.6 and shop 0.1.5 require it |
 | 2026-12-11 | A module asks whether a session still counts (decision 0101, `dev plans/contracts/session-live.md`): section 6 gains `session_live(db, user_id, token_hash)`, the kernel's session rule for a module holding a session's hash. community 0.2.2's socket asks it, closing at the next tick once idle or past staff limits, and no longer reads `auth_session` |

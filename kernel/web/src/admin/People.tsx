@@ -7,19 +7,23 @@
  * decision 0061) or their roles (`PUT /api/auth/admin/users/{id}/roles`,
  * `auth.role.assign`, step-up). Someone without a name shows by address.
  *
- * Left off, not faked: Invite someone and the Invites tab (K2 step 10),
- * Export, the Staff and Members chips (the list has no filter by role), the
- * reminders (no route sends one), and suspending and restoring from here.
+ * Its Invites tab is a page of its own (`./Invites`, decision 0099), which
+ * hands over an address to look for when that address has an account.
+ *
+ * Left off, not faked: Export, the Staff and Members chips (the list has no
+ * filter by role), the reminders (no route sends one), and suspending and
+ * restoring from here.
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type SubmitEvent } from "react";
+import { useLocation } from "react-router";
 
 import { ApiProblem, api } from "../api/client";
 import type { components } from "../api/schema";
 import { refusedQuietly } from "../auth/StepUp";
 import { said } from "../auth/words";
 import { refreshSession, useSession } from "../session/session";
-import { Button } from "../ui/Button";
+import { Button, LinkButton } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Dialog } from "../ui/Dialog";
 import { Field, Input, Switch } from "../ui/Field";
@@ -27,7 +31,8 @@ import { LoadError } from "../ui/LoadError";
 import { Pill, type Tone } from "../ui/Pill";
 import { Table, type Column } from "../ui/Table";
 import { useToast } from "../ui/Toast";
-import { AdminPage } from "./AdminPage";
+import { Day } from "../ui/Day";
+import { PeoplePage, useCanAssign } from "./PeoplePage";
 import { MEMBER, roleName, useHeld, useRoles, whyNotGrant, whyNotRename, type RoleView } from "./roleAccess";
 
 export type Person = components["schemas"]["Person"];
@@ -46,13 +51,6 @@ function useRested(value: string, ms: number): string {
     };
   }, [value, ms]);
   return rested;
-}
-
-function Day({ at }: { at: string | null }) {
-  if (at === null) return <>Never</>;
-  const moment = new Date(at);
-  const shown = Number.isNaN(moment.getTime()) ? at : moment.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  return <time dateTime={at}>{shown}</time>;
 }
 
 /** A person's standing: suspended, being deleted, their email unconfirmed, or active. */
@@ -166,7 +164,7 @@ function PersonDialog({ person, roles, canAssign, onClose }: { person: Person; r
 
   return (
     <Dialog title={saved || person.email} onClose={close}>
-      <form className="mf-people-name" noValidate onSubmit={(event) => void saveName(event)}>
+      <form className="mf-people-rename" noValidate onSubmit={(event) => void saveName(event)}>
         <Field label="Name" id={nameId} hint={noRename ?? "How the site names them. Leave it empty for none."} error={nameError || undefined}>
           <Input
             id={nameId}
@@ -234,14 +232,19 @@ function PersonDialog({ person, roles, canAssign, onClose }: { person: Person; r
   );
 }
 
+/** Whom another page sent here to look for, kept in the move and never in the address bar. */
+function useLookedFor(): string {
+  const state: unknown = useLocation().state;
+  return typeof state === "object" && state !== null && "q" in state && typeof state.q === "string" ? state.q : "";
+}
+
 export default function People() {
-  const session = useSession();
   const searchId = useId();
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(useLookedFor());
   const q = useRested(typed.trim(), SEARCH_REST_MS);
   const roles = useRoles();
   const [open, setOpen] = useState<Person | null>(null);
-  const canAssign = session.status === "signed-in" && session.can("auth.role.assign");
+  const canAssign = useCanAssign();
   const pages = useInfiniteQuery({
     queryKey: ["get", "/api/auth/admin/users", "pages", q],
     initialPageParam: "",
@@ -320,7 +323,14 @@ export default function People() {
   ];
 
   return (
-    <AdminPage page="People" title="People" lead={canAssign ? "Everyone with an account. Open someone to change their name or roles." : "Everyone with an account. Open someone to change their name."}>
+    <PeoplePage
+      page="People"
+      action={
+        <LinkButton variant="primary" icon="plus" to="/admin/people/invites">
+          Invite someone
+        </LinkButton>
+      }
+    >
       <div className="mf-people-search">
         <Field label="Search by name or email" id={searchId}>
           <Input
@@ -368,6 +378,6 @@ export default function People() {
           }}
         />
       ) : null}
-    </AdminPage>
+    </PeoplePage>
   );
 }

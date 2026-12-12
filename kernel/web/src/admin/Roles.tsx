@@ -7,8 +7,10 @@
  * (`POST`, `PUT` and `DELETE /api/auth/admin/roles…`, step-up). The built-in
  * roles stay as the site's modules declare them.
  *
- * Left off, not faked: Invite someone (K2 step 10), the reminder (no route
- * sends one), and per-resource grants such as "own" (decision 0042's non-goals).
+ * "Invite someone" opens People's Invites tab (decision 0099).
+ *
+ * Left off, not faked: the reminder (no route sends one), and per-resource
+ * grants such as "own" (decision 0042's non-goals).
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -17,7 +19,7 @@ import { ApiProblem, api, useApiQuery } from "../api/client";
 import { refusedQuietly } from "../auth/StepUp";
 import { said } from "../auth/words";
 import { refreshSession, useSession } from "../session/session";
-import { Button } from "../ui/Button";
+import { Button, LinkButton } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Dialog } from "../ui/Dialog";
 import { Field, Input, Switch, TextArea } from "../ui/Field";
@@ -27,6 +29,7 @@ import { StatCard } from "../ui/StatCard";
 import { Table, type Column } from "../ui/Table";
 import { useToast } from "../ui/Toast";
 import { AdminPage } from "./AdminPage";
+import { useCanAssign } from "./PeoplePage";
 import { OWNER, permissionGroups, useHeld, type PermissionGroup, type PermissionView, type RoleView } from "./roleAccess";
 
 /** The server's pattern for a role's id: a letter, then letters, digits and dashes, 2 to 64 in all. */
@@ -318,6 +321,8 @@ export default function Roles() {
   const read = useApiQuery("get", "/api/auth/admin/roles");
   const [editing, setEditing] = useState<Editing | null>(null);
   const canEdit = session.status === "signed-in" && session.can("auth.role.manage");
+  const canMake = canEdit && read.data !== undefined;
+  const canAssign = useCanAssign();
   const roles = read.data?.roles ?? [];
   const groups = permissionGroups(read.data?.permissions ?? []);
 
@@ -327,16 +332,21 @@ export default function Roles() {
       title="Roles and permissions"
       lead="What each role can do. Owners can do everything; changes are written to the activity log."
       actions={
-        canEdit && read.data ? (
-          <Button
-            variant="primary"
-            icon="plus"
-            onClick={() => {
-              setEditing({ role: null });
-            }}
-          >
-            New role
-          </Button>
+        canAssign || canMake ? (
+          <>
+            {canAssign ? <LinkButton to="/admin/people/invites">Invite someone</LinkButton> : null}
+            {canMake ? (
+              <Button
+                variant="primary"
+                icon="plus"
+                onClick={() => {
+                  setEditing({ role: null });
+                }}
+              >
+                New role
+              </Button>
+            ) : null}
+          </>
         ) : undefined
       }
     >

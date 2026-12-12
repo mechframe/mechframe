@@ -65,6 +65,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from kernel import audit, clock, email, events, jobs, notifications
+from kernel.auth import tokens
 from kernel.auth.dependencies import current_user
 from kernel.auth.mails import when
 from kernel.auth.models import User, UserRole
@@ -702,8 +703,9 @@ async def suspend(
     case: uuid.UUID | None = None,
 ) -> None:
     """Suspends the account in the caller's transaction: every session ends,
-    the person is mailed why, and `auth.user.suspended` is emitted. One
-    already suspended changes nothing."""
+    as do the invites they sent (decision 0099), the person is mailed why,
+    and `auth.user.suspended` is emitted. One already suspended changes
+    nothing."""
     _check_reason(reason)
     person = await _may_change(db, actor, user_id)
     if person.status == "suspended":
@@ -712,6 +714,7 @@ async def suspend(
         raise _not_active()
     person.status = "suspended"
     person.session_epoch += 1
+    await tokens.void(db, user_id, ("invite",))
     details: dict[str, Any] = {"reason": reason}
     if case is not None:
         details["case"] = str(case)

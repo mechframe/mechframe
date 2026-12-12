@@ -47,6 +47,23 @@ describe("Table", () => {
     for (const row of screen.getAllByRole("row").slice(1)) expect(within(row).getAllByRole("rowheader")).toHaveLength(1);
   });
 
+  it("keeps its roles when its rows stack on a phone, since a row drawn as a grid can lose its own", () => {
+    const { container, unmount } = render(<Table caption="People" columns={COLUMNS} rows={PEOPLE} rowKey={(person) => person.id} rowHeader="email" stacks />);
+    const roles = (selector: string) => [...container.querySelectorAll(selector)].map((found) => found.getAttribute("role"));
+    expect(container.querySelector("table")).toHaveClass("mf-table", "mf-table--stacks");
+    expect(roles("table")).toEqual(["table"]);
+    expect(roles("thead, tbody")).toEqual(["rowgroup", "rowgroup"]);
+    expect(roles("tr")).toEqual(["row", "row", "row"]);
+    expect(roles("thead th")).toEqual(["columnheader", "columnheader", "columnheader"]);
+    expect(roles("tbody th")).toEqual(["rowheader", "rowheader"]);
+    expect(new Set(roles("td"))).toEqual(new Set(["cell"]));
+    unmount();
+    // Any other table says nothing the elements don't.
+    const plain = render(<Table caption="People" columns={COLUMNS} rows={PEOPLE} rowKey={(person) => person.id} />);
+    expect(plain.container.querySelector("table [role], table[role]")).toBeNull();
+    expect(plain.container.querySelector("table")).not.toHaveClass("mf-table--stacks");
+  });
+
   it("can keep its caption for screen readers only", () => {
     render(<Table caption="People" captionHidden columns={COLUMNS} rows={PEOPLE} rowKey={(person) => person.id} />);
     expect(screen.getByText("People", { selector: "caption" })).toHaveClass("mf-visually-hidden");
