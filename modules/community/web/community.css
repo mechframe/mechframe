@@ -157,6 +157,33 @@
   background: color-mix(in srgb, var(--mf-color-accent) 14%, transparent);
 }
 
+/* A channel with unread messages (canvas 174): its name strong at 600, hovered too, and their
+   number at the row's end, 22px, the accent's; under 760px it follows the name. */
+.mf-community-channel[data-unread],
+.mf-community-channel[data-unread]:hover {
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-community-channel-count {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-color-accent);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--mf-color-on-accent);
+}
+
 .mf-community-icon {
   display: block;
   flex: none;
@@ -945,6 +972,22 @@
   flex: 1 1 auto;
   height: 1px;
   background: var(--mf-color-border);
+}
+
+/* Where the unread messages start: that line in the accent, "New" in front. */
+.mf-community-new {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mf-color-accent);
+}
+
+.mf-community-new span {
+  flex: 1 1 auto;
+  height: 1px;
+  background: currentColor;
 }
 
 .mf-community-thread-foot {

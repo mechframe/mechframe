@@ -28,6 +28,7 @@ export const PAGE = "/api/community/channels/{slug}/messages";
 export const THREAD = "/api/community/messages/{id}/thread";
 export const ONE = "/api/community/messages/{id}";
 export const PEOPLE = "/api/community/channels/{slug}/people";
+export const READ = "/api/community/channels/{slug}/read";
 export const TICKET = "/api/community/live/ticket";
 export const LIVE = "/api/community/live";
 export const CHANNELS = "/api/community/admin/channels";
@@ -98,6 +99,12 @@ export function newerPlace(one: string, other: string): boolean {
   const when = Number(oneWhen) - Number(otherWhen);
   return when !== 0 ? when > 0 : oneWhich > otherWhich;
 }
+/** Whether `a` comes before `b` as the server orders them: by when, then by id. */
+export function sooner(a: Pick<MessageView, "at" | "id">, b: Pick<MessageView, "at" | "id">): boolean {
+  const at = Date.parse(a.at) - Date.parse(b.at);
+  return at < 0 || (at === 0 && a.id < b.id);
+}
+
 /**
  * What the socket said of a channel message, and when it heard so: that it went, the message as
  * it is now (new when `fresh`), or its thread's count now.

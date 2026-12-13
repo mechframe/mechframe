@@ -530,7 +530,9 @@ async def page(db: AsyncSession, who: Reader, slug: str, before: str | None) -> 
     return {
         "items": [view for _, view in reversed(shown)],
         "before": _cursor_at(*after) if after is not None else None,
-        "new_from": str(start) if start is not None else None,
+        "new_from": (
+            {"id": str(start[0]), "at": start[1].isoformat()} if start is not None else None
+        ),
     }
 
 

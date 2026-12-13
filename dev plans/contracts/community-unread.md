@@ -18,16 +18,17 @@ A signed-in member sees, beside each channel on the Community page, how many mes
 
 | Route | Access | What |
 |---|---|---|
-| `GET /` | `public`, `optional_user` | `ChannelCard` gains `unread: int`, 0 to 100, where 100 means "more than 99". 0 for a visitor and for a channel the reader can't open |
-| `POST /channels/{slug}/read` | `current_user` | `ChannelRead {message: id}` → 204: read up to that message. 404 `community.not_found` for a message that isn't in that channel or that the reader can't see; the channel's own refusals as `GET …/messages` |
+| `GET /` | `public`, `optional_user` | `ChannelCard` gains `unread: int \| null`, 0 to 100, where 100 means "more than 99". Null where nothing is counted: for a visitor, in a channel the reader can't open, and in one they never opened |
+| `GET /channels/{slug}/messages` | as today | The newest page gains `new_from: {id, at} \| null`: the first message new to the reader, and when it was posted. Null with nothing new |
+| `POST /channels/{slug}/read` | `current_user` | `ReadTo {message: id \| null}` → 204: read up to that message. 404 `community.not_found` for a message that isn't in that channel's feed or that the reader can't see; the channel's own refusals as `GET …/messages` |
 
 - **What counts:** a message shown to everyone in the channel's feed and first shown after the reader's mark, so one a moderator lets through later still counts (`coalesce(told_at, created_at)`). Announcements count while their thing is live.
 - **What doesn't:** the reader's own messages, held and hidden ones, deleted ones, and replies inside a thread (`community.reply` already tells their people).
 - **The mark never goes back:** the server keeps the later of the two, so a slow tab can't make read messages unread. Naming a message, not "now", keeps one that arrives meanwhile unread.
-- **Live,** on the socket already open: a signed-in socket gets `channel.unread {channel}` when a message shows in a channel it may read but isn't watching, and `channel.read {channel, unread}` in the reader's other tabs when one of them reads. A visitor's socket gets neither. The `NOTIFY` names ids only, as now; who may read is decided per reader, once per channel and delivery.
-- **The page** marks the open channel read when its newest message is in view and the tab is visible: on opening, on an arrival at the feed's end, and on scrolling to the end; at most one request every 5 seconds, the last one always sent. While the reader is scrolled up, or in another tab, the open channel counts like the rest.
-- **The "New" line:** opening a channel with unread messages draws a line, "New", over the first of them, where the reader's mark was when the page opened it. It stays until they leave the channel, so it doesn't move as they read; a message that arrives while they're there adds none. The page still opens at the newest message. `Messages` gains `read_at`, the reader's mark (null for a visitor or a channel never opened), so the page knows where the line goes.
-- **A channel never opened** has no mark and counts nothing. Opening it makes the mark, even when it's empty: `ChannelRead.message` may be null, which marks it read as of now.
+- **Live,** on the socket already open: a signed-in socket gets `channel.unread {channel}` when someone else's message first shows in a channel its reader may read, the one it watches included (scrolled up, it's unread there too), and `channel.read {channel, unread}` in each of the reader's tabs when one of them reads further. A visitor's socket gets neither. The `NOTIFY` names ids only, as now; who may read is decided per reader, once per channel and delivery.
+- **The page** marks the open channel read when its feed is at its newest message, on the screen, and the tab is in front: on opening, on an arrival at the feed's end, and on scrolling to the end; at most one request every 5 seconds, the last one always sent. While the reader is scrolled up, or in another tab, the open channel counts like the rest.
+- **The "New" line:** opening a channel with unread messages draws a line, "New", over the first of them, where the reader's mark was when the page opened it. It stays until they leave the channel, so it doesn't move as they read; a message that arrives while they're there adds none. The page still opens at the newest message. The server says where the line goes (`new_from`) rather than the reader's mark: what counts as new is its rule (a message let through late, an announcement whose thing has gone), and the page knows neither. Over the next message once that one's deleted, and over the first shown while it's on an earlier page.
+- **A channel never opened** has no mark and counts nothing. Opening it makes the mark, even when it's empty: `ReadTo.message` may be null, and the mark is then when the channel was made, so a message that comes while that request is on its way stays unread.
 - **Screen readers:** the channel's link reads "general, 3 unread" ("more than 99 unread" past 99), as Messages reads ", unread" today. Arrivals aren't announced.
 
 ## 3. Data
@@ -40,11 +41,11 @@ A signed-in member sees, beside each channel on the Community page, how many mes
 | | `user_id` | `UUID` | no | PK; → `auth_user` `ON DELETE CASCADE`; index |
 | | `read_at` | `timestamptz` | no | when the last message read was first shown |
 
-The count reads at most 100 rows a channel, on the index `community_message` already has.
+The count reads at most 100 rows a channel, one query however many channels, on a new partial index of `community_message`: `ix_community_message_unread`, (`channel_id`, `coalesce(told_at, created_at)`) where it's shown and in no thread. The index the module had is by `created_at`, which a message let through later isn't at.
 
 ## 4. Files
 
-- **New:** `migrations/community_0003_channel_reads.py`, `backend/community/reads.py`, `tests/backend/test_reads.py`, `docs/decisions/0106-channel-unread.md`.
+- **New:** `migrations/community_0003_channel_reads.py`, `backend/community/reads.py`, `backend/community/things.py` (the announcements' lookup, moved out of `service.py` for both), `web/reads.ts`, `tests/backend/test_reads.py`, `docs/decisions/0106-channel-unread.md`.
 - **Changed:** `models.py`, `schemas.py`, `router.py`, `service.py` (the overview), `live.py`, `privacy.py`, `web/live.ts`, `web/pages/Community.tsx`, `web/community.css`, `module.json` 0.3.0, `MODULE.md`, `CHANGELOG.md`, `boards.spec.ts`; the generated files. No kernel change and no new setting.
 
 ## 5. Conventions this follows
@@ -60,7 +61,7 @@ The count reads at most 100 rows a channel, on the index `community_message` alr
 ## 7. Acceptance
 
 - `tests/backend/test_reads.py`: each thing that counts and each that doesn't; a held message let through after a read; the cap; a visitor's and a locked channel's 0; the mark never going back, with two tabs at once on separate sessions; a message from another channel refused; export lists the marks, erase removes them; the migration's round trip; the overview's number of queries doesn't grow with the channels.
-- The hub on the real Postgres: `channel.unread` reaches a member not watching, never one who may not read or a visitor; `channel.read` reaches the reader's other socket alone.
+- The hub on the real Postgres: `channel.unread` reaches each member who may read, never its author, one who may not read or a visitor; `channel.read` reaches the reader's sockets alone.
 - `tests/contract/`: the route over HTTP alone. Web: the count drawn, growing, cleared on reading, kept while scrolled up or hidden, its accessible name; both themes, axe clean.
 - E2e: two browsers; one posts in a channel the other isn't on, whose count shows with no reload and goes when they open it. `boards.spec.ts` measures it to VM Website's board.
 - **Live:** VM Website's board check, before it lands.
@@ -74,3 +75,7 @@ The count reads at most 100 rows a channel, on the index `community_message` alr
 5. **Pinned messages** are a job of their own, after this. *As recommended.*
 
 VM Website draws the number and the "New" line first; the server side starts without them.
+
+## 9. As built
+
+VM Website's board is its commit `48809f8`, canvas 174 (its owner's pick, "A, orange"). §2 and §3 above were brought up to what was built: `new_from` in place of `read_at`, null in place of 0 where nothing is counted, `channel.unread` to a watching socket too, the index, and the empty channel's mark.

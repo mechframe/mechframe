@@ -124,6 +124,7 @@ function channel(slug: string, given: Partial<ChannelCard> = {}): ChannelCard {
     offers: [],
     slow_seconds: 0,
     wait_seconds: 0,
+    unread: null,
     ...given,
   };
 }

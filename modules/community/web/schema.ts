@@ -710,8 +710,7 @@ export interface components {
             items: components["schemas"]["MessageView"][];
             /** Before */
             before: string | null;
-            /** New From */
-            new_from?: string | null;
+            new_from?: components["schemas"]["NewFrom"] | null;
         };
         /**
          * NewDm
@@ -722,6 +721,23 @@ export interface components {
             body: string;
             /** Reply To */
             reply_to?: string | null;
+        };
+        /**
+         * NewFrom
+         * @description The first message new to the reader, and when it was posted: its place in
+         *     the feed, which stays known when it's on an older page, or once it's gone.
+         */
+        NewFrom: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /**
          * NewMessage

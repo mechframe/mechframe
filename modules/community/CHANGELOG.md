@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- **Unread counts in the channels** (decision 0106, `dev plans/contracts/community-unread.md`): beside each channel a signed-in member has opened, how many messages are new to them since they last read it, up to 99+; its name reads "general, 3 unread". It grows while the page is open and goes in every tab once they read the channel: its feed at the newest message, on the screen, in the tab in front. Scrolled up, or in another tab, the channel they have open counts too. A channel never opened counts nothing.
+- **What counts:** everyone else's messages in the feed, from when they first showed, so one a moderator lets through later counts; announcements while their thing is live. A thread's replies don't (`community.reply` tells their people), nor held, hidden or deleted messages.
+- **A "New" line** in the feed over the first message they hadn't read when they opened the channel. It stays till they leave.
+- **New:** `POST /api/community/channels/{slug}/read`; `unread` on each channel of the overview; `new_from` on a channel's newest page; the socket's `channel.unread` and `channel.read`; `community_0003` (`community_channel_read`, and an index on the messages). Export lists how far a person has read each channel, and erase takes it.
+- **To upgrade:** `mechframe upgrade community`, then run the migrations. Nothing is rewritten, and every channel starts with no count until it's next opened.
+- Drawn to VM Website's canvas 174 and measured in `tests/e2e/boards.spec.ts`, both themes at 1440 and 390; `tests/e2e/community.spec.ts` has a member in two tabs and another who writes.
+
 ## 0.2.4
 
 - Changed (decision 0105, `dev plans/contracts/kernel-people.md`): names, roles, badges, the mention picker and who manages channels are read through the kernel's public `kernel.people`. Until now community named the kernel's account and role tables itself, so a change to them would have broken it without a word. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.

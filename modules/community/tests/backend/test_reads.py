@@ -43,9 +43,16 @@ async def read(db: AsyncSession, who: Who, channel: Channel, upto: str | None) -
 
 
 async def new_from(db: AsyncSession, who: Who | None, channel: Channel) -> str | None:
+    """The message the page's "New" line goes over, whose time is the message's own."""
     found = await service.page(db, await as_reader(db, who), channel.slug, None)
-    first: str | None = found["new_from"]
-    return first
+    start = found["new_from"]
+    if start is None:
+        return None
+    row = await db.get(Message, uuid.UUID(start["id"]))
+    assert row is not None
+    assert start["at"] == row.created_at.isoformat()
+    ident: str = start["id"]
+    return ident
 
 
 async def announced(db: AsyncSession, tracks: Things) -> uuid.UUID:
@@ -240,7 +247,7 @@ async def test_the_overview_asks_once_however_many_channels(
 # --- live ------------------------------------------------------------------------------------
 
 
-async def test_a_message_tells_the_members_who_may_read_it_and_arent_watching(
+async def test_a_message_tells_each_member_who_may_read_it_but_its_author(
     db: AsyncSession, hub: live.Hub, plans: Plans  # noqa: F811
 ) -> None:
     role = await make_role(db)
@@ -274,7 +281,8 @@ async def test_a_message_tells_the_members_who_may_read_it_and_arent_watching(
         return [each["channel"] for each in fake.sent if each["type"] == "channel.unread"]
 
     assert told(away) == [channel.slug, plan.slug, public.slug]
-    assert told(watching) == [plan.slug, public.slug]  # its own channel's came as message.new
+    # Where they're watching too: scrolled up, or in another tab, it's unread there as well.
+    assert told(watching) == [channel.slug, plan.slug, public.slug]
     assert told(stranger) == [public.slug]
     assert told(mine) == []
     assert told(visitor) == []

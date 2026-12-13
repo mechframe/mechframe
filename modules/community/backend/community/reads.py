@@ -12,7 +12,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable
 from datetime import datetime
-from typing import Any, cast
+from typing import Any
 
 from sqlalchemy import and_, delete, func, select, true, tuple_
 from sqlalchemy.dialects.postgresql import insert
@@ -78,12 +78,15 @@ async def counts(
     return found
 
 
-async def first(db: AsyncSession, me: uuid.UUID, channel_id: uuid.UUID) -> uuid.UUID | None:
-    """The first message new to `me` in the channel, in the feed's order: where
-    the page draws its "New" line. None with nothing new, or no mark."""
+async def first(
+    db: AsyncSession, me: uuid.UUID, channel_id: uuid.UUID
+) -> tuple[uuid.UUID, datetime] | None:
+    """The first message new to `me` in the channel, in the feed's order, and
+    when it was posted: where the page draws its "New" line. None with nothing
+    new, or no mark."""
     rows = (
         await db.execute(
-            select(Message.id, Message.ref_type, Message.ref_id)
+            select(Message.id, Message.created_at, Message.ref_type, Message.ref_id)
             .join(
                 ChannelRead,
                 and_(ChannelRead.channel_id == Message.channel_id, ChannelRead.user_id == me),
@@ -103,7 +106,7 @@ async def first(db: AsyncSession, me: uuid.UUID, channel_id: uuid.UUID) -> uuid.
     for row in rows:
         ref = there.get((row.ref_type, row.ref_id)) if row.ref_type is not None else None
         if row.ref_type is None or (ref is not None and ref.live):
-            return cast(uuid.UUID, row.id)
+            return row.id, row.created_at
     return None
 
 

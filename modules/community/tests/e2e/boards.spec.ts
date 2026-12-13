@@ -1,5 +1,6 @@
 // community measured against VM Website's boards (canvas 149; canvas 151 for 0.1.3's CM7 to
-// CM16 and CA9 to CA11; canvas 153 for 0.2.1's DM2 and CM3's links): the guest Community page (its take of 0.1.0, CM1 to CM6), the Community board's signed-in states (the words CW1 to
+// CM16 and CA9 to CA11; canvas 153 for 0.2.1's DM2 and CM3's links; canvas 174 for 0.3.0's
+// unread counts and "New" line): the guest Community page (its take of 0.1.0, CM1 to CM6), the Community board's signed-in states (the words CW1 to
 // CW4, confirmed by the owner on 2026-12-04) and AdminChannels (CA1 to CA5), in both themes
 // at 1440 and at a phone's 390. community's reads are answered here with the boards' own
 // stand-ins, as VM Website's parity helper answers them, and the live socket opens with no
@@ -8,6 +9,7 @@
 // Geist), and a colour is the theme's token as the page computes it.
 import { randomBytes } from "node:crypto";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { PASSWORD, THEMES, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
@@ -111,6 +113,12 @@ async function colours(page: Page): Promise<Tokens> {
   };
 }
 
+/** What axe finds wrong with the contrast inside `part`, as the page draws it now. */
+async function contrastOf(page: Page, part: string): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page }).include(part).withRules(["color-contrast"]).analyze();
+  return violations.flatMap((each) => each.nodes.map((node) => node.target.join(" ")));
+}
+
 /** A colour mixed into transparent, as the page computes it: the board's tints. */
 function tint(page: Page, token: string, percent: number): Promise<string> {
   return computed(page, "background-color", `color-mix(in srgb, var(--mf-color-${token}) ${String(percent)}%, transparent)`);
@@ -155,6 +163,7 @@ function channel(slug: string, k: number, member: boolean): Channel {
     offers: [],
     slow_seconds: 0,
     wait_seconds: 0,
+    unread: member ? 0 : null,
   };
 }
 
@@ -165,6 +174,8 @@ type Scene = {
   /** A locked channel after the board's five: for a visitor, or for a plan. */
   locked?: "signed-out" | "plan";
   empty?: boolean;
+  /** Where the member's unread messages start: the channel's message by its place (canvas 174). */
+  newFrom?: number;
   timedOut?: string | null;
   /** A message's send answered with this status, or the message. */
   sendFails?: boolean;
@@ -315,8 +326,10 @@ async function standIns(page: Page, scene: () => Scene): Promise<{ socket: () =>
           return route.fulfill({ status: 201, json: message(30, { author: FAN(4), html: "<p>Sent</p>", mine: true }) });
         }
         const items = now.empty ? [] : parts[4] === "announcements" ? ANNOUNCEMENTS : chat(now);
-        return route.fulfill({ json: { items, before: null } });
+        const start = now.newFrom === undefined ? undefined : items[now.newFrom];
+        return route.fulfill({ json: { items, before: null, new_from: start ? { id: start.id, at: start.at } : null } });
       }
+      if (parts[3] === "channels" && parts[5] === "read") return route.fulfill({ status: 204 });
       if (parts[3] === "messages" && parts[5] === "thread") return route.fulfill({ json: THREAD });
       if (parts[3] === "dms" || parts[3] === "blocks") {
         const answer = dmAnswer(now, method, parts);
@@ -907,6 +920,108 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await expect.soft(quiet).toHaveAttribute("aria-disabled", "true");
       expect.soft(await styleOf(quiet, ["background-color", "color"]), at).toEqual({ "background-color": await computed(page, "background-color", "var(--mf-color-border-strong)"), color: tokens.muted });
       scene = { member: true };
+    }
+  });
+
+  test(`the unread counts and the "New" line sit as canvas 174 draws them (${name})`, async ({ page }) => {
+    const counted: Record<string, number> = { announcements: 3, "new-music": 12, "rap-battles": 100 };
+    let scene: Scene = { member: true };
+    const live = await standIns(page, () => scene);
+    await signInMember(page, "community-boards-unread");
+    // Chrome puts a space between a flex row's parts, so before the comma too.
+    const row = (accessible: string) => page.getByRole("navigation", { name: "Channels" }).getByRole("link", { name: new RegExp(`^${accessible.replace(",", " ?,")}$`) });
+
+    for (const size of WIDTHS) {
+      const at = `${String(size.width)}px`;
+      await page.setViewportSize(size);
+
+      // "Unread channels": three counted, the open one and a read one without.
+      scene = { member: true, channels: (each) => ({ ...each, unread: counted[each.slug] ?? 0 }) };
+      await page.goto("/community/general");
+      await theme(page, name, canvas);
+      const tokens = await colours(page);
+      await expect(page.getByRole("list", { name: "Messages in #general" })).toBeVisible();
+      for (const [slug, shown, words] of [
+        ["announcements", "3", "announcements, 3 unread"],
+        ["new-music", "12", "new-music, 12 unread"],
+        ["rap-battles", "99+", "rap-battles, more than 99 unread"],
+      ] as const) {
+        const link = row(words);
+        const count = link.getByText(shown, { exact: true });
+        const named = link.getByText(slug, { exact: true });
+        const boxes = await boxesOf(page, { link, count, named });
+        expect.soft(boxes.link.height, `${slug}, ${at}`).toBeCloseTo(44, 0);
+        expect.soft(boxes.count.height, `${slug}, ${at}`).toBeCloseTo(22, 1);
+        // 22px at least; its number between 7px each side.
+        const number = await count.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect().width;
+        });
+        expect.soft(boxes.count.width, `${slug}, ${at}`).toBeCloseTo(Math.max(22, number + 14), 0);
+        // The row's end, 10px in; on a phone, 10px after the name.
+        if (size.width > 760) expect.soft(boxes.link.x + boxes.link.width - boxes.count.x - boxes.count.width, `${slug}, ${at}`).toBeCloseTo(10, 0);
+        else expect.soft(boxes.count.x - boxes.named.x - boxes.named.width, `${slug}, ${at}`).toBeCloseTo(10, 0);
+        expect.soft(await styleOf(count, ["background-color", "color", "font-size", "font-weight", "line-height", "font-variant-numeric"]), `${slug}, ${at}`).toEqual({
+          "background-color": tokens.accent,
+          color: tokens.onAccent,
+          "font-size": "13px",
+          "font-weight": "600",
+          "line-height": "13px",
+          "font-variant-numeric": "tabular-nums",
+        });
+        expect.soft(await styleOf(link, ["font-size", "font-weight", "color"]), `${slug}, ${at}`).toEqual({ "font-size": "16px", "font-weight": "600", color: tokens.strong });
+      }
+      // Read, or open: as ever.
+      expect.soft(await styleOf(row("art"), ["font-weight", "color"]), at).toEqual({ "font-weight": "500", color: tokens.text });
+      await expect.soft(row("general")).toHaveAttribute("aria-current", "page");
+      // Hover is today's: the row's 5% behind it, its name as strong as it was.
+      await expectHovered(row("announcements, 3 unread"), { color: tokens.strong, "background-color": await tint(page, "text-strong", 5) }, `hovered, ${at}`);
+      const list = page.getByRole("navigation", { name: "Channels" });
+      expect.soft(await list.evaluate((node) => node.scrollWidth - node.clientWidth), at).toBeLessThanOrEqual(0);
+      expect.soft(await contrastOf(page, ".mf-community-channels"), at).toEqual([]);
+
+      // "Unread here": the open channel counts while the reader is in another tab, and stops when they're back.
+      const tab = (state: string) =>
+        page.evaluate((now) => {
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => now });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }, state);
+      await tab("hidden");
+      for (let k = 0; k < 3; k += 1) live.socket()?.send(JSON.stringify({ type: "channel.unread", channel: "general" }));
+      const here = row("general, 3 unread");
+      await expect(here).toBeVisible();
+      expect.soft(await styleOf(here, ["font-weight", "color", "background-color"]), at).toEqual({ "font-weight": "600", color: tokens.strong, "background-color": await tint(page, "accent", 14) });
+      await tab("visible");
+      await expect.soft(row("general")).toBeVisible();
+
+      // "New messages": the line between two messages; "New announcements": between two cards.
+      for (const [slug, gap] of [
+        ["general", 22],
+        ["announcements", 26],
+      ] as const) {
+        scene = { member: true, newFrom: 1 };
+        await page.goto(`/community/${slug}`);
+        await theme(page, name, canvas);
+        const items = page.getByRole("list", { name: `Messages in #${slug}` }).getByRole("listitem");
+        const line = items.filter({ hasText: /^New$/ });
+        await expect(line).toHaveCount(1);
+        const boxes = await boxesOf(page, { line, before: items.nth(0), after: items.nth(2), rule: line.locator("span") });
+        expect.soft(boxes.line.height, `${slug}, ${at}`).toBeCloseTo(await lineOf(line), 0);
+        expect.soft(boxes.line.y - boxes.before.y - boxes.before.height, `${slug}, ${at}`).toBeCloseTo(gap, 0);
+        expect.soft(boxes.after.y - boxes.line.y - boxes.line.height, `${slug}, ${at}`).toBeCloseTo(gap, 0);
+        expect.soft(boxes.rule.height, `${slug}, ${at}`).toBeCloseTo(1, 1);
+        expect.soft(boxes.rule.x + boxes.rule.width, `${slug}, ${at}`).toBeCloseTo(boxes.line.x + boxes.line.width, 0);
+        expect.soft(await styleOf(line, ["font-size", "font-weight", "color", "column-gap"]), `${slug}, ${at}`).toEqual({ "font-size": "13px", "font-weight": "600", color: tokens.accent, "column-gap": "12px" });
+        expect.soft(await styleOf(line.locator("span"), ["background-color"]), `${slug}, ${at}`).toEqual({ "background-color": tokens.accent });
+        expect.soft(await contrastOf(page, ".mf-community-new"), `${slug}, ${at}`).toEqual([]);
+      }
+
+      // "New at the top": over the feed's first message.
+      scene = { member: true, newFrom: 0 };
+      await page.goto("/community/general");
+      await theme(page, name, canvas);
+      await expect.soft(page.getByRole("list", { name: "Messages in #general" }).getByRole("listitem").first()).toHaveText("New");
     }
   });
 

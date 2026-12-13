@@ -310,15 +310,23 @@ class MessageView(Answer):
     held: bool
 
 
+class NewFrom(Answer):
+    """The first message new to the reader, and when it was posted: its place in
+    the feed, which stays known when it's on an older page, or once it's gone."""
+
+    id: Id
+    at: When
+
+
 class Messages(Answer):
     """A page of a channel, oldest first; `before` reads the page older than it:
     a place in the channel, so it reads though the message it came from went."""
 
     items: list[MessageView]
     before: str | None
-    #: The first message new to the reader, on a channel's newest page: the "New" line goes over
-    #: it, though it may be on an older page. None with nothing new, and for a visitor.
-    new_from: Id | None = None
+    #: Where the reader's unread messages start, on a channel's newest page: the "New" line goes
+    #: over it. None with nothing new, for a visitor, and in a channel they never opened.
+    new_from: NewFrom | None = None
 
 
 class ThreadView(Answer):

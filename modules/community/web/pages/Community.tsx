@@ -10,18 +10,23 @@
 // Direct messages (0.2.0): a signed-in member's Messages button where a visitor's Join free
 // is, its unread mark lit by the socket; and for a reader who may send one, a member's name
 // opens their card (`Person.tsx`), one at a time. With the switch off both leave the page.
+//
+// Unread counts (0.3.0, `community-unread.md`): how many messages are new to a member beside
+// each channel they've opened, and a "New" line where those in the one they open start. A
+// channel is read while its newest message shows in the tab in front (`reads.ts`).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { ApiProblem, Button, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
 
-import { MESSAGES_PATH, SAID_FOR, keys, newerPlace, readOverview, readPage, readThread, readUnread, type ChannelCard, type Community as Overview, type Earlier, type MessageView, type Said } from "../api";
+import { MESSAGES_PATH, SAID_FOR, keys, newerPlace, readOverview, readPage, readThread, readUnread, type ChannelCard, type Community as Overview, type Earlier, type MessageView, type Messages, type Said } from "../api";
 import { Composer } from "../Composer";
 import { Mark } from "../icons";
 import { caughtUp, typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
 import { CardsContext, PersonCard, PersonName, type Cards } from "../Person";
+import { MOST_UNREAD, newLineAt, recount, useMarkRead, useTabVisible } from "../reads";
 import { initials, timedOutWords } from "../words";
 import "../community.css";
 
@@ -30,6 +35,9 @@ const LEAD = "Talk music, art and battles with the collective and other fans. Fr
 const DESCRIPTION = LEAD;
 /** How long to wait before asking again whether a time-out past its end has ended. */
 const TIME_OUT_AGAIN = 5_000;
+/** A channel's newest page, and which read of it this is: the first since the reader opened the channel says where its "New" line goes. */
+type PageRead = Messages & { read: number };
+let reads = 0;
 
 function joinPath(slug: string): string {
   return `/sign-up?next=${encodeURIComponent(`/community/${slug}`)}`;
@@ -140,6 +148,21 @@ function useStickToEnd(count: number, where: string | null) {
   const shown = useRef(where);
   // How tall the feed's content was when last read, to tell the reader's scroll from the browser's.
   const height = useRef(0);
+  // For what counts as read: the channel the reader scrolled in last and whether to its end, and
+  // the one last seen on the screen or off it (a thread over it, the page scrolled elsewhere).
+  const [scrolled, setScrolled] = useState<{ where: string | null; end: boolean } | null>(null);
+  const [seen, setSeen] = useState<{ where: string | null; on: boolean } | null>(null);
+  useEffect(() => {
+    const box = feed.current;
+    if (!box || typeof IntersectionObserver === "undefined") return;
+    const watch = new IntersectionObserver((entries) => {
+      setSeen({ where, on: entries.at(-1)?.isIntersecting ?? false });
+    });
+    watch.observe(box);
+    return () => {
+      watch.disconnect();
+    };
+  }, [where]);
   useLayoutEffect(() => {
     const box = feed.current;
     // Another channel starts at its newest, wherever the last was read (CodeRabbit on #214).
@@ -174,8 +197,10 @@ function useStickToEnd(count: number, where: string | null) {
       return;
     }
     atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    setScrolled({ where, end: atEnd.current });
   };
-  return { feed, onScroll };
+  const onScreen = seen?.where === where ? seen.on : typeof IntersectionObserver === "undefined";
+  return { feed, onScroll, atNewest: onScreen && (scrolled?.where !== where || scrolled.end) };
 }
 
 export default function Community() {
@@ -204,7 +229,7 @@ export default function Community() {
 
   const page = useQuery({
     queryKey: keys.page(readable ?? ""),
-    queryFn: async () => {
+    queryFn: async (): Promise<PageRead> => {
       const slug = readable ?? "";
       const started = Date.now();
       const fresh = await readPage(slug);
@@ -230,9 +255,14 @@ export default function Community() {
       // What the socket said while this was on its way stays: what went, edits and new messages.
       const caught = caughtUp(client, slug, started, fresh.items, items);
       if (had) client.setQueryData<Earlier>(keys.earlier(slug), { items: caught.older, before });
-      return { ...fresh, items: caught.newest };
+      // Something here is new to them, whatever the channels, read before it, say.
+      if (fresh.new_from) recount(client, slug, (now) => Math.max(now, 1));
+      reads += 1;
+      return { ...fresh, items: caught.newest, read: reads };
     },
     enabled: readable !== null,
+    // The socket watches one channel at a time, so one opened again is read again.
+    staleTime: 0,
   });
   // The earlier pages loaded, apart from the newest: set by Earlier messages and the socket.
   const earlier = useQuery<Earlier | null>({
@@ -272,7 +302,18 @@ export default function Community() {
   const loaded = earlier.data?.items ?? [];
   const items = loaded.length ? [...loaded.filter((each) => !newest.some((one) => one.id === each.id)), ...newest] : newest;
   const before = earlier.data ? earlier.data.before : (page.data?.before ?? null);
-  const { feed, onScroll } = useStickToEnd(items.length, readable);
+  const { feed, onScroll, atNewest } = useStickToEnd(items.length, readable);
+  // The reader's visit to the channel on screen: the read of it that was there already, and where
+  // the first one since says the new messages start (undefined till it comes). It stays so till
+  // they leave: the line doesn't move as they read, nor for what comes while they're there.
+  const [visit, setVisit] = useState<{ slug: string | null; had: number; from: Messages["new_from"] }>({ slug: null, had: 0, from: undefined });
+  if (visit.slug !== readable) setVisit({ slug: readable, had: page.data?.read ?? 0, from: undefined });
+  else if (visit.from === undefined && page.data && page.data.read !== visit.had) setVisit({ ...visit, from: page.data.new_from ?? null });
+  const newLine = visit.slug === readable ? newLineAt(items, visit.from) : null;
+  // Reading it: its newest message shows, in the tab in front. Then nothing in it is unread to them.
+  const visible = useTabVisible();
+  const reading = signedIn && readable !== null && visit.slug === readable && visit.from !== undefined && atNewest && visible;
+  useMarkRead(readable, items.at(-1)?.id ?? null, channel?.unread ?? null, reading);
   // A time-out the server says runs: when it ends, the overview is read again and the composer
   // comes back (the timer's longest wait is the browser's, about 24 days). A read that still has
   // it, past its end by this browser's clock, or one that fails, is tried again every few seconds
@@ -424,18 +465,30 @@ export default function Community() {
           <nav className="mf-community-channels" aria-label="Channels">
             <span className="mf-community-label">Channels</span>
             <ul>
-              {channels.map((each) => (
-                <li key={each.id}>
-                  <Link
-                    to={`/community/${each.slug}`}
-                    className="mf-community-channel"
-                    aria-current={each.slug === channel?.slug ? "page" : undefined}
-                  >
-                    <Mark name={!each.can_read ? "lock" : each.announces.length ? "megaphone" : "hash"} size={18} />
-                    <span>{each.slug}</span>
-                  </Link>
-                </li>
-              ))}
+              {channels.map((each) => {
+                const fresh = reading && each.slug === readable ? 0 : (each.unread ?? 0);
+                return (
+                  <li key={each.id}>
+                    <Link
+                      to={`/community/${each.slug}`}
+                      className="mf-community-channel"
+                      aria-current={each.slug === channel?.slug ? "page" : undefined}
+                      data-unread={fresh > 0 ? "true" : undefined}
+                    >
+                      <Mark name={!each.can_read ? "lock" : each.announces.length ? "megaphone" : "hash"} size={18} />
+                      <span>{each.slug}</span>
+                      {fresh > 0 ? (
+                        <>
+                          <span className="mf-community-channel-count" aria-hidden="true">
+                            {fresh < MOST_UNREAD ? fresh : "99+"}
+                          </span>
+                          <span className="mf-visually-hidden">{fresh < MOST_UNREAD ? `, ${String(fresh)} unread` : ", more than 99 unread"}</span>
+                        </>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </nav>
           <div className="mf-community-msgs">
@@ -468,16 +521,23 @@ export default function Community() {
                           data-announcements={channel.announces.length ? "true" : undefined}
                         >
                           {items.map((message) => (
-                            <Message
-                              key={message.id}
-                              message={message}
-                              slug={channel.slug}
-                              canPost={canWrite}
-                              signedIn={signedIn}
-                              artists={artists}
-                              onReply={setReplyTo}
-                              onThread={openThread}
-                            />
+                            <Fragment key={message.id}>
+                              {message.id === newLine ? (
+                                <li className="mf-community-new">
+                                  New
+                                  <span aria-hidden="true" />
+                                </li>
+                              ) : null}
+                              <Message
+                                message={message}
+                                slug={channel.slug}
+                                canPost={canWrite}
+                                signedIn={signedIn}
+                                artists={artists}
+                                onReply={setReplyTo}
+                                onThread={openThread}
+                              />
+                            </Fragment>
                           ))}
                         </ul>
                       </div>

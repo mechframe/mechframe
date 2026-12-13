@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Community",
-    "version": "0.2.4"
+    "version": "0.3.0"
   },
   "paths": {
     "/api/community/dms": {
@@ -2185,14 +2185,12 @@
           "new_from": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "uuid"
+                "$ref": "#/components/schemas/NewFrom"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "New From"
+            ]
           }
         },
         "additionalProperties": false,
@@ -2231,6 +2229,28 @@
         ],
         "title": "NewDm",
         "description": "A direct message, replying to one in the conversation (`reply_to`) or not."
+      },
+      "NewFrom": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "at"
+        ],
+        "title": "NewFrom",
+        "description": "The first message new to the reader, and when it was posted: its place in\nthe feed, which stays known when it's on an older page, or once it's gone."
       },
       "NewMessage": {
         "properties": {

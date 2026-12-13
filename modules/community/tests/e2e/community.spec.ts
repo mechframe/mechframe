@@ -2,6 +2,8 @@
 // channel on Channels; a visitor reading it is asked to join; a member's message reaches the
 // visitor's page through the live socket, with no reload, and so does its edit. The Channels
 // screen, its New channel card and both pages have nothing serious for axe, in both themes.
+// Then one member with two tabs (`community-unread.md` §7): what another writes in a channel
+// neither shows is counted in both, and read in one it's read in the other.
 import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
@@ -84,6 +86,61 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect(await axe(visitor)).toEqual([]);
 
     await visitors.close();
+    await members.close();
+  });
+
+  test(`a channel's unread count grows live and goes in every tab once it's read (${name})`, async ({ page, browser }) => {
+    const [talk, art] = [`talk-${randomBytes(3).toString("hex")}`, `art-${randomBytes(3).toString("hex")}`];
+    await page.goto("/");
+    const editor = await makeUser(page.request, "community-editor", { totp: true, roles: ["member", "editor"] });
+    await signInTo(page, editor, "/admin/community");
+    const headers = { Origin: new URL(page.url()).origin, "Sec-Fetch-Site": "same-origin" };
+    const write = async (path: string, data: object) => {
+      const answer = await page.request.post(`/api/community${path}`, { headers, data });
+      expect(answer.status(), await answer.text()).toBe(201);
+      return (await answer.json()) as { id: string };
+    };
+    for (const slug of [talk, art]) await write("/admin/channels", { slug });
+    const root = await write(`/channels/${talk}/messages`, { body: "Before they came" });
+
+    const members = await browser.newContext();
+    const first = await members.newPage();
+    await first.goto("/");
+    const made = await makeUser(first.request, "community-reader");
+    const signed = await first.request.post("/api/auth/sign-in", { headers, data: { email: made.email, password: PASSWORD } });
+    expect(signed.status(), await signed.text()).toBe(200);
+    // Chrome puts a space between a flex row's parts, so before the comma too.
+    const row = (tab: Page, accessible: string) =>
+      tab.getByRole("navigation", { name: "Channels" }).getByRole("link", { name: new RegExp(`^${accessible.replace(",", " ?,")}$`) });
+
+    // They open #talk for the first time, which counts nothing, then leave it for #art in two tabs.
+    const opened = first.waitForResponse((answer) => answer.url().endsWith(`/channels/${talk}/read`));
+    await first.goto(`/community/${talk}`);
+    expect((await opened).status()).toBe(204);
+    await watching(first, `/community/${art}`, art);
+    const second = await members.newPage();
+    await watching(second, `/community/${art}`, art);
+    for (const tab of [first, second]) await expect(row(tab, talk)).toBeVisible();
+
+    // Two messages there are counted in both tabs as they're sent; a thread's reply isn't.
+    await write(`/channels/${talk}/messages`, { body: "One" });
+    await write(`/channels/${talk}/messages`, { body: "In the thread", thread: root.id });
+    await write(`/channels/${talk}/messages`, { body: "Two" });
+    for (const tab of [first, second]) await expect(row(tab, `${talk}, 2 unread`)).toBeVisible();
+    await theme(first, name, canvas);
+    expect(await axe(first)).toEqual([]);
+
+    // Opened in one, it's read in both; "New" is over the first they hadn't read.
+    await row(first, `${talk}, 2 unread`).click();
+    const feed = first.getByRole("list", { name: `Messages in #${talk}` }).getByRole("listitem");
+    await expect(feed).toHaveText([/Before they came/, /^New$/, /One/, /Two/]);
+    for (const tab of [first, second]) await expect(row(tab, talk)).toBeVisible();
+    expect(await axe(first)).toEqual([]);
+
+    // It stays read: another visit has no count and no line.
+    await first.reload();
+    await expect(feed).toHaveText([/Before they came/, /One/, /Two/]);
+    await expect(row(first, talk)).toBeVisible();
     await members.close();
   });
 }

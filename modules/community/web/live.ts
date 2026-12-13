@@ -16,12 +16,16 @@
 // `dm.new`, `dm.changed`, `dm.gone` and `dm.read`, put in place in the conversation's,
 // the inbox's and the unread mark's queries wherever the reader is (`applyDm`), and
 // the other's typing in a conversation (`dmTyping`); `typedDm` says the reader is.
+//
+// Unread counts (0.3.0) need none either: `channel.unread` adds one to a channel's count,
+// and `channel.read` sets it once the reader has read there in any of their tabs.
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSession } from "@/kernel";
 
-import { LIVE, SAID_FOR, TICKET, api, keys, type Earlier, type MessageView, type Messages, type Online, type Said, type ThreadView } from "./api";
+import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Said, type ThreadView } from "./api";
+import { MOST_UNREAD, recount } from "./reads";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -46,6 +50,8 @@ type Heard =
   | DmHeard
   | ({ type: "online" } & Online)
   | { type: "channels.changed" }
+  | { type: "channel.unread"; channel: string }
+  | { type: "channel.read"; channel: string; unread: number }
   | { type: "ping"; n: number };
 
 /** What a signed-in socket hears of its account's direct messages. */
@@ -63,12 +69,6 @@ function isDm(heard: Heard): heard is DmHeard {
 
 function replace(items: MessageView[], message: MessageView): MessageView[] {
   return items.map((each) => (each.id === message.id ? message : each));
-}
-
-/** Whether `a` comes before `b` as the server orders them: by when, then by id. */
-function sooner(a: MessageView, b: MessageView): boolean {
-  const at = Date.parse(a.at) - Date.parse(b.at);
-  return at < 0 || (at === 0 && a.id < b.id);
 }
 
 /**
@@ -341,8 +341,10 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
           if (!inHub) {
             // A message, a read or a block between the page's read and the join reached no
             // socket: the direct messages are read again now, once a socket (CodeRabbit on #236).
+            // The channels too, for a signed-in reader's unread counts.
             inHub = true;
             void client.invalidateQueries({ queryKey: ["community", "dms"] });
+            if (account) void client.invalidateQueries({ queryKey: keys.overview });
           }
         } else if (isDm(heard)) {
           // A direct message's: wherever the reader is, with no watch.
@@ -359,6 +361,11 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
         } else if (heard.type === "channels.changed") {
           // With a channel on screen or none (CodeRabbit on #214).
           void client.invalidateQueries({ queryKey: keys.overview });
+        } else if (heard.type === "channel.unread") {
+          recount(client, heard.channel, (now) => Math.min(now + 1, MOST_UNREAD));
+        } else if (heard.type === "channel.read") {
+          const { unread } = heard;
+          recount(client, heard.channel, () => unread, true);
         } else if (!watching.current || heard.channel !== watching.current) {
           // From a channel that was on screen as it was sent: it's not this one's (CodeRabbit on #214).
         } else if (heard.type === "typing") {

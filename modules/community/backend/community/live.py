@@ -30,9 +30,10 @@ drops what was on its way; `online` (`names`,
 ping closes it.
 
 **Unread counts (0.3.0):** a signed-in socket gets `channel.unread` (`channel`) when
-someone else's message first shows in the feed of a channel its reader may read and it
-isn't watching, and `channel.read` (`channel`, `unread`) in each of the reader's tabs
-once they read a channel further in one of them. A visitor's gets neither.
+someone else's message first shows in the feed of a channel its reader may read, the one
+it's watching included (`message.new` carries the words), and `channel.read` (`channel`,
+`unread`) in each of the reader's tabs once they read a channel further in one of them. A
+visitor's gets neither.
 
 **Direct messages (0.2.0):** a signed-in socket gets its account's DM events
 without a `watch`: `dm.new` and `dm.changed` (`conversation`, `message`),
@@ -383,14 +384,12 @@ class Hub:
                 await each.send({"type": "message.changed", "message": view}, source)
 
     async def _unread(self, source: str, author: Any) -> None:
-        """A message first showed in a channel: each member who may read it and isn't
-        watching it hears so, asked once a reader. One who is gets `message.new`."""
+        """A message first showed in a channel: each member who may read it hears so, its
+        author apart, asked once a reader however many sockets they have open."""
         sockets = [
             each
             for each in self.sockets
-            if each.reader.id is not None
-            and str(each.reader.id) != author
-            and _on(each, source) is None
+            if each.reader.id is not None and str(each.reader.id) != author
         ]
         if not sockets:
             return

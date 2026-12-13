@@ -2,7 +2,8 @@
  * community's web (`dev plans/contracts/community.md` §2, The web, and §9's web list): the
  * Community page as the board draws a visitor's view, a locked channel and its offers,
  * posting with Enter, the @mention picker, slow mode, the unverified line, what the live
- * socket hears, held, edit and delete on the reader's own, Report, a thread, and the
+ * socket hears, held, edit and delete on the reader's own, Report, a thread, the unread
+ * counts and the "New" line (`community-unread.md` §2), and the
  * Channels screen's order, new, edit, archive, restore and settings (Direct messages' switch
  * among them). Direct messages' own are in `dms.test.tsx`. Every answer comes
  * from a fetch that answers by method and path; the socket is a fake the test opens and
@@ -14,9 +15,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp, testUser } from "@/kernel/testing";
 
-import type { AdminChannel, ChannelCard, Community, MessageView } from "../../web/api";
+import type { AdminChannel, ChannelCard, Community, MessageView, Messages } from "../../web/api";
 import { typingWords } from "../../web/live";
 import community from "../../web/module.web";
+import { newLineAt } from "../../web/reads";
 import { fromMentions, initials, mentionAt, sentLength, toMentions, whenWords } from "../../web/words";
 
 type Answer = { status: number; body?: unknown };
@@ -125,6 +127,7 @@ function card(slug: string, given: Partial<ChannelCard> = {}): ChannelCard {
     offers: [],
     slow_seconds: 0,
     wait_seconds: 0,
+    unread: null,
     ...given,
   };
 }
@@ -163,7 +166,12 @@ function message(id: string, given: Partial<MessageView> = {}): MessageView {
   };
 }
 
-const page = (items: MessageView[], before: string | null = null): Answer => ({ status: 200, body: { items, before } });
+const page = (items: MessageView[], before: string | null = null, start: Messages["new_from"] = null): Answer => ({
+  status: 200,
+  body: { items, before, new_from: start },
+});
+/** Where the unread messages start: at `one`, as the server says it. */
+const from = (one: MessageView): Messages["new_from"] => ({ id: one.id, at: one.at });
 /** A page's place, as the server writes one: microseconds since 1970, then a message id in hex. */
 const place = (n: number) => `${String(1_764_000_000_000_000 + n)}.${n.toString(16).padStart(32, "0")}`;
 const OVERVIEW = "GET /api/community";
@@ -1550,6 +1558,272 @@ describe("the Community page", () => {
     expect(screen.getByText("Words of m1")).toBeInTheDocument();
     expect(screen.getByText("Words of m3")).toBeInTheDocument();
     expect(screen.queryByText("Words of m0")).toBeNull();
+  });
+});
+
+describe("what's new to a member in each channel", () => {
+  const readOf = (slug: string) => `/api/community/channels/${slug}/read`;
+  const READ: Answer = { status: 204 };
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 13, 12, minute)).toISOString();
+  const channels = () => screen.getByRole("navigation", { name: "Channels" });
+  const link = (name: string) => within(channels()).getByRole("link", { name });
+  /** The same, once the page has drawn what the socket just said. */
+  const linked = (name: string) => within(channels()).findByRole("link", { name });
+  const feedOf = (slug: string) => screen.getByRole("list", { name: `Messages in #${slug}` });
+  /** The feed's lines in order: each message's words, and "New" where its line is. */
+  const lines = (slug: string) => within(feedOf(slug)).getAllByRole("listitem").map((each) => (each.classList.contains("mf-community-new") ? each.textContent : (each.querySelector("p")?.textContent ?? "")));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("counts each channel up to 99+, in its link's name too, and nothing read, locked or never opened", async () => {
+    routed({
+      [OVERVIEW]: overview([
+        card("general", { unread: 0 }),
+        card("announcements", { unread: 3 }),
+        card("new-music", { unread: 99 }),
+        card("rap-battles", { unread: 100 }),
+        card("art", { unread: null }),
+        card("vip", { can_read: false, unread: null }),
+      ]),
+      [messagesOf("general")]: page([]),
+      "POST /api/community/live/ticket": TICKET,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+
+    const counted = await screen.findByRole("link", { name: "announcements, 3 unread" });
+    expect(within(counted).getByText("3")).toHaveAttribute("aria-hidden", "true");
+    expect(within(link("new-music, 99 unread")).getByText("99")).toBeInTheDocument();
+    expect(within(link("rap-battles, more than 99 unread")).getByText("99+")).toBeInTheDocument();
+    for (const name of ["general", "art", "vip"]) expect(link(name)).toBeInTheDocument();
+    expect(channels().querySelectorAll("[data-unread]")).toHaveLength(3);
+  });
+
+  it("reads a channel it opens at its newest message, and draws New over the first unread till it's left", async () => {
+    const [old, first, last] = [message("m1", { at: at(1) }), message("m2", { at: at(2) }), message("m3", { at: at(3) })];
+    const later = message("m4", { at: at(4) });
+    let reads = 0;
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { unread: 0 }), card("art", { unread: 2 })]),
+      [messagesOf("general")]: page([message("g1")]),
+      // Read again, the server says nothing's new: the line stays where it was (§2).
+      [messagesOf("art")]: () => {
+        reads += 1;
+        return reads === 1 ? page([old, first, last], null, from(first)) : page([old, first, last, later]);
+      },
+      [`POST ${readOf("art")}`]: READ,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    const live = await socket();
+    live.open();
+
+    await user.click(await screen.findByRole("link", { name: "art, 2 unread" }));
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("art"))).toHaveLength(1);
+    });
+    expect(await json(sentTo(sent, "POST", readOf("art"))[0])).toEqual({ message: "m3" });
+    await waitFor(() => {
+      expect(link("art")).not.toHaveAttribute("data-unread");
+    });
+    expect(lines("art")).toEqual(["Words of m1", "New", "Words of m2", "Words of m3"]);
+
+    // One that comes while they're there adds no line, nor moves it; nor does pressing the channel again.
+    live.hear({ type: "message.new", channel: "art", message: later });
+    live.hear({ type: "channel.unread", channel: "art" });
+    await user.click(link("art"));
+    expect(await screen.findByText("Words of m4")).toBeInTheDocument();
+    expect(lines("art")).toEqual(["Words of m1", "New", "Words of m2", "Words of m3", "Words of m4"]);
+    expect(link("art")).not.toHaveAttribute("data-unread");
+
+    // Left and opened again, they've read it: no line.
+    await user.click(link("general"));
+    expect(await screen.findByText("Words of g1")).toBeInTheDocument();
+    await user.click(link("art"));
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    await waitFor(() => {
+      expect(lines("art")).toEqual(["Words of m1", "Words of m2", "Words of m3", "Words of m4"]);
+    });
+  });
+
+  it("grows a channel's count as the socket says, to 99+, and takes another tab's read", async () => {
+    routed({
+      [OVERVIEW]: overview([card("general", { unread: 0 }), card("art", { unread: 0 }), card("news", { unread: 99 }), card("new", { unread: null })]),
+      [messagesOf("general")]: page([message("g1")]),
+      "POST /api/community/live/ticket": TICKET,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    expect(await screen.findByText("Words of g1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    for (const slug of ["art", "art", "news", "news", "new"]) live.hear({ type: "channel.unread", channel: slug });
+    expect(await linked("art, 2 unread")).toBeInTheDocument();
+    expect(await linked("news, more than 99 unread")).toBeInTheDocument();
+    expect(link("new")).toBeInTheDocument(); // never opened: nothing to count from
+    live.hear({ type: "channel.read", channel: "art", unread: 1 });
+    expect(await linked("art, 1 unread")).toBeInTheDocument();
+    live.hear({ type: "channel.read", channel: "art", unread: 0 });
+    expect(await linked("art")).toBeInTheDocument();
+    live.hear({ type: "channel.read", channel: "new", unread: 0 }); // opened in another tab
+    live.hear({ type: "channel.unread", channel: "new" });
+    expect(await linked("new, 1 unread")).toBeInTheDocument();
+  });
+
+  it("makes the mark of a channel opened for the first time, an empty one's too, and none for a visitor", async () => {
+    const sent = routed({
+      [OVERVIEW]: overview([card("general"), card("art")]),
+      [messagesOf("general")]: page([message("g1")]),
+      [messagesOf("art")]: page([]),
+      [`POST ${readOf("general")}`]: READ,
+      [`POST ${readOf("art")}`]: READ,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    const visitor = renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of g1")).toBeInTheDocument();
+    expect(sent.filter((request) => request.method === "POST")).toEqual([]);
+    visitor.unmount();
+
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(1);
+    });
+    await user.click(link("art"));
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("art"))).toHaveLength(1);
+    });
+    expect(await json(sentTo(sent, "POST", readOf("art"))[0])).toEqual({ message: null });
+    // Its mark made, it isn't asked for again.
+    await user.click(link("general"));
+    expect(await screen.findByText("Words of g1")).toBeInTheDocument();
+    expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(1);
+  });
+
+  it("counts the open channel while the reader is scrolled up, and reads it at the end again", async () => {
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { unread: 0 })]),
+      [messagesOf("general")]: page([message("m1", { at: at(1) })]),
+      [`POST ${readOf("general")}`]: READ,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    const feed = feedOf("general").parentElement as HTMLElement;
+    const top = vi.spyOn(feed, "scrollTop", "get").mockReturnValue(0);
+    fireEvent.scroll(feed);
+    live.hear({ type: "message.new", channel: "general", message: message("m2", { at: at(2) }) });
+    live.hear({ type: "channel.unread", channel: "general" });
+    expect(await linked("general, 1 unread")).toHaveAttribute("aria-current", "page");
+    expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(0);
+
+    top.mockReturnValue(800);
+    fireEvent.scroll(feed);
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(1);
+    });
+    expect(await json(sentTo(sent, "POST", readOf("general"))[0])).toEqual({ message: "m2" });
+    expect(await linked("general")).toBeInTheDocument();
+  });
+
+  it("counts the open channel while its tab is hidden, and reads it when they come back", async () => {
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { unread: 0 })]),
+      [messagesOf("general")]: page([message("m1")]),
+      [`POST ${readOf("general")}`]: READ,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    live.hear({ type: "channel.unread", channel: "general" });
+    expect(await linked("general, 1 unread")).toBeInTheDocument();
+    expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(0);
+    seen.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(1);
+    });
+  });
+
+  it("says what's read at most every 5 seconds, and the last of it as the reader leaves", async () => {
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { unread: 1 }), card("art", { unread: 0 })]),
+      [messagesOf("general")]: page([message("m1", { at: at(1) })]),
+      [messagesOf("art")]: page([message("a1")]),
+      [`POST ${readOf("general")}`]: READ,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    const live = await socket();
+    live.open();
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(1);
+    });
+    const began = Date.now();
+    const arrives = (id: string, minute: number) => {
+      live.hear({ type: "message.new", channel: "general", message: message(id, { at: at(minute) }) });
+      live.hear({ type: "channel.unread", channel: "general" });
+    };
+    arrives("m2", 2);
+    arrives("m3", 3);
+    expect(link("general")).toBeInTheDocument(); // at its end: nothing unread to them
+    await waitFor(
+      () => {
+        expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(2);
+      },
+      { timeout: 8_000 },
+    );
+    expect(Date.now() - began).toBeGreaterThan(4_000);
+    expect(await json(sentTo(sent, "POST", readOf("general"))[1])).toEqual({ message: "m3" });
+
+    arrives("m4", 4);
+    await user.click(link("art"));
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(3);
+    });
+    expect(await json(sentTo(sent, "POST", readOf("general"))[2])).toEqual({ message: "m4" });
+    await waitFor(() => {
+      expect(link("general")).not.toHaveAttribute("data-unread");
+    });
+  });
+
+  it("keeps the count when the read doesn't go through", async () => {
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { unread: 4 }), card("art", { unread: 0 })]),
+      [messagesOf("general")]: page([message("m1")]),
+      [messagesOf("art")]: page([message("a1")]),
+      [`POST ${readOf("general")}`]: problem(500, "kernel.error"),
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(1);
+    });
+    await user.click(link("art"));
+    expect(await screen.findByText("Words of a1")).toBeInTheDocument();
+    expect(link("general, 4 unread")).toBeInTheDocument();
+  });
+
+  it("puts the line by its place when its message is gone or further back, and nowhere once all are older", () => {
+    const items = [message("m2", { at: at(2) }), message("m4", { at: at(4) })];
+    expect(newLineAt(items, null)).toBeNull();
+    expect(newLineAt(items, { id: "m4", at: at(4) })).toBe("m4");
+    expect(newLineAt(items, { id: "m3", at: at(3) })).toBe("m4"); // deleted since
+    expect(newLineAt(items, { id: "m1", at: at(1) })).toBe("m2"); // on an earlier page: over the first shown
+    expect(newLineAt(items, { id: "m5", at: at(5) })).toBeNull();
   });
 });
 

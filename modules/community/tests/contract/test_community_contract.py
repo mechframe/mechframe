@@ -137,7 +137,10 @@ async def test_a_members_unread_count_grows_and_goes_as_they_read(browser: Brows
     second = (await _post(browser, slug, "two")).json()
     await _post(browser, slug, "three")
     assert await unread(reader) == 2
-    assert (await _page(reader, slug)).json()["new_from"] == second["id"]
+    assert (await _page(reader, slug)).json()["new_from"] == {
+        "id": second["id"],
+        "at": second["at"],
+    }
     assert (await _page(browser.stranger(), slug)).json()["new_from"] is None
     assert await unread(browser.stranger()) is None
     assert (await read(second["id"])).status_code == 204
