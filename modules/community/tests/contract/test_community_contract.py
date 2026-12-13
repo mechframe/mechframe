@@ -54,6 +54,7 @@ async def test_who_may_call_each_route(browser: Browser) -> None:
         ("PATCH", f"{API}/messages/{message}", {"body": "x"}),
         ("DELETE", f"{API}/messages/{message}", None),
         ("GET", f"{API}/channels/{slug}/people", None),
+        ("POST", f"{API}/channels/{slug}/read", {"message": None}),
         ("POST", f"{API}/live/ticket", None),
         ("GET", ADMIN, None),
         ("POST", ADMIN, {"slug": unique("c")}),
@@ -109,6 +110,48 @@ async def test_a_member_posts_replies_in_a_thread_and_a_visitor_reads(browser: B
     assert card["can_read"]
     assert not card["can_post"]
     assert card["post"] == "members"  # so a visitor is asked to join, not told nobody posts
+
+
+async def test_a_members_unread_count_grows_and_goes_as_they_read(browser: Browser) -> None:
+    """`dev plans/contracts/community-unread.md` §2, the routes."""
+    editor = await _staff(browser)
+    channel = await _channel(editor)
+    slug = channel["slug"]
+    reader = browser.stranger()
+    await reader.as_new(verified=False)  # reading takes no verified address
+    await browser.as_new()
+
+    async def unread(who: Browser) -> int | None:
+        cards = (await who.http.get(API)).json()["channels"]
+        found: int | None = next(each for each in cards if each["slug"] == slug)["unread"]
+        return found
+
+    async def read(upto: str | None, where: str = slug) -> Any:
+        return await reader.http.post(f"{API}/channels/{where}/read", json={"message": upto})
+
+    first = (await _post(browser, slug, "one")).json()
+    assert await unread(reader) is None  # never opened
+    answer = await read(first["id"])
+    assert (answer.status_code, answer.content) == (204, b"")
+    assert await unread(reader) == 0
+    second = (await _post(browser, slug, "two")).json()
+    await _post(browser, slug, "three")
+    assert await unread(reader) == 2
+    assert (await _page(reader, slug)).json()["new_from"] == second["id"]
+    assert (await _page(browser.stranger(), slug)).json()["new_from"] is None
+    assert await unread(browser.stranger()) is None
+    assert (await read(second["id"])).status_code == 204
+    assert await unread(reader) == 1
+
+    paid = await _channel(editor, read="entitled")
+    for answer, status, code in (
+        (await read("00000000-0000-4000-8000-000000000000"), 404, "community.not_found"),
+        (await read(None, unique("missing")), 404, "community.not_found"),
+        (await read(None, paid["slug"]), 403, "community.no_access"),
+    ):
+        assert (answer.status_code, answer.json()["code"]) == (status, code), answer.text
+    assert (await read("not an id")).status_code == 422
+    assert (await reader.http.post(f"{API}/channels/{slug}/read", json={})).status_code == 422
 
 
 async def test_each_refusal_answers_its_code(browser: Browser) -> None:

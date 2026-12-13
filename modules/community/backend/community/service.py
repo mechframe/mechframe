@@ -35,9 +35,11 @@ from sqlalchemy import delete, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from community import reads
 from community import text as words
 from community.models import MOST_OPEN, Channel, LastPost, Message, Presence
 from community.schemas import ChannelIn, NewMessage, Settings
+from community.things import things
 from kernel import (
     Problem,
     clock,
@@ -338,24 +340,6 @@ class Seen:
     site: str
 
 
-async def things(
-    db: AsyncSession, wanted: Iterable[tuple[str, uuid.UUID]]
-) -> dict[tuple[str, uuid.UUID], refs.Ref]:
-    """The things among `wanted` that are there, by type and id, a type at a time."""
-    by_type: dict[str, list[uuid.UUID]] = {}
-    for kind, ident in dict.fromkeys(wanted):
-        by_type.setdefault(kind, []).append(ident)
-    found: dict[tuple[str, uuid.UUID], refs.Ref] = {}
-    for kind, ids in by_type.items():
-        for start in range(0, len(ids), refs.MAX_IDS):
-            try:
-                there = await refs.find(db, kind, ids[start : start + refs.MAX_IDS])
-            except refs.UnknownType:  # its module is off: none of them shows
-                break
-            found.update({(kind, each): ref for each, ref in there.items()})
-    return found
-
-
 async def threads(
     db: AsyncSession, roots: Iterable[uuid.UUID]
 ) -> dict[uuid.UUID, tuple[int, datetime]]:
@@ -514,7 +498,8 @@ async def page(db: AsyncSession, who: Reader, slug: str, before: str | None) -> 
     50 the reader sees, or the 50 before the place `before`. An announcement
     whose thing has gone isn't seen, so the page reads on past it, a batch at a
     time and at most PAGE_BATCHES of them (CodeRabbit on #214); a page cut short
-    there still says where the next starts."""
+    there still says where the next starts. The newest page says where the
+    reader's unread messages start (`new_from`)."""
     channel = await open_channel(db, who, slug)
     query = select(Message).where(
         Message.channel_id == channel.id, Message.thread_id.is_(None), visible(who)
@@ -541,10 +526,34 @@ async def page(db: AsyncSession, who: Reader, slug: str, before: str | None) -> 
             after = None
             break
         place = after = (rows[-1].created_at, rows[-1].id)  # read this far
+    start = await reads.first(db, who.id, channel.id) if who.id and before is None else None
     return {
         "items": [view for _, view in reversed(shown)],
         "before": _cursor_at(*after) if after is not None else None,
+        "new_from": str(start) if start is not None else None,
     }
+
+
+async def read(db: AsyncSession, who: Reader, slug: str, upto: uuid.UUID | None) -> None:
+    """Marks the channel read by the reader up to the message `upto`, one in its
+    feed they see, or opened with nothing in it. Their other tabs are told when
+    the mark moves."""
+    channel = await open_channel(db, who, slug)
+    row: Message | None = None
+    if upto is not None:
+        row = await db.scalar(
+            select(Message).where(
+                Message.id == upto,
+                Message.channel_id == channel.id,
+                Message.thread_id.is_(None),
+                visible(who),
+            )
+        )
+        if row is None:
+            raise _not_found()
+    me = cast(uuid.UUID, who.id)
+    if await reads.mark(db, me, channel, row):
+        await tell(db, {"k": "read", "c": str(channel.id), "u": str(me)})
 
 
 async def thread(db: AsyncSession, who: Reader, ident: uuid.UUID) -> dict[str, Any]:
@@ -597,6 +606,11 @@ async def _thread_changed(db: AsyncSession, root_id: uuid.UUID, channel_id: uuid
 
 async def _gone(db: AsyncSession, row: Message) -> None:
     await tell(db, {"k": "gone", "m": str(row.id), "c": str(row.channel_id)})
+
+
+async def _new_in(db: AsyncSession, channel_id: uuid.UUID, author: uuid.UUID | None) -> None:
+    """A message first shows in a channel's feed: it's new to everyone else who reads it."""
+    await tell(db, {"k": "unread", "c": str(channel_id), "u": str(author) if author else None})
 
 
 async def channels_changed(db: AsyncSession) -> None:
@@ -815,6 +829,8 @@ async def shown(
         return
     if answered:
         row.told_at = clock.now()
+        if row.thread_id is None:
+            await _new_in(db, row.channel_id, row.author_id)
     told = {row.author_id}
     name = (await names(db, [row.author_id])).get(row.author_id, "A member")
     place = where(channel, row)
@@ -983,6 +999,7 @@ async def announce(db: AsyncSession, kind: str, ident: uuid.UUID) -> int:
         if added is not None:
             made += 1
             await tell(db, {"k": "message", "e": "new", "m": str(added), "c": str(channel.id)})
+            await _new_in(db, channel.id, None)
     return made
 
 
@@ -1087,6 +1104,7 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
         )
     )
     may = await readable(db, who, channels)
+    new = await reads.counts(db, who.id, [each for each in may if may[each]]) if who.id else {}
     exempt = await manages(db, who)  # slow mode doesn't hold a manager back (`_slow`)
     cards: list[dict[str, Any]] = []
     for channel in channels:
@@ -1112,6 +1130,7 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
                 "wait_seconds": (
                     await _wait(db, who, channel) if may[channel.id] and not exempt else 0
                 ),
+                "unread": new.get(channel.id),
             }
         )
     artists, fans = await _artists(db)
@@ -1396,7 +1415,7 @@ async def theirs(db: AsyncSession, user_id: uuid.UUID) -> list[Message]:
 
 async def forget(db: AsyncSession, user_id: uuid.UUID) -> None:
     """Every message of the person's taken away as their delete does; their
-    presence and slow mode's times gone."""
+    presence, slow mode's times and what they've read gone."""
     rows = await theirs(db, user_id)
     # Thread replies first, so a channel message knows whether any reply stayed.
     for row in sorted(rows, key=lambda each: each.thread_id is None):
@@ -1405,3 +1424,4 @@ async def forget(db: AsyncSession, user_id: uuid.UUID) -> None:
     await db.execute(update(Message).where(Message.author_id == user_id).values(author_id=None))
     await db.execute(delete(Presence).where(Presence.user_id == user_id))
     await db.execute(delete(LastPost).where(LastPost.user_id == user_id))
+    await reads.forget(db, user_id)

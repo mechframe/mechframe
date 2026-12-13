@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from community import service
 from community.models import Channel, Message
+from community.things import things
 from kernel import refs, server_copy
 
 #: The most announcement cards a page names.
@@ -62,7 +63,7 @@ async def _cards(db: AsyncSession, channels: Sequence[Channel]) -> list[Any]:
         )
     )
     wanted = [(row.ref_type, row.ref_id) for row in rows if row.ref_type and row.ref_id]
-    found = await service.things(db, wanted)
+    found = await things(db, wanted)
     labels = await refs.types(db) if found else {}
     items: list[Any] = []
     for kind, ident in dict.fromkeys(wanted):

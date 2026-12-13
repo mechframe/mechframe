@@ -22,6 +22,10 @@ end the wait.
 `community_presence`: when each signed-in account's socket was last seen; online
 is seen within the last 75 seconds.
 
+`community_channel_read` (`dev plans/contracts/community-unread.md` §3, 0.3.0):
+how far each account has read each channel they've opened, as when the last
+message they read was first shown. What showed since is new to them.
+
 Direct messages (`dev plans/contracts/community-dms.md` §3, 0.2.0):
 `community_conversation` is one pair's, `a_id` the lower id, each side's last
 read and the time of its last shown message, which orders the inbox; a side
@@ -127,6 +131,13 @@ class Message(Base):
         ),
         Index("ix_community_message_page", "channel_id", "thread_id", "created_at", "id"),
         Index("ix_community_message_author", "author_id", "channel_id", "created_at"),
+        # The unread counts': a channel's own shown messages by when they first showed.
+        Index(
+            "ix_community_message_unread",
+            "channel_id",
+            text("coalesce(told_at, created_at)"),
+            postgresql_where=text("thread_id IS NULL AND status = 'shown'"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -237,6 +248,22 @@ class LastPost(Base):
         index=True,
     )
     posted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ChannelRead(Base):
+    __tablename__ = "community_channel_read"
+
+    channel_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("community_channel.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("auth_user.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    #: When the last message they read was first shown; a channel opened empty, when it was made.
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Presence(Base):

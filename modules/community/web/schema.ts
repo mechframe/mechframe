@@ -221,6 +221,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/community/channels/{slug}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read
+         * @description The reader has read the channel up to a message, in every tab they have open.
+         */
+        post: operations["read_api_community_channels__slug__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community/messages/{id}/thread": {
         parameters: {
             query?: never;
@@ -526,6 +546,8 @@ export interface components {
             slow_seconds: number;
             /** Wait Seconds */
             wait_seconds: number;
+            /** Unread */
+            unread: number | null;
         };
         /**
          * ChannelIn
@@ -688,6 +710,8 @@ export interface components {
             items: components["schemas"]["MessageView"][];
             /** Before */
             before: string | null;
+            /** New From */
+            new_from?: string | null;
         };
         /**
          * NewDm
@@ -765,6 +789,15 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * ReadTo
+         * @description How far the reader has read a channel: its newest message on their page, or
+         *     null when they opened it with nothing in it.
+         */
+        ReadTo: {
+            /** Message */
+            message: string | null;
         };
         /** ReplyTo */
         ReplyTo: {
@@ -1387,6 +1420,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MessageView"];
                 };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_api_community_channels__slug__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadTo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
             422: {

@@ -327,6 +327,8 @@ _SEED = [
     "INSERT INTO community_last_post (channel_id, user_id, posted_at) VALUES "
     "('00000000-0000-0000-0000-0000000000e1', :user, now())",
     "INSERT INTO community_presence (user_id, seen_at) VALUES (:user, now())",
+    "INSERT INTO community_channel_read (channel_id, user_id, read_at) VALUES "
+    "('00000000-0000-0000-0000-0000000000e1', :user, now())",
     "INSERT INTO auth_user (id, email, email_normal, password_hash) VALUES "
     "('00000000-0000-0000-0000-0000000000e9', 'Bo@Site.test', 'bo@site.test', 'x')",
     "INSERT INTO community_conversation (id, a_id, b_id, a_read_at, b_read_at, last_at, "

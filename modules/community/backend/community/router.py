@@ -26,6 +26,7 @@ from community.schemas import (
     Messages,
     MessageView,
     NewMessage,
+    ReadTo,
     ThreadView,
     Ticket,
 )
@@ -85,6 +86,20 @@ async def messages(
     """A page of the channel, oldest first: the newest 50, or the 50 before `before`."""
     who = await service.reader(db, person)
     return answer(Messages, await service.page(db, who, slug, before), headers=NO_STORE)
+
+
+@router.post("/channels/{slug}/read", status_code=204)
+async def read(
+    slug: Slug,
+    body: ReadTo,
+    person: Any = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """The reader has read the channel up to a message, in every tab they have open."""
+    who = await service.reader(db, person)
+    await service.read(db, who, slug, uuid.UUID(body.message) if body.message else None)
+    await db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/messages/{id}/thread", response_model=ThreadView)

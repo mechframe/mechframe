@@ -1049,6 +1049,7 @@ async def test_export_lists_a_persons_messages_and_erase_takes_them(db: AsyncSes
     assert (await privacy.export_user_data(db, subject)) == {
         "messages": [],
         "last_posts": [],
+        "channel_reads": [],
         "direct_messages": [],
         "blocks": [],
     }

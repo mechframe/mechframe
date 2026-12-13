@@ -165,6 +165,20 @@ class StartDm(BaseModel):
         return an_id(value)
 
 
+class ReadTo(BaseModel):
+    """How far the reader has read a channel: its newest message on their page, or
+    null when they opened it with nothing in it."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    message: str | None = Field(max_length=36)
+
+    @field_validator("message")
+    @classmethod
+    def _message(cls, value: str | None) -> str | None:
+        return None if value is None else an_id(value)
+
+
 class Edit(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
@@ -302,6 +316,9 @@ class Messages(Answer):
 
     items: list[MessageView]
     before: str | None
+    #: The first message new to the reader, on a channel's newest page: the "New" line goes over
+    #: it, though it may be on an older page. None with nothing new, and for a visitor.
+    new_from: Id | None = None
 
 
 class ThreadView(Answer):
@@ -334,6 +351,9 @@ class ChannelCard(Answer):
     slow_seconds: int
     #: Seconds before the reader may post again there.
     wait_seconds: int
+    #: How many messages are new to the reader, up to 100: more than 99. None where nothing is
+    #: counted: for a visitor, in a channel they can't open, and in one they never opened.
+    unread: int | None
 
 
 class Online(Answer):
