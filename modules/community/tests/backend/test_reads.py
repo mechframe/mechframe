@@ -278,24 +278,37 @@ async def test_what_commits_while_a_read_is_marked_stays_new(
     assert await unread(db, reader, channel) == 2
 
 
-async def test_an_announcement_of_a_thing_gone_never_stops_the_mark(
-    db: AsyncSession, sent: Sent, tracks: Things
+@pytest.mark.parametrize(
+    ("many", "then_live", "left"), [(1, False, 0), (5, False, 0), (5, True, 2)]
+)
+async def test_announcements_of_things_gone_never_stop_the_mark(
+    db: AsyncSession,
+    sent: Sent,
+    tracks: Things,
+    monkeypatch: pytest.MonkeyPatch,
+    many: int,
+    then_live: bool,
+    left: int,
 ) -> None:
     """CodeRabbit on #259: one below the message read to, which no page shows, kept a
-    message let through above it unread however often they read it."""
+    message let through above it unread however often they read it. Nor do more of them
+    than are looked through at a time; one that still shows does, whatever is above it."""
+    monkeypatch.setattr(reads, "LOOKS", 2)
     channel = await make_channel(db, announces=["music.track"])
     author, reader = await make_person(db), await make_person(db)
     sent.held_words = ("spoiler",)
     held = await say(db, author, channel, "a spoiler")
     shown = await say(db, author, channel, "the newest they see")
-    gone = await announced(db, tracks)
-    tracks.hide(gone)
+    for _ in range(many):
+        tracks.hide(await announced(db, tracks))
+    if then_live:
+        await announced(db, tracks)
     row = await db.get(Message, uuid.UUID(held["id"]))
     assert row is not None
     await service.release(db, row)
     await db.commit()
     await read(db, reader, channel, shown["id"])
-    assert await unread(db, reader, channel) == 0
+    assert await unread(db, reader, channel) == left
 
 
 async def test_an_announcement_is_read_to_only_while_its_thing_is_live(

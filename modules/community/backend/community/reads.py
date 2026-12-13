@@ -14,8 +14,8 @@ from collections.abc import AsyncIterator, Iterable
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, delete, func, or_, select, true, tuple_
-from sqlalchemy.dialects.postgresql import aggregate_order_by, insert
+from sqlalchemy import Uuid, all_, and_, delete, func, literal, or_, select, true, tuple_
+from sqlalchemy.dialects.postgresql import ARRAY, aggregate_order_by, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from community.models import Channel, ChannelRead, Message
@@ -43,6 +43,29 @@ async def _gone(db: AsyncSession, rows: Iterable[Any]) -> set[uuid.UUID]:
     there = await things(db, named.values()) if named else {}
     live = {each for each, ref in there.items() if ref.live}
     return {ident for ident, each in named.items() if each not in live}
+
+
+async def _gone_under(db: AsyncSession, under: Any) -> list[uuid.UUID]:
+    """The announcements `under` a message whose things have gone, LOOKS looked
+    through at a time in the order they first showed, as far as the first that
+    still shows: past it, none can be the first to show."""
+    found: list[uuid.UUID] = []
+    last: tuple[datetime, uuid.UUID] | None = None
+    while True:
+        asked = (
+            select(Message.id, Message.ref_type, Message.ref_id, _FIRST_SHOWN.label("shown"))
+            .where(under, Message.ref_type.is_not(None))
+            .order_by(_FIRST_SHOWN, Message.id)
+            .limit(LOOKS)
+        )
+        if last is not None:
+            asked = asked.where(tuple_(_FIRST_SHOWN, Message.id) > last)
+        rows = (await db.execute(asked)).all()
+        gone = await _gone(db, rows)
+        found += gone
+        if len(gone) < len(rows) or len(rows) < LOOKS:
+            return found
+        last = (rows[-1].shown, rows[-1].id)
 
 
 async def _showing(
@@ -185,16 +208,10 @@ async def mark(db: AsyncSession, me: uuid.UUID, channel: Channel, upto: Message 
             upto.created_at <= _FIRST_SHOWN,
             place > (upto.created_at, upto.id),
         )
-        announced = await db.execute(
-            select(Message.id, Message.ref_type, Message.ref_id)
-            .where(under, Message.ref_type.is_not(None))
-            .order_by(_FIRST_SHOWN)
-            .limit(LOOKS)
-        )
-        gone = await _gone(db, announced)
+        gone = literal(await _gone_under(db, under), ARRAY(Uuid()))
         below = (
             select(func.min(_FIRST_SHOWN))
-            .where(under, Message.author_id.is_distinct_from(me), Message.id.not_in(gone))
+            .where(under, Message.author_id.is_distinct_from(me), Message.id != all_(gone))
             .correlate(None)
             .scalar_subquery()
         )
