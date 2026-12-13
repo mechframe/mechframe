@@ -18,14 +18,15 @@
 // the other's typing in a conversation (`dmTyping`); `typedDm` says the reader is.
 //
 // Unread counts (0.3.0) need none either: `channel.unread` adds one to a channel's count,
-// and `channel.read` sets it once the reader has read there in any of their tabs.
+// and `channel.count` sets it: once the reader has read there in any of their tabs, and when
+// a message that counted goes.
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSession } from "@/kernel";
 
 import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Said, type ThreadView } from "./api";
-import { MOST_UNREAD, recount } from "./reads";
+import { hearCount, hearUnread } from "./reads";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -51,7 +52,7 @@ type Heard =
   | ({ type: "online" } & Online)
   | { type: "channels.changed" }
   | { type: "channel.unread"; channel: string }
-  | { type: "channel.read"; channel: string; unread: number }
+  | { type: "channel.count"; channel: string; unread: number }
   | { type: "ping"; n: number };
 
 /** What a signed-in socket hears of its account's direct messages. */
@@ -362,10 +363,9 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
           // With a channel on screen or none (CodeRabbit on #214).
           void client.invalidateQueries({ queryKey: keys.overview });
         } else if (heard.type === "channel.unread") {
-          recount(client, heard.channel, (now) => Math.min(now + 1, MOST_UNREAD));
-        } else if (heard.type === "channel.read") {
-          const { unread } = heard;
-          recount(client, heard.channel, () => unread, true);
+          hearUnread(client, heard.channel);
+        } else if (heard.type === "channel.count") {
+          hearCount(client, heard.channel, heard.unread);
         } else if (!watching.current || heard.channel !== watching.current) {
           // From a channel that was on screen as it was sent: it's not this one's (CodeRabbit on #214).
         } else if (heard.type === "typing") {

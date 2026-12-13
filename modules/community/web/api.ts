@@ -99,9 +99,14 @@ export function newerPlace(one: string, other: string): boolean {
   const when = Number(oneWhen) - Number(otherWhen);
   return when !== 0 ? when > 0 : oneWhich > otherWhich;
 }
-/** Whether `a` comes before `b` as the server orders them: by when, then by id. */
+/** The microseconds of a time the server wrote that `Date`, which keeps milliseconds, leaves out. */
+function micros(at: string): number {
+  return Number((/\.(\d+)/.exec(at)?.[1] ?? "").padEnd(6, "0").slice(3, 6));
+}
+
+/** Whether `a` comes before `b` as the server orders them: by when, to the microsecond, then by id. */
 export function sooner(a: Pick<MessageView, "at" | "id">, b: Pick<MessageView, "at" | "id">): boolean {
-  const at = Date.parse(a.at) - Date.parse(b.at);
+  const at = Date.parse(a.at) - Date.parse(b.at) || micros(a.at) - micros(b.at);
   return at < 0 || (at === 0 && a.id < b.id);
 }
 

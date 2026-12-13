@@ -8,7 +8,7 @@
   2. **One mark a member and channel,** `community_channel_read`: when the last message they read was first shown. It never goes back. A channel never opened has none and counts nothing, so a new member isn't met with 99+ everywhere.
   3. **What's new is everyone else's messages first shown in the feed since:** announcements too, while their thing is live; never a thread's replies, nor held, hidden or deleted ones. A message a moderator lets through later counts from then.
   4. **The page names the message it has read to,** not "now", so one that arrives meanwhile stays unread.
-  5. **The counts live on the socket:** `channel.unread` adds one, `channel.read` sets the reader's other tabs. The overview's read corrects them.
+  5. **The counts live on the socket:** `channel.unread` adds one; `channel.count` sets the count, in the reader's tabs when they read further, and for everyone who has opened the channel when a message that showed there goes or comes back. The overview's read corrects them.
 - **Alternatives:**
   - **A dot.** Not taken (the owner): it says something is new, not how much.
   - **The first visit counting everything.** Not taken (the owner): every channel would start at 99+.

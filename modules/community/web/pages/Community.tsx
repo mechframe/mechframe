@@ -142,27 +142,28 @@ function Unverified() {
   );
 }
 
-function useStickToEnd(count: number, where: string | null) {
+function useStickToEnd(count: number, where: string | null, newest: string | null) {
   const feed = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const shown = useRef(where);
   // How tall the feed's content was when last read, to tell the reader's scroll from the browser's.
   const height = useRef(0);
   // For what counts as read: the channel the reader scrolled in last and whether to its end, and
-  // the one last seen on the screen or off it (a thread over it, the page scrolled elsewhere).
+  // whether its newest message shows on the screen. The feed's top alone isn't it: the window may
+  // end above the newest, a thread may lie over it, or the page be scrolled elsewhere (Codex on #259).
   const [scrolled, setScrolled] = useState<{ where: string | null; end: boolean } | null>(null);
-  const [seen, setSeen] = useState<{ where: string | null; on: boolean } | null>(null);
+  const [seen, setSeen] = useState<{ where: string | null; newest: string; on: boolean } | null>(null);
   useEffect(() => {
-    const box = feed.current;
-    if (!box || typeof IntersectionObserver === "undefined") return;
+    const last = newest === null ? null : feed.current?.querySelector(".mf-community-messages > li:last-child");
+    if (!last || newest === null || typeof IntersectionObserver === "undefined") return;
     const watch = new IntersectionObserver((entries) => {
-      setSeen({ where, on: entries.at(-1)?.isIntersecting ?? false });
+      setSeen({ where, newest, on: entries.at(-1)?.isIntersecting ?? false });
     });
-    watch.observe(box);
+    watch.observe(last);
     return () => {
       watch.disconnect();
     };
-  }, [where]);
+  }, [where, newest]);
   useLayoutEffect(() => {
     const box = feed.current;
     // Another channel starts at its newest, wherever the last was read (CodeRabbit on #214).
@@ -199,8 +200,18 @@ function useStickToEnd(count: number, where: string | null) {
     atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     setScrolled({ where, end: atEnd.current });
   };
-  const onScreen = seen?.where === where ? seen.on : typeof IntersectionObserver === "undefined";
-  return { feed, onScroll, atNewest: onScreen && (scrolled?.where !== where || scrolled.end) };
+  const atFoot = scrolled?.where !== where || scrolled.end;
+  // An empty channel has nothing left to see.
+  const unwatched = newest === null || typeof IntersectionObserver === "undefined";
+  const inView = seen !== null && seen.where === where && seen.on;
+  return {
+    feed,
+    onScroll,
+    /** Whether the newest message shows. */
+    atNewest: atFoot && (unwatched || (inView && seen.newest === newest)),
+    /** The same, or one that just came under it while it did: where it landed is known a frame later. */
+    following: atFoot && (unwatched || inView),
+  };
 }
 
 export default function Community() {
@@ -302,7 +313,8 @@ export default function Community() {
   const loaded = earlier.data?.items ?? [];
   const items = loaded.length ? [...loaded.filter((each) => !newest.some((one) => one.id === each.id)), ...newest] : newest;
   const before = earlier.data ? earlier.data.before : (page.data?.before ?? null);
-  const { feed, onScroll, atNewest } = useStickToEnd(items.length, readable);
+  const last = items.at(-1)?.id ?? null;
+  const { feed, onScroll, atNewest, following } = useStickToEnd(items.length, readable, last);
   // The reader's visit to the channel on screen: the read of it that was there already, and where
   // the first one since says the new messages start (undefined till it comes). It stays so till
   // they leave: the line doesn't move as they read, nor for what comes while they're there.
@@ -312,8 +324,8 @@ export default function Community() {
   const newLine = visit.slug === readable ? newLineAt(items, visit.from) : null;
   // Reading it: its newest message shows, in the tab in front. Then nothing in it is unread to them.
   const visible = useTabVisible();
-  const reading = signedIn && readable !== null && visit.slug === readable && visit.from !== undefined && atNewest && visible;
-  useMarkRead(readable, items.at(-1)?.id ?? null, channel?.unread ?? null, reading);
+  const here = signedIn && readable !== null && visit.slug === readable && visit.from !== undefined && visible;
+  useMarkRead(readable, last, channel?.unread ?? null, here && atNewest);
   // A time-out the server says runs: when it ends, the overview is read again and the composer
   // comes back (the timer's longest wait is the browser's, about 24 days). A read that still has
   // it, past its end by this browser's clock, or one that fails, is tried again every few seconds
@@ -466,7 +478,7 @@ export default function Community() {
             <span className="mf-community-label">Channels</span>
             <ul>
               {channels.map((each) => {
-                const fresh = reading && each.slug === readable ? 0 : (each.unread ?? 0);
+                const fresh = here && following && each.slug === readable ? 0 : (each.unread ?? 0);
                 return (
                   <li key={each.id}>
                     <Link

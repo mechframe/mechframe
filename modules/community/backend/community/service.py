@@ -536,6 +536,15 @@ async def page(db: AsyncSession, who: Reader, slug: str, before: str | None) -> 
     }
 
 
+async def _still_there(db: AsyncSession, row: Message) -> bool:
+    """Whether the thing an announcement names still shows; any other message does."""
+    if row.ref_type is None or row.ref_id is None:
+        return True
+    thing = (row.ref_type, row.ref_id)
+    ref = (await things(db, [thing])).get(thing)
+    return ref is not None and ref.live
+
+
 async def read(db: AsyncSession, who: Reader, slug: str, upto: uuid.UUID | None) -> None:
     """Marks the channel read by the reader up to the message `upto`, one in its
     feed they see, or opened with nothing in it. Their other tabs are told when
@@ -551,11 +560,11 @@ async def read(db: AsyncSession, who: Reader, slug: str, upto: uuid.UUID | None)
                 visible(who),
             )
         )
-        if row is None:
+        if row is None or not await _still_there(db, row):
             raise _not_found()
     me = cast(uuid.UUID, who.id)
     if await reads.mark(db, me, channel, row):
-        await tell(db, {"k": "read", "c": str(channel.id), "u": str(me)})
+        await tell(db, {"k": "recount", "c": str(channel.id), "u": str(me)})
 
 
 async def thread(db: AsyncSession, who: Reader, ident: uuid.UUID) -> dict[str, Any]:
@@ -613,6 +622,14 @@ async def _gone(db: AsyncSession, row: Message) -> None:
 async def _new_in(db: AsyncSession, channel_id: uuid.UUID, author: uuid.UUID | None) -> None:
     """A message first shows in a channel's feed: it's new to everyone else who reads it."""
     await tell(db, {"k": "unread", "c": str(channel_id), "u": str(author) if author else None})
+
+
+async def _recount(db: AsyncSession, row: Message) -> None:
+    """A message that showed in a channel's feed no longer does, or shows again:
+    its members' unread counts are told as they are now (Codex on #259). A
+    thread's reply was never in them."""
+    if row.thread_id is None:
+        await tell(db, {"k": "recount", "c": str(row.channel_id)})
 
 
 async def channels_changed(db: AsyncSession) -> None:
@@ -891,6 +908,7 @@ async def edit(db: AsyncSession, who: Reader, ident: uuid.UUID, body: str) -> di
     if reasons:
         if row.status == "shown":
             row.status, row.reason = "held", reasons[0]
+            await _recount(db, row)
         await db.flush()
         await moderation.hold(db, (CONTENT_TYPE, row.id), reasons=reasons)
         if row.thread_id is not None:
@@ -917,6 +935,8 @@ async def remove(db: AsyncSession, row: Message) -> None:
             is None
         ):
             return
+        if row.status == "shown":
+            await _recount(db, row)
         hangs = await db.scalar(select(exists().where(Message.thread_id == row.id)))
         if hangs:
             row.status, row.body, row.reason = "removed", None, None
@@ -950,6 +970,8 @@ async def delete_own(db: AsyncSession, who: Reader, ident: uuid.UUID) -> None:
 async def hide(db: AsyncSession, row: Message) -> None:
     """A moderator's hide: gone from every other reader's view, its author still sees it."""
     if row.status in ("shown", "held"):
+        if row.status == "shown":
+            await _recount(db, row)
         row.status = "hidden"
         await db.flush()
         if row.thread_id is not None:
@@ -969,6 +991,8 @@ async def release(db: AsyncSession, row: Message) -> None:
         await shown(db, row, channel)
     elif row.thread_id is not None:
         await _thread_changed(db, row.thread_id, row.channel_id)
+    else:
+        await _recount(db, row)
     await _changed(db, row, "again")
 
 
@@ -984,6 +1008,8 @@ async def announce(db: AsyncSession, kind: str, ident: uuid.UUID) -> int:
         )
     )
     made = 0
+    # Run after its thing went back to a draft, it shows nothing, so it's new to no one.
+    ref = (await things(db, [(kind, ident)])).get((kind, ident)) if channels else None
     for channel in channels:
         added = await db.scalar(
             insert(Message)
@@ -1001,7 +1027,8 @@ async def announce(db: AsyncSession, kind: str, ident: uuid.UUID) -> int:
         if added is not None:
             made += 1
             await tell(db, {"k": "message", "e": "new", "m": str(added), "c": str(channel.id)})
-            await _new_in(db, channel.id, None)
+            if ref is not None and ref.live:
+                await _new_in(db, channel.id, None)
     return made
 
 

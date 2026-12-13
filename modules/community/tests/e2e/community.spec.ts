@@ -130,11 +130,25 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await theme(first, name, canvas);
     expect(await axe(first)).toEqual([]);
 
-    // Opened in one, it's read in both; "New" is over the first they hadn't read.
+    // A third, deleted before they see it, is taken off the count.
+    const third = await write(`/channels/${talk}/messages`, { body: "Three" });
+    for (const tab of [first, second]) await expect(row(tab, `${talk}, 3 unread`)).toBeVisible();
+    expect((await page.request.delete(`/api/community/messages/${third.id}`, { headers })).status()).toBe(204);
+    for (const tab of [first, second]) await expect(row(tab, `${talk}, 2 unread`)).toBeVisible();
+
+    // Opened in a window too short to show its newest message, it isn't read yet.
+    const usual = first.viewportSize() ?? { width: 1280, height: 720 };
+    await first.setViewportSize({ width: usual.width, height: 480 });
     await row(first, `${talk}, 2 unread`).click();
     const feed = first.getByRole("list", { name: `Messages in #${talk}` }).getByRole("listitem");
     await expect(feed).toHaveText([/Before they came/, /^New$/, /One/, /Two/]);
+    await expect(feed.last()).not.toBeInViewport();
+    await expect(row(first, `${talk}, 2 unread`)).toBeVisible();
+
+    // Once it shows, it's read in both tabs; "New" is over the first they hadn't read.
+    await feed.last().scrollIntoViewIfNeeded();
     for (const tab of [first, second]) await expect(row(tab, talk)).toBeVisible();
+    await first.setViewportSize(usual);
     expect(await axe(first)).toEqual([]);
 
     // It stays read: another visit has no count and no line.

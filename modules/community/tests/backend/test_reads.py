@@ -8,6 +8,7 @@ import asyncio
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -173,7 +174,89 @@ async def test_past_99_it_says_100(db: AsyncSession) -> None:
     assert await unread(db, reader, channel) == reads.MOST == 100
 
 
+async def test_announcements_of_things_gone_hide_nothing_after_them(
+    db: AsyncSession, tracks: Things
+) -> None:
+    """CodeRabbit on #259: 110 of them used up the count's 100 and the line's search."""
+    channel = await make_channel(db)
+    author, reader = await make_person(db), await make_person(db)
+    await read(db, reader, channel, None)
+    start = clock.now()
+
+    async def plain(many: int, after: int) -> list[Message]:
+        rows = [
+            Message(
+                id=uuid.uuid4(),
+                channel_id=channel.id,
+                author_id=author.id,
+                body=str(k),
+                created_at=start + timedelta(milliseconds=after + k),
+            )
+            for k in range(many)
+        ]
+        db.add_all(rows)
+        await db.commit()
+        return rows
+
+    db.add_all(
+        Message(
+            id=uuid.uuid4(),
+            channel_id=channel.id,
+            ref_type="music.track",
+            ref_id=uuid.uuid4(),
+            created_at=start + timedelta(milliseconds=k),
+        )
+        for k in range(110)
+    )
+    await db.commit()
+    assert await unread(db, reader, channel) == 0
+    assert await reads.first(db, reader.id, channel.id) is None
+    rows = await plain(3, 200)
+    assert await unread(db, reader, channel) == 3
+    assert await new_from(db, reader, channel) == str(rows[0].id)
+    await plain(120, 300)
+    assert await unread(db, reader, channel) == reads.MOST
+
+
 # --- the mark --------------------------------------------------------------------------------
+
+
+async def test_a_late_read_never_takes_what_its_page_didnt_have(
+    db: AsyncSession, sent: Sent
+) -> None:
+    """CodeRabbit on #259: a message let through above the one read carried the mark
+    past a newer one the page never showed."""
+    channel = await make_channel(db)
+    author, reader = await make_person(db), await make_person(db)
+    sent.held_words = ("spoiler",)
+    held = await say(db, author, channel, "a spoiler")
+    shown = await say(db, author, channel, "on their page")
+    later = await say(db, author, channel, "after it")
+    row = await db.get(Message, uuid.UUID(held["id"]))
+    assert row is not None
+    await service.release(db, row)
+    await db.commit()
+    await read(db, reader, channel, shown["id"])  # sent before `later`, answered now
+    assert await unread(db, reader, channel) == 2
+    await read(db, reader, channel, later["id"])
+    assert await unread(db, reader, channel) == 0
+
+
+async def test_an_announcement_is_read_to_only_while_its_thing_is_live(
+    db: AsyncSession, tracks: Things
+) -> None:
+    channel = await make_channel(db, announces=["music.track"])
+    reader = await make_person(db)
+    thing = await announced(db, tracks)
+    card = await db.scalar(
+        select(Message.id).where(Message.channel_id == channel.id, Message.ref_id == thing)
+    )
+    tracks.hide(thing)
+    await refused("community.not_found", read(db, reader, channel, str(card)))
+    assert await unread(db, reader, channel) is None
+    tracks.items[thing] = replace(tracks.items[thing], live=True)
+    await read(db, reader, channel, str(card))
+    assert await unread(db, reader, channel) == 0
 
 
 async def test_the_mark_never_goes_back(db: AsyncSession, database: Database) -> None:
@@ -309,6 +392,19 @@ async def test_a_held_message_tells_once_its_let_through_and_an_announcement_at_
     await away.heard("channel.unread", channel=channel.slug)
 
 
+async def test_an_announcement_whose_thing_went_first_tells_no_one(
+    db: AsyncSession, sent: Sent, tracks: Things
+) -> None:
+    """The job that announces it can run after it's a draft again (CodeRabbit on #259)."""
+    channel = await make_channel(db, announces=["music.track"])
+    for thing, live_now in ((tracks.add(live=False), False), (tracks.add(), True)):
+        sent.told.clear()
+        assert await service.announce(db, "music.track", thing)
+        await db.commit()
+        told = [each for each in sent.told if each["c"] == str(channel.id)]
+        assert ("unread" in [each["k"] for each in told]) is live_now
+
+
 async def test_reading_in_one_tab_tells_the_readers_other_tabs_alone(
     db: AsyncSession, hub: live.Hub  # noqa: F811
 ) -> None:
@@ -318,16 +414,70 @@ async def test_reading_in_one_tab_tells_the_readers_other_tabs_alone(
     tab = await open_socket(hub, reader, watch=elsewhere)
     someone = await open_socket(hub, other, watch=channel)
     await read(db, reader, channel, said[0]["id"])
-    assert (await tab.heard("channel.read", channel=channel.slug))["unread"] == 1
+    assert (await tab.heard("channel.count", channel=channel.slug))["unread"] == 1
     tab.sent.clear()
     await read(db, reader, channel, said[1]["id"])
-    assert (await tab.heard("channel.read", channel=channel.slug))["unread"] == 0
+    assert (await tab.heard("channel.count", channel=channel.slug))["unread"] == 0
     tab.sent.clear()
     await read(db, reader, channel, said[1]["id"])  # nothing moved: nobody's told
     await read(db, other, channel, said[1]["id"])
-    assert (await someone.heard("channel.read"))["unread"] == 0
-    assert [each for each in tab.sent if each["type"] == "channel.read"] == []
-    assert len([each for each in someone.sent if each["type"] == "channel.read"]) == 1
+    assert (await someone.heard("channel.count"))["unread"] == 0
+    assert [each for each in tab.sent if each["type"] == "channel.count"] == []
+    assert len([each for each in someone.sent if each["type"] == "channel.count"]) == 1
+
+
+async def test_a_message_that_goes_or_comes_back_sets_the_count_again(
+    db: AsyncSession, hub: live.Hub, sent: Sent  # noqa: F811
+) -> None:
+    """Codex on #259: one posted then deleted left its count on every badge."""
+    role = await make_role(db)
+    channel = await make_channel(db, read="roles", read_roles=[role])
+    elsewhere = await make_channel(db)
+    author, reader = [await make_person(db, roles=[role]) for _ in range(2)]
+    never = await make_person(db, roles=[role])
+    lost = await make_person(db)
+    start = await say(db, author, channel, "before")
+    for who in (reader, author):
+        await read(db, who, channel, start["id"])
+    db.add(ChannelRead(channel_id=channel.id, user_id=lost.id, read_at=channel.created_at))
+    await db.commit()
+    away = await open_socket(hub, reader, watch=elsewhere)
+    others = [await open_socket(hub, who, watch=elsewhere) for who in (never, lost, None)]
+
+    async def counted(wanted: int) -> None:
+        """The next count the reader's badge is set to."""
+        assert (await away.heard("channel.count", channel=channel.slug))["unread"] == wanted
+        away.sent.clear()
+
+    said = [await say(db, author, channel, f"message {k}") for k in range(3)]
+    root = await say(db, author, channel, "root")
+    await say(db, author, channel, "in the thread", thread=root["id"])
+    as_author = await as_reader(db, author)
+
+    await service.delete_own(db, as_author, uuid.UUID(said[0]["id"]))
+    await db.commit()
+    await counted(3)
+    hidden = await db.get(Message, uuid.UUID(said[1]["id"]))
+    assert hidden is not None
+    await service.hide(db, hidden)
+    await db.commit()
+    await counted(2)
+    await service.delete_own(db, as_author, uuid.UUID(root["id"]))  # its thread keeps its place
+    await db.commit()
+    await counted(1)
+    sent.held_words = ("spoiler",)
+    await service.edit(db, as_author, uuid.UUID(said[2]["id"]), "a spoiler")
+    await db.commit()
+    await counted(0)
+    row = await db.get(Message, uuid.UUID(said[2]["id"]))
+    assert row is not None
+    await service.release(db, row)  # it had shown before: back, and counted as it was
+    await db.commit()
+    await counted(1)
+    assert await unread(db, reader, channel) == 1
+    # One who never opened it, one who may no longer read it and a visitor hear no count.
+    for each in others:
+        assert [one for one in each.sent if one["type"] == "channel.count"] == []
 
 
 # --- export and erase -------------------------------------------------------------------------

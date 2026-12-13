@@ -1664,11 +1664,11 @@ describe("what's new to a member in each channel", () => {
     expect(await linked("art, 2 unread")).toBeInTheDocument();
     expect(await linked("news, more than 99 unread")).toBeInTheDocument();
     expect(link("new")).toBeInTheDocument(); // never opened: nothing to count from
-    live.hear({ type: "channel.read", channel: "art", unread: 1 });
+    live.hear({ type: "channel.count", channel: "art", unread: 1 });
     expect(await linked("art, 1 unread")).toBeInTheDocument();
-    live.hear({ type: "channel.read", channel: "art", unread: 0 });
+    live.hear({ type: "channel.count", channel: "art", unread: 0 });
     expect(await linked("art")).toBeInTheDocument();
-    live.hear({ type: "channel.read", channel: "new", unread: 0 }); // opened in another tab
+    live.hear({ type: "channel.count", channel: "new", unread: 0 }); // opened in another tab
     live.hear({ type: "channel.unread", channel: "new" });
     expect(await linked("new, 1 unread")).toBeInTheDocument();
   });
@@ -1756,6 +1756,61 @@ describe("what's new to a member in each channel", () => {
     });
   });
 
+  it("reads a channel only once its newest message shows on the screen, not its feed's top alone (Codex on #259)", async () => {
+    // The browser's IntersectionObserver, as the page uses it: the test says what shows.
+    const seen: { node: Element; say: (on: boolean) => void }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly tell: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe(node: Element) {
+          seen.push({
+            node,
+            say: (on) => {
+              act(() => {
+                this.tell([{ isIntersecting: on }]);
+              });
+            },
+          });
+        }
+        disconnect() {
+          return undefined;
+        }
+      },
+    );
+    const shows = async (id: string, on: boolean) => {
+      await waitFor(() => {
+        expect(seen.at(-1)?.node).toHaveAttribute("id", `message-${id}`);
+      });
+      seen.at(-1)?.say(on);
+    };
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { unread: 2 })]),
+      [messagesOf("general")]: page([message("m1", { at: at(1) }), message("m2", { at: at(2) })]),
+      [`POST ${readOf("general")}`]: READ,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    const live = await socket();
+    live.open();
+    await shows("m2", false); // below the window's foot
+    expect(await linked("general, 2 unread")).toBeInTheDocument();
+    expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(0);
+    await shows("m2", true);
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(1);
+    });
+    expect(await linked("general")).toBeInTheDocument();
+
+    // One that arrives isn't read till it's seen too; meanwhile its count doesn't flash beside what they're reading.
+    live.hear({ type: "message.new", channel: "general", message: message("m3", { at: at(3) }) });
+    live.hear({ type: "channel.unread", channel: "general" });
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+    expect(link("general")).not.toHaveAttribute("data-unread");
+    await shows("m3", false);
+    expect(await linked("general, 1 unread")).toBeInTheDocument();
+  });
+
   it("says what's read at most every 5 seconds, and the last of it as the reader leaves", async () => {
     const sent = routed({
       [OVERVIEW]: overview([card("general", { unread: 1 }), card("art", { unread: 0 })]),
@@ -1817,6 +1872,84 @@ describe("what's new to a member in each channel", () => {
     expect(link("general, 4 unread")).toBeInTheDocument();
   });
 
+  it("keeps what came while a slow read was on its way (CodeRabbit on #259)", async () => {
+    let overviews = 0;
+    const answers: (() => void)[] = [];
+    const slow = () =>
+      new Promise<Answer>((done) => {
+        answers.push(() => {
+          done(READ);
+        });
+      });
+    const counts: Record<string, number> = { general: 2, art: 2 };
+    const sent = routed({
+      [OVERVIEW]: () => {
+        overviews += 1;
+        return overview([card("general", { unread: counts.general ?? 0 }), card("art", { unread: counts.art ?? 0 }), card("news", { unread: 0 })]);
+      },
+      [messagesOf("general")]: page([message("g1")]),
+      [messagesOf("art")]: page([message("a1")]),
+      [messagesOf("news")]: page([message("n1")]),
+      [`POST ${readOf("general")}`]: slow,
+      [`POST ${readOf("art")}`]: slow,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    const live = await socket();
+    live.open();
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(1);
+    });
+    // The socket says the read went through, then that one more came once they had left.
+    live.hear({ type: "channel.count", channel: "general", unread: 0 });
+    await user.click(link("art, 2 unread"));
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", readOf("art"))).toHaveLength(1);
+    });
+    live.hear({ type: "channel.unread", channel: "general" });
+    expect(await linked("general, 1 unread")).toBeInTheDocument();
+    const before = overviews;
+    await act(async () => {
+      answers[0]?.();
+      await Promise.resolve();
+    });
+    await user.click(link("news"));
+    expect(await screen.findByText("Words of n1")).toBeInTheDocument();
+    expect(link("general, 1 unread")).toBeInTheDocument();
+    expect(overviews).toBe(before);
+
+    // With no word of the read itself, the channels are asked how many are left.
+    live.hear({ type: "channel.unread", channel: "art" });
+    counts.general = 1;
+    counts.art = 1;
+    answers[1]?.();
+    expect(await linked("art, 1 unread")).toBeInTheDocument();
+    expect(overviews).toBeGreaterThan(before);
+  });
+
+  it("reads the page again when the message it read to isn't there any more", async () => {
+    let pages = 0;
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { unread: 1 })]),
+      [messagesOf("general")]: () => {
+        pages += 1;
+        return page(pages === 1 ? [message("m1", { at: at(1) }), message("m2", { at: at(2) })] : [message("m1", { at: at(1) })]);
+      },
+      [`POST ${readOf("general")}`]: async (request) => (((await request.json()) as { message: string }).message === "m2" ? problem(404, "community.not_found") : READ),
+      "POST /api/community/live/ticket": TICKET,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await waitFor(
+      () => {
+        expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(2);
+      },
+      { timeout: 8_000 },
+    );
+    expect(await json(sentTo(sent, "POST", readOf("general"))[1])).toEqual({ message: "m1" });
+    expect(await linked("general")).toBeInTheDocument();
+  });
+
   it("puts the line by its place when its message is gone or further back, and nowhere once all are older", () => {
     const items = [message("m2", { at: at(2) }), message("m4", { at: at(4) })];
     expect(newLineAt(items, null)).toBeNull();
@@ -1824,6 +1957,10 @@ describe("what's new to a member in each channel", () => {
     expect(newLineAt(items, { id: "m3", at: at(3) })).toBe("m4"); // deleted since
     expect(newLineAt(items, { id: "m1", at: at(1) })).toBe("m2"); // on an earlier page: over the first shown
     expect(newLineAt(items, { id: "m5", at: at(5) })).toBeNull();
+    // To the microsecond, as the server orders them: Date keeps milliseconds alone (CodeRabbit on #259).
+    const close = [message("f", { at: "2026-12-13T12:00:00.000100+00:00" }), message("0", { at: "2026-12-13T12:00:00.000300+00:00" })];
+    expect(newLineAt(close, { id: "8", at: "2026-12-13T12:00:00.000200+00:00" })).toBe("0");
+    expect(newLineAt([message("9", { at: "2026-12-13T12:00:00+00:00" })], { id: "8", at: "2026-12-13T12:00:00.000001+00:00" })).toBeNull();
   });
 });
 

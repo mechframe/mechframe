@@ -4,6 +4,8 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
+import { ApiProblem } from "@/kernel";
+
 import { READ, api, keys, sooner, type Community, type Earlier, type MessageView, type Messages } from "./api";
 
 /** The most a count reads to, as the server's: past 99 it's "99+". */
@@ -51,14 +53,41 @@ function newest(client: QueryClient, slug: string): string | null {
   return (page ?? client.getQueryData<Earlier | null>(keys.earlier(slug))?.items.at(-1))?.id ?? null;
 }
 
+/** The reads on their way, and what the socket has said of their channel since each was sent. */
+const sending = new Set<{ client: QueryClient; slug: string; counted: boolean; more: boolean }>();
+
+/** The socket says one more is new in the channel. */
+export function hearUnread(client: QueryClient, slug: string): void {
+  for (const each of sending) if (each.client === client && each.slug === slug) each.more = true;
+  recount(client, slug, (now) => Math.min(now + 1, MOST_UNREAD));
+}
+
+/** The socket says how many are new in the channel now. */
+export function hearCount(client: QueryClient, slug: string, unread: number): void {
+  for (const each of sending) if (each.client === client && each.slug === slug) each.counted = true;
+  recount(client, slug, () => unread, true);
+}
+
 async function markRead(client: QueryClient, slug: string, upto: string | null): Promise<void> {
+  const mine = { client, slug, counted: false, more: false };
+  sending.add(mine);
   try {
     await api.POST(READ, { params: { path: { slug } }, body: { message: upto } });
-  } catch {
-    return; // It stays unread: the next message, or the next visit, says so again.
+  } catch (error) {
+    // It stays unread: the next message, or the next visit, says so again. One that isn't there
+    // any more is off the page once it's read again, and the newest left is read in its place.
+    if (error instanceof ApiProblem && error.status === 404) void client.invalidateQueries({ queryKey: keys.page(slug) });
+    return;
+  } finally {
+    sending.delete(mine);
   }
+  // The socket has said what's left, and added what came after it.
+  if (mine.counted) return;
   // One that came since is still to be read: a mark of its own follows.
-  if (newest(client, slug) === upto) recount(client, slug, () => 0, true);
+  if (newest(client, slug) !== upto) return;
+  // One came once they had left, before this read or after it: the server knows (CodeRabbit on #259).
+  if (mine.more) void client.invalidateQueries({ queryKey: keys.overview });
+  else recount(client, slug, () => 0, true);
 }
 
 /**

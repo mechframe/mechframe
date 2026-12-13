@@ -992,6 +992,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const here = row("general, 3 unread");
       await expect(here).toBeVisible();
       expect.soft(await styleOf(here, ["font-weight", "color", "background-color"]), at).toEqual({ "font-weight": "600", color: tokens.strong, "background-color": await tint(page, "accent", 14) });
+      await page.getByRole("list", { name: "Messages in #general" }).getByRole("listitem").last().scrollIntoViewIfNeeded();
       await tab("visible");
       await expect.soft(row("general")).toBeVisible();
 
