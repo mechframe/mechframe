@@ -988,7 +988,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
           document.dispatchEvent(new Event("visibilitychange"));
         }, state);
       await tab("hidden");
-      for (let k = 0; k < 3; k += 1) live.socket()?.send(JSON.stringify({ type: "channel.unread", channel: "general" }));
+      live.socket()?.send(JSON.stringify({ type: "channel.count", channel: "general", unread: 3 }));
       const here = row("general, 3 unread");
       await expect(here).toBeVisible();
       expect.soft(await styleOf(here, ["font-weight", "color", "background-color"]), at).toEqual({ "font-weight": "600", color: tokens.strong, "background-color": await tint(page, "accent", 14) });

@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import and_, delete, func, or_, select, true, tuple_
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import aggregate_order_by, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from community.models import Channel, ChannelRead, Message
@@ -34,6 +34,15 @@ def _feed() -> Any:
     """The channel's own shown messages, its threads' replies aside, as the index
     `ix_community_message_unread` has them."""
     return and_(Message.thread_id.is_(None), Message.status == "shown")
+
+
+async def _gone(db: AsyncSession, rows: Iterable[Any]) -> set[uuid.UUID]:
+    """Those among `rows` (each `id`, `ref_type`, `ref_id`) that show nowhere:
+    announcements whose thing has gone."""
+    named = {row.id: (row.ref_type, row.ref_id) for row in rows if row.ref_type is not None}
+    there = await things(db, named.values()) if named else {}
+    live = {each for each, ref in there.items() if ref.live}
+    return {ident for ident, each in named.items() if each not in live}
 
 
 async def _showing(
@@ -62,14 +71,8 @@ async def _showing(
         if last is not None:
             asked = asked.where(tuple_(Message.created_at, Message.id) > last)
         rows = (await db.execute(asked)).all()
-        named = [(row.ref_type, row.ref_id) for row in rows if row.ref_type is not None]
-        there = await things(db, named) if named else {}
-        live = {each for each, ref in there.items() if ref.live}
-        yield [
-            (row.id, row.created_at)
-            for row in rows
-            if row.ref_type is None or (row.ref_type, row.ref_id) in live
-        ]
+        gone = await _gone(db, rows)
+        yield [(row.id, row.created_at) for row in rows if row.id not in gone]
         if len(rows) < LOOKS:
             return
         last = (rows[-1].created_at, rows[-1].id)
@@ -78,7 +81,7 @@ async def _showing(
 async def _tally(db: AsyncSession, *which: Any) -> dict[tuple[uuid.UUID, uuid.UUID], int]:
     """How many messages are new to each reader in each channel among the marks
     `which` picks, up to MOST, by reader and channel. One query however many
-    marks, and one a content type for the announcements among them."""
+    marks, a row each, and one a content type for the announcements among them."""
     fresh = (
         select(Message.id, Message.ref_type, Message.ref_id)
         .where(
@@ -90,37 +93,34 @@ async def _tally(db: AsyncSession, *which: Any) -> dict[tuple[uuid.UUID, uuid.UU
         .limit(MOST)
         .lateral("fresh")
     )
+    card = fresh.c.ref_type.is_not(None)
     rows = await db.execute(
         select(
             ChannelRead.user_id,
             ChannelRead.channel_id,
-            fresh.c.id,
-            fresh.c.ref_type,
-            fresh.c.ref_id,
+            func.count(fresh.c.id),
+            func.array_agg(aggregate_order_by(fresh.c.ref_type, fresh.c.id)).filter(card),
+            func.array_agg(aggregate_order_by(fresh.c.ref_id, fresh.c.id)).filter(card),
         )
         .select_from(ChannelRead)
         .outerjoin(fresh, true())
         .where(*which)
+        .group_by(ChannelRead.user_id, ChannelRead.channel_id)
     )
-    found: dict[tuple[uuid.UUID, uuid.UUID], int] = {}
     looked: dict[tuple[uuid.UUID, uuid.UUID], int] = {}
-    announced: list[tuple[tuple[uuid.UUID, uuid.UUID], tuple[str, uuid.UUID]]] = []
-    for reader, channel_id, ident, ref_type, ref_id in rows:
-        place = (reader, channel_id)
-        found.setdefault(place, 0)
-        looked[place] = looked.get(place, 0) + 1
-        if ref_type is not None:
-            announced.append((place, (ref_type, ref_id)))
-        elif ident is not None:
-            found[place] += 1
-    there = await things(db, [each for _, each in announced]) if announced else {}
-    for place, each in announced:
-        ref = there.get(each)
-        if ref is not None and ref.live:
-            found[place] += 1
+    cards: dict[tuple[uuid.UUID, uuid.UUID], list[tuple[str, uuid.UUID]]] = {}
+    for reader, channel_id, many, types, idents in rows:
+        looked[reader, channel_id] = many
+        if types:
+            cards[reader, channel_id] = list(zip(types, idents, strict=True))
+    there = await things(db, [each for among in cards.values() for each in among]) if cards else {}
+    live = {each for each, ref in there.items() if ref.live}
+    found: dict[tuple[uuid.UUID, uuid.UUID], int] = {}
     for place, many in looked.items():
-        # As many as it looks at, some of them of things gone: there may be more.
-        if many == MOST and found[place] < MOST:
+        gone = sum(each not in live for each in cards.get(place, ()))
+        found[place] = many - gone
+        if gone and many == MOST:
+            # As many as it looks at, some of them of things gone: there may be more.
             count = 0
             async for showing in _showing(db, *place):
                 count += len(showing)
@@ -176,17 +176,25 @@ async def mark(db: AsyncSession, me: uuid.UUID, channel: Channel, upto: Message 
         # latest of when they first showed. Short of the first that shows below
         # it, though, which a page read before it came never had: one let through
         # after that stays new with it. One query, so both see the channel at one
-        # moment, whatever commits meanwhile (CodeRabbit on #259).
+        # moment, whatever commits meanwhile; and an announcement whose thing has
+        # gone, which no page has, stops nothing (CodeRabbit on #259).
         place = tuple_(Message.created_at, Message.id)
+        under = and_(
+            Message.channel_id == channel.id,
+            _feed(),
+            upto.created_at <= _FIRST_SHOWN,
+            place > (upto.created_at, upto.id),
+        )
+        announced = await db.execute(
+            select(Message.id, Message.ref_type, Message.ref_id)
+            .where(under, Message.ref_type.is_not(None))
+            .order_by(_FIRST_SHOWN)
+            .limit(LOOKS)
+        )
+        gone = await _gone(db, announced)
         below = (
             select(func.min(_FIRST_SHOWN))
-            .where(
-                Message.channel_id == channel.id,
-                _feed(),
-                upto.created_at <= _FIRST_SHOWN,
-                place > (upto.created_at, upto.id),
-                Message.author_id.is_distinct_from(me),
-            )
+            .where(under, Message.author_id.is_distinct_from(me), Message.id.not_in(gone))
             .correlate(None)
             .scalar_subquery()
         )

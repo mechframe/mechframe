@@ -53,14 +53,8 @@ function newest(client: QueryClient, slug: string): string | null {
   return (page ?? client.getQueryData<Earlier | null>(keys.earlier(slug))?.items.at(-1))?.id ?? null;
 }
 
-/** The reads on their way, and what the socket has said of their channel since each was sent. */
-const sending = new Set<{ client: QueryClient; slug: string; counted: boolean; more: boolean }>();
-
-/** The socket says one more is new in the channel. */
-export function hearUnread(client: QueryClient, slug: string): void {
-  for (const each of sending) if (each.client === client && each.slug === slug) each.more = true;
-  recount(client, slug, (now) => Math.min(now + 1, MOST_UNREAD));
-}
+/** The reads on their way, and whether the socket has said their channel's count since each was sent. */
+const sending = new Set<{ client: QueryClient; slug: string; counted: boolean }>();
 
 /** The socket says how many are new in the channel now. */
 export function hearCount(client: QueryClient, slug: string, unread: number): void {
@@ -69,7 +63,7 @@ export function hearCount(client: QueryClient, slug: string, unread: number): vo
 }
 
 async function markRead(client: QueryClient, slug: string, upto: string | null): Promise<void> {
-  const mine = { client, slug, counted: false, more: false };
+  const mine = { client, slug, counted: false };
   sending.add(mine);
   try {
     await api.POST(READ, { params: { path: { slug } }, body: { message: upto } });
@@ -81,27 +75,27 @@ async function markRead(client: QueryClient, slug: string, upto: string | null):
   } finally {
     sending.delete(mine);
   }
-  // The socket has said what's left, and added what came after it.
+  // The socket has said how many are left, what came meanwhile among them, and says so again
+  // if this read left fewer (CodeRabbit on #259).
   if (mine.counted) return;
   // One that came since is still to be read: a mark of its own follows.
-  if (newest(client, slug) !== upto) return;
-  // One came once they had left, before this read or after it: the server knows (CodeRabbit on #259).
-  if (mine.more) void client.invalidateQueries({ queryKey: keys.overview });
-  else recount(client, slug, () => 0, true);
+  if (newest(client, slug) === upto) recount(client, slug, () => 0, true);
 }
 
 /**
  * Marks the channel `slug` read up to its newest message, `upto` (null in an empty one),
  * while the reader is `reading` it and its `count` isn't 0 (null: never opened). At most
  * every 5 seconds, and the last at once when they stop: scrolled up, gone to another tab,
- * another channel or another page.
+ * another channel or another page. While they're `following` its end and a message has just
+ * come under it, not yet seen to show, they haven't stopped (CodeRabbit on #259).
  */
-export function useMarkRead(slug: string | null, upto: string | null, count: number | null, reading: boolean): void {
+export function useMarkRead(slug: string | null, upto: string | null, count: number | null, reading: boolean, following: boolean): void {
   const client = useQueryClient();
   const last = useRef<{ slug: string; at: number } | null>(null);
   const waiting = useRef<{ slug: string; send: () => void; timer: ReturnType<typeof setTimeout> } | null>(null);
   useEffect(() => {
     const before = waiting.current;
+    if (before && before.slug === slug && !reading && following && count !== 0) return;
     waiting.current = null;
     if (before) clearTimeout(before.timer);
     const here = reading ? slug : null;
@@ -116,7 +110,7 @@ export function useMarkRead(slug: string | null, upto: string | null, count: num
     const left = last.current?.slug === here ? last.current.at + READ_EVERY - Date.now() : 0;
     if (left <= 0) send();
     else waiting.current = { slug: here, send, timer: setTimeout(send, left) };
-  }, [client, slug, upto, count, reading]);
+  }, [client, slug, upto, count, reading, following]);
   useEffect(
     () => () => {
       const before = waiting.current;

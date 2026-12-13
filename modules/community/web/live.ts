@@ -17,16 +17,15 @@
 // the inbox's and the unread mark's queries wherever the reader is (`applyDm`), and
 // the other's typing in a conversation (`dmTyping`); `typedDm` says the reader is.
 //
-// Unread counts (0.3.0) need none either: `channel.unread` adds one to a channel's count,
-// and `channel.count` sets it: once the reader has read there in any of their tabs, and when
-// a message that counted goes.
+// Unread counts (0.3.0) need none either: `channel.count` sets a channel's to what it is now,
+// as messages come and go there and once the reader has read further in any of their tabs.
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSession } from "@/kernel";
 
 import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Said, type ThreadView } from "./api";
-import { hearCount, hearUnread } from "./reads";
+import { hearCount } from "./reads";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -51,7 +50,6 @@ type Heard =
   | DmHeard
   | ({ type: "online" } & Online)
   | { type: "channels.changed" }
-  | { type: "channel.unread"; channel: string }
   | { type: "channel.count"; channel: string; unread: number }
   | { type: "ping"; n: number };
 
@@ -362,8 +360,6 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
         } else if (heard.type === "channels.changed") {
           // With a channel on screen or none (CodeRabbit on #214).
           void client.invalidateQueries({ queryKey: keys.overview });
-        } else if (heard.type === "channel.unread") {
-          hearUnread(client, heard.channel);
         } else if (heard.type === "channel.count") {
           hearCount(client, heard.channel, heard.unread);
         } else if (!watching.current || heard.channel !== watching.current) {

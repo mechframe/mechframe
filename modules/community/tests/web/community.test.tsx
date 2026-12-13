@@ -1632,7 +1632,7 @@ describe("what's new to a member in each channel", () => {
 
     // One that comes while they're there adds no line, nor moves it; nor does pressing the channel again.
     live.hear({ type: "message.new", channel: "art", message: later });
-    live.hear({ type: "channel.unread", channel: "art" });
+    live.hear({ type: "channel.count", channel: "art", unread: 1 });
     await user.click(link("art"));
     expect(await screen.findByText("Words of m4")).toBeInTheDocument();
     expect(lines("art")).toEqual(["Words of m1", "New", "Words of m2", "Words of m3", "Words of m4"]);
@@ -1650,7 +1650,7 @@ describe("what's new to a member in each channel", () => {
     });
   });
 
-  it("grows a channel's count as the socket says, to 99+, and takes another tab's read", async () => {
+  it("sets a channel's count as the socket says, to 99+, and takes another tab's read", async () => {
     routed({
       [OVERVIEW]: overview([card("general", { unread: 0 }), card("art", { unread: 0 }), card("news", { unread: 99 }), card("new", { unread: null })]),
       [messagesOf("general")]: page([message("g1")]),
@@ -1660,7 +1660,8 @@ describe("what's new to a member in each channel", () => {
     expect(await screen.findByText("Words of g1")).toBeInTheDocument();
     const live = await socket();
     live.open();
-    for (const slug of ["art", "art", "news", "news", "new"]) live.hear({ type: "channel.unread", channel: slug });
+    for (const unread of [1, 2]) live.hear({ type: "channel.count", channel: "art", unread });
+    live.hear({ type: "channel.count", channel: "news", unread: 100 });
     expect(await linked("art, 2 unread")).toBeInTheDocument();
     expect(await linked("news, more than 99 unread")).toBeInTheDocument();
     expect(link("new")).toBeInTheDocument(); // never opened: nothing to count from
@@ -1669,7 +1670,7 @@ describe("what's new to a member in each channel", () => {
     live.hear({ type: "channel.count", channel: "art", unread: 0 });
     expect(await linked("art")).toBeInTheDocument();
     live.hear({ type: "channel.count", channel: "new", unread: 0 }); // opened in another tab
-    live.hear({ type: "channel.unread", channel: "new" });
+    live.hear({ type: "channel.count", channel: "new", unread: 1 });
     expect(await linked("new, 1 unread")).toBeInTheDocument();
   });
 
@@ -1720,7 +1721,7 @@ describe("what's new to a member in each channel", () => {
     const top = vi.spyOn(feed, "scrollTop", "get").mockReturnValue(0);
     fireEvent.scroll(feed);
     live.hear({ type: "message.new", channel: "general", message: message("m2", { at: at(2) }) });
-    live.hear({ type: "channel.unread", channel: "general" });
+    live.hear({ type: "channel.count", channel: "general", unread: 1 });
     expect(await linked("general, 1 unread")).toHaveAttribute("aria-current", "page");
     expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(0);
 
@@ -1746,7 +1747,7 @@ describe("what's new to a member in each channel", () => {
     live.open();
     const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     fireEvent(document, new Event("visibilitychange"));
-    live.hear({ type: "channel.unread", channel: "general" });
+    live.hear({ type: "channel.count", channel: "general", unread: 1 });
     expect(await linked("general, 1 unread")).toBeInTheDocument();
     expect(sentTo(sent, "POST", readOf("general"))).toHaveLength(0);
     seen.mockReturnValue("visible");
@@ -1804,7 +1805,7 @@ describe("what's new to a member in each channel", () => {
 
     // One that arrives isn't read till it's seen too; meanwhile its count doesn't flash beside what they're reading.
     live.hear({ type: "message.new", channel: "general", message: message("m3", { at: at(3) }) });
-    live.hear({ type: "channel.unread", channel: "general" });
+    live.hear({ type: "channel.count", channel: "general", unread: 1 });
     expect(await screen.findByText("Words of m3")).toBeInTheDocument();
     expect(link("general")).not.toHaveAttribute("data-unread");
     await shows("m3", false);
@@ -1829,7 +1830,7 @@ describe("what's new to a member in each channel", () => {
     const began = Date.now();
     const arrives = (id: string, minute: number) => {
       live.hear({ type: "message.new", channel: "general", message: message(id, { at: at(minute) }) });
-      live.hear({ type: "channel.unread", channel: "general" });
+      live.hear({ type: "channel.count", channel: "general", unread: 1 });
     };
     arrives("m2", 2);
     arrives("m3", 3);
@@ -1852,6 +1853,68 @@ describe("what's new to a member in each channel", () => {
     await waitFor(() => {
       expect(link("general")).not.toHaveAttribute("data-unread");
     });
+  });
+
+  it("keeps to every 5 seconds as messages arrive, and says the last they saw at once when they leave its end (CodeRabbit on #259)", async () => {
+    const seen: { node: Element; say: (on: boolean) => void }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly tell: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe(node: Element) {
+          seen.push({
+            node,
+            say: (on) => {
+              act(() => {
+                this.tell([{ isIntersecting: on }]);
+              });
+            },
+          });
+        }
+        disconnect() {
+          return undefined;
+        }
+      },
+    );
+    const shows = async (id: string, on: boolean) => {
+      await waitFor(() => {
+        expect(seen.at(-1)?.node).toHaveAttribute("id", `message-${id}`);
+      });
+      seen.at(-1)?.say(on);
+    };
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { unread: 1 })]),
+      [messagesOf("general")]: page([message("m1", { at: at(1) })]),
+      [`POST ${readOf("general")}`]: READ,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const reads = () => sentTo(sent, "POST", readOf("general"));
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    const live = await socket();
+    live.open();
+    await shows("m1", true);
+    await waitFor(() => {
+      expect(reads()).toHaveLength(1);
+    });
+    const began = Date.now();
+    const arrives = async (id: string, minute: number) => {
+      live.hear({ type: "message.new", channel: "general", message: message(id, { at: at(minute) }) });
+      live.hear({ type: "channel.count", channel: "general", unread: 1 });
+      expect(await screen.findByText(`Words of ${id}`)).toBeInTheDocument();
+    };
+    for (const [id, minute] of [["m2", 2], ["m3", 3], ["m4", 4]] as const) {
+      await arrives(id, minute);
+      await shows(id, true);
+    }
+    await arrives("m5", 5); // not looked at yet when the five seconds are far from over
+    expect(Date.now() - began).toBeLessThan(4_000);
+    expect(reads()).toHaveLength(1);
+    await shows("m5", false); // below the window's foot: they've left the end
+    await waitFor(() => {
+      expect(reads()).toHaveLength(2);
+    });
+    expect(Date.now() - began).toBeLessThan(4_500);
+    expect(await json(reads()[1])).toEqual({ message: "m4" });
   });
 
   it("keeps the count when the read doesn't go through", async () => {
@@ -1907,7 +1970,7 @@ describe("what's new to a member in each channel", () => {
     await waitFor(() => {
       expect(sentTo(sent, "POST", readOf("art"))).toHaveLength(1);
     });
-    live.hear({ type: "channel.unread", channel: "general" });
+    live.hear({ type: "channel.count", channel: "general", unread: 1 });
     expect(await linked("general, 1 unread")).toBeInTheDocument();
     const before = overviews;
     await act(async () => {
@@ -1919,13 +1982,13 @@ describe("what's new to a member in each channel", () => {
     expect(link("general, 1 unread")).toBeInTheDocument();
     expect(overviews).toBe(before);
 
-    // With no word of the read itself, the channels are asked how many are left.
-    live.hear({ type: "channel.unread", channel: "art" });
-    counts.general = 1;
-    counts.art = 1;
-    answers[1]?.();
-    expect(await linked("art, 1 unread")).toBeInTheDocument();
-    expect(overviews).toBeGreaterThan(before);
+    // With no word of it from the socket, what they read to the end has nothing left.
+    await act(async () => {
+      answers[1]?.();
+      await Promise.resolve();
+    });
+    expect(await linked("art")).toBeInTheDocument();
+    expect(overviews).toBe(before);
   });
 
   it("reads the page again when the message it read to isn't there any more", async () => {

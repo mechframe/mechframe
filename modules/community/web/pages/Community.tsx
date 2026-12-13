@@ -325,7 +325,7 @@ export default function Community() {
   // Reading it: its newest message shows, in the tab in front. Then nothing in it is unread to them.
   const visible = useTabVisible();
   const here = signedIn && readable !== null && visit.slug === readable && visit.from !== undefined && visible;
-  useMarkRead(readable, last, channel?.unread ?? null, here && atNewest);
+  useMarkRead(readable, last, channel?.unread ?? null, here && atNewest, here && following);
   // A time-out the server says runs: when it ends, the overview is read again and the composer
   // comes back (the timer's longest wait is the browser's, about 24 days). A read that still has
   // it, past its end by this browser's clock, or one that fails, is tried again every few seconds

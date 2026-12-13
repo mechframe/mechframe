@@ -620,8 +620,9 @@ async def _gone(db: AsyncSession, row: Message) -> None:
 
 
 async def _new_in(db: AsyncSession, channel_id: uuid.UUID, author: uuid.UUID | None) -> None:
-    """A message first shows in a channel's feed: it's new to everyone else who reads it."""
-    await tell(db, {"k": "unread", "c": str(channel_id), "u": str(author) if author else None})
+    """A message first shows in a channel's feed: it's new to everyone who has opened it
+    but its author, and their counts are told."""
+    await tell(db, {"k": "recount", "c": str(channel_id), "but": str(author) if author else None})
 
 
 async def _recount(db: AsyncSession, row: Message) -> None:

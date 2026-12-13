@@ -29,12 +29,12 @@ drops what was on its way; `online` (`names`,
 `count`), `channels.changed`, and `ping` (`n`) every 30 seconds; no pong by the next
 ping closes it.
 
-**Unread counts (0.3.0):** a signed-in socket gets `channel.unread` (`channel`) when
-someone else's message first shows in the feed of a channel its reader may read, the one
-it's watching included (`message.new` carries the words), and `channel.count` (`channel`,
-`unread`), its reader's count there as it is now: in each of their tabs once they read it
-further in one, and when a message that showed there goes or comes back. A visitor's gets
-neither.
+**Unread counts (0.3.0):** a signed-in socket gets `channel.count` (`channel`, `unread`),
+its reader's count as it is now in a channel they've opened and may read, the one it's
+watching included: when someone else's message first shows in its feed (`message.new`
+carries the words), when one that showed goes or comes back, and in each of their tabs
+once they read further in one. Always the count, never "one more": one told late has
+already counted what came since. A visitor's gets none.
 
 **Direct messages (0.2.0):** a signed-in socket gets its account's DM events
 without a `watch`: `dm.new` and `dm.changed` (`conversation`, `message`),
@@ -69,7 +69,6 @@ from urllib.parse import urlsplit
 
 import asyncpg
 from fastapi import Request, WebSocket, WebSocketDisconnect
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from community import dms, reads, service
 from community.models import Channel, Conversation, DirectMessage, Message
@@ -317,11 +316,8 @@ class Hub:
             await self._dm(kind, what)
             return
         source = str(what.get("c"))
-        if kind == "unread":
-            await self._unread(source, what.get("u"))
-            return
         if kind == "recount":
-            await self._recount(source, what.get("u"))
+            await self._recount(source, what.get("u"), what.get("but"))
             return
         watchers = self._watching(source)
         if not watchers:
@@ -385,58 +381,35 @@ class Hub:
             else:
                 await each.send({"type": "message.changed", "message": view}, source)
 
-    async def _reading(
-        self, db: AsyncSession, source: str, sockets: list[Socket]
-    ) -> tuple[Channel, list[Socket]] | None:
-        """The open channel and those among `sockets` whose readers may read it, asked
-        once a reader however many sockets they have; None once it's gone or archived."""
-        channel = await db.get(Channel, uuid.UUID(source))
-        if channel is None or channel.archived_at is not None:
-            return None
-        readers = {each.reader.id: each.reader for each in sockets}
-        may = {
-            ident: (await service.readable(db, reader, [channel]))[channel.id]
-            for ident, reader in readers.items()
-        }
-        return channel, [each for each in sockets if may[each.reader.id]]
-
-    async def _unread(self, source: str, author: Any) -> None:
-        """A message first showed in a channel: each member who may read it hears so, its
-        author apart."""
-        sockets = [
-            each
-            for each in self.sockets
-            if each.reader.id is not None and str(each.reader.id) != author
-        ]
-        if not sockets:
-            return
-        async with self.database.sessions() as db:
-            found = await self._reading(db, source, sockets)
-        if found is not None:
-            channel, told = found
-            for each in told:
-                await each.send({"type": "channel.unread", "channel": channel.slug})
-
-    async def _recount(self, source: str, reader: Any) -> None:
-        """A channel's unread count as it is now, in each tab of the member who read it
-        further; or of everyone who has opened it, when a message that showed there goes
-        or comes back (`reader` None)."""
+    async def _recount(self, source: str, reader: Any, author: Any) -> None:
+        """A channel's unread count as it is now: in each tab of `reader`, who read it
+        further; or, with none named, of every member who has opened it but the `author`
+        of a message new to the rest. Asked once a reader, however many sockets."""
         sockets = (
-            self._of([str(reader)])
+            self._of([reader])
             if reader is not None
-            else [each for each in self.sockets if each.reader.id is not None]
+            else [
+                each
+                for each in self.sockets
+                if each.reader.id is not None and str(each.reader.id) != author
+            ]
         )
         if not sockets:
             return
         async with self.database.sessions() as db:
-            found = await self._reading(db, source, sockets)
-            if found is None:
+            channel = await db.get(Channel, uuid.UUID(source))
+            if channel is None or channel.archived_at is not None:
                 return
-            channel, told = found
-            people = {each.reader.id for each in told if each.reader.id is not None}
-            counts = await reads.counts_in(db, channel.id, people)
-        for each in told:
-            if each.reader.id in counts:
+            counts = await reads.counts_in(
+                db, channel.id, {each.reader.id for each in sockets if each.reader.id is not None}
+            )
+            readers = {each.reader.id: each.reader for each in sockets if each.reader.id in counts}
+            may = {
+                ident: (await service.readable(db, who, [channel]))[channel.id]
+                for ident, who in readers.items()
+            }
+        for each in sockets:
+            if each.reader.id is not None and may.get(each.reader.id):
                 await each.send(
                     {
                         "type": "channel.count",

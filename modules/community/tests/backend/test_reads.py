@@ -278,6 +278,26 @@ async def test_what_commits_while_a_read_is_marked_stays_new(
     assert await unread(db, reader, channel) == 2
 
 
+async def test_an_announcement_of_a_thing_gone_never_stops_the_mark(
+    db: AsyncSession, sent: Sent, tracks: Things
+) -> None:
+    """CodeRabbit on #259: one below the message read to, which no page shows, kept a
+    message let through above it unread however often they read it."""
+    channel = await make_channel(db, announces=["music.track"])
+    author, reader = await make_person(db), await make_person(db)
+    sent.held_words = ("spoiler",)
+    held = await say(db, author, channel, "a spoiler")
+    shown = await say(db, author, channel, "the newest they see")
+    gone = await announced(db, tracks)
+    tracks.hide(gone)
+    row = await db.get(Message, uuid.UUID(held["id"]))
+    assert row is not None
+    await service.release(db, row)
+    await db.commit()
+    await read(db, reader, channel, shown["id"])
+    assert await unread(db, reader, channel) == 0
+
+
 async def test_an_announcement_is_read_to_only_while_its_thing_is_live(
     db: AsyncSession, tracks: Things
 ) -> None:
@@ -372,11 +392,15 @@ async def test_a_message_tells_each_member_who_may_read_it_but_its_author(
     role = await make_role(db)
     channel = await make_channel(db, read="roles", read_roles=[role])
     plan = await make_channel(db, read="entitled")
-    elsewhere = await make_channel(db)
+    elsewhere, public = await make_channel(db), await make_channel(db)
     author = await make_person(db, roles=[role])
     holder, other = await make_person(db, roles=[role]), await make_person(db)
     plans.allow(holder.id, plan.id)
     plans.allow(author.id, plan.id)
+    for who in (author, holder, other):  # each has opened each, `other` while they still could
+        for each in (channel, plan, public):
+            db.add(ChannelRead(channel_id=each.id, user_id=who.id, read_at=each.created_at))
+    await db.commit()
 
     visitor = await open_socket(hub, watch=elsewhere)
     mine = await open_socket(hub, author, watch=elsewhere)
@@ -385,24 +409,25 @@ async def test_a_message_tells_each_member_who_may_read_it_but_its_author(
     stranger = await open_socket(hub, other, watch=elsewhere)
 
     said = await say(db, author, channel)
-    await away.heard("channel.unread", channel=channel.slug)
+    await away.heard("channel.count", channel=channel.slug)
     await watching.message("message.new", said["id"])
     await say(db, author, plan)
-    await away.heard("channel.unread", channel=plan.slug)
+    await away.heard("channel.count", channel=plan.slug)
     # A thread reply doesn't count, so it tells nobody elsewhere.
     await say(db, author, channel, "in the thread", thread=said["id"])
     # Everyone may read this one: by the time it has told, the ones above have too.
-    await say(db, author, public := await make_channel(db))
-    for each in (away, stranger, watching):
-        await each.heard("channel.unread", channel=public.slug)
+    await say(db, author, public)
+    for fake in (away, stranger, watching):
+        await fake.heard("channel.count", channel=public.slug)
 
-    def told(fake: Any) -> list[str]:
-        return [each["channel"] for each in fake.sent if each["type"] == "channel.unread"]
+    def told(fake: Any) -> list[tuple[str, int]]:
+        counts = [each for each in fake.sent if each["type"] == "channel.count"]
+        return [(each["channel"], each["unread"]) for each in counts]
 
-    assert told(away) == [channel.slug, plan.slug, public.slug]
+    assert told(away) == [(channel.slug, 1), (plan.slug, 1), (public.slug, 1)]
     # Where they're watching too: scrolled up, or in another tab, it's unread there as well.
-    assert told(watching) == [channel.slug, plan.slug, public.slug]
-    assert told(stranger) == [public.slug]
+    assert told(watching) == told(away)
+    assert told(stranger) == [(public.slug, 1)]
     assert told(mine) == []
     assert told(visitor) == []
 
@@ -413,19 +438,48 @@ async def test_a_held_message_tells_once_its_let_through_and_an_announcement_at_
     channel = await make_channel(db, announces=["music.track"])
     elsewhere = await make_channel(db)
     author, reader = await make_person(db), await make_person(db)
+    await read(db, reader, channel, None)
     away = await open_socket(hub, reader, watch=elsewhere)
     sent.held_words = ("spoiler",)
     held = await say(db, author, channel, "a spoiler")
     await announced(db, tracks)
-    await away.heard("channel.unread", channel=channel.slug)
-    told = {"type": "channel.unread", "channel": channel.slug}
-    assert away.sent.count(told) == 1  # the announcement's: nothing yet for the held one
+    # The announcement's: nothing yet for the held one.
+    assert (await away.heard("channel.count", channel=channel.slug))["unread"] == 1
+    assert len([each for each in away.sent if each["type"] == "channel.count"]) == 1
     away.sent.clear()
     row = await db.get(Message, uuid.UUID(held["id"]))
     assert row is not None
     await service.release(db, row)
     await db.commit()
-    await away.heard("channel.unread", channel=channel.slug)
+    assert (await away.heard("channel.count", channel=channel.slug))["unread"] == 2
+
+
+async def test_a_count_told_late_has_each_message_once(
+    db: AsyncSession, hub: live.Hub, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """CodeRabbit on #259: a message that commits before a delete's count is taken was in
+    it, then added to it again by its own event. Each event says the count as it is."""
+    channel, elsewhere = await make_channel(db), await make_channel(db)
+    author, reader = await make_person(db), await make_person(db)
+    first = await say(db, author, channel, "deleted")
+    await read(db, reader, channel, first["id"])
+    away = await open_socket(hub, reader, watch=elsewhere)
+    busy, handle = asyncio.Event(), hub.handle
+
+    async def later(what: Any) -> None:
+        await busy.wait()
+        await handle(what)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(hub, "handle", later)
+        await service.delete_own(db, await as_reader(db, author), uuid.UUID(first["id"]))
+        await db.commit()
+        await say(db, author, channel, "after it")
+        await say(db, author, elsewhere, "the last")
+        busy.set()
+        await away.heard("message.new")  # everything before it has been told
+    told = [each for each in away.sent if each["type"].startswith("channel.")]
+    assert told == [{"type": "channel.count", "channel": channel.slug, "unread": 1}] * 2
 
 
 async def test_an_announcement_whose_thing_went_first_tells_no_one(
@@ -438,7 +492,7 @@ async def test_an_announcement_whose_thing_went_first_tells_no_one(
         assert await service.announce(db, "music.track", thing)
         await db.commit()
         told = [each for each in sent.told if each["c"] == str(channel.id)]
-        assert ("unread" in [each["k"] for each in told]) is live_now
+        assert ("recount" in [each["k"] for each in told]) is live_now
 
 
 async def test_reading_in_one_tab_tells_the_readers_other_tabs_alone(
@@ -481,13 +535,14 @@ async def test_a_message_that_goes_or_comes_back_sets_the_count_again(
     others = [await open_socket(hub, who, watch=elsewhere) for who in (never, lost, None)]
 
     async def counted(wanted: int) -> None:
-        """The next count the reader's badge is set to."""
-        assert (await away.heard("channel.count", channel=channel.slug))["unread"] == wanted
+        """The reader's badge is set to `wanted`."""
+        await away.heard("channel.count", channel=channel.slug, unread=wanted)
         away.sent.clear()
 
     said = [await say(db, author, channel, f"message {k}") for k in range(3)]
     root = await say(db, author, channel, "root")
     await say(db, author, channel, "in the thread", thread=root["id"])
+    await counted(4)
     as_author = await as_reader(db, author)
 
     await service.delete_own(db, as_author, uuid.UUID(said[0]["id"]))
