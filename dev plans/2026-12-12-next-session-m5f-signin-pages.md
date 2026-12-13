@@ -16,11 +16,11 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 ## 3. The state (verified at M5e's close)
 
 - **`main`:** #253 at f56da782 (invites, decision 0099), then the two lanes' docs PRs. Kernel `0.1.0-dev.3`. v1.0 is at 88% (55 of 62).
-- **Half-done:** nothing. **Deployed:** nothing; VM Website takes #253 when the owner says.
+- **Half-done:** nothing. **Deployed:** nothing of ours; VM Website has #253 (its lock names f56da782) and reports it live on its staging.
 
 ## 4. The job, in order
 
-1. **The sign-in pages' look,** a PR of its own: SI1 to SI11 and SI21 in `C:\DEV\VM Website\dev plans\2026-12-12-ask-signin-invites.md`, part 2. It covers the whole auth frame, the invite's page too. First, because step 9's button sits on these pages, so they're measured once. SI2 is a slip (the page is 80 px in at 1440, not 40). Which values become every site's default is ours: say which in the PR.
+1. **The sign-in pages' look,** a PR of its own: SI1 to SI11 and SI21 in `C:\DEV\VM Website\dev plans\2026-12-12-ask-signin-invites.md`, part 2. It covers the whole auth frame, the invite's page too. First, because step 9's button sits on these pages, so they're measured once. SI2 is a slip (the page is 80 px in at 1440, not 40). Which values become every site's default is ours: say which in the PR. **SI5's room is for a link that stands alone:** "Sign out of it first" (`Landings.tsx`, Auth's screen 18) shares `mf-text-link` but sits in its sentence, and `inline-block` with padding drops its line off the board.
 2. **At the same time, one contract** for what goes past today's seams, as a docs PR for the owner:
    - a site's own mark, art, words and footer on the sign-in pages (SI12 to SI15), beside `accountPages` in `defineSite`;
    - a Name and a news box on Create an account (SI16, SI17), past `{email, password}`: the answer stays the same for an address that has an account, and never renames it;
