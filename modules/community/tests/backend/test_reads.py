@@ -242,6 +242,42 @@ async def test_a_late_read_never_takes_what_its_page_didnt_have(
     assert await unread(db, reader, channel) == 0
 
 
+async def test_what_commits_while_a_read_is_marked_stays_new(
+    db: AsyncSession, database: Database, sent: Sent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CodeRabbit on #259: the mark's two bounds, asked one after the other, could each
+    see the channel at another moment. One more message and the one let through commit
+    right after its first query."""
+    channel = await make_channel(db)
+    author, reader = await make_person(db), await make_person(db)
+    sent.held_words = ("spoiler",)
+    held = await say(db, author, channel, "a spoiler")
+    shown = await say(db, author, channel, "on their page")
+    upto = await db.get(Message, uuid.UUID(shown["id"]))
+    asked = db.scalar
+    came = False
+
+    async def then_more(*given: Any, **named: Any) -> Any:
+        nonlocal came
+        found = await asked(*given, **named)
+        if not came:
+            came = True
+            async with database.sessions() as other:
+                await say(other, author, channel, "after it")
+                row = await other.get(Message, uuid.UUID(held["id"]))
+                assert row is not None
+                await service.release(other, row)
+                await other.commit()
+        return found
+
+    with monkeypatch.context() as patched:
+        patched.setattr(db, "scalar", then_more)
+        assert await reads.mark(db, reader.id, channel, upto)
+    await db.commit()
+    assert came
+    assert await unread(db, reader, channel) == 2
+
+
 async def test_an_announcement_is_read_to_only_while_its_thing_is_live(
     db: AsyncSession, tracks: Things
 ) -> None:

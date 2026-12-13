@@ -14,7 +14,7 @@ from collections.abc import AsyncIterator, Iterable
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, delete, func, select, true, tuple_
+from sqlalchemy import and_, delete, func, or_, select, true, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -175,22 +175,27 @@ async def mark(db: AsyncSession, me: uuid.UUID, channel: Channel, upto: Message 
         # What shows above it was read too, one let through later included: the
         # latest of when they first showed. Short of the first that shows below
         # it, though, which a page read before it came never had: one let through
-        # after that stays new with it (CodeRabbit on #259).
+        # after that stays new with it. One query, so both see the channel at one
+        # moment, whatever commits meanwhile (CodeRabbit on #259).
         place = tuple_(Message.created_at, Message.id)
-        below = await db.scalar(
-            select(func.min(_FIRST_SHOWN)).where(
+        below = (
+            select(func.min(_FIRST_SHOWN))
+            .where(
                 Message.channel_id == channel.id,
                 _feed(),
                 upto.created_at <= _FIRST_SHOWN,
                 place > (upto.created_at, upto.id),
                 Message.author_id.is_distinct_from(me),
             )
+            .correlate(None)
+            .scalar_subquery()
         )
         above = select(func.max(_FIRST_SHOWN)).where(
-            Message.channel_id == channel.id, _feed(), place <= (upto.created_at, upto.id)
+            Message.channel_id == channel.id,
+            _feed(),
+            place <= (upto.created_at, upto.id),
+            or_(below.is_(None), below > _FIRST_SHOWN),
         )
-        if below is not None:
-            above = above.where(below > _FIRST_SHOWN)
         at = max(await db.scalar(above) or upto.created_at, upto.created_at)
     asked = insert(ChannelRead).values(channel_id=channel.id, user_id=me, read_at=at)
     moved = await db.scalar(
