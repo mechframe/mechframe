@@ -3,7 +3,7 @@ feature: Unread counts in community's channels, the `community` module 0.3.0 (de
 status: approved
 approved: 2026-12-13, §8's five answers, each as recommended
 plan: `dev plans/2026-12-12-side-lane-m32-owner-picks.md` §4; the owner picked the gap on 2026-12-12
-pr: — (read from GitHub just before the push)
+pr: "#259"
 ---
 
 # Contract: unread counts in community's channels
