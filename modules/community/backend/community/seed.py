@@ -19,7 +19,7 @@ _NAMESPACE = uuid.UUID("5b9e0c2a-7d41-4f3e-8a26-c1d7e94b0f63")
 CHANNELS: tuple[tuple[str, str, str, tuple[str, ...], int, tuple[str, ...]], ...] = (
     (
         "announcements",
-        "New releases and posts from the collective.",
+        "New releases and posts.",
         "roles",
         ("artist",),
         0,

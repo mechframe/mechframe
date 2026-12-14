@@ -16,8 +16,6 @@ import { Inbox } from "../Inbox";
 import { useLive } from "../live";
 import "../community.css";
 
-export const LEAD = "Talk one to one with the artists and other fans.";
-
 export default function Messages() {
   const { id = null } = useParams();
   const session = useSession();
@@ -47,7 +45,8 @@ export default function Messages() {
       <section className="mf-community-hero">
         <div className="mf-community-heading">
           <h1 className="mf-community-title">Messages</h1>
-          <p className="mf-community-lead">{LEAD}</p>
+          {/* The site's words or community's (0.3.1), as on the Community page. */}
+          <p className="mf-community-lead">{overview.data?.messages_lead ?? "\u00a0"}</p>
         </div>
         <div className="mf-community-row">
           <LinkButton to="/community" className="mf-community-button">

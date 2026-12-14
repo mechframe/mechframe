@@ -59,7 +59,7 @@ function When({ at }: { at: string }) {
   const moment = new Date(at);
   const shown = Number.isNaN(moment.getTime())
     ? at
-    : moment.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+    : moment.toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
   return <time dateTime={at}>{shown}</time>;
 }
 

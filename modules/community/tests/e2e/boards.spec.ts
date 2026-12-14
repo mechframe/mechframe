@@ -204,6 +204,10 @@ function overview(scene: Scene) {
     // 0.2.0: who's online carries each one's account; the names the board draws.
     online: { people: scene.member ? ["J Tone", "Ama", "Kofi"].map((name, k) => ({ id: ID(400 + k), name, badge: "Fan", page: null })) : [], count: 3 },
     sign_up: "open",
+    // The boards' words are Vibrant Mindz's, given by its site options (0.3.1, decision 0107).
+    lead: "Talk music, art and battles with the collective and other fans. Free to join.",
+    messages_lead: "Talk one to one with the artists and other fans.",
+    some_post: "Only the collective posts here.",
     timed_out_until: scene.timedOut ?? null,
     // The board's 0.1.x states are drawn with direct messages off (canvas 153's `directMessages` Off).
     direct_messages: scene.directMessages ?? false,
@@ -382,8 +386,8 @@ function act(within: Locator, name: string | RegExp): Locator {
   return within.getByRole("button", { name, exact: typeof name === "string" });
 }
 
-// The page writes dates in the browser's locale; the board's checks read US English (CodeRabbit on #218).
-test.use({ locale: "en-US" });
+// The page writes dates in US order whatever the browser's is (decision 0107), so this browser is a British one.
+test.use({ locale: "en-GB" });
 
 // Each test walks its board's states at two widths, some 100 reads: 3 to 9 seconds in CI, 10 to 16
 // on a PC, and past the usual 30 on one that's busy. A state that never shows still fails in 5.
@@ -1326,7 +1330,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     }));
     await page.route(
       (url) => url.pathname === "/api/community/admin/channels",
-      async (route) => (route.request().method() === "GET" ? route.fulfill({ json: { items, announceable } }) : route.fallback()),
+      async (route) => (route.request().method() === "GET" ? route.fulfill({ json: { items, announceable, artists_only: "The collective only" } }) : route.fallback()),
     );
     await page.goto("/");
     const editor = await makeUser(page.request, "community-boards-editor", { totp: true, roles: ["member", "editor", "admin"] });

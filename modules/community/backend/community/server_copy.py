@@ -21,15 +21,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from community import service
+from community import options, service
 from community.models import Channel, Message
 from community.things import things
 from kernel import refs, server_copy
 
 #: The most announcement cards a page names.
 CARDS = 20
-#: The page's line, the Community board's lead (VM Website's CM6).
-DESCRIPTION = "Talk music, art and battles with the collective and other fans. Free to join."
 
 
 def _title(heading: str, site: str) -> str:
@@ -112,13 +110,15 @@ class CommunityPages(server_copy.Pages):
         everyone = [each for each in channels if each.read == "everyone"]
         slug = params.get("slug")
         if slug is None:
+            # The page's line, as the page says it (CM6): the site's own words, or community's.
+            lead = options.given().lead
             cards = await _cards(db, everyone)
             return server_copy.Page(
                 _title("Community", site),
-                DESCRIPTION,
+                lead,
                 [
                     server_copy.h1("Community"),
-                    server_copy.p(DESCRIPTION),
+                    server_copy.p(lead),
                     server_copy.section(
                         server_copy.h2("Channels"),
                         server_copy.ul(*[_channel_item(each) for each in everyone]),
@@ -129,7 +129,7 @@ class CommunityPages(server_copy.Pages):
                     {
                         **_context(),
                         "name": "Community",
-                        "description": DESCRIPTION,
+                        "description": lead,
                         "url": hub_url,
                         "hasPart": [
                             _channel_data(
@@ -166,7 +166,7 @@ class CommunityPages(server_copy.Pages):
     async def sitemap(self, db: AsyncSession) -> Iterable[server_copy.Entry]:
         channels = [each for each in await _open(db) if each.read == "everyone"]
         return [
-            server_copy.Entry("/community", title="Community", description=DESCRIPTION),
+            server_copy.Entry("/community", title="Community", description=options.given().lead),
             *[
                 server_copy.Entry(
                     f"/community/{each.slug}",

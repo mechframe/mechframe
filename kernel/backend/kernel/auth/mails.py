@@ -22,8 +22,8 @@ from kernel.email import Template, render
 
 
 def when(at: datetime) -> str:
-    """`5 March 2026 at 09:07 UTC`."""
-    return f"{at.day} {at:%B %Y} at {at:%H:%M} UTC"
+    """`March 5, 2026 at 09:07 UTC`: US order (decision 0107)."""
+    return f"{at:%B} {at.day}, {at.year} at {at:%H:%M} UTC"
 
 
 #: A mail as a route's builder hands it to its send: subject, text, and the

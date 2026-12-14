@@ -30,9 +30,6 @@ import { MOST_UNREAD, newLineAt, recount, useMarkRead, useTabVisible } from "../
 import { initials, timedOutWords } from "../words";
 import "../community.css";
 
-const LEAD = "Talk music, art and battles with the collective and other fans. Free to join.";
-/** The page's line, as the server copy says it (`server_copy.py`): the board's lead. */
-const DESCRIPTION = LEAD;
 /** How long to wait before asking again whether a time-out past its end has ended. */
 const TIME_OUT_AGAIN = 5_000;
 /** A channel's newest page, and which read of it this is: the first since the reader opened the channel says where its "New" line goes. */
@@ -122,10 +119,10 @@ function Footer({ channel, overview, signedIn, signIn }: { channel: ChannelCard;
       </>
     );
   }
-  // CM4: "Only the collective posts here." under a channel only its roles post in.
+  // CM4: under a channel only its roles post in, the site's words for them or community's (0.3.1, `options.py`).
   return (
     <span className="mf-community-quiet">
-      {channel.post === "nobody" ? `Nobody writes here.${automatic}` : channel.post === "roles" ? `Only the collective posts here.${automatic}` : `Only some members post here.${automatic}`}
+      {channel.post === "nobody" ? `Nobody writes here.${automatic}` : channel.post === "roles" ? `${overview.some_post}${automatic}` : `Only some members can post here.${automatic}`}
     </span>
   );
 }
@@ -434,13 +431,14 @@ export default function Community() {
     <div className="mf-community-page">
       <Seo
         title={site ? `${heading} · ${site.name}` : heading}
-        description={asked && channel ? (channel.topic ?? `The #${channel.slug} channel.`) : DESCRIPTION}
+        description={asked && channel ? (channel.topic ?? `The #${channel.slug} channel.`) : (overview.data?.lead ?? "")}
         path={asked ? `/community/${asked}` : "/community"}
       />
       <section className="mf-community-hero">
         <div className="mf-community-heading">
           <h1 className="mf-community-title">Community</h1>
-          <p className="mf-community-lead">{LEAD}</p>
+          {/* The site's words or community's, from the overview: its place is kept while that's read. */}
+          <p className="mf-community-lead">{overview.data?.lead ?? "\u00a0"}</p>
         </div>
         {signedIn && dms ? (
           // DW11: Messages, read as "Messages, unread" with the mark.

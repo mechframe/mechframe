@@ -29,15 +29,15 @@
   ],
   "passkeys._added": [
     "A passkey was added to your Vibe Site account",
-    "A passkey was added to your Vibe Site account on 5 March 2026 at 09:07 UTC. It can sign in on its own.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, someone else has your password. Open this link within 7 days to remove the passkey and sign every device out:\n\nhttps://vibe.test/auth/second-factor/undo?token=UNDOTOKEN\n\nThen reset your password at https://vibe.test/sign-in.\n"
+    "A passkey was added to your Vibe Site account on March 5, 2026 at 09:07 UTC. It can sign in on its own.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, someone else has your password. Open this link within 7 days to remove the passkey and sign every device out:\n\nhttps://vibe.test/auth/second-factor/undo?token=UNDOTOKEN\n\nThen reset your password at https://vibe.test/sign-in.\n"
   ],
   "passkeys._removed": [
     "A passkey was removed from your Vibe Site account",
-    "A passkey was removed from your Vibe Site account on 5 March 2026 at 09:07 UTC, and every other device was signed out.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password now at https://vibe.test/sign-in: that signs every device out, this one too.\n"
+    "A passkey was removed from your Vibe Site account on March 5, 2026 at 09:07 UTC, and every other device was signed out.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password now at https://vibe.test/sign-in: that signs every device out, this one too.\n"
   ],
   "password_change._notice": [
     "Your Vibe Site password was changed",
-    "The password of your Vibe Site account was changed on 5 March 2026 at 09:07 UTC, and every other device was signed out.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password now at https://vibe.test/sign-in: that signs every device out, this one too.\n"
+    "The password of your Vibe Site account was changed on March 5, 2026 at 09:07 UTC, and every other device was signed out.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password now at https://vibe.test/sign-in: that signs every device out, this one too.\n"
   ],
   "resets._reset_mail": [
     "Reset your Vibe Site password",
@@ -45,7 +45,7 @@
   ],
   "resets._notice": [
     "Your Vibe Site password was reset",
-    "The password of your Vibe Site account was reset on 5 March 2026 at 09:07 UTC, and every device was signed out.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, someone can read your email: secure your mailbox first, then reset your password again at https://vibe.test/sign-in.\n"
+    "The password of your Vibe Site account was reset on March 5, 2026 at 09:07 UTC, and every device was signed out.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, someone can read your email: secure your mailbox first, then reset your password again at https://vibe.test/sign-in.\n"
   ],
   "sign_up._verify_mail": [
     "Confirm your email for Vibe Site",
@@ -61,22 +61,22 @@
   ],
   "totp._added": [
     "Two-step sign-in is on for your Vibe Site account",
-    "An authenticator app was added to your Vibe Site account on 5 March 2026 at 09:07 UTC, so signing in now asks for one of its codes too.\n\nIf that was you, there's nothing to do. Keep your recovery codes somewhere safe.\n\nIf it wasn't, someone else has your password. Open this link within 7 days to remove the authenticator app and sign every device out:\n\nhttps://vibe.test/auth/second-factor/undo?token=UNDOTOKEN\n\nThen reset your password at https://vibe.test/sign-in.\n"
+    "An authenticator app was added to your Vibe Site account on March 5, 2026 at 09:07 UTC, so signing in now asks for one of its codes too.\n\nIf that was you, there's nothing to do. Keep your recovery codes somewhere safe.\n\nIf it wasn't, someone else has your password. Open this link within 7 days to remove the authenticator app and sign every device out:\n\nhttps://vibe.test/auth/second-factor/undo?token=UNDOTOKEN\n\nThen reset your password at https://vibe.test/sign-in.\n"
   ],
   "totp._removed": [
     "Two-step sign-in is off for your Vibe Site account",
-    "The authenticator app was removed from your Vibe Site account on 5 March 2026 at 09:07 UTC, and every other device was signed out. Signing in now needs only your password.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password now at https://vibe.test/sign-in: that signs every device out, this one too. Then turn two-step sign-in on again.\n"
+    "The authenticator app was removed from your Vibe Site account on March 5, 2026 at 09:07 UTC, and every other device was signed out. Signing in now needs only your password.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password now at https://vibe.test/sign-in: that signs every device out, this one too. Then turn two-step sign-in on again.\n"
   ],
   "totp._replaced": [
     "New recovery codes for your Vibe Site account",
-    "New recovery codes were made for your Vibe Site account on 5 March 2026 at 09:07 UTC, and the old ones no longer work.\n\nIf that was you, keep the new ones somewhere safe.\n\nIf it wasn't, someone is signed in to your account: reset your password now at https://vibe.test/sign-in, which signs every device out, then make new codes.\n"
+    "New recovery codes were made for your Vibe Site account on March 5, 2026 at 09:07 UTC, and the old ones no longer work.\n\nIf that was you, keep the new ones somewhere safe.\n\nIf it wasn't, someone is signed in to your account: reset your password now at https://vibe.test/sign-in, which signs every device out, then make new codes.\n"
   ],
   "routes._mail_new_device/Firefox on Windows": [
     "New sign-in to Vibe Site",
-    "Someone signed in to your Vibe Site account from a new device (Firefox on Windows) on 5 March 2026 at 09:07 UTC.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password from the sign-in page, https://vibe.test/sign-in: that signs every device out.\n"
+    "Someone signed in to your Vibe Site account from a new device (Firefox on Windows) on March 5, 2026 at 09:07 UTC.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password from the sign-in page, https://vibe.test/sign-in: that signs every device out.\n"
   ],
   "routes._mail_new_device/unnamed": [
     "New sign-in to Vibe Site",
-    "Someone signed in to your Vibe Site account from a new device (a browser we could not name) on 5 March 2026 at 09:07 UTC.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password from the sign-in page, https://vibe.test/sign-in: that signs every device out.\n"
+    "Someone signed in to your Vibe Site account from a new device (a browser we could not name) on March 5, 2026 at 09:07 UTC.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password from the sign-in page, https://vibe.test/sign-in: that signs every device out.\n"
   ]
 }

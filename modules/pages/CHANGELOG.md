@@ -1,5 +1,9 @@
 # Changelog: pages
 
+## 0.1.3
+
+- Changed: a page's day, its "Updated" line and the one `public.ts`'s `day` writes, is in US order, "November 22, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick).
+
 ## 0.1.2
 
 - Changed (decision 0105, `dev plans/contracts/kernel-people.md`): editors' names are read through the kernel's public `kernel.people`, not the kernel's own account table, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.

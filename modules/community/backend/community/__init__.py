@@ -9,11 +9,16 @@ HTTP; the live socket (`live.py`) only tells, fanned out between processes by
 Postgres `LISTEN`/`NOTIFY`. Reports and held messages go to the kernel's
 moderation queue.
 
+`SITE_OPTIONS` is `Options` (hook 12, decision 0082): the site's own words for
+who talks there, given in its `app/site/options.py`.
 The browser loads nothing from another host, so `CSP` is empty.
 """
 
 from typing import Any
 
+from community.options import Options
+
 CSP: list[tuple[str, str] | tuple[str, str, str]] = []
 BOT_PROVIDER: Any = None
 BODY_LIMITS: tuple[tuple[str, str, int], ...] = ()
+SITE_OPTIONS = Options

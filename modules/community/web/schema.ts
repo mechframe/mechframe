@@ -465,6 +465,8 @@ export interface components {
             items: components["schemas"]["AdminChannel"][];
             /** Announceable */
             announceable: components["schemas"]["Announceable"][];
+            /** Artists Only */
+            artists_only: string | null;
         };
         /** Announceable */
         Announceable: {
@@ -603,6 +605,12 @@ export interface components {
             online: components["schemas"]["Online"];
             /** Sign Up */
             sign_up: string;
+            /** Lead */
+            lead: string;
+            /** Messages Lead */
+            messages_lead: string;
+            /** Some Post */
+            some_post: string;
             /** Timed Out Until */
             timed_out_until: string | null;
             /** Direct Messages */

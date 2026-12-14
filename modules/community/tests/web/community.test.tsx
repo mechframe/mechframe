@@ -139,6 +139,9 @@ function overview(channels: ChannelCard[], given: Partial<Community> = {}): Answ
     fans: 120,
     online: { people: [], count: 3 },
     sign_up: "open",
+    lead: "Talk with other members, live.",
+    messages_lead: "Talk one to one with other members.",
+    some_post: "Only some members can post here.",
     timed_out_until: null,
     // 0.1.x's tests run with direct messages off, as the board's 0.1.x states do.
     direct_messages: false,
@@ -223,19 +226,38 @@ describe("the Community page", () => {
     card: { heading: "New release", title: "Catalyst", line: "Album, 2026", image: null, path: "/music/catalyst" },
   });
 
+  it("says its line and who posts in the site's own words, when its code gives them", async () => {
+    routed({
+      [OVERVIEW]: overview([announcements], { lead: "Talk shop with the crew. Free to join.", some_post: "Only the crew posts here." }),
+      [messagesOf("announcements")]: page([release]),
+    });
+    renderApp({ path: "/community", modules: [community] });
+
+    expect(await screen.findByText("Talk shop with the crew. Free to join.")).toBeInTheDocument();
+    expect(screen.getByText("Only the crew posts here. New releases and posts appear by themselves.")).toBeInTheDocument();
+    expect(document.querySelector('meta[name="description"]')).toHaveAttribute("content", "Talk shop with the crew. Free to join.");
+  });
+
+  it("keeps its line's place while it reads", async () => {
+    routed({ [OVERVIEW]: () => new Promise<Answer>(() => undefined) });
+    const { container } = renderApp({ path: "/community", modules: [community] });
+    expect(await screen.findByRole("heading", { level: 1, name: "Community" })).toBeInTheDocument();
+    expect(container.querySelector(".mf-community-lead")?.textContent).toBe("\u00a0");
+  });
+
   it("shows a visitor the board's view: the heading, Join free, the channels, an announcement and who posts", async () => {
     routed({ [OVERVIEW]: overview([announcements, general, vip]), [messagesOf("announcements")]: page([release]) });
     renderApp({ path: "/community", modules: [community] });
 
     expect(await screen.findByRole("heading", { level: 1, name: "Community" })).toBeInTheDocument();
-    expect(screen.getByText("Talk music, art and battles with the collective and other fans. Free to join.")).toBeInTheDocument();
+    expect(await screen.findByText("Talk with other members, live.")).toBeInTheDocument();
     expect((await screen.findAllByRole("link", { name: "Join free" }))[0]).toHaveAttribute("href", "/sign-up?next=%2Fcommunity");
     const channels = screen.getByRole("navigation", { name: "Channels" });
     expect(within(channels).getByRole("link", { name: "announcements" })).toHaveAttribute("aria-current", "page");
     expect(within(channels).getByRole("link", { name: "vip" })).toBeInTheDocument();
     expect(await screen.findByText("Catalyst")).toBeInTheDocument();
     expect(screen.getByText("New release").closest("a")).toHaveAttribute("href", "/music/catalyst");
-    expect(screen.getByText("Only the collective posts here. New releases and posts appear by themselves.")).toBeInTheDocument();
+    expect(screen.getByText("Only some members can post here. New releases and posts appear by themselves.")).toBeInTheDocument();
     expect(screen.getByText("J Tone")).toBeInTheDocument();
     expect(screen.getByText("120 members")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -2056,6 +2078,7 @@ describe("the Channels screen", () => {
       { type: "discography.release", label: "Music" },
       { type: "blog.post", label: "Blog" },
     ],
+    artists_only: null,
   };
   const CHANNELS = "/api/community/admin/channels";
   const staff = testUser({ name: "Staff", roles: ["member", "editor"], second_factor: true, permissions: [MANAGE] });
@@ -2068,6 +2091,14 @@ describe("the Channels screen", () => {
   const card = (title: string) => screen.findByRole("region", { name: title });
   /** A row's pick button: its name starts with the channel's. */
   const pick = (slug: string) => screen.getByRole("button", { name: new RegExp(`^#${slug}(?![\\w-])`) });
+
+  it("says who posts where only the artists do in the site's own words, when its code gives them", async () => {
+    routed({ [`GET ${CHANNELS}`]: { status: 200, body: { ...listed, artists_only: "The crew only" } } });
+    renderApp({ path: "/admin/community", modules: [community], session: staff });
+    const rows = within(await screen.findByRole("list", { name: "Channels" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("The crew only");
+    expect(rows[1]).toHaveTextContent("Signed-in members");
+  });
 
   it("lists the channels with their kind and who posts, edits the first, and moves one down from its grip", async () => {
     const sent = routed({
@@ -2082,7 +2113,7 @@ describe("the Channels screen", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("#announcements");
     expect(rows[0]).toHaveTextContent("Posts by itself");
-    expect(rows[0]).toHaveTextContent("The collective only");
+    expect(rows[0]).toHaveTextContent("Artist only");
     expect(rows[1]).toHaveTextContent("Chat");
     expect(rows[1]).toHaveTextContent("Signed-in members");
     // No move buttons and no Edit buttons: the grip moves a row, the row itself opens it.

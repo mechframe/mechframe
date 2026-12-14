@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (2026-12-14)
+
+- Changed: every date on the Newsletter page is in US order, "November 22, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick).
+
 ## 0.1.1 (2026-11-26)
 
 - The Newsletter section on Settings › Site spaces its parts 18px apart, as the kernel's form cards do (VM Website Dev 22's R3).

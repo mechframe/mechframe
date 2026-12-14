@@ -131,7 +131,7 @@ function Cards() {
 
 export default function Dashboard() {
   const now = new Date();
-  const day = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const day = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   return (
     <AdminPage page="Dashboard" title={greeting(now)} lead={`${day}. Here's what needs you and how the site is doing.`}>
       <NeedsYou />

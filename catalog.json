@@ -29,7 +29,7 @@
     {
       "id": "blog",
       "name": "Blog",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "status": "experimental",
       "category": "content",
       "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -54,7 +54,7 @@
     {
       "id": "campaigns",
       "name": "Newsletter",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "comms",
       "summary": "The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.",
@@ -101,7 +101,7 @@
     {
       "id": "community",
       "name": "Community",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "status": "experimental",
       "category": "community",
       "summary": "Live channels where members talk, reply in threads and mention each other, and direct messages between members",
@@ -242,7 +242,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.7",
+      "version": "0.2.8",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -268,7 +268,7 @@
     {
       "id": "pages",
       "name": "Pages",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "status": "experimental",
       "category": "content",
       "summary": "The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.",
@@ -411,7 +411,7 @@
     {
       "id": "social",
       "name": "Social",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "comms",
       "summary": "Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.",

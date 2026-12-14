@@ -47,6 +47,21 @@ export default tseslint.config(
           selector: String.raw`TemplateElement[value.raw=/(?:^|[\s(,:])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/]`,
           message: "A colour comes from the theme: use a var(--mf-color-*) token.",
         },
+        // A date names its order: US, "December 14, 2026", whatever order the
+        // visitor's browser writes dates in (decision 0107). A date formatter given
+        // `undefined`, or a date written with no locale at all, follows the browser.
+        {
+          selector: String.raw`CallExpression[callee.property.name=/^toLocale(?:Date|Time)?String$/][arguments.0.type='Identifier'][arguments.0.name='undefined']`,
+          message: 'A date is in US order: give "en-US" (decision 0107).',
+        },
+        {
+          selector: String.raw`CallExpression[callee.property.name=/^toLocale(?:Date|Time)String$/][arguments.length=0]`,
+          message: 'A date is in US order: give "en-US" (decision 0107).',
+        },
+        {
+          selector: String.raw`:matches(CallExpression, NewExpression)[callee.property.name='DateTimeFormat'][arguments.0.type='Identifier'][arguments.0.name='undefined']`,
+          message: 'A date is in US order: give "en-US" (decision 0107).',
+        },
       ],
     },
   },

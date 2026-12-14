@@ -2,7 +2,8 @@
 
 `mail_wording.json` was recorded from the code before the move
 (`dev plans/contracts/kernel-auth-templates.md`): every builder, given the
-same fixed inputs, must still give exactly that subject and text. A site
+same fixed inputs, must still give exactly that subject and text, with the
+day in US order since decision 0107. A site
 rewords them through `create_app(emails=...)`, as it does a module's.
 """
 

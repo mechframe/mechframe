@@ -55,14 +55,14 @@ export function whyWords(why: Why, detail: string): string {
   return "Bounced";
 }
 
-/** A day as an admin reads it: "22 November 2026". */
+/** A day as an admin reads it: "November 22, 2026". */
 export function day(at: string): string {
-  return new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return new Date(at).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
 }
 
-/** A day and a time: "22 November 2026, 09:00". */
+/** A day and a time: "November 22, 2026 at 09:00 AM". */
 export function dayAndTime(at: string): string {
-  return new Date(at).toLocaleString(undefined, {
+  return new Date(at).toLocaleString("en-US", {
     day: "numeric",
     month: "long",
     year: "numeric",

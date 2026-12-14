@@ -113,11 +113,11 @@ function rolesWords(ids: readonly string[], roles: readonly Role[] | undefined):
   return ids.length ? ids.map((id) => roleName(id, roles)).join(", ") : "No role chosen";
 }
 
-/** Who posts there, as the board's rows say it: "Signed-in members", "The collective only". */
-function postWords(channel: Pick<AdminChannel, "post" | "post_roles">, roles?: readonly Role[]): string {
+/** Who posts there, as the board's rows say it: "Signed-in members", "Artist only", or the site's own words for the artists (0.3.1). */
+function postWords(channel: Pick<AdminChannel, "post" | "post_roles">, roles: readonly Role[] | undefined, artistsOnly: string | null): string {
   if (channel.post === "members") return "Signed-in members";
   if (channel.post === "nobody") return "Nobody: it posts by itself";
-  if (channel.post_roles.length === 1 && channel.post_roles[0] === "artist") return "The collective only";
+  if (artistsOnly !== null && channel.post_roles.length === 1 && channel.post_roles[0] === "artist") return artistsOnly;
   return `${rolesWords(channel.post_roles, roles)} only`;
 }
 
@@ -130,6 +130,8 @@ type RowProps = {
   dragging: string | null;
   disabled: boolean;
   roles: readonly Role[] | undefined;
+  /** The site's words for a channel only the artists post in; null names the role. */
+  artistsOnly: string | null;
   hint: string;
   onDragging: (id: string | null) => void;
   onDrop: (onto: string) => void;
@@ -137,7 +139,7 @@ type RowProps = {
   onChoose: (channel: AdminChannel) => void;
 };
 
-function ChannelRow({ channel, index, count, chosen, dragging, disabled, roles, hint, onDragging, onDrop, onMove, onChoose }: RowProps) {
+function ChannelRow({ channel, index, count, chosen, dragging, disabled, roles, artistsOnly, hint, onDragging, onDrop, onMove, onChoose }: RowProps) {
   const drop = (event: DragEvent<HTMLLIElement>) => {
     event.preventDefault();
     onDrop(channel.id);
@@ -187,7 +189,7 @@ function ChannelRow({ channel, index, count, chosen, dragging, disabled, roles, 
           <span className="mf-channels-slug">#{channel.slug}</span>{" "}
           <span className="mf-channels-kind">{channel.announces.length ? "Posts by itself" : "Chat"}</span>
         </span>{" "}
-        <span className="mf-channels-who">{postWords(channel, roles)}</span>
+        <span className="mf-channels-who">{postWords(channel, roles, artistsOnly)}</span>
       </button>
     </li>
   );
@@ -912,6 +914,7 @@ export default function AdminChannels() {
                       dragging={dragging}
                       disabled={saving}
                       roles={roles}
+                      artistsOnly={listed.data.artists_only}
                       hint={hint}
                       onDragging={setDragging}
                       onDrop={dropOnto}

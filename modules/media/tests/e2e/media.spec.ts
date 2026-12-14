@@ -153,8 +153,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     // The library's tile is the same video, named by its new file.
     await expect(page.getByRole("button", { name: new RegExp(`Recut ${title}.webm`) }).locator(`img[src*="/media/videos/${String(id)}/"]`)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Title: what the site calls it" })).toHaveValue(title);
-    await expect(page.getByRole("button", { name: "Remove" })).toBeVisible();
-    // The panel's own Replace, beside Copy link and Delete (the captions row has one for its file).
+    await expect(page.getByRole("button", { name: "Remove captions" })).toBeVisible();
+    // The panel's own Replace, beside Copy link and Delete (the captions row has Replace captions).
     await expect(page.locator(".mf-media-panel > .mf-media-actions").getByRole("button", { name: "Replace", exact: true })).toBeEnabled();
 
     // It plays the new file from the bucket, under the video's own id, with its captions.

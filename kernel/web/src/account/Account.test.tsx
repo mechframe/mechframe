@@ -570,7 +570,7 @@ describe("deleting the account", () => {
     expect(within(dialog).getByText(/Signing in before then keeps your account/)).toBeInTheDocument();
     expect(within(dialog).getByText(/ask for it first/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete my account" }));
-    expect(await screen.findByText(/Your account will be deleted on (December 24, 2026|24 December 2026)\. Sign in before then to keep it\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Your account will be deleted on December 24, 2026\. Sign in before then to keep it\./)).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/");
     });

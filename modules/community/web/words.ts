@@ -75,10 +75,10 @@ export function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-/** A moment as the reader's own locale writes it, as the kit's `when` does: "4 Dec 2026, 3:15 PM". */
+/** A moment, as the kit's `when` writes it: "Dec 4, 2026, 3:15 PM". */
 export function whenWords(iso: string): string {
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** CW3 (VM Website's Community board): while a time-out runs, the line in the composer's place. */

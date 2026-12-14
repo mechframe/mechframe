@@ -442,7 +442,7 @@ function Panel({ id, onDirty, onGone, onChanged }: PanelProps) {
         <div>
           <dt>Added</dt>
           <dd>
-            {new Date(image.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+            {new Date(image.created_at).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
             {image.uploaded_by ? ` by ${image.uploaded_by}` : ""}
           </dd>
         </div>

@@ -3,7 +3,7 @@
 `blog.post` ("Posts"), drafts too.
 
 - **A post** is live while the site shows it (`lifecycle.visible`); its line is
-  its category and the day it was published, "News, 28 November 2026", or
+  its category and the day it was published, "News, November 28, 2026", or
   "News, not published" for a draft.
 - **The picker** finds by title, drafts included, newest edit first, a page at
   a time from a cursor of its own (`<updated_at>~<id>`); a cursor that isn't
@@ -40,11 +40,11 @@ def _thumb(picture: media.Picture | None) -> str | None:
 
 
 def line(post: Post, category: dict[str, str] | None, *, live: bool) -> str:
-    """ "News, 28 November 2026": its category when it has one, and the day it
+    """ "News, November 28, 2026": its category when it has one, and the day it
     was published, or "not published" while the site doesn't show it."""
     day = post.published_at
     parts = [category["label"]] if category else []
-    parts.append(f"{day.day} {day:%B %Y}" if live and day is not None else "not published")
+    parts.append(f"{day:%B} {day.day}, {day.year}" if live and day is not None else "not published")
     text = ", ".join(parts)
     return text[:1].upper() + text[1:]
 

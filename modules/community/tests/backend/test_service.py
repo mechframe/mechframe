@@ -979,8 +979,8 @@ async def test_crawlers_read_channels_and_cards_and_no_members_words(
     assert hub is not None
     assert one is not None
     words = str(hub.words) + str(one.words)
-    # CM6: the page's line is the board's lead, as the page says it.
-    lead = "Talk music, art and battles with the collective and other fans. Free to join."
+    # The page's line, as the page says it; a site gives its own (test_options.py).
+    lead = "Talk with other members, live."
     assert hub.description == lead
     assert lead in str(hub.words)
     assert "Talk about anything" in words

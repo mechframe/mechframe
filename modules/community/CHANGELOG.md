@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1
+
+- **Words that fit any site** (decision 0107). Community spoke for the first site built with it: "Talk music, art and battles with the collective and other fans. Free to join.", "Only the collective posts here.", on Messages "Talk one to one with the artists and other fans." and, in Channels, "The collective only". It now says "Talk with other members, live.", "Only some members can post here.", "Talk one to one with other members." and the role's name, "Artist only".
+- **New: a site gives its own words** in its `app/site/options.py` (hook 12): `Options(lead=, messages_lead=, some_post=, artists_only=)` from `community.public`, each optional. The page, its description, the server copy and the sitemap all say the same line.
+- The overview answers `lead`, `messages_lead` and `some_post`, and the admin's channels `artists_only`.
+- Changed: the line a timed-out member reads gives the day in US order, "Dec 4, 2026, 3:15 PM", whatever order their browser writes dates in.
+- The development seed's `#announcements` topic is "New releases and posts."
+- **To upgrade:** `mechframe upgrade community`. A site that wants the words it had gives them as options; MODULE.md's Settings has the example.
+
 ## 0.3.0
 
 - **Unread counts in the channels** (decision 0106, `dev plans/contracts/community-unread.md`): beside each channel a signed-in member has opened, how many messages are new to them since they last read it, up to 99+; its name reads "general, 3 unread". It grows while the page is open and goes in every tab once they read the channel: its newest message on the screen, in the tab in front. It shrinks when a message they hadn't read is deleted or hidden. Scrolled up, or in another tab, the channel they have open counts too. A channel never opened counts nothing.

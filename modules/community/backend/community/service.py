@@ -35,7 +35,7 @@ from sqlalchemy import delete, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from community import reads
+from community import options, reads
 from community import text as words
 from community.models import MOST_OPEN, Channel, LastPost, Message, Presence
 from community.schemas import ChannelIn, NewMessage, Settings
@@ -1164,12 +1164,16 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
             }
         )
     artists, fans = await _artists(db)
+    said = options.given()
     return {
         "channels": cards,
         "artists": artists,
         "fans": fans,
         "online": online_for(await online_now(db), who),
         "sign_up": await _sign_up(db),
+        "lead": said.lead,
+        "messages_lead": said.messages_lead,
+        "some_post": said.some_post,
         "timed_out_until": timed_out_until(who),
         "direct_messages": (await current(db)).direct_messages,
     }
@@ -1277,6 +1281,7 @@ async def admin_channels(db: AsyncSession) -> dict[str, Any]:
     return {
         "items": [admin_view(row, counts.get(row.id, 0)) for row in rows],
         "announceable": await announceable(db),
+        "artists_only": options.given().artists_only,
     }
 
 

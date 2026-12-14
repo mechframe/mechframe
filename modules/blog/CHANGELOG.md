@@ -1,5 +1,9 @@
 # Changelog: blog
 
+## 0.1.12
+
+- Changed: every date is in US order, "November 28, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick): a post's day on the site and in the admin, and the line other modules show under its title ("News, November 28, 2026").
+
 ## 0.1.11
 
 - Changed (decision 0105, `dev plans/contracts/kernel-people.md`): authors' names and who may be one are read through the kernel's public `kernel.people`, not the kernel's own account and role tables, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.

@@ -383,7 +383,7 @@ def _chosen(kept: list[Channel], ids: list[str]) -> list[Channel]:
 
 
 def _day(when: datetime) -> str:
-    return f"{when.day} {when:%B}"
+    return f"{when:%B} {when.day}"
 
 
 def _went_before(earlier: list[Share]) -> str:

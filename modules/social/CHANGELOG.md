@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (2026-12-14)
+
+- Changed: every date is in US order, "November 24, 2026 at 09:00 AM", whatever order the reader's browser writes dates in (decision 0107; the owner's pick), and so is the day in "This already went to @you on November 24".
+
 ## 0.1.1 (2026-12-06)
 
 - Fixed (the v1.0 gate's evidence, `dev plans/2026-12-06-v1-gate-evidence.md`): `MODULE.md` heads every section SPEC 17 asks of it, now checked by `tools.validate_schemas`. Settings and env vars, Install notes, Extension points and Known limits say what What it adds and Use when said, with the install steps; From is now Source and license.

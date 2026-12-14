@@ -1,5 +1,10 @@
 # Changelog: media
 
+## 0.2.8
+
+- Changed: a video's captions have "Replace captions" and "Remove captions". They said "Replace" and "Remove", and "Replace" was also the name of the button that replaces the video's file in the same panel.
+- Changed: an image's and a video's "Added" day is in US order, "Nov 18, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick).
+
 ## 0.2.7
 
 - Changed (decision 0105, `dev plans/contracts/kernel-people.md`): uploaders' names are read through the kernel's public `kernel.people`, not the kernel's own account table, so the kernel may change them without breaking this module. Which video a cancelled replacement was for is asked through `kernel.uploads.key_of`, not read from the kernel's upload tickets. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.

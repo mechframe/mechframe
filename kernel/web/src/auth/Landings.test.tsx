@@ -305,7 +305,7 @@ describe("accepting an invite (decision 0099)", () => {
     expect(address).toHaveValue("new@site.test");
     expect(address).toHaveAttribute("readonly");
     // When it ends, and that doing nothing is fine (VM Website's IV2).
-    const ends = new Date("2027-01-01T00:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    const ends = new Date("2027-01-01T00:00:00Z").toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
     const note = screen.getByText(/^This invite works until/);
     expect(note).toHaveTextContent(`This invite works until ${ends}. Not expecting it? Close this page. Nothing happens until you create the account.`);
     expect(note.querySelector("time")).toHaveAttribute("datetime", "2027-01-01T00:00:00Z");

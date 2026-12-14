@@ -53,9 +53,9 @@ import {
 type Person = { id: string; email: string; name: string; roles: string; joined: string; seen: string };
 
 const PEOPLE: Person[] = [
-  { id: "1", email: "ann.example@mechframe.test", name: "Ann Example", roles: "Owner, Editor", joined: "12 Nov 2026", seen: "Today" },
-  { id: "2", email: "bo.sample@mechframe.test", name: "Bo Sample", roles: "Member", joined: "14 Nov 2026", seen: "Yesterday" },
-  { id: "3", email: "cy.placeholder@mechframe.test", name: "Cy Placeholder", roles: "Moderator", joined: "15 Nov 2026", seen: "2 days ago" },
+  { id: "1", email: "ann.example@mechframe.test", name: "Ann Example", roles: "Owner, Editor", joined: "Nov 12, 2026", seen: "Today" },
+  { id: "2", email: "bo.sample@mechframe.test", name: "Bo Sample", roles: "Member", joined: "Nov 14, 2026", seen: "Yesterday" },
+  { id: "3", email: "cy.placeholder@mechframe.test", name: "Cy Placeholder", roles: "Moderator", joined: "Nov 15, 2026", seen: "2 days ago" },
 ];
 
 const COLUMNS: Column<Person>[] = [

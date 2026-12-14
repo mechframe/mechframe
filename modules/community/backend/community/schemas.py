@@ -377,6 +377,12 @@ class Community(Answer):
     online: Online
     #: The kernel's sign-up mode: open, invite or closed.
     sign_up: str
+    #: The line under the page's heading, community's own or the site's (`options.py`).
+    lead: str
+    #: The same, under the Messages page's.
+    messages_lead: str
+    #: The line under a channel only some roles post in, for a reader who can't.
+    some_post: str
     #: When the reader's time-out ends, while one runs; None otherwise.
     timed_out_until: When | None
     #: Whether members can message each other (the switch): the Messages button and the cards.
@@ -420,6 +426,8 @@ class Announceable(Answer):
 class AdminChannels(Answer):
     items: list[AdminChannel]
     announceable: list[Announceable]
+    #: Who posts in a channel only the artist role does, in the site's words; None names the role.
+    artists_only: str | None
 
 
 # --- direct messages (0.2.0) -----------------------------------------------------------------

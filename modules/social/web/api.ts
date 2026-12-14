@@ -48,9 +48,9 @@ export const MODE_WORDS: Record<Mode, string> = {
   draft: "A draft in Buffer, to schedule there",
 };
 
-/** A day and a time: "24 November 2026, 09:00". */
+/** A day and a time: "November 24, 2026 at 09:00 AM". */
 export function dayAndTime(at: string): string {
-  return new Date(at).toLocaleString(undefined, {
+  return new Date(at).toLocaleString("en-US", {
     day: "numeric",
     month: "long",
     year: "numeric",

@@ -136,6 +136,9 @@ function overview(given: Partial<Community> = {}): Answer {
     fans: 120,
     online: { people: [], count: 0 },
     sign_up: "open",
+    lead: "Talk with other members, live.",
+    messages_lead: "Talk one to one with other members.",
+    some_post: "Only some members can post here.",
     timed_out_until: null,
     direct_messages: true,
     ...given,
@@ -183,6 +186,12 @@ const page = (items: MessageView[]): Answer => ({ status: 200, body: { items, be
 const member = testUser({ name: "Me" });
 
 describe("the inbox", () => {
+  it("says its line in the site's own words, when its code gives them", async () => {
+    routed({ [OVERVIEW]: overview({ messages_lead: "Talk one to one with the crew." }), "POST /api/community/live/ticket": TICKET, [INBOX]: inbox([]) });
+    renderApp({ path: "/community/messages", modules: [community], session: member });
+    expect(await screen.findByText("Talk one to one with the crew.")).toBeInTheDocument();
+  });
+
   it("lists the conversations as the board draws them, with nothing open beside them", async () => {
     routed({
       [OVERVIEW]: overview(),
@@ -196,7 +205,7 @@ describe("the inbox", () => {
     renderApp({ path: "/community/messages", modules: [community], session: member });
 
     expect(await screen.findByRole("heading", { name: "Messages", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("Talk one to one with the artists and other fans.")).toBeInTheDocument();
+    expect(await screen.findByText("Talk one to one with other members.")).toBeInTheDocument();
     const hero = screen.getByRole("heading", { name: "Messages", level: 1 }).closest("section");
     if (!hero) throw new Error("No heading's section");
     expect(within(hero).getByRole("link", { name: "Community" })).toHaveAttribute("href", "/community");

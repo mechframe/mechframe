@@ -227,7 +227,7 @@ describe("the Share card", () => {
       [`GET ${SHARES}`]: { status: 200, body: view() },
       [`POST ${SHARES}`]: () => {
         tries += 1;
-        if (tries === 1) return problem(409, "social.shared_before", "This already went to @testsite on 24 November (sent).");
+        if (tries === 1) return problem(409, "social.shared_before", "This already went to @testsite on November 24 (sent).");
         return { status: 200, body: { results: [share({})], history: [] } };
       },
     });
@@ -247,7 +247,7 @@ describe("the Share card", () => {
   it("drops Share again once the channels picked change (CodeRabbit on #152)", async () => {
     routed({
       [`GET ${SHARES}`]: { status: 200, body: view() },
-      [`POST ${SHARES}`]: problem(409, "social.shared_before", "This already went to @testsite on 24 November (sent)."),
+      [`POST ${SHARES}`]: problem(409, "social.shared_before", "This already went to @testsite on November 24 (sent)."),
     });
     const user = userEvent.setup();
     card();

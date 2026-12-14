@@ -27,7 +27,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 ## What it adds
 
 - **Routes**, under `/api/community`:
-  - `GET /` (public): the channels as the reader sees them, the artists (with their page), the fans' count, who's online (each one's account, to a signed-in reader), the sign-up mode, when the reader's time-out ends while one runs, and whether direct messages are on.
+  - `GET /` (public): the channels as the reader sees them, the artists (with their page), the fans' count, who's online (each one's account, to a signed-in reader), the sign-up mode, the page's line, Messages' and the one under a channel only some roles post in (the site's words or community's), when the reader's time-out ends while one runs, and whether direct messages are on.
   - `GET /channels/{slug}/messages?before=` and `GET /messages/{id}/thread` (as the channel): a page, a thread. The reader's own message carries its stored words (`source`) to edit from, and each channel card says who posts there (`post`). Signed in, a channel card has its `unread` count (null where nothing is counted), and the newest page where the new messages start (`new_from`).
   - `POST /channels/{slug}/read` (signed in): read up to `{message}`, or opened with nothing in it (null).
   - `POST /channels/{slug}/messages`, `PATCH` and `DELETE /messages/{id}` (a member who may post, verified; `COMMUNITY_RATE_LIMIT`): post, edit, delete.
@@ -45,6 +45,27 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 - **The settings section `community`:** `hold_new_member_links` (true), `new_member_days` (7, 1 to 90), `hold_repeats` (true), `direct_messages` (true), `badges` (`["artist"]`, the roles whose name shows beside a member's; their holders are the Artists) and `member_badge` ("Fan"). Saved through the kernel's `PUT /api/kernel/admin/settings/community` under `kernel.settings.manage`.
 - **`COMMUNITY_RATE_LIMIT`** (optional): how many messages an account may post, as count/period; `20/1m` by default (`docs/HOST-VARIABLES.md`).
 
+The site's option:
+
+- `Options(lead=, messages_lead=, some_post=, artists_only=)` in the site's `app/site/options.py` (hook 12): its own words for who talks there, each one line of up to 200 characters, and each optional.
+  - `lead`: the line under the Community page's heading, and the page's description: "Talk with other members, live." by default.
+  - `messages_lead`: the line under the Messages page's heading: "Talk one to one with other members." by default.
+  - `some_post`: under a channel only some roles post in, for a reader who can't: "Only some members can post here." by default.
+  - `artists_only`: in Channels on the admin, who posts in a channel only the `artist` role does: the role's name, "Artist only", by default.
+
+```python
+from community.public import Options
+
+OPTIONS: dict[str, object] = {
+    "community": Options(
+        lead="Talk music with the band and other fans. Free to join.",
+        messages_lead="Talk one to one with the band and other fans.",
+        some_post="Only the band posts here.",
+        artists_only="The band only",
+    )
+}
+```
+
 ## Install notes
 
 `mechframe add community`. It requires no module; a channel announces another module's type once that module gives it through `refs.py` and `kernel.lifecycle`. The socket needs nothing new on the host: each web process opens one more Postgres connection while it has sockets. In development the site's Vite proxy carries the socket (`ws: true`, in the template since 0.1.0); a site made before then adds it.
@@ -53,7 +74,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 
 - A module's type is announceable once it gives it through `refs.py` and publishes it through `kernel.lifecycle`.
 - A plan's members open an `entitled` channel once a module grants the kind `community.channel` (hook 9).
-- `public.py` holds nothing in 0.1.0.
+- `public.py`: `Options`, for the site's code (above).
 
 ## Known limits
 
@@ -63,7 +84,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 
 ## Its tests
 
-`tests/backend` holds the rules on the database: each scope and refusal, holds and dismissals, slow mode with two posts at once, replies, threads and mentions, edits and deletes, announcements, the moderation kind, refs, the server copy, export and erase, and the live hub on the real Postgres (a change after commit, per-reader views, tickets, origins, suspensions, typing, presence, limits). `tests/backend/test_reads.py` the unread counts: what counts and what doesn't, the mark with several tabs at once, and who the socket tells. `tests/backend/test_dms.py` direct messages on the database: one conversation per pair (two at once), who may read and write, blocks both ways, the switch, holds and dismissals, edits and deletes, the first-unread notice, reads, reports, a departed member, export and erase, and the socket's frames, typing and presence. `tests/contract` every route over HTTP with blog's posts as the things, a member refused every admin write, the direct messages' routes, and the socket through a real server. `tests/web` the page and the Channels screen with a fake socket: a visitor's view, a locked channel, posting, the picker, slow mode, a time-out, what the socket hears, held, edit, delete, Report, a thread, the order, new, edit, archive, restore, the settings and the Badges; `tests/web/dms.test.tsx` the inbox, a conversation, blocks and Community's ways in, an @mention's card among them. `tests/e2e/boards.spec.ts` measures the page and Channels against VM Website's boards in both themes at 1440 and 390, with an @mention's card and the Artists' links (canvas 153); `tests/e2e/dms.spec.ts` a direct message reaching the other's inbox live in two browsers, and axe on `/community`'s first view, in both themes.
+`tests/backend` holds the rules on the database: each scope and refusal, holds and dismissals, slow mode with two posts at once, replies, threads and mentions, edits and deletes, announcements, the moderation kind, refs, the server copy, export and erase, and the live hub on the real Postgres (a change after commit, per-reader views, tickets, origins, suspensions, typing, presence, limits). `tests/backend/test_reads.py` the unread counts: what counts and what doesn't, the mark with several tabs at once, and who the socket tells. `tests/backend/test_options.py` the site's own words, and the ones said without them. `tests/backend/test_dms.py` direct messages on the database: one conversation per pair (two at once), who may read and write, blocks both ways, the switch, holds and dismissals, edits and deletes, the first-unread notice, reads, reports, a departed member, export and erase, and the socket's frames, typing and presence. `tests/contract` every route over HTTP with blog's posts as the things, a member refused every admin write, the direct messages' routes, and the socket through a real server. `tests/web` the page and the Channels screen with a fake socket: a visitor's view, a locked channel, posting, the picker, slow mode, a time-out, what the socket hears, held, edit, delete, Report, a thread, the order, new, edit, archive, restore, the settings and the Badges; `tests/web/dms.test.tsx` the inbox, a conversation, blocks and Community's ways in, an @mention's card among them. `tests/e2e/boards.spec.ts` measures the page and Channels against VM Website's boards in both themes at 1440 and 390, with an @mention's card and the Artists' links (canvas 153); `tests/e2e/dms.spec.ts` a direct message reaching the other's inbox live in two browsers, and axe on `/community`'s first view, in both themes.
 
 ## Source and license
 

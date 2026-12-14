@@ -17,9 +17,9 @@ export function quoted(label: string): string {
   return `“${label}”`;
 }
 
-/** A moment, as the reader's own locale writes it: "18 Nov 2026, 21:40"; blank for no moment. */
+/** A moment, in US order like every date a person reads (decision 0107): "Nov 18, 2026, 9:40 PM"; blank for no moment. */
 export function when(iso: string | null | undefined): string {
   if (!iso) return "";
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 }

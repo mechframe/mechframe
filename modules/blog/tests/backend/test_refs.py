@@ -38,7 +38,9 @@ async def test_find_answers_drafts_too_and_leaves_out_whats_gone(db: AsyncSessio
     assert set(found) == {live.id, draft.id}
     shown = found[live.id]
     assert (shown.title, shown.path, shown.live) == ("Catalyst is out", service.path(live), True)
-    assert shown.line.endswith(f"{live.published_at.day} {live.published_at:%B %Y}")  # type: ignore[union-attr]
+    day = live.published_at
+    assert day is not None
+    assert shown.line.endswith(f"{day:%B} {day.day}, {day.year}")  # US order (decision 0107)
     hidden = found[draft.id]
     assert (hidden.path, hidden.live, hidden.line) == (None, False, "Not published")
 

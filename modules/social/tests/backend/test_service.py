@@ -120,6 +120,16 @@ async def test_two_sends_of_one_thing_at_once_share_once(
     assert len(fake.made()) == 1
 
 
+def test_a_second_share_names_the_day_month_first() -> None:
+    """US order, as every date a person reads (decision 0107)."""
+    went = Share(
+        channel_name="@testsite",
+        state="sent",
+        created_at=datetime(2026, 11, 24, 9, tzinfo=UTC),
+    )
+    assert "went to @testsite on November 24 (" in service._went_before([went])
+
+
 async def test_a_late_settings_event_keeps_a_list_checked_since(
     db: AsyncSession, channel: str
 ) -> None:

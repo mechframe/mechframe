@@ -29,11 +29,11 @@ const REFUSED = {
   "auth.email_unverified": "Confirm your email address first, with the link we sent you.",
 } as const;
 
-/** `24 December 2026`, in the person's own order. */
+/** `December 24, 2026`. */
 export function dayOf(at: string | Date): string {
   const day = typeof at === "string" ? new Date(at) : at;
   if (Number.isNaN(day.getTime())) return String(at);
-  return day.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return day.toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
 }
 
 export function DeleteAccount({ copyRef }: { copyRef?: RefObject<HTMLButtonElement | null> }) {

@@ -617,10 +617,10 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
               <span>{captionsName(video)}</span>
               <span className="mf-media-actions">
                 <Button size="small" disabled={locked} onClick={() => captionsInput.current?.click()}>
-                  Replace
+                  Replace captions
                 </Button>
                 <Button size="small" disabled={locked} onClick={() => void removeCaptions()}>
-                  Remove
+                  Remove captions
                 </Button>
               </span>
             </div>
@@ -672,7 +672,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
         <div>
           <dt>Added</dt>
           <dd>
-            {new Date(video.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+            {new Date(video.created_at).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
             {video.uploaded_by ? ` by ${video.uploaded_by.name}` : ""}
           </dd>
         </div>

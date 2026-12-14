@@ -414,7 +414,7 @@ describe("a draft's version past a captions change (Codex on #188)", () => {
     const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
 
     await userEvent.type(title, " (full set)");
-    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove captions" }));
     expect(await screen.findByRole("button", { name: "Add captions" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -515,7 +515,7 @@ describe("a captions change that crossed another's save (CodeRabbit on #188)", (
     const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
 
     await userEvent.type(title, " (full set)");
-    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove captions" }));
     expect(await screen.findByRole("button", { name: "Add captions" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 

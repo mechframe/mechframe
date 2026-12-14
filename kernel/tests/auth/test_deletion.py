@@ -368,7 +368,7 @@ async def test_asking_schedules_the_deletion_and_signs_every_device_out(site: Si
     assert (entry.actor_id, entry.subject_id, entry.result) == (person.id, person.id, "success")
     [mail] = [m for m in await _mails(site, person.email) if "deleted" in m.subject]
     assert mail.subject.endswith("will be deleted")
-    assert f"{at.day} {at:%B %Y} at {at:%H:%M} UTC" in mail.text
+    assert f"{at:%B} {at.day}, {at.year} at {at:%H:%M} UTC" in mail.text
 
 
 async def test_asking_voids_the_live_codes_and_links_but_not_an_undo_link(site: Site) -> None:
@@ -987,7 +987,7 @@ def test_the_scheduled_mail_says_when_and_how_to_keep_the_account() -> None:
     assert deletion.scheduled_mail(AT) == (
         "Your Vibe Site account will be deleted",
         "You asked to delete your Vibe Site account. It will be deleted on "
-        "5 March 2026 at 09:07 UTC, and every device has been signed out.\n\n"
+        "March 5, 2026 at 09:07 UTC, and every device has been signed out.\n\n"
         "To keep your account, sign in before then at https://vibe.test/sign-in: "
         "signing in cancels the deletion.\n\n"
         "Signing in cancels it, so if you want a copy of your data first, sign in, ask "
@@ -1003,7 +1003,7 @@ def test_the_cancelled_mail_says_the_account_stays() -> None:
     _worded()
     assert routes.cancelled_mail(AT) == (
         "Your Vibe Site account is no longer being deleted",
-        "Someone signed in to your Vibe Site account on 5 March 2026 at 09:07 UTC, so "
+        "Someone signed in to your Vibe Site account on March 5, 2026 at 09:07 UTC, so "
         "the deletion you asked for is cancelled and the account stays.\n\n"
         "If that was you, there's nothing to do. To delete your account after all, ask "
         "again on your account page.\n\n"

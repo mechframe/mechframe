@@ -37,9 +37,9 @@ export async function preview(body: string): Promise<string> {
 export const STATUS_WORDS: Record<Status, string> = { draft: "Draft", scheduled: "Scheduled", published: "Live" };
 export const STATUS_TONE = { draft: "neutral", scheduled: "info", published: "success" } as const;
 
-/** A day as a reader sees it: "22 November 2026". */
+/** A day as a reader sees it: "November 22, 2026". */
 export function day(at: string): string {
-  return new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return new Date(at).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
 }
 
 /** A post's page on the site. */
