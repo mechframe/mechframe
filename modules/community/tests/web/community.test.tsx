@@ -245,6 +245,21 @@ describe("the Community page", () => {
     expect(container.querySelector(".mf-community-lead")?.textContent).toBe("\u00a0");
   });
 
+  it.each([
+    ["while it reads", () => new Promise<Answer>(() => undefined)],
+    ["when the read fails", problem(500, "kernel.internal")],
+  ])("leaves the description the server wrote %s (CodeRabbit on #260)", async (when, answer) => {
+    for (const left of document.head.querySelectorAll('meta[name="description"]')) left.remove(); // an earlier test's
+    const wrote = document.head.appendChild(document.createElement("meta"));
+    wrote.name = "description";
+    wrote.content = "What the server wrote.";
+    routed({ [OVERVIEW]: answer });
+    renderApp({ path: "/community", modules: [community] });
+    await (when === "while it reads" ? screen.findByRole("heading", { level: 1, name: "Community" }) : screen.findByRole("button", { name: "Try again" }));
+    expect(document.querySelector('meta[name="description"]')).toHaveAttribute("content", "What the server wrote.");
+    wrote.remove();
+  });
+
   it("shows a visitor the board's view: the heading, Join free, the channels, an announcement and who posts", async () => {
     routed({ [OVERVIEW]: overview([announcements, general, vip]), [messagesOf("announcements")]: page([release]) });
     renderApp({ path: "/community", modules: [community] });

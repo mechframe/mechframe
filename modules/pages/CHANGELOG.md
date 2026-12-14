@@ -2,7 +2,7 @@
 
 ## 0.1.3
 
-- Changed: a page's day, its "Updated" line and the one `public.ts`'s `day` writes, is in US order, "November 22, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick).
+- Changed: a page's day, its "Updated" line (in the server copy too) and the one `public.ts`'s `day` writes, is in US order, "November 22, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick).
 
 ## 0.1.2
 

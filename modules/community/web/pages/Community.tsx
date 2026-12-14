@@ -429,11 +429,14 @@ export default function Community() {
 
   return (
     <div className="mf-community-page">
-      <Seo
-        title={site ? `${heading} · ${site.name}` : heading}
-        description={asked && channel ? (channel.topic ?? `The #${channel.slug} channel.`) : (overview.data?.lead ?? "")}
-        path={asked ? `/community/${asked}` : "/community"}
-      />
+      {/* Once the overview is read, as blog's post waits for its own: till then the head keeps the words the server wrote (CodeRabbit on #260). */}
+      {overview.data ? (
+        <Seo
+          title={site ? `${heading} · ${site.name}` : heading}
+          description={asked && channel ? (channel.topic ?? `The #${channel.slug} channel.`) : overview.data.lead}
+          path={asked ? `/community/${asked}` : "/community"}
+        />
+      ) : null}
       <section className="mf-community-hero">
         <div className="mf-community-heading">
           <h1 className="mf-community-title">Community</h1>

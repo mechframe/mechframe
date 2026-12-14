@@ -3,7 +3,7 @@
 - **Date:** 2026-12-14
 - **Status:** Decided; applied with its PR. The owner's picks, 2026-12-14 ("All A"), each as recommended: US dates everywhere, "Talk with other members, live." and "Only some members can post here."; then "yes to Messages", its line as "Talk one to one with other members."
 - **Context:**
-  - A date followed the reader's browser in 16 places and was in US order in others (`TimeAgo` since 2026-11-29, downloads, featured, shop's receipt), so one page could show both to a visitor whose browser writes the day first. The server wrote the day first in the security mails, in blog's line and in social's refusal, for everyone.
+  - A date followed the reader's browser in 16 places and was in US order in others (`TimeAgo` since 2026-11-29, downloads, featured, shop's receipt), so one page could show both to a visitor whose browser writes the day first. The server wrote the day first in the security mails, in blog's line and in social's refusal, for everyone, and `2026-12-14` in blog's and pages' server copies.
   - community spoke for the first site built with it: "the collective", "music, art and battles", "the artists and other fans".
   - In media, a video's panel had two buttons named "Replace": one for its file, one for its captions.
 - **Decision:**

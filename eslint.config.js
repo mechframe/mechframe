@@ -50,6 +50,9 @@ export default tseslint.config(
         // A date names its order: US, "December 14, 2026", whatever order the
         // visitor's browser writes dates in (decision 0107). A date formatter given
         // `undefined`, or a date written with no locale at all, follows the browser.
+        // The syntax can't tell a date kept in a variable from a number in
+        // `x.toLocaleString()`, so there only a date made on the spot is caught
+        // (CodeRabbit on #260).
         {
           selector: String.raw`CallExpression[callee.property.name=/^toLocale(?:Date|Time)?String$/][arguments.0.type='Identifier'][arguments.0.name='undefined']`,
           message: 'A date is in US order: give "en-US" (decision 0107).',
@@ -60,6 +63,14 @@ export default tseslint.config(
         },
         {
           selector: String.raw`:matches(CallExpression, NewExpression)[callee.property.name='DateTimeFormat'][arguments.0.type='Identifier'][arguments.0.name='undefined']`,
+          message: 'A date is in US order: give "en-US" (decision 0107).',
+        },
+        {
+          selector: String.raw`CallExpression[callee.property.name='toLocaleString'][arguments.length=0][callee.object.type='NewExpression'][callee.object.callee.name='Date']`,
+          message: 'A date is in US order: give "en-US" (decision 0107).',
+        },
+        {
+          selector: String.raw`CallExpression[callee.property.name=/^format/][callee.object.callee.property.name='DateTimeFormat'][callee.object.arguments.length=0]`,
           message: 'A date is in US order: give "en-US" (decision 0107).',
         },
       ],

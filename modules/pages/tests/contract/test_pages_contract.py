@@ -252,7 +252,7 @@ async def test_the_server_copy_of_a_live_page_its_moves_and_a_draft(browser: Bro
     assert "<h1>About us</h1>" in html
     # When it last changed, under its title (pages 0.1.1, VM Website's ask).
     assert re.search(
-        r'<h1>About us</h1><p>Updated <time datetime="\d{4}-\d{2}-\d{2}T[^"]+">\d{4}-\d{2}-\d{2}</time></p>',
+        r'<h1>About us</h1><p>Updated <time datetime="\d{4}-\d{2}-\d{2}T[^"]+">[A-Z][a-z]+ \d{1,2}, \d{4}</time></p>',
         html,
     ), html
     assert "<h2>Who</h2>" in html

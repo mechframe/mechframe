@@ -15,13 +15,13 @@ import { whenWords } from "../../../modules/community/web/words";
 import * as pages from "../../../modules/pages/web/api";
 import * as social from "../../../modules/social/web/api";
 
-// Midday in UTC, so it's the same day from Honolulu to Auckland's morning.
 const AT = "2026-12-14T15:05:00Z";
 
+// Read in UTC, so the day and the minute are the same wherever the test runs (CodeRabbit on #260).
 beforeEach(() => {
   for (const written of ["toLocaleDateString", "toLocaleString"] as const) {
     vi.spyOn(Date.prototype, written).mockImplementation(function (this: Date, order?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) {
-      return new Intl.DateTimeFormat(order ?? "en-GB", options).format(this);
+      return new Intl.DateTimeFormat(order ?? "en-GB", { timeZone: "UTC", ...options }).format(this);
     });
   }
 });
@@ -31,7 +31,7 @@ describe("a date, for a reader whose browser writes the day first", () => {
     expect(dayWords(AT)).toBe("Dec 14, 2026");
     expect(dayOf(AT)).toBe("December 14, 2026");
     expect(render(<Day at={AT} />).container).toHaveTextContent(/^Dec 14, 2026$/);
-    expect(when(AT)).toMatch(/^Dec 14, 2026, \d{1,2}:05\s[AP]M$/);
+    expect(when(AT)).toMatch(/^Dec 14, 2026, 0?3:05\sPM$/);
   });
 
   it.each([
@@ -46,10 +46,10 @@ describe("a date, for a reader whose browser writes the day first", () => {
     ["campaigns", campaigns.dayAndTime],
     ["social", social.dayAndTime],
   ])("starts with the month in %s's day and time", (_, moment) => {
-    expect(moment(AT)).toMatch(/^December 14, 2026 at \d{1,2}:05\s[AP]M$/);
+    expect(moment(AT)).toMatch(/^December 14, 2026 at 0?3:05\sPM$/);
   });
 
   it("starts with the month in community's time-out line", () => {
-    expect(whenWords(AT)).toMatch(/^Dec 14, 2026, \d{1,2}:05\s[AP]M$/);
+    expect(whenWords(AT)).toMatch(/^Dec 14, 2026, 0?3:05\sPM$/);
   });
 });

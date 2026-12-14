@@ -28,8 +28,9 @@ def _byline(card: Mapping[str, Any], post: Post) -> server_copy.Html:
     parts: list[Any] = []
     if card["author"]:
         parts.append(f"{card['author']}, ")
-    if post.published_at is not None:
-        parts.append(server_copy.time(post.published_at, f"{post.published_at:%Y-%m-%d}"))
+    day = post.published_at
+    if day is not None:
+        parts.append(server_copy.time(day, f"{day:%B} {day.day}, {day.year}"))
     parts.append(f", {card['reading_minutes']} min read")
     return server_copy.p(*parts)
 

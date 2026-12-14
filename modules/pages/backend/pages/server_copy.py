@@ -32,6 +32,7 @@ class LivePages(server_copy.Pages):
             return server_copy.Moved(await service.moved_to(db, found))
         site = await server_copy.identity(db)
         description = service.description(found)
+        day = found.updated_at
         return server_copy.Page(
             service.search_title(found, site.name),
             description,
@@ -40,7 +41,7 @@ class LivePages(server_copy.Pages):
                 # When it last changed, as the page draws it (pages 0.1.1, VM Website's ask).
                 server_copy.p(
                     "Updated ",
-                    server_copy.time(found.updated_at, f"{found.updated_at:%Y-%m-%d}"),
+                    server_copy.time(day, f"{day:%B} {day.day}, {day.year}"),
                 ),
                 server_copy.cleaned(markdown.render(found.body)),
             ),

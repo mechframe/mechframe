@@ -2,7 +2,7 @@
 
 ## 0.1.12
 
-- Changed: every date is in US order, "November 28, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick): a post's day on the site and in the admin, and the line other modules show under its title ("News, November 28, 2026").
+- Changed: every date is in US order, "November 28, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick): a post's day on the site, in its server copy and in the admin, and the line other modules show under its title ("News, November 28, 2026").
 
 ## 0.1.11
 

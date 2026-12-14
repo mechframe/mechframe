@@ -587,6 +587,10 @@ async def test_the_server_copy_answers_a_live_post_a_move_and_a_real_404(db: Asy
     assert isinstance(page, server_copy.Page)
     assert "<h1>Copy</h1>" in page.words
     assert "<strong>there</strong>" in page.words
+    # Its day in US order, as the page draws it (decision 0107; CodeRabbit on #260).
+    day = post.published_at
+    assert day is not None
+    assert f'<time datetime="{day.isoformat()}">{day:%B} {day.day}, {day.year}</time>' in page.words
     assert page.kind == "article"
     assert page.image is not None
     assert str(image) in page.image
