@@ -8,6 +8,7 @@ export const { api, useApiQuery, useApiMutation } = createApiClient<paths>();
 
 export type AdminPiece = components["schemas"]["AdminPiece"];
 export type AdminPieceList = components["schemas"]["AdminPieceList"];
+export type ArtPage = components["schemas"]["ArtPage"];
 export type Card = components["schemas"]["PieceCard"];
 export type Cards = components["schemas"]["PieceCards"];
 export type LivePiece = components["schemas"]["LivePiece"];
@@ -31,6 +32,7 @@ export const DISCIPLINES = "/api/portfolio/admin/disciplines";
 export const ARTISTS = "/api/portfolio/admin/artists";
 export const PUBLIC_LIST = "/api/portfolio/pieces";
 export const PUBLIC_DISCIPLINES = "/api/portfolio/disciplines";
+export const PUBLIC_PAGE = "/api/portfolio/art";
 
 /** The Art page, and a piece's page on the site. */
 export const ART = "/art";

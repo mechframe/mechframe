@@ -4,6 +4,6 @@
 // so roster's profile or a site's own Art page draws portfolio's pieces.
 export { PieceCard } from "./components/PieceCard";
 export type { PieceCardProps } from "./components/PieceCard";
-export { useDisciplines, usePiece, usePieces } from "./reads";
+export { useArtPage, useDisciplines, usePiece, usePieces } from "./reads";
 export { ART, bylineOf, lineOf, pathOf } from "./api";
-export type { Card as PieceCardData, Cards as PieceCards, Discipline, LivePiece, Picture as PiecePicture } from "./api";
+export type { ArtPage, Card as PieceCardData, Cards as PieceCards, Discipline, LivePiece, Picture as PiecePicture } from "./api";

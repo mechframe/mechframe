@@ -1,5 +1,11 @@
 # Changelog: portfolio
 
+## 0.1.3
+
+- **New:** `useArtPage()` in `public.ts`, the Art page's lead and commission link, for a site that draws its own Art page (VM Website's PF3).
+- Fixed, to VM Website's board of Collective › Portfolio: 18 px under the note about pieces with no artist, where there was none (PF1); and "No photo yet" is as big as a picture, not 4 px bigger each way (PF2), "No picture yet" in the editor too.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.2
 
 - Changed (decision 0105, `dev plans/contracts/kernel-people.md`): artists' names and who may be one are read through the kernel's public `kernel.people`, not the kernel's own account and role tables, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.

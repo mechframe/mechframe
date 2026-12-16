@@ -63,7 +63,7 @@ function standIn(tag: string, discipline: { slug: string; label: string }) {
     has_video: true,
     path: piece.path,
   };
-  const draft = { ...piece, id: "21111111-1111-4111-8111-111111111111", title: `A draft ${tag}`, slug: `draft-${tag}`, artist: null, status: "draft" as const, published_at: null, path: null, video: null };
+  const draft = { ...piece, id: "21111111-1111-4111-8111-111111111111", title: `A draft ${tag}`, slug: `draft-${tag}`, artist: null, image_id: null, picture: null, status: "draft" as const, published_at: null, path: null, video: null };
   return { slug, piece, card, draft };
 }
 
@@ -115,7 +115,34 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     // Only the uncredited draft is there yet: none has an artist.
     await expect(page.getByText("No piece has an artist yet")).toBeVisible();
     const grid = page.getByRole("list", { name: "Pieces" });
-    await expect(grid.getByRole("button", { name: new RegExp(`^Edit A draft ${tag}`) })).toContainText("No artist");
+    const tile = grid.getByRole("button", { name: new RegExp(`^Edit No photo yet A draft ${tag}`) });
+    await expect(tile).toContainText("No artist");
+    // VM Website's PF1 and PF2: 18px under the note, and "No photo yet" a square as wide as the
+    // tile's inside, so the tile is as high as its neighbours.
+    for (const size of WIDTHS) {
+      await page.setViewportSize(size);
+      const measured = await page.evaluate(() => {
+        const box = (name: string) => {
+          const found = document.querySelector(name);
+          if (!found) throw new Error(`No ${name}`);
+          return found.getBoundingClientRect();
+        };
+        const tileAt = document.querySelector(".mf-portfolio-tile") as HTMLElement;
+        const style = getComputedStyle(tileAt);
+        const photo = box(".mf-portfolio-tile .mf-portfolio-no-photo");
+        return {
+          gap: box(".mf-portfolio-board").top - box(".mf-attention").bottom,
+          inside: tileAt.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+          width: photo.width,
+          height: photo.height,
+        };
+      });
+      const at = `${String(size.width)}px`;
+      expect.soft(measured.gap, at).toBeCloseTo(18, 0);
+      expect.soft(measured.width, at).toBeCloseTo(measured.inside, 0);
+      expect.soft(measured.height, at).toBeCloseTo(measured.width, 0);
+    }
+    await page.setViewportSize(WIDTHS[0]);
 
     await page.getByRole("button", { name: "Add a piece" }).click();
     const picker = page.getByRole("dialog", { name: "Choose the new piece's picture" });

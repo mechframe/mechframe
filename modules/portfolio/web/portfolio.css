@@ -197,6 +197,11 @@
   align-items: start;
 }
 
+/* With the note over it, the board's 18px; without, the page's own room is enough. */
+.mf-attention + .mf-portfolio-board {
+  margin-top: 18px;
+}
+
 @media (min-width: 60rem) {
   .mf-portfolio-board {
     grid-template-columns: minmax(0, 1fr) 320px;
@@ -253,7 +258,9 @@
   margin-bottom: var(--mf-space-1);
 }
 
+/* Its border is inside its square, so it's no bigger than a picture. */
 .mf-portfolio-no-photo {
+  box-sizing: border-box;
   border: 1px dashed var(--mf-color-border-strong);
   font: var(--mf-type-small);
   color: var(--mf-color-text-muted);

@@ -9,11 +9,12 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { renderApp, testUser } from "@/kernel/testing";
+import { renderApp, renderWithKernel, testUser } from "@/kernel/testing";
 
 import { joined, lineOf, type AdminPiece, type Card, type LivePiece } from "../../web/api";
 import { blank, problems, slugFor } from "../../web/editing";
 import portfolio from "../../web/module.web";
+import { useArtPage } from "../../web/public";
 
 type Answer = { status: number; body?: unknown };
 type Answers = Record<string, Answer | ((request: Request) => Answer | Promise<Answer>)>;
@@ -483,6 +484,16 @@ describe("the Art page", () => {
     expect(await screen.findByText("The disciplines couldn't be loaded.")).toBeInTheDocument();
     expect(screen.getByText("The Art page's words couldn't be loaded.")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(2);
+  });
+
+  it("gives a site's own page its words and commission link (VM Website's PF3)", async () => {
+    routed({ "GET /api/portfolio/art": { status: 200, body: { lead: "From the collective.", commission_link: "/contact" } } });
+    function Own() {
+      const page = useArtPage();
+      return <p>{page.data ? `${page.data.lead} ${page.data.commission_link}` : "Loading…"}</p>;
+    }
+    renderWithKernel(<Own />);
+    expect(await screen.findByText("From the collective. /contact")).toBeInTheDocument();
   });
 
   it("answers a piece that isn't live with the site's not-found page", async () => {

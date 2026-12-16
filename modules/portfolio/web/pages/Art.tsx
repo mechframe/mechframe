@@ -14,9 +14,9 @@ import { ApiProblem, Button, LoadError, NotFound, Seo, buttonClass, useSite } fr
 import { Embed } from "@/modules/embeds/public";
 import { Picture } from "@/modules/media/public";
 
-import { ART, bylineOf, lineOf, pathOf, useApiQuery, type LivePiece } from "../api";
+import { ART, bylineOf, lineOf, pathOf, type LivePiece } from "../api";
 import { PieceCard } from "../components/PieceCard";
-import { useDisciplines, usePiece, usePieces } from "../reads";
+import { useArtPage, useDisciplines, usePiece, usePieces } from "../reads";
 import "../portfolio.css";
 
 type Came = { from?: string } | null;
@@ -88,7 +88,7 @@ export default function Art() {
   // At a piece's address the grid stays the list it came from; else the address's own.
   const fromList = slug ? (came?.from ?? ART) : location.pathname;
   const discipline = slug ? (fromList.startsWith(`${ART}/`) ? fromList.slice(ART.length + 1) : "") : (params.discipline ?? "");
-  const page = useApiQuery("get", "/api/portfolio/art");
+  const page = useArtPage();
   const disciplines = useDisciplines();
   const pieces = usePieces({ discipline });
   const piece = usePiece(slug);

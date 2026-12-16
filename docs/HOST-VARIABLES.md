@@ -383,7 +383,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.2 (experimental)
+### `portfolio` 0.1.3 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 

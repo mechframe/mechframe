@@ -1,10 +1,10 @@
 // portfolio's public reads as hooks (`dev plans/contracts/portfolio.md` §2): the
-// live pieces a page at a time, one live piece, and the disciplines with
-// something live. The Art page reads through these, and so does a site's own
+// live pieces a page at a time, one live piece, the disciplines with something
+// live, and the Art page's own words. The Art page reads through these, and so does a site's own
 // page or a module that lists portfolio in `requires` (`public.ts`, decision 0057).
 import { useInfiniteQuery } from "@tanstack/react-query";
 
-import { PUBLIC_DISCIPLINES, PUBLIC_LIST, api, useApiQuery } from "./api";
+import { PUBLIC_DISCIPLINES, PUBLIC_LIST, PUBLIC_PAGE, api, useApiQuery } from "./api";
 
 /** The live pieces, newest first, a page at a time, of one discipline when it's named. */
 export function usePieces({ discipline = "" }: { discipline?: string } = {}) {
@@ -29,4 +29,9 @@ export function usePiece(slug: string) {
 /** The disciplines with something live, in the order staff set. */
 export function useDisciplines() {
   return useApiQuery("get", PUBLIC_DISCIPLINES);
+}
+
+/** The Art page's lead and the link to commission work, as Settings has them; each "" when unset. */
+export function useArtPage() {
+  return useApiQuery("get", PUBLIC_PAGE);
 }

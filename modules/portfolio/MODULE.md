@@ -49,7 +49,7 @@ They're saved on Settings under `kernel.settings.manage`, as every module's are.
 ## Extension points
 
 - Backend `public.py`: `async def piece_cards(db, ids) -> list[PieceCard]` (live ones, in the order given) and `async def pieces_by(db, artist_id, *, limit=24) -> list[PieceCard]`, for roster's profile and a shop's listing.
-- Web `public.ts`: `PieceCard`, `usePieces({ discipline })`, `usePiece(slug)`, `useDisciplines()`, `pathOf`, `lineOf`, `bylineOf`, and the types `PieceCardData`, `PieceCards`, `LivePiece`, `Discipline` and `PiecePicture`.
+- Web `public.ts`: `PieceCard`, `usePieces({ discipline })`, `usePiece(slug)`, `useDisciplines()`, `useArtPage()` (the Art page's lead and commission link), `pathOf`, `lineOf`, `bylineOf`, and the types `ArtPage`, `PieceCardData`, `PieceCards`, `LivePiece`, `Discipline` and `PiecePicture`.
 - `refs.py` gives `portfolio.piece` to any module that points at things through `kernel.refs`, such as `featured`.
 
 ## Known limits
