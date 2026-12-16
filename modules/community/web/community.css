@@ -205,11 +205,19 @@
 
 .mf-community-channel-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 18px 24px;
   border-bottom: 1px solid var(--mf-color-border);
+}
+
+.mf-community-channel-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .mf-community-channel-title {
@@ -223,6 +231,63 @@
 .mf-community-topic {
   font-size: 15px;
   color: var(--mf-color-text-muted);
+}
+
+/* Pinned (canvas 176): the button at the head's right, 40px high over a 27px line, so the head
+   keeps its height with it or without. */
+.mf-community-pins-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 40px;
+  margin: -6px 0 -7px;
+  padding: 0 16px;
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-pill);
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--mf-color-text-strong);
+  cursor: pointer;
+}
+
+.mf-community-pins-button:hover {
+  border-color: var(--mf-color-accent);
+  color: var(--mf-color-accent);
+}
+
+/* Words on the tinted ground stay strong under the pointer, where the board turns them too: Machined
+   Light's accent is 4.0 to 1 on it. */
+.mf-community-pins-button[aria-expanded="true"]:hover,
+.mf-community-pins-count {
+  color: var(--mf-color-text-strong);
+}
+
+.mf-community-pins-button[aria-expanded="true"],
+.mf-community-pins-count {
+  background: color-mix(in srgb, var(--mf-color-text-strong) 7%, transparent);
+}
+
+.mf-community-pins-count {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  margin-right: -4px;
+  padding: 0 7px;
+  border-radius: var(--mf-radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .mf-community-body {
@@ -285,6 +350,14 @@
   border-radius: 12px;
   outline: 1px dashed var(--mf-color-border-strong);
   outline-offset: 8px;
+}
+
+/* Shown from the list of pinned messages: on a ground of its own, nothing around it moved. */
+.mf-community-message[data-found="true"] {
+  margin: -10px -12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mf-color-text-strong) 7%, transparent);
 }
 
 /* A member's mark: a dashed ring on the canvas, the person drawn in it. */
@@ -374,6 +447,16 @@
 }
 
 .mf-community-time {
+  font-size: 14px;
+  color: var(--mf-color-text-muted);
+}
+
+/* "Pinned" beside a message's time, and "Pinned by" under one in the list. */
+.mf-community-pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
   font-size: 14px;
   color: var(--mf-color-text-muted);
 }
@@ -478,6 +561,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+/* A row with no Fire pill in front: its first word under the message's own. */
+.mf-community-actions--flush {
+  margin-left: -10px;
 }
 
 .mf-community-act {
@@ -1005,6 +1093,93 @@
   display: none;
 }
 
+/* The pinned messages (canvas 176): a panel over the feed's right side, as high as it needs. */
+.mf-community-pins {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 6;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 16px);
+  overflow: hidden;
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: 16px;
+  background: var(--mf-color-surface-raised);
+  box-shadow: var(--mf-shadow-lifted);
+}
+
+.mf-community-pins-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 18px;
+  border-bottom: 1px solid var(--mf-color-border);
+}
+
+.mf-community-pins-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-community-pins-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 18px;
+}
+
+.mf-community-pins-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-community-pin {
+  display: flex;
+  gap: 14px;
+  padding: 18px 0;
+}
+
+.mf-community-pin + .mf-community-pin {
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-community-pin .mf-community-main {
+  gap: 8px;
+}
+
+.mf-community-pins-none,
+.mf-community-pins-loading,
+.mf-community-pins-failed {
+  margin: 0;
+  padding: 18px 0;
+  color: var(--mf-color-text);
+}
+
+.mf-community-pins-loading {
+  color: var(--mf-color-text-muted);
+}
+
+.mf-community-pins-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.mf-community-pins-failed p {
+  margin: 0;
+}
+
 /* Delete and Report: the kit's dialog in the page's look, 512px, 28px in, its title the display
    face. 16px from a phone's edges: the browser's own modal max-width would take 2em. */
 .mf-community-page .mf-dialog {
@@ -1181,6 +1356,7 @@
 
   /* A wide action keeps its words: Cancel has no icon (CodeRabbit on #218). */
   .mf-community-act:not(.mf-community-act--wide) .mf-community-act-label,
+  .mf-community-pins-word,
   .mf-community-send-label {
     position: absolute;
     width: 1px;
@@ -1193,6 +1369,17 @@
   .mf-community-send {
     width: 52px;
     padding: 0;
+  }
+
+  /* The pinned messages take the feed's whole box, on its own ground. */
+  .mf-community-pins {
+    inset: 0;
+    width: auto;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    background: var(--mf-color-surface);
+    box-shadow: none;
   }
 }
 

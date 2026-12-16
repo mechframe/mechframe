@@ -12,16 +12,20 @@
 // or Reply and Report, no reactions or threads; its delete goes for both. In a channel, a
 // member's name opens their card (`Person.tsx`) for a reader who may send a message, and so
 // does an @mention in the words (DM2, 0.2.1), its card under them.
+//
+// A pinned one (0.4.0, canvas 176) says so beside its time; who may pin there has Pin or Unpin
+// after Reply in thread, and on an announcement's card, which has no other action.
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ApiProblem, Button, Dialog, ReactionParts, TextArea, TimeAgo, useToast } from "@/kernel";
 
-import { DIRECT, DM_MESSAGE, MESSAGE, MOST, ONE, api, editable, type Author, type MessageView } from "./api";
+import { DIRECT, DM_MESSAGE, MESSAGE, MOST, ONE, api, editable, type Author, type Card, type MessageView } from "./api";
 import { Mark, type MarkName } from "./icons";
 import { apply, applyDm } from "./live";
 import { Badge, MentionName, PersonCard, PersonName } from "./Person";
+import { usePinning } from "./pinning";
 import { ReportButton } from "./Report";
 import { fromMentions, initials, toMentions, type Mention } from "./words";
 
@@ -34,6 +38,10 @@ type Props = {
   /** Whether the reader may write here now: Reply, Reply in thread and Edit show only then. */
   canPost: boolean;
   signedIn: boolean;
+  /** Whether the reader may pin and unpin in the channel now. */
+  canPin?: boolean;
+  /** Just shown from the list of pinned messages: drawn on a ground of its own. */
+  found?: boolean;
   /** The Artists' accounts: their badge's dot is the accent's. */
   artists: ReadonlySet<string>;
   /** In a thread's panel, where a message has no thread of its own. */
@@ -98,7 +106,7 @@ function element(node: Node, people: ReadonlyMap<string, Author>, place: string,
  * mention of someone still there opens their card under the words (DM2). The same words keep
  * the same nodes, so a reader's selection stays as the page draws again.
  */
-function Words({ html, mentions, place }: { html: string; mentions: readonly Author[]; place: string }) {
+export function Words({ html, mentions, place }: { html: string; mentions: readonly Author[]; place: string }) {
   const drawn = useMemo(() => {
     const parsed = new DOMParser().parseFromString(html, "text/html").body;
     const people = new Map(mentions.flatMap((person) => (person.id ? [[person.id, person] as const] : [])));
@@ -112,7 +120,34 @@ function Words({ html, mentions, place }: { html: string; mentions: readonly Aut
   );
 }
 
-export function Message({ message, slug, canPost, signedIn, artists, inThread = false, onReply, onThread, conversation }: Props) {
+/** The mark before a message: the author's initials in the accent's circle, or a member's ring with the person in it. */
+export function AuthorMark({ name, initialled }: { name: string; initialled: boolean }) {
+  return initialled ? (
+    <span className="mf-community-mark mf-community-mark--site" aria-hidden="true">
+      {initials(name)}
+    </span>
+  ) : (
+    <span className="mf-community-mark" aria-hidden="true">
+      <Mark name="person" size={20} />
+    </span>
+  );
+}
+
+/** An announcement: what went live, a link to it. */
+export function AnnouncementCard({ card }: { card: Card }) {
+  return (
+    <a className="mf-community-card" href={card.path ?? undefined}>
+      {card.image ? <img src={card.image} alt="" width={72} height={72} loading="lazy" /> : null}
+      <span className="mf-community-card-words">
+        <span className="mf-community-card-heading">{card.heading}</span>
+        <span className="mf-community-card-title">{card.title}</span>
+        {card.line ? <span className="mf-community-card-line">{card.line}</span> : null}
+      </span>
+    </a>
+  );
+}
+
+export function Message({ message, slug, canPost, signedIn, canPin = false, found = false, artists, inThread = false, onReply, onThread, conversation }: Props) {
   const client = useQueryClient();
   const toast = useToast();
   const ids = useId();
@@ -121,6 +156,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const deleteRef = useRef<HTMLButtonElement>(null);
+  const setPinned = usePinning(slug);
   const { author, card } = message;
 
   if (message.html === null && card === null) {
@@ -204,17 +240,20 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
     setEditing(fromMentions(message.source ?? "", message.html ?? ""));
   };
 
+  const pin =
+    canPin && !inThread && !message.held && !conversation ? (
+      <Act icon={message.pinned ? "unpin" : "pin"} label={message.pinned ? "Unpin" : "Pin"} onClick={() => void setPinned(message, !message.pinned)} />
+    ) : null;
+
   return (
-    <li className={card ? "mf-community-message mf-community-message--card" : "mf-community-message"} id={`message-${message.id}`}>
-      {initialled ? (
-        <span className="mf-community-mark mf-community-mark--site" aria-hidden="true">
-          {initials(name)}
-        </span>
-      ) : (
-        <span className="mf-community-mark" aria-hidden="true">
-          <Mark name="person" size={20} />
-        </span>
-      )}
+    <li
+      className={card ? "mf-community-message mf-community-message--card" : "mf-community-message"}
+      id={`message-${message.id}`}
+      // Where "Show in the channel" puts the reader.
+      tabIndex={(message.pinned || found) && !inThread ? -1 : undefined}
+      data-found={found ? "true" : undefined}
+    >
+      <AuthorMark name={name} initialled={initialled} />
       <div className="mf-community-main">
         {/* The name row holds the member's card, under it (a div: the card is one). */}
         <div className="mf-community-head">
@@ -222,6 +261,12 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
           {author ? <Badge author={author} artists={artists} /> : null}
           <TimeAgo at={message.at} className="mf-community-time" />
           {message.edited ? <span className="mf-community-time">(edited)</span> : null}
+          {message.pinned ? (
+            <span className="mf-community-pinned">
+              <Mark name="pin" size={14} />
+              Pinned
+            </span>
+          ) : null}
           {author && !conversation ? <PersonCard person={author} place={`${copy}-message-${message.id}`} /> : null}
         </div>
         {message.reply_to ? (
@@ -265,14 +310,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
             </div>
           </div>
         ) : card ? (
-          <a className="mf-community-card" href={card.path ?? undefined}>
-            {card.image ? <img src={card.image} alt="" width={72} height={72} loading="lazy" /> : null}
-            <span className="mf-community-card-words">
-              <span className="mf-community-card-heading">{card.heading}</span>
-              <span className="mf-community-card-title">{card.title}</span>
-              {card.line ? <span className="mf-community-card-line">{card.line}</span> : null}
-            </span>
-          </a>
+          <AnnouncementCard card={card} />
         ) : (
           <Words html={message.html ?? ""} mentions={message.mentions} place={`${copy}-mention-${message.id}`} />
         )}
@@ -282,6 +320,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
             {HELD}
           </p>
         ) : null}
+        {card && pin ? <div className="mf-community-actions mf-community-actions--flush">{pin}</div> : null}
         {!editing && !card ? (
           <div className="mf-community-actions">
             {!message.held && !conversation ? <ReactionParts type={MESSAGE} id={message.id} keys={["fire"]} small /> : null}
@@ -304,6 +343,7 @@ export function Message({ message, slug, canPost, signedIn, artists, inThread = 
                 }}
               />
             ) : null}
+            {pin}
             {/* CM17: Edit only while the reader may write, as Reply. */}
             {canPost && editable(message) ? <Act icon="pencil" label="Edit" onClick={startEditing} /> : null}
             {message.mine ? (

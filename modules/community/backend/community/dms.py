@@ -232,6 +232,7 @@ async def views(
                 "mentions": [],
                 "mine": mine,
                 "held": row.status == "held" and mine,
+                "pinned": False,
             }
         )
     return drawn

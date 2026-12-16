@@ -1,6 +1,6 @@
 // community measured against VM Website's boards (canvas 149; canvas 151 for 0.1.3's CM7 to
 // CM16 and CA9 to CA11; canvas 153 for 0.2.1's DM2 and CM3's links; canvas 174 for 0.3.0's
-// unread counts and "New" line): the guest Community page (its take of 0.1.0, CM1 to CM6), the Community board's signed-in states (the words CW1 to
+// unread counts and "New" line; canvas 176 for 0.4.0's pinned messages): the guest Community page (its take of 0.1.0, CM1 to CM6), the Community board's signed-in states (the words CW1 to
 // CW4, confirmed by the owner on 2026-12-04) and AdminChannels (CA1 to CA5), in both themes
 // at 1440 and at a phone's 390. community's reads are answered here with the boards' own
 // stand-ins, as VM Website's parity helper answers them, and the live socket opens with no
@@ -164,6 +164,8 @@ function channel(slug: string, k: number, member: boolean): Channel {
     slow_seconds: 0,
     wait_seconds: 0,
     unread: member ? 0 : null,
+    pins: 0,
+    can_pin: false,
   };
 }
 
@@ -176,6 +178,13 @@ type Scene = {
   empty?: boolean;
   /** Where the member's unread messages start: the channel's message by its place (canvas 174). */
   newFrom?: number;
+  /** The channel's messages pinned, by their places, the newest pin first (canvas 176); "failed" or
+   * "slow", its list's read. Each channel's card says how many. */
+  pins?: number[];
+  pinsRead?: "failed" | "slow";
+  canPin?: boolean;
+  /** A pin refused: the channel has ten. */
+  pinsFull?: boolean;
   timedOut?: string | null;
   /** A message's send answered with this status, or the message. */
   sendFails?: boolean;
@@ -189,6 +198,7 @@ type Scene = {
 
 function overview(scene: Scene) {
   const channels = SLUGS.map((slug, k) => channel(slug, k, scene.member)).map(scene.channels ?? ((each) => each));
+  if (scene.pins) for (const each of channels) Object.assign(each, { pins: scene.pins.length, can_pin: scene.canPin ?? false });
   if (scene.locked) {
     channels.push({
       ...channel(LOCKED, 9, scene.member),
@@ -220,7 +230,7 @@ const J_TONE = { id: ID(200), name: "J Tone", badge: "Artist", page: null };
 const WORDS = "<p>[Message]</p>";
 
 function message(k: number, fields: Record<string, unknown>) {
-  return { id: ID(400 + k), at: AT(k), edited: false, author: null, html: null, source: null, reply_to: null, thread: null, thread_id: null, card: null, mentions: [], mine: false, held: false, ...fields };
+  return { id: ID(400 + k), at: AT(k), edited: false, author: null, html: null, source: null, reply_to: null, thread: null, thread_id: null, card: null, mentions: [], mine: false, held: false, pinned: false, ...fields };
 }
 
 const card = (k: number, heading: string, title: string, line: string, to: string) => message(k, { author: SITE, card: { heading, title, line, image: null, path: to } });
@@ -253,6 +263,11 @@ function chat(scene: Scene) {
     items.push(message(15, { author: FAN(4), html: "<p>Held</p>", source: "Held", at: new Date().toISOString(), mine: true, held: true }));
   }
   return items;
+}
+
+/** The channel's messages as the scene has them, pinned ones marked. */
+function feedOf(scene: Scene, slug: string) {
+  return (slug === "announcements" ? ANNOUNCEMENTS : chat(scene)).map((each, k) => ({ ...each, pinned: scene.pins?.includes(k) ?? false }));
 }
 
 // --- The Messages board's stand-ins (VM Website's parity/messages.mjs) -----------------------
@@ -329,9 +344,34 @@ async function standIns(page: Page, scene: () => Scene): Promise<{ socket: () =>
           if (now.sendFails) return route.fulfill({ status: 500, json: { type: "about:blank", title: "Internal Server Error", status: 500 } });
           return route.fulfill({ status: 201, json: message(30, { author: FAN(4), html: "<p>Sent</p>", mine: true }) });
         }
-        const items = now.empty ? [] : parts[4] === "announcements" ? ANNOUNCEMENTS : chat(now);
+        const items = now.empty ? [] : feedOf(now, parts[4] ?? "");
         const start = now.newFrom === undefined ? undefined : items[now.newFrom];
         return route.fulfill({ json: { items, before: null, new_from: start ? { id: start.id, at: start.at } : null } });
+      }
+      if (parts[3] === "channels" && parts[5] === "pins") {
+        if (now.pinsRead === "slow") return; // never answered: the list says it's loading
+        if (now.pinsRead === "failed") return route.fulfill({ status: 404, json: { type: "about:blank", title: "Not found", status: 404, code: "community.not_found" } });
+        const items = feedOf(now, parts[4] ?? "");
+        const pins = (now.pins ?? []).flatMap((place, k) => {
+          const pinned = items[place];
+          // The last was pinned by someone who has left since.
+          return pinned ? [{ message: pinned, pinned_at: AT(60 - k), by: k > 0 && k === (now.pins?.length ?? 0) - 1 ? null : "Dana" }] : [];
+        });
+        return route.fulfill({ json: { items: pins } });
+      }
+      if (parts[3] === "messages" && parts[5] === "pin") {
+        const places = now.pins ?? [];
+        const place = feedOf(now, "general").findIndex((each) => each.id === parts[4]);
+        if (method === "DELETE") {
+          now.pins = places.filter((each) => each !== place);
+          return route.fulfill({ status: 204 });
+        }
+        if (now.pinsFull) {
+          const detail = "This channel has 10 pinned messages, the most it can have. Unpin one first.";
+          return route.fulfill({ status: 409, contentType: "application/problem+json", json: { type: "about:blank", title: "Conflict", status: 409, code: "community.pins_full", detail } });
+        }
+        now.pins = [place, ...places];
+        return route.fulfill({ json: { message: feedOf(now, "general")[place], pinned_at: AT(90), by: "Dana" } });
       }
       if (parts[3] === "channels" && parts[5] === "read") return route.fulfill({ status: 204 });
       if (parts[3] === "messages" && parts[5] === "thread") return route.fulfill({ json: THREAD });
@@ -1027,6 +1067,206 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await page.goto("/community/general");
       await theme(page, name, canvas);
       await expect.soft(page.getByRole("list", { name: "Messages in #general" }).getByRole("listitem").first()).toHaveText("New");
+    }
+  });
+
+  test(`the pinned messages sit as canvas 176 draws them (${name})`, async ({ page }) => {
+    let scene: Scene = { member: true };
+    await standIns(page, () => scene);
+    await signInMember(page, "community-boards-pins");
+    const feed = (slug = "general") => page.getByRole("list", { name: `Messages in #${slug}` }).getByRole("listitem");
+    const head = page.locator(".mf-community-channel-head");
+    const opens = page.getByRole("button", { name: /^Pinned( ?, \d+ messages?)?$/ });
+    const panel = page.getByRole("region", { name: "Pinned messages" });
+    const open = async (slug = "general") => {
+      await page.goto(`/community/${slug}`);
+      await theme(page, name, canvas);
+      await expect(feed(slug).first()).toBeVisible();
+    };
+
+    for (const size of WIDTHS) {
+      const at = `${String(size.width)}px`;
+      const phone = size.width <= 560;
+      await page.setViewportSize(size);
+
+      // Nothing pinned: no button, and how high the head is.
+      scene = { member: true };
+      await open();
+      await expect(opens).toHaveCount(0);
+      const bare = (await boxOf(head, "the head")).height;
+
+      // "Pinned, can pin": the button at the head's right, which keeps its height; "Pinned" beside
+      // the time; Pin and Unpin after Reply in thread and before Report.
+      scene = { member: true, pins: [2, 0, 1], canPin: true };
+      await open();
+      const tokens = await colours(page);
+      const ground = await tint(page, "text-strong", 7);
+      await expect(opens).toHaveAccessibleName(/^Pinned ?, 3 messages$/);
+      const count = opens.getByText("3", { exact: true });
+      const drawn = await boxesOf(page, { head, opens, count, icon: opens.locator("svg") });
+      expect.soft(drawn.head.height, at).toBeCloseTo(bare, 0);
+      expect.soft(drawn.opens.height, at).toBeCloseTo(40, 0);
+      expect.soft(drawn.head.x + drawn.head.width - drawn.opens.x - drawn.opens.width, at).toBeCloseTo(await px(head, "padding-right"), 0);
+      expect.soft(drawn.icon.width, at).toBeCloseTo(16, 0);
+      expect.soft(drawn.count.height, at).toBeCloseTo(22, 1);
+      expect.soft(drawn.count.width, at).toBeGreaterThanOrEqual(22);
+      expect.soft(drawn.opens.x + drawn.opens.width - drawn.count.x - drawn.count.width, at).toBeCloseTo(13, 0); // 16 and 1, less 4
+      expect.soft(await styleOf(opens, ["border-top-width", "border-top-color", "border-top-left-radius", "background-color", "color", "font-size", "font-weight", "line-height", "column-gap", "padding-left"]), at).toEqual({
+        "border-top-width": "1px",
+        "border-top-color": tokens.line2,
+        "border-top-left-radius": "999px",
+        "background-color": await computed(page, "background-color", "transparent"),
+        color: tokens.strong,
+        "font-size": "15px",
+        "font-weight": "600",
+        "line-height": "22.5px",
+        "column-gap": "8px",
+        "padding-left": "16px",
+      });
+      expect.soft(await styleOf(count, ["background-color", "font-size", "font-weight", "line-height", "font-variant-numeric"]), at).toEqual({
+        "background-color": ground,
+        "font-size": "13px",
+        "font-weight": "600",
+        "line-height": "13px",
+        "font-variant-numeric": "tabular-nums",
+      });
+      // Its word is for screen readers only at 560 px and under.
+      const word = (await boxOf(opens.getByText("Pinned", { exact: true }), "the button's word")).width;
+      if (phone) expect.soft(word, at).toBeLessThanOrEqual(1);
+      else expect.soft(word, at).toBeGreaterThan(30);
+      await expectHovered(opens, { "border-top-color": tokens.accent, color: tokens.accent }, `hovered, ${at}`);
+      expect.soft(await contrastOf(page, ".mf-community-channel-head"), `hovered, ${at}`).toEqual([]);
+
+      const first = feed().first();
+      const mark = first.locator(".mf-community-pinned");
+      expect.soft(await styleOf(mark, ["font-size", "color", "column-gap"]), at).toEqual({ "font-size": "14px", color: tokens.muted, "column-gap": "6px" });
+      expect.soft((await boxOf(mark.locator("svg"), "the mark's pin")).width, at).toBeCloseTo(14, 0);
+      const names = (row: Locator) => row.locator(".mf-community-act").evaluateAll((found) => found.map((node) => node.textContent));
+      expect.soft(await names(first), at).toEqual(["Reply", "Reply in thread", "Unpin", "Report"]);
+      expect.soft(await names(feed().nth(3)), at).toEqual(["Reply", "Reply in thread", "Pin", "Report"]);
+      expect.soft(await names(messageWith(page, "Mine")), at).toEqual(["Reply", "Reply in thread", "Pin", "Edit", "Delete"]);
+      await expect.soft(act(messageWith(page, "Held"), "Pin")).toHaveCount(0);
+
+      // "Pinned list, can pin": over the feed, 8px from its top and 12 from its right, 440 wide at
+      // most; on a phone it fills the feed's box.
+      await opens.click();
+      await expect(panel.getByRole("listitem")).toHaveCount(3);
+      const title = panel.getByRole("heading", { name: "Pinned messages" });
+      await expect(title).toBeFocused();
+      await expectHovered(opens, { "background-color": ground, "border-top-color": tokens.accent, color: tokens.strong }, `open and hovered, ${at}`);
+      const body = page.locator(".mf-community-body");
+      const close = panel.getByRole("button", { name: "Close the pinned messages" });
+      const sat = await boxesOf(page, { panel, body, close });
+      if (phone) {
+        for (const side of ["x", "y", "width", "height"] as const) expect.soft(sat.panel[side], `${side}, ${at}`).toBeCloseTo(sat.body[side], 0);
+        expect.soft(await styleOf(panel, ["border-top-width", "border-top-left-radius", "box-shadow", "background-color"]), at).toEqual({
+          "border-top-width": "0px",
+          "border-top-left-radius": "0px",
+          "box-shadow": "none",
+          "background-color": tokens.surface,
+        });
+      } else {
+        expect.soft(sat.panel.y - sat.body.y, at).toBeCloseTo(8, 0);
+        expect.soft(sat.body.x + sat.body.width - sat.panel.x - sat.panel.width, at).toBeCloseTo(12, 0);
+        expect.soft(sat.panel.width, at).toBeCloseTo(Math.min(440, sat.body.width - 24), 0);
+        expect.soft(sat.panel.height, at).toBeLessThanOrEqual(sat.body.height - 16 + 0.5);
+        expect.soft(await styleOf(panel, ["border-top-width", "border-top-color", "border-top-left-radius", "background-color"]), at).toEqual({
+          "border-top-width": "1px",
+          "border-top-color": tokens.line2,
+          "border-top-left-radius": "16px",
+          "background-color": tokens.raised,
+        });
+      }
+      expect.soft(sat.close.height, at).toBeCloseTo(40, 0);
+      expect.soft(sat.close.width, at).toBeCloseTo(40, 0);
+      expect.soft(await styleOf(title, ["font-size", "font-weight", "line-height"]), at).toEqual({ "font-size": "18px", "font-weight": "700", "line-height": "27.9px" });
+      const rows = panel.getByRole("listitem");
+      expect.soft(await styleOf(rows.nth(1), ["padding-top", "padding-bottom", "border-top-width", "border-top-color", "column-gap"]), at).toEqual({
+        "padding-top": "18px",
+        "padding-bottom": "18px",
+        "border-top-width": "1px",
+        "border-top-color": tokens.border,
+        "column-gap": "14px",
+      });
+      expect.soft(await styleOf(rows.first(), ["border-top-width"]), at).toEqual({ "border-top-width": "0px" });
+      // The newest pin first; whoever has left since is "a former member".
+      await expect.soft(rows.nth(0).locator(".mf-community-pinned")).toHaveText("Pinned by Dana");
+      await expect.soft(rows.nth(2).locator(".mf-community-pinned")).toHaveText("Pinned by a former member");
+      await expect.soft(rows.nth(0).locator(".mf-community-replying")).toHaveText("Replying to [Member name]");
+      const shows = rows.nth(0).getByRole("button", { name: "Show in the channel" });
+      const placed = await boxesOf(page, { shows, by: rows.nth(0).locator(".mf-community-pinned") });
+      expect.soft(placed.shows.x, at).toBeCloseTo(placed.by.x - 10, 0);
+      expect.soft(placed.shows.height, at).toBeCloseTo(32, 0);
+      expect.soft(placed.shows.width, `its words on a phone too, ${at}`).toBeGreaterThan(100);
+      expect.soft(await panel.evaluate((node) => node.scrollWidth - node.clientWidth), at).toBeLessThanOrEqual(0);
+      for (const part of [".mf-community-channel-head", ".mf-community-pins"]) expect.soft(await contrastOf(page, part), `${part}, ${at}`).toEqual([]);
+
+      // "Show in the channel": the message on its ground, 10px above and below and 12 each side,
+      // in the place it had.
+      const was = await boxOf(feed().nth(2).locator(".mf-community-words"), "its words");
+      const scrolled = () => page.locator(".mf-community-feed").evaluate((node) => node.scrollTop);
+      const before = await scrolled();
+      await shows.click();
+      await expect(panel).toHaveCount(0);
+      const found = feed().nth(2);
+      await expect(found).toBeFocused();
+      expect.soft(await styleOf(found, ["background-color", "padding-top", "padding-left", "margin-top", "margin-left", "border-top-left-radius"]), at).toEqual({
+        "background-color": ground,
+        "padding-top": "10px",
+        "padding-left": "12px",
+        "margin-top": "-10px",
+        "margin-left": "-12px",
+        "border-top-left-radius": "14px",
+      });
+      const is = await boxOf(found.locator(".mf-community-words"), "its words");
+      expect.soft(is.x, at).toBeCloseTo(was.x, 0);
+      expect.soft(is.y + (await scrolled()) - before, at).toBeCloseTo(was.y, 0);
+
+      // "Nothing pinned": after the last Unpin the list stays, and the button with no number.
+      scene = { member: true, pins: [0], canPin: true };
+      await open();
+      await opens.click();
+      await act(panel, "Unpin").click();
+      const none = panel.getByText("Nothing is pinned here now.");
+      await expect(none).toBeVisible();
+      await expect(title).toBeFocused();
+      await expect(opens).toHaveAccessibleName("Pinned");
+      expect.soft(await styleOf(none, ["padding-top", "color"]), at).toEqual({ "padding-top": "18px", color: tokens.text });
+      await close.click();
+      await expect(opens).toHaveCount(0);
+      await expect(page.getByRole("textbox", { name: "Message #general" })).toBeFocused();
+
+      // "Pinned, loading" and "Pinned, couldn't load".
+      scene = { member: true, pins: [0], pinsRead: "slow" };
+      await open();
+      await opens.click();
+      expect.soft(await styleOf(panel.getByRole("status"), ["padding-top", "color"]), at).toEqual({ "padding-top": "18px", color: tokens.muted });
+      scene = { member: true, pins: [0], pinsRead: "failed" };
+      await open();
+      await opens.click();
+      await expect(panel.getByRole("alert")).toContainText("The pinned messages couldn’t be loaded.");
+      const again = panel.getByRole("button", { name: "Try again" });
+      expect.soft((await boxOf(again, "Try again")).height, at).toBeCloseTo(40, 0);
+      expect.soft(await styleOf(again, ["padding-left", "font-size", "font-weight"]), at).toEqual({ "padding-left": "18px", "font-size": "15px", "font-weight": "600" });
+
+      // "Pinned, an artist": a card has a row for Pin or Unpin alone, its words under the card's.
+      scene = { member: true, pins: [1], canPin: true };
+      await open("announcements");
+      expect.soft(await names(feed("announcements").nth(1)), at).toEqual(["Unpin"]);
+      expect.soft(await names(feed("announcements").nth(0)), at).toEqual(["Pin"]);
+      const carded = await boxesOf(page, { pin: act(feed("announcements").nth(0), "Pin"), card: feed("announcements").nth(0).locator(".mf-community-card") });
+      expect.soft(carded.pin.x, at).toBeCloseTo(carded.card.x - 10, 0);
+      expect.soft(carded.pin.y - carded.card.y - carded.card.height, at).toBeCloseTo(8, 0);
+      // One who may not has no row there.
+      scene = { member: true, pins: [1] };
+      await open("announcements");
+      expect.soft(await names(feed("announcements").nth(1)), at).toEqual([]);
+
+      // "Pins full": the refusal's note, in the server's words.
+      scene = { member: true, pins: [0], canPin: true, pinsFull: true };
+      await open();
+      await act(feed().nth(3), "Pin").click();
+      await expect(page.getByText("This channel has 10 pinned messages, the most it can have. Unpin one first.")).toBeVisible();
     }
   });
 

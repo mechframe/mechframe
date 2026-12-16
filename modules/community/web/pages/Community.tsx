@@ -14,8 +14,11 @@
 // Unread counts (0.3.0, `community-unread.md`): how many messages are new to a member beside
 // each channel they've opened, and a "New" line where those in the one they open start. A
 // channel is read while its newest message shows in the tab in front (`reads.ts`).
+//
+// Pinned messages (0.4.0, `community-pins.md`; canvas 176): a "Pinned" button in the channel's
+// head while something is pinned, opening the list of them over the feed (`Pins.tsx`).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
 import { ApiProblem, Button, LinkButton, LoadError, NotFound, Seo, signInFor, useSession, useSite } from "@/kernel";
@@ -26,7 +29,8 @@ import { Mark } from "../icons";
 import { caughtUp, typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
 import { CardsContext, PersonCard, PersonName, type Cards } from "../Person";
-import { MOST_UNREAD, newLineAt, recount, useMarkRead, useTabVisible } from "../reads";
+import { PinsButton, PinsList } from "../Pins";
+import { MOST_UNREAD, newLineAt, recount, useMarkRead, usePhone, useTabVisible } from "../reads";
 import { initials, timedOutWords } from "../words";
 import "../community.css";
 
@@ -246,6 +250,22 @@ export default function Community() {
   // The one member's card open, by its place: another channel or thread shuts it.
   const [card, setCard] = useState<{ where: string; place: string } | null>(null);
   const cardWhere = `${readable ?? ""}|${threadId ?? ""}`;
+  // The list of pinned messages, open or not, and the message last shown from it, until it's opened
+  // again. Another channel shuts it, and so does opening a thread; closing one leaves it as it is.
+  const [pinned, setPinned] = useState<{ slug: string | null; thread: string | null; open: boolean; shown: string | null }>({
+    slug: readable,
+    thread: threadId,
+    open: false,
+    shown: null,
+  });
+  if (pinned.slug !== readable || pinned.thread !== threadId) {
+    const same = pinned.slug === readable;
+    setPinned({ slug: readable, thread: threadId, open: same && threadId === null && pinned.open, shown: same ? pinned.shown : null });
+  }
+  const pinsId = useId();
+  const pinsButton = useRef<HTMLButtonElement>(null);
+  const channelTitle = useRef<HTMLHeadingElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
 
   const page = useQuery({
     queryKey: keys.page(readable ?? ""),
@@ -332,7 +352,9 @@ export default function Community() {
   else if (visit.from === undefined && page.data && page.data.read !== visit.had) setVisit({ ...visit, from: page.data.new_from ?? null });
   const newLine = visit.slug === readable ? newLineAt(items, visit.from) : null;
   // Reading it: its newest message shows, in the tab in front. Then nothing in it is unread to them.
-  const visible = useTabVisible();
+  // On a phone the list of pinned messages covers the feed: nothing under it shows.
+  const phone = usePhone();
+  const visible = useTabVisible() && !(pinned.open && phone);
   const here = signedIn && readable !== null && visit.slug === readable && visit.from !== undefined && visible;
   useMarkRead(readable, last, channel?.unread ?? null, here && atNewest, here && following);
   // A time-out the server says runs: when it ends, the overview is read again and the composer
@@ -406,6 +428,17 @@ export default function Community() {
     } finally {
       setOlder(false);
     }
+  };
+
+  const closePins = () => {
+    setPinned((now) => ({ ...now, open: false }));
+    // Back to the button, or with nothing pinned any more, so no button, to the message box.
+    const back = channel?.pins ? pinsButton.current : foot.current?.querySelector("textarea");
+    (back ?? channelTitle.current)?.focus();
+  };
+  const showPinned = (id: string) => {
+    setPinned((now) => ({ ...now, open: false, shown: id }));
+    document.getElementById(`message-${id}`)?.focus();
   };
 
   const typingHere = live.typing.filter((each) => each.thread === null);
@@ -525,8 +558,29 @@ export default function Community() {
             {channel ? (
               <>
                 <div className="mf-community-channel-head">
-                  <h2 className="mf-community-channel-title">#{channel.slug}</h2>
-                  {channel.topic ? <span className="mf-community-topic">{channel.topic}</span> : null}
+                  <div className="mf-community-channel-words">
+                    <h2 className="mf-community-channel-title" ref={channelTitle} tabIndex={-1}>
+                      #{channel.slug}
+                    </h2>
+                    {channel.topic ? <span className="mf-community-topic">{channel.topic}</span> : null}
+                  </div>
+                  {channel.can_read && (channel.pins > 0 || pinned.open) ? (
+                    <PinsButton
+                      pins={channel.pins}
+                      open={pinned.open}
+                      panel={pinsId}
+                      buttonRef={pinsButton}
+                      onClose={closePins}
+                      onToggle={() => {
+                        if (pinned.open) {
+                          closePins();
+                          return;
+                        }
+                        setCard(null);
+                        setPinned((now) => ({ ...now, open: true, shown: null }));
+                      }}
+                    />
+                  ) : null}
                 </div>
                 {!channel.can_read ? (
                   <Locked channel={channel} signedIn={signedIn} signIn={signIn} open={open} />
@@ -563,6 +617,8 @@ export default function Community() {
                                 slug={channel.slug}
                                 canPost={canWrite}
                                 signedIn={signedIn}
+                                canPin={channel.can_pin}
+                                found={message.id === pinned.shown}
                                 artists={artists}
                                 onReply={setReplyTo}
                                 onThread={openThread}
@@ -572,8 +628,20 @@ export default function Community() {
                         </ul>
                       </div>
                       <TypingLine typing={typingHere} />
+                      {pinned.open ? (
+                        <PinsList
+                          key={channel.slug}
+                          id={pinsId}
+                          slug={channel.slug}
+                          canPin={channel.can_pin}
+                          artists={artists}
+                          inFeed={(id) => items.some((each) => each.id === id)}
+                          onShow={showPinned}
+                          onClose={closePins}
+                        />
+                      ) : null}
                     </div>
-                    <div className="mf-community-foot">
+                    <div className="mf-community-foot" ref={foot}>
                       {live.status === "reconnecting" ? (
                         <p className="mf-community-status" role="status">
                           <span className="mf-community-status-dot" aria-hidden="true" />

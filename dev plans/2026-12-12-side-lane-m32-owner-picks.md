@@ -51,7 +51,7 @@ Any kernel contract, any wording, and anything outward-facing.
 ## 8. Promotion candidates (the owner approves)
 
 - A skipped test exits 0: require the database in local runs, and read the skipped count.
-- A style read once after a hover is a race: poll for it.
+- A style read once after a hover is a race: hover again inside `toPass`. Late answers move the page from under the pointer, so polling the style alone never sees it (corrected 2026-12-16).
 
 ## Result
 

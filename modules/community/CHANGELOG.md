@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- **Pinned messages** (decision 0108, `dev plans/contracts/community-pins.md`): whoever manages the channels pins a message in any of them, and in a channel only some roles post in, whoever may post there does too. A "Pinned" button with how many comes in the channel's head, for visitors too, and opens the list: each message whole, who pinned it, "Show in the channel" while the feed has it loaded, and Unpin for those who may. The message itself says "Pinned" beside its time. Ten at most in a channel.
+- **What can be pinned:** a message in the channel's own feed, anyone's, announcements too; not a thread's reply. Editing it keeps the pin. Deleting, hiding or holding it ends the pin, and letting it through again doesn't bring it back. An announcement whose thing has gone isn't listed until it's back.
+- **New:** `GET /api/community/channels/{slug}/pins`, `PUT` and `DELETE /api/community/messages/{id}/pin`; `pins` and `can_pin` on each channel of the overview; `pinned` on a message; the socket's `channel.pins`, to everyone connected who may read the channel; `community_0004` (`pinned_at` and `pinned_by` on the messages). Export lists what a person pinned, and erase takes their name off it.
+- Changed: a channel's title and topic wrap beside the button, not under it. A head with nothing pinned is as it was.
+- **To upgrade:** `mechframe upgrade community`, then run the migrations. Nothing is rewritten.
+- Drawn to VM Website's canvas 176 and measured in `tests/e2e/boards.spec.ts`, both themes at 1440 and 390; `tests/e2e/community.spec.ts` has an artist who pins and a visitor who sees it with no reload.
+
 ## 0.3.1
 
 - **Words that fit any site** (decision 0107). Community spoke for the first site built with it: "Talk music, art and battles with the collective and other fans. Free to join.", "Only the collective posts here.", on Messages "Talk one to one with the artists and other fans." and, in Channels, "The collective only". It now says "Talk with other members, live.", "Only some members can post here.", "Talk one to one with other members." and the role's name, "Artist only".

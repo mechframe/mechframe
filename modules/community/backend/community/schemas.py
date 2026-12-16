@@ -308,6 +308,8 @@ class MessageView(Answer):
     mine: bool
     #: Held for a moderator: only its author sees it, marked.
     held: bool
+    #: Pinned in its channel; never in a direct message.
+    pinned: bool
 
 
 class NewFrom(Answer):
@@ -327,6 +329,21 @@ class Messages(Answer):
     #: Where the reader's unread messages start, on a channel's newest page: the "New" line goes
     #: over it. None with nothing new, for a visitor, and in a channel they never opened.
     new_from: NewFrom | None = None
+
+
+class PinView(Answer):
+    """A pinned message, when it was pinned and who by."""
+
+    message: MessageView
+    pinned_at: When
+    #: Their name now; None once they've left.
+    by: str | None
+
+
+class Pins(Answer):
+    """A channel's pinned messages, the newest pin first."""
+
+    items: list[PinView]
 
 
 class ThreadView(Answer):
@@ -362,6 +379,10 @@ class ChannelCard(Answer):
     #: How many messages are new to the reader, up to 100: more than 99. None where nothing is
     #: counted: for a visitor, in a channel they can't open, and in one they never opened.
     unread: int | None
+    #: How many pinned messages the reader would find there; 0 in a channel they can't open.
+    pins: int
+    #: Whether the reader may pin and unpin there now.
+    can_pin: bool
 
 
 class Online(Answer):

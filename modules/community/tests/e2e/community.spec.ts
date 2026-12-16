@@ -4,6 +4,8 @@
 // screen, its New channel card and both pages have nothing serious for axe, in both themes.
 // Then one member with two tabs (`community-unread.md` §7): what another writes in a channel
 // neither shows is counted in both, and read in one it's read in the other.
+// Then pins (`community-pins.md` §7): an artist pins in the channel only artists post in, and a
+// visitor's page has the button and the list as it's pinned, and as it's taken off.
 import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
@@ -156,5 +158,79 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(feed).toHaveText([/Before they came/, /One/, /Two/]);
     await expect(row(first, talk)).toBeVisible();
     await members.close();
+  });
+
+  test(`an artist's pin reaches a visitor's page live, and goes as it's taken off (${name})`, async ({ page, browser }) => {
+    const slug = `news-${randomBytes(3).toString("hex")}`;
+    const role = `artist-${randomBytes(3).toString("hex")}`;
+    const words = `Doors at 8, ${randomBytes(3).toString("hex")}`;
+
+    // An admin makes the role and the channel only its holders post in.
+    await page.goto("/");
+    const admin = await makeUser(page.request, "community-admin", { totp: true, roles: ["member", "admin"] });
+    await signInTo(page, admin, "/admin/community");
+    const headers = { Origin: new URL(page.url()).origin, "Sec-Fetch-Site": "same-origin" };
+    for (const [path, data] of [
+      ["/api/auth/admin/roles", { id: role, name: role, permissions: [] }],
+      ["/api/community/admin/channels", { slug, post: "roles", post_roles: [role] }],
+    ] as const) {
+      const made = await page.request.post(path, { headers, data });
+      expect(made.status(), await made.text()).toBe(201);
+    }
+
+    // An artist writes in it, and a visitor reads it with nothing pinned.
+    const artists = await browser.newContext();
+    const artist = await artists.newPage();
+    await artist.goto("/");
+    const made = await makeUser(artist.request, "community-artist", { roles: ["member", role] });
+    const signed = await artist.request.post("/api/auth/sign-in", { headers, data: { email: made.email, password: PASSWORD } });
+    expect(signed.status(), await signed.text()).toBe(200);
+    await watching(artist, `/community/${slug}`, slug);
+    await theme(artist, name, canvas);
+    const box = artist.getByRole("textbox", { name: `Message #${slug}` });
+    await box.fill(words);
+    await box.press("Enter");
+    const mine = artist.getByRole("list", { name: `Messages in #${slug}` }).getByRole("listitem").filter({ hasText: words });
+    await expect(mine).toBeVisible();
+
+    const visitors = await browser.newContext();
+    const visitor = await visitors.newPage();
+    await watching(visitor, `/community/${slug}`, slug);
+    await theme(visitor, name, canvas);
+    const theirs = visitor.getByRole("list", { name: `Messages in #${slug}` }).getByRole("listitem").filter({ hasText: words });
+    await expect(theirs).toBeVisible();
+    const button = (tab: Page) => tab.getByRole("button", { name: /^Pinned ?, 1 message$/ });
+    const list = (tab: Page) => tab.getByRole("region", { name: "Pinned messages" });
+    await expect(button(visitor)).toHaveCount(0);
+    await expect(theirs.getByRole("button", { name: "Pin" })).toHaveCount(0);
+
+    // Pinned: the visitor's page has the button and the mark with no reload, and the list has it.
+    await mine.getByRole("button", { name: "Pin", exact: true }).click();
+    await expect(mine.getByRole("button", { name: "Unpin" })).toBeVisible();
+    await expect(button(artist)).toBeVisible();
+    await expect(button(visitor)).toBeVisible();
+    await expect(theirs.getByText("Pinned", { exact: true })).toBeVisible();
+    await button(visitor).click();
+    await expect(list(visitor).getByRole("heading", { name: "Pinned messages" })).toBeFocused();
+    await expect(list(visitor).getByRole("listitem")).toHaveText([new RegExp(words)]);
+    expect(await axe(visitor)).toEqual([]);
+    await list(visitor).getByRole("button", { name: "Show in the channel" }).click();
+    await expect(list(visitor)).toHaveCount(0);
+    await expect(theirs).toBeFocused();
+    await button(visitor).click();
+
+    // The artist takes it off in their own list: the visitor's open list empties, still open.
+    await button(artist).click();
+    expect(await axe(artist)).toEqual([]);
+    await list(artist).getByRole("button", { name: "Unpin" }).click();
+    for (const tab of [artist, visitor]) await expect(list(tab).getByText("Nothing is pinned here now.")).toBeVisible();
+    await expect(theirs.getByText("Pinned", { exact: true })).toHaveCount(0);
+    expect(await axe(visitor)).toEqual([]);
+    await artist.keyboard.press("Escape");
+    await expect(box).toBeFocused();
+    await expect(artist.getByRole("button", { name: /^Pinned/ })).toHaveCount(0);
+
+    await artists.close();
+    await visitors.close();
   });
 }

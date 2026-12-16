@@ -6,7 +6,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { ApiProblem } from "@/kernel";
 
-import { READ, api, keys, sooner, type Community, type Earlier, type MessageView, type Messages } from "./api";
+import { READ, api, keys, sooner, type ChannelCard, type Community, type Earlier, type MessageView, type Messages } from "./api";
 
 /** The most a count reads to, as the server's: past 99 it's "99+". */
 export const MOST_UNREAD = 100;
@@ -14,11 +14,10 @@ export const MOST_UNREAD = 100;
 const READ_EVERY = 5_000;
 
 /**
- * The channel's count, made `change` of what it was. One never opened counts nothing till
- * it's `opened`. The channels being read again meanwhile may have been answered without
- * this, so they're asked for again.
+ * The channel's card in the overview's answer, made `change` of what it was. The channels being
+ * read again meanwhile may have been answered without this, so they're asked for again.
  */
-export function recount(client: QueryClient, slug: string, change: (now: number) => number, opened = false): void {
+function changeCard(client: QueryClient, slug: string, change: (card: ChannelCard) => ChannelCard): void {
   const channels = client.getQueryState<Community>(keys.overview);
   if (!channels?.data) return;
   client.setQueryData<Community>(
@@ -26,14 +25,23 @@ export function recount(client: QueryClient, slug: string, change: (now: number)
     (now) =>
       now && {
         ...now,
-        channels: now.channels.map((each) =>
-          each.slug === slug && each.can_read && (opened || each.unread !== null) ? { ...each, unread: change(each.unread ?? 0) } : each,
-        ),
+        channels: now.channels.map((each) => (each.slug === slug && each.can_read ? change(each) : each)),
       },
     // As old as it was: a refused channel is settled by a read of them, never by a count (`useLive`).
     { updatedAt: channels.dataUpdatedAt },
   );
   if (channels.fetchStatus === "fetching") void client.invalidateQueries({ queryKey: keys.overview });
+}
+
+/** The channel's count, made `change` of what it was. One never opened counts nothing till it's `opened`. */
+export function recount(client: QueryClient, slug: string, change: (now: number) => number, opened = false): void {
+  changeCard(client, slug, (card) => (opened || card.unread !== null ? { ...card, unread: change(card.unread ?? 0) } : card));
+}
+
+/** The socket says how many messages are pinned in the channel now (0.4.0): an open list of them is read again. */
+export function hearPins(client: QueryClient, slug: string, pins: number): void {
+  changeCard(client, slug, (card) => ({ ...card, pins }));
+  void client.invalidateQueries({ queryKey: keys.pins(slug) });
 }
 
 /**
@@ -127,6 +135,23 @@ function onVisibility(changed: () => void): () => void {
   return () => {
     document.removeEventListener("visibilitychange", changed);
   };
+}
+
+/** A phone's width, where the list of pinned messages covers the whole feed (`community.css`). */
+const PHONE = "(max-width: 560px)";
+
+function onPhoneChange(changed: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => undefined;
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", changed);
+  return () => {
+    query.removeEventListener("change", changed);
+  };
+}
+
+/** Whether the page is a phone's width. */
+export function usePhone(): boolean {
+  return useSyncExternalStore(onPhoneChange, () => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches);
 }
 
 /** Whether the reader has the tab in front. */

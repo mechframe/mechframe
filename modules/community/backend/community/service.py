@@ -226,6 +226,16 @@ def post_scope(channel: Channel, who: Reader) -> bool:
     return True
 
 
+def may_pin(channel: Channel, who: Reader, manager: bool) -> bool:
+    """Whether the reader may pin and unpin in the channel now, reading aside:
+    staff who manage the channels (`manager`) in every one, and in a channel only
+    some roles post in, whoever may post there. Each with their address verified
+    and no time-out running, as for a message."""
+    if not who.verified or timed_out_until(who) is not None:
+        return False
+    return manager or (channel.post == "roles" and post_scope(channel, who))
+
+
 def _refused(channel: Channel, who: Reader) -> Problem:
     """Why a reader can't open a channel."""
     if channel.read == "members":
@@ -452,10 +462,11 @@ def drawn(
         "mentions": mentioned,
         "mine": _mine(row, who),
         "held": row.status == "held" and _mine(row, who),
+        "pinned": row.pinned_at is not None,
     }
 
 
-async def _drawn_rows(
+async def drawn_rows(
     db: AsyncSession, rows: Sequence[Message], who: Reader
 ) -> list[tuple[Message, dict[str, Any]]]:
     """The rows the reader sees, each with its drawing, in the order given."""
@@ -468,7 +479,7 @@ async def _drawn_rows(
 
 async def views(db: AsyncSession, rows: Sequence[Message], who: Reader) -> list[dict[str, Any]]:
     """The rows the reader sees, drawn, in the order given."""
-    return [view for _, view in await _drawn_rows(db, rows, who)]
+    return [view for _, view in await drawn_rows(db, rows, who)]
 
 
 # --- reading ----------------------------------------------------------------------------------
@@ -516,7 +527,7 @@ async def page(db: AsyncSession, who: Reader, slug: str, before: str | None) -> 
                 batch.order_by(Message.created_at.desc(), Message.id.desc()).limit(PAGE + 1)
             )
         )
-        found = await _drawn_rows(db, rows, who)
+        found = await drawn_rows(db, rows, who)
         if len(shown) + len(found) > PAGE:  # one past the page: there's more
             shown += found[: PAGE - len(shown)]
             after = (shown[-1][0].created_at, shown[-1][0].id)
@@ -536,7 +547,7 @@ async def page(db: AsyncSession, who: Reader, slug: str, before: str | None) -> 
     }
 
 
-async def _still_there(db: AsyncSession, row: Message) -> bool:
+async def still_there(db: AsyncSession, row: Message) -> bool:
     """Whether the thing an announcement names still shows; any other message does."""
     if row.ref_type is None or row.ref_id is None:
         return True
@@ -560,7 +571,7 @@ async def read(db: AsyncSession, who: Reader, slug: str, upto: uuid.UUID | None)
                 visible(who),
             )
         )
-        if row is None or not await _still_there(db, row):
+        if row is None or not await still_there(db, row):
             raise _not_found()
     me = cast(uuid.UUID, who.id)
     if await reads.mark(db, me, channel, row):
@@ -631,6 +642,23 @@ async def _recount(db: AsyncSession, row: Message) -> None:
     thread's reply was never in them."""
     if row.thread_id is None:
         await tell(db, {"k": "recount", "c": str(row.channel_id)})
+
+
+async def pins_changed(db: AsyncSession, row: Message) -> None:
+    """A message was pinned or unpinned: its channel's count goes to everyone who may
+    read the channel, and the message to those watching it."""
+    await tell(db, {"k": "pins", "c": str(row.channel_id)})
+    await _changed(db, row)
+
+
+async def end_pin(db: AsyncSession, row: Message) -> None:
+    """Takes the pin off a message leaving the feed, before it does. The caller
+    holds its lock, so what's read here is how it stands. Its own change is told
+    by the caller, whatever it is."""
+    await db.refresh(row, ["pinned_at", "pinned_by"])
+    if row.pinned_at is not None:
+        row.pinned_at = row.pinned_by = None
+        await tell(db, {"k": "pins", "c": str(row.channel_id)})
 
 
 async def channels_changed(db: AsyncSession) -> None:
@@ -908,6 +936,7 @@ async def edit(db: AsyncSession, who: Reader, ident: uuid.UUID, body: str) -> di
     row.edited_at = clock.now()
     if reasons:
         if row.status == "shown":
+            await end_pin(db, row)
             row.status, row.reason = "held", reasons[0]
             await _recount(db, row)
         await db.flush()
@@ -936,6 +965,7 @@ async def remove(db: AsyncSession, row: Message) -> None:
             is None
         ):
             return
+        await end_pin(db, row)
         if row.status == "shown":
             await _recount(db, row)
         hangs = await db.scalar(select(exists().where(Message.thread_id == row.id)))
@@ -971,6 +1001,7 @@ async def delete_own(db: AsyncSession, who: Reader, ident: uuid.UUID) -> None:
 async def hide(db: AsyncSession, row: Message) -> None:
     """A moderator's hide: gone from every other reader's view, its author still sees it."""
     if row.status in ("shown", "held"):
+        await end_pin(db, row)
         if row.status == "shown":
             await _recount(db, row)
         row.status = "hidden"
@@ -1044,6 +1075,30 @@ async def announceable(db: AsyncSession) -> list[dict[str, str]]:
 
 
 # --- the page ---------------------------------------------------------------------------------
+
+
+async def pin_counts(db: AsyncSession, channels: Iterable[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """How many pinned messages show in each of the channels with any. A pinned
+    announcement whose thing has gone isn't among them."""
+    wanted = list(channels)
+    if not wanted:
+        return {}
+    rows = (
+        await db.execute(
+            select(Message.channel_id, Message.ref_type, Message.ref_id).where(
+                Message.channel_id.in_(wanted), Message.pinned_at.is_not(None)
+            )
+        )
+    ).all()
+    there = await things(db, [(row.ref_type, row.ref_id) for row in rows if row.ref_type])
+    found: dict[uuid.UUID, int] = {}
+    for row in rows:
+        if row.ref_type is not None:
+            ref = there.get((row.ref_type, row.ref_id))
+            if ref is None or not ref.live:
+                continue
+        found[row.channel_id] = found.get(row.channel_id, 0) + 1
+    return found
 
 
 async def online(db: AsyncSession) -> list[tuple[uuid.UUID, str]]:
@@ -1135,7 +1190,8 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
     )
     may = await readable(db, who, channels)
     new = await reads.counts(db, who.id, [each for each in may if may[each]]) if who.id else {}
-    exempt = await manages(db, who)  # slow mode doesn't hold a manager back (`_slow`)
+    pinned = await pin_counts(db, [each for each in may if may[each]])
+    manager = await manages(db, who)  # slow mode doesn't hold them back (`_slow`)
     cards: list[dict[str, Any]] = []
     for channel in channels:
         if not listed(channel, may[channel.id]):
@@ -1158,9 +1214,11 @@ async def overview(db: AsyncSession, who: Reader) -> dict[str, Any]:
                 "offers": offers,
                 "slow_seconds": channel.slow_seconds,
                 "wait_seconds": (
-                    await _wait(db, who, channel) if may[channel.id] and not exempt else 0
+                    await _wait(db, who, channel) if may[channel.id] and not manager else 0
                 ),
                 "unread": new.get(channel.id),
+                "pins": pinned.get(channel.id, 0),
+                "can_pin": may[channel.id] and may_pin(channel, who, manager),
             }
         )
     artists, fans = await _artists(db)
@@ -1438,6 +1496,17 @@ async def mark_seen(db: AsyncSession, people: Iterable[uuid.UUID]) -> None:
 # --- export and erase ------------------------------------------------------------------------
 
 
+async def pinned_by(db: AsyncSession, user_id: uuid.UUID) -> list[Message]:
+    """The messages the account pinned, pinned still, oldest pin first."""
+    return list(
+        await db.scalars(
+            select(Message)
+            .where(Message.pinned_by == user_id)
+            .order_by(Message.pinned_at, Message.id)
+        )
+    )
+
+
 async def theirs(db: AsyncSession, user_id: uuid.UUID) -> list[Message]:
     return list(
         await db.scalars(
@@ -1450,13 +1519,15 @@ async def theirs(db: AsyncSession, user_id: uuid.UUID) -> list[Message]:
 
 async def forget(db: AsyncSession, user_id: uuid.UUID) -> None:
     """Every message of the person's taken away as their delete does; their
-    presence, slow mode's times and what they've read gone."""
+    presence, slow mode's times and what they've read gone. What they pinned
+    stays pinned, by no one."""
     rows = await theirs(db, user_id)
     # Thread replies first, so a channel message knows whether any reply stayed.
     for row in sorted(rows, key=lambda each: each.thread_id is None):
         if row in db:
             await remove(db, row)
     await db.execute(update(Message).where(Message.author_id == user_id).values(author_id=None))
+    await db.execute(update(Message).where(Message.pinned_by == user_id).values(pinned_by=None))
     await db.execute(delete(Presence).where(Presence.user_id == user_id))
     await db.execute(delete(LastPost).where(LastPost.user_id == user_id))
     await reads.forget(db, user_id)

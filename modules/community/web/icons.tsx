@@ -41,6 +41,20 @@ const MARKS = {
       <path d="M13.5 6.5l4 4" />
     </>
   ),
+  // Pinned messages (0.4.0, canvas 176).
+  pin: (
+    <>
+      <path d="M9 4h6l-1 6 4 4H6l4-4-1-6z" />
+      <path d="M12 14v7" />
+    </>
+  ),
+  unpin: (
+    <>
+      <path d="M9 4h6l-1 6 4 4H6l4-4-1-6z" />
+      <path d="M12 14v7" />
+      <path d="M4 4l16 16" />
+    </>
+  ),
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
   send: <path d="M4 12l16-8-6 16-2.5-6.5L4 12z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,

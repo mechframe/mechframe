@@ -3,7 +3,8 @@
  * Community page as the board draws a visitor's view, a locked channel and its offers,
  * posting with Enter, the @mention picker, slow mode, the unverified line, what the live
  * socket hears, held, edit and delete on the reader's own, Report, a thread, the unread
- * counts and the "New" line (`community-unread.md` §2), and the
+ * counts and the "New" line (`community-unread.md` §2), the pinned messages
+ * (`community-pins.md` §2), and the
  * Channels screen's order, new, edit, archive, restore and settings (Direct messages' switch
  * among them). Direct messages' own are in `dms.test.tsx`. Every answer comes
  * from a fetch that answers by method and path; the socket is a fake the test opens and
@@ -15,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp, testUser } from "@/kernel/testing";
 
-import type { AdminChannel, ChannelCard, Community, MessageView, Messages } from "../../web/api";
+import type { AdminChannel, ChannelCard, Community, MessageView, Messages, PinView } from "../../web/api";
 import { typingWords } from "../../web/live";
 import community from "../../web/module.web";
 import { newLineAt } from "../../web/reads";
@@ -128,6 +129,8 @@ function card(slug: string, given: Partial<ChannelCard> = {}): ChannelCard {
     slow_seconds: 0,
     wait_seconds: 0,
     unread: null,
+    pins: 0,
+    can_pin: false,
     ...given,
   };
 }
@@ -165,6 +168,7 @@ function message(id: string, given: Partial<MessageView> = {}): MessageView {
     mentions: [],
     mine: false,
     held: false,
+    pinned: false,
     ...given,
   };
 }
@@ -2097,6 +2101,373 @@ describe("what's new to a member in each channel", () => {
     const close = [message("f", { at: "2026-12-13T12:00:00.000100+00:00" }), message("0", { at: "2026-12-13T12:00:00.000300+00:00" })];
     expect(newLineAt(close, { id: "8", at: "2026-12-13T12:00:00.000200+00:00" })).toBe("0");
     expect(newLineAt([message("9", { at: "2026-12-13T12:00:00+00:00" })], { id: "8", at: "2026-12-13T12:00:00.000001+00:00" })).toBeNull();
+  });
+});
+
+describe("a channel's pinned messages", () => {
+  const PINS = "GET /api/community/channels/general/pins";
+  const pinOf = (id: string) => `/api/community/messages/${id}/pin`;
+  const first = message("m1", { pinned: true, at: "2026-12-01T10:00:00.000000+00:00" });
+  const second = message("m2", { at: "2026-12-02T10:00:00.000000+00:00" });
+  const old = message("m0", { pinned: true, at: "2026-11-01T10:00:00.000000+00:00", mentions: [{ id: ANA, name: "Ana", badge: "Fan", page: null }] });
+  const pin = (one: MessageView, by: string | null = "Dana"): PinView => ({ message: one, pinned_at: "2026-12-03T10:00:00.000000+00:00", by });
+  const list = (...items: PinView[]): Answer => ({ status: 200, body: { items } });
+  const button = (name: string) => screen.findByRole("button", { name });
+  const panel = () => screen.findByRole("region", { name: "Pinned messages" });
+  const rows = async () => within(await panel()).findAllByRole("listitem");
+  const inFeed = (id: string) => {
+    const found = document.getElementById(`message-${id}`);
+    if (!found) throw new Error(`No ${id} in the feed`);
+    return found;
+  };
+
+  it("says how many in the channel's head, marks them in the feed and lists them, for a visitor too", async () => {
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 2 }), card("art")]),
+      [messagesOf("general")]: page([first, second]),
+      [messagesOf("art")]: page([message("a1")]),
+      [PINS]: list(pin(first), pin(old, null)),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+
+    const opens = await button("Pinned, 2 messages");
+    expect(opens).toHaveAttribute("aria-expanded", "false");
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    expect(within(inFeed("m1")).getByText("Pinned")).toBeInTheDocument();
+    expect(within(inFeed("m2")).queryByText("Pinned")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pin" })).toBeNull();
+
+    await user.click(opens);
+    expect(opens).toHaveAttribute("aria-expanded", "true");
+    const open = await panel();
+    expect(opens).toHaveAttribute("aria-controls", open.id);
+    expect(within(open).getByRole("heading", { name: "Pinned messages" })).toHaveFocus();
+    const [one, other] = await rows();
+    expect(one).toHaveTextContent("Words of m1");
+    expect(one).toHaveTextContent("Pinned by Dana");
+    expect(other).toHaveTextContent("Words of m0");
+    expect(other).toHaveTextContent("Pinned by a former member");
+    // Only one the feed has loaded can be shown there, and a reader takes none off.
+    expect(within(open).getAllByRole("button", { name: "Show in the channel" })).toHaveLength(1);
+    expect(within(open).queryByRole("button", { name: "Unpin" })).toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "Pinned messages" })).toBeNull();
+    expect(opens).toHaveFocus();
+    // A channel with nothing pinned has no button.
+    await user.click(within(screen.getByRole("navigation", { name: "Channels" })).getByRole("link", { name: "art" }));
+    expect(await screen.findByText("Words of a1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
+  });
+
+  it("shows one in the channel: the list shuts and the message has the focus and a ground of its own till it opens again", async () => {
+    routed({ [OVERVIEW]: overview([card("general", { pins: 1 })]), [messagesOf("general")]: page([first, second]), [PINS]: list(pin(first)) });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    await user.click(await button("Pinned, 1 message"));
+    await user.click(await button("Show in the channel"));
+    expect(screen.queryByRole("region", { name: "Pinned messages" })).toBeNull();
+    expect(inFeed("m1")).toHaveFocus();
+    expect(inFeed("m1")).toHaveAttribute("data-found", "true");
+    expect(inFeed("m2")).not.toHaveAttribute("data-found");
+    await user.click(await button("Pinned, 1 message"));
+    expect(inFeed("m1")).not.toHaveAttribute("data-found");
+    // The button shuts it too.
+    await user.click(await button("Pinned, 1 message"));
+    expect(screen.queryByRole("region", { name: "Pinned messages" })).toBeNull();
+  });
+
+  it("shuts for another channel and for a thread, and opens no card from its names", async () => {
+    const threaded = message("m1", { pinned: true, thread: { count: 1, last_at: "2026-12-01T11:00:00.000000+00:00" } });
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 1, can_post: true }), card("art")], { direct_messages: true }),
+      [messagesOf("general")]: page([threaded]),
+      [messagesOf("art")]: page([]),
+      [PINS]: list(pin(threaded)),
+      "GET /api/community/messages/m1/thread": { status: 200, body: { root: threaded, items: [], channel: "general" } },
+      "GET /api/community/dms/unread": { status: 200, body: { unread: false } },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    const open = async () => {
+      await user.click(await button("Pinned, 1 message"));
+      return panel();
+    };
+    const shut = () => {
+      expect(screen.queryByRole("region", { name: "Pinned messages" })).toBeNull();
+    };
+    // In the feed a member's name opens their card; in the list it's a name.
+    await user.click(within(inFeed(await screen.findByText("Words of m1").then(() => "m1"))).getByRole("button", { name: "Ana" }));
+    expect(screen.getByRole("group", { name: "Ana" })).toBeInTheDocument();
+    expect(within(await open()).queryByRole("button", { name: "Ana" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Ana" })).toBeNull();
+
+    const channels = screen.getByRole("navigation", { name: "Channels" });
+    await user.click(within(channels).getByRole("link", { name: "art" }));
+    shut();
+    await user.click(within(channels).getByRole("link", { name: "general" }));
+    expect(await button("Pinned, 1 message")).toHaveAttribute("aria-expanded", "false");
+    shut();
+    await open();
+    await user.click(within(inFeed("m1")).getByRole("button", { name: /^1 reply/ }));
+    shut();
+    // Opened beside the thread, it stays as the thread shuts.
+    await open();
+    await user.click(await button("Close the thread"));
+    expect(await panel()).toBeInTheDocument();
+  });
+
+  it("pins and unpins from the feed, for those who may, an announcement too", async () => {
+    const release = message("m3", {
+      author: { id: null, name: "Test Site", badge: "Automatic", page: null },
+      html: null,
+      card: { heading: "New release", title: "Catalyst", line: "Album, 2026", image: null, path: "/music/catalyst" },
+      at: "2026-12-03T10:00:00.000000+00:00",
+    });
+    let pins = 0;
+    const sent = routed({
+      [OVERVIEW]: () => overview([card("general", { pins, can_pin: true })]),
+      [messagesOf("general")]: page([second, message("held", { held: true, mine: true }), release]),
+      [`PUT ${pinOf("m2")}`]: () => {
+        pins = 1;
+        return { status: 200, body: pin({ ...second, pinned: true }) };
+      },
+      [`DELETE ${pinOf("m2")}`]: () => {
+        pins = 0;
+        return { status: 204 };
+      },
+      [`PUT ${pinOf("m3")}`]: { status: 200, body: pin({ ...release, pinned: true }) },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    expect(within(inFeed("held")).queryByRole("button", { name: "Pin" })).toBeNull();
+
+    const act = within(inFeed("m2")).getByRole("button", { name: "Pin" });
+    await user.click(act);
+    expect(await within(inFeed("m2")).findByRole("button", { name: "Unpin" })).toBe(act); // the same button, its focus kept
+    expect(act).toHaveFocus();
+    expect(within(inFeed("m2")).getByText("Pinned")).toBeInTheDocument();
+    // With the socket away, the count comes from the channels read again.
+    expect(await button("Pinned, 1 message")).toBeInTheDocument();
+    await user.click(act);
+    expect(await within(inFeed("m2")).findByRole("button", { name: "Pin" })).toBe(act);
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
+    });
+    await user.click(within(inFeed("m3")).getByRole("button", { name: "Pin" }));
+    expect(await within(inFeed("m3")).findByText("Pinned")).toBeInTheDocument();
+    expect(sent.filter((request) => request.method !== "GET" && request.url.includes("/pin")).map((request) => request.method)).toEqual(["PUT", "DELETE", "PUT"]);
+  });
+
+  it("says the channel is full in the server's words, or that it didn't go through", async () => {
+    let answer = problem(409, "community.pins_full", { detail: "This channel has 10 pinned messages, the most it can have. Unpin one first." });
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 10, can_pin: true })]),
+      [messagesOf("general")]: page([second]),
+      [`PUT ${pinOf("m2")}`]: () => answer,
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await user.click(await button("Pin"));
+    expect(await screen.findByText("This channel has 10 pinned messages, the most it can have. Unpin one first.")).toBeInTheDocument();
+    expect(await button("Pin")).toBeInTheDocument();
+    answer = problem(500, "kernel.internal");
+    await user.click(await button("Pin"));
+    expect(await screen.findByText("That message wasn't pinned. Try again in a moment.")).toBeInTheDocument();
+  });
+
+  it("takes one off in the list, to its title each time, and stays open, with no number, once none is left", async () => {
+    let left = [pin(first), pin(old)];
+    routed({
+      [OVERVIEW]: () => overview([card("general", { pins: left.length, can_pin: true, can_post: true })]),
+      [messagesOf("general")]: page([first, second]),
+      [PINS]: () => list(...left),
+      [`DELETE ${pinOf("m1")}`]: () => {
+        left = left.filter((each) => each.message.id !== "m1");
+        return { status: 204 };
+      },
+      [`DELETE ${pinOf("m0")}`]: () => {
+        left = [];
+        return { status: 204 };
+      },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await user.click(await button("Pinned, 2 messages"));
+    const open = await panel();
+    const title = within(open).getByRole("heading", { name: "Pinned messages" });
+    const [one] = await rows();
+    if (!one) throw new Error("No row");
+    await user.click(within(one).getByRole("button", { name: "Unpin" }));
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(1);
+    });
+    expect(title).toHaveFocus();
+    expect(within(inFeed("m1")).getByRole("button", { name: "Pin" })).toBeInTheDocument();
+    await user.click(within(open).getByRole("button", { name: "Unpin" }));
+    expect(await within(open).findByText("Nothing is pinned here now.")).toBeInTheDocument();
+    expect(title).toHaveFocus();
+    expect(await button("Pinned")).toHaveAttribute("aria-expanded", "true");
+    // Its button goes as it shuts: focus goes to the message box.
+    await user.click(within(open).getByRole("button", { name: "Close the pinned messages" }));
+    expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("takes one off that was deleted a moment ago, with no note about it", async () => {
+    let left = [pin(first), pin(old)];
+    routed({
+      [OVERVIEW]: () => overview([card("general", { pins: left.length, can_pin: true })]),
+      [messagesOf("general")]: page([first, second]),
+      [PINS]: () => list(...left),
+      [`DELETE ${pinOf("m0")}`]: () => {
+        left = [pin(first)];
+        return problem(404, "community.not_found", { detail: "That isn't here." });
+      },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await user.click(await button("Pinned, 2 messages"));
+    const [, gone] = await rows();
+    if (!gone) throw new Error("No second row");
+    await user.click(within(gone).getByRole("button", { name: "Unpin" }));
+    expect(await button("Pinned, 1 message")).toBeInTheDocument();
+    expect(await rows()).toHaveLength(1);
+    expect(screen.queryByText("That isn't here.")).toBeNull();
+    expect(within(await panel()).getByRole("heading", { name: "Pinned messages" })).toHaveFocus();
+  });
+
+  it("takes only the pin off: what came since the list was read stays, a delete among it", async () => {
+    const root = message("m1", { pinned: true, thread: { count: 1, last_at: "2026-12-01T11:00:00.000000+00:00" } });
+    const deleted = { ...root, author: null, html: null, pinned: false };
+    let refuse: ((answer: Answer) => void) | null = null;
+    let took = 0;
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 1, can_pin: true })]),
+      [messagesOf("general")]: () => page([took > 1 ? deleted : root, second]),
+      [PINS]: list(pin(root)),
+      [`DELETE ${pinOf("m1")}`]: () => {
+        took += 1;
+        return took === 1 ? { status: 204 } : new Promise<Answer>((done) => (refuse = done));
+      },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await user.click(await button("Pinned, 1 message"));
+    expect(await rows()).toHaveLength(1);
+    const live = await socket();
+    live.open();
+    // A reply came since the list was read: the feed knows, the list's copy doesn't.
+    live.hear({ type: "thread.changed", channel: "general", id: "m1", count: 2, last_at: "2026-12-01T12:00:00.000000+00:00" });
+    expect(await within(inFeed("m1")).findByRole("button", { name: /^2 replies/ })).toBeInTheDocument();
+    await user.click(within(await panel()).getByRole("button", { name: "Unpin" }));
+    expect(await within(inFeed("m1")).findByRole("button", { name: "Pin" })).toBeInTheDocument();
+    expect(within(inFeed("m1")).getByRole("button", { name: /^2 replies/ })).toBeInTheDocument();
+
+    // Deleted as they take it off: its place in the feed stays "deleted", its words don't come back.
+    await user.click(await within(await panel()).findByRole("button", { name: "Unpin" }));
+    await waitFor(() => {
+      expect(refuse).not.toBeNull();
+    });
+    live.hear({ type: "message.changed", channel: "general", message: deleted });
+    await act(async () => {
+      refuse?.(problem(404, "community.not_found", { detail: "That isn't here." }));
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    expect(within(inFeed("m1")).getByText("This message was deleted.")).toBeInTheDocument();
+    expect(within(inFeed("m1")).queryByText("Words of m1")).toBeNull();
+  });
+
+  it("keeps the count and an open list as the socket says, and puts focus on the channel's name with no box to write in", async () => {
+    let now = [pin(first)];
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 1 }), card("art")]),
+      [messagesOf("general")]: page([first, second]),
+      [PINS]: () => list(...now),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    await user.click(await button("Pinned, 1 message"));
+    expect(await rows()).toHaveLength(1);
+    const live = await socket();
+    live.open();
+    const both = { ...second, pinned: true };
+    now = [pin(both), ...now];
+    live.hear({ type: "channel.pins", channel: "general", pins: 2 });
+    expect(await button("Pinned, 2 messages")).toBeInTheDocument();
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(2);
+    });
+    live.hear({ type: "message.changed", channel: "general", message: both });
+    expect(await within(inFeed("m2")).findByText("Pinned")).toBeInTheDocument();
+    // New words in one of them: the list has them too.
+    const edited = { ...both, html: "<p>Doors at 9</p>", edited: true };
+    now = [pin(edited), ...now.slice(1)];
+    live.hear({ type: "message.changed", channel: "general", message: edited });
+    expect(await within(await panel()).findByText("Doors at 9")).toBeInTheDocument();
+    // Another channel's are its own.
+    live.hear({ type: "channel.pins", channel: "art", pins: 5 });
+    expect(await button("Pinned, 2 messages")).toBeInTheDocument();
+    now = [];
+    live.hear({ type: "channel.pins", channel: "general", pins: 0 });
+    expect(await screen.findByText("Nothing is pinned here now.")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("heading", { name: "#general" })).toHaveFocus();
+  });
+
+  it("reads nothing under the list on a phone, where it covers the feed, till it's shut", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 560px)", addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const sent = routed({
+      [OVERVIEW]: overview([card("general", { pins: 1, unread: 0 })]),
+      [messagesOf("general")]: page([first]),
+      [PINS]: list(pin(first)),
+      "POST /api/community/channels/general/read": { status: 204 },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await user.click(await button("Pinned, 1 message"));
+    await panel();
+    const live = await socket();
+    live.open();
+    live.hear({ type: "message.new", channel: "general", message: second });
+    live.hear({ type: "channel.count", channel: "general", unread: 1 });
+    expect(await screen.findByRole("link", { name: "general, 1 unread" })).toBeInTheDocument();
+    expect(sentTo(sent, "POST", "/api/community/channels/general/read")).toHaveLength(0);
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(sentTo(sent, "POST", "/api/community/channels/general/read")).toHaveLength(1);
+    });
+    expect(await json(sentTo(sent, "POST", "/api/community/channels/general/read")[0])).toEqual({ message: "m2" });
+  });
+
+  it("says while it reads, and when it can't, with another try", async () => {
+    let answer: Answer | Promise<Answer> = new Promise<Answer>(() => undefined);
+    routed({ [OVERVIEW]: overview([card("general", { pins: 1 })]), [messagesOf("general")]: page([second]), [PINS]: () => answer });
+    const user = userEvent.setup();
+    const { unmount } = renderApp({ path: "/community/general", modules: [community] });
+    await user.click(await button("Pinned, 1 message"));
+    expect(within(await panel()).getByRole("status")).toHaveTextContent("Loading…");
+    unmount();
+
+    answer = problem(404, "community.not_found");
+    renderApp({ path: "/community/general", modules: [community] });
+    await user.click(await button("Pinned, 1 message"));
+    expect(await within(await panel()).findByRole("alert")).toHaveTextContent("The pinned messages couldn’t be loaded.");
+    answer = list(pin(old));
+    await user.click(await button("Try again"));
+    expect(within(await panel()).getByRole("heading", { name: "Pinned messages" })).toHaveFocus();
+    expect(await rows()).toHaveLength(1);
+    // Nothing in it to press: the list itself takes the keyboard, to be scrolled.
+    expect(within(await panel()).getByRole("group", { name: "Pinned messages" })).toHaveAttribute("tabindex", "0");
   });
 });
 

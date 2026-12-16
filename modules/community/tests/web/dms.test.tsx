@@ -125,6 +125,8 @@ function channel(slug: string, given: Partial<ChannelCard> = {}): ChannelCard {
     slow_seconds: 0,
     wait_seconds: 0,
     unread: null,
+    pins: 0,
+    can_pin: false,
     ...given,
   };
 }
@@ -172,6 +174,7 @@ function message(id: string, given: Partial<MessageView> = {}): MessageView {
     mentions: [],
     mine: false,
     held: false,
+    pinned: false,
     ...given,
   };
 }

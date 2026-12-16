@@ -13,7 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, WebSocket
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from community import dms, live, service
+from community import dms, live, pins, service
 from community.models import MAX_SLUG
 from community.schemas import (
     AdminChannel,
@@ -26,6 +26,8 @@ from community.schemas import (
     Messages,
     MessageView,
     NewMessage,
+    Pins,
+    PinView,
     ReadTo,
     ThreadView,
     Ticket,
@@ -86,6 +88,37 @@ async def messages(
     """A page of the channel, oldest first: the newest 50, or the 50 before `before`."""
     who = await service.reader(db, person)
     return answer(Messages, await service.page(db, who, slug, before), headers=NO_STORE)
+
+
+@router.get("/channels/{slug}/pins", response_model=Pins)
+async def pinned(
+    slug: Slug, person: Any = Depends(optional_user), db: AsyncSession = Depends(get_db)
+) -> Response:
+    """The channel's pinned messages, the newest pin first."""
+    who = await service.reader(db, person)
+    return answer(Pins, await pins.listed(db, who, slug), headers=NO_STORE)
+
+
+@router.put("/messages/{id}/pin", response_model=PinView)
+async def pin(
+    id: uuid.UUID, person: Any = Depends(poster), db: AsyncSession = Depends(get_db)
+) -> dict[str, Any]:
+    """Pins a message in its channel, for those who may there."""
+    who = await service.reader(db, person)
+    found = await pins.pin(db, who, id)
+    await db.commit()
+    return found
+
+
+@router.delete("/messages/{id}/pin", status_code=204)
+async def unpin(
+    id: uuid.UUID, person: Any = Depends(poster), db: AsyncSession = Depends(get_db)
+) -> Response:
+    """Takes the pin off a message, whoever put it there."""
+    who = await service.reader(db, person)
+    await pins.unpin(db, who, id)
+    await db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/channels/{slug}/read", status_code=204)

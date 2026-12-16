@@ -13,7 +13,9 @@ key, the thing being another module's row (SPEC 10), and has no words: it's
 drawn per read through `kernel.refs`. A message's words are stored as typed, a
 mention as `<@account id>`, and made HTML per read (`text.py`). `told_at` is
 when its notices went, the first time it showed: one held, edited and then let
-through still tells as a new message would.
+through still tells as a new message would. `pinned_at` is when someone pinned
+it and `pinned_by` who (`dev plans/contracts/community-pins.md` §3, 0.4.0):
+only a message shown in the channel's own feed is ever pinned.
 
 `community_last_post`: when each account last posted in each channel, which
 slow mode counts from; it stays when the message goes, so deleting one doesn't
@@ -77,6 +79,8 @@ MAX_BODY = 2000
 #: thread hangs on it.
 STATUSES = ("shown", "held", "hidden", "removed")
 MAX_REASON = 16
+#: The most pinned messages a channel shows.
+MOST_PINS = 10
 
 
 def _listed(values: tuple[str, ...]) -> str:
@@ -126,6 +130,9 @@ class Message(Base):
         CheckConstraint(
             "body IS NOT NULL OR status = 'removed' OR ref_type IS NOT NULL", name="body_kept"
         ),
+        CheckConstraint(
+            "pinned_at IS NULL OR (thread_id IS NULL AND status = 'shown')", name="pin_shown"
+        ),
         UniqueConstraint(
             "channel_id", "ref_type", "ref_id", name="uq_community_message_once_per_thing"
         ),
@@ -137,6 +144,12 @@ class Message(Base):
             "channel_id",
             text("coalesce(told_at, created_at)"),
             postgresql_where=text("thread_id IS NULL AND status = 'shown'"),
+        ),
+        Index(
+            "ix_community_message_pinned",
+            "channel_id",
+            "pinned_at",
+            postgresql_where=text("pinned_at IS NOT NULL"),
         ),
     )
 
@@ -162,6 +175,11 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Who pinned it; None once they've left.
+    pinned_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL"), index=True
+    )
 
 
 #: Where a direct message stands: shown; held for a moderator; hidden by one.

@@ -15,6 +15,7 @@ export type MessageView = Schemas["MessageView"];
 export type Messages = Schemas["Messages"];
 export type ThreadView = Schemas["ThreadView"];
 export type Author = Schemas["Author"];
+export type Card = Schemas["Card"];
 export type Online = Schemas["Online"];
 export type AdminChannel = Schemas["AdminChannel"];
 export type AdminChannels = Schemas["AdminChannels"];
@@ -22,6 +23,8 @@ export type ChannelIn = Schemas["ChannelIn"];
 export type ConversationCard = Schemas["ConversationCard"];
 export type Inbox = Schemas["Inbox"];
 export type Blocked = Schemas["Blocked"];
+export type PinView = Schemas["PinView"];
+export type Pins = Schemas["Pins"];
 
 export const OVERVIEW = "/api/community";
 export const PAGE = "/api/community/channels/{slug}/messages";
@@ -29,6 +32,9 @@ export const THREAD = "/api/community/messages/{id}/thread";
 export const ONE = "/api/community/messages/{id}";
 export const PEOPLE = "/api/community/channels/{slug}/people";
 export const READ = "/api/community/channels/{slug}/read";
+// Pinned messages (0.4.0, `dev plans/contracts/community-pins.md`).
+export const PINS = "/api/community/channels/{slug}/pins";
+export const PIN = "/api/community/messages/{id}/pin";
 export const TICKET = "/api/community/live/ticket";
 export const LIVE = "/api/community/live";
 export const CHANNELS = "/api/community/admin/channels";
@@ -76,6 +82,8 @@ export const keys = {
   /** When slow mode lets the reader post again in the channel, shared by its composers. */
   wait: (slug: string) => ["community", "wait", slug] as const,
   thread: (id: string) => ["community", "thread", id] as const,
+  /** A channel's pinned messages. */
+  pins: (slug: string) => ["community", "pins", slug] as const,
   /** Direct messages: the inbox, its mark, one conversation's card and messages, the blocked. */
   inbox: ["community", "dms", "inbox"] as const,
   unread: ["community", "dms", "unread"] as const,
@@ -139,6 +147,12 @@ export async function readPage(slug: string, before?: string | null): Promise<Me
 
 export async function readThread(id: string): Promise<ThreadView> {
   const { data } = await api.GET(THREAD, { params: { path: { id } } });
+  if (!data) throw new Error("No answer");
+  return data;
+}
+
+export async function readPins(slug: string): Promise<Pins> {
+  const { data } = await api.GET(PINS, { params: { path: { slug } } });
   if (!data) throw new Error("No answer");
   return data;
 }

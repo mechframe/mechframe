@@ -36,6 +36,10 @@ carries the words), when one that showed goes or comes back, and in each of thei
 once they read further in one. Always the count, never "one more": one told late has
 already counted what came since. A visitor's gets none.
 
+**Pinned messages (0.4.0):** every socket that may read a channel, a visitor's too, gets
+`channel.pins` (`channel`, `pins`), how many are pinned there now, when someone pins or
+unpins one, or a pinned one goes. The message itself comes as `message.changed`.
+
 **Direct messages (0.2.0):** a signed-in socket gets its account's DM events
 without a `watch`: `dm.new` and `dm.changed` (`conversation`, `message`),
 `dm.gone` (`conversation`, `id`), `dm.read` (`conversation`, to the
@@ -319,6 +323,9 @@ class Hub:
         if kind == "recount":
             await self._recount(source, what.get("u"), what.get("but"))
             return
+        if kind == "pins":
+            await self._pins(source)
+            return
         watchers = self._watching(source)
         if not watchers:
             return
@@ -417,6 +424,25 @@ class Hub:
                         "unread": counts[each.reader.id],
                     }
                 )
+
+    async def _pins(self, source: str) -> None:
+        """How many messages are pinned in a channel now, to every socket that may read
+        it. Asked once a reader, however many sockets."""
+        sockets = list(self.sockets)
+        if not sockets:
+            return
+        async with self.database.sessions() as db:
+            channel = await db.get(Channel, uuid.UUID(source))
+            if channel is None or channel.archived_at is not None:
+                return
+            count = (await service.pin_counts(db, [channel.id])).get(channel.id, 0)
+            may = {
+                who.id: (await service.readable(db, who, [channel]))[channel.id]
+                for who in {each.reader.id: each.reader for each in sockets}.values()
+            }
+        for each in sockets:
+            if may[each.reader.id]:
+                await each.send({"type": "channel.pins", "channel": channel.slug, "pins": count})
 
     def _of(self, people: Any) -> list[Socket]:
         """The signed-in sockets of the accounts `people` names, by id."""

@@ -1050,6 +1050,7 @@ async def test_export_lists_a_persons_messages_and_erase_takes_them(db: AsyncSes
         "messages": [],
         "last_posts": [],
         "channel_reads": [],
+        "pins": [],
         "direct_messages": [],
         "blocks": [],
     }

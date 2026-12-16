@@ -57,9 +57,10 @@ async def _ticket(browser: Browser) -> tuple[str, str]:
     return answer.json()["ticket"], cookie
 
 
-async def _channel(browser: Browser) -> str:
-    editor = browser.stranger()
-    await editor.as_new("member", "editor")
+async def _channel(browser: Browser, editor: Browser | None = None) -> str:
+    if editor is None:
+        editor = browser.stranger()
+        await editor.as_new("member", "editor")
     made = await editor.http.post(f"{API}/admin/channels", json={"slug": unique("live")})
     assert made.status_code == 201, made.text
     slug: str = made.json()["slug"]
@@ -93,6 +94,28 @@ async def test_a_socket_hears_what_another_browser_posts(
             assert not new["message"]["mine"]
         await member.send(json.dumps({"typing": slug}))
         assert (await _heard(visitor, "typing"))["thread"] is None
+
+
+async def test_a_socket_hears_how_many_are_pinned(browser: Browser, live_server: int) -> None:
+    """`community-pins.md` §2, Live: every reader of the channel, whatever they watch."""
+    editor = browser.stranger()
+    await editor.as_new("member", "editor")
+    slug = await _channel(browser, editor)
+    posted = await editor.http.post(f"{API}/channels/{slug}/messages", json={"body": "Keep"})
+    path = f"{API}/messages/{posted.json()['id']}/pin"
+    async with _socket(live_server) as watching, _socket(live_server) as elsewhere:
+        for socket in (watching, elsewhere):
+            await _heard(socket, "online")
+        await watching.send(json.dumps({"watch": slug}))
+        await asyncio.sleep(0.5)  # as above
+        for method, pins in (("PUT", 1), ("DELETE", 0)):
+            answer = await editor.http.request(method, path)
+            assert answer.status_code < 300, answer.text
+            for socket in (watching, elsewhere):
+                heard = await _heard(socket, "channel.pins")
+                assert heard == {"type": "channel.pins", "channel": slug, "pins": pins}
+            changed = await _heard(watching, "message.changed")  # the message, to who watches it
+            assert changed["message"]["pinned"] is bool(pins)
 
 
 async def test_another_sites_page_and_another_sessions_ticket_are_refused(

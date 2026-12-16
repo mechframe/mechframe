@@ -19,13 +19,16 @@
 //
 // Unread counts (0.3.0) need none either: `channel.count` sets a channel's to what it is now,
 // as messages come and go there and once the reader has read further in any of their tabs.
+//
+// Pinned messages (0.4.0) reach every reader who may open the channel: `channel.pins` is how many
+// are pinned there now, and the message itself comes as `message.changed`.
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSession } from "@/kernel";
 
-import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Said, type ThreadView } from "./api";
-import { hearCount } from "./reads";
+import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Pins, type Said, type ThreadView } from "./api";
+import { hearCount, hearPins } from "./reads";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -51,6 +54,7 @@ type Heard =
   | ({ type: "online" } & Online)
   | { type: "channels.changed" }
   | { type: "channel.count"; channel: string; unread: number }
+  | { type: "channel.pins"; channel: string; pins: number }
   | { type: "ping"; n: number };
 
 /** What a signed-in socket hears of its account's direct messages. */
@@ -159,6 +163,10 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
         items: replace(now.items, message),
       });
     }
+    // Pinned now, or still in the list of them: its words, or whether it's there, may have changed.
+    if (message.pinned || client.getQueryData<Pins>(keys.pins(slug))?.items.some((each) => each.message.id === message.id)) {
+      void client.invalidateQueries({ queryKey: keys.pins(slug) });
+    }
     return;
   }
   if (heard.type === "message.gone") {
@@ -183,6 +191,18 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   if (heard.type === "channels.changed") {
     void client.invalidateQueries({ queryKey: keys.overview });
   }
+}
+
+/**
+ * Takes the pin off the message `id` wherever it's drawn in the channel `slug`, and nothing else:
+ * its words or its replies may have moved on since the reader's copy of it was read.
+ */
+export function unpinned(client: QueryClient, slug: string, id: string): void {
+  const off = (items: MessageView[]) => items.map((each) => (each.id === id ? { ...each, pinned: false } : each));
+  client.setQueryData<Messages>(keys.page(slug), (now) => (now ? { ...now, items: off(now.items) } : now));
+  client.setQueryData<Earlier>(keys.earlier(slug), (now) => (now ? { ...now, items: off(now.items) } : now));
+  client.setQueryData<ThreadView>(keys.thread(id), (now) => (now ? { ...now, root: { ...now.root, pinned: false } } : now));
+  client.setQueryData<Pins>(keys.pins(slug), (now) => (now ? { items: now.items.filter((each) => each.message.id !== id) } : now));
 }
 
 /**
@@ -260,6 +280,7 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
   const readAgain = useCallback(() => {
     const now = watching.current;
     if (now) void client.invalidateQueries({ queryKey: keys.page(now) });
+    if (now) void client.invalidateQueries({ queryKey: keys.pins(now) });
     if (threadRef.current) void client.invalidateQueries({ queryKey: keys.thread(threadRef.current) });
     void client.invalidateQueries({ queryKey: keys.overview });
     // Direct messages missed meanwhile: the conversation on screen, the inbox and its mark.
@@ -362,6 +383,8 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
           void client.invalidateQueries({ queryKey: keys.overview });
         } else if (heard.type === "channel.count") {
           hearCount(client, heard.channel, heard.unread);
+        } else if (heard.type === "channel.pins") {
+          hearPins(client, heard.channel, heard.pins);
         } else if (!watching.current || heard.channel !== watching.current) {
           // From a channel that was on screen as it was sent: it's not this one's (CodeRabbit on #214).
         } else if (heard.type === "typing") {

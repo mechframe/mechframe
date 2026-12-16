@@ -55,6 +55,8 @@ async def test_who_may_call_each_route(browser: Browser) -> None:
         ("DELETE", f"{API}/messages/{message}", None),
         ("GET", f"{API}/channels/{slug}/people", None),
         ("POST", f"{API}/channels/{slug}/read", {"message": None}),
+        ("PUT", f"{API}/messages/{message}/pin", None),
+        ("DELETE", f"{API}/messages/{message}/pin", None),
         ("POST", f"{API}/live/ticket", None),
         ("GET", ADMIN, None),
         ("POST", ADMIN, {"slug": unique("c")}),
@@ -155,6 +157,114 @@ async def test_a_members_unread_count_grows_and_goes_as_they_read(browser: Brows
         assert (answer.status_code, answer.json()["code"]) == (status, code), answer.text
     assert (await read("not an id")).status_code == 422
     assert (await reader.http.post(f"{API}/channels/{slug}/read", json={})).status_code == 422
+
+
+async def _pins(browser: Browser, slug: str) -> Any:
+    return await browser.http.get(f"{API}/channels/{slug}/pins")
+
+
+async def _pin(browser: Browser, ident: str, method: str = "PUT") -> Any:
+    return await browser.http.request(method, f"{API}/messages/{ident}/pin")
+
+
+async def _card(browser: Browser, slug: str) -> dict[str, Any]:
+    cards = (await browser.http.get(API)).json()["channels"]
+    found: dict[str, Any] = next(each for each in cards if each["slug"] == slug)
+    return found
+
+
+async def test_staff_pin_a_message_and_a_visitor_finds_it(browser: Browser) -> None:
+    """`dev plans/contracts/community-pins.md` §2, the routes."""
+    editor = await _staff(browser)
+    slug = (await _channel(editor))["slug"]
+    await browser.as_new()
+    posted = [(await _post(browser, slug, word)).json() for word in ("one", "two")]
+    visitor = browser.stranger()
+    assert (await _pins(visitor, slug)).json() == {"items": []}
+    assert (await _card(visitor, slug))["pins"] == 0
+    assert (await _card(editor, slug))["can_pin"]
+
+    for each in posted:
+        answer = await _pin(editor, each["id"])
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["message"]["pinned"]
+    again = await _pin(editor, posted[0]["id"])
+    assert (again.status_code, again.json()["message"]["id"]) == (200, posted[0]["id"])
+    found = (await _pins(visitor, slug)).json()["items"]
+    assert [each["message"]["html"] for each in found] == ["<p>two</p>", "<p>one</p>"]
+    assert all(each["by"] and each["pinned_at"] for each in found)
+    assert again.json()["pinned_at"] == found[1]["pinned_at"]
+    feed = (await _page(visitor, slug)).json()["items"]
+    assert [each["pinned"] for each in feed] == [True, True]
+    card = await _card(visitor, slug)
+    assert (card["pins"], card["can_pin"]) == (2, False)
+
+    for _ in range(2):  # taken off, and once more: the same answer
+        answer = await _pin(editor, posted[1]["id"], "DELETE")
+        assert (answer.status_code, answer.content) == (204, b"")
+    assert (await _card(visitor, slug))["pins"] == 1
+    assert (await browser.http.delete(f"{API}/messages/{posted[0]['id']}")).status_code == 204
+    assert (await _pins(visitor, slug)).json() == {"items": []}
+    assert (await _pin(editor, posted[0]["id"])).status_code == 404
+
+
+async def test_each_pin_refused_answers_its_code(browser: Browser) -> None:
+    editor = await _staff(browser)
+    slug = (await _channel(editor))["slug"]
+    await browser.as_new()
+    posted = (await _post(browser, slug)).json()
+    reply = (await _post(browser, slug, "In the thread", thread=posted["id"])).json()
+    for method in ("PUT", "DELETE"):
+        answer = await _pin(browser, posted["id"], method)
+        assert (answer.status_code, answer.json()["code"]) == (403, "community.no_pin")
+        answer = await _pin(editor, reply["id"], method)
+        assert (answer.status_code, answer.json()["code"]) == (404, "community.not_found")
+        assert (await _pin(editor, "not-an-id", method)).status_code == 422
+    # A channel they can't open: its list is refused as its feed is, its number is 0.
+    paid = await _channel(editor, read="members")
+    inside = (await _post(browser, paid["slug"])).json()
+    assert (await _pin(editor, inside["id"])).status_code == 200
+    visitor = browser.stranger()
+    assert (await _pins(visitor, paid["slug"])).json()["code"] == "community.members_only"
+    assert (await _card(visitor, paid["slug"]))["pins"] == 0
+    assert (await _pins(visitor, unique("missing"))).status_code == 404
+
+    for _ in range(10):
+        one = (await _post(editor, slug, unique("m"))).json()
+        assert (await _pin(editor, one["id"])).status_code == 200
+    full = await _pin(editor, posted["id"])
+    assert (full.status_code, full.json()["code"]) == (409, "community.pins_full")
+    assert full.json()["detail"] == (
+        "This channel has 10 pinned messages, the most it can have. Unpin one first."
+    )
+    assert (await _pin(editor, one["id"], "DELETE")).status_code == 204
+    assert (await _pin(editor, posted["id"])).status_code == 200
+
+
+async def test_an_artist_pins_where_only_they_post(browser: Browser) -> None:
+    """The owner, 2026-12-14: the artists too, in the channels only they post in."""
+    admin = browser.stranger()
+    await admin.as_new("member", "admin")
+    role = unique("artist")
+    made = await admin.http.post(
+        "/api/auth/admin/roles", json={"id": role, "name": f"Artist {role[-8:]}", "permissions": []}
+    )
+    assert made.status_code == 201, made.text
+    theirs = (await _channel(admin, post="roles", post_roles=[role]))["slug"]
+    everyones = (await _channel(admin))["slug"]
+    artist = browser.stranger()
+    await artist.as_new("member", role)
+    assert (await _card(artist, theirs))["can_pin"]
+    assert not (await _card(artist, everyones))["can_pin"]
+    staffs = (await _post(admin, everyones)).json()
+    answer = await _pin(artist, staffs["id"])
+    assert (answer.status_code, answer.json()["code"]) == (403, "community.no_pin")
+    own = (await _post(artist, theirs, "Doors at 8")).json()
+    assert (await _pin(admin, own["id"])).status_code == 200
+    # They run the channel together: one takes off what staff pinned.
+    assert (await _pin(artist, own["id"], "DELETE")).status_code == 204
+    assert (await _pin(artist, own["id"])).status_code == 200
+    assert len((await _pins(browser.stranger(), theirs)).json()["items"]) == 1
 
 
 async def test_each_refusal_answers_its_code(browser: Browser) -> None:
