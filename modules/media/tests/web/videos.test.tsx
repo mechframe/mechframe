@@ -414,6 +414,9 @@ describe("a draft's version past a captions change (Codex on #188)", () => {
     const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
 
     await userEvent.type(title, " (full set)");
+    // Short words in one row, each with its whole name for a screen reader (VM Website's WD4, the owner's pick).
+    expect(screen.getByRole("button", { name: "Replace captions" })).toHaveTextContent(/^Replace$/);
+    expect(screen.getByRole("button", { name: "Remove captions" })).toHaveTextContent(/^Remove$/);
     await userEvent.click(screen.getByRole("button", { name: "Remove captions" }));
     expect(await screen.findByRole("button", { name: "Add captions" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));

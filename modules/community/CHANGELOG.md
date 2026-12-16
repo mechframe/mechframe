@@ -3,7 +3,7 @@
 ## 0.3.1
 
 - **Words that fit any site** (decision 0107). Community spoke for the first site built with it: "Talk music, art and battles with the collective and other fans. Free to join.", "Only the collective posts here.", on Messages "Talk one to one with the artists and other fans." and, in Channels, "The collective only". It now says "Talk with other members, live.", "Only some members can post here.", "Talk one to one with other members." and the role's name, "Artist only".
-- **New: a site gives its own words** in its `app/site/options.py` (hook 12): `Options(lead=, messages_lead=, some_post=, artists_only=)` from `community.public`, each optional. The page, its description, the server copy and the sitemap all say the same line.
+- **New: a site gives its own words** in its `app/site/options.py` (hook 12): `Options(lead=, messages_lead=, some_post=, artists_only=)` from `community.public`, each optional. The page, its description, the server copy and the sitemap all say the same line. The pages read it with their first answer: on a phone they keep room for two rows of it from the start, so nothing moves when it comes.
 - The overview answers `lead`, `messages_lead` and `some_post`, and the admin's channels `artists_only`.
 - Changed: the line a timed-out member reads gives the day in US order, "Dec 4, 2026, 3:15 PM", whatever order their browser writes dates in.
 - The development seed's `#announcements` topic is "New releases and posts."

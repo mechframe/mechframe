@@ -1192,6 +1192,43 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     }
   });
 
+  // VM Website's WD2: on a phone a line of one row or two keeps the height it loads with, so nothing
+  // under it moves. Wider, a line wraps by its font, and the harness hasn't the sites'.
+  test(`the page's line keeps its height while the page loads (${name})`, async ({ page }) => {
+    const scene: Scene = { member: true, directMessages: true, pages: true, dms: {} };
+    await standIns(page, () => scene);
+    await signInMember(page, "community-boards-line");
+    const asks = (url: URL) => url.pathname === "/api/community";
+    const site = overview(scene);
+    const own = { ...site, lead: "Talk with other members, live.", messages_lead: "Talk one to one with other members." };
+
+    await page.setViewportSize(WIDTHS[1]);
+    for (const [path, words, said] of [
+      ["/community", site.lead, site],
+      ["/community", own.lead, own],
+      ["/community/messages", site.messages_lead, site],
+      ["/community/messages", own.messages_lead, own],
+    ] as const) {
+      let answer: () => void = () => undefined;
+      const held = new Promise<void>((done) => {
+        answer = done;
+      });
+      await page.route(asks, async (route) => {
+        await held;
+        await route.fulfill({ json: said });
+      });
+      await page.goto(path);
+      await theme(page, name, canvas);
+      const line = page.locator(".mf-community-lead");
+      await expect.poll(() => line.evaluate((node) => node.textContent)).toBe("\u00a0");
+      const before = (await boxOf(line, "the line's place")).height;
+      answer();
+      await expect(line).toHaveText(words);
+      expect.soft((await boxOf(line, "the line")).height, words).toBeCloseTo(before, 0);
+      await page.unroute(asks);
+    }
+  });
+
   test(`Messages sits as VM Website's Messages board draws it (${name})`, async ({ page }) => {
     const scene: Scene = { member: true, directMessages: true, pages: true, dms: {} };
     const live = await standIns(page, () => scene);

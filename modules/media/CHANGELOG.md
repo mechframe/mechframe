@@ -2,7 +2,7 @@
 
 ## 0.2.8
 
-- Changed: a video's captions have "Replace captions" and "Remove captions". They said "Replace" and "Remove", and "Replace" was also the name of the button that replaces the video's file in the same panel.
+- Changed: a screen reader hears "Replace captions" and "Remove captions" on a video's captions. Their names were "Replace" and "Remove", and "Replace" was also the name of the button that replaces the video's file in the same panel. The words on them stay short, so the row fits.
 - Changed: an image's and a video's "Added" day is in US order, "Nov 18, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick).
 
 ## 0.2.7

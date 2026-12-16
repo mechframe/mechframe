@@ -616,11 +616,12 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
             <div className="mf-media-captions">
               <span>{captionsName(video)}</span>
               <span className="mf-media-actions">
-                <Button size="small" disabled={locked} onClick={() => captionsInput.current?.click()}>
-                  Replace captions
+                {/* Short words, so the row fits; the panel has a Replace of its own, so each says the rest to a screen reader (0.2.8). */}
+                <Button size="small" aria-label="Replace captions" disabled={locked} onClick={() => captionsInput.current?.click()}>
+                  Replace
                 </Button>
-                <Button size="small" disabled={locked} onClick={() => void removeCaptions()}>
-                  Remove captions
+                <Button size="small" aria-label="Remove captions" disabled={locked} onClick={() => void removeCaptions()}>
+                  Remove
                 </Button>
               </span>
             </div>

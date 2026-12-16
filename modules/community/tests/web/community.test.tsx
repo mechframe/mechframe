@@ -245,19 +245,43 @@ describe("the Community page", () => {
     expect(container.querySelector(".mf-community-lead")?.textContent).toBe("\u00a0");
   });
 
-  it.each([
-    ["while it reads", () => new Promise<Answer>(() => undefined)],
-    ["when the read fails", problem(500, "kernel.internal")],
-  ])("leaves the description the server wrote %s (CodeRabbit on #260)", async (when, answer) => {
-    for (const left of document.head.querySelectorAll('meta[name="description"]')) left.remove(); // an earlier test's
-    const wrote = document.head.appendChild(document.createElement("meta"));
-    wrote.name = "description";
-    wrote.content = "What the server wrote.";
-    routed({ [OVERVIEW]: answer });
-    renderApp({ path: "/community", modules: [community] });
-    await (when === "while it reads" ? screen.findByRole("heading", { level: 1, name: "Community" }) : screen.findByRole("button", { name: "Try again" }));
-    expect(document.querySelector('meta[name="description"]')).toHaveAttribute("content", "What the server wrote.");
-    wrote.remove();
+  describe.each([
+    ["while it reads", () => new Promise<Answer>(() => undefined), () => screen.findByRole("heading", { level: 1, name: "Community" })],
+    ["when the read fails", problem(500, "kernel.internal"), () => screen.findByRole("button", { name: "Try again" })],
+  ])("the head %s", (_, answer, shows) => {
+    /** The head as it stands when the page opens: the server's, or the page's the reader came from. */
+    const standing = (path: string, title: string, description: string) => {
+      for (const left of document.head.querySelectorAll('meta[name="description"], link[rel="canonical"]')) left.remove(); // an earlier test's
+      document.title = title;
+      const words = document.head.appendChild(document.createElement("meta"));
+      words.name = "description";
+      words.content = description;
+      const address = document.head.appendChild(document.createElement("link"));
+      address.rel = "canonical";
+      address.href = `${location.origin}${path}`;
+    };
+    const canonical = () => document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+
+    it("stays as the server wrote it, on the first page read (CodeRabbit on #260)", async () => {
+      standing("/community", "Community · Test Site", "What the server wrote.");
+      routed({ [OVERVIEW]: answer });
+      renderApp({ path: "/community", modules: [community] });
+      await shows();
+      expect(document.title).toBe("Community · Test Site");
+      expect(document.querySelector('meta[name="description"]')).toHaveAttribute("content", "What the server wrote.");
+    });
+
+    it("is Community's at once, coming from another page (VM Website's WD1)", async () => {
+      standing("/contact", "Contact · Test Site", "Write to us.");
+      routed({ [OVERVIEW]: answer });
+      renderApp({ path: "/community", modules: [community] });
+      await shows();
+      await waitFor(() => {
+        expect(document.title).toBe("Community · Test Site");
+      });
+      expect(canonical()).toBe(`${location.origin}/community`);
+      expect(document.querySelector('meta[name="description"]')).toBeNull();
+    });
   });
 
   it("shows a visitor the board's view: the heading, Join free, the channels, an announcement and who posts", async () => {

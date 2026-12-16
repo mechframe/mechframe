@@ -211,11 +211,18 @@ function useStickToEnd(count: number, where: string | null, newest: string | nul
   };
 }
 
+/** Whether the head is still the one the server wrote for `path`: on the first page read. Another page's says where it is in its canonical. */
+function headIsFor(path: string): boolean {
+  const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  return canonical !== undefined && canonical !== "" && new URL(canonical).pathname === path;
+}
+
 export default function Community() {
   const { slug: asked } = useParams();
   const [search, setSearch] = useSearchParams();
   const threadId = search.get("thread");
   const { pathname } = useLocation();
+  const [served] = useState(() => headIsFor(pathname));
   const session = useSession();
   const site = useSite();
   const client = useQueryClient();
@@ -339,10 +346,24 @@ export default function Community() {
     };
   }, [until, client, readAt, failedAt]);
 
+  // The tab's title and line as the server copy gives them to crawlers (`server_copy.py`).
+  const heading = asked && channel ? `#${channel.slug}` : "Community";
+  // Till the overview is read its line isn't known. A first page keeps the head the server wrote, which has
+  // it (CodeRabbit on #260); from another page the head is this one's at once, with no line yet (WD1).
+  const head =
+    overview.data || !served ? (
+      <Seo
+        title={site ? `${heading} · ${site.name}` : heading}
+        description={asked && channel ? (channel.topic ?? `The #${channel.slug} channel.`) : (overview.data?.lead ?? "")}
+        path={asked ? `/community/${asked}` : "/community"}
+      />
+    ) : null;
+
   // Only with nothing to show: a read again that fails keeps the page, and what's typed in it (CodeRabbit on #214).
   if (overview.isError && !overview.data) {
     return (
       <div className="mf-community-page">
+        {head}
         <div className="mf-community-hero">
           <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} />
         </div>
@@ -382,8 +403,6 @@ export default function Community() {
     }
   };
 
-  // The tab's title and line as the server copy gives them to crawlers (`server_copy.py`).
-  const heading = asked && channel ? `#${channel.slug}` : "Community";
   const typingHere = live.typing.filter((each) => each.thread === null);
   const typingThread = live.typing.filter((each) => each.thread !== null && each.thread === threadId);
   const timedOut = until;
@@ -429,14 +448,7 @@ export default function Community() {
 
   return (
     <div className="mf-community-page">
-      {/* Once the overview is read, as blog's post waits for its own: till then the head keeps the words the server wrote (CodeRabbit on #260). */}
-      {overview.data ? (
-        <Seo
-          title={site ? `${heading} · ${site.name}` : heading}
-          description={asked && channel ? (channel.topic ?? `The #${channel.slug} channel.`) : overview.data.lead}
-          path={asked ? `/community/${asked}` : "/community"}
-        />
-      ) : null}
+      {head}
       <section className="mf-community-hero">
         <div className="mf-community-heading">
           <h1 className="mf-community-title">Community</h1>

@@ -72,7 +72,7 @@ class DefaultRule:
 #: testimonials are illegal in the US (VybeSite checked ftc.gov, 2026-10-11).
 FABRICATION_WARNING = (
     "In the US, fake reviews and testimonials, AI-written ones included, are banned by the FTC's rule "
-    "on consumer reviews and testimonials (16 CFR Part 465, in force since 21 October 2024), with "
+    "on consumer reviews and testimonials (16 CFR Part 465, in force since October 21, 2024), with "
     "civil penalties for knowing violations. Switch this off only if you understand that risk."
 )
 

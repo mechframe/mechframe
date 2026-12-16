@@ -1165,6 +1165,14 @@
   }
 }
 
+/* On a phone the page's line has room for two rows from the start: its words come with the
+   first answer, and a site's may wrap, so nothing under it moves then (VM Website's WD2). */
+@media (max-width: 480px) {
+  .mf-community-lead {
+    min-height: 2lh;
+  }
+}
+
 /* Under 560px Send and the actions are their icons, their names kept for screen readers. */
 @media (max-width: 560px) {
   .mf-community-act:not(.mf-community-act--wide) {
