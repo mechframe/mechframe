@@ -368,7 +368,8 @@ export default function Community() {
   // Reading it: its newest message shows, in the tab in front. Then nothing in it is unread to them.
   // On a phone the list of pinned messages covers the feed: nothing under it shows.
   const phone = usePhone();
-  const visible = useTabVisible() && !(pinned.open && phone);
+  const covered = pinned.open && phone;
+  const visible = useTabVisible() && !covered;
   const here = signedIn && readable !== null && visit.slug === readable && visit.from !== undefined && visible;
   useMarkRead(readable, last, channel?.unread ?? null, here && atNewest, here && following);
   // A time-out the server says runs: when it ends, the overview is read again and the composer
@@ -600,7 +601,8 @@ export default function Community() {
                 ) : (
                   <>
                     <div className="mf-community-body">
-                      <div className="mf-community-feed" ref={feed} onScroll={onScroll}>
+                      {/* Covered, the keyboard and a screen reader go past it (CodeRabbit on #261). */}
+                      <div className="mf-community-feed" ref={feed} onScroll={onScroll} inert={covered}>
                         {before ? (
                           <Button size="small" className="mf-community-older" disabled={older} onClick={() => void loadOlder()}>
                             {older ? "Loading…" : "Earlier messages"}

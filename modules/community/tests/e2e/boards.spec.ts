@@ -1205,6 +1205,13 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await panel.evaluate((node) => node.scrollWidth - node.clientWidth), at).toBeLessThanOrEqual(0);
       for (const part of [".mf-community-channel-head", ".mf-community-pins"]) expect.soft(await contrastOf(page, part), `${part}, ${at}`).toEqual([]);
 
+      // On a phone the keyboard goes past the feed, which the list covers: before the list's title
+      // comes the channel's own button. Wider, the feed keeps its place.
+      await title.focus();
+      await page.keyboard.press("Shift+Tab");
+      if (phone) await expect.soft(opens, at).toBeFocused();
+      else await expect.soft(page.locator(".mf-community-feed :focus"), at).toHaveCount(1);
+
       // "Show in the channel": the message on its ground, 10px above and below and 12 each side,
       // in the place it had.
       const was = await boxOf(feed().nth(2).locator(".mf-community-words"), "its words");

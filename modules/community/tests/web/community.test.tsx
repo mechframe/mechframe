@@ -2648,6 +2648,34 @@ describe("a channel's pinned messages", () => {
     expect(await json(sentTo(sent, "POST", "/api/community/channels/general/read")[0])).toEqual({ message: "m2" });
   });
 
+  it("keeps the keyboard out of the feed while the list covers it, on a phone only (CodeRabbit on #261)", async () => {
+    let phone = true;
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query === "(max-width: 560px)", addEventListener: () => undefined, removeEventListener: () => undefined }));
+    routed({ [OVERVIEW]: overview([card("general", { pins: 1 })]), [messagesOf("general")]: page([first, second]), [PINS]: list(pin(first)) });
+    const user = userEvent.setup();
+    const { unmount } = renderApp({ path: "/community/general", modules: [community] });
+    const opens = await button("Pinned, 1 message");
+    const covered = () => inFeed("m1").closest("[inert]");
+    await waitFor(() => {
+      expect(covered()).toBeNull();
+    });
+    await user.click(opens);
+    await panel();
+    expect(covered()).toHaveClass("mf-community-feed");
+    // Shown there, the message takes the focus, so the feed is open to it again first.
+    await user.click(await within(await panel()).findByRole("button", { name: "Show in the channel" }));
+    expect(covered()).toBeNull();
+    expect(inFeed("m1")).toHaveFocus();
+    unmount();
+
+    // Wider, the list leaves some of the feed in view.
+    phone = false;
+    renderApp({ path: "/community/general", modules: [community] });
+    await user.click(await button("Pinned, 1 message"));
+    await within(await panel()).findByRole("button", { name: "Show in the channel" });
+    expect(covered()).toBeNull();
+  });
+
   it("says while it reads, and when it can't, with another try", async () => {
     let answer: Answer | Promise<Answer> = new Promise<Answer>(() => undefined);
     routed({ [OVERVIEW]: overview([card("general", { pins: 1 })]), [messagesOf("general")]: page([second]), [PINS]: () => answer });
