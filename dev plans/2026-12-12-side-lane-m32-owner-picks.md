@@ -55,4 +55,29 @@ Any kernel contract, any wording, and anything outward-facing.
 
 ## Result
 
-(Written by the side lane at its close.)
+The owner took all three of section 4's candidates, in order ("Let's do them all but do them in order", 2026-12-12), and pinned messages after them ("yes to Messages", 2026-12-14).
+
+- **#257** (f2f385cd): community's browser tests hold on a busy PC.
+- **#259** (48e39469): community 0.3.0, unread counts and the "New" line (decision 0106, `community_0003`).
+- **#260** (a80ffd8e): community 0.3.1 and others, words that fit any site, and US dates (decision 0107). It changes SPEC section 8 and its change log.
+- **#261** (f596ae62): community 0.4.0, pinned messages (decision 0108, `community_0004`), measured clean by VM Website at 273d483f. With it:
+  - a channel no longer stops short of its newest message as the bar under it grows (there since #260);
+  - the kernel's kit: a failure's note alone sits 16 px from the top, not 24. No contract change, so the kernel stays `0.1.0-dev.3`;
+  - CI starts its database with `python -m tools.ci_postgres`, from Docker Hub or else Docker's copy on Amazon. Docker Hub refused GitHub's machines for over half an hour on 2026-12-16.
+- **portfolio 0.1.3**, this file's own PR: VM Website's PF1 to PF3.
+
+**For the main lane:**
+
+- `docs/progress.json`, `CLAUDE.md`'s module table and the ledger don't have these yet: community 0.4.0, portfolio 0.1.3, and the versions #260 stepped.
+- **PF4**, VM Website's request (2026-12-14): the kernel's `ADMIN_SECTIONS` could order Marketplace's and Collective's pages, as it does Community's and Content's. Without it they come in module order (Downloads, Payments, Products, Orders; Portfolio, Members). The boards have Products, Orders, Downloads, Payments; and Members, Portfolio. The site sets it through `mountApp({ adminSections })`, so nothing waits on it.
+- The site template's CI still takes Postgres as a plain `services:` image, which Docker Hub's refusals stop, and its `eslint.config.js` has no date rule.
+
+**Seen and left alone,** each the owner's to pick:
+
+- Roles' words for `community.channel.manage` don't mention pins.
+- Shop's prices follow the reader's browser ("US$12.00" in a British one).
+- The kit's notes (`.mf-toasts`, z-index 10) sit under a site's own sticky header.
+- Initials in Machined Light are short of contrast, and "Community" is wide at 390 px in the fallback font.
+- A reply heard while a thread is first being read is dropped till the thread is read again.
+- A conversation in Messages doesn't follow its end as its foot grows, as a channel now does.
+- Reactions' counts come after their messages and push the icons beside them (VM Website's CM38, a shift of 0.002 to 0.08).
