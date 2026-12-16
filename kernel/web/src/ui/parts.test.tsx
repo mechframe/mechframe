@@ -214,8 +214,8 @@ describe("the kit's words", () => {
     expect(quoted("Port")).toBe("“Port”");
   });
 
-  it("writes a moment in the reader's locale, and nothing for no moment", () => {
-    expect(when("2026-11-18T21:40:00Z")).toMatch(/2026/);
+  it("writes a moment in US order, and nothing for no moment", () => {
+    expect(when("2026-11-18T21:40:00Z")).toMatch(/^Nov 1[89], 2026, /);
     expect(when(null)).toBe("");
     expect(when("not a date")).toBe("");
   });
