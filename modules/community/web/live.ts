@@ -28,7 +28,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "@/kernel";
 
 import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Pins, type Said, type ThreadView } from "./api";
-import { hearCount, hearPins, readChannelsAgain } from "./reads";
+import { hearCount, hearPins, readChannelsAgain, readPinsAgain } from "./reads";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -173,7 +173,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     }
     // Pinned now, or still in the list of them: its words, or whether it's there, may have changed.
     if (message.pinned || client.getQueryData<Pins>(keys.pins(slug))?.items.some((each) => each.message.id === message.id)) {
-      void client.invalidateQueries({ queryKey: keys.pins(slug) });
+      readPinsAgain(client, slug);
     }
     return;
   }
@@ -289,7 +289,7 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
   const readAgain = useCallback(() => {
     const now = watching.current;
     if (now) void client.invalidateQueries({ queryKey: keys.page(now) });
-    if (now) void client.invalidateQueries({ queryKey: keys.pins(now) });
+    if (now) readPinsAgain(client, now);
     if (threadRef.current) void client.invalidateQueries({ queryKey: keys.thread(threadRef.current) });
     void client.invalidateQueries({ queryKey: keys.overview });
     // Direct messages missed meanwhile: the conversation on screen, the inbox and its mark.

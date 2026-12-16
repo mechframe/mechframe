@@ -2488,6 +2488,61 @@ describe("a channel's pinned messages", () => {
     expect(within(inFeed("m1")).getByRole("button", { name: /^2 replies/ })).toBeInTheDocument();
   });
 
+  it("keeps a pin off in a thread whose first read had it, till it's pinned again (CodeRabbit on #261)", async () => {
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 1, can_pin: true })]),
+      [messagesOf("general")]: page([first, second]),
+      [PINS]: list(),
+      "GET /api/community/messages/m1/thread": () => new Promise<Answer>((done) => (finish = done)),
+      [`DELETE ${pinOf("m1")}`]: { status: 204 },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
+    const aside = await screen.findByRole("complementary", { name: "Thread" });
+    const live = await socket();
+    live.open();
+    await user.click(within(inFeed("m1")).getByRole("button", { name: "Unpin" }));
+    expect(await within(inFeed("m1")).findByRole("button", { name: "Pin" })).toBeInTheDocument();
+    act(() => {
+      finish({ status: 200, body: { channel: "general", root: { ...first, html: "<p>m1, as read</p>" }, items: [message("r1", { thread_id: "m1" })] } });
+    });
+    // Its words and its replies as they were read, and no pin.
+    expect(await within(aside).findByText("m1, as read")).toBeInTheDocument();
+    expect(within(aside).getByText("Words of r1")).toBeInTheDocument();
+    expect(within(aside).queryByText("Pinned")).toBeNull();
+    live.hear({ type: "message.changed", channel: "general", message: first });
+    expect(await within(aside).findByText("Pinned")).toBeInTheDocument();
+  });
+
+  it("reads the list of pins again when one went as it was first read (CodeRabbit on #261)", async () => {
+    let reads = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 2 })]),
+      [messagesOf("general")]: page([first, second]),
+      [PINS]: () => {
+        reads += 1;
+        return reads === 1 ? new Promise<Answer>((done) => (finish = done)) : list(pin(second));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    await user.click(await button("Pinned, 2 messages"));
+    const live = await socket();
+    live.open();
+    for (let k = 0; k < 2; k += 1) live.hear({ type: "channel.pins", channel: "general", pins: 1 });
+    act(() => {
+      finish(list(pin(first), pin(second))); // answered before m1's pin came off
+    });
+    const pinned = await screen.findByRole("region", { name: "Pinned messages" });
+    await waitFor(() => {
+      expect(within(pinned).getAllByRole("listitem")).toHaveLength(1);
+    });
+    expect(reads).toBe(2); // once more, however much was heard
+  });
+
   it("keeps the count and an open list as the socket says, and puts focus on the channel's name with no box to write in", async () => {
     let now = [pin(first)];
     routed({

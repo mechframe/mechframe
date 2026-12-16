@@ -1,39 +1,51 @@
 // What's new to the reader in each channel (`dev plans/contracts/community-unread.md` §2):
 // the counts beside the channels, kept in the overview's answer and moved as the socket
 // speaks; the "New" line's place in a feed; and the mark the page leaves as they read.
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { hashKey, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { ApiProblem } from "@/kernel";
 
-import { READ, api, keys, readOverview, sooner, type ChannelCard, type Community, type Earlier, type MessageView, type Messages } from "./api";
+import { READ, api, keys, readOverview, readPins, sooner, type ChannelCard, type Community, type Earlier, type MessageView, type Messages } from "./api";
 
 /** The most a count reads to, as the server's: past 99 it's "99+". */
 export const MOST_UNREAD = 100;
 /** How often the page says what's been read, at most. */
 const READ_EVERY = 5_000;
 
-/** Those whose channels will be read again once their first read has answered. */
-const waiting = new WeakSet<QueryClient>();
+/** What each client will read again once its first read has answered, by key. */
+const waiting = new WeakMap<QueryClient, Set<string>>();
 
 /**
- * Reads the channels again. A first read still on its way may have been answered before what's just
+ * Reads `queryKey` again. A first read still on its way may have been answered before what's just
  * been heard, so it's let finish and then asked again, once however much is heard (CodeRabbit on #261).
  */
-export function readChannelsAgain(client: QueryClient): void {
-  const channels = client.getQueryState<Community>(keys.overview);
-  if (channels?.data !== undefined || channels?.fetchStatus !== "fetching") {
-    void client.invalidateQueries({ queryKey: keys.overview });
+function again(client: QueryClient, queryKey: QueryKey, queryFn: () => Promise<unknown>): void {
+  const now = client.getQueryState(queryKey);
+  if (now?.data !== undefined || now?.fetchStatus !== "fetching") {
+    void client.invalidateQueries({ queryKey });
     return;
   }
-  if (waiting.has(client)) return;
-  waiting.add(client);
-  const again = () => {
-    waiting.delete(client);
-    void client.invalidateQueries({ queryKey: keys.overview });
+  const key = hashKey(queryKey);
+  const waits = waiting.get(client) ?? new Set<string>();
+  if (waits.has(key)) return;
+  waiting.set(client, waits.add(key));
+  const ask = () => {
+    waits.delete(key);
+    void client.invalidateQueries({ queryKey });
   };
   // The read on its way, not another: a query being fetched answers everyone who asks.
-  client.query({ queryKey: keys.overview, queryFn: readOverview }).then(again, again);
+  client.query({ queryKey, queryFn }).then(ask, ask);
+}
+
+/** Reads the channels again, after a first read still on its way. */
+export function readChannelsAgain(client: QueryClient): void {
+  again(client, keys.overview, readOverview);
+}
+
+/** Reads the list of what's pinned in `slug` again, after a first read still on its way. */
+export function readPinsAgain(client: QueryClient, slug: string): void {
+  again(client, keys.pins(slug), () => readPins(slug));
 }
 
 /**
@@ -67,7 +79,7 @@ export function recount(client: QueryClient, slug: string, change: (now: number)
 /** The socket says how many messages are pinned in the channel now (0.4.0): an open list of them is read again. */
 export function hearPins(client: QueryClient, slug: string, pins: number): void {
   changeCard(client, slug, (card) => ({ ...card, pins }));
-  void client.invalidateQueries({ queryKey: keys.pins(slug) });
+  readPinsAgain(client, slug);
 }
 
 /**

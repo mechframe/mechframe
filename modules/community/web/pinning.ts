@@ -8,6 +8,7 @@ import { ApiProblem, useToast } from "@/kernel";
 
 import { PIN, api, keys, type MessageView } from "./api";
 import { apply, unpinned } from "./live";
+import { readPinsAgain } from "./reads";
 
 /**
  * Pins `message` in the channel `slug`, or unpins it: whether it's done. One press at a time; a
@@ -45,7 +46,7 @@ export function usePinning(slug: string): (message: MessageView, pinned: boolean
       busy.current = false;
     }
     // Refused, it may have gone, or they may not pin here any more: read again too.
-    void client.invalidateQueries({ queryKey: keys.pins(slug) });
+    readPinsAgain(client, slug);
     void client.invalidateQueries({ queryKey: keys.overview });
     return done;
   };

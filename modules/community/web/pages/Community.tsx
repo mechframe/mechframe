@@ -320,7 +320,14 @@ export default function Community() {
   useQuery<Said[]>({ queryKey: keys.said(readable ?? ""), queryFn: () => [], enabled: false, gcTime: SAID_FOR });
   const thread = useQuery({
     queryKey: keys.thread(threadId ?? ""),
-    queryFn: () => readThread(threadId ?? ""),
+    queryFn: async () => {
+      const started = Date.now();
+      const fresh = await readThread(threadId ?? "");
+      // What its first message became while this was on its way stays, as in the feed: a pin taken
+      // off, or one put on since (CodeRabbit on #261).
+      const caught = caughtUp(client, readable ?? "", started, [fresh.root], []).newest;
+      return { ...fresh, root: caught.find((each) => each.id === fresh.root.id) ?? fresh.root };
+    },
     enabled: readable !== null && threadId !== null,
     retry: false,
   });

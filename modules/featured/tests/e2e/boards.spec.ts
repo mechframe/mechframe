@@ -173,6 +173,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const upload = picker.getByRole("button", { name: "Upload a track", exact: true });
       const hint = picker.getByText("Each one goes into Music as a single", { exact: false });
       expect.soft(await styleOf(hint), at).toEqual({ size: "14px", line: "normal" });
+      // Its list first: the dialog grows and moves up as that comes, between one place read and the next.
+      await expect(picker.getByText("[Track title]")).toBeVisible();
       expect.soft((await boxOf(upload, "Upload a track")).y, at).toBeLessThan((await boxOf(picker.getByRole("searchbox"), "the search")).y);
       await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: "[file name 2].wav", mimeType: "audio/wav", buffer: Buffer.alloc(2048) });
       const going = picker.getByRole("listitem").filter({ hasText: "[file name 2].wav" });
