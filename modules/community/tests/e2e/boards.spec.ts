@@ -1256,13 +1256,16 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     }
   });
 
-  // The chat is drawn once who's reading is known too. When that comes last, the channel still opens at its newest.
-  test(`a channel opens at its newest message when the session is read last (${name})`, async ({ page }) => {
+  // The page waits for its own answer alone: who's reading may be slow to say, or never come, and
+  // anyone reads an open channel (CodeRabbit on #260). It opens at its newest message then too.
+  test(`an open channel shows while the session is still on its way (${name})`, async ({ page }) => {
     const scene: Scene = { member: false };
     await standIns(page, () => scene);
-    const asked = (url: URL) => url.pathname === "/api/community/channels/general/messages";
     const many = Array.from({ length: 40 }, (_, k) => message(k, { author: FAN(1), html: WORDS }));
-    await page.route(asked, (route) => route.fulfill({ json: { items: many, before: null, new_from: null } }));
+    await page.route(
+      (url) => url.pathname === "/api/community/channels/general/messages",
+      (route) => route.fulfill({ json: { items: many, before: null, new_from: null } }),
+    );
     let answer: () => void = () => undefined;
     const held = new Promise<void>((done) => {
       answer = done;
@@ -1275,16 +1278,22 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       },
     );
     await page.setViewportSize({ width: 1440, height: 900 });
-    const messages = page.waitForResponse((response) => asked(new URL(response.url())));
     await page.goto("/community/general");
-    await messages;
     await theme(page, name, canvas);
-    await expect(page.getByText("Loading…")).toBeVisible();
-    answer();
     const feed = page.locator(".mf-community-feed");
-    await expect(page.getByRole("list", { name: "Messages in #general" }).getByRole("listitem").first()).toBeAttached();
+    await expect(page.getByRole("list", { name: "Messages in #general" }).getByRole("listitem").last()).toBeVisible();
     expect(await feed.evaluate((node) => node.scrollHeight - node.clientHeight), "there's more than fits").toBeGreaterThan(50);
-    await expect.poll(() => feed.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight), { timeout: 3000 }).toBeLessThan(2);
+    const fromEnd = () => feed.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+    await expect.poll(fromEnd, { timeout: 3000 }).toBeLessThan(2);
+    await expect(page.getByRole("link", { name: "Join free" })).toHaveCount(0);
+    answer();
+    await expect(page.getByRole("link", { name: "Join free" }).first()).toBeVisible();
+    // The foot comes with it and the feed is shorter: still at its end, and so when the foot grows.
+    await expect.poll(fromEnd, { timeout: 3000 }).toBeLessThan(2);
+    await page.locator(".mf-community-foot").evaluate((node: HTMLElement) => {
+      node.style.minHeight = `${String(node.offsetHeight + 100)}px`;
+    });
+    await expect.poll(fromEnd, { timeout: 3000 }).toBeLessThan(2);
   });
 
   test(`Messages sits as VM Website's Messages board draws it (${name})`, async ({ page }) => {

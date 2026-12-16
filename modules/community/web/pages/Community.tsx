@@ -171,8 +171,8 @@ function useStickToEnd(count: number, where: string | null, newest: string | nul
     if (box && atEnd.current) box.scrollTop = box.scrollHeight;
     if (box) height.current = box.scrollHeight;
   }, [count, where]);
-  // The messages grow after they arrive (their reactions, a card's picture): the feed follows
-  // while it was at its end (VM Website's CM16).
+  // The messages grow after they arrive (their reactions, a card's picture), and the feed itself is
+  // shorter once its foot comes or grows: it follows while it was at its end (VM Website's CM16).
   useEffect(() => {
     const box = feed.current;
     if (!box || typeof ResizeObserver === "undefined") return;
@@ -180,6 +180,7 @@ function useStickToEnd(count: number, where: string | null, newest: string | nul
       if (atEnd.current) box.scrollTop = box.scrollHeight;
       height.current = box.scrollHeight;
     });
+    watch.observe(box);
     for (const child of Array.from(box.children)) watch.observe(child);
     return () => {
       watch.disconnect();
@@ -231,9 +232,10 @@ export default function Community() {
   const signIn = signInFor(`${pathname}${threadId ? `?thread=${threadId}` : ""}`);
 
   const overview = useQuery({ queryKey: keys.overview, queryFn: readOverview, staleTime: 30_000 });
-  // The heading alone till the page's line and who's reading are known: how wide the line is says whether
-  // the buttons fit beside it, and the chat sits under both, so nothing drawn moves (VM Website's WD5).
-  const ready = session.status === "loading" ? undefined : overview.data;
+  // The heading alone till the page's line is known: how wide it is says whether the buttons fit beside it,
+  // and the chat sits under both, so nothing drawn moves (VM Website's WD5). Not till who's reading is: that's
+  // asked first, and should it stall, an open channel still shows (CodeRabbit on #260).
+  const ready = overview.data;
   const channels = overview.data?.channels ?? [];
   const channel = asked ? channels.find((each) => each.slug === asked) : channels[0];
   const readable = channel?.can_read ? channel.slug : null;
@@ -321,8 +323,7 @@ export default function Community() {
   const items = loaded.length ? [...loaded.filter((each) => !newest.some((one) => one.id === each.id)), ...newest] : newest;
   const before = earlier.data ? earlier.data.before : (page.data?.before ?? null);
   const last = items.at(-1)?.id ?? null;
-  // No feed to hold at its end till the chat is drawn.
-  const { feed, onScroll, atNewest, following } = useStickToEnd(items.length, ready ? readable : null, ready ? last : null);
+  const { feed, onScroll, atNewest, following } = useStickToEnd(items.length, readable, last);
   // The reader's visit to the channel on screen: the read of it that was there already, and where
   // the first one since says the new messages start (undefined till it comes). It stays so till
   // they leave: the line doesn't move as they read, nor for what comes while they're there.
@@ -598,10 +599,8 @@ export default function Community() {
                   </>
                 )}
               </>
-            ) : overview.data ? (
-              <p className="mf-community-none">No channels yet.</p>
             ) : (
-              <p className="mf-community-none">Loading…</p>
+              <p className="mf-community-none">No channels yet.</p>
             )}
           </div>
           {threadOpen && channel ? (
@@ -675,7 +674,7 @@ export default function Community() {
                 )}
               </div>
             </aside>
-          ) : overview.data ? (
+          ) : (
             <aside className="mf-community-people" aria-label="People">
               <span className="mf-community-label">Artists</span>
               <ul className="mf-community-artists" aria-label="Artists">
@@ -695,7 +694,7 @@ export default function Community() {
               <span className="mf-community-count">{overview.data.fans === 1 ? "1 member" : `${overview.data.fans.toLocaleString()} members`}</span>
               <OnlineList online={online} />
             </aside>
-          ) : null}
+          )}
         </div>
       </section>
       </CardsContext.Provider>
