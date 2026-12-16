@@ -1522,6 +1522,48 @@ describe("the Community page", () => {
     });
   });
 
+  it("stays at its newest as the foot grows, though a scroll of its own is told only then", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000);
+    let tall = 400;
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => tall);
+    const told: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(tell: () => void) {
+          told.push(tell);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const resized = () => {
+      act(() => {
+        told.at(-1)?.();
+      });
+    };
+    routed({ [OVERVIEW]: overview([card("general")]), [messagesOf("general")]: page([message("m1")]) });
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const feed = screen.getByText("Words of m1").closest(".mf-community-feed") as HTMLElement;
+    resized();
+    feed.scrollTop = 600; // the end: 1000 high, 400 of it in view
+    fireEvent.scroll(feed);
+    // The foot grows by 133, and the scroll before it is told first.
+    tall = 267;
+    fireEvent.scroll(feed);
+    resized();
+    expect(feed.scrollTop).toBe(1000);
+    // The reader's own scroll away from it is theirs still.
+    feed.scrollTop = 100;
+    fireEvent.scroll(feed);
+    tall = 200;
+    resized();
+    expect(feed.scrollTop).toBe(100);
+    vi.restoreAllMocks();
+  });
+
   it("starts each channel at its newest message, however far the last was scrolled", async () => {
     routed({
       [OVERVIEW]: overview([card("general"), card("art")]),

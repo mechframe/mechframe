@@ -1534,7 +1534,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByRole("link", { name: "Join free" }).first()).toBeVisible();
     // The foot comes with it and the feed is shorter: still at its end, and so when the foot grows.
     await expect.poll(fromEnd, { timeout: 3000 }).toBeLessThan(2);
+    // A scroll of the feed's own may be told only as the foot grows: that isn't the reader leaving.
     await page.locator(".mf-community-foot").evaluate((node: HTMLElement) => {
+      const messages = document.querySelector(".mf-community-feed");
+      if (messages) messages.scrollTop -= 1;
       node.style.minHeight = `${String(node.offsetHeight + 100)}px`;
     });
     await expect.poll(fromEnd, { timeout: 3000 }).toBeLessThan(2);

@@ -147,8 +147,9 @@ function useStickToEnd(count: number, where: string | null, newest: string | nul
   const feed = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const shown = useRef(where);
-  // How tall the feed's content was when last read, to tell the reader's scroll from the browser's.
-  const height = useRef(0);
+  // How tall the feed's content and the feed itself were when last read, to tell the reader's
+  // scroll from the browser's.
+  const size = useRef({ content: 0, feed: 0 });
   // For what counts as read: the channel the reader scrolled in last and whether to its end, and
   // whether its newest message shows on the screen. The feed's top alone isn't it: the window may
   // end above the newest, a thread may lie over it, or the page be scrolled elsewhere (Codex on #259).
@@ -173,7 +174,7 @@ function useStickToEnd(count: number, where: string | null, newest: string | nul
       atEnd.current = true;
     }
     if (box && atEnd.current) box.scrollTop = box.scrollHeight;
-    if (box) height.current = box.scrollHeight;
+    if (box) size.current = { content: box.scrollHeight, feed: box.clientHeight };
   }, [count, where]);
   // The messages grow after they arrive (their reactions, a card's picture), and the feed itself is
   // shorter once its foot comes or grows: it follows while it was at its end (VM Website's CM16).
@@ -182,7 +183,7 @@ function useStickToEnd(count: number, where: string | null, newest: string | nul
     if (!box || typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(() => {
       if (atEnd.current) box.scrollTop = box.scrollHeight;
-      height.current = box.scrollHeight;
+      size.current = { content: box.scrollHeight, feed: box.clientHeight };
     });
     watch.observe(box);
     for (const child of Array.from(box.children)) watch.observe(child);
@@ -194,9 +195,10 @@ function useStickToEnd(count: number, where: string | null, newest: string | nul
     const box = feed.current;
     if (!box) return;
     // A scroll the browser made as the content grew (its scroll anchoring keeps what's in view
-    // still) isn't the reader's: whether they were at the end stays as it was (CM16).
-    if (box.scrollHeight !== height.current) {
-      height.current = box.scrollHeight;
+    // still) isn't the reader's: whether they were at the end stays as it was (CM16). Nor is one
+    // told only as the feed gets shorter, its foot having grown: following it there is next.
+    if (box.scrollHeight !== size.current.content || box.clientHeight !== size.current.feed) {
+      size.current = { content: box.scrollHeight, feed: box.clientHeight };
       return;
     }
     atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
