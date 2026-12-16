@@ -98,17 +98,6 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: mechframe
-          POSTGRES_PASSWORD: mechframe
-          POSTGRES_DB: mechframe
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U mechframe" --health-interval 2s
-          --health-timeout 3s --health-retries 30
     env:
       TEST_DATABASE_URL: postgresql://mechframe:mechframe@localhost:5432/postgres
       MECHFRAME_REQUIRE_DB: "1"
@@ -122,6 +111,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements*.txt
+
+      - name: Start Postgres
+        # Not a `services:` image, which comes from Docker Hub alone (tools/ci_postgres.py).
+        run: python -m tools.ci_postgres
 
       - name: Install dependencies
         # Both files are pinned with hashes (CLAUDE.md, "Commands"). --require-hashes
