@@ -1248,7 +1248,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       scene = { member: true, pins: [0], pinsRead: "failed" };
       await open();
       await opens.click();
-      await expect(panel.getByRole("alert")).toContainText("The pinned messages couldn’t be loaded.");
+      await expect(panel.getByRole("alert")).toContainText("The pinned messages couldn't be loaded.");
       const again = panel.getByRole("button", { name: "Try again" });
       expect.soft((await boxOf(again, "Try again")).height, at).toBeCloseTo(40, 0);
       expect.soft(await styleOf(again, ["padding-left", "font-size", "font-weight"]), at).toEqual({ "padding-left": "18px", "font-size": "15px", "font-weight": "600" });
@@ -1270,7 +1270,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       scene = { member: true, pins: [0], canPin: true, pinsFull: true };
       await open();
       await act(feed().nth(3), "Pin").click();
-      await expect(page.getByText("This channel has 10 pinned messages, the most it can have. Unpin one first.")).toBeVisible();
+      const refusal = page.getByText("This channel has 10 pinned messages, the most it can have. Unpin one first.");
+      await expect(refusal).toBeVisible();
+      // Alone, it sits 16px from the window's top (VM Website's KS9).
+      expect.soft((await boxOf(page.locator(".mf-toast", { has: refusal }), "the refusal's note")).y, at).toBeCloseTo(16, 0);
     }
   });
 

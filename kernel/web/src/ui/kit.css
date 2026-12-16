@@ -1174,7 +1174,8 @@
     gap: 0.5rem;
   }
 
-  .mf-toast-region + .mf-toast-region:not(:empty) {
+  /* Only between the two: a failure's note alone sits where any note does. */
+  .mf-toast-region:not(:empty) + .mf-toast-region:not(:empty) {
     margin-top: 0.5rem;
   }
 

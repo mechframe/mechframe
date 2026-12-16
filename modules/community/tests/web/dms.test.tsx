@@ -591,7 +591,7 @@ describe("a conversation", () => {
   it("says a conversation that isn't the reader's isn't here", async () => {
     open({ [cardOf(C1)]: problem(404, "community.not_found", "Not found."), [dmsOf(C1)]: problem(404, "community.not_found", "Not found.") });
     renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
-    expect(await screen.findByText("This conversation isn’t here.")).toBeInTheDocument();
+    expect(await screen.findByText("This conversation isn't here.")).toBeInTheDocument();
   });
 });
 

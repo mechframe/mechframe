@@ -698,7 +698,7 @@ export default function Community() {
               <div className="mf-community-body">
                 <div className="mf-community-thread-feed">
                   {threadGone || (thread.data && !threadHere) ? (
-                    <p className="mf-community-none">This thread isn&rsquo;t here any more.</p>
+                    <p className="mf-community-none">This thread isn't here any more.</p>
                   ) : thread.isError ? (
                     // Anything else may pass: a way to try again (CodeRabbit on #214).
                     <LoadError what="The thread" error={thread.error} onRetry={() => void thread.refetch()} inline />

@@ -931,7 +931,7 @@ describe("the Community page", () => {
     renderApp({ path: "/community/general?thread=m1", modules: [community], session: member });
 
     const thread = await screen.findByRole("complementary", { name: "Thread" });
-    expect(await within(thread).findByText(/This thread isn.t here any more\./)).toBeInTheDocument();
+    expect(await within(thread).findByText("This thread isn't here any more.")).toBeInTheDocument();
     expect(within(thread).queryByText("Words of m1")).toBeNull();
     expect(within(thread).queryByRole("textbox")).toBeNull();
   });
@@ -2660,7 +2660,7 @@ describe("a channel's pinned messages", () => {
     answer = problem(404, "community.not_found");
     renderApp({ path: "/community/general", modules: [community] });
     await user.click(await button("Pinned, 1 message"));
-    expect(await within(await panel()).findByRole("alert")).toHaveTextContent("The pinned messages couldn’t be loaded.");
+    expect(await within(await panel()).findByRole("alert")).toHaveTextContent("The pinned messages couldn't be loaded.");
     answer = list(pin(old));
     await user.click(await button("Try again"));
     expect(within(await panel()).getByRole("heading", { name: "Pinned messages" })).toHaveFocus();
@@ -2809,7 +2809,7 @@ describe("the Channels screen", () => {
       await queryClient.refetchQueries({ predicate: (query) => JSON.stringify(query.queryKey).includes("/admin/channels") });
     });
     const form = await card("Edit channel");
-    expect(await within(form).findByText(/^#general was archived meanwhile/)).toBeInTheDocument();
+    expect(await within(form).findByText(/^#general was archived meanwhile, so these changes can't be saved to it\./)).toBeInTheDocument();
     expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue("general");
     expect(within(form).getByRole("textbox", { name: "Topic" })).toHaveValue("Talk about anything and more");
     expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();

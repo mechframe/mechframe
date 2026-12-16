@@ -120,7 +120,7 @@ export function PinsList({ id, slug, canPin, artists, inFeed, onShow, onClose }:
           )
         ) : pins.isError && !pins.isFetching ? (
           <div className="mf-community-pins-failed" role="alert">
-            <p>The pinned messages couldn&rsquo;t be loaded.</p>
+            <p>The pinned messages couldn't be loaded.</p>
             <Button
               className="mf-community-cancel"
               onClick={() => {

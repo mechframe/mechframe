@@ -82,13 +82,22 @@ const HISTORY: HistoryVersion[] = [
 function Toaster() {
   const toast = useToast();
   return (
-    <Button
-      onClick={() => {
-        toast({ tone: "success", text: "Saved" });
-      }}
-    >
-      Show a note
-    </Button>
+    <>
+      <Button
+        onClick={() => {
+          toast({ tone: "success", text: "Saved" });
+        }}
+      >
+        Show a note
+      </Button>
+      <Button
+        onClick={() => {
+          toast({ tone: "danger", text: "That didn't work. Try again." });
+        }}
+      >
+        Show a failure note
+      </Button>
+    </>
   );
 }
 

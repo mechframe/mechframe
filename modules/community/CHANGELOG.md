@@ -7,6 +7,7 @@
 - **New:** `GET /api/community/channels/{slug}/pins`, `PUT` and `DELETE /api/community/messages/{id}/pin`; `pins` and `can_pin` on each channel of the overview; `pinned` on a message; the socket's `channel.pins`, to everyone connected who may read the channel; `community_0004` (`pinned_at` and `pinned_by` on the messages). Export lists what a person pinned, and erase takes their name off it.
 - Changed: a channel's title and topic wrap beside the button, not under it. A head with nothing pinned is as it was.
 - Fixed: a channel stays at its newest message as the bar under it comes or grows, though a scroll of the page's own is told only then. It could stop short of the newest (#261).
+- Fixed: three lines had a curly apostrophe where every other has a straight one: "This thread isn't here any more.", "This conversation isn't here." and, in Channels, "these changes can't be saved to it".
 - **To upgrade:** copy the module's files again over the site's (`mechframe upgrade` takes only the kernel yet), then run the migrations. Nothing is rewritten.
 - Drawn to VM Website's canvas 176 and measured in `tests/e2e/boards.spec.ts`, both themes at 1440 and 390; `tests/e2e/community.spec.ts` has an artist who pins and a visitor who sees it with no reload.
 

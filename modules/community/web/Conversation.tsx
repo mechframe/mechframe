@@ -127,7 +127,7 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
     return (
       <section className="mf-dm-conversation" aria-label="Conversation">
         <Back />
-        <p className="mf-community-none">This conversation isn&rsquo;t here.</p>
+        <p className="mf-community-none">This conversation isn't here.</p>
       </section>
     );
   }

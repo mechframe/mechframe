@@ -414,6 +414,24 @@ test.describe("at a phone's width", () => {
   });
 });
 
+test("a note sits 16px from the window's top, a failure's too, and 8px parts the two kinds", async ({ page }) => {
+  await open(page, "machined-light", THEMES["machined-light"]);
+  const saved = page.locator(".mf-toast", { hasText: "Saved" });
+  const failed = page.locator(".mf-toast", { hasText: "That didn't work" });
+  const top = (note: typeof saved) => note.evaluate((element) => element.getBoundingClientRect().top);
+
+  await page.getByRole("button", { name: "Show a failure note" }).click();
+  await expect(failed).toBeVisible();
+  expect(await top(failed)).toBeCloseTo(16, 0);
+
+  // With a note of the other kind up, the failure's is under it.
+  await page.getByRole("button", { name: "Show a note" }).click();
+  await expect(saved).toBeVisible();
+  expect(await top(saved)).toBeCloseTo(16, 0);
+  const under = await saved.evaluate((element) => element.getBoundingClientRect().bottom);
+  expect((await top(failed)) - under).toBeCloseTo(8, 0);
+});
+
 test("the save bar keeps its room below what scrolls, so Tab never leaves a control under it (WCAG 2.4.11)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 });
   await open(page, "machined-light", THEMES["machined-light"]);

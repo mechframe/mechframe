@@ -543,7 +543,7 @@ function EditChannel({ channel, announceable, roles, leaving, onChanged, onLeave
         ) : null}
         {gone && channel ? (
           <div className="mf-channels-question" role="alert">
-            <p>#{channel.slug} was archived meanwhile, so these changes can&rsquo;t be saved to it. Copy what you need, then drop them.</p>
+            <p>#{channel.slug} was archived meanwhile, so these changes can't be saved to it. Copy what you need, then drop them.</p>
             <div className="mf-channels-row-actions">
               <Button size="small" onClick={onDrop}>
                 Drop them
