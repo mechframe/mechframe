@@ -28,7 +28,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "@/kernel";
 
 import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Pins, type Said, type ThreadView } from "./api";
-import { hearCount, hearPins } from "./reads";
+import { hearCount, hearPins, readChannelsAgain } from "./reads";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -84,6 +84,11 @@ function upsert(items: MessageView[], message: MessageView): MessageView[] {
   return at < 0 ? [...items, message] : [...items.slice(0, at), message, ...items.slice(at)];
 }
 
+/** `items` with the message `id` pinned no more, and nothing else of it changed. */
+function unpin(items: MessageView[], id: string): MessageView[] {
+  return items.map((each) => (each.id === id ? { ...each, pinned: false } : each));
+}
+
 /** A deleted channel message whose thread is empty now: nothing is left to keep it for. */
 function bare(message: MessageView): boolean {
   return message.author === null && message.html === null && message.card === null;
@@ -122,6 +127,9 @@ export function caughtUp(
       // Its count only, so an edit heard apart from it stays (CodeRabbit on #214).
       top = threaded(top, each.id, each.thread);
       rest = threaded(rest, each.id, each.thread);
+    } else if (each.kind === "unpinned") {
+      top = unpin(top, each.id);
+      rest = unpin(rest, each.id);
     } else if (top.some((one) => one.id === each.id)) {
       top = replace(top, each.message);
     } else if (rest.some((one) => one.id === each.id)) {
@@ -195,12 +203,13 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
 
 /**
  * Takes the pin off the message `id` wherever it's drawn in the channel `slug`, and nothing else:
- * its words or its replies may have moved on since the reader's copy of it was read.
+ * its words or its replies may have moved on since the reader's copy of it was read. It's kept a
+ * while too: a read of the page on its way has it pinned still (Codex on #261).
  */
 export function unpinned(client: QueryClient, slug: string, id: string): void {
-  const off = (items: MessageView[]) => items.map((each) => (each.id === id ? { ...each, pinned: false } : each));
-  client.setQueryData<Messages>(keys.page(slug), (now) => (now ? { ...now, items: off(now.items) } : now));
-  client.setQueryData<Earlier>(keys.earlier(slug), (now) => (now ? { ...now, items: off(now.items) } : now));
+  remember(client, slug, { at: Date.now(), id, kind: "unpinned" });
+  client.setQueryData<Messages>(keys.page(slug), (now) => (now ? { ...now, items: unpin(now.items, id) } : now));
+  client.setQueryData<Earlier>(keys.earlier(slug), (now) => (now ? { ...now, items: unpin(now.items, id) } : now));
   client.setQueryData<ThreadView>(keys.thread(id), (now) => (now ? { ...now, root: { ...now.root, pinned: false } } : now));
   client.setQueryData<Pins>(keys.pins(slug), (now) => (now ? { items: now.items.filter((each) => each.message.id !== id) } : now));
 }
@@ -361,10 +370,11 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
           if (!inHub) {
             // A message, a read or a block between the page's read and the join reached no
             // socket: the direct messages are read again now, once a socket (CodeRabbit on #236).
-            // The channels too, for a signed-in reader's unread counts.
+            // The channels too, for a member's unread counts and how many are pinned in each
+            // (a visitor's as well: CodeRabbit on #261).
             inHub = true;
             void client.invalidateQueries({ queryKey: ["community", "dms"] });
-            if (account) void client.invalidateQueries({ queryKey: keys.overview });
+            readChannelsAgain(client);
           }
         } else if (isDm(heard)) {
           // A direct message's: wherever the reader is, with no watch.

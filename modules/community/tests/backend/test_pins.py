@@ -14,13 +14,15 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from community import events as community_events
 from community import live, pins, privacy, service
 from community.models import MOST_PINS, Channel, Message
+from community.refs import Messages
 from sqlalchemy import event, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Database, Problem, clock
+from kernel import Database, Problem, clock, refs
 from kernel import privacy as kernel_privacy
 
 from ..conftest import Who, make_person, make_role
@@ -404,6 +406,27 @@ async def test_an_announcement_is_listed_while_its_thing_is_live(
     assert await listed(db, None, channel) == []
 
 
+async def test_one_whose_thing_goes_as_its_pinned_is_not_there(
+    db: AsyncSession, tracks: Things, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unpublished between the check and the answer: the documented 404, and no pin
+    (CodeRabbit on #261)."""
+    channel = await make_channel(db, announces=["music.track"])
+    staff = await make_staff(db)
+    thing, announcement = await announced(db, tracks, channel)
+    asked = service.still_there
+
+    async def then_gone(db: AsyncSession, row: Message) -> bool:
+        there = await asked(db, row)
+        tracks.hide(thing)
+        return there
+
+    monkeypatch.setattr(service, "still_there", then_gone)
+    await turned_down(db, "community.not_found", pin(db, staff, announcement), channel)
+    tracks.items[thing] = replace(tracks.items[thing], live=True)
+    assert await listed(db, None, channel) == []
+
+
 # --- the overview ----------------------------------------------------------------------------
 
 
@@ -483,6 +506,60 @@ async def test_each_reader_who_may_open_the_channel_hears_the_count(
     await service.delete_own(db, await as_reader(db, staff), uuid.UUID(said[2]["id"]))
     await db.commit()
     assert (await visitor.heard("channel.pins"))["pins"] == 0
+
+
+@pytest.mark.parametrize("kind", ["music.track", "blog.post"])
+async def test_the_count_is_told_as_a_pinned_things_goes_and_comes_back(
+    db: AsyncSession,
+    database: Database,
+    hub: live.Hub,  # noqa: F811
+    tracks: Things,
+    kind: str,
+) -> None:
+    """A thing unpublished takes its pinned card off the count, and published again
+    puts it back, with no new message (CodeRabbit on #261). A blog post's too, which
+    only blog's own event announces."""
+    tracks.type = kind
+    refs.install({kind: tracks, "community.message": Messages()}, None)  # `tracks` puts back
+    channel = await make_channel(db, announces=[kind])
+    staff = await make_staff(db)
+    thing = tracks.add()
+    assert await service.announce(db, kind, thing)
+    await db.commit()
+    announcement = await db.scalar(
+        select(Message.id).where(Message.channel_id == channel.id, Message.ref_id == thing)
+    )
+    assert announcement is not None
+    await pin(db, staff, announcement)
+    visitor = await open_socket(hub, watch=channel)
+    other = tracks.add()  # nothing pinned: nothing to tell
+
+    async def hears(name: str, ident: uuid.UUID) -> None:
+        listener = {
+            "published": community_events.ANNOUNCE,
+            "unpublished": community_events.UNPUBLISHED,
+        }[name]
+        payload = {"type": kind, "id": str(ident)}
+        body = {
+            "id": str(uuid.uuid4()),
+            "name": f"kernel.content.{name}",
+            "v": 1,
+            "emitted_at": clock.now().isoformat(),
+            "payload": payload,
+        }
+        await listener.job.run(SimpleNamespace(sessions=database.sessions), body)
+
+    visitor.sent.clear()
+    tracks.hide(thing)
+    await hears("unpublished", other)
+    await hears("unpublished", thing)
+    assert (await visitor.heard("channel.pins"))["pins"] == 0
+    assert len([each for each in visitor.sent if each["type"] == "channel.pins"]) == 1
+    visitor.sent.clear()
+    tracks.items[thing] = replace(tracks.items[thing], live=True)
+    await hears("published", thing)
+    assert (await visitor.heard("channel.pins"))["pins"] == 1
+    assert [each for each in visitor.sent if each["type"] == "message.new"] == []
 
 
 # --- export and erase -------------------------------------------------------------------------

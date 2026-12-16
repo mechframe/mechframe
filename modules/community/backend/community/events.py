@@ -7,6 +7,9 @@
   post is announced only when its writer chose "Post to community" (the
   owner, 2026-12-03). Read into community's own view of blog's payload, since
   modules don't import each other; blog sends it once a post.
+- `kernel.content.published` again, and `kernel.content.unpublished`, of a thing
+  whose card is pinned: its channel's count of pinned messages is told anew, as
+  the card comes back or goes (`service.thing_moved`, 0.4.0).
 - `auth.user.suspended`, `auth.user.role_changed` and `auth.user.deleted`: the
   person's live sockets close on every web process (`service.close_sockets`),
   so a socket never keeps showing what they may no longer read; a socket that
@@ -37,10 +40,18 @@ class PostPublished(BaseModel):
 
 async def _announce(ctx: jobs.Context, event: events.Event) -> None:
     heard = event.parse(events.ContentPublished)
-    if heard.type == BLOG_POST:
-        return  # blog's own event says whether its writer chose to
     async with ctx.sessions() as db:
-        if await service.announce(db, heard.type, heard.id):
+        moved = await service.thing_moved(db, heard.type, heard.id)
+        # blog's own event says whether its writer chose to announce a post.
+        made = 0 if heard.type == BLOG_POST else await service.announce(db, heard.type, heard.id)
+        if moved or made:
+            await db.commit()
+
+
+async def _unpublished(ctx: jobs.Context, event: events.Event) -> None:
+    heard = event.parse(events.ContentUnpublished)
+    async with ctx.sessions() as db:
+        if await service.thing_moved(db, heard.type, heard.id):
             await db.commit()
 
 
@@ -75,6 +86,7 @@ async def _deleted(ctx: jobs.Context, event: events.Event) -> None:
 
 
 ANNOUNCE = events.on("kernel.content.published", "community.announce")(_announce)
+UNPUBLISHED = events.on("kernel.content.unpublished", "community.thing_unpublished")(_unpublished)
 BLOG_POST_PUBLISHED = events.on("blog.post.published", "community.announce_blog_post")(_blog_post)
 SUSPENDED = events.on("auth.user.suspended", "community.close_suspended")(_suspended)
 ROLES = events.on("auth.user.role_changed", "community.close_roles_changed")(_roles)

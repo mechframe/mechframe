@@ -661,6 +661,21 @@ async def end_pin(db: AsyncSession, row: Message) -> None:
         await tell(db, {"k": "pins", "c": str(row.channel_id)})
 
 
+async def thing_moved(db: AsyncSession, kind: str, ident: uuid.UUID) -> bool:
+    """An announcement's thing went, or came back: each channel where its card is
+    pinned says how many are now. Whether any is."""
+    channels = list(
+        await db.scalars(
+            select(Message.channel_id).where(
+                Message.ref_type == kind, Message.ref_id == ident, Message.pinned_at.is_not(None)
+            )
+        )
+    )
+    for each in channels:
+        await tell(db, {"k": "pins", "c": str(each)})
+    return bool(channels)
+
+
 async def channels_changed(db: AsyncSession) -> None:
     await tell(db, {"k": "channels"})
 

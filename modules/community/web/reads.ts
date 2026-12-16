@@ -6,12 +6,35 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { ApiProblem } from "@/kernel";
 
-import { READ, api, keys, sooner, type ChannelCard, type Community, type Earlier, type MessageView, type Messages } from "./api";
+import { READ, api, keys, readOverview, sooner, type ChannelCard, type Community, type Earlier, type MessageView, type Messages } from "./api";
 
 /** The most a count reads to, as the server's: past 99 it's "99+". */
 export const MOST_UNREAD = 100;
 /** How often the page says what's been read, at most. */
 const READ_EVERY = 5_000;
+
+/** Those whose channels will be read again once their first read has answered. */
+const waiting = new WeakSet<QueryClient>();
+
+/**
+ * Reads the channels again. A first read still on its way may have been answered before what's just
+ * been heard, so it's let finish and then asked again, once however much is heard (CodeRabbit on #261).
+ */
+export function readChannelsAgain(client: QueryClient): void {
+  const channels = client.getQueryState<Community>(keys.overview);
+  if (channels?.data !== undefined || channels?.fetchStatus !== "fetching") {
+    void client.invalidateQueries({ queryKey: keys.overview });
+    return;
+  }
+  if (waiting.has(client)) return;
+  waiting.add(client);
+  const again = () => {
+    waiting.delete(client);
+    void client.invalidateQueries({ queryKey: keys.overview });
+  };
+  // The read on its way, not another: a query being fetched answers everyone who asks.
+  client.query({ queryKey: keys.overview, queryFn: readOverview }).then(again, again);
+}
 
 /**
  * The channel's card in the overview's answer, made `change` of what it was. The channels being
@@ -19,7 +42,10 @@ const READ_EVERY = 5_000;
  */
 function changeCard(client: QueryClient, slug: string, change: (card: ChannelCard) => ChannelCard): void {
   const channels = client.getQueryState<Community>(keys.overview);
-  if (!channels?.data) return;
+  if (!channels?.data) {
+    if (channels?.fetchStatus === "fetching") readChannelsAgain(client);
+    return;
+  }
   client.setQueryData<Community>(
     keys.overview,
     (now) =>

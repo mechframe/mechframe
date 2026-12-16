@@ -6,7 +6,7 @@
 - **What can be pinned:** a message in the channel's own feed, anyone's, announcements too; not a thread's reply. Editing it keeps the pin. Deleting, hiding or holding it ends the pin, and letting it through again doesn't bring it back. An announcement whose thing has gone isn't listed until it's back.
 - **New:** `GET /api/community/channels/{slug}/pins`, `PUT` and `DELETE /api/community/messages/{id}/pin`; `pins` and `can_pin` on each channel of the overview; `pinned` on a message; the socket's `channel.pins`, to everyone connected who may read the channel; `community_0004` (`pinned_at` and `pinned_by` on the messages). Export lists what a person pinned, and erase takes their name off it.
 - Changed: a channel's title and topic wrap beside the button, not under it. A head with nothing pinned is as it was.
-- **To upgrade:** `mechframe upgrade community`, then run the migrations. Nothing is rewritten.
+- **To upgrade:** copy the module's files again over the site's (`mechframe upgrade` takes only the kernel yet), then run the migrations. Nothing is rewritten.
 - Drawn to VM Website's canvas 176 and measured in `tests/e2e/boards.spec.ts`, both themes at 1440 and 390; `tests/e2e/community.spec.ts` has an artist who pins and a visitor who sees it with no reload.
 
 ## 0.3.1
@@ -18,7 +18,7 @@
 - The overview answers `lead`, `messages_lead` and `some_post`, and the admin's channels `artists_only`.
 - Changed: the line a timed-out member reads gives the day in US order, "Dec 4, 2026, 3:15 PM", whatever order their browser writes dates in.
 - The development seed's `#announcements` topic is "New releases and posts."
-- **To upgrade:** `mechframe upgrade community`. A site that wants the words it had gives them as options; MODULE.md's Settings has the example.
+- **To upgrade:** copy the module's files again over the site's (`mechframe upgrade` takes only the kernel yet). A site that wants the words it had gives them as options; MODULE.md's Settings has the example.
 
 ## 0.3.0
 
@@ -26,7 +26,7 @@
 - **What counts:** everyone else's messages in the feed, from when they first showed, so one a moderator lets through later counts; announcements while their thing is live. A thread's replies don't (`community.reply` tells their people), nor held, hidden or deleted messages.
 - **A "New" line** in the feed over the first message they hadn't read when they opened the channel. It stays till they leave.
 - **New:** `POST /api/community/channels/{slug}/read`; `unread` on each channel of the overview; `new_from` on a channel's newest page; the socket's `channel.count`; `community_0003` (`community_channel_read`, and an index on the messages). Export lists how far a person has read each channel, and erase takes it.
-- **To upgrade:** `mechframe upgrade community`, then run the migrations. Nothing is rewritten, and every channel starts with no count until it's next opened.
+- **To upgrade:** copy the module's files again over the site's (`mechframe upgrade` takes only the kernel yet), then run the migrations. Nothing is rewritten, and every channel starts with no count until it's next opened.
 - Drawn to VM Website's canvas 174 and measured in `tests/e2e/boards.spec.ts`, both themes at 1440 and 390; `tests/e2e/community.spec.ts` has a member in two tabs and another who writes.
 
 ## 0.2.4

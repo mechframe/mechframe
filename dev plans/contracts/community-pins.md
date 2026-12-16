@@ -85,6 +85,7 @@ VM Website's board is drawn (2026-12-15, §2); the build started once #260 had l
 ## 9. As built, where §2 didn't say
 
 - **An announcement whose thing has gone holds no place of the ten,** so its return can make eleven; the next pin is refused until there are fewer than ten (decision 0108).
+- **The count is told as an announcement's thing goes and comes back too:** community listens to `kernel.content.unpublished`, and tells `channel.pins` on it and on `kernel.content.published` where the thing's card is pinned (CodeRabbit on #261).
 - **Unpin on a message deleted or hidden a moment ago** answers 404 and the page takes it as done: the pin went with the message.
 - **On a phone the list covers the feed,** so nothing under it is marked read until it's shut (0.3.0's rule: reading is the newest message on the screen).
 - **Under the pointer,** the count and an open button's words stay strong where the board turns them the accent: Machined Light's accent is 4.0 to 1 on the tinted ground, under WCAG's 4.5.

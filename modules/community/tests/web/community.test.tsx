@@ -2386,6 +2386,108 @@ describe("a channel's pinned messages", () => {
     expect(within(inFeed("m1")).queryByText("Words of m1")).toBeNull();
   });
 
+  it("puts the focus on a message the feed doesn't know is pinned yet (CodeRabbit on #261)", async () => {
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 1 })]),
+      [messagesOf("general")]: page([second]),
+      [PINS]: list(pin({ ...second, pinned: true })),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    await user.click(await button("Pinned, 1 message"));
+    await user.click(await button("Show in the channel"));
+    expect(inFeed("m2")).toHaveFocus();
+    expect(inFeed("m2")).toHaveAttribute("data-found", "true");
+  });
+
+  it("keeps a count heard before the channels were first read (CodeRabbit on #261)", async () => {
+    let answer: (given: Answer) => void = () => undefined;
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return reads === 1 ? new Promise<Answer>((done) => (answer = done)) : overview([card("general", { pins: 1 })]);
+      },
+      [messagesOf("general")]: page([first]),
+    });
+    renderApp({ path: "/community/general", modules: [community] });
+    const live = await socket();
+    live.open();
+    for (let k = 0; k < 2; k += 1) live.hear({ type: "channel.pins", channel: "general", pins: 1 });
+    act(() => {
+      answer(overview([card("general", { pins: 0 })])); // read before it was pinned
+    });
+    expect(await button("Pinned, 1 message")).toBeInTheDocument();
+    expect(reads).toBe(2); // once more, however many were heard
+  });
+
+  it("reads the channels again once a visitor's socket is in the hub: a pin between the read and the join (CodeRabbit on #261)", async () => {
+    let pins = 0;
+    let reads = 0;
+    routed({
+      [OVERVIEW]: () => {
+        reads += 1;
+        return overview([card("general", { pins })]);
+      },
+      [messagesOf("general")]: page([first]),
+    });
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Pinned/ })).toBeNull();
+    pins = 1;
+    const live = await socket();
+    live.open();
+    live.hear({ type: "online", people: [], count: 1 }); // said first, once the socket is in its hub
+    expect(await button("Pinned, 1 message")).toBeInTheDocument();
+    live.hear({ type: "online", people: [], count: 2 });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(reads).toBe(2); // once a socket
+  });
+
+  it("keeps a pin off when a read of the page that began before answers after (Codex on #261)", async () => {
+    let reads = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general", { pins: 1, can_pin: true })]),
+      [messagesOf("general")]: () => {
+        reads += 1;
+        return reads === 1 ? page([first, second]) : new Promise<Answer>((done) => (finish = done));
+      },
+      [PINS]: list(),
+      [`DELETE ${pinOf("m1")}`]: { status: 204 },
+      "POST /api/community/live/ticket": TICKET,
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    live.close();
+    act(() => {
+      live.onclose?.({ code: 1012 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
+    (await socket()).open();
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    await user.click(within(inFeed("m1")).getByRole("button", { name: "Unpin" }));
+    expect(await within(inFeed("m1")).findByRole("button", { name: "Pin" })).toBeInTheDocument();
+    // The read has m1 as it was, pinned, with words edited and a reply since: those it keeps.
+    act(() => {
+      finish(page([message("m1", { ...first, html: "<p>m1, read again</p>", edited: true, thread: { count: 2, last_at: second.at } }), second]));
+    });
+    expect(await screen.findByText("m1, read again")).toBeInTheDocument();
+    expect(within(inFeed("m1")).getByRole("button", { name: "Pin" })).toBeInTheDocument();
+    expect(within(inFeed("m1")).queryByText("Pinned")).toBeNull();
+    expect(within(inFeed("m1")).getByRole("button", { name: /^2 replies/ })).toBeInTheDocument();
+  });
+
   it("keeps the count and an open list as the socket says, and puts focus on the channel's name with no box to write in", async () => {
     let now = [pin(first)];
     routed({

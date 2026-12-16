@@ -120,12 +120,14 @@ export function sooner(a: Pick<MessageView, "at" | "id">, b: Pick<MessageView, "
 
 /**
  * What the socket said of a channel message, and when it heard so: that it went, the message as
- * it is now (new when `fresh`), or its thread's count now.
+ * it is now (new when `fresh`), or its thread's count now. And `unpinned`, which this page did
+ * itself: the pin alone.
  */
 export type Said = { at: number; id: string } & (
   | { kind: "gone" }
   | { kind: "message"; message: MessageView; fresh: boolean }
   | { kind: "thread"; thread: MessageView["thread"] }
+  | { kind: "unpinned" }
 );
 /**
  * How long what the socket said is kept, for a read on its way meanwhile: kept by age, not by

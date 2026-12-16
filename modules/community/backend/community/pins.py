@@ -97,7 +97,10 @@ async def pin(db: AsyncSession, who: service.Reader, ident: uuid.UUID) -> dict[s
         row.pinned_at, row.pinned_by = clock.now(), who.id
         await db.flush()
         await service.pins_changed(db, row)
-    return (await _views(db, [row], who))[0]
+    found = await _views(db, [row], who)
+    if not found:  # its thing went a moment ago
+        raise Problem("community.not_found", 404, "That isn't here.")
+    return found[0]
 
 
 async def unpin(db: AsyncSession, who: service.Reader, ident: uuid.UUID) -> None:

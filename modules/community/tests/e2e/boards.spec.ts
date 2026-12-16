@@ -1103,8 +1103,12 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const ground = await tint(page, "text-strong", 7);
       await expect(opens).toHaveAccessibleName(/^Pinned ?, 3 messages$/);
       const count = opens.getByText("3", { exact: true });
-      const drawn = await boxesOf(page, { head, opens, count, icon: opens.locator("svg") });
-      expect.soft(drawn.head.height, at).toBeCloseTo(bare, 0);
+      const words = page.locator(".mf-community-channel-words");
+      const drawn = await boxesOf(page, { head, opens, count, words, icon: opens.locator("svg") });
+      // As high as its words make it, 18 above and below and the line: the button adds nothing. In a
+      // wider font than Geist (CI's), the topic takes a second line beside it on a phone.
+      expect.soft(drawn.head.height, at).toBeCloseTo(drawn.words.height + 37, 0);
+      if (!phone) expect.soft(drawn.head.height, at).toBeCloseTo(bare, 0);
       expect.soft(drawn.opens.height, at).toBeCloseTo(40, 0);
       expect.soft(drawn.head.x + drawn.head.width - drawn.opens.x - drawn.opens.width, at).toBeCloseTo(await px(head, "padding-right"), 0);
       expect.soft(drawn.icon.width, at).toBeCloseTo(16, 0);

@@ -262,6 +262,11 @@ export default function Community() {
     const same = pinned.slug === readable;
     setPinned({ slug: readable, thread: threadId, open: same && threadId === null && pinned.open, shown: same ? pinned.shown : null });
   }
+  // Once it's drawn as the one shown, which is what lets it take the focus: the feed may not know
+  // it's pinned yet (CodeRabbit on #261).
+  useEffect(() => {
+    if (pinned.shown !== null) document.getElementById(`message-${pinned.shown}`)?.focus();
+  }, [pinned.shown]);
   const pinsId = useId();
   const pinsButton = useRef<HTMLButtonElement>(null);
   const channelTitle = useRef<HTMLHeadingElement>(null);
@@ -438,7 +443,6 @@ export default function Community() {
   };
   const showPinned = (id: string) => {
     setPinned((now) => ({ ...now, open: false, shown: id }));
-    document.getElementById(`message-${id}`)?.focus();
   };
 
   const typingHere = live.typing.filter((each) => each.thread === null);

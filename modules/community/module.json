@@ -112,7 +112,8 @@
       "auth.user.role_changed",
       "auth.user.suspended",
       "blog.post.published",
-      "kernel.content.published"
+      "kernel.content.published",
+      "kernel.content.unpublished"
     ]
   },
   "slots": [
