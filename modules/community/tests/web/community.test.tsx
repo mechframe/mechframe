@@ -238,11 +238,23 @@ describe("the Community page", () => {
     expect(document.querySelector('meta[name="description"]')).toHaveAttribute("content", "Talk shop with the crew. Free to join.");
   });
 
-  it("keeps its line's place while it reads", async () => {
-    routed({ [OVERVIEW]: () => new Promise<Answer>(() => undefined) });
-    const { container } = renderApp({ path: "/community", modules: [community] });
-    expect(await screen.findByRole("heading", { level: 1, name: "Community" })).toBeInTheDocument();
-    expect(container.querySelector(".mf-community-lead")?.textContent).toBe("\u00a0");
+  it("draws its heading alone while it reads, then the rest at once under the same one (VM Website's WD5)", async () => {
+    let answer: (given: Answer) => void = () => undefined;
+    routed({ [OVERVIEW]: () => new Promise<Answer>((done) => (answer = done)), [messagesOf("general")]: page([]) });
+    renderApp({ path: "/community", modules: [community] });
+    const heading = await screen.findByRole("heading", { level: 1, name: "Community" });
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Join free" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Chat" })).not.toBeInTheDocument();
+
+    act(() => {
+      answer(overview([general]));
+    });
+    expect(await screen.findByText("Talk with other members, live.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Chat" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Join free" })[0]).toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Community" })).toBe(heading); // not drawn again: focus stays
   });
 
   describe.each([

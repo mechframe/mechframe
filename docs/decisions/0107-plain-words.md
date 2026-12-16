@@ -17,7 +17,7 @@
 - **Consequences:**
   - blog 0.1.12, campaigns 0.1.2, community 0.3.1, media 0.2.8, pages 0.1.3 and social 0.1.2. The kernel's contract is unchanged, so it stays `0.1.0-dev.3`.
   - A site that wants community's old words gives them as options when it takes 0.3.1.
-  - community's line comes with its page's first answer. Until then a first page keeps the head the server wrote, one reached from another page has its title and address at once and no description, and on a phone the line's place has room for two rows (VM Website's WD1 and WD2).
+  - community's line comes with its page's first answer. Until then a first page keeps the head the server wrote, and one reached from another page has its title and address at once and no description (VM Website's WD1). The page draws its heading alone until then, as blog's and pages' wait for theirs: the line's width says whether the buttons fit beside it, so a page drawn without it moved by up to 107 px (WD2 and WD5).
   - Counts ("1,204 members") still follow the reader's browser: nobody has asked for them.
   - The admin sidebar's "Collective" section stays: it's the admin boards', and roster's and portfolio's pages sit in it.
 - **See:** decisions 0040 (the admin shell), 0069 (`TimeAgo`), 0082 (hook 12) and 0085 (community).

@@ -231,6 +231,9 @@ export default function Community() {
   const signIn = signInFor(`${pathname}${threadId ? `?thread=${threadId}` : ""}`);
 
   const overview = useQuery({ queryKey: keys.overview, queryFn: readOverview, staleTime: 30_000 });
+  // The heading alone till the page's line and who's reading are known: how wide the line is says whether
+  // the buttons fit beside it, and the chat sits under both, so nothing drawn moves (VM Website's WD5).
+  const ready = session.status === "loading" ? undefined : overview.data;
   const channels = overview.data?.channels ?? [];
   const channel = asked ? channels.find((each) => each.slug === asked) : channels[0];
   const readable = channel?.can_read ? channel.slug : null;
@@ -318,7 +321,8 @@ export default function Community() {
   const items = loaded.length ? [...loaded.filter((each) => !newest.some((one) => one.id === each.id)), ...newest] : newest;
   const before = earlier.data ? earlier.data.before : (page.data?.before ?? null);
   const last = items.at(-1)?.id ?? null;
-  const { feed, onScroll, atNewest, following } = useStickToEnd(items.length, readable, last);
+  // No feed to hold at its end till the chat is drawn.
+  const { feed, onScroll, atNewest, following } = useStickToEnd(items.length, ready ? readable : null, ready ? last : null);
   // The reader's visit to the channel on screen: the read of it that was there already, and where
   // the first one since says the new messages start (undefined till it comes). It stays so till
   // they leave: the line doesn't move as they read, nor for what comes while they're there.
@@ -447,15 +451,14 @@ export default function Community() {
   };
 
   return (
-    <div className="mf-community-page">
+    <div className="mf-community-page" aria-busy={ready ? undefined : true}>
       {head}
       <section className="mf-community-hero">
         <div className="mf-community-heading">
           <h1 className="mf-community-title">Community</h1>
-          {/* The site's words or community's, from the overview: its place is kept while that's read. */}
-          <p className="mf-community-lead">{overview.data?.lead ?? "\u00a0"}</p>
+          <p className="mf-community-lead">{ready ? ready.lead : "Loading…"}</p>
         </div>
-        {signedIn && dms ? (
+        {ready && signedIn && dms ? (
           // DW11: Messages, read as "Messages, unread" with the mark.
           <div className="mf-community-row">
             <LinkButton to={MESSAGES_PATH} className="mf-community-button mf-community-messages-button">
@@ -470,7 +473,7 @@ export default function Community() {
             </LinkButton>
           </div>
         ) : null}
-        {session.status === "signed-out" ? (
+        {ready && session.status === "signed-out" ? (
           <div className="mf-community-row">
             {open ? (
               <LinkButton to="/sign-up?next=%2Fcommunity" variant="primary" className="mf-community-button">
@@ -483,6 +486,7 @@ export default function Community() {
           </div>
         ) : null}
       </section>
+      {ready ? (
       <CardsContext.Provider value={cards}>
       <section className="mf-community-chat" aria-label="Chat">
         {overview.isError ? <LoadError what="The community" error={overview.error} onRetry={() => void overview.refetch()} inline /> : null}
@@ -695,6 +699,7 @@ export default function Community() {
         </div>
       </section>
       </CardsContext.Provider>
+      ) : null}
     </div>
   );
 }

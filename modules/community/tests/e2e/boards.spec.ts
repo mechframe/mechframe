@@ -1192,41 +1192,99 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     }
   });
 
-  // VM Website's WD2: on a phone a line of one row or two keeps the height it loads with, so nothing
-  // under it moves. Wider, a line wraps by its font, and the harness hasn't the sites'.
-  test(`the page's line keeps its height while the page loads (${name})`, async ({ page }) => {
-    const scene: Scene = { member: true, directMessages: true, pages: true, dms: {} };
+  // VM Website's WD2 and WD5: the page's line comes with its first answer, and how wide it is says
+  // whether the buttons fit beside it. So nothing that's drawn before it moves when it comes, at any
+  // width, whatever its length, as the browser itself counts it (`layout-shift`).
+  test(`nothing moves when the page's line comes (${name})`, async ({ page }) => {
+    const scene: Scene = { member: false, directMessages: true, pages: true, dms: {} };
     await standIns(page, () => scene);
-    await signInMember(page, "community-boards-line");
     const asks = (url: URL) => url.pathname === "/api/community";
-    const site = overview(scene);
-    const own = { ...site, lead: "Talk with other members, live.", messages_lead: "Talk one to one with other members." };
+    await page.addInitScript(() => {
+      const seen: { value: number; what: string[] }[] = [];
+      Object.assign(window, { shifts: seen });
+      new PerformanceObserver((list) => {
+        for (const each of list.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null }[] })[]) {
+          seen.push({ value: each.value, what: each.sources.map(({ node }) => (node instanceof Element ? node.className || node.tagName : "text")) });
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
 
-    await page.setViewportSize(WIDTHS[1]);
-    for (const [path, words, said] of [
-      ["/community", site.lead, site],
-      ["/community", own.lead, own],
-      ["/community/messages", site.messages_lead, site],
-      ["/community/messages", own.messages_lead, own],
-    ] as const) {
-      let answer: () => void = () => undefined;
-      const held = new Promise<void>((done) => {
-        answer = done;
-      });
-      await page.route(asks, async (route) => {
-        await held;
-        await route.fulfill({ json: said });
-      });
-      await page.goto(path);
-      await theme(page, name, canvas);
-      const line = page.locator(".mf-community-lead");
-      await expect.poll(() => line.evaluate((node) => node.textContent)).toBe("\u00a0");
-      const before = (await boxOf(line, "the line's place")).height;
-      answer();
-      await expect(line).toHaveText(words);
-      expect.soft((await boxOf(line, "the line")).height, words).toBeCloseTo(before, 0);
-      await page.unroute(asks);
+    for (const member of [false, true]) {
+      scene.member = member;
+      if (member) await signInMember(page, "community-boards-line");
+      const site = overview(scene);
+      const own = { ...site, lead: "Talk with other members, live.", messages_lead: "Talk one to one with other members." };
+      for (const [path, heading, words, said] of [
+        ["/community", "Community", site.lead, site],
+        ["/community", "Community", own.lead, own],
+        ...(member
+          ? ([
+              ["/community/messages", "Messages", site.messages_lead, site],
+              ["/community/messages", "Messages", own.messages_lead, own],
+            ] as const)
+          : []),
+      ] as const) {
+        for (const width of [360, 390, 481, 560, 640, 768, 900, 960, 1024, 1440]) {
+          const at = `${member ? "a member's" : "a visitor's"} ${path}, "${words}", at ${String(width)}px`;
+          await page.setViewportSize({ width, height: 900 });
+          let answer: () => void = () => undefined;
+          const held = new Promise<void>((done) => {
+            answer = done;
+          });
+          await page.route(asks, async (route) => {
+            await held;
+            await route.fulfill({ json: said });
+          });
+          await page.goto(path);
+          await theme(page, name, canvas);
+          const title = page.getByRole("heading", { level: 1, name: heading });
+          // Its place and height: the box is as wide as the line under it, the words in it are not.
+          const before = { ...(await boxOf(title, "the heading")), width: 0 };
+          await page.evaluate(() => {
+            (window as unknown as { shifts: unknown[] }).shifts.length = 0;
+          });
+          answer();
+          await expect(page.getByText(words, { exact: true })).toBeVisible();
+          await expect(page.locator(".mf-community-chat")).toBeVisible();
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+          expect.soft({ ...(await boxOf(title, "the heading")), width: 0 }, at).toEqual(before);
+          const moved = await page.evaluate(() => (window as unknown as { shifts: { value: number; what: string[] }[] }).shifts);
+          expect.soft(moved.reduce((sum, { value }) => sum + value, 0), `${at}: ${JSON.stringify(moved)}`).toBeLessThan(0.01);
+          await page.unroute(asks);
+        }
+      }
     }
+  });
+
+  // The chat is drawn once who's reading is known too. When that comes last, the channel still opens at its newest.
+  test(`a channel opens at its newest message when the session is read last (${name})`, async ({ page }) => {
+    const scene: Scene = { member: false };
+    await standIns(page, () => scene);
+    const asked = (url: URL) => url.pathname === "/api/community/channels/general/messages";
+    const many = Array.from({ length: 40 }, (_, k) => message(k, { author: FAN(1), html: WORDS }));
+    await page.route(asked, (route) => route.fulfill({ json: { items: many, before: null, new_from: null } }));
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      answer = done;
+    });
+    await page.route(
+      (url) => url.pathname === "/api/auth/session",
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const messages = page.waitForResponse((response) => asked(new URL(response.url())));
+    await page.goto("/community/general");
+    await messages;
+    await theme(page, name, canvas);
+    await expect(page.getByText("Loading…")).toBeVisible();
+    answer();
+    const feed = page.locator(".mf-community-feed");
+    await expect(page.getByRole("list", { name: "Messages in #general" }).getByRole("listitem").first()).toBeAttached();
+    expect(await feed.evaluate((node) => node.scrollHeight - node.clientHeight), "there's more than fits").toBeGreaterThan(50);
+    await expect.poll(() => feed.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight), { timeout: 3000 }).toBeLessThan(2);
   });
 
   test(`Messages sits as VM Website's Messages board draws it (${name})`, async ({ page }) => {

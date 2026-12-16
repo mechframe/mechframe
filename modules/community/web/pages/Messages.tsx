@@ -40,42 +40,44 @@ export default function Messages() {
   const complete = live.online && live.online.people.length >= live.online.count ? live.online : null;
   const online = complete ? new Set(complete.people.flatMap((each) => (each.id ? [each.id] : []))) : null;
   return (
-    <div className="mf-community-page">
+    <div className="mf-community-page" aria-busy={overview.data ? undefined : true}>
       <Seo title={site ? `Messages · ${site.name}` : "Messages"} path={id ? `/community/messages/${id}` : "/community/messages"} noindex />
       <section className="mf-community-hero">
         <div className="mf-community-heading">
           <h1 className="mf-community-title">Messages</h1>
-          {/* The site's words or community's (0.3.1), as on the Community page. */}
-          <p className="mf-community-lead">{overview.data?.messages_lead ?? "\u00a0"}</p>
+          {/* The heading alone till the line is known, as on the Community page (WD5). */}
+          <p className="mf-community-lead">{overview.data ? overview.data.messages_lead : "Loading…"}</p>
         </div>
-        <div className="mf-community-row">
-          <LinkButton to="/community" className="mf-community-button">
-            Community
-          </LinkButton>
-        </div>
+        {overview.data ? (
+          <div className="mf-community-row">
+            <LinkButton to="/community" className="mf-community-button">
+              Community
+            </LinkButton>
+          </div>
+        ) : null}
       </section>
-      <section className="mf-community-chat" aria-label="Direct messages">
-        <div className="mf-dm" data-open={id ? "true" : "false"}>
-          {overview.data ? <Inbox open={id} artists={artists} /> : null}
-          {!overview.data ? (
-            <p className="mf-community-none">Loading…</p>
-          ) : id ? (
-            <Conversation
-              key={id}
-              id={id}
-              verified={verified}
-              timedOut={overview.data.timed_out_until}
-              status={live.status}
-              artists={artists}
-              online={online}
-              typing={live.dmTyping}
-              onTyping={live.typedDm}
-            />
-          ) : (
-            <Choose />
-          )}
-        </div>
-      </section>
+      {overview.data ? (
+        <section className="mf-community-chat" aria-label="Direct messages">
+          <div className="mf-dm" data-open={id ? "true" : "false"}>
+            <Inbox open={id} artists={artists} />
+            {id ? (
+              <Conversation
+                key={id}
+                id={id}
+                verified={verified}
+                timedOut={overview.data.timed_out_until}
+                status={live.status}
+                artists={artists}
+                online={online}
+                typing={live.dmTyping}
+                onTyping={live.typedDm}
+              />
+            ) : (
+              <Choose />
+            )}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

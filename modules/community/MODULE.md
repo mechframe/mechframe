@@ -47,7 +47,7 @@ Live channels where members talk: anyone reads the channels open to them, a sign
 
 The site's option:
 
-- `Options(lead=, messages_lead=, some_post=, artists_only=)` in the site's `app/site/options.py` (hook 12): its own words for who talks there, each one line of up to 200 characters, and each optional. On a phone the pages keep room for two rows of `lead` and `messages_lead` while they load: about 75 characters.
+- `Options(lead=, messages_lead=, some_post=, artists_only=)` in the site's `app/site/options.py` (hook 12): its own words for who talks there, each one line of up to 200 characters, and each optional.
   - `lead`: the line under the Community page's heading, and the page's description: "Talk with other members, live." by default.
   - `messages_lead`: the line under the Messages page's heading: "Talk one to one with other members." by default.
   - `some_post`: under a channel only some roles post in, for a reader who can't: "Only some members can post here." by default.

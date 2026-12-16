@@ -16,6 +16,12 @@
   color: var(--mf-color-text-strong);
 }
 
+/* Its heading alone while its first answer is read: as tall as the screen, so the site's
+   footer isn't drawn under it only to move when the rest comes (VM Website's WD5). */
+.mf-community-page[aria-busy="true"] {
+  min-height: 100vh;
+}
+
 .mf-community-hero,
 .mf-community-chat {
   box-sizing: content-box;
@@ -1162,14 +1168,6 @@
   .mf-community-chat {
     padding-right: 20px;
     padding-left: 20px;
-  }
-}
-
-/* On a phone the page's line has room for two rows from the start: its words come with the
-   first answer, and a site's may wrap, so nothing under it moves then (VM Website's WD2). */
-@media (max-width: 480px) {
-  .mf-community-lead {
-    min-height: 2lh;
   }
 }
 
