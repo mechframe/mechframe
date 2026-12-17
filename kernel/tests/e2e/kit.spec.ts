@@ -432,6 +432,36 @@ test("a note sits 16px from the window's top, a failure's too, and 8px parts the
   expect((await top(failed)) - under).toBeCloseTo(8, 0);
 });
 
+test("a note opens over a site's own sticky header and what the site opens over that, and its Close can be pressed", async ({ page }) => {
+  // The first site's layers (VM Website): its header at 50, a panel of its own at 60.
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "machined-light", THEMES["machined-light"]);
+    await page.getByRole("button", { name: "Show a note" }).click();
+    await page.getByRole("button", { name: "Show a failure note" }).click();
+    await page.evaluate(() => {
+      for (const [layer, height] of [
+        ["50", "88px"],
+        ["60", "240px"],
+      ] as const) {
+        const site = document.createElement("div");
+        site.style.cssText = `position: fixed; inset: 0 0 auto; height: ${height}; z-index: ${layer}; background: rgb(0 0 0)`;
+        document.body.append(site);
+      }
+    });
+    for (const words of ["Saved", "That didn't work"]) {
+      const note = page.locator(".mf-toast", { hasText: words });
+      const uncovered = await note.evaluate((element) => {
+        const { left, top, width: wide, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(left + wide / 2, top + height / 2));
+      });
+      expect(uncovered, `"${words}" at ${String(width)}px`).toBe(true);
+      await note.getByRole("button").click({ timeout: 5_000 });
+      await expect(note).toHaveCount(0);
+    }
+  }
+});
+
 test("the save bar keeps its room below what scrolls, so Tab never leaves a control under it (WCAG 2.4.11)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 });
   await open(page, "machined-light", THEMES["machined-light"]);
