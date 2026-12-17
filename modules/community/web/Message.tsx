@@ -19,7 +19,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { ApiProblem, Button, Dialog, ReactionParts, TextArea, TimeAgo, useToast } from "@/kernel";
+import { ApiProblem, Button, Dialog, ReactionParts, TextArea, TimeAgo, useSlot, useToast } from "@/kernel";
 
 import { DIRECT, DM_MESSAGE, MESSAGE, MOST, ONE, api, editable, type Author, type Card, type MessageView } from "./api";
 import { Mark, type MarkName } from "./icons";
@@ -157,6 +157,8 @@ export function Message({ message, slug, canPost, signedIn, canPin = false, foun
   const [asking, setAsking] = useState(false);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const setPinned = usePinning(slug);
+  // Whether anything on the site draws reactions: community requires no module that does.
+  const reacts = useSlot("content.reactions").length > 0;
   const { author, card } = message;
 
   if (message.html === null && card === null) {
@@ -323,7 +325,12 @@ export function Message({ message, slug, canPost, signedIn, canPin = false, foun
         {card && pin ? <div className="mf-community-actions mf-community-actions--flush">{pin}</div> : null}
         {!editing && !card ? (
           <div className="mf-community-actions">
-            {!message.held && !conversation ? <ReactionParts type={MESSAGE} id={message.id} keys={["fire"]} small /> : null}
+            {reacts && !message.held && !conversation ? (
+              // Its place is held till it comes: the part loads, then reads its count (CM38).
+              <div className="mf-community-fire">
+                <ReactionParts type={MESSAGE} id={message.id} keys={["fire"]} small />
+              </div>
+            ) : null}
             {!inThread && !message.held && message.thread ? <ThreadLink message={message} onThread={onThread} /> : null}
             {canPost && !message.held && onReply ? (
               <Act

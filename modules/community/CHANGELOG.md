@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1
+
+- Fixed: **a conversation in Messages stays at its newest message** as its message box grows, as a message grows after it arrives, and as more come, as a channel has since 0.4.0 (one hook now, `web/stick.ts`). It followed a new message only. A reader who has gone back up it stays where they are.
+- Fixed: **a reply heard while its thread is being read stays**, and so do an edit and a delete. The answer on its way, read before them, used to win until the thread was read again. The same in a conversation: what's heard as its messages are read has them read once more.
+- Fixed: an open thread's "1 reply" line counts the replies that come while it's open.
+- Fixed: **nothing moves as a message's reactions come** (VM Website's CM38). Where a module on the site draws reactions, the Fire pill's place is held from the start, as wide as a pill with one figure. A count of ten or more is still a figure wider when it comes.
+- Fixed: the initials in an accent's circle (the Artists, the site's own messages, an Artist's in Messages) are the theme's colour for words on that accent, `on-accent` and `on-accent-2`, not its canvas. In Machined Light they were 4.3 to 1 on the accent, and are 5.1 to 1. In Vibrant Mindz they go from one near-black to another, 7.6 to 1 and then 7.4.
+- **To upgrade:** copy the module's files again over the site's (`mechframe upgrade` takes only the kernel yet). There's no migration, and no answer changes.
+- Each one's test was seen failing first: in `tests/web`, and in `tests/e2e/boards.spec.ts`, both themes, for what only a browser can measure.
+
 ## 0.4.0
 
 - **Pinned messages** (decision 0108, `dev plans/contracts/community-pins.md`): whoever manages the channels pins a message in any of them, and in a channel only some roles post in, whoever may post there does too. A "Pinned" button with how many comes in the channel's head, for visitors too, and opens the list: each message whole, who pinned it, "Show in the channel" while the feed has it loaded, and Unpin for those who may. The message itself says "Pinned" beside its time. Ten at most in a channel.
