@@ -60,6 +60,7 @@ PATHS = [
     "backend/tests/test_seed.py",
     "backend/tests/test_options.py",
     "backend/tests/e2e_server.py",
+    "backend/tests/ci_postgres.py",
     "web/src/kernel/index.ts",
     "web/src/modules.ts",
     "web/src/main.tsx",
@@ -275,6 +276,21 @@ def test_the_sites_ci_checks_it_against_a_shallow_clone(site: Path) -> None:
     for action, sha in used:
         assert shas.get(action) == sha, action
     assert "uses: " not in pinned.sub("", workflow)  # every action pinned to a commit
+
+
+def _refused_syntax(config: Path, message: str) -> list[str]:
+    """The selectors of `no-restricted-syntax` whose message says `message`, in their order."""
+    entry = re.compile(r"selector: String\.raw`([^`]+)`,\s+message: (['\"])(.+?)\2,")
+    found = entry.findall(config.read_text("utf-8"))
+    return [selector for selector, _, says in found if message in says]
+
+
+def test_the_sites_lint_refuses_the_dates_mechframes_does(site: Path) -> None:
+    """A date names its order (decision 0107): a site's own page is held to it as the modules'
+    are, so one page never shows a visitor two orders."""
+    ours = _refused_syntax(ROOT / "eslint.config.js", "A date is in US order")
+    assert len(ours) == 5
+    assert _refused_syntax(site / "web" / "eslint.config.js", "A date is in US order") == ours
 
 
 def test_the_agents_files_hold_the_same_rules(site: Path) -> None:
