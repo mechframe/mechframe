@@ -101,9 +101,11 @@ export default function SignIn() {
   const site = useSite();
   const keepSignedIn = useSignedIn();
   const { ready, providers } = useProviders();
-  const [step, setStep] = useState<Step>(useHandedOver());
+  const handed = useHandedOver();
+  const [step, setStep] = useState<Step>(handed);
   const [moved, setMoved] = useState(false);
   const [signedInHere, setSignedInHere] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [notice, setNotice] = useState("");
   const goTo = (next: Step) => {
     setMoved(true);
@@ -111,16 +113,19 @@ export default function SignIn() {
   };
   const title = useTitle("Sign in");
 
-  if (session.status === "signed-in") {
+  // A second step handed over is finished here, whoever another tab has signed in meanwhile.
+  const finishing = handed.at === "second" && step === handed && !finished;
+  if (session.status === "signed-in" && !finishing) {
     // Signed in all along, a provider's refusal was of a link: their account says so.
     const linking = !signedInHere && params.get("oauth") === "failed";
     return <Navigate to={linking ? "/account?oauth=failed" : next} replace />;
   }
   if (!ready) return <Seo title={title} noindex />;
 
-  const signedIn = (user: SessionUser) => {
+  const signedIn = async (user: SessionUser) => {
     setSignedInHere(true);
-    return keepSignedIn(user);
+    await keepSignedIn(user);
+    setFinished(true);
   };
   const answered = async (answer: Answer) => {
     if (answer.status === "signed_in") await signedIn(answer.user);

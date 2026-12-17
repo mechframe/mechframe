@@ -86,6 +86,10 @@ describe("signing up", () => {
       expect(screen.getByLabelText("Name")).toHaveAccessibleDescription(expect.stringContaining("up to 120 characters") as string);
     });
     expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("");
+    // Gone once it's put right, not at the next try (CodeRabbit on #272).
+    await userEvent.clear(screen.getByLabelText("Name"));
+    expect(screen.getByLabelText("Name")).not.toHaveAccessibleDescription(expect.stringContaining("up to 120 characters") as string);
+    expect(screen.getByLabelText("Name")).not.toBeInvalid();
   });
 
   it("sends the same form again when asked, and says so without saying whether one went", async () => {

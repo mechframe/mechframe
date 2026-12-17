@@ -11,7 +11,7 @@
   3. **Only a link whose own email said so.** A password reset, an accepted invite and a changed address confirm the address without the event: someone else may have ticked the box, and those emails never mention it (Codex on #266).
   4. **The box is a module's,** through the slot `auth.sign_up`, its part given `{news, onNews}`. campaigns 0.1.3 fills it while its sign-ups are open and hears the event. Where no module hears it, `news` is dropped and no email mentions it.
   5. **"Send it again" posts the same form.** For an address whose account is unconfirmed, the account's own password gets a new link in place of the notice, and the last link is voided. It waits 60 seconds after the last one, and 3 mails to one address in 15 minutes is the most. The form stays in the page's memory until the person leaves it.
-  6. **One Argon2 run either way:** a hash for a new address, a check for one that has an account, so the time says nothing.
+  6. **One Argon2 run either way:** a hash for a new address, a check for one that has an account, so the time says nothing. A kept hash made with other parameters than the site's now isn't checked, since that takes its own time: its owner gets the notice, and signing in makes the hash again.
 - **Alternatives:**
   - **campaigns' own confirmation email beside the account's.** Not taken (the owner): two emails with two links at once, and many people press only one.
   - **A public route that resends by address.** Not taken (the owner; decision 0023 stands): anyone could send mail to any address, and the page needs no more than the form it already has.

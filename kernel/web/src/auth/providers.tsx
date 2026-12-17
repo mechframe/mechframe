@@ -57,12 +57,13 @@ export function ProviderButtons({ providers, next }: { providers: readonly Provi
  */
 export function ProviderNotice({ params, providers }: { params: URLSearchParams; providers: readonly Provider[] }) {
   const link = params.get("link");
-  const asked = providers.find((each) => each.id === link);
-  if (asked) {
+  if (link) {
+    // Said without its name when the list couldn't be read: it's why they're here.
+    const asked = providers.find((each) => each.id === link)?.name;
     return (
       <Attention
         tone="info"
-        what={`${asked.name} isn't connected to your account yet`}
+        what={asked ? `${asked} isn't connected to your account yet` : "That account isn't connected here yet"}
         why="Sign in the way you usually do, then connect it under Sign-in and security."
       />
     );

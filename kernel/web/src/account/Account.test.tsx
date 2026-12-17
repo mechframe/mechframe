@@ -34,6 +34,8 @@ function page(answers: Record<string, Answer | ((request: Request) => Answer)> =
     "GET /api/auth/security": security(),
     "GET /api/auth/passkeys": passkeys(),
     "GET /api/auth/sessions": devices,
+    "GET /api/auth/oauth/providers": { status: 200, body: { providers: [] } },
+    "GET /api/auth/identities": { status: 200, body: { items: [] } },
     ...answers,
   });
 }

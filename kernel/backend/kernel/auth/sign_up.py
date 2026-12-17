@@ -199,6 +199,10 @@ async def sign_up(
             existing = await accounts.by_email(db, normal)
     else:
         kept = existing.password_hash if _unconfirmed(existing) else None
+        # One made with other parameters would take its own time to check, so
+        # it isn't: its owner gets the notice (CodeRabbit on #272).
+        if kept is not None and passwords.needs_rehash(kept):
+            kept = None
         if await passwords.check(body.password, kept) and await _send_again(
             db, request, existing.id, kept, news=news
         ):

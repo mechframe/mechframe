@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 import pytest_asyncio
+from argon2 import PasswordHasher
 from fastapi import FastAPI
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -866,6 +867,34 @@ async def test_an_account_past_waiting_gets_the_notice_for_its_own_password(
     [notice] = site.mail.to(email)
     assert "/auth/verify" not in notice.text
     assert [event.result for event in await site.audit("auth.sign_up")] == ["existing"]
+
+
+async def test_a_hash_with_other_parameters_is_never_checked_at_sign_up(site: Site) -> None:
+    """A check of it costs what it was made with, not what a new address's
+    hash costs now, so the time would say there's an account (CodeRabbit on
+    #272). Its owner gets the notice; signing in makes the hash again."""
+    email = _address()
+    person = await _person(site, email)
+    other = PasswordHasher(memory_cost=24 * 1024, time_cost=3, parallelism=2).hash(PASSWORD)
+    async with site.db() as db:
+        await db.execute(update(User).where(User.id == person.id).values(password_hash=other))
+        await db.commit()
+    passwords_ = site.app.state.passwords
+    check, checked = passwords_.check, []
+
+    async def seen(password: str, hashed: str | None) -> bool:
+        checked.append(hashed)
+        found: bool = await check(password, hashed)
+        return found
+
+    passwords_.check = seen
+    try:
+        assert (await site.sign_up(email)).json() == {"status": "check_email"}
+    finally:
+        passwords_.check = check
+    assert checked == [None]
+    [notice] = site.mail.to(email)
+    assert "/auth/verify" not in notice.text
 
 
 async def test_a_password_changed_while_the_form_was_checked_sends_no_link(site: Site) -> None:
