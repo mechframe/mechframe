@@ -94,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      TEST_DATABASE_URL: postgresql://mechframe:mechframe@localhost:5432/postgres
+      TEST_DATABASE_URL: postgresql://site:site@localhost:5432/postgres
       PYTHONPATH: cli
     steps:
       - name: Checkout
@@ -108,8 +108,8 @@ jobs:
           cache-dependency-path: requirements*.txt
 
       - name: Start Postgres
-        # Not a `services:` image, which comes from Docker Hub alone (tools/ci_postgres.py).
-        run: python -m tools.ci_postgres
+        # As the site's own CI starts it, so the template's copy of tools/ci_postgres.py is run too.
+        run: python templates/site/backend/tests/ci_postgres.py
 
       - name: Install Python dependencies (the CLI and the tool need them)
         run: >-

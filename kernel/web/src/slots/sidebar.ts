@@ -9,8 +9,8 @@
  * the person may open isn't shown. The kernel's own carry the boards' icons (VM
  * Website `AdminDashboard.dc.html`): Dashboard's grid, People and access's
  * lock, Settings' gear. A site that gives no sections of its own gets the
- * boards' (`ADMIN_SECTIONS`), so a module's group has its icon, and Content's
- * pages their order.
+ * boards' (`ADMIN_SECTIONS`), so a module's group has its icon, and its pages
+ * their order.
  */
 import type { AdminSection } from "../app/context";
 import type { Placed } from "./slots";
@@ -21,13 +21,13 @@ export type SidebarGroup = { label?: string; icon?: IconName; items: SidebarItem
 
 type KernelItem = SidebarItem & { permission?: string };
 
-/** The boards' module sections, in their order, each with its icon, and Content's pages in the boards' order (VM Website's admin boards' sidebar). */
+/** The boards' module sections, in their order, each with its icon, and the pages of those with more than one in the boards' order (VM Website's admin boards' sidebar; PF4). */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { label: "Homepage", icon: "home" },
   { label: "Music", icon: "music" },
   { label: "Beats", icon: "beats" },
-  { label: "Marketplace", icon: "shop" },
-  { label: "Collective", icon: "people" },
+  { label: "Marketplace", icon: "shop", pages: ["/admin/shop/products", "/admin/shop/orders", "/admin/downloads", "/admin/payments"] },
+  { label: "Collective", icon: "people", pages: ["/admin/roster", "/admin/portfolio"] },
   { label: "Community", icon: "chat", pages: ["/admin/community", "/admin/moderation", "/admin/comments"] },
   {
     label: "Content",
