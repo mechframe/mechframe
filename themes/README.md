@@ -83,6 +83,15 @@ Rendered contrast is checked by axe, in Playwright (`kernel/tests/e2e/parity.spe
 
 `color.border-strong` isn't held to 3:1: it outlines controls whose words name them (a button, a chip), which WCAG 1.4.11 doesn't ask to be outlined. A field, a select and a switch's track have no words of their own, so their edge is `color.border-control`. Playwright measures each kit control as drawn, in both themes, on the kit page (`kernel/tests/e2e/kit.spec.ts`): a field's or a switch's boundary, and a pressed chip's or a filled button's, reach 3:1 against what's behind them.
 
+## Optional tokens
+
+A theme names these when it wants its own; the kernel has a fallback for each.
+
+| Token | What it's for | Without it |
+| --- | --- | --- |
+| `ext.art-glow.inner` | The middle of the glow behind the sign-in pages' art | `color.focus` at 26% |
+| `ext.art-glow.outer` | The same glow, 60% of the way out | `color.focus` at 10% |
+
 ## Adding a theme
 
 1. Make `themes/<name>/tokens.json`, with every required token.
