@@ -45,15 +45,15 @@ signIn?: {
 
 - **`POST /api/auth/sign-up` `{email, password, name?, news?}`.** `name` by the Profile page's rules (`names.clean_name`: one line, 120 characters), 422 `kernel.invalid_request` for one it refuses. `news` is a boolean, false by default. The answer is still 202 `{"status": "check_email"}`.
 - **An address that has an account:** the same answer and the same notice. Its name is never touched, and `news` is dropped.
-- **`news` waits on the confirmation link** (`auth_token.data`, so nothing is kept for an address never confirmed). When the link or a reset confirms the address, the kernel emits **`auth.news.requested` v1 `{user_id, email, name}`**. A new link carries the wish over.
+- **`news` waits on the confirmation link** (`auth_token.data`, so nothing is kept for an address never confirmed). Pressing that link emits **`auth.news.requested` v1 `{user_id, email, name}`**. A new link carries the wish over. **Nothing else that confirms the address emits it:** a password reset, an accepted invite and a changed address prove whose mailbox it is, but their emails never mention the news, and someone else may have asked for it.
 - **campaigns hears it** and subscribes the address at once, with no second email: the link proved it. One set aside stays set aside.
-- **The mail says so:** with `news`, the template is `kernel.verify_email_news`, which adds "Confirming also signs you up for our news. You can stop it from any email." Someone else may have ticked the box for them.
+- **The mail says so:** with `news`, the first link goes out as `kernel.verify_email_news` and every later one as `kernel.verify_email_again_news`, each of which adds "Confirming also signs you up for our news. You can stop it from any email." Someone else may have ticked the box for them.
 - **The box is campaigns' own,** through a new slot: **`auth.sign_up`**, `{ id, lazy }`, its part given `{ news: boolean, onNews(next: boolean): void }` and drawn under the password. campaigns draws "Send me news and releases" while `useNewsletterOn()`, never ticked. So the kernel names no module, and a site without campaigns has no box.
 - **Name** is the form's first field, `autocomplete="name"`, with no "(optional)" on the board; its hint says "The name people see on what you post. You can leave it out."
 
 ### C. Send it again, after signing up (SI21)
 
-- **No new route.** The button posts the same form again. `POST /api/auth/sign-up`, for an address whose account is **unconfirmed** and whose password **matches**, voids the last link and mails a new one (`kernel.verify_email_again`). Within 60 seconds of the last it sends nothing. Every other address with an account gets today's notice.
+- **No new route.** The button posts the same form again. `POST /api/auth/sign-up`, for an address whose account is **unconfirmed** and whose password **matches**, voids the last link and mails a new one (`kernel.verify_email_again`, or its news version), with the `news` of the form just sent. Within 60 seconds of the last it sends nothing. Every other address with an account gets today's notice.
 - **The answer and its time stay the same:** one Argon2 run either way, hashing for a new address and checking for one with an account.
 - The page's toast: "Another link is on its way." It never says whether one was sent. The password stays in the page's memory only, until they leave it.
 
@@ -96,7 +96,7 @@ Each steps the kernel's dev build (decision 0102), from `0.1.0-dev.4`. SPEC 8 (A
 | --- | --- |
 | The extras say whether an address has an account | The same status, body and time with a name and `news`, known address or not |
 | Signing up renames someone | An existing account's name is unchanged, confirmed or not |
-| Signing someone else up for news | Nothing until they press the link, and the mail says what it does |
+| Signing someone else up for news | Nothing until they press a link whose own email says what it does; a reset, an invite or a changed address confirms them without it |
 | Send it again floods an inbox | 60 seconds apart and 3 in 15 minutes to one address; 5 sign-ups an hour per browser address, as now |
 | Send it again tells a guesser their password is right | The same answer and time; only the mailbox sees which mail came |
 | Someone claims an address with their own password, then asks for links | No more than today's first link does: the owner's own sign-up has another password, so it gets the notice |
@@ -112,7 +112,7 @@ Each steps the kernel's dev build (decision 0102), from `0.1.0-dev.4`. SPEC 8 (A
 ## 7. Acceptance
 
 - **A:** Vitest for each part given, left out and refused; `auth-boards.spec.ts` measures the mark, the art's line and the footer at 1440 and 390; axe in both themes.
-- **B and C:** the contract suite's rows above; campaigns' test that one link both confirms and subscribes, and that a set-aside address stays out; Playwright from the form to the Subscribers tab.
+- **B and C:** the contract suite's rows above; a reset, an accepted invite and a changed address each confirm an address that has `news` waiting and emit nothing; every email whose link carries `news` says so; campaigns' test that one link both confirms and subscribes, and that a set-aside address stays out; Playwright from the form to the Subscribers tab.
 - **D:** the contract suite unchanged and green; new tests that `Accept: text/html` gets each address in the table.
 - **Live:** VM Website measures each PR against its Auth board before it lands.
 
