@@ -3,7 +3,7 @@ feature: The sign-in pages - a site's own parts, Create an account's extras, Sen
 status: approved
 approved: 2026-12-17, the owner ("All recommended": §8's seven answers)
 plan: dev plans/2026-12-17-next-session-m5f-signin-pages.md (§4, 2); VM Website's ask, its dev plans/2026-12-12-ask-signin-invites.md (SI12 to SI17, SI21) and 2026-12-12-k2-signin-boards.md (KS1, KS2)
-pr: #266 (this contract), #269 (A)
+pr: #266 (this contract), #270 (A)
 ---
 
 # Contract: the sign-in pages, past today's seams
@@ -134,3 +134,4 @@ Made while building; none changes an answer in §8.
 
 1. **`art.src` takes an imported picture too** (A). Vite writes one under 4 KB into the code as a `data:image/` address, in a build and not in dev, so a refusal would have passed in dev and stopped the built site. In an `<img>` it can't run a script.
 2. **`copyright` with a © in it is refused** (A): the page writes the © and the year, and the footer would have said them twice.
+3. **The glow behind the art is cut at the page's edge** (with A; VM Website's SI22). It is wider than the art, so from 985 to 1275 px wide the pages scrolled sideways.
