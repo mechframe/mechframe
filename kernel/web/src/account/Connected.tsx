@@ -51,7 +51,8 @@ function nameOf(id: string, providers: readonly Provider[]): string {
 /** Why connecting a provider didn't work, over the page's cards. */
 export function ConnectedNotice() {
   const [params] = useSearchParams();
-  const { providers } = useProviders();
+  const { ready, providers } = useProviders();
+  if (!ready) return null; // its words name the provider, which the list knows
   const asked = params.get(CONNECTED) ?? (providers.length === 1 ? providers[0]?.id : undefined);
   const name = asked ? nameOf(asked, providers) : "";
   switch (params.get("oauth")) {
@@ -77,7 +78,7 @@ export function ConnectedNotice() {
 }
 
 export function Connected({ user }: { user: SessionUser }) {
-  const { providers } = useProviders();
+  const { ready, providers } = useProviders();
   const list = useApiQuery("get", "/api/auth/identities");
   const toast = useToast();
   const [params, setParams] = useSearchParams();
@@ -87,7 +88,8 @@ export function Connected({ user }: { user: SessionUser }) {
   const items = list.data?.items;
 
   const back = params.get(CONNECTED);
-  const arrived = back !== null && !params.has("oauth") && items?.some((each) => each.provider === back) === true;
+  // Only once the list is in too, or the note would name the provider by its id (CI on #272).
+  const arrived = ready && back !== null && !params.has("oauth") && items?.some((each) => each.provider === back) === true;
   const name = back === null ? "" : nameOf(back, providers);
   useEffect(() => {
     if (!arrived) return;
@@ -101,7 +103,8 @@ export function Connected({ user }: { user: SessionUser }) {
     );
   }, [arrived, name, setParams, toast]);
 
-  if (providers.length === 0 && !items?.length) return null;
+  // A read that failed is said, with its Try again: there may be one to disconnect.
+  if (!ready || (providers.length === 0 && !list.error && !items?.length)) return null;
 
   const connect = (provider: Provider) => {
     void run(() => api.POST("/api/auth/step-up/recent"), {}, true).then((result) => {

@@ -397,6 +397,27 @@ describe("an outside provider", () => {
     expect(await screen.findByText("That sign-in didn't finish")).toBeInTheDocument();
   });
 
+  it("says to connect it first even when the list can't be read (CodeRabbit on #272)", async () => {
+    routedFetch({});
+    renderApp({ path: "/sign-in?link=google" });
+    expect(await screen.findByText("That account isn't connected here yet")).toBeInTheDocument();
+    expect(screen.getByText("Sign in the way you usually do, then connect it under Sign-in and security.")).toBeInTheDocument();
+  });
+
+  it("finishes the second step handed over though another tab has signed someone in (CodeRabbit on #272)", async () => {
+    routedFetch({ ...on(google), "POST /api/auth/sign-in/second-factor": signedIn });
+    const { router } = renderApp({
+      path: "/sign-in?oauth=second_factor#challenge=c-9&methods=totp&next=%2Fblog",
+      session: testUser({ id: "00000000-0000-4000-8000-0000000000ff", email: "bo@mechframe.test" }),
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "One more step" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Code from your app"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => {
+      expect(at(router)).toBe("/blog");
+    });
+  });
+
   it("takes the second step its sign-in handed over, out of the address, then goes on to next", async () => {
     const { sent } = routedFetch({ ...on(google), "POST /api/auth/sign-in/second-factor": signedIn });
     const { router } = renderApp({ path: "/sign-in?oauth=second_factor#challenge=c-9&methods=totp%2Crecovery_code%2Cmagic&next=%2Fblog" });

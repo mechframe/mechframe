@@ -351,7 +351,9 @@ async def subscribe_proven(
     row = await db.scalar(
         select(Subscriber).where(Subscriber.email_normal == key).with_for_update()
     )
-    if row is None or row.status != "pending":
+    # Looked at again under the lock, as `confirm` does: it may have been set
+    # aside since (CodeRabbit on #272).
+    if row is None or row.status != "pending" or await is_set_aside(db, key):
         return
     row.status, row.confirmed_at = "subscribed", now
     row.name = row.name or name

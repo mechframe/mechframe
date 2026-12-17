@@ -88,6 +88,34 @@ describe("Connected accounts", () => {
     });
   });
 
+  // CI on #272: the accounts came before the list of providers, and the note named one by its id.
+  it("names the provider as it names itself, however late its list comes", async () => {
+    const { fetch } = page({
+      "GET /api/auth/oauth/providers": { status: 200, body: { providers: [{ id: "github", name: "GitHub" }] } },
+      "GET /api/auth/identities": listed({ ...identity, provider: "github" }),
+    });
+    const answer = fetch.getMockImplementation();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetch.mockImplementation(async (request) => {
+      if (!answer) throw new Error("No answers were given.");
+      if (request.url.endsWith("/api/auth/oauth/providers")) await held;
+      return answer(request);
+    });
+    renderApp({ path: "/account?connected=github", session: me });
+    await screen.findByRole("region", { name: "Email" });
+    await waitFor(() => {
+      expect(fetch.mock.calls.some(([request]) => request.url.endsWith("/api/auth/identities"))).toBe(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/is connected\.$/)).toBeNull();
+    release();
+    expect(await screen.findByText("GitHub is connected.")).toBeInTheDocument();
+    expect(screen.queryByText("Github is connected.")).toBeNull();
+  });
+
   it.each([
     ["taken", "That Google account is connected to another account here"],
     ["failed", "Google wasn't connected"],
@@ -119,6 +147,19 @@ describe("Connected accounts", () => {
     await userEvent.click(dialog.getByRole("button", { name: "Disconnect Google" }));
     expect(await screen.findByText("Google is disconnected.")).toBeInTheDocument();
     expect(await shown.findByText("Not connected")).toBeInTheDocument();
+  });
+
+  it("says the accounts couldn't be read even while no provider is on, with Try again (CodeRabbit on #272)", async () => {
+    let up = false;
+    page({
+      "GET /api/auth/oauth/providers": { status: 200, body: { providers: [] } },
+      "GET /api/auth/identities": () => (up ? listed(identity) : problem(403, "kernel.no")),
+    });
+    renderApp({ path: "/account", session: me });
+    const again = await (await card()).findByRole("button", { name: /try again/i });
+    up = true;
+    await userEvent.click(again);
+    expect(await (await card()).findByRole("button", { name: "Disconnect Google" })).toBeInTheDocument();
   });
 
   it("still lets go of one whose provider was switched off", async () => {

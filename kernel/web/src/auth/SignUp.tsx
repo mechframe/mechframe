@@ -153,6 +153,7 @@ export default function SignUp() {
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
+                  setNameError("");
                 }}
               />
             </Field>

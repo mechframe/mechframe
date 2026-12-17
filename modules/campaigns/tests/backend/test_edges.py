@@ -239,6 +239,41 @@ async def test_a_new_account_s_yes_confirms_a_pending_address_and_leaves_one_set
     assert rows[left].status == "pending"  # set aside: nothing the account says puts it back
 
 
+async def test_an_address_set_aside_while_a_new_account_s_yes_waits_stays_as_it_is(
+    database: Database, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Set aside between the first look and the row's lock (CodeRabbit on #272)."""
+    address = _address()
+    await service.request_news(db, address=address, name=None, source="form")
+    person, _ = await make_person(db)
+    await db.commit()
+    look, looks = service.is_set_aside, 0
+
+    async def meanwhile(session: AsyncSession, key: str) -> bool:
+        nonlocal looks
+        looks += 1
+        found: bool = await look(session, key)
+        if looks == 1:
+            async with database.sessions() as other:
+                await service.set_aside(other, key, "bounced", "address: 5.1.1")
+                await other.commit()
+        return found
+
+    monkeypatch.setattr(service, "is_set_aside", meanwhile)
+    async with database.sessions() as session:
+        await service.subscribe_proven(
+            session, address=address, name=None, source="sign-up", user_id=person
+        )
+        await session.commit()
+    row = await db.scalar(
+        select(Subscriber)
+        .where(Subscriber.email_normal == address)
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None
+    assert (row.status, row.confirmed_at) == ("pending", None)
+
+
 async def test_a_post_is_taken_only_with_email_subscribers_and_a_path_on_the_site(
     database: Database, db: AsyncSession
 ) -> None:
