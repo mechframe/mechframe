@@ -289,7 +289,7 @@ def test_the_sites_lint_refuses_the_dates_mechframes_does(site: Path) -> None:
     """A date names its order (decision 0107): a site's own page is held to it as the modules'
     are, so one page never shows a visitor two orders."""
     ours = _refused_syntax(ROOT / "eslint.config.js", "A date is in US order")
-    assert len(ours) == 5
+    assert len(ours) == 6
     assert _refused_syntax(site / "web" / "eslint.config.js", "A date is in US order") == ours
 
 
