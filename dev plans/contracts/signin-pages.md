@@ -1,14 +1,14 @@
 ---
 feature: The sign-in pages - a site's own parts, Create an account's extras, Send it again, and Google's two asks
-status: draft
-approved: —
+status: approved
+approved: 2026-12-17, the owner ("All recommended": §8's seven answers)
 plan: dev plans/2026-12-17-next-session-m5f-signin-pages.md (§4, 2); VM Website's ask, its dev plans/2026-12-12-ask-signin-invites.md (SI12 to SI17, SI21) and 2026-12-12-k2-signin-boards.md (KS1, KS2)
 pr: #266 (this contract)
 ---
 
 # Contract: the sign-in pages, past today's seams
 
-Four parts, A to D. Each stands alone, so a "no" to one leaves the rest. §8 has the owner's choices, each with its pros and cons. The look itself (SI1 to SI11) changes no seam and isn't here.
+Four parts, A to D. Each stands alone, built in three PRs (§4). §8 has the owner's answers. The look itself (SI1 to SI11) changes no seam and isn't here.
 
 ## 1. Goal
 
@@ -17,7 +17,7 @@ Four parts, A to D. Each stands alone, so a "no" to one leaves the rest. §8 has
 - **C.** Someone whose confirmation email didn't come presses "Send it again" and gets a new link.
 - **D.** Google is offered on Create an account too, and someone whose Google sign-in ran out sees a page, not code.
 
-## 2. Interfaces (as recommended in §8)
+## 2. Interfaces
 
 ### A. `defineSite`'s `signIn` (SI12 to SI15)
 
@@ -57,7 +57,7 @@ signIn?: {
 - **The answer and its time stay the same:** one Argon2 run either way, hashing for a new address and checking for one with an account.
 - The page's toast: "Another link is on its way." It never says whether one was sent. The password stays in the page's memory only, until they leave it.
 
-### D. Google (changes to `k2-oauth.md`, which takes them as its items 9 and 10 once approved)
+### D. Google (`k2-oauth.md`'s items 9 and 10)
 
 - **KS1.** `/sign-up` draws the provider buttons too, over its form, with "or" between. The callback already makes an account while the site is open, and goes to `/sign-in?oauth=closed` when it isn't. `?next=` comes along. The name is Google's, and the news box isn't asked there.
 - **KS2.** A browser opening a page (`Accept` has `text/html`) that meets a refusal is sent on (302). Anything else still gets today's JSON and status, so the contract suite's 400s stand.
@@ -118,57 +118,12 @@ Each steps the kernel's dev build (decision 0102), from `0.1.0-dev.4`. SPEC 8 (A
 
 ## 8. Open questions
 
-The first option of each is the recommendation.
+None. The owner's answer (2026-12-17) was "All recommended". The other options, with their pros and cons, are in this file at d4094caa (#266).
 
-**1. Where does a site give its mark, art and words?**
-
-| | Pros | Cons |
-| --- | --- | --- |
-| **In its code, `site.ts`** | Beside the header, footer and account pages it already gives; checked when the site builds; a drawn mark works | Changing a word needs a deploy |
-| In Settings › Site | You change it yourself, at once | More settings for every site; the mark must be a picture; it can drift from the site's own header, which is code |
-
-**2. How much may a site change there?**
-
-| | Pros | Cons |
-| --- | --- | --- |
-| **Fixed parts: mark, art, its line, Create an account's words, the footer** | Sizes, phone layout and accessibility stay the kernel's, tested once; a kernel update can't break them | Only these parts |
-| The site's own components for the whole side panel and footer | Anything can be drawn | Each site tests its own sign-in page; a mistake there can stop people signing in |
-
-**3. Name on Create an account?**
-
-| | Pros | Cons |
-| --- | --- | --- |
-| **Asked, not required** | The same rule as the Profile page; nobody is stopped; other apps' calls still work | Some accounts have no name until they add one |
-| Required | Every comment and message has a name | One more thing to fill in before joining; breaks any caller that sends only an email and password |
-| Not asked | Nothing to build | Against your pick for the board; people find Profile later, or never |
-
-**4. "Send me news and releases"?**
-
-| | Pros | Cons |
-| --- | --- | --- |
-| **One confirmation for both** | One email, one click; nothing kept for an address never confirmed | A new event and slot, and a small campaigns release |
-| campaigns' own sign-up, sent beside it | Almost nothing to build | Two emails at once, two clicks; many will press only one |
-| No box | Nothing to build | Against your pick for the board; fewer sign-ups for the news |
-
-**5. "Send it again" after signing up?** Today only someone signed in can ask for a new link, and signing up again mails "you already have an account".
-
-| | Pros | Cons |
-| --- | --- | --- |
-| **The same form, sent again: a matching password gets a new link** | No new public route; only the person who made the account can ask | Works only while that page is open; counts toward the 5 sign-ups an hour from one connection |
-| A public "send me a new link" for any address | Works later, from any page | Anyone can aim it at anyone's inbox; decision 0023 turned it down for that |
-| No button: "Sign in, and ask for a new one from your account" | Works today, with a change of words | More steps, and not what the board draws |
-
-**6. KS1: Google on Create an account too?** VM Website relays this as your pick; the contract you approved names the sign-in page only.
-
-| | Pros | Cons |
-| --- | --- | --- |
-| **Both pages** | A new visitor sees it where they start; as your board draws it; no server change | Those people skip the Name and news fields |
-| The sign-in page only | As approved; one place to look after | Someone on Create an account never learns Google works |
-
-**7. KS2: what does someone see when Google's sign-in is refused, for example after 10 minutes there?**
-
-| | Pros | Cons |
-| --- | --- | --- |
-| **Back to Sign in, with "Signing in with Google didn't finish"** | The screen is drawn already; programs still get the 400; small to build | The browser's record shows a redirect, not a 400 |
-| A page of its own, keeping the 400 | The status stays exact | A new page to draw and serve from an API address; more to test |
-| Leave it | Nothing to build | People read raw code |
+1. **A site's mark, art and words** come from its code, `site.ts`, not Settings › Site.
+2. **What a site may change** is the fixed parts in §2's A, not components of its own for the whole panel.
+3. **Name** on Create an account is asked, never required.
+4. **"Send me news and releases"** takes one confirmation for both the account and the news.
+5. **"Send it again"** posts the same form again, and a matching password gets a new link. There is no public route for it (decision 0023 stands).
+6. **KS1:** Google is on Create an account and on Sign in.
+7. **KS2:** a browser refused goes back to Sign in, with "Signing in with Google didn't finish".

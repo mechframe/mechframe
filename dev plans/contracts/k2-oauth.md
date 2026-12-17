@@ -76,4 +76,7 @@ Written 2026-12-08 with the backend (decision 0095). Items 4 and 8 change outcom
 7. **§7's GitHub and Apple rows** (the verified primary address, the name kept once from Apple) are tested with those providers' changes; step 9 tests the name through the `test` provider. §7's Vitest and Playwright come with the web, after VM Website's boards (VM Website, 2026-12-08: not drawn yet).
 8. **A link refused because another account has the identity** goes back to `next` with `oauth=taken`, audited, where §2 named a JSON 409: on a browser navigation, a page that can say why reads better than raw JSON. The owner chose it on 2026-12-08, and kept item 4's refusal.
 
-**Proposed 2026-12-17, not approved yet:** items 9 (Google on `/sign-up` too, KS1) and 10 (a page, not JSON, for a browser refused at `/start` or `/callback`, KS2) are part D of `signin-pages.md`, its questions 6 and 7. They move here once the owner answers.
+The owner approved two more on 2026-12-17 (`signin-pages.md`, part D, which has their detail; they're built with step 9's web):
+
+9. **Google on `/sign-up` too** (KS1), over the form, with `?next=` carried along. §2 named the sign-in page only. The callback is unchanged.
+10. **A browser refused at `/start` or `/callback` gets a page, not JSON** (KS2): a 302 to a fixed address, for a request whose `Accept` has `text/html`. Anything else still gets §2's JSON and status, item 3's 400 for a wrong state among them.
