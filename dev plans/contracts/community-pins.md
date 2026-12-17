@@ -2,7 +2,7 @@
 feature: Pinned messages in community's channels, the `community` module 0.4.0 (decision 0108)
 status: approved
 approved: 2026-12-14, §8's four answers
-plan: `dev plans/2026-12-12-side-lane-m32-owner-picks.md` §4; the owner made it a job of its own on 2026-12-13 (`community-unread.md` §8, 5)
+plan: `dev plans/done/2026-12-12-side-lane-m32-owner-picks.md` §4; the owner made it a job of its own on 2026-12-13 (`community-unread.md` §8, 5)
 pr: "#261"
 ---
 

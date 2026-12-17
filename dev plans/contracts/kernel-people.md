@@ -2,7 +2,7 @@
 feature: "Modules read accounts and roles through the kernel: `kernel.people` (decision 0105)"
 status: approved
 approved: 2026-12-12, the owner ("Account reads", as recommended; then "Approve, include it": media's upload check too)
-plan: `dev plans/2026-12-12-side-lane-m31-owner-picks.md`, section 4
+plan: `dev plans/done/2026-12-12-side-lane-m31-owner-picks.md`, section 4
 pr: #252 (the kernel and community), #254 (the other seven modules)
 ---
 
