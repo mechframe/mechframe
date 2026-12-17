@@ -1630,22 +1630,26 @@ for (const [name, canvas] of Object.entries(THEMES)) {
           feed.evaluate((list) =>
             Array.from(list.querySelectorAll("li, .mf-community-act"), (node) => {
               const { x, y, width: wide, height } = node.getBoundingClientRect();
-              return [x, y, wide, height].map((side) => Math.round(side));
+              return [x, y, wide, height];
             }),
           );
+        // To a pixel: a font may draw a figure a part of one wider than the place held for it, as CI's does.
+        const elsewhere = (now: number[][], then: number[][]) =>
+          now.flatMap((box, k) => (box.every((side, n) => Math.abs(side - (then[k]?.[n] ?? Number.NaN)) <= 1) ? [] : [{ was: then[k], is: box }]));
         await expect.poll(() => parts, { message: `the part is asked for, ${at}` }).toBeGreaterThan(0);
         const before = await places();
+        expect(before.length, `what's beside and under the pills, ${at}`).toBeGreaterThan(4);
         await page.evaluate(() => {
           (window as unknown as { shifts: unknown[] }).shifts.length = 0;
         });
         load();
         await expect.poll(() => reads, { message: `the counts are asked for, ${at}` }).toBe(member ? 5 : 4);
         await settled();
-        expect.soft(await places(), `once the part has loaded, ${at}`).toEqual(before);
+        expect.soft(elsewhere(await places(), before), `once the part has loaded, ${at}`).toEqual([]);
         answer();
         await expect(feed.getByRole("button", { name: "Fire, 3" })).toHaveCount(member ? 5 : 4);
         await settled();
-        expect.soft(await places(), `once the counts are in, ${at}`).toEqual(before);
+        expect.soft(elsewhere(await places(), before), `once the counts are in, ${at}`).toEqual([]);
         const moved = await page.evaluate(() => (window as unknown as { shifts: { value: number; what: string[] }[] }).shifts);
         expect.soft(moved.reduce((sum, { value }) => sum + value, 0), `${at}: ${JSON.stringify(moved)}`).toBe(0);
         await page.unroute(part);
