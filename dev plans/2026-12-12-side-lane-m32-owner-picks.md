@@ -55,6 +55,8 @@ Any kernel contract, any wording, and anything outward-facing.
 
 ## Result
 
+**Closed 2026-12-17.** The owner gets both lanes' next prompts from the main lane's agent, so this lane wrote none: what they need is here.
+
 The owner took all three of section 4's candidates, in order ("Let's do them all but do them in order", 2026-12-12), and pinned messages after them ("yes to Messages", 2026-12-14).
 
 - **#257** (f2f385cd): community's browser tests hold on a busy PC.
@@ -64,20 +66,35 @@ The owner took all three of section 4's candidates, in order ("Let's do them all
   - a channel no longer stops short of its newest message as the bar under it grows (there since #260);
   - the kernel's kit: a failure's note alone sits 16 px from the top, not 24. No contract change, so the kernel stays `0.1.0-dev.3`;
   - CI starts its database with `python -m tools.ci_postgres`, from Docker Hub or else Docker's copy on Amazon. Docker Hub refused GitHub's machines for over half an hour on 2026-12-16.
-- **portfolio 0.1.3**, this file's own PR: VM Website's PF1 to PF3.
+- **#262** (020b457b): portfolio 0.1.3, VM Website's PF1 to PF3, measured clean at that head.
+
+**State, read 2026-12-17, 8:29 AM Eastern:** `main` was at 020b457b, this file's own docs PR after it. No other PR was open, and no branch of this lane's is left. VM Website has both commits to take (f596ae62, 020b457b) and nothing of its is waiting here.
 
 **For the main lane:**
 
-- `docs/progress.json`, `CLAUDE.md`'s module table and the ledger don't have these yet: community 0.4.0, portfolio 0.1.3, and the versions #260 stepped.
+- **Not in `docs/progress.json`, `CLAUDE.md` or the ledger yet:** #257 and #259 to #262, decisions 0106 to 0108, and these versions: community 0.4.0, portfolio 0.1.3, blog 0.1.12, media 0.2.8, pages 0.1.3, campaigns 0.1.2, social 0.1.2. The kernel is still `0.1.0-dev.3`.
+- **IDs this lane has left:** decisions 0109 and 0110; migrations `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`. It used 0106 to 0108, `community_0003` and `community_0004`, so `community_0005` is the next there and nobody's yet.
+- **The two jobs put to the owner** at this close, not answered yet: the sign-in pages (your `2026-12-12-next-session-m5f-signin-pages.md`, this lane's pick), or a batch of the faults below. They share no file but the kernel's kit, if the notes' z-index is taken.
+- **Also asked and not answered** (2026-12-16): whether to try one MechFrame job in a cloud session, for its tests' sake. A cloud session has only what's in the repo, so it would need the rules from `C:\DEV` written there first.
 - **PF4**, VM Website's request (2026-12-14): the kernel's `ADMIN_SECTIONS` could order Marketplace's and Collective's pages, as it does Community's and Content's. Without it they come in module order (Downloads, Payments, Products, Orders; Portfolio, Members). The boards have Products, Orders, Downloads, Payments; and Members, Portfolio. The site sets it through `mountApp({ adminSections })`, so nothing waits on it.
 - The site template's CI still takes Postgres as a plain `services:` image, which Docker Hub's refusals stop, and its `eslint.config.js` has no date rule.
 
-**Seen and left alone,** each the owner's to pick:
+**Seen and left alone,** each the owner's to pick. The faults a member would notice, first:
+
+- A conversation in Messages doesn't follow its end as its foot grows, as a channel now does (`useStickToEnd` in `pages/Community.tsx`; `Conversation.tsx` has its own, simpler, way).
+- A reply heard while a thread is first being read is dropped till the thread is read again.
+- Reactions' counts come after their messages and push the icons beside them (VM Website's CM38, a shift of 0.002 to 0.08).
+- The kit's notes (`.mf-toasts`, z-index 10) sit under a site's own sticky header.
+- Initials in Machined Light are short of contrast, and "Community" is wide at 390 px in the fallback font.
+
+Words and choices:
 
 - Roles' words for `community.channel.manage` don't mention pins.
 - Shop's prices follow the reader's browser ("US$12.00" in a British one).
-- The kit's notes (`.mf-toasts`, z-index 10) sit under a site's own sticky header.
-- Initials in Machined Light are short of contrast, and "Community" is wide at 390 px in the fallback font.
-- A reply heard while a thread is first being read is dropped till the thread is read again.
-- A conversation in Messages doesn't follow its end as its foot grows, as a channel now does.
-- Reactions' counts come after their messages and push the icons beside them (VM Website's CM38, a shift of 0.002 to 0.08).
+
+**Traps met:**
+
+- On a busy PC Vitest's fork workers don't start: `--pool=threads`, and `--maxWorkers=1` for `dms.test.tsx`.
+- CI's font is wider than Geist: a board test that measures a head against a fixed height fails there when its words wrap. Measure it against its words.
+- A red "Initialize containers" is the image store, not the code: read the job's log before touching anything.
+- A list that covers the page must take what's under it out of the keyboard's way too (`inert`).
