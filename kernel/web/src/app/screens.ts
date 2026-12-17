@@ -38,6 +38,7 @@ export const SCREENS: Readonly<Record<string, Lazy>> = {
   "/admin/settings/features": () => import("../admin/Features"),
   "/admin/settings/system": () => import("../admin/System"),
   "/admin/settings/ai": () => import("../ai/AiSettings"),
+  "/admin/settings/sign-in": () => import("../admin/SignInKeys"),
   "/admin/settings/writing": () => import("../ai/Writing"),
   "/admin/settings/writing/styles/:id": () => import("../ai/WritingStyle"),
 };

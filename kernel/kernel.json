@@ -248,6 +248,11 @@
       "access": "admin"
     },
     {
+      "path": "/admin/settings/sign-in",
+      "title": "Sign-in",
+      "access": "admin"
+    },
+    {
       "path": "/admin/settings/writing",
       "title": "Writing",
       "access": "admin"

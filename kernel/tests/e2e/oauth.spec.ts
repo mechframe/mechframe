@@ -99,6 +99,44 @@ test("a refusal is a page: an old link back, and a link nobody signed in asked f
   await expect(page.getByText("Test provider wasn't connected")).toBeVisible();
 });
 
+// The keys are the one site's, and saving a real pair would put Google on every page another spec
+// is reading, so the save is answered here. What it keeps is kernel/tests/test_oauth.py's.
+test("the owner finds the address to register and saves Google's keys in Settings, Sign-in", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const owner = await makeUser(page.request, "keys", { totp: true, roles: ["member", "owner"] });
+  await signInTo(page, owner, "/admin/settings/sign-in");
+  await expect(page.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
+  const address = await page.getByLabel("Redirect address").inputValue();
+  expect(new URL(address).pathname).toBe("/api/auth/oauth/google/callback");
+  await page.getByRole("button", { name: "Copy the address" }).click();
+  await expect(page.getByText("The address is copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+
+  const on = { providers: [{ id: "google", name: "Google", source: "settings", client_id: "123.apps.test", unreadable: false, redirect_uri: address }] };
+  await page.route("**/api/kernel/admin/oauth/google", (route) => route.fulfill({ json: on }));
+  await page.route("**/api/kernel/admin/oauth", (route) => route.fulfill({ json: on }));
+  await page.getByLabel("Client id").fill("123.apps.test");
+  await page.getByLabel("Client secret").fill("typed-secret-e2e");
+  await page.getByRole("button", { name: "Save the keys" }).click();
+  await expect(page.getByText("Google is on, with the keys saved here.")).toBeVisible();
+  await expect(page.getByLabel("Replace the client secret")).toHaveValue("");
+  expect(await page.content()).not.toContain("typed-secret-e2e");
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `${name} at ${String(size.width)}`).toEqual([]);
+    }
+  }
+  await page.getByRole("button", { name: "Remove the saved keys" }).click();
+  await expect(page.getByRole("dialog", { name: "Remove Google's keys?" })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+});
+
 // --- the boards ---------------------------------------------------------------
 
 type Box = { x: number; y: number; width: number; height: number };

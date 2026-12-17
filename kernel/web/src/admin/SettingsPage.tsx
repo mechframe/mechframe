@@ -16,6 +16,8 @@ export const SETTINGS_TABS = [
   { to: "/admin/settings/features", label: "Features", permission: "kernel.module.manage" },
   { to: "/admin/settings/system", label: "System", permission: "kernel.settings.manage" },
   { to: "/admin/settings/ai", label: "AI", permission: "kernel.settings.manage" },
+  // The keys of each outside provider: the owner's alone (decision 0095).
+  { to: "/admin/settings/sign-in", label: "Sign-in", permission: "kernel.oauth.manage" },
   // A writing style's page belongs to Writing, so the tab stays marked there (VM Website Dev 17's S1).
   { to: "/admin/settings/writing", label: "Writing", permission: "kernel.writing.manage", under: true },
 ] as const;
