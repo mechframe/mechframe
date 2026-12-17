@@ -67,7 +67,7 @@ export default tseslint.config(
           message: 'A date is in US order: give "en-US" (decision 0107).',
         },
         {
-          selector: String.raw`CallExpression[callee.property.name='toLocaleString'][arguments.0.type='Identifier'][arguments.0.name='undefined']:matches([callee.object.type='NewExpression'][callee.object.callee.name='Date'], :has(> ObjectExpression:has(Property[key.name=/^(?:dateStyle|timeStyle|weekday|era|year|month|day|dayPeriod|hour|minute|second|timeZone|timeZoneName)$/])))`,
+          selector: String.raw`CallExpression[callee.property.name='toLocaleString'][arguments.0.type='Identifier'][arguments.0.name='undefined']:matches([callee.object.type='NewExpression'][callee.object.callee.name='Date'], :has(> ObjectExpression:has(Property:matches([key.name=/^(?:dateStyle|timeStyle|weekday|era|year|month|day|dayPeriod|hour|minute|second|timeZone|timeZoneName)$/], [key.value=/^(?:dateStyle|timeStyle|weekday|era|year|month|day|dayPeriod|hour|minute|second|timeZone|timeZoneName)$/]))))`,
           message: 'A date is in US order: give "en-US" (decision 0107).',
         },
         {
