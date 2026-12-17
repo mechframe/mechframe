@@ -309,7 +309,8 @@
           "content.reactions",
           "content.comments",
           "refs.upload",
-          "shop.order.actions"
+          "shop.order.actions",
+          "auth.sign_up"
         ]
       }
     },

@@ -6,7 +6,7 @@ All bodies are JSON. Errors are problem details (`application/problem+json`, SPE
 
 ## Answers that never say whether an account exists
 
-`sign-up`, `sign-in`, `code` and `password/reset-request` answer the same status and body for a known and an unknown email, in similar time (14.6). That includes their 429s. Sign-up with an address that has an account mails that address a notice instead of a verification link.
+`sign-up`, `sign-in`, `code` and `password/reset-request` answer the same status and body for a known and an unknown email, in similar time (14.6). That includes their 429s. Sign-up with an address that has an account mails that address a notice instead of a verification link, except the account's own password on one that isn't confirmed yet, which mails a new link (decision 0104): only the mailbox sees which came.
 
 ## Limits (SPEC.md 14.6)
 
@@ -21,7 +21,7 @@ A refused request answers 429 `kernel.rate_limited` with a `Retry-After` header 
 - **Reset requests:** limited as codes are, the wait included: a second request within 60 seconds answers the same 202 and sends nothing.
 - **Email change:** 3 requests per account per 15 minutes; a request within 60 seconds of the last answers the same 202 and sends nothing. Past 3 mails to one address in 15 minutes, nothing more is sent to it.
 - **A new verification link:** 3 per account per 15 minutes. A second request within 60 seconds of the last link answers the same 202 and sends nothing.
-- **Sign-up:** 5 per IP per hour. Past 3 sign-up mails to one address in 15 minutes, a sign-up for an address that has an account answers the same 202 and sends no notice. A new account's verification link always goes out.
+- **Sign-up:** 5 per IP per hour. Past 3 sign-up mails to one address in 15 minutes, a sign-up for an address that has an account answers the same 202 and sends neither a notice nor a new link. A new account's first verification link always goes out. A new link within 60 seconds of the last isn't sent, with the same 202 (decision 0104).
 - **Second factor:** 5 failures end the challenge (`auth.challenge_ended`). Past 10 failures on one account in an hour, its challenges answer 429 until the hour has passed.
 - **Step-up:** 5 failures per session in 15 minutes end the session (401 `kernel.not_signed_in` from then on).
 - **Passkey sign-in:** 10 per IP per minute for `passkeys/sign-in/start`, and the same for `/finish`.
@@ -45,7 +45,7 @@ Options are the JSON form of WebAuthn's `PublicKeyCredentialCreationOptions` or 
 | --- | --- | --- |
 | `GET /api/kernel/modules` | | 200 `{"on": [ids]}`, the modules on, sorted; a module that's off isn't named (SPEC 12) |
 | `GET /api/kernel/site` | | 200 `{name, description, kind, logo, card_image, same_as, consent}`: the site's identity (Admin, Settings, Site), and `consent: {mode, categories}` (hook 6, decision 0052): `mode` is CONSENT_MODE (`ask` or `off`), and `categories` the consent categories the modules on name in their CSP entries, never `necessary`, in the order `analytics`, `marketing`, `media` |
-| `POST /api/auth/sign-up` | `{email, password}` | 202 `{"status": "check_email"}`; the account is a member, unverified. 403 `auth.sign_up_closed` or `auth.invite_required` by the site's mode (the settings section `kernel.auth`, defaulting to `SIGN_UP_MODE`; K4.8); 422 `auth.password_rejected` with the reason; 422 `kernel.invalid_request` for anything but one email address |
+| `POST /api/auth/sign-up` | `{email, password, name?, news?}` | 202 `{"status": "check_email"}`; the account is a member, unverified, named `name` (the rules of `PUT /api/auth/account/name`; an account already there keeps its own). `news: true` waits on the link, whose email then says that confirming signs them up, and is dropped where no module hears `auth.news.requested`. The same form again is Send it again: a new link while the account is unconfirmed and the password is its own, the last one void (decision 0104). 403 `auth.sign_up_closed` or `auth.invite_required` by the site's mode (the settings section `kernel.auth`, defaulting to `SIGN_UP_MODE`; K4.8); 422 `auth.password_rejected` with the reason; 422 `kernel.invalid_request` for anything but one email address (`body.email`), or a name the rules refuse (`body.name`) |
 | `POST /api/auth/verify-email` | `{token}` | 200 `{"status": "verified"}`; signs nobody in. 400 `auth.token_invalid` for a token used, older than 24 hours, or sent to an address the account no longer has |
 | `POST /api/auth/sign-in` | `{email, password}` | 200 `{"status": "signed_in", "user": {...}}` and the cookie; or 200 `{"status": "second_factor", "challenge": "...", "methods": [...]}`; 401 `auth.invalid_credentials` |
 | `POST /api/auth/sign-in/second-factor` | `{challenge, totp}`, `{challenge, recovery_code}` or `{challenge, passkey}` | 200 signed in; 401 `auth.invalid_second_factor`; after 5 failures, or for a challenge used, older than 10 minutes or unknown, 401 `auth.challenge_ended` (start over); 429 past the account's limit. A passkey answers the options its start route gave last |
@@ -75,7 +75,7 @@ Rows marked **step-up** answer 403 `auth.step_up_required` unless the session si
 | Method and path | Body | Answer |
 | --- | --- | --- |
 | `GET /api/auth/security` | | 200 `{"password": bool, "totp": {"since"} or null, "recovery_codes_left"}`: whether the account has a password, its confirmed TOTP and since when, and how many recovery codes are unused, for the account page. A TOTP set up but not confirmed is null |
-| `POST /api/auth/verify-email/resend` | | 202 `{"status": "check_email"}`: a new 24-hour link to the address the account has now, the last one void. 409 `auth.already_verified` once it is verified |
+| `POST /api/auth/verify-email/resend` | | 202 `{"status": "check_email"}`: a new 24-hour link to the address the account has now, the last one void and its wish for the news kept. 409 `auth.already_verified` once it is verified |
 | `POST /api/auth/step-up` | `{password}`, `{totp}` or `{passkey}` | 200 `{"status": "recent"}`; the session token is replaced. 401 `auth.invalid_credentials` for a wrong password, `auth.invalid_second_factor` for a wrong code or `auth.invalid_passkey` for a wrong passkey, the session kept; the fifth failure answers 401 `kernel.not_signed_in` and ends it. A passkey answers the options `step-up/passkey` gave this session |
 | `POST /api/auth/step-up/passkey` | | 200 WebAuthn request options for the account's passkeys, user verification required; 409 `auth.no_passkey` for an account with none |
 | `POST /api/auth/password/change` | `{current_password, new_password}` | **step-up.** 200 `{"status": "password_changed"}`: this session stays, with a fresh device cookie, and every other ends. 401 `auth.invalid_credentials` for a wrong current password, the session kept; it counts as a failed step-up, so the fifth ends the session. 422 `auth.password_rejected` with the reason |

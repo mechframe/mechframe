@@ -80,6 +80,103 @@ async def test_sign_up_answers_the_same_and_mails_a_notice_to_a_known_address(ap
     assert token_in((await api.last_mail(new))["text"], "/auth/verify")
 
 
+async def test_sign_up_s_name_and_news_say_nothing_about_an_account(api: Api) -> None:
+    """Confirmed, unconfirmed with the right password or the wrong one, and
+    new: one answer, whatever else the form holds (decision 0104)."""
+    confirmed = await api.make_user()
+    waiting = [await api.make_user(verified=False) for _ in range(2)]
+    tries = [
+        (confirmed.email, PASSWORD),
+        (waiting[0].email, PASSWORD),
+        (waiting[1].email, OTHER_PASSWORD),
+        (f"new-{confirmed.id[:8]}@site.test", PASSWORD),
+    ]
+    answers = [
+        _shape(
+            await api.http.post(
+                "/api/auth/sign-up",
+                json={"email": email, "password": password, "name": "Ann", "news": True},
+            )
+        )
+        for email, password in tries
+    ]
+    assert answers == [(202, {"status": "check_email"})] * 4
+
+
+async def _name(api: Api, user: User) -> object:
+    """The name the account has, as its own session says it."""
+    browser = api.another_browser()
+    assert (await browser.sign_in(user, user.password)).status_code == 200
+    return (await browser.session()).json()["user"]["name"]
+
+
+async def test_sign_up_keeps_the_name_it_s_given_and_never_renames_an_account(api: Api) -> None:
+    email = f"new-{uuid.uuid4().hex[:10]}@site.test"
+    body = {"email": email, "password": PASSWORD}
+    made = await api.http.post("/api/auth/sign-up", json={**body, "name": "  Ann   Lee "})
+    assert made.status_code == 202
+    ann = User(id="", email=email, password=PASSWORD)
+    assert await _name(api, ann) == "Ann Lee"
+    # Unconfirmed, and with the right password: a new link, never a new name.
+    await api.advance(61)
+    await api.http.post("/api/auth/sign-up", json={**body, "name": "Mallory"})
+    token = token_in((await api.last_mail(email))["text"], "/auth/verify")
+    assert await _name(api, ann) == "Ann Lee"
+    assert (await api.http.post("/api/auth/verify-email", json={"token": token})).status_code == 200
+    await api.http.post("/api/auth/sign-up", json={**body, "name": "Mallory"})
+    assert await _name(api, ann) == "Ann Lee"
+
+
+@pytest.mark.parametrize("name", ["a" * 121, "Ann\u202eLee", "Ann\u0000Lee"])
+async def test_sign_up_refuses_the_names_the_profile_refuses(api: Api, name: str) -> None:
+    email = f"new-{uuid.uuid4().hex[:10]}@site.test"
+    refused = await api.http.post(
+        "/api/auth/sign-up", json={"email": email, "password": PASSWORD, "name": name}
+    )
+    assert (refused.status_code, refused.json()["code"]) == (422, "kernel.invalid_request")
+    assert list(refused.json()["errors"]) == ["body.name"]
+    assert await api.mail(email) == []
+
+
+async def test_signing_up_again_sends_a_new_link_only_for_the_accounts_own_password(
+    api: Api,
+) -> None:
+    """Send it again (decision 0104): while the address is unconfirmed, the
+    same form gets a new link and the last one dies. A guess gets the notice
+    any address with an account gets, so only the mailbox can tell."""
+    email = f"new-{uuid.uuid4().hex[:10]}@site.test"
+
+    async def again(password: str) -> dict[str, str]:
+        answer = await api.http.post(
+            "/api/auth/sign-up", json={"email": email, "password": password}
+        )
+        assert _shape(answer) == (202, {"status": "check_email"})
+        return await api.last_mail(email)
+
+    first = token_in((await again(PASSWORD))["text"], "/auth/verify")
+    await again(PASSWORD)
+    assert len(await api.mail(email)) == 1  # within 60 seconds of the last: nothing more
+    await api.advance(61)
+    assert "/auth/verify?token=" not in (await again(OTHER_PASSWORD))["text"]
+    second = token_in((await again(PASSWORD))["text"], "/auth/verify")
+    assert second != first
+    dead = await api.http.post("/api/auth/verify-email", json={"token": first})
+    assert (dead.status_code, dead.json()["code"]) == (400, "auth.token_invalid")
+    live = await api.http.post("/api/auth/verify-email", json={"token": second})
+    assert live.json() == {"status": "verified"}
+
+
+async def test_signing_up_again_can_t_flood_an_inbox(api: Api) -> None:
+    email = f"new-{uuid.uuid4().hex[:10]}@site.test"
+    for _ in range(5):
+        answer = await api.another_browser().http.post(
+            "/api/auth/sign-up", json={"email": email, "password": PASSWORD}
+        )
+        assert answer.status_code == 202
+        await api.advance(61)
+    assert len(await api.mail(email, at_least=3)) == 3
+
+
 async def test_reset_answers_the_same_for_known_and_unknown(api: Api) -> None:
     user = await api.make_user()
     known = await api.http.post("/api/auth/password/reset-request", json={"email": user.email})
@@ -161,6 +258,22 @@ async def test_a_missing_account_takes_similar_time(api: Api, route: str) -> Non
     known_cost = max(statistics.median(known) - base, 1e-4)
     unknown_cost = max(statistics.median(unknown) - base, 1e-4)
     assert 0.5 <= unknown_cost / known_cost <= 2.0, (known_cost, unknown_cost)
+
+
+async def test_the_accounts_own_password_takes_similar_time_at_sign_up(api: Api) -> None:
+    """An unconfirmed address signed up again with the right password, which
+    sends a link, against the wrong one, which sends the notice: the time
+    doesn't tell a guesser which they had."""
+    right, wrong = [], []
+    for round_ in range(7):
+        await api.http.post("/api/_test/reset")
+        await api.advance(61 * (round_ + 1))
+        user = await api.make_user(verified=False)
+        for password, spent in ((PASSWORD, right), (OTHER_PASSWORD, wrong)):
+            body = {"email": user.email, "password": password}
+            spent.append(await _median(partial(api.http.post, "/api/auth/sign-up", json=body), 1))
+    ratio = statistics.median(right) / statistics.median(wrong)
+    assert 0.5 <= ratio <= 2.0, (right, wrong)
 
 
 # 2. A reset, code or link token works once, and never after it expires

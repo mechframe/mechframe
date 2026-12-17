@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MechFrame kernel",
-    "version": "0.1.0-dev.4"
+    "version": "0.1.0-dev.5"
   },
   "paths": {
     "/api/kernel/health": {
@@ -10094,6 +10094,23 @@
             "type": "string",
             "maxLength": 1024,
             "title": "Password"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 240
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "news": {
+            "type": "boolean",
+            "title": "News",
+            "default": false
           }
         },
         "type": "object",

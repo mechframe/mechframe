@@ -73,6 +73,18 @@ export type OrderActionPartProps = {
 /** An action on a paid order's panel, beside Refund (`shop.order.actions`). `id` names it within its module. */
 export type OrderActionsEntry = { id: string; lazy: LazyOf<OrderActionPartProps>; permission?: string };
 
+/**
+ * What an `auth.sign_up` part is given (decision 0104): whether the person
+ * making an account asked for the site's news, and how the part changes it.
+ * The kernel sends the answer with the form; nothing happens to it until they
+ * press the link in an email that says it signs them up too, when the kernel
+ * emits `auth.news.requested`.
+ */
+export type SignUpPartProps = { news: boolean; onNews: (next: boolean) => void };
+
+/** A part under the password on Create an account (`auth.sign_up`). `id` names it within its module. */
+export type SignUpEntry = { id: string; lazy: LazyOf<SignUpPartProps> };
+
 /** How far a thing made from a file is from ready (`RefUploader.readiness`): its percent, if known, and its row's words. */
 export type RefReadiness = { percent: number | null; words: string; failed: boolean };
 
@@ -142,6 +154,8 @@ export type Slots = {
   "refs.upload"?: RefUploadEntry[];
   /** Actions on a paid order, which shop's Orders page draws with `OrderActionParts` (decision 0089). */
   "shop.order.actions"?: OrderActionsEntry[];
+  /** Create an account's news box, which the kernel's form draws with `SignUpParts` (decision 0104). */
+  "auth.sign_up"?: SignUpEntry[];
 };
 
 export type SlotName = keyof Slots;
@@ -165,6 +179,7 @@ export const SLOT_NAMES = [
   "content.comments",
   "refs.upload",
   "shop.order.actions",
+  "auth.sign_up",
 ] as const satisfies readonly SlotName[];
 
 /** The slots the kit draws in its text, their parts given props: never a `SlotOutlet`. */
@@ -173,9 +188,10 @@ export const TEXT_SLOTS = ["editor.tools", "prose.embed"] as const satisfies rea
 /**
  * The slots whose parts are given props, each drawn by its own outlet: the text
  * slots, `content.share` (`ShareParts`), `content.reactions` (`ReactionParts`),
- * `content.comments` (`CommentParts`) and `shop.order.actions` (`OrderActionParts`).
+ * `content.comments` (`CommentParts`), `shop.order.actions` (`OrderActionParts`)
+ * and `auth.sign_up` (`SignUpParts`).
  */
-export const GIVEN_SLOTS = [...TEXT_SLOTS, "content.share", "content.reactions", "content.comments", "shop.order.actions"] as const satisfies readonly SlotName[];
+export const GIVEN_SLOTS = [...TEXT_SLOTS, "content.share", "content.reactions", "content.comments", "shop.order.actions", "auth.sign_up"] as const satisfies readonly SlotName[];
 
 /** The slots that hold offers a module reads with `useSlot` and draws itself: never a part or a `SlotOutlet` (decision 0081). */
 export const DATA_SLOTS = ["refs.upload"] as const satisfies readonly SlotName[];

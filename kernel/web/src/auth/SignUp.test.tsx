@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { SiteDefinition } from "../../index";
+import { defineModule, type SignUpPartProps, type SiteDefinition } from "../../index";
 import { renderApp, testUser } from "../../testing";
 import { problem, routedFetch } from "../test-fetch";
 
@@ -12,6 +12,34 @@ beforeAll(async () => {
 });
 
 const sentEmail = { status: 202, body: { status: "check_email" } };
+
+/** A module that keeps the site's news list, with its box on the form. */
+const listKeeper = defineModule({
+  id: "list",
+  routes: { public: [], member: [], admin: [] },
+  slots: {
+    "auth.sign_up": [
+      {
+        id: "news",
+        lazy: () =>
+          Promise.resolve({
+            default: ({ news, onNews }: SignUpPartProps) => (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={news}
+                  onChange={(event) => {
+                    onNews(event.target.checked);
+                  }}
+                />
+                Send me news
+              </label>
+            ),
+          }),
+      },
+    ],
+  },
+});
 
 async function fill(email: string, password: string) {
   await userEvent.type(await screen.findByLabelText("Email"), email);
@@ -27,7 +55,60 @@ describe("signing up", () => {
     await fill("new@mechframe.test", "copper heron valley");
     expect(await screen.findByRole("heading", { level: 1, name: "Check your email" })).toHaveFocus();
     expect(screen.getByText(/We sent a link to new@mechframe.test/)).toBeInTheDocument();
-    expect(await sent[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley" });
+    expect(await sent[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley", news: false });
+  });
+
+  it("sends the name if one is given, and the news only when it's asked for (decision 0104)", async () => {
+    const { sent } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
+    renderApp({ path: "/sign-up", modules: [listKeeper] });
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveAttribute("autocomplete", "name");
+    expect(name).not.toBeRequired();
+    const box = await screen.findByRole("checkbox", { name: "Send me news" });
+    expect(box).not.toBeChecked();
+    await userEvent.type(name, "Ann Lee");
+    await userEvent.click(box);
+    await fill("new@mechframe.test", "copper heron valley");
+    await screen.findByRole("heading", { level: 1, name: "Check your email" });
+    expect(await sent[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley", name: "Ann Lee", news: true });
+  });
+
+  it("says what's wrong with a name the server refuses, on the name", async () => {
+    const refused = problem(422, "kernel.invalid_request");
+    routedFetch({ "POST /api/auth/sign-up": { ...refused, body: { ...(refused.body as object), errors: { "body.name": ["Too long."] } } } });
+    renderApp({ path: "/sign-up" });
+    await userEvent.type(await screen.findByLabelText("Name"), "x".repeat(121));
+    await fill("new@mechframe.test", "copper heron valley");
+    await waitFor(() => {
+      expect(screen.getByLabelText("Name")).toHaveAccessibleDescription(expect.stringContaining("up to 120 characters") as string);
+    });
+    expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("");
+  });
+
+  it("sends the same form again when asked, and says so without saying whether one went", async () => {
+    const { sent } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
+    renderApp({ path: "/sign-up" });
+    await userEvent.type(await screen.findByLabelText("Name"), "Ann Lee");
+    await fill("new@mechframe.test", "copper heron valley");
+    await userEvent.click(await screen.findByRole("button", { name: "Send it again" }));
+    expect(await screen.findByText("Another link is on its way.")).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+    expect(await sent[1]?.clone().json()).toEqual(await sent[0]?.clone().json());
+  });
+
+  it("says when it couldn't send it again", async () => {
+    let tries = 0;
+    routedFetch({
+      "POST /api/auth/sign-up": () => {
+        tries += 1;
+        return tries === 1 ? sentEmail : { ...problem(429, "kernel.rate_limited") };
+      },
+    });
+    renderApp({ path: "/sign-up" });
+    await fill("new@mechframe.test", "copper heron valley");
+    await userEvent.click(await screen.findByRole("button", { name: "Send it again" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("Another link is on its way.")).toBeNull();
   });
 
   it("asks for an address and 12 characters before sending", async () => {

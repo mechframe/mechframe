@@ -17,9 +17,8 @@ import { Card } from "../ui/Card";
 import { Dialog } from "../ui/Dialog";
 import { Field, Input } from "../ui/Field";
 import { AccountPage, Row, Rows, useAction } from "./AccountPage";
+import { NAME_MAX, NAME_REFUSED } from "./name";
 
-/** The column's length (decision 0061); the server counts after cleaning. */
-export const NAME_MAX = 120;
 const PEOPLE = ["get", "/api/auth/admin/users"] as const;
 
 export default function Profile() {
@@ -57,7 +56,7 @@ function Name({ name }: { name: string | null }) {
       {
         done: "Saved your name.",
         reads: [PEOPLE],
-        refused: { "kernel.invalid_request": "A name is up to 120 characters, on one line." },
+        refused: { "kernel.invalid_request": NAME_REFUSED },
       },
     ).then((result) => {
       if (result.ok) setOpen(false);

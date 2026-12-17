@@ -4,7 +4,9 @@ The site's newsletter and release announcements. The contract is `dev plans/cont
 
 ## What it does
 
-**People ask for the news** from a sign-up form on a page (`NewsletterSignup`), or from the contact form's "Send me news and releases too" (`contact.news.requested`). A new or unconfirmed address is `pending` and gets a confirmation email; nothing else is mailed to it until its link is clicked (double opt-in). The answer to a sign-up is the same whatever the address's state, so nobody learns who's subscribed. A pending address asked again within 10 minutes isn't sent a second confirmation, so a form can't flood someone's inbox. A sign-up the bot check holds (hook 5) is kept as pending and sent nothing; the prune takes it after 30 days. A sign-up joins the signed-in person's account only when it's their own verified address.
+**People ask for the news** from a sign-up form on a page (`NewsletterSignup`), or from the contact form's "Send me news and releases too" (`contact.news.requested`). A new or unconfirmed address from either is `pending` and gets a confirmation email; nothing else is mailed to it until its link is clicked (double opt-in). The answer to a sign-up is the same whatever the address's state, so nobody learns who's subscribed. A pending address asked again within 10 minutes isn't sent a second confirmation, so a form can't flood someone's inbox. A sign-up the bot check holds (hook 5) is kept as pending and sent nothing; the prune takes it after 30 days. A sign-up joins the signed-in person's account only when it's their own verified address.
+
+**People making an account** tick "Send me news and releases" under the password (the slot `auth.sign_up`, drawn while sign-ups are open and never ticked for them). The kernel's own confirmation email then says that confirming signs them up too, and pressing its link subscribes them at once, with no second email (`auth.news.requested`, decision 0104). A pending address is confirmed the same way; one set aside stays out.
 
 **The site's people write an email** in Admin › Content › Newsletter: Subject, Preview text, Kind (Newsletter or Release announcement) and the body in Markdown, with Preview. They send themselves a test, marked [Test] and counted nowhere, then Send now or Schedule it. A save someone else got to first asks which to keep, field by field. Once it's sent, the email is read-only: "Sent to n people, <when>".
 
@@ -39,7 +41,8 @@ Use it when people should ask for the site's news by email and the site's people
 - **Menus and pages:** Newsletter in `nav.admin` under Content (`/admin/campaigns`, the editor at `/admin/campaigns/new` and `/admin/campaigns/:id`); the Settings section "Newsletter".
 - **Tables:** `campaigns_subscriber`, `campaigns_set_aside`, `campaigns_email`, `campaigns_delivery` and `campaigns_webhook_seen`, migration `campaigns_0001` on the branch `campaigns`.
 - **Permissions:** `campaigns.email.manage` and `campaigns.subscriber.manage`, granted to admin in the migration; an owner holds every permission.
-- **Events heard:** `contact.news.requested` v1 and `blog.post.published` v1, each delivery taken once.
+- **On Create an account:** the news box, in the slot `auth.sign_up`.
+- **Events heard:** `contact.news.requested` v1, `auth.news.requested` v1 and `blog.post.published` v1, each delivery taken once.
 - **Jobs:** `campaigns.send` each minute, `campaigns.bounces` every 15 minutes, `campaigns.prune` daily at 03:40 UTC (unconfirmed sign-ups and a send's queued rows after 30 days; an email keeps its count; and every token sealed again with the newest of `ENCRYPTION_KEYS`, so the key before can leave the day after a new one goes in front).
 - **The email template:** `campaigns.confirm`.
 - **Hooks:** bot check `campaigns.subscribe`; export and erase by address or account, erasing the address from every send's rows and leaving a set-aside row; seed (subscribers in each state, two addresses set aside, a draft, a scheduled and a sent email, all `@example.com`); dashboard `campaigns.set_aside` and `campaigns.no_address`.
@@ -58,7 +61,7 @@ Env vars, all optional, typed into the host's variables by the owner:
 
 ## Install notes
 
-`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel; contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
+`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.5` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
 
 ## Extension points
 

@@ -3601,6 +3601,13 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * News
+             * @default false
+             */
+            news: boolean;
         };
         /** SignedIn */
         SignedIn: {

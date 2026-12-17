@@ -42,6 +42,7 @@ export function sourceWords(source: string): string {
   if (source === "form") return "A sign-up form";
   if (source === "contact") return "The contact form";
   if (source === "blog") return "The blog";
+  if (source === "sign-up") return "Creating an account";
   return source.replaceAll("-", " ").replace(/^./, (first) => first.toUpperCase());
 }
 

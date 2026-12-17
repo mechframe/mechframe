@@ -201,6 +201,21 @@ class UserVerified(Payload):
     email: str
 
 
+@payload("auth.news.requested", v=1)
+class NewsRequested(Payload):
+    """Someone who ticked the news box on Create an account pressed the link
+    that confirms their address, from an email saying it signs them up too
+    (decision 0104). The address is proven, so a listener asks nothing more.
+    Nothing else that confirms an address emits this: a reset's, an invite's
+    and an email change's mails never mention the news, and someone else may
+    have ticked the box."""
+
+    user_id: uuid.UUID
+    email: str
+    #: The account's name, empty for none.
+    name: str = ""
+
+
 @payload("auth.user.role_changed", v=1)
 class UserRoleChanged(Payload):
     """Staff granted or removed roles (the admin's People): the role ids
@@ -277,6 +292,7 @@ class ContentUnpublished(Payload):
 KERNEL_PAYLOADS: tuple[type[Payload], ...] = (
     UserCreated,
     UserVerified,
+    NewsRequested,
     UserRoleChanged,
     UserSuspended,
     UserRestored,

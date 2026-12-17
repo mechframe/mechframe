@@ -699,6 +699,49 @@ async def test_contact_s_news_request_makes_a_pending_subscriber_and_one_confirm
     assert (row["status"], row["source"], row["name"]) == ("pending", "contact", "Rae")
 
 
+async def test_one_link_confirms_a_new_account_and_subscribes_it(browser: Browser) -> None:
+    """Create an account's news box (decision 0104): the account's own email says
+    its link signs them up too, so campaigns sends none of its own, and an
+    address set aside stays out."""
+    await _fresh(browser)
+    wants, aside, plain = _address("new"), _address("aside"), _address("plain")
+    await _subscribe(browser, aside)
+    [row] = [
+        each for each in await _pages(browser, f"{ADMIN}/subscribers") if each["email"] == aside
+    ]
+    put = await browser.http.post(
+        f"{ADMIN}/subscribers/{row['id']}/set-aside", json={"why": "unsubscribed"}
+    )
+    assert put.status_code == 204, put.text
+    for address, news in ((wants, True), (aside, True), (plain, False)):
+        made = await browser.stranger().http.post(
+            "/api/auth/sign-up",
+            json={
+                "email": address,
+                "password": "quiet orbit lantern 4471 marsh",
+                "name": "Rae Lee",
+                "news": news,
+            },
+        )
+        assert made.status_code == 202, made.text
+        [message] = [m for m in await browser.mail(address) if "/auth/verify?" in m["text"]]
+        assert ("Confirming also signs you up for our news." in message["text"]) is news
+        rows = await _pages(browser, f"{ADMIN}/subscribers")
+        assert [each for each in rows if each["email"] == wants and address == wants] == []
+        found = re.search(r"/auth/verify\?token=(\S+)", message["text"])
+        assert found
+        verified = await browser.stranger().http.post(
+            "/api/auth/verify-email", json={"token": found.group(1)}
+        )
+        assert verified.status_code == 200, verified.text
+    await browser.run_jobs()
+    subscribed = await _pages(browser, f"{ADMIN}/subscribers", status="subscribed")
+    assert [(each["email"], each["source"], each["name"]) for each in subscribed] == [
+        (wants, "sign-up", "Rae Lee")
+    ]
+    assert len(await browser.mail(wants)) == 1
+
+
 async def _post(browser: Browser, email_subscribers: bool) -> dict[str, Any]:
     made = await browser.http.post(
         "/api/blog/admin/posts",

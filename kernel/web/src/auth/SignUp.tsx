@@ -1,22 +1,29 @@
 /**
  * `/sign-up` (VM Website design/site/Auth.dc.html, "Sign up" and "Check your
- * email"): an email and a password, then a link mailed to confirm the
- * address. The answer is the same whether the address has an account or not
- * (auth-api.md), so the next step always says a link is on its way.
+ * email"): a name if they like, an email and a password, then a link mailed to
+ * confirm the address. The answer is the same whether the address has an
+ * account or not (auth-api.md), so the next step always says a link is on its
+ * way.
  *
- * The board's name field and its news box have no home in the kernel's
- * sign-up (`{email, password}`), so they're left off rather than faked.
+ * Decision 0104: under the password, the news box of the module that keeps the
+ * site's list (`auth.sign_up`), never ticked for them. "Send it again" posts the
+ * same form again, which the server answers with a new link while the account
+ * waits on its address, so the form, its password too, stays in this page's
+ * memory until they leave it.
  */
 import { useState, type SubmitEvent } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 
+import { NAME_MAX, NAME_REFUSED } from "../account/name";
 import { ApiProblem, api } from "../api/client";
 import { useKernelSetup } from "../app/context";
 import { useTitle } from "../app/pages/KernelPages";
 import { Seo } from "../seo/Seo";
 import { useSession } from "../session/session";
+import { SignUpParts } from "../slots/SignUpParts";
 import { Button } from "../ui/Button";
 import { Field, Input } from "../ui/Field";
+import { useToast } from "../ui/Toast";
 import { AuthPanel, FormError } from "./AuthFrame";
 import { useNextPath } from "./SignIn";
 import { said } from "./words";
@@ -26,51 +33,69 @@ export const PASSWORD_HINT = "At least 12 characters. A few random words work we
 const WORDS = { title: "Create an account", lead: "It's free, and one account works everywhere on this site." };
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
+type Form = { email: string; password: string; news: boolean; name?: string };
+
 export default function SignUp() {
   const session = useSession();
   const next = useNextPath();
   const [params] = useSearchParams();
+  const toast = useToast();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [news, setNews] = useState(false);
+  const [nameError, setNameError] = useState("");
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState("");
+  const [sent, setSent] = useState<Form | null>(null);
   const title = useTitle("Sign up");
   const words = useKernelSetup().signIn?.signUp ?? WORDS;
   const back = params.get("next") ? `/sign-in?next=${encodeURIComponent(params.get("next") ?? "")}` : "/sign-in";
 
   if (session.status === "signed-in" && !sent) return <Navigate to={next} replace />;
 
+  /** Posts the form; null once it's taken, else what was refused. */
+  const post = async (form: Form): Promise<ApiProblem | null> => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.POST("/api/auth/sign-up", { body: form });
+      return null;
+    } catch (caught) {
+      if (!(caught instanceof ApiProblem)) throw caught;
+      return caught;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const refused = (problem: ApiProblem) => {
+    setError(
+      said(problem, {
+        "auth.sign_up_closed": "This site isn't taking new accounts right now.",
+        "auth.invite_required": "This site is invite-only. If you were invited, open the link in that email.",
+      }),
+    );
+  };
+
   const create = (event: SubmitEvent) => {
     event.preventDefault();
     const address = email.trim();
     const emailOk = EMAIL.test(address);
+    setNameError("");
     setEmailError(emailOk ? "" : "Enter your email address.");
     setPasswordError(password.length >= 12 ? "" : "Use at least 12 characters.");
     if (!emailOk || password.length < 12) return;
-    setBusy(true);
-    setError("");
-    void (async () => {
-      try {
-        await api.POST("/api/auth/sign-up", { body: { email: address, password } });
-        setSent(address);
-      } catch (caught) {
-        if (!(caught instanceof ApiProblem)) throw caught;
-        if (caught.code === "auth.password_rejected") setPasswordError(caught.detail || "Choose another password.");
-        else if (caught.code === "kernel.invalid_request") setEmailError("Enter one email address.");
-        else
-          setError(
-            said(caught, {
-              "auth.sign_up_closed": "This site isn't taking new accounts right now.",
-              "auth.invite_required": "This site is invite-only. If you were invited, open the link in that email.",
-            }),
-          );
-      } finally {
-        setBusy(false);
-      }
-    })();
+    const form: Form = { email: address, password, news, ...(name.trim() ? { name } : {}) };
+    void post(form).then((problem) => {
+      if (!problem) setSent(form);
+      else if (problem.code === "auth.password_rejected") setPasswordError(problem.detail || "Choose another password.");
+      else if (problem.code === "kernel.invalid_request") {
+        if (problem.errors["body.name"]) setNameError(NAME_REFUSED);
+        else setEmailError("Enter one email address.");
+      } else refused(problem);
+    });
   };
 
   return (
@@ -79,10 +104,23 @@ export default function SignUp() {
       {sent ? (
         <AuthPanel
           title="Check your email"
-          lead={`We sent a link to ${sent} to confirm it's yours. Open it to finish setting up your account.`}
+          lead={`We sent a link to ${sent.email} to confirm it's yours. Open it to finish setting up your account.`}
           step="sent"
           focus
         >
+          <FormError>{error}</FormError>
+          <Button
+            size="large"
+            disabled={busy}
+            onClick={() => {
+              void post(sent).then((problem) => {
+                if (problem) refused(problem);
+                else toast({ tone: "success", text: "Another link is on its way." });
+              });
+            }}
+          >
+            Send it again
+          </Button>
           <p className="mf-auth-note">
             Nothing after a few minutes? Check spam.{" "}
             <Link className="mf-text-link" to={back}>
@@ -93,6 +131,17 @@ export default function SignUp() {
       ) : (
         <AuthPanel title={words.title} lead={words.lead} step="form">
           <form className="mf-auth-form" noValidate onSubmit={create}>
+            <Field label="Name" size="large" hint="The name people see on what you post. You can leave it out." error={nameError}>
+              <Input
+                name="name"
+                autoComplete="name"
+                maxLength={NAME_MAX * 2}
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                }}
+              />
+            </Field>
             <Field label="Email" size="large" error={emailError}>
               <Input
                 type="email"
@@ -115,6 +164,7 @@ export default function SignUp() {
                 }}
               />
             </Field>
+            <SignUpParts news={news} onNews={setNews} />
             <FormError>{error}</FormError>
             <Button type="submit" variant="primary" size="large" disabled={busy}>
               Create account

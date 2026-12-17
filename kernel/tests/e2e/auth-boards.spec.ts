@@ -3,6 +3,7 @@
 // 390. Sizes the board fixes are compared as numbers, a gap as the space between two boxes, and a
 // colour as the theme's token as the page computes it (the harness has no Geist, so no height that
 // rides on the font). The site's answer is given a logo, which is what draws the mark and the art.
+// SI16, SI17 and SI21 are Create an account's name and news box, and Send it again (decision 0104).
 // Then SI12 to SI15, a site's own mark, art and words (decision 0103), on the harness's frame page,
 // whose site gives them.
 // axe reads these pages in parity.spec.ts and invites.spec.ts.
@@ -199,6 +200,40 @@ for (const size of WIDTHS) {
       await theme(page, "machined-light", THEMES["machined-light"]);
       const own = (await styleOf(page.locator(".mf-auth-art-frame"), ["background-image"], "::before"))["background-image"];
       expect(own).toContain(await computed(page, "color", "color-mix(in srgb, var(--mf-color-focus) 26%, transparent)"));
+    });
+
+    test("SI16, SI17 and SI21: the name first, the news box under the password, and Send it again", async ({ page }) => {
+      await open(page, "/sign-up", "Create an account");
+      const form = page.locator(".mf-auth-form");
+      const box = form.getByRole("checkbox", { name: "Send me news and releases" });
+      await expect(box).not.toBeChecked();
+      const fields = ["Name", "Email", "Password"].map((label) => form.getByLabel(label, { exact: true }));
+      const tops = await Promise.all([...fields, box, form.getByRole("button", { name: "Create account" })].map(async (each, at) => (await boxOf(each, `Part ${String(at)}`)).y));
+      expect(tops).toEqual([...tops].sort((a, b) => a - b));
+      for (const field of fields) expect((await boxOf(field, "A field")).height).toBeCloseTo(54, 1);
+      const drawn = await boxOf(box, "The box");
+      expect([drawn.width, drawn.height]).toEqual([20, 20]);
+      const label = form.locator("label", { has: page.getByRole("checkbox") });
+      expect(await styleOf(label, ["column-gap", "color"])).toEqual({ "column-gap": "12px", color: await computed(page, "color", "var(--mf-color-text)") });
+      const hint = await boxOf(form.getByText("At least 12 characters."), "The password's hint");
+      const line = await boxOf(label, "The news box's line");
+      const submit = await boxOf(form.getByRole("button", { name: "Create account" }), "Create account");
+      expect(line.y - (hint.y + hint.height)).toBeCloseTo(18, 1);
+      expect(submit.y - (line.y + line.height)).toBeCloseTo(18, 1);
+      expect(await axe(page)).toEqual([]);
+
+      await page.route("**/api/auth/sign-up", (route) => route.fulfill({ status: 202, json: { status: "check_email" } }));
+      await fields[1]?.fill("ann@mechframe.test");
+      await fields[2]?.fill("quiet orbit lantern 4471 marsh");
+      await form.getByRole("button", { name: "Create account" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+      const again = page.getByRole("button", { name: "Send it again" });
+      expect((await boxOf(again, "Send it again")).height).toBeCloseTo(54, 1);
+      const lead = await boxOf(page.locator(".mf-auth-lead"), "The lead");
+      expect((await boxOf(again, "Send it again")).y - (lead.y + lead.height)).toBeCloseTo(22, 1);
+      await again.click();
+      await expect(page.getByText("Another link is on its way.")).toBeVisible();
+      expect(await axe(page)).toEqual([]);
     });
 
     test("SI12 to SI15: the site's own mark, art and its line, Create an account's words and the footer's", async ({ page }) => {

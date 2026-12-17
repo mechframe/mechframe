@@ -315,25 +315,27 @@ async def test_a_known_address_is_sent_a_notice_and_keeps_its_password(site: Sit
 @pytest.mark.parametrize("known", [False, True])
 async def test_either_way_one_password_is_hashed(site: Site, known: bool) -> None:
     """The time says nothing: an address that has an account costs the same
-    Argon2 hash as a new one (14.6)."""
+    one Argon2 run as a new one (14.6), a check in place of a hash, whether
+    the password is its own or not (decision 0104)."""
     email = _address()
     if known:
         await _person(site, email)
     passwords_ = site.app.state.passwords
-    hashed = passwords_.hash
+    run = passwords_._run
     calls: list[str] = []
 
-    async def counting(password: str) -> str:
-        calls.append(password)
-        result: str = await hashed(password)
-        return result
+    async def counting(work: Any, *args: Any) -> Any:
+        calls.append(work.__name__)
+        return await run(work, *args)
 
-    passwords_.hash = counting
+    passwords_._run = counting
     try:
         assert (await site.sign_up(email, OTHER)).status_code == 202
+        if known:
+            assert (await site.sign_up(email, PASSWORD)).status_code == 202
     finally:
-        del passwords_.hash
-    assert calls == [OTHER]
+        del passwords_._run
+    assert calls == (["_verify"] * 2 if known else ["hash"])
 
 
 async def test_sign_ups_at_once_for_one_address_make_one_account(site: Site) -> None:
@@ -347,18 +349,25 @@ async def test_sign_ups_at_once_for_one_address_make_one_account(site: Site) -> 
     assert made == 1
     texts = [message.text for message in site.mail.to(email)]
     assert sum("/auth/verify?token=" in text for text in texts) == 1
-    # The link, then notices until the address's budget of 3 is spent; one
-    # more when notices racing ahead spent it before the link went.
-    assert 3 <= len(texts) <= 4
+    # The link, then notices to those that raced it, until the address's budget of 3 is spent;
+    # one more when they spent it before the link went. One that came after the account was
+    # made gave its own password, within 60 seconds of the link, so it was sent nothing.
+    assert 1 <= len(texts) <= 4
 
 
 async def test_past_3_mails_in_15_minutes_an_address_is_sent_no_more_notices(
     site: Site,
 ) -> None:
     email = _address()
-    answers = [(await site.sign_up(email)).status_code for _ in range(5)]
-    assert answers == [202] * 5
+    await site.sign_up(email)
+    answers = [(await site.sign_up(email, OTHER)).status_code for _ in range(3)]
+    assert answers == [202] * 3
     assert len(site.mail.to(email)) == 3
+    # Nor another link, for the account's own password (the 5th sign-up an hour allows).
+    clock.advance(61)
+    assert (await site.sign_up(email)).status_code == 202
+    assert len(site.mail.to(email)) == 3
+    assert [event.result for event in await site.audit("auth.sign_up")][-1] == "limited"
 
 
 async def test_the_link_goes_out_even_when_notices_spent_the_budget(site: Site) -> None:
@@ -772,7 +781,7 @@ async def test_a_site_s_html_wording_reaches_both_sign_up_mails(migrated_url: st
     async with _site(migrated_url, emails=emails) as site:
         email = _address()
         assert (await site.sign_up(email)).status_code == 202
-        assert (await site.sign_up(email)).status_code == 202
+        assert (await site.sign_up(email, OTHER)).status_code == 202
         verify, notice = site.mail.to(email)
     assert verify.html is not None
     assert verify.html.startswith('<p><a href="')
@@ -788,7 +797,7 @@ async def test_a_new_account_and_its_verification_are_each_heard_once(
 ) -> None:
     email = _address()
     await site.sign_up(email)
-    await site.sign_up(email)  # the address has an account now: a notice, nothing new
+    await site.sign_up(email, OTHER)  # the address has an account now: a notice, nothing new
     user = await site.user(email)
     assert user is not None
     made = ("auth.user.created", {"user_id": str(user.id)})
@@ -813,3 +822,174 @@ async def test_a_link_for_an_address_already_verified_isn_t_heard(site: Site, he
         await db.commit()
     assert (await site.verify(_token(site.mail.to(email)[0].text))).status_code == 200
     assert [name for name, _ in await heard.drain()] == ["auth.user.created"]
+
+
+# --- Send it again, the name and the news (decision 0104) --------------------------------
+
+
+async def test_the_same_form_again_sends_a_new_link_and_voids_the_last(site: Site) -> None:
+    email = _address()
+    await site.sign_up(email)
+    first = _last_link(site, email)
+    clock.advance(61)
+    assert (await site.sign_up(email.upper())).json() == {"status": "check_email"}
+    second = _last_link(site, email)
+    assert second != first
+    assert (await site.verify(first)).status_code == 400
+    assert (await site.verify(second)).json() == {"status": "verified"}
+    results = [event.result for event in await site.audit("auth.sign_up")]
+    assert results == ["success", "sent_again"]
+
+
+async def test_the_same_form_again_within_60_seconds_sends_nothing(site: Site) -> None:
+    email = _address()
+    await site.sign_up(email)
+    first = _last_link(site, email)
+    clock.advance(59)
+    await site.sign_up(email, news=True)
+    assert len(site.mail.to(email)) == 1
+    assert (await site.verify(first)).json() == {"status": "verified"}
+    assert [event.result for event in await site.audit("auth.sign_up")] == ["success", "waiting"]
+
+
+@pytest.mark.parametrize("state", ["confirmed", "suspended"])
+async def test_an_account_past_waiting_gets_the_notice_for_its_own_password(
+    site: Site, state: str
+) -> None:
+    email = _address()
+    person = await _person(site, email)
+    async with site.db() as db:
+        changed = {"email_verified_at": clock.now()} if state == "confirmed" else {"status": state}
+        await db.execute(update(User).where(User.id == person.id).values(**changed))
+        await db.commit()
+    assert (await site.sign_up(email)).json() == {"status": "check_email"}
+    [notice] = site.mail.to(email)
+    assert "/auth/verify" not in notice.text
+    assert [event.result for event in await site.audit("auth.sign_up")] == ["existing"]
+
+
+async def test_a_password_changed_while_the_form_was_checked_sends_no_link(site: Site) -> None:
+    """A reset by the address's owner lands between the check and the lock:
+    whoever knew the old password gets the notice, not a link."""
+    email = _address()
+    person = await _person(site, email)
+    passwords_ = site.app.state.passwords
+    check = passwords_.check
+    fresh = await passwords_.hash(OTHER)
+
+    async def meanwhile(password: str, hashed: str | None) -> bool:
+        found: bool = await check(password, hashed)
+        async with site.db() as db:
+            await db.execute(update(User).where(User.id == person.id).values(password_hash=fresh))
+            await db.commit()
+        return found
+
+    passwords_.check = meanwhile
+    try:
+        await site.sign_up(email)
+    finally:
+        del passwords_.check
+    [notice] = site.mail.to(email)
+    assert "/auth/verify" not in notice.text
+
+
+async def test_a_name_is_kept_clean_and_an_empty_one_is_none(site: Site) -> None:
+    for given, kept in (("  Ann \t Lee ", "Ann Lee"), ("   ", None), (None, None)):
+        email = _address()
+        assert (await site.sign_up(email, name=given)).status_code == 202
+        user = await site.user(email)
+        assert user is not None
+        assert user.display_name == kept
+
+
+NEWS = "Confirming also signs you up for our news. You can stop it from any email."
+
+
+async def _news_heard(heard: Heard) -> list[dict[str, Any]]:
+    return [body for name, body in await heard.drain() if name == "auth.news.requested"]
+
+
+async def test_the_link_of_an_email_that_says_so_asks_for_the_news_once(
+    site: Site, heard: Heard
+) -> None:
+    email = _address()
+    await site.sign_up(email, name="Ann Lee", news=True)
+    assert NEWS in site.mail.to(email)[-1].text
+    user = await site.user(email)
+    assert user is not None
+    assert await _news_heard(heard) == []  # nothing until the address is proven
+    token = _last_link(site, email)
+    assert (await site.verify(token)).status_code == 200
+    assert (await site.verify(token)).status_code == 400
+    asked = {"user_id": str(user.id), "email": user.email, "name": "Ann Lee"}
+    assert await _news_heard(heard) == [asked]
+
+
+async def test_without_the_box_the_news_is_never_mentioned_or_asked_for(
+    site: Site, heard: Heard
+) -> None:
+    email = _address()
+    await site.sign_up(email)
+    assert "news" not in site.mail.to(email)[-1].text
+    await site.verify(_last_link(site, email))
+    assert await _news_heard(heard) == []
+
+
+async def test_the_news_is_dropped_where_no_module_hears_of_it(site: Site) -> None:
+    email = _address()
+    await site.sign_up(email, news=True)
+    assert "news" not in site.mail.to(email)[-1].text
+    async with site.db() as db:
+        kept = await db.scalar(select(Token.data).where(Token.email_normal == email.lower()))
+    assert kept == {}
+
+
+async def test_a_reset_confirms_the_address_without_the_news(site: Site, heard: Heard) -> None:
+    """Someone else may have ticked the box: the reset's email never mentions
+    the news, so it can't be taken as a yes (Codex on #266)."""
+    email = _address()
+    await site.sign_up(email, "a stranger's own words 77", news=True)
+    link = _last_link(site, email)
+    await site.http.post("/api/auth/password/reset-request", json={"email": email})
+    [word] = [w for w in site.mail.to(email)[-1].text.split() if "/auth/reset?" in w]
+    token = parse_qs(urlsplit(word).query)["token"][0]
+    answer = await site.http.post(
+        "/api/auth/password/reset", json={"token": token, "password": PASSWORD}
+    )
+    assert answer.status_code == 200, answer.text
+    names = [name for name, _ in await heard.drain()]
+    assert "auth.user.verified" in names
+    assert "auth.news.requested" not in names
+    # The link whose own email said so still asks, once they press it themselves.
+    assert (await site.verify(link)).status_code == 200
+    assert len(await _news_heard(heard)) == 1
+
+
+async def test_a_new_link_from_the_account_carries_the_news_and_says_so(
+    site: Site, heard: Heard
+) -> None:
+    email = _address()
+    await site.sign_up(email, news=True)
+    signed_in = await site.http.post(
+        "/api/auth/sign-in", json={"email": email, "password": PASSWORD}
+    )
+    assert signed_in.status_code == 200
+    for _ in range(2):  # and the one after that, from the one before
+        clock.advance(61)
+        assert (await _resend(site.http)).status_code == 202
+        assert NEWS in site.mail.to(email)[-1].text
+    await site.verify(_last_link(site, email))
+    assert len(await _news_heard(heard)) == 1
+
+
+@pytest.mark.parametrize("last", [True, False])
+async def test_a_form_sent_again_gives_its_own_wish_for_the_news(
+    site: Site, heard: Heard, last: bool
+) -> None:
+    email = _address()
+    await site.sign_up(email, news=not last)
+    clock.advance(61)
+    await site.sign_up(email, news=last)
+    assert (NEWS in site.mail.to(email)[-1].text) is last
+    await site.verify(_last_link(site, email))
+    assert len(await _news_heard(heard)) == int(last)

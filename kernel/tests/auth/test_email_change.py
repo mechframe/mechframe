@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import clock, crypto
 from kernel.app import create_app
-from kernel.auth import email_change, floor
+from kernel.auth import email_change, floor, tokens
 from kernel.auth.accounts import normal_email
 from kernel.auth.hashing import keyed_hash
 from kernel.auth.models import AuditEvent, Token, Totp, User, UserRole
@@ -691,3 +691,23 @@ async def test_a_confirmed_change_is_heard_as_a_verification_and_its_undo_isn_t(
     assert await heard.drain() == [verified]
     assert (await _undo(site.browser(), undo)).status_code == 200
     assert await heard.drain() == [verified]
+
+
+async def test_a_confirmed_change_never_asks_for_the_news(site: Site, heard: Heard) -> None:
+    """Its email doesn't mention the news (decision 0104). The old address's
+    own link, which did, is for an address the account has left."""
+    person = await _person(site)
+    async with site.db() as db:
+        link = await tokens.issue(
+            db,
+            "verify_email",
+            person.id,
+            person.email.lower(),
+            lifetime=timedelta(hours=24),
+            data={"news": True},
+        )
+        await db.commit()
+    await _changed(site, person)
+    late = await site.browser().post("/api/auth/verify-email", json={"token": link})
+    assert late.status_code == 400
+    assert [name for name, _ in await heard.drain()] == ["auth.user.verified"]

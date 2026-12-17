@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/events/auth.news.requested.v1.schema.json",
+  "additionalProperties": false,
+  "description": "Someone who ticked the news box on Create an account pressed the link\nthat confirms their address, from an email saying it signs them up too\n(decision 0104). The address is proven, so a listener asks nothing more.\nNothing else that confirms an address emits this: a reset's, an invite's\nand an email change's mails never mention the news, and someone else may\nhave ticked the box.",
+  "properties": {
+    "user_id": {
+      "format": "uuid",
+      "title": "User Id",
+      "type": "string"
+    },
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "email"
+  ],
+  "title": "auth.news.requested (v1)",
+  "type": "object"
+}

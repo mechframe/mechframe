@@ -62,12 +62,17 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     "0.1.0-dev.3": {
         "decision 0099, the kit's Table that stacks on a phone": _stacks_a_table,
     },
+    "0.1.0-dev.5": {
+        "decision 0104, auth.news.requested": r"\bauth\.news\.requested\b",
+        "decision 0104, the slot auth.sign_up": r"[\"']auth\.sign_up[\"']",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
     "0.1.0-dev.1": "0.1.0-dev.0",
     "0.1.0-dev.2": "0.1.0-dev.1",
     "0.1.0-dev.3": "0.1.0-dev.2",
+    "0.1.0-dev.5": "0.1.0-dev.4",
 }
 
 
