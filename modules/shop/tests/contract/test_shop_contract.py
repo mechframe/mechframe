@@ -578,9 +578,11 @@ async def test_orders_are_listed_by_view_counted_exported_and_on_the_dashboard(
     await browser.pay(started, email=email)
     order = await browser.order(started.order_id)
     to_ship = await browser.orders(view="to_ship", q=str(order["number"]))
-    assert [each["id"] for each in to_ship["items"]] == [started.order_id]
+    # The search finds a number in an address or a title too, so another order may hold it.
+    assert started.order_id in [each["id"] for each in to_ship["items"]]
     assert to_ship["counts"]["to_ship"] >= 1
-    assert (await browser.orders(view="shipped", q=str(order["number"])))["items"] == []
+    shipped = await browser.orders(view="shipped", q=str(order["number"]))
+    assert started.order_id not in [each["id"] for each in shipped["items"]]
     exported = await browser.http.get(f"{ADMIN}/orders/export", params={"view": "to_ship"})
     assert exported.status_code == 200, exported.text
     assert exported.json()["filename"].endswith(".csv")

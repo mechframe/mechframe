@@ -51,7 +51,8 @@ async def test_the_list_and_an_order_say_what_the_boards_draw(browser: Browser) 
     await browser.pay(started, email=f"{unique('ada')}@example.test")
     order = await browser.order(started.order_id)
     found = await browser.orders(q=str(order["number"]))
-    (shown,) = found["items"]
+    # The search finds a number in an address or a title too, so another order may hold it.
+    (shown,) = [each for each in found["items"] if each["id"] == started.order_id]
     assert shown["summary"] == f"2 \N{MULTIPLICATION SIGN} {title}, Vinyl"
     assert shown["member"] is False
     assert found["oldest_to_ship"] is not None
