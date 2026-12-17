@@ -787,6 +787,42 @@ async def test_a_state_works_once(api: Api) -> None:
     assert (again.status_code, again.json()["code"]) == (400, "auth.oauth_state_invalid")
 
 
+#: What a browser sends when it opens a page, and what a script asking for JSON does.
+PAGE = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
+
+
+@pytest.mark.parametrize(
+    ("path", "to"),
+    [
+        ("test/callback?code=x&state=not-the-state", "/sign-in?oauth=failed"),
+        ("nowhere/start?next=/blog", "/sign-in?oauth=failed"),
+        ("test/start?link=1&next=//evil.test/x", "/sign-in?next=%2Faccount"),
+    ],
+)
+async def test_a_browser_refused_gets_a_page_and_a_script_the_problem(
+    api: Api, path: str, to: str
+) -> None:
+    """A navigation never ends on raw JSON (decision 0111): the page is a fixed
+    one, with nothing of the request in its address."""
+    page = await api.http.get(f"/api/auth/oauth/{path}", headers=PAGE)
+    assert (page.status_code, page.headers["location"]) == (302, to)
+    asked = await api.http.get(f"/api/auth/oauth/{path}", headers={"Accept": "application/json"})
+    assert asked.status_code in (400, 401, 404)
+    assert asked.headers["content-type"].startswith("application/problem+json")
+    assert await api.who() is None
+
+
+async def test_asking_whether_a_sign_in_is_recent_changes_nothing(api: Api) -> None:
+    """`POST /step-up/recent`: what a page asks before it leaves for an address
+    that needs a recent sign-in, as linking a provider does (decision 0111)."""
+    assert (await api.http.post("/api/auth/step-up/recent")).status_code == 401
+    await api.sign_in(await api.make_user())
+    assert (await api.http.post("/api/auth/step-up/recent")).status_code == 204
+    await api.advance(11 * MINUTE)
+    stale = await api.http.post("/api/auth/step-up/recent")
+    assert (stale.status_code, stale.json()["code"]) == (403, "auth.step_up_required")
+
+
 @pytest.mark.parametrize("next_", ["//evil.test/x", "https://evil.test/x", "javascript:alert(1)"])
 async def test_next_stays_on_this_site(api: Api, next_: str) -> None:
     user = await api.make_user()

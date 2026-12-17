@@ -107,6 +107,52 @@
     width: 100%;
   }
 
+  /* The passkey's button and a provider's, one group over "or". */
+  .mf-auth-ways {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .mf-auth-provider img {
+    flex: none;
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Google's own dark button (its sign-in branding guidelines): the same three colours on every
+     theme, since the G's file has that ground, so never a theme's to change. */
+  .mf-auth-provider--google,
+  .mf-auth-provider--google:hover {
+    border-color: #8e918f;
+    background: #131314;
+    color: #e3e3e3;
+  }
+
+  /* Why a provider's sign-in didn't work, in the site's type (the board's notes). */
+  .mf-auth-panel .mf-attention-icon,
+  .mf-account > .mf-attention .mf-attention-icon {
+    margin-top: 0.25rem;
+  }
+
+  .mf-auth-panel .mf-attention-words,
+  .mf-account > .mf-attention .mf-attention-words {
+    gap: 0.25rem;
+  }
+
+  .mf-auth-panel .mf-attention-what,
+  .mf-account > .mf-attention .mf-attention-what {
+    font-size: 1.0625rem;
+  }
+
+  .mf-auth-panel .mf-attention-why,
+  .mf-account > .mf-attention .mf-attention-why {
+    color: var(--mf-color-text);
+    font-size: 0.9375rem;
+    line-height: inherit;
+  }
+
   /* Filled to its end: its edge keeps its width with no colour of its own, so a browser that
      draws its own colours (forced-colors) still outlines the button. */
   .mf-auth-panel :is(.mf-button--primary, .mf-button--strong) {

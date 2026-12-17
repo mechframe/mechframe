@@ -13,6 +13,9 @@ beforeAll(async () => {
 
 const sentEmail = { status: 202, body: { status: "check_email" } };
 
+/** What the page sent, apart from the lists it read. */
+const writes = (sent: readonly Request[]) => sent.filter((request) => request.method !== "GET");
+
 /** A module that keeps the site's news list, with its box on the form. */
 const listKeeper = defineModule({
   id: "list",
@@ -49,17 +52,17 @@ async function fill(email: string, password: string) {
 
 describe("signing up", () => {
   it("sends the email and password, then says a link is on its way", async () => {
-    const { sent } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
+    const { sent: all } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
     renderApp({ path: "/sign-up" });
     expect(await screen.findByRole("heading", { level: 1, name: "Create an account" })).toBeInTheDocument();
     await fill("new@mechframe.test", "copper heron valley");
     expect(await screen.findByRole("heading", { level: 1, name: "Check your email" })).toHaveFocus();
     expect(screen.getByText(/We sent a link to new@mechframe.test/)).toBeInTheDocument();
-    expect(await sent[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley", news: false });
+    expect(await writes(all)[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley", news: false });
   });
 
   it("sends the name if one is given, and the news only when it's asked for (decision 0104)", async () => {
-    const { sent } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
+    const { sent: all } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
     renderApp({ path: "/sign-up", modules: [listKeeper] });
     const name = await screen.findByLabelText("Name");
     expect(name).toHaveAttribute("autocomplete", "name");
@@ -70,7 +73,7 @@ describe("signing up", () => {
     await userEvent.click(box);
     await fill("new@mechframe.test", "copper heron valley");
     await screen.findByRole("heading", { level: 1, name: "Check your email" });
-    expect(await sent[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley", name: "Ann Lee", news: true });
+    expect(await writes(all)[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley", name: "Ann Lee", news: true });
   });
 
   it("says what's wrong with a name the server refuses, on the name", async () => {
@@ -86,14 +89,14 @@ describe("signing up", () => {
   });
 
   it("sends the same form again when asked, and says so without saying whether one went", async () => {
-    const { sent } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
+    const { sent: all } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
     renderApp({ path: "/sign-up" });
     await userEvent.type(await screen.findByLabelText("Name"), "Ann Lee");
     await fill("new@mechframe.test", "copper heron valley");
     await userEvent.click(await screen.findByRole("button", { name: "Send it again" }));
     expect(await screen.findByText("Another link is on its way.")).toBeInTheDocument();
-    expect(sent).toHaveLength(2);
-    expect(await sent[1]?.clone().json()).toEqual(await sent[0]?.clone().json());
+    expect(writes(all)).toHaveLength(2);
+    expect(await writes(all)[1]?.clone().json()).toEqual(await writes(all)[0]?.clone().json());
   });
 
   it("says when it couldn't send it again", async () => {
@@ -111,13 +114,22 @@ describe("signing up", () => {
     expect(screen.queryByText("Another link is on its way.")).toBeNull();
   });
 
+  it("offers the providers that are on over the form, carrying next (KS1)", async () => {
+    routedFetch({ "GET /api/auth/oauth/providers": { status: 200, body: { providers: [{ id: "google", name: "Google" }] } } });
+    renderApp({ path: "/sign-up?next=%2Fblog" });
+    const google = await screen.findByRole("link", { name: "Continue with Google" });
+    expect(google).toHaveAttribute("href", "/api/auth/oauth/google/start?next=%2Fblog");
+    expect(google.compareDocumentPosition(screen.getByLabelText("Name")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("or")).toBeInTheDocument();
+  });
+
   it("asks for an address and 12 characters before sending", async () => {
-    const { fetch } = routedFetch({});
+    const { sent: all } = routedFetch({});
     renderApp({ path: "/sign-up" });
     await fill("not-an-address", "short");
     expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Enter your email address.");
     expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(expect.stringContaining("Use at least 12 characters.") as string);
-    expect(fetch).not.toHaveBeenCalled();
+    expect(writes(all)).toHaveLength(0);
   });
 
   it("puts the server's refusal on the field it's about", async () => {
@@ -162,7 +174,7 @@ describe("signing up", () => {
 
 describe("forgetting the password", () => {
   it("sends the email, says a link may be on its way, and sends again when asked", async () => {
-    const { sent } = routedFetch({ "POST /api/auth/password/reset-request": sentEmail });
+    const { sent: all } = routedFetch({ "POST /api/auth/password/reset-request": sentEmail });
     renderApp({ path: "/forgot-password" });
     expect(await screen.findByRole("heading", { level: 1, name: "Reset password" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send reset link" }));
@@ -172,7 +184,7 @@ describe("forgetting the password", () => {
     expect(await screen.findByText(/If ann@mechframe.test belongs to an account/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send it again" }));
     expect(await screen.findByText(/another link is on its way/)).toBeInTheDocument();
-    expect(sent).toHaveLength(2);
+    expect(writes(all)).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/sign-in");
   });
 

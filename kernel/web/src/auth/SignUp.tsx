@@ -5,6 +5,9 @@
  * account or not (auth-api.md), so the next step always says a link is on its
  * way.
  *
+ * An outside provider's button is over the form (KS1, decision 0111): its sign-in
+ * makes the account itself, with the provider's name for the person.
+ *
  * Decision 0104: under the password, the news box of the module that keeps the
  * site's list (`auth.sign_up`), never ticked for them. "Send it again" posts the
  * same form again, which the server answers with a new link while the account
@@ -24,7 +27,8 @@ import { SignUpParts } from "../slots/SignUpParts";
 import { Button } from "../ui/Button";
 import { Field, Input } from "../ui/Field";
 import { useToast } from "../ui/Toast";
-import { AuthPanel, FormError } from "./AuthFrame";
+import { AuthPanel, FormError, Or } from "./AuthFrame";
+import { ProviderButtons, useProviders } from "./providers";
 import { useNextPath } from "./SignIn";
 import { said } from "./words";
 
@@ -40,6 +44,7 @@ export default function SignUp() {
   const next = useNextPath();
   const [params] = useSearchParams();
   const toast = useToast();
+  const { ready, providers } = useProviders();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -55,6 +60,7 @@ export default function SignUp() {
   const back = params.get("next") ? `/sign-in?next=${encodeURIComponent(params.get("next") ?? "")}` : "/sign-in";
 
   if (session.status === "signed-in" && !sent) return <Navigate to={next} replace />;
+  if (!ready) return <Seo title={title} noindex />;
 
   /** Posts the form; null once it's taken, else what was refused. */
   const post = async (form: Form): Promise<ApiProblem | null> => {
@@ -130,6 +136,14 @@ export default function SignUp() {
         </AuthPanel>
       ) : (
         <AuthPanel title={words.title} lead={words.lead} step="form">
+          {providers.length > 0 ? (
+            <>
+              <div className="mf-auth-ways">
+                <ProviderButtons providers={providers} next={next} />
+              </div>
+              <Or />
+            </>
+          ) : null}
           <form className="mf-auth-form" noValidate onSubmit={create}>
             <Field label="Name" size="large" hint="The name people see on what you post. You can leave it out." error={nameError}>
               <Input

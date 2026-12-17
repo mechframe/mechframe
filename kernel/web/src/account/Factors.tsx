@@ -95,7 +95,7 @@ function NameDialog({
   );
 }
 
-function Confirm({
+export function Confirm({
   title,
   lead,
   action,

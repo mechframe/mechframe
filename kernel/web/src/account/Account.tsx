@@ -1,7 +1,8 @@
 /**
  * `/account`, "Sign-in and security" (K4 contract §2; VM Website
  * design/site/Account.dc.html): passkeys, the authenticator app and its
- * recovery codes, the password, the email, the signed-in devices, a copy of
+ * recovery codes, the password, the outside providers connected (`Connected`),
+ * the email, the signed-in devices, a copy of
  * the account's data (14.7, hook 7), each module's `account.section`, then
  * deleting the account (14.7, decision 0096). Every change but a sign-out asks
  * for a recent sign-in, which the step-up dialog gives.
@@ -28,6 +29,7 @@ import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Field, Input } from "../ui/Field";
 import { LoadError } from "../ui/LoadError";
 import { AccountPage, Row, Rows, useAction } from "./AccountPage";
+import { Connected, ConnectedNotice } from "./Connected";
 import { DeleteAccount } from "./DeleteAccount";
 import { Devices } from "./Devices";
 import { Authenticator, Passkeys } from "./Factors";
@@ -55,10 +57,12 @@ export default function Account() {
           why="Staff accounts need a passkey or an authenticator app as well as a password."
         />
       ) : null}
+      <ConnectedNotice />
       <div className="mf-account-grid">
         <Passkeys suggested={here || "My passkey"} />
         <Authenticator />
         <Password />
+        <Connected user={session.user} />
         <Email user={session.user} />
         <Devices />
         <YourData copyRef={copyRef} />
