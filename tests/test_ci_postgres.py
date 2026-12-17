@@ -1,18 +1,41 @@
-"""tools.ci_postgres, the database the workflows' jobs test against: it comes from the first
-store that has it, and a store that refuses for a while costs a wait, not the job."""
+"""tools.ci_postgres, the database the workflows' jobs test against, and the site template's own
+(`backend/tests/ci_postgres.py`): it comes from the first store that has it, and a store that
+refuses for a while costs a wait, not the job."""
 
 from __future__ import annotations
 
+import importlib.util
 import re
 import subprocess
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from tools import ci_postgres
 
 ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "templates" / "site"
+#: How the template's CI starts its database; its smoke test in e2e.yml starts it the same way.
+IN_A_SITE = "python backend/tests/ci_postgres.py"
 HUB, AMAZON = ci_postgres.IMAGES
+
+
+def _the_sites() -> ModuleType:
+    """The template's script, by its path: a site's `backend/tests` is no package."""
+    path = SITE / "backend" / "tests" / "ci_postgres.py"
+    spec = importlib.util.spec_from_file_location("site_ci_postgres", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(params=["mechframe", "site"])
+def starter(request: pytest.FixtureRequest) -> ModuleType:
+    """MechFrame's, and a site's."""
+    return ci_postgres if request.param == "mechframe" else _the_sites()
 
 
 class Docker:
@@ -43,78 +66,109 @@ class Docker:
 
 
 @pytest.fixture
-def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+def waits(monkeypatch: pytest.MonkeyPatch, starter: ModuleType) -> list[float]:
     """The waits asked for, none of them taken."""
     taken: list[float] = []
-    monkeypatch.setattr(ci_postgres.time, "sleep", taken.append)
+    monkeypatch.setattr(starter.time, "sleep", taken.append)
     return taken
 
 
-def _with(monkeypatch: pytest.MonkeyPatch, docker: Docker) -> Docker:
-    monkeypatch.setattr(ci_postgres.subprocess, "run", docker)
+def _with(monkeypatch: pytest.MonkeyPatch, starter: ModuleType, docker: Docker) -> Docker:
+    monkeypatch.setattr(starter.subprocess, "run", docker)
     return docker
 
 
 def test_it_comes_from_docker_hub_with_no_wait(
-    monkeypatch: pytest.MonkeyPatch, waits: list[float]
+    monkeypatch: pytest.MonkeyPatch, starter: ModuleType, waits: list[float]
 ) -> None:
-    docker = _with(monkeypatch, Docker(pulls={HUB: 1, AMAZON: 1}))
-    assert ci_postgres.main() == 0
+    docker = _with(monkeypatch, starter, Docker(pulls={HUB: 1, AMAZON: 1}))
+    assert starter.main() == 0
     assert docker.asked == [HUB]
     assert docker.started() == [HUB]
     assert waits == []
 
 
 def test_docker_hub_refusing_it_comes_from_amazon(
-    monkeypatch: pytest.MonkeyPatch, waits: list[float]
+    monkeypatch: pytest.MonkeyPatch, starter: ModuleType, waits: list[float]
 ) -> None:
     """2026-12-16: 429 from Docker Hub for over half an hour, and no test ran."""
-    docker = _with(monkeypatch, Docker(pulls={AMAZON: 1}))
-    assert ci_postgres.main() == 0
+    docker = _with(monkeypatch, starter, Docker(pulls={AMAZON: 1}))
+    assert starter.main() == 0
     assert docker.started() == [AMAZON]
     assert waits == []
 
 
 def test_both_refusing_each_is_tried_again_after_a_wait(
-    monkeypatch: pytest.MonkeyPatch, waits: list[float]
+    monkeypatch: pytest.MonkeyPatch, starter: ModuleType, waits: list[float]
 ) -> None:
-    docker = _with(monkeypatch, Docker(pulls={HUB: 2}))
-    assert ci_postgres.main() == 0
+    docker = _with(monkeypatch, starter, Docker(pulls={HUB: 2}))
+    assert starter.main() == 0
     assert docker.asked == [HUB, AMAZON, HUB]
     assert len(waits) == 1
 
 
 def test_with_no_store_to_give_it_the_job_fails_and_says_so(
-    monkeypatch: pytest.MonkeyPatch, waits: list[float], capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch,
+    starter: ModuleType,
+    waits: list[float],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    docker = _with(monkeypatch, Docker(pulls={}))
-    assert ci_postgres.main() == 1
+    docker = _with(monkeypatch, starter, Docker(pulls={}))
+    assert starter.main() == 1
     assert docker.started() == []
-    assert docker.asked == [HUB, AMAZON] * ci_postgres.ROUNDS
+    assert docker.asked == [HUB, AMAZON] * starter.ROUNDS
     assert "No store gave" in capsys.readouterr().err
 
 
 def test_it_waits_till_the_database_answers(
-    monkeypatch: pytest.MonkeyPatch, waits: list[float]
+    monkeypatch: pytest.MonkeyPatch, starter: ModuleType, waits: list[float]
 ) -> None:
-    _with(monkeypatch, Docker(pulls={HUB: 1}, health=("starting", "starting", "healthy")))
-    assert ci_postgres.main() == 0
+    _with(monkeypatch, starter, Docker(pulls={HUB: 1}, health=("starting", "starting", "healthy")))
+    assert starter.main() == 0
     assert len(waits) == 2
 
 
 def test_a_database_that_never_answers_fails_the_job_with_its_log(
-    monkeypatch: pytest.MonkeyPatch, waits: list[float], capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch,
+    starter: ModuleType,
+    waits: list[float],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    docker = _with(monkeypatch, Docker(pulls={HUB: 1}, health=("starting",)))
-    assert ci_postgres.main() == 1
+    docker = _with(monkeypatch, starter, Docker(pulls={HUB: 1}, health=("starting",)))
+    assert starter.main() == 1
     assert docker.ran[-1][:2] == ["docker", "logs"]
     assert "didn't answer" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(("name", "jobs"), [("ci.yml", 1), ("e2e.yml", 2)])
-def test_every_job_with_a_database_starts_it_this_way(name: str, jobs: int) -> None:
+def test_the_database_takes_the_role_the_jobs_connect_with(
+    monkeypatch: pytest.MonkeyPatch, starter: ModuleType, waits: list[float]
+) -> None:
+    docker = _with(monkeypatch, starter, Docker(pulls={HUB: 1}))
+    assert starter.main() == 0
+    (run,) = [command for command in docker.ran if command[1] == "run"]
+    ours = starter is ci_postgres
+    role = "mechframe" if ours else "site"
+    for setting in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"):
+        assert f"{setting}={role}" in run
+    assert f"pg_isready -h 127.0.0.1 -U {role}" in run
+    workflow = (ROOT if ours else SITE) / ".github" / "workflows" / "ci.yml"
+    assert f"postgresql://{role}:{role}@localhost:5432/postgres" in workflow.read_text("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("path", "command", "jobs"),
+    [
+        (".github/workflows/ci.yml", "python -m tools.ci_postgres", 1),
+        (".github/workflows/e2e.yml", "python -m tools.ci_postgres", 1),
+        # The job that makes a site starts the database as the site's own CI does.
+        (".github/workflows/e2e.yml", f"python templates/site/{IN_A_SITE.split()[1]}", 1),
+        ("templates/site/.github/workflows/ci.yml", IN_A_SITE, 2),
+    ],
+)
+def test_every_job_with_a_database_starts_it_this_way(path: str, command: str, jobs: int) -> None:
     """A job's `services:` come from Docker Hub alone, before any step can do better."""
-    workflow = (ROOT / ".github" / "workflows" / name).read_text("utf-8")
+    workflow = (ROOT / path).read_text("utf-8")
     assert not re.search(r"^\s*services:", workflow, re.MULTILINE)
-    assert workflow.count("run: python -m tools.ci_postgres") == jobs
-    assert workflow.count("TEST_DATABASE_URL: postgresql://") == jobs
+    assert workflow.count(f"run: {command}\n") == jobs
+    starts = re.findall(r"^\s*run: python .*ci_postgres(?:\.py)?$", workflow, re.MULTILINE)
+    assert workflow.count("TEST_DATABASE_URL: postgresql://") == len(starts)

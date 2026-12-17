@@ -577,10 +577,18 @@ async def test_orders_are_listed_by_view_counted_exported_and_on_the_dashboard(
     started = await browser.stranger().checkout((_variant(made), 1))
     await browser.pay(started, email=email)
     order = await browser.order(started.order_id)
+    # One with no digit in its title or its buyer's address: no other order's number finds it.
+    plain = await browser.product(title="A Record With No Digits")
+    other = await browser.stranger().checkout((_variant(plain), 1))
+    await browser.pay(other, email="no.digits@example.test")
     to_ship = await browser.orders(view="to_ship", q=str(order["number"]))
-    assert [each["id"] for each in to_ship["items"]] == [started.order_id]
+    # The search finds a number in an address or a title too, so a third order may hold it.
+    listed = [each["id"] for each in to_ship["items"]]
+    assert started.order_id in listed
+    assert other.order_id not in listed
     assert to_ship["counts"]["to_ship"] >= 1
-    assert (await browser.orders(view="shipped", q=str(order["number"])))["items"] == []
+    shipped = await browser.orders(view="shipped", q=str(order["number"]))
+    assert started.order_id not in [each["id"] for each in shipped["items"]]
     exported = await browser.http.get(f"{ADMIN}/orders/export", params={"view": "to_ship"})
     assert exported.status_code == 200, exported.text
     assert exported.json()["filename"].endswith(".csv")
