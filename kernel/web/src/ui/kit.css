@@ -1159,11 +1159,12 @@
 
   /* --- Toasts ----------------------------------------------------------- */
 
+  /* Over whatever a site sticks or opens in that corner: its header is often at 50, its menus a little more. */
   .mf-toasts {
     position: fixed;
     top: 1rem;
     right: 1rem;
-    z-index: 10;
+    z-index: 1000;
     width: min(24rem, calc(100vw - 2rem));
     pointer-events: none;
   }
