@@ -3,7 +3,7 @@ feature: K2 step 9, signing in with an outside provider (OAuth 2.0 and OpenID Co
 status: approved
 approved: 2026-12-07, the owner ("Approve as written", with §8's three answers)
 plan: decision 0029 (steps 9 and 11 before the site's launch); the owner's "Step 9 contract now", 2026-12-07
-pr: #235 (the backend); the web in a second PR
+pr: #235 (the backend); #272 (the web, with `signin-pages.md` part D)
 ---
 
 # Contract: K2 step 9, outside sign-in
