@@ -19,6 +19,11 @@
  * linked in the account's pills, after the kernel's four, with
  * `accountPages: [{ to: "/account/downloads", label: "Downloads" }]`, each
  * one of the member routes below (decision 0098).
+ *
+ * The sign-in pages draw the logo and name from Settings until the site gives
+ * parts of its own: `signIn: { mark: Mark, art: { src: art, words: "..." },
+ * signUp: { title, lead }, copyright: "..." }`, any of them alone, `art` a
+ * picture this file imports (decision 0103).
  */
 import { defineSite } from "@/kernel";
 

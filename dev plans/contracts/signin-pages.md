@@ -3,7 +3,7 @@ feature: The sign-in pages - a site's own parts, Create an account's extras, Sen
 status: approved
 approved: 2026-12-17, the owner ("All recommended": §8's seven answers)
 plan: dev plans/2026-12-17-next-session-m5f-signin-pages.md (§4, 2); VM Website's ask, its dev plans/2026-12-12-ask-signin-invites.md (SI12 to SI17, SI21) and 2026-12-12-k2-signin-boards.md (KS1, KS2)
-pr: #266 (this contract)
+pr: #266 (this contract), #269 (A)
 ---
 
 # Contract: the sign-in pages, past today's seams
@@ -127,3 +127,10 @@ None. The owner's answer (2026-12-17) was "All recommended". The other options, 
 5. **"Send it again"** posts the same form again, and a matching password gets a new link. There is no public route for it (decision 0023 stands).
 6. **KS1:** Google is on Create an account and on Sign in.
 7. **KS2:** a browser refused goes back to Sign in, with "Signing in with Google didn't finish".
+
+## Changes after approval
+
+Made while building; none changes an answer in §8.
+
+1. **`art.src` takes an imported picture too** (A). Vite writes one under 4 KB into the code as a `data:image/` address, in a build and not in dev, so a refusal would have passed in dev and stopped the built site. In an `<img>` it can't run a script.
+2. **`copyright` with a © in it is refused** (A): the page writes the © and the year, and the footer would have said them twice.

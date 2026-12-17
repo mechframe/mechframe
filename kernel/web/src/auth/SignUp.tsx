@@ -11,6 +11,7 @@ import { useState, type SubmitEvent } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 
 import { ApiProblem, api } from "../api/client";
+import { useKernelSetup } from "../app/context";
 import { useTitle } from "../app/pages/KernelPages";
 import { Seo } from "../seo/Seo";
 import { useSession } from "../session/session";
@@ -21,6 +22,8 @@ import { useNextPath } from "./SignIn";
 import { said } from "./words";
 
 export const PASSWORD_HINT = "At least 12 characters. A few random words work well; no rules about symbols.";
+/** The form's heading and lead, unless the site gives its own (`defineSite`'s `signIn.signUp`, decision 0103). */
+const WORDS = { title: "Create an account", lead: "It's free, and one account works everywhere on this site." };
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
 export default function SignUp() {
@@ -35,6 +38,7 @@ export default function SignUp() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState("");
   const title = useTitle("Sign up");
+  const words = useKernelSetup().signIn?.signUp ?? WORDS;
   const back = params.get("next") ? `/sign-in?next=${encodeURIComponent(params.get("next") ?? "")}` : "/sign-in";
 
   if (session.status === "signed-in" && !sent) return <Navigate to={next} replace />;
@@ -87,7 +91,7 @@ export default function SignUp() {
           </p>
         </AuthPanel>
       ) : (
-        <AuthPanel title="Create an account" lead="It's free, and one account works everywhere on this site." step="form">
+        <AuthPanel title={words.title} lead={words.lead} step="form">
           <form className="mf-auth-form" noValidate onSubmit={create}>
             <Field label="Email" size="large" error={emailError}>
               <Input

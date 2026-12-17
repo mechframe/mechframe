@@ -3,7 +3,9 @@
 // a sticky header and a footer of the site's, a page at /frame.html that runs
 // full bleed, an ordinary page it links to, reached without a reload, and a
 // long page that docks a bar after the footer (contracts/after-footer.md).
-// Playwright checks it (kernel/tests/e2e/frame.spec.ts). Sample words only.
+// The sign-in pages, reached from its header, have a mark, art and words of
+// the site's own (decision 0103). Playwright checks it (frame.spec.ts and
+// auth-boards.spec.ts in kernel/tests/e2e). Sample words only.
 import "../../../themes/machined-light/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";
 import "./frame.css";
@@ -11,6 +13,8 @@ import "./frame.css";
 import { Link } from "react-router";
 
 import { AfterFooter, SiteAccountLinks, SlotOutlet, defineSite, mountApp, useSite } from "@/kernel";
+
+import art from "./art.svg";
 
 function Header() {
   const site = useSite();
@@ -74,6 +78,15 @@ function Docked() {
   );
 }
 
+/** Drawn at a size of its own: the sign-in pages give it 36px. */
+function Mark() {
+  return (
+    <svg width="80" height="80" viewBox="0 0 10 10">
+      <rect x="1" y="1" width="8" height="8" rx="2" fill="currentColor" />
+    </svg>
+  );
+}
+
 const site = defineSite({
   routes: {
     public: [
@@ -85,6 +98,12 @@ const site = defineSite({
   },
   header: Header,
   footer: Footer,
+  signIn: {
+    mark: Mark,
+    art: { src: art, words: "A line under the art" },
+    signUp: { title: "Join the site", lead: "A lead of the site's own." },
+    copyright: "The Site and Its Label LLC",
+  },
 });
 
 void mountApp({ modules: [], site });

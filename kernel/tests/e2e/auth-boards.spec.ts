@@ -3,10 +3,12 @@
 // 390. Sizes the board fixes are compared as numbers, a gap as the space between two boxes, and a
 // colour as the theme's token as the page computes it (the harness has no Geist, so no height that
 // rides on the font). The site's answer is given a logo, which is what draws the mark and the art.
+// Then SI12 to SI15, a site's own mark, art and words (decision 0103), on the harness's frame page,
+// whose site gives them.
 // axe reads these pages in parity.spec.ts and invites.spec.ts.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { THEMES, theme } from "./support";
+import { THEMES, axe, theme } from "./support";
 
 const WIDTHS = [
   { width: 1440, height: 900 },
@@ -197,6 +199,49 @@ for (const size of WIDTHS) {
       await theme(page, "machined-light", THEMES["machined-light"]);
       const own = (await styleOf(page.locator(".mf-auth-art-frame"), ["background-image"], "::before"))["background-image"];
       expect(own).toContain(await computed(page, "color", "color-mix(in srgb, var(--mf-color-focus) 26%, transparent)"));
+    });
+
+    test("SI12 to SI15: the site's own mark, art and its line, Create an account's words and the footer's", async ({ page }) => {
+      // The frame page's app draws the sign-in pages while no page is loaded again: links only.
+      await page.goto("/frame.html");
+      await page.getByRole("link", { name: "Sign in" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+      await theme(page, "vibrant-mindz", THEMES["vibrant-mindz"]);
+
+      const name = page.locator(".mf-auth-name");
+      const mark = await boxOf(name.locator("svg"), "The mark");
+      expect(mark.x).toBeCloseTo(edge, 1);
+      expect([mark.width, mark.height]).toEqual([36, 36]);
+      expect(await styleOf(name, ["column-gap"])).toEqual({ "column-gap": "12px" });
+      const year = String(new Date().getFullYear());
+      await expect(page.locator(".mf-auth-footer span")).toHaveText(`\u00a9 ${year} The Site and Its Label LLC`);
+
+      const words = page.getByText("A line under the art");
+      if (phone) {
+        await expect(words).toBeHidden();
+        await expect(page.locator(".mf-auth-art")).toBeHidden();
+      } else {
+        const art = await boxOf(page.locator(".mf-auth-art img"), "The art");
+        expect([art.width, art.height]).toEqual([520, 520]);
+        const line = await boxOf(words, "The line under the art");
+        expect(line.y - (art.y + art.height)).toBeCloseTo(18, 1);
+        expect(line.x + line.width / 2).toBeCloseTo(art.x + art.width / 2, 0);
+        expect(await styleOf(words, ["font-size", "font-weight", "line-height", "text-transform", "position", "color"])).toEqual({
+          "font-size": "34px",
+          "font-weight": "800",
+          "line-height": "52.7px",
+          "text-transform": "uppercase",
+          position: "relative",
+          color: await computed(page, "color", "var(--mf-color-text-strong)"),
+        });
+      }
+      expect(await axe(page), "Sign in").toEqual([]);
+
+      await page.getByRole("link", { name: "Create an account" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Join the site" })).toBeVisible();
+      await expect(page.getByText("A lead of the site's own.")).toBeVisible();
+      await theme(page, "machined-light", THEMES["machined-light"]);
+      expect(await axe(page), "Create an account").toEqual([]);
     });
   });
 }

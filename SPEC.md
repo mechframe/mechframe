@@ -424,6 +424,8 @@ The slots are typed (`Slots`): links take `{label, to, permission?}`, `permissio
 
 **The site's own account pages** join the account's pills with `defineSite({ ..., accountPages: [{ to: "/account/downloads", label: "Downloads" }] })` (decision 0098): after the kernel's four (Profile, Sign-in and security, Notifications, Activity), in the site's order, each marked current only on its own page (matched case by case, as the router does). Each is one of the site's own member routes under `/account/`, a plain path at a fixed address; another address, one of the kernel's, or one given twice is refused as `defineSite` is checked.
 
+**The site's own parts of the sign-in pages** are `defineSite({ ..., signIn: { mark, art, signUp, copyright } })` (decision 0103), each the kernel's own where the site gives none: `mark`, a component drawn in a 36px box beside the site's name, in place of Settings' logo; `art: { src, words? }`, a picture drawn round at up to 520px beside the form on a wide window, with a line under it, in place of the same logo; `signUp: { title, lead }`, Create an account's heading and lead; and `copyright`, the footer's words after the © and the year, in place of the site's name. The forms, their sizes and the phone layout stay the kernel's. `art.src` is an imported picture, a path on this site or an `https:` address; another address, empty words, or a `mark` that isn't a component is refused as `defineSite` is checked. A mark that fails to draw is left out, and the page stays.
+
 **Rules**
 
 - Styling comes only from tokens (`var(--mf-*)`; `themes/README.md` lists the kernel's required ones). A site names its theme on `<html data-theme="...">`. Hard-coded colors fail the checks (ESLint for TypeScript, `tests/test_themes.py` for CSS). Tailwind v4's theme maps to the same tokens.
@@ -957,6 +959,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-17 | A site's own parts of the sign-in pages (decision 0103, `dev plans/contracts/signin-pages.md` part A; VM Website's SI12 to SI15): `defineSite`'s `signIn: { mark, art, signUp, copyright }` (8). The kernel is `0.1.0-dev.4` |
 | 2026-12-14 | Dates are in US order everywhere (decision 0107, the owner's pick): section 8's rules say so, and ESLint and `tests/test_us_dates.py` hold it (8) |
 | 2026-12-12 | Invites (K2 step 10, decision 0099, `dev plans/contracts/k2-invites-and-keys.md` part A): 14.7 gains how one is sent, what it's worth, what ends it and the unconfirmed account it claims, and an invite works in every sign-up mode; 14.4's step-up list, 14.6's limits, 14.11's `auth_token` row and 14.13's tests with it. `POST /api/auth/sign-up` loses its unused `invite`. API keys (14.9) wait for the first thing that needs one |
 | 2026-12-12 | A module reads accounts and roles through the kernel (decision 0105, `dev plans/contracts/kernel-people.md`): section 6 gains `people`, and `uploads.key_of`; a module's code names none of the kernel's tables, a foreign key to `auth_user` aside, held by `tests/test_private_tables.py` |

@@ -53,9 +53,19 @@
     text-decoration: none;
   }
 
-  .mf-auth-name img {
+  .mf-auth-name > img,
+  .mf-auth-mark {
+    flex: none;
     width: 2.25rem;
     height: 2.25rem;
+    object-fit: contain;
+  }
+
+  /* The site's own mark fills its box, whatever size it's drawn at. */
+  .mf-auth-mark > :is(img, svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
   }
 
@@ -205,7 +215,9 @@
 
   .mf-auth-art {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    gap: 1.125rem;
+    align-items: center;
   }
 
   .mf-auth-art-frame {
@@ -234,6 +246,18 @@
     height: 100%;
     border-radius: 50%;
     object-fit: cover;
+  }
+
+  /* The site's line under its art, over the glow, which reaches past the picture. */
+  .mf-auth-art-words {
+    position: relative;
+    margin: 0;
+    color: var(--mf-color-text-strong);
+    font-family: var(--mf-font-display);
+    font-size: 2.125rem;
+    font-weight: 800;
+    text-align: center;
+    text-transform: uppercase;
   }
 
   @media (max-width: 61.25rem) {

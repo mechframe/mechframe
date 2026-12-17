@@ -1,7 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { SiteDefinition } from "../../index";
 import { renderApp, testUser } from "../../testing";
 import { problem, routedFetch } from "../test-fetch";
 
@@ -113,5 +114,50 @@ describe("the frame", () => {
     expect(screen.getByRole("contentinfo")).toHaveTextContent(`© ${String(new Date().getFullYear())} Vibrant`);
     expect(screen.queryByRole("navigation", { name: "Site" })).toBeNull();
     expect(document.querySelectorAll("img")).toHaveLength(2);
+  });
+
+  it("draws the site's own mark, art, words and footer (decision 0103)", async () => {
+    const signIn = {
+      mark: () => <svg data-testid="mark" />,
+      art: { src: "/art.webp", words: "Feel it" },
+      signUp: { title: "Join in", lead: "Free, and quick." },
+      copyright: "Vibrant and Its Label LLC",
+    };
+    const sitePages = { routes: { public: [], member: [] }, signIn };
+    renderApp({ path: "/sign-up", site: { name: "Vibrant", logo: "/logo.svg" }, sitePages });
+    expect(await screen.findByRole("heading", { level: 1, name: "Join in" })).toBeInTheDocument();
+    expect(screen.getByText("Free, and quick.")).toBeInTheDocument();
+    // The mark in place of the logo, inside the way home, which still says only the site's name.
+    const home = screen.getByRole("link", { name: "Vibrant" });
+    expect(within(home).getByTestId("mark")).toBeInTheDocument();
+    expect(home.querySelector("img")).toBeNull();
+    // The art is decoration; its line is words on the page.
+    const art = [...document.querySelectorAll("img")];
+    expect(art.map((img) => [img.getAttribute("src"), img.alt])).toEqual([["/art.webp", ""]]);
+    expect(screen.getByText("Feel it").closest("[aria-hidden]")).toBeNull();
+    expect(screen.getByRole("contentinfo")).toHaveTextContent(`© ${String(new Date().getFullYear())} Vibrant and Its Label LLC`);
+  });
+
+  it("draws the art with no logo, and the logo where the site gives no art", async () => {
+    const pages = (signIn: NonNullable<SiteDefinition["signIn"]>) => ({ routes: { public: [], member: [] }, signIn });
+    const first = renderApp({ path: "/sign-in", site: { name: "Vibrant" }, sitePages: pages({ art: { src: "/art.webp" } }) });
+    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    expect([...document.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/art.webp"]);
+    expect(document.querySelector(".mf-auth-main--alone")).toBeNull();
+    first.unmount();
+    renderApp({ path: "/sign-in", site: { name: "Vibrant", logo: "/logo.svg" }, sitePages: pages({ copyright: "Vibrant LLC" }) });
+    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    expect([...document.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logo.svg", "/logo.svg"]);
+  });
+
+  it("leaves out a mark that fails to draw, and keeps the page", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const mark = () => {
+      throw new Error("no mark");
+    };
+    renderApp({ path: "/sign-in", site: { name: "Vibrant" }, sitePages: { routes: { public: [], member: [] }, signIn: { mark } } });
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Vibrant" }).children).toHaveLength(0);
+    expect(said).toHaveBeenCalledWith("The site's sign-in mark failed to show.", expect.any(Error), expect.any(String));
   });
 });
