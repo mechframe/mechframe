@@ -3,7 +3,7 @@ feature: The sign-in pages - a site's own parts, Create an account's extras, Sen
 status: approved
 approved: 2026-12-17, the owner ("All recommended": §8's seven answers)
 plan: dev plans/2026-12-17-next-session-m5f-signin-pages.md (§4, 2); VM Website's ask, its dev plans/2026-12-12-ask-signin-invites.md (SI12 to SI17, SI21) and 2026-12-12-k2-signin-boards.md (KS1, KS2)
-pr: #266 (this contract), #270 (A)
+pr: #266 (this contract), #270 (A), #271 (B and C)
 ---
 
 # Contract: the sign-in pages, past today's seams
