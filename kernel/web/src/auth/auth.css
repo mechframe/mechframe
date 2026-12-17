@@ -4,18 +4,18 @@
  * (shell-slots.md, finding 4): the bar 1360px wide, the form 460px, the
  * display title from 48px to 72px. The buttons and fields are the kit's
  * `large` ones, in the site's look.
+ *
+ * Every size and place here is any site's, the glow behind the art too, in
+ * the theme's focus colour; a theme may name its own (`ext.art-glow`). What
+ * the board draws its own way on the kit's parts (SI4 to SI7 and SI10) is
+ * under `.mf-auth-panel`, since comments, community and embeds use the same
+ * `large` parts to boards of their own.
  */
 @layer mf.base, mf.kit, mf.screens;
 
 @layer mf.screens {
-  .mf-auth {
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
-  }
-
   .mf-auth-header {
-    border-bottom: 1px solid var(--mf-color-border);
+    border-bottom: 1px solid color-mix(in srgb, var(--mf-color-border-strong) 55%, transparent);
   }
 
   .mf-auth-footer {
@@ -29,7 +29,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem 1.5rem;
-    max-width: 85rem;
+    max-width: 90rem; /* 85rem of content, and the room at each side */
     margin: 0 auto;
     padding: 1rem 2.5rem;
   }
@@ -49,7 +49,7 @@
     font-family: var(--mf-font-display);
     font-size: 1.6875rem;
     font-weight: 800;
-    line-height: 1.2;
+    line-height: 1.55;
     text-decoration: none;
   }
 
@@ -66,13 +66,11 @@
 
   .mf-auth-main {
     box-sizing: border-box;
-    flex: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     gap: 4.5rem;
-    width: 100%;
-    max-width: 85rem;
+    max-width: 90rem; /* as the bar's */
     margin: 0 auto;
     padding: 4.5rem 2.5rem 6rem;
   }
@@ -90,7 +88,27 @@
   }
 
   .mf-auth-panel .mf-button--large {
+    gap: 0.625rem;
     width: 100%;
+  }
+
+  /* Filled to its end: its edge keeps its width with no colour of its own, so a browser that
+     draws its own colours (forced-colors) still outlines the button. */
+  .mf-auth-panel :is(.mf-button--primary, .mf-button--strong) {
+    border-color: transparent;
+  }
+
+  .mf-auth-panel .mf-input {
+    line-height: normal;
+  }
+
+  .mf-auth-panel .mf-field-hint {
+    font-weight: 400;
+    line-height: 1.55;
+  }
+
+  .mf-auth-panel .mf-field-head .mf-text-link {
+    font-size: 0.9375rem;
   }
 
   .mf-auth-title {
@@ -116,6 +134,15 @@
   .mf-auth-note {
     margin: 0;
     color: var(--mf-color-text-muted);
+  }
+
+  /* The way on from a screen, with room above and below to press. One inside its sentence
+     (`--inline`) keeps the sentence's size and line. */
+  .mf-auth-note .mf-text-link:not(.mf-text-link--inline) {
+    display: inline-block;
+    padding: 0.625rem 0;
+    font-size: 1rem;
+    line-height: normal;
   }
 
   .mf-auth-form {
@@ -172,6 +199,10 @@
     padding-top: 0.5rem;
   }
 
+  .mf-auth-more-body .mf-auth-form {
+    gap: 0.875rem;
+  }
+
   .mf-auth-art {
     display: flex;
     justify-content: center;
@@ -188,7 +219,12 @@
     content: "";
     position: absolute;
     inset: -12%;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--mf-color-focus) 22%, transparent), transparent);
+    background: radial-gradient(
+      closest-side,
+      var(--mf-ext-art-glow-inner, color-mix(in srgb, var(--mf-color-focus) 26%, transparent)),
+      var(--mf-ext-art-glow-outer, color-mix(in srgb, var(--mf-color-focus) 10%, transparent)) 60%,
+      transparent
+    );
   }
 
   .mf-auth-art img {
@@ -215,11 +251,6 @@
     .mf-auth-main {
       padding-right: 1.25rem;
       padding-left: 1.25rem;
-    }
-
-    .mf-auth-main {
-      padding-top: 3rem;
-      padding-bottom: 4rem;
     }
 
     .mf-auth-name {

@@ -235,6 +235,22 @@ describe("the admin sidebar's order", () => {
     expect(community((permission) => permission !== "kernel.moderation.act")).toEqual(["Channels", "Comments to approve"]);
   });
 
+  it("puts Marketplace's and Collective's pages in the boards' order, whichever module came first (VM Website's PF4)", () => {
+    const at = (label: string, section: string, to: string): Placed<"nav.admin"> => ({ label, to, section, module: "m", key: label });
+    const entries = [
+      at("Downloads", "Marketplace", "/admin/downloads"),
+      at("Payments", "Marketplace", "/admin/payments"),
+      at("Portfolio", "Collective", "/admin/portfolio"),
+      at("Members", "Collective", "/admin/roster"),
+      at("Products", "Marketplace", "/admin/shop/products"),
+      at("Orders", "Marketplace", "/admin/shop/orders"),
+    ];
+    const pages = (section: string) =>
+      adminSidebar(entries, ADMIN_SECTIONS, () => false).find((group) => group.label === section)?.items.map((item) => item.label);
+    expect(pages("Marketplace")).toEqual(["Products", "Orders", "Downloads", "Payments"]);
+    expect(pages("Collective")).toEqual(["Members", "Portfolio"]);
+  });
+
   it("drops the kernel's links the person can't open, and an empty group", () => {
     const groups = adminSidebar([], [], (permission) => permission === "kernel.module.manage");
     expect(groups.map((group) => group.items.map((item) => item.label))).toEqual([["Dashboard"], ["Features"]]);

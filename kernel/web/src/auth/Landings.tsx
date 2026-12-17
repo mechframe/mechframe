@@ -245,7 +245,7 @@ export function ResetPassword() {
 function SignedInAs({ email }: { email: string }) {
   return (
     <p className="mf-auth-note">
-      You&apos;re signed in as {email} in this browser. <Link className="mf-text-link" to="/account">Sign out of it first</Link>.
+      You&apos;re signed in as {email} in this browser. <Link className="mf-text-link mf-text-link--inline" to="/account">Sign out of it first</Link>.
     </p>
   );
 }
