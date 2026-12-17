@@ -66,6 +66,10 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0104, auth.news.requested": r"\bauth\.news\.requested\b",
         "decision 0104, the slot auth.sign_up": r"[\"']auth\.sign_up[\"']",
     },
+    "0.1.0-dev.6": {
+        "decision 0111, step-up/recent": r"/api/auth/step-up/recent\b",
+        "decision 0111, Google's button tokens": r"--mf-color-provider-google-",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -73,6 +77,7 @@ BEFORE = {
     "0.1.0-dev.2": "0.1.0-dev.1",
     "0.1.0-dev.3": "0.1.0-dev.2",
     "0.1.0-dev.5": "0.1.0-dev.4",
+    "0.1.0-dev.6": "0.1.0-dev.5",
 }
 
 

@@ -95,6 +95,7 @@ PAIRS = (
     + [("color.focus", bg, 3.0) for bg in [*GROUNDS, "color.well", "color.field"]]
     + [("color.border-control", bg, 3.0) for bg in GROUNDS]
     + [("color.accent", bg, 3.0) for bg in GROUNDS]
+    + [("color.provider.google-words", "color.provider.google-fill", 4.5)]
 )
 
 
@@ -131,6 +132,13 @@ def laid_over(theme: themes.Theme, name: str, ground: str) -> str:
     return "#" + "".join(
         f"{round(o * alpha + u * (1 - alpha)):02X}" for o, u in zip(over, under, strict=True)
     )
+
+
+@pytest.mark.parametrize("theme", THEMES, ids=lambda theme: theme.name)
+def test_googles_button_is_googles_own_on_every_theme(theme: themes.Theme) -> None:
+    """Its brand rules fix the colours, and its G is drawn on that fill (decision 0111)."""
+    google = [opaque(theme, f"color.provider.google-{part}") for part in ("fill", "edge", "words")]
+    assert [each.upper() for each in google] == ["#131314", "#8E918F", "#E3E3E3"]
 
 
 def test_a_tint_is_laid_over_its_ground() -> None:

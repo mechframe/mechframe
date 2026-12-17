@@ -1,6 +1,6 @@
 {
   "id": "kernel",
-  "version": "0.1.0-dev.5",
+  "version": "0.1.0-dev.6",
   "spec": "0.1",
   "status": "experimental",
   "services": [

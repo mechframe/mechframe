@@ -660,6 +660,8 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 - ID tokens are checked for issuer, audience, expiry, nonce and signature (RS256) against the provider's published keys.
 - A provider is switched on by its client id and secret: a pair the owner saves in Settings → Sign-in, sealed, the owner's alone (`kernel.oauth.manage`), wins over the host's `OAUTH_<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET` (decision 0095). Google first; Apple, Microsoft, GitHub and Discord after.
 - An outside sign-in is one factor: an account with a second factor still gives it. A new identity matching no account signs up only while sign-up is open and only when the provider says its address is verified: an unverified one makes no account, which would be pre-claiming (14.3).
+- Each provider that's on has a button on Sign in and on Create an account, drawn as that provider's own rules ask, and a row under Connected accounts on the account page (decision 0111).
+- **A browser refused at `/start` or `/callback` gets a page, never JSON:** a request whose `Accept` has `text/html` is sent to a fixed address on the site, with nothing of the request in it. Anything else gets the problem and its status (decision 0111).
 - Provider access tokens are not stored unless a module needs the provider's API. When stored, they are sealed.
 
 **Email codes and magic links**
@@ -687,7 +689,7 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 - Setting up a TOTP needs step-up and a verified address (14.3), and a confirmed TOTP is removed before another is set up, so a setup never takes away a factor that works. A new setup replaces one not yet confirmed. Confirming takes a right code, which then can't finish a sign-in, and gives 10 new recovery codes; a wrong code counts as a failed step-up (14.6). Setup and confirm give way to a reset that lands while they wait (decision 0026).
 - Removing a confirmed TOTP takes its recovery codes with it and is a second-factor reset (14.5). New recovery codes need a confirmed TOTP. Sign-in's second-factor step and step-up by TOTP lock the account before checking the code, as every route that touches an account's factor, session or token rows does (decision 0027).
 - Required for staff. Optional for members, unless the site's setting requires it.
-- Step-up: changing email, password, second factors or passkeys, linking or unlinking a provider, creating API keys, changing roles or payout details, sending an invite, and deleting the account all need a sign-in within the last 10 minutes (`require_recent_auth`).
+- Step-up: changing email, password, second factors or passkeys, linking or unlinking a provider, creating API keys, changing roles or payout details, sending an invite, and deleting the account all need a sign-in within the last 10 minutes (`require_recent_auth`). A page about to send the browser to an address that needs one asks first, at `POST /api/auth/step-up/recent`, which changes nothing (decision 0111).
 
 ### 14.5 Sessions
 
@@ -961,6 +963,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-17 | Signing in with an outside provider, on the pages (decision 0111, `dev plans/contracts/signin-pages.md` part D; VM Website's KS1 to KS5 and KS8): the buttons on Sign in and Create an account, the Connected accounts card, a page in place of JSON for a browser refused at `/start` or `/callback`, and `POST /api/auth/step-up/recent` (14.2, 14.4). The required tokens gain `color.provider.google-fill`, `-edge` and `-words`. The kernel is `0.1.0-dev.6` |
 | 2026-12-17 | Create an account's name and news box, and Send it again (decision 0104, `dev plans/contracts/signin-pages.md` parts B and C; VM Website's SI16, SI17 and SI21): the slot `auth.sign_up` (8), the event `auth.news.requested` v1 (11), the new link's wait (14.6), and what a sign-up takes and who may ask for another link (14.7). campaigns 0.1.3 fills the slot and hears the event. The kernel is `0.1.0-dev.5` |
 | 2026-12-17 | A site's own parts of the sign-in pages (decision 0103, `dev plans/contracts/signin-pages.md` part A; VM Website's SI12 to SI15): `defineSite`'s `signIn: { mark, art, signUp, copyright }` (8). The kernel is `0.1.0-dev.4` |
 | 2026-12-14 | Dates are in US order everywhere (decision 0107, the owner's pick): section 8's rules say so, and ESLint and `tests/test_us_dates.py` hold it (8) |

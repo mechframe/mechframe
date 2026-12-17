@@ -140,6 +140,9 @@
   --mf-color-brand-sheet-lilac: #E4D6F5;
   --mf-color-brand-sheet-grey: #3A3A3A;
   --mf-color-brand-sheet-rule: #E2E2E2;
+  --mf-color-provider-google-fill: #131314;
+  --mf-color-provider-google-edge: #8E918F;
+  --mf-color-provider-google-words: #E3E3E3;
   --mf-color-canvas: var(--mf-color-palette-night);
   --mf-color-rail: var(--mf-color-palette-rail);
   --mf-color-surface: var(--mf-color-palette-panel);
