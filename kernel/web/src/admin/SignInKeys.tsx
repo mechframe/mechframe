@@ -98,12 +98,18 @@ function Keys({ provider, onChanged }: { provider: ProviderKeys; onChanged: () =
       <p className="mf-settings-quiet" role="status">
         {sourceWords(provider)}
       </p>
-      <div className="mf-settings-copy">
-        <Field label="Redirect address" hint={`Add it to your ${name} app's redirect addresses, exactly as it is.`}>
-          <Input value={provider.redirect_uri} readOnly />
-        </Field>
-        <Button onClick={() => void copy()}>Copy the address</Button>
-      </div>
+      <Field
+        label="Redirect address"
+        hint={`Add it to your ${name} app's redirect addresses, exactly as it is.`}
+        className="mf-settings-copy"
+        aside={
+          <Button size="small" onClick={() => void copy()}>
+            Copy the address
+          </Button>
+        }
+      >
+        <Input value={provider.redirect_uri} readOnly />
+      </Field>
       <form
         className="mf-settings-keys"
         aria-label={`${name}'s keys`}

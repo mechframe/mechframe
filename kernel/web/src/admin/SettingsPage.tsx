@@ -6,6 +6,7 @@
  * may open its page.
  */
 import type { ReactNode } from "react";
+import { useLocation } from "react-router";
 
 import { useSession } from "../session/session";
 import { AdminPage } from "./AdminPage";
@@ -31,9 +32,12 @@ export type SettingsPageProps = {
 
 export function SettingsPage({ page, actions, children }: SettingsPageProps) {
   const session = useSession();
+  const { pathname } = useLocation();
+  // The sidebar lists only the first three, so the breadcrumb takes each tab's own name.
+  const here = SETTINGS_TABS.find((tab) => tab.to === pathname || ("under" in tab && pathname.startsWith(`${tab.to}/`)));
   const tabs = SETTINGS_TABS.filter((tab) => session.status === "signed-in" && session.can(tab.permission));
   return (
-    <AdminPage page={page} title="Settings" lead="How the site runs. Changes are written to the activity log." actions={actions}>
+    <AdminPage page={page} title="Settings" lead="How the site runs. Changes are written to the activity log." actions={actions} {...(here ? { crumb: here.label } : {})}>
       <PageTabs label="Settings" tabs={tabs} />
       <div className="mf-settings">{children}</div>
     </AdminPage>
