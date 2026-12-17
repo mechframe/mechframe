@@ -14,6 +14,11 @@
 @layer mf.base, mf.kit, mf.screens;
 
 @layer mf.screens {
+  /* The glow is wider than the art, so it's cut at the page's edge (SI22). */
+  .mf-auth {
+    overflow-x: clip;
+  }
+
   .mf-auth-header {
     border-bottom: 1px solid color-mix(in srgb, var(--mf-color-border-strong) 55%, transparent);
   }

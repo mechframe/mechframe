@@ -201,6 +201,15 @@ for (const size of WIDTHS) {
       expect(own).toContain(await computed(page, "color", "color-mix(in srgb, var(--mf-color-focus) 26%, transparent)"));
     });
 
+    test("SI22: no width scrolls sideways, the glow's included", async ({ page }) => {
+      test.skip(phone, "one run steps through every width");
+      await open(page, "/sign-in", "Sign in", LOGO);
+      for (const width of [320, 390, 768, 900, 985, 1024, 1100, 1200, 1275, 1360, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `at ${String(width)}`).toBeLessThanOrEqual(width);
+      }
+    });
+
     test("SI12 to SI15: the site's own mark, art and its line, Create an account's words and the footer's", async ({ page }) => {
       // The frame page's app draws the sign-in pages while no page is loaded again: links only.
       await page.goto("/frame.html");
