@@ -140,8 +140,9 @@ def test_the_control_edges_are_line_2_taken_toward_muted() -> None:
 def test_every_alias_resolves_and_roles_hold_no_hex() -> None:
     aliases = [t for t in TOKENS if isinstance(t.value, str) and themes.ALIAS.match(t.value)]
     # 62, plus the kernel's font, radius and motion names (K4), plus the control edge and the
-    # four pill tints (K4.4), plus info and its tint (K4.6), plus a field's fill (#101)
-    assert len(aliases) == 78
+    # four pill tints (K4.4), plus info and its tint (K4.6), plus a field's fill (#101), plus
+    # the two of the glow behind the sign-in pages' art (SI11, #265)
+    assert len(aliases) == 80
     for t in aliases:
         themes.literal(t, BY_PATH)
     # Every colour role points at the palette or an alpha, so a colour is changed in one place.
