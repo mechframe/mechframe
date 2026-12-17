@@ -75,3 +75,5 @@ Written 2026-12-08 with the backend (decision 0095). Items 4 and 8 change outcom
 6. **The keys' routes** are `GET /api/kernel/admin/oauth` and `PUT` and `DELETE /api/kernel/admin/oauth/{provider}`, for a new permission, `kernel.oauth.manage`, granted to no role (the owner's alone, as §4 asks).
 7. **§7's GitHub and Apple rows** (the verified primary address, the name kept once from Apple) are tested with those providers' changes; step 9 tests the name through the `test` provider. §7's Vitest and Playwright come with the web, after VM Website's boards (VM Website, 2026-12-08: not drawn yet).
 8. **A link refused because another account has the identity** goes back to `next` with `oauth=taken`, audited, where §2 named a JSON 409: on a browser navigation, a page that can say why reads better than raw JSON. The owner chose it on 2026-12-08, and kept item 4's refusal.
+
+**Proposed 2026-12-17, not approved yet:** items 9 (Google on `/sign-up` too, KS1) and 10 (a page, not JSON, for a browser refused at `/start` or `/callback`, KS2) are part D of `signin-pages.md`, its questions 6 and 7. They move here once the owner answers.
