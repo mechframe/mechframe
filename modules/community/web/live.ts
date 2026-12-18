@@ -28,7 +28,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "@/kernel";
 
 import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Pins, type Said, type ThreadView } from "./api";
-import { hearCount, hearPins, readChannelsAgain, readPinsAgain } from "./reads";
+import { hearCount, hearPins, readChannelsAgain, readDmsAgain, readPinsAgain } from "./reads";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -107,7 +107,8 @@ function threaded(items: MessageView[], id: string, thread: MessageView["thread"
 /**
  * A read of `slug` that began at `since`, its newest messages and the earlier ones, brought up to
  * what the socket said meanwhile, in the order it said it: what went stays gone, an edit stays, and
- * a new message is put in its place among the newest (CodeRabbit on #214).
+ * a new message is put in its place among the newest (CodeRabbit on #214). The channel's own feed,
+ * or with `thread` that thread's replies: a new message is put in the one it's in alone.
  */
 export function caughtUp(
   client: QueryClient,
@@ -115,6 +116,7 @@ export function caughtUp(
   since: number,
   newest: MessageView[],
   older: MessageView[],
+  thread: string | null = null,
 ): { newest: MessageView[]; older: MessageView[] } {
   let top = newest;
   let rest = older;
@@ -134,7 +136,7 @@ export function caughtUp(
       top = replace(top, each.message);
     } else if (rest.some((one) => one.id === each.id)) {
       rest = replace(rest, each.message);
-    } else if (each.fresh) {
+    } else if (each.fresh && each.message.thread_id === thread) {
       top = upsert(top, each.message);
     }
   }
@@ -149,8 +151,8 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     const { message } = heard;
     // A message held after an edit reads as deleted to the others; a dismissal sends it as new,
     // and it takes its placeholder's place, in the feed and as an open thread's root (Codex on #214).
+    remember(client, slug, { at: Date.now(), id: message.id, kind: "message", message, fresh: true });
     if (message.thread_id === null) {
-      remember(client, slug, { at: Date.now(), id: message.id, kind: "message", message, fresh: true });
       client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: upsert(now.items, message) } : now));
       client.setQueryData<ThreadView>(keys.thread(message.id), (now) => (now ? { ...now, root: message } : now));
     } else {
@@ -160,7 +162,7 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
   }
   if (heard.type === "message.changed") {
     const { message } = heard;
-    if (message.thread_id === null) remember(client, slug, { at: Date.now(), id: message.id, kind: "message", message, fresh: false });
+    remember(client, slug, { at: Date.now(), id: message.id, kind: "message", message, fresh: false });
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
     client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: replace(now.items, message) } : now));
     for (const [key, now] of client.getQueriesData<ThreadView>({ queryKey: ["community", "thread"] })) {
@@ -194,6 +196,8 @@ export function apply(client: QueryClient, slug: string, heard: Heard): void {
     remember(client, slug, { at: Date.now(), id: heard.id, kind: "thread", thread });
     client.setQueryData<Messages>(page, (now) => (now ? { ...now, items: threaded(now.items, heard.id, thread) } : now));
     client.setQueryData<Earlier>(earlier, (now) => (now ? { ...now, items: threaded(now.items, heard.id, thread) } : now));
+    // The open thread counts its replies over them too.
+    client.setQueryData<ThreadView>(keys.thread(heard.id), (now) => (now ? { ...now, root: { ...now.root, thread } } : now));
     return;
   }
   if (heard.type === "channels.changed") {
@@ -220,6 +224,7 @@ export function unpinned(client: QueryClient, slug: string, id: string): void {
  */
 export function applyDm(client: QueryClient, heard: DmHeard): void {
   const messages = keys.dm(heard.conversation);
+  if (heard.type === "dm.new" || heard.type === "dm.changed" || heard.type === "dm.gone") readDmsAgain(client, heard.conversation);
   if (heard.type === "dm.new") {
     const { message } = heard;
     client.setQueryData<Messages>(messages, (now) => (now ? { ...now, items: upsert(now.items, message) } : now));

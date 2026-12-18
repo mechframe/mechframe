@@ -12,8 +12,10 @@
  */
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defineModule } from "@/kernel";
 import { renderApp, testUser } from "@/kernel/testing";
 
 import type { AdminChannel, ChannelCard, Community, MessageView, Messages, PinView } from "../../web/api";
@@ -1609,6 +1611,128 @@ describe("the Community page", () => {
       expect(asks).toBe(2);
     });
     expect(within(thread).queryByText(/This thread isn.t here any more/)).toBeNull();
+  });
+
+  it("keeps what's heard of a thread's replies while it's first read: a new one, an edit and a delete", async () => {
+    let finish: (answer: Answer) => void = () => undefined;
+    const root = message("m1", { thread: { count: 3, last_at: new Date().toISOString() } });
+    const early = new Date(Date.now() - 60_000).toISOString();
+    const reply = (id: string, given: Partial<MessageView> = {}) => message(id, { thread_id: "m1", at: early, ...given });
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: page([root]),
+      "GET /api/community/messages/m1/thread": () => new Promise<Answer>((done) => (finish = done)),
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community] });
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    const feed = await screen.findByRole("list", { name: "Messages in #general" });
+    expect(await within(feed).findByText("Words of m1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    live.hear({ type: "message.new", channel: "general", message: reply("r4", { at: new Date().toISOString() }) });
+    live.hear({ type: "message.changed", channel: "general", message: reply("r2", { html: "<p>Better words</p>" }) });
+    live.hear({ type: "message.gone", channel: "general", id: "r3" });
+    // Another thread's, heard meanwhile too: not this one's.
+    live.hear({ type: "message.new", channel: "general", message: message("x1", { thread_id: "m9" }) });
+    act(() => {
+      // Answered before any of that.
+      finish({ status: 200, body: { channel: "general", root, items: [reply("r1"), reply("r2"), reply("r3")] } });
+    });
+    expect(await within(thread).findByText("Words of r1")).toBeInTheDocument();
+    expect(within(thread).getByText("Words of r4")).toBeInTheDocument();
+    expect(within(thread).getByText("Better words")).toBeInTheDocument();
+    expect(within(thread).queryByText("Words of r3")).toBeNull();
+    expect(within(thread).queryByText("Words of x1")).toBeNull();
+    // Replies are the thread's alone: the channel's feed has none, read again or not.
+    expect(within(feed).queryByText("Words of r4")).toBeNull();
+  });
+
+  it("keeps a reply heard while the thread is read again, and out of the channel's feed", async () => {
+    let finish: (answer: Answer) => void = () => undefined;
+    let reads = 0;
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    const answer: Answer = { status: 200, body: { channel: "general", root, items: [message("r1", { thread_id: "m1" })] } };
+    let finishPage: (answer: Answer) => void = () => undefined;
+    let pages = 0;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: () => {
+        pages += 1;
+        return pages === 1 ? page([root]) : new Promise<Answer>((done) => (finishPage = done));
+      },
+      "GET /api/community/messages/m1/thread": () => {
+        reads += 1;
+        return reads === 1 ? answer : new Promise<Answer>((done) => (finish = done));
+      },
+    });
+    const { queryClient } = renderApp({ path: "/community/general?thread=m1", modules: [community] });
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(thread).findByText("Words of r1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    act(() => {
+      void queryClient.invalidateQueries({ queryKey: ["community", "thread", "m1"] });
+      void queryClient.invalidateQueries({ queryKey: ["community", "page", "general"] });
+    });
+    await waitFor(() => {
+      expect([reads, pages]).toEqual([2, 2]);
+    });
+    live.hear({ type: "message.new", channel: "general", message: message("r2", { thread_id: "m1" }) });
+    expect(await within(thread).findByText("Words of r2")).toBeInTheDocument();
+    await act(async () => {
+      finish(answer);
+      finishPage(page([root]));
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    expect(within(thread).getByText("Words of r2")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Messages in #general" })).queryByText("Words of r2")).toBeNull();
+  });
+
+  it("counts a reply heard in the open thread's own line", async () => {
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: page([root]),
+      "GET /api/community/messages/m1/thread": { status: 200, body: { channel: "general", root, items: [message("r1", { thread_id: "m1" })] } },
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community] });
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(thread).findByText("1 reply")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    live.hear({ type: "message.new", channel: "general", message: message("r2", { thread_id: "m1" }) });
+    live.hear({ type: "thread.changed", channel: "general", id: "m1", count: 2, last_at: new Date().toISOString() });
+    expect(await within(thread).findByText("Words of r2")).toBeInTheDocument();
+    expect(within(thread).getByText("2 replies")).toBeInTheDocument();
+  });
+
+  it("holds the Fire pill's place till it comes, where something on the site draws one", async () => {
+    let load: (part: { default: () => ReactNode }) => void = () => undefined;
+    const reacting = defineModule({
+      id: "reacting",
+      routes: { public: [], member: [], admin: [] },
+      slots: { "content.reactions": [{ id: "row", lazy: () => new Promise((done) => (load = done)) }] },
+    });
+    const answers = { [OVERVIEW]: overview([card("general")]), [messagesOf("general")]: page([message("m1"), message("m2", { held: true, mine: true })]) };
+    routed(answers);
+    const reactive = renderApp({ path: "/community/general", modules: [community, reacting] });
+    const words = await screen.findByText("Words of m1");
+    const places = reactive.container.querySelectorAll(".mf-community-fire");
+    // A held message has no reactions, so no place for them.
+    expect(places).toHaveLength(1);
+    expect(words.closest("li")).toContainElement(places[0] as HTMLElement);
+    expect(places[0]).toBeEmptyDOMElement();
+    await act(async () => {
+      load({ default: () => <button type="button">Fire, 3</button> });
+      await Promise.resolve();
+    });
+    expect(places[0]).toContainElement(await screen.findByRole("button", { name: "Fire, 3" }));
+    reactive.unmount();
+
+    routed(answers);
+    const plain = renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    expect(plain.container.querySelector(".mf-community-fire")).toBeNull();
   });
 
   it("stops showing a thread that's gone when it's read again", async () => {

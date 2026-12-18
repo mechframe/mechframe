@@ -124,6 +124,27 @@ function tint(page: Page, token: string, percent: number): Promise<string> {
   return computed(page, "background-color", `color-mix(in srgb, var(--mf-color-${token}) ${String(percent)}%, transparent)`);
 }
 
+/** How strong `locator`'s words are on its own ground (WCAG 1.4.3). axe passes over what a screen
+ * reader doesn't hear, as a person's initials are, so it's worked out here. */
+async function ratioOf(locator: Locator): Promise<number> {
+  return locator.evaluate((node) => {
+    const brush = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (!brush) throw new Error("No canvas");
+    const light = (colour: string) => {
+      brush.fillStyle = colour;
+      brush.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0] = Array.from(brush.getImageData(0, 0, 1, 1).data, (part) => {
+        const value = part / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+    };
+    const { color, backgroundColor } = getComputedStyle(node);
+    const [words, ground] = [light(color), light(backgroundColor)];
+    return Math.max(words, ground) / Math.min(words, ground);
+  });
+}
+
 /** One line of `locator`'s font at its line height, in pixels. */
 async function lineOf(locator: Locator): Promise<number> {
   return locator.evaluate((found) => {
@@ -554,9 +575,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
           "font-weight": "800",
           "font-size": "14px",
           "background-color": tokens.accent,
-          color: tokens.canvas,
+          color: tokens.onAccent,
         });
         expect.soft(await styleOf(artists.nth(1).locator(".mf-community-initials"), ["background-color"]), at).toEqual({ "background-color": tokens.accent2 });
+        // Every one of them strong enough to read, in either colour.
+        for (const k of [0, 1]) expect.soft(await ratioOf(artists.nth(k).locator(".mf-community-initials")), `an Artist's initials, ${at}`).toBeGreaterThanOrEqual(4.5);
         expect.soft(await styleOf(artists.nth(0).getByText("J Tone", { exact: true }), ["color", "font-weight", "font-size"]), at).toEqual({ color: tokens.strong, "font-weight": "500", "font-size": "17px" });
         expect.soft(await styleOf(people.getByText("120 members"), ["color"]), at).toEqual({ color: tokens.text });
         expect.soft(await styleOf(people.getByText("3 online now"), ["color"]), at).toEqual({ color: tokens.text });
@@ -578,11 +601,12 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         width: "40px",
         height: "40px",
         "background-color": tokens.accent,
-        color: tokens.canvas,
+        color: tokens.onAccent,
         "font-family": display,
         "font-weight": "800",
         "font-size": "17px",
       });
+      expect.soft(await ratioOf(mark), `the site's initials, ${at}`).toBeGreaterThanOrEqual(4.5);
       const automatic = release.locator(".mf-community-badge");
       expect.soft(await styleOf(automatic, ["font-size", "font-weight", "padding-top", "padding-left", "color", "background-color"]), at).toEqual({
         "font-size": "13px",
@@ -1551,6 +1575,131 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       node.style.minHeight = `${String(node.offsetHeight + 100)}px`;
     });
     await expect.poll(fromEnd, { timeout: 3000 }).toBeLessThan(2);
+  });
+
+  // CM38: a message's reactions are a part that loads and then reads, so they come after its words.
+  test(`nothing moves when a message's reactions come (${name})`, async ({ page }) => {
+    const scene: Scene = { member: false };
+    await standIns(page, () => scene);
+    await page.addInitScript(() => {
+      const seen: { value: number; what: string[] }[] = [];
+      Object.assign(window, { shifts: seen });
+      new PerformanceObserver((list) => {
+        for (const each of list.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null }[] })[]) {
+          seen.push({ value: each.value, what: each.sources.map(({ node }) => (node instanceof Element ? node.className || node.tagName : "text")) });
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    for (const member of [false, true]) {
+      scene.member = member;
+      if (member) await signInMember(page, "community-boards-reactions");
+      for (const width of [360, 390, 768, 1280, 1440]) {
+        const at = `${member ? "a member's" : "a visitor's"}, at ${String(width)}px`;
+        await page.setViewportSize({ width, height: 900 });
+        let load: () => void = () => undefined;
+        const loaded = new Promise<void>((done) => {
+          load = done;
+        });
+        let answer: () => void = () => undefined;
+        const answered = new Promise<void>((done) => {
+          answer = done;
+        });
+        const part = /\/assets\/ReactionRow-[^/]+\.js$/;
+        const read = (url: URL) => url.pathname === "/api/reactions";
+        let parts = 0;
+        let reads = 0;
+        await page.route(part, async (route) => {
+          parts += 1;
+          await loaded;
+          await route.continue();
+        });
+        await page.route(read, async (route) => {
+          reads += 1;
+          await answered;
+          const ids = new URL(route.request().url()).searchParams.getAll("id");
+          await route.fulfill({ json: { palette: PALETTE, items: ids.map((id) => ({ id, counts: { fire: 3 }, mine: [] })) } });
+        });
+        await page.goto("/community/general");
+        await theme(page, name, canvas);
+        const feed = page.getByRole("list", { name: "Messages in #general" });
+        await expect(feed.getByRole("listitem").first()).toBeVisible();
+        const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await settled();
+        // Every message and each thing in its row of actions but the pill, where it's drawn.
+        const places = () =>
+          feed.evaluate((list) =>
+            Array.from(list.querySelectorAll("li, .mf-community-act"), (node) => {
+              const { x, y, width: wide, height } = node.getBoundingClientRect();
+              return [x, y, wide, height];
+            }),
+          );
+        // To a pixel: a font may draw a figure a part of one wider than the place held for it, as CI's does.
+        const elsewhere = (now: number[][], then: number[][]) =>
+          now.flatMap((box, k) => (box.every((side, n) => Math.abs(side - (then[k]?.[n] ?? Number.NaN)) <= 1) ? [] : [{ was: then[k], is: box }]));
+        await expect.poll(() => parts, { message: `the part is asked for, ${at}` }).toBeGreaterThan(0);
+        const before = await places();
+        expect(before.length, `what's beside and under the pills, ${at}`).toBeGreaterThan(4);
+        await page.evaluate(() => {
+          (window as unknown as { shifts: unknown[] }).shifts.length = 0;
+        });
+        load();
+        await expect.poll(() => reads, { message: `the counts are asked for, ${at}` }).toBe(member ? 5 : 4);
+        await settled();
+        expect.soft(elsewhere(await places(), before), `once the part has loaded, ${at}`).toEqual([]);
+        answer();
+        await expect(feed.getByRole("button", { name: "Fire, 3" })).toHaveCount(member ? 5 : 4);
+        await settled();
+        expect.soft(elsewhere(await places(), before), `once the counts are in, ${at}`).toEqual([]);
+        const moved = await page.evaluate(() => (window as unknown as { shifts: { value: number; what: string[] }[] }).shifts);
+        expect.soft(moved.reduce((sum, { value }) => sum + value, 0), `${at}: ${JSON.stringify(moved)}`).toBe(0);
+        await page.unroute(part);
+        await page.unroute(read);
+      }
+    }
+  });
+
+  // As a channel's feed, above (CM16): a conversation opens at its newest and stays there as its foot
+  // grows, though not when the reader has gone back up it.
+  test(`a conversation stays at its newest message as its foot grows (${name})`, async ({ page }) => {
+    const scene: Scene = { member: true, directMessages: true, dms: {} };
+    await standIns(page, () => scene);
+    await signInMember(page, "community-boards-dm-end");
+    const many = Array.from({ length: 40 }, (_, k) => message(k, { author: J_TONE, html: WORDS }));
+    await page.route(
+      (url) => url.pathname === `/api/community/dms/${C1}/messages`,
+      (route) => route.fulfill({ json: { items: many, before: null } }),
+    );
+    for (const size of WIDTHS) {
+      const at = `${String(size.width)}px`;
+      await page.setViewportSize(size);
+      await page.goto(`/community/messages/${C1}`);
+      await theme(page, name, canvas);
+      const conversation = page.getByRole("region", { name: "Conversation with J Tone" });
+      await expect(conversation.getByRole("listitem").last()).toBeVisible();
+      const feed = conversation.locator(".mf-community-feed");
+      expect(await feed.evaluate((node) => node.scrollHeight - node.clientHeight), `there's more than fits, ${at}`).toBeGreaterThan(50);
+      const fromEnd = () => feed.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+      await expect.poll(fromEnd, { timeout: 3000, message: `opened, ${at}` }).toBeLessThan(2);
+      // Replying puts a line over the message box.
+      await act(conversation.getByRole("listitem").last(), "Reply").click();
+      await expect(conversation.getByText("Replying to J Tone")).toBeVisible();
+      await expect.poll(fromEnd, { timeout: 3000, message: `replying, ${at}` }).toBeLessThan(2);
+      // And a foot taller than the 80px that count as the end.
+      const grow = (by: number) =>
+        conversation.locator(".mf-community-foot").evaluate((node: HTMLElement, more) => {
+          node.style.minHeight = `${String(node.offsetHeight + more)}px`;
+        }, by);
+      await grow(120);
+      await expect.poll(fromEnd, { timeout: 3000, message: `its foot grown, ${at}` }).toBeLessThan(2);
+      // Back up it, the reader's place is theirs.
+      await feed.evaluate((node) => {
+        node.scrollTop = 100;
+      });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await grow(60);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      expect(await feed.evaluate((node) => node.scrollTop), `up it, ${at}`).toBe(100);
+    }
   });
 
   test(`Messages sits as VM Website's Messages board draws it (${name})`, async ({ page }) => {
