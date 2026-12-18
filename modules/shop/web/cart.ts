@@ -188,7 +188,10 @@ export function keepCheckout(key: string): void {
   }
 }
 
-/** The stored key removed while it's still `key`: another tab's since stays (cubic on #274). */
+/** The stored key removed while it's still `key`: another tab's since stays (cubic on #274).
+ * Best effort, as `keepCheckoutIfNone`: storage has no lock across tabs, so a key another
+ * tab writes between the read and the removal can go. Its hold then lapses on its own,
+ * within half an hour, and the next checkout from that tab is refused only until then. */
 function removeIfStill(key: string | null): void {
   if (key === null) return;
   try {
