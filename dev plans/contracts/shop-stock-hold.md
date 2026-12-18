@@ -3,7 +3,7 @@ feature: a buyer who backs out gets their stock back, payments 0.1.6 and shop 0.
 status: approved
 approved: 2026-12-18, the owner's two answers, each as recommended ("Back, and next checkout"; "Say it's held")
 plan: VM Website's `dev plans/2026-12-17-ask-shop-public-reads.md` (SP13); the owner picked SP13 on 2026-12-18
-pr: (at push)
+pr: "#274"
 ---
 
 # Contract: a buyer who backs out gets their stock back (SP13)
