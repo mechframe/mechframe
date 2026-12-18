@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderApp, testUser } from "../../testing";
 import { problem, routedFetch, type Answer } from "../test-fetch";
-import { sourceWords } from "./SignInKeys";
 
 const PAGE = "/admin/settings/sign-in";
 const PUT = "PUT /api/kernel/admin/oauth/google";
@@ -29,10 +28,17 @@ function answers(more: Record<string, Answer | ((request: Request) => Answer)> =
 const sentTo = (sent: Request[], method: string) => sent.filter((request) => request.method === method && request.url.includes("/api/kernel/admin/oauth/google"));
 
 describe("Settings → Sign-in", () => {
-  it.each(["none", "environment", "settings"] as const)("says where the keys in use come from: %s", async (source) => {
+  it.each([
+    ["none", "Google is off. Save its keys here, or set OAUTH_GOOGLE_CLIENT_ID and OAUTH_GOOGLE_CLIENT_SECRET on the host."],
+    [
+      "environment",
+      "Google is on, with the host's keys: client id 123.apps, from OAUTH_GOOGLE_CLIENT_ID and OAUTH_GOOGLE_CLIENT_SECRET. Keys saved here would be used instead.",
+    ],
+    ["settings", "Google is on, with the keys saved here."],
+  ] as const)("says where the keys in use come from: %s", async (source, words) => {
     answers({ "GET /api/kernel/admin/oauth": keys({ source, client_id: source === "none" ? "" : "123.apps" }) });
     renderApp({ path: PAGE, session: owner });
-    expect(await screen.findByText(sourceWords({ ...google, source }))).toHaveAttribute("role", "status");
+    expect(await screen.findByText(words)).toHaveAttribute("role", "status");
     expect(screen.getByRole("link", { name: "Sign-in" })).toHaveAttribute("aria-current", "page");
     // A saved pair's id is there to keep; the host's is the host's.
     expect(screen.getByLabelText("Client id")).toHaveValue(source === "settings" ? "123.apps" : "");
@@ -105,6 +111,25 @@ describe("Settings → Sign-in", () => {
     expect(await screen.findByText("Google's saved keys are removed.")).toBeInTheDocument();
     expect(sentTo(sent, "DELETE")).toHaveLength(1);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("brings the host's keys back once the saved pair is removed", async () => {
+    let removed = false;
+    answers({
+      "GET /api/kernel/admin/oauth": () => (removed ? keys({ source: "environment", client_id: "host.apps" }) : keys({ source: "settings", client_id: "saved.apps" })),
+      "DELETE /api/kernel/admin/oauth/google": () => {
+        removed = true;
+        return { status: 204 };
+      },
+    });
+    renderApp({ path: PAGE, session: owner });
+    expect(await screen.findByLabelText("Client id")).toHaveValue("saved.apps");
+    await userEvent.click(screen.getByRole("button", { name: "Remove the saved keys" }));
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Remove Google's keys?" })).getByRole("button", { name: "Remove the keys" }));
+    expect(await screen.findByText(/^Google is on, with the host's keys: client id host\.apps,/)).toHaveAttribute("role", "status");
+    expect(screen.getByLabelText("Client id")).toHaveValue("");
+    expect(screen.getByLabelText("Client secret")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Remove the saved keys" })).toBeNull();
   });
 
   it("copies the redirect address, or says to select it", async () => {

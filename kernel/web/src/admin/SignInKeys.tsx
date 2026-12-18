@@ -7,7 +7,8 @@
  *
  * The secret is write-only: the page says where the keys in use come from and
  * shows the client id, which is no secret, so the owner can tell which app it
- * is. Saving and removing need a recent sign-in, which the step-up dialog asks
+ * is: a saved pair's in its field, to keep, and the host's in the words, since
+ * the field is for a pair saved here. Saving and removing need a recent sign-in, which the step-up dialog asks
  * for. The redirect address is there to copy: a provider refuses a sign-in that
  * comes back to any other.
  */
@@ -31,10 +32,10 @@ import { SettingsPage } from "./SettingsPage";
 type ProviderKeys = components["schemas"]["ProviderKeys"];
 
 /** Where the keys in use come from, as the page says it. */
-export function sourceWords({ id, name, source }: Pick<ProviderKeys, "id" | "name" | "source">): string {
+export function sourceWords({ id, name, source, client_id }: Pick<ProviderKeys, "id" | "name" | "source" | "client_id">): string {
   const host = `OAUTH_${id.toUpperCase()}_CLIENT_ID and OAUTH_${id.toUpperCase()}_CLIENT_SECRET`;
   if (source === "settings") return `${name} is on, with the keys saved here.`;
-  if (source === "environment") return `${name} is on, with the host's keys, ${host}. Keys saved here would be used instead.`;
+  if (source === "environment") return `${name} is on, with the host's keys: client id ${client_id}, from ${host}. Keys saved here would be used instead.`;
   return `${name} is off. Save its keys here, or set ${host} on the host.`;
 }
 

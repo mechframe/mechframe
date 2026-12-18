@@ -112,9 +112,16 @@ test("the owner finds the address to register and saves Google's keys in Setting
   await expect(page.getByText("The address is copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
 
-  const on = { providers: [{ id: "google", name: "Google", source: "settings", client_id: "123.apps.test", unreadable: false, redirect_uri: address }] };
-  await page.route("**/api/kernel/admin/oauth/google", (route) => route.fulfill({ json: on }));
-  await page.route("**/api/kernel/admin/oauth", (route) => route.fulfill({ json: on }));
+  const google = { id: "google", name: "Google", unreadable: false, redirect_uri: address };
+  const on = { providers: [{ ...google, source: "settings", client_id: "123.apps.test" }] };
+  const off = { providers: [{ ...google, source: "none", client_id: "" }] };
+  let removed = false;
+  await page.route("**/api/kernel/admin/oauth/google", async (route) => {
+    if (route.request().method() !== "DELETE") return route.fulfill({ json: on });
+    removed = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/kernel/admin/oauth", (route) => route.fulfill({ json: removed ? off : on }));
   await page.getByLabel("Client id").fill("123.apps.test");
   await page.getByLabel("Client secret").fill("typed-secret-e2e");
   await page.getByRole("button", { name: "Save the keys" }).click();
@@ -133,8 +140,15 @@ test("the owner finds the address to register and saves Google's keys in Setting
     }
   }
   await page.getByRole("button", { name: "Remove the saved keys" }).click();
-  await expect(page.getByRole("dialog", { name: "Remove Google's keys?" })).toBeVisible();
+  const asked = page.getByRole("dialog", { name: "Remove Google's keys?" });
+  await expect(asked).toBeVisible();
   expect(await axe(page)).toEqual([]);
+  await asked.getByRole("button", { name: "Remove the keys" }).click();
+  await expect(page.getByText("Google's saved keys are removed.")).toBeVisible();
+  await expect(asked).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
+  await expect(page.getByLabel("Client id")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Remove the saved keys" })).toBeHidden();
 });
 
 // --- the boards ---------------------------------------------------------------

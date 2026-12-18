@@ -34,7 +34,9 @@ export function SettingsPage({ page, actions, children }: SettingsPageProps) {
   const session = useSession();
   const { pathname } = useLocation();
   // The sidebar lists only the first three, so the breadcrumb takes each tab's own name.
-  const here = SETTINGS_TABS.find((tab) => tab.to === pathname || ("under" in tab && pathname.startsWith(`${tab.to}/`)));
+  // A trailing slash opens the same page, so it matches as the tab's own address.
+  const path = pathname.replace(/\/$/, "");
+  const here = SETTINGS_TABS.find((tab) => tab.to === path || ("under" in tab && path.startsWith(`${tab.to}/`)));
   const tabs = SETTINGS_TABS.filter((tab) => session.status === "signed-in" && session.can(tab.permission));
   return (
     <AdminPage page={page} title="Settings" lead="How the site runs. Changes are written to the activity log." actions={actions} {...(here ? { crumb: here.label } : {})}>

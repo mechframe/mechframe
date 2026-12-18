@@ -18,6 +18,8 @@ it.each([
   ["/admin/settings/system", "System"],
   ["/admin/settings/ai", "AI"],
   ["/admin/settings/sign-in", "Sign-in"],
+  // A trailing slash opens the same page, so it ends in the same name.
+  ["/admin/settings/sign-in/", "Sign-in"],
   ["/admin/settings/writing", "Writing"],
   ["/admin/settings/writing/styles/new", "Writing"],
 ])("%s ends its breadcrumb in %s", async (path, last) => {
