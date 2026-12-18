@@ -178,33 +178,38 @@ export function keptCheckout(): string | null {
 
 /** The checkout just started, kept in place of the last. */
 export function keepCheckout(key: string): void {
+  const before = keptCheckout();
   keptInMemory = key;
   try {
     keyStorage()?.setItem(CHECKOUT_KEY, key);
   } catch {
     keyInMemory = true; // full or blocked: the page keeps it from now on
-    try {
-      window.localStorage.removeItem(CHECKOUT_KEY); // not the one before it, next visit
-    } catch {
-      // blocked: nothing kept there
-    }
+    removeIfStill(before); // not the one before it, next visit
   }
 }
 
-/** `key` kept when this browser keeps none (the page that kept it is gone), never over another. */
+/** The stored key removed while it's still `key`: another tab's since stays (cubic on #274). */
+function removeIfStill(key: string | null): void {
+  if (key === null) return;
+  try {
+    if (window.localStorage.getItem(CHECKOUT_KEY) === key) window.localStorage.removeItem(CHECKOUT_KEY);
+  } catch {
+    // blocked: nothing kept there
+  }
+}
+
+/** `key` kept when this browser keeps none (the page that kept it is gone). Best effort across
+ * tabs: storage has no lock, so another tab's key written this instant can be replaced. */
 export function keepCheckoutIfNone(key: string): void {
   if (keptCheckout() === null && ORDER_KEY.test(key)) keepCheckout(key);
 }
 
 /** The kept key forgotten; given `key`, only while it's that one. */
 export function forgetCheckout(key?: string): void {
-  if (key !== undefined && keptCheckout() !== key) return;
+  const kept = keptCheckout();
+  if (key !== undefined && kept !== key) return;
   keptInMemory = null;
-  try {
-    window.localStorage.removeItem(CHECKOUT_KEY);
-  } catch {
-    // blocked: nothing kept there
-  }
+  removeIfStill(kept);
 }
 
 /** The cart in this browser, the same in every tab, with what changes it. */
