@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithKernel } from "@/kernel/testing";
 
-import { CHECKOUT_KEY } from "../../web/cart";
-import { useBackFromCheckout, useCheckout, useOrderView, useQuote } from "../../web/public";
+import { CART_KEY, CHECKOUT_KEY } from "../../web/cart";
+import { useBackFromCheckout, useCart, useCheckout, useOrderView, useQuote } from "../../web/public";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const FIRST = "Key1-abcdefghijklmnopqrstuvwxyz1";
@@ -46,6 +46,11 @@ function CheckoutProbe() {
       <p>{checkout.isSuccess ? "Sent to Stripe" : "Not yet"}</p>
     </div>
   );
+}
+
+function CartCount() {
+  const cart = useCart();
+  return <p>{`${String(cart.count)} in the cart`}</p>;
 }
 
 function BackProbe() {
@@ -94,14 +99,16 @@ describe("the last checkout, kept in this browser", () => {
     });
   });
 
-  it("is ended by Stripe's Back link, which then leaves the address", async () => {
+  it("is ended by Stripe's Back link, which then leaves the address and keeps the key", async () => {
+    // 204 says nothing of whether Stripe ended it (cubic on #274): the key stays, so a
+    // checkout still open is ended by the next one; an ended one's key counts for nothing.
     window.localStorage.setItem(CHECKOUT_KEY, FIRST);
     const asked: Asked[] = [];
     vi.stubGlobal("fetch", site([], asked));
     renderWithKernel(<BackProbe />, { path: `/marketplace/cart?back=${FIRST}&from=stripe` });
     expect(await screen.findByText("At ?from=stripe")).toBeInTheDocument();
     expect(asked).toEqual([{ route: "POST /api/shop/checkout/end", body: { key: FIRST } }]);
-    expect(window.localStorage.getItem(CHECKOUT_KEY)).toBeNull();
+    expect(window.localStorage.getItem(CHECKOUT_KEY)).toBe(FIRST);
   });
 
   it("asks nothing on a cart page that wasn't come back to from Stripe", async () => {
@@ -145,7 +152,9 @@ describe("the last checkout, kept in this browser", () => {
   });
 
   // Last: a full storage turns this file's shop store to memory for the rest of it.
-  it("is kept in memory when the browser's storage is full (cubic on #274)", async () => {
+  it("is kept in memory when the browser's storage is full, the cart there kept too (cubic on #274)", async () => {
+    // A cart no part of this page has read yet: a checkout started from a product's page.
+    window.localStorage.setItem(CART_KEY, JSON.stringify([{ variant_id: A, quantity: 3 }]));
     const asked: Asked[] = [];
     vi.stubGlobal("fetch", site([SECOND, FIRST], asked));
     const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -156,6 +165,8 @@ describe("the last checkout, kept in this browser", () => {
     await user.click(screen.getByRole("button", { name: "Check out" }));
     expect(await screen.findByText("Sent to Stripe")).toBeInTheDocument();
     full.mockRestore();
+    renderWithKernel(<CartCount />);
+    expect(screen.getByText("3 in the cart")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Check out" }));
     await waitFor(() => {
       const checkouts = asked.filter((each) => each.route === "POST /api/shop/checkout").map((each) => each.body);

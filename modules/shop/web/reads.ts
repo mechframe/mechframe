@@ -107,10 +107,10 @@ export function useCheckout() {
 /**
  * For the cart page. Back from Stripe's page by its Back link (`?back=<key>`):
  * that checkout ended and its stock given back once Stripe has ended the page,
- * `back` taken out of the address, the kept key forgotten and the quote asked
- * again. A checkout Stripe won't end (paid meanwhile) keeps its hold. If the
- * site can't be reached, the key stays kept: the quote still counts its hold
- * as the buyer's, and their next checkout ends it.
+ * `back` taken out of the address and the quote asked again. A checkout Stripe
+ * won't end (paid meanwhile, or Stripe or the site unreachable) keeps its hold;
+ * its key stays kept, so the quote still counts that hold as the buyer's and
+ * their next checkout ends it.
  */
 export function useBackFromCheckout(): void {
   const [params, setParams] = useSearchParams();
@@ -121,14 +121,14 @@ export function useBackFromCheckout(): void {
     if (back === null || ending.current === back) return;
     ending.current = back;
     void (async () => {
-      let ended = false;
       try {
         await api.POST(CHECKOUT_END, { body: { key: back } });
-        ended = true;
       } catch {
-        // Not a key, or the site couldn't be reached: the key stays for the next checkout.
+        // Not a key, or the site couldn't be reached: its key stays, for the next checkout.
       }
-      if (ended) forgetCheckout(back);
+      // The key stays kept either way: 204 doesn't say whether Stripe ended the page
+      // (cubic on #274). One still open is ended by the next checkout; an ended one's
+      // key counts for nothing, and the next checkout or the thank-you page drops it.
       await queryClient.invalidateQueries({ queryKey: ["post", QUOTE] });
       setParams(
         (now) => {
