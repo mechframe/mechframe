@@ -92,6 +92,8 @@ PAID_EVENT = "shop.order.paid"
 PURPOSE_PREFIX = f"{ORDER_TYPE}:"
 PER_PAGE = 40
 ADMIN_PER_PAGE = 50
+#: How many categories one read of the kernel's terms takes.
+_TERMS_A_READ = 500
 #: The most orders an export holds.
 MAX_EXPORT = 5000
 #: How long a checkout waits for another's hold on the same variant before it
@@ -980,6 +982,7 @@ async def cards(
     for row in products:
         each = variants[row.id]
         sold_out = all(available(v) == 0 for v in each)
+        price = min((v.price for v in each), default=0)
         shown.append(
             {
                 "id": str(row.id),
@@ -987,13 +990,16 @@ async def cards(
                 "title": row.title,
                 "line": row.line,
                 "path": path_of(row.slug),
-                "price": min((v.price for v in each), default=0),
+                "price": price,
+                # Some variant costs more: a card says "From" (SP12).
+                "price_varies": any(v.price > price for v in each),
                 "currency": money,
                 "picture": next(iter(pictures[row.id]), None),
                 "category": terms[row.id][0],
                 "tags": terms[row.id][1],
                 "sold_out": sold_out,
                 "preorder": any(v.preorder for v in each),
+                "updated_at": row.updated_at.isoformat(),
             }
         )
     return shown
@@ -1063,6 +1069,42 @@ async def newest(
         )
     )
     return rows[:limit], len(rows) > limit
+
+
+async def live_products(db: AsyncSession, *, category: str | None = None) -> list[dict[str, Any]]:
+    """Every live product's card, newest published first, its `updated_at` a
+    `datetime`: for a site's own server copy and sitemap (SP10)."""
+    statement = select(Product).where(lifecycle.visible(Product))
+    if category:
+        statement = statement.where(
+            Product.id.in_(taxonomy.tagged(CONTENT_TYPE, CATEGORY, category))
+        )
+    rows = list(
+        await db.scalars(statement.order_by(Product.published_at.desc(), Product.id.desc()))
+    )
+    changed = {str(row.id): row.updated_at for row in rows}
+    return [{**card, "updated_at": changed[card["id"]]} for card in await cards(db, rows)]
+
+
+async def live_categories(db: AsyncSession) -> list[dict[str, str]]:
+    """The categories with a live product, in the order staff set (SP11)."""
+    found = taxonomy.vocabulary(CATEGORY)
+    if found is None:
+        return []
+    ids = list(await db.scalars(select(Product.id).where(lifecycle.visible(Product))))
+    held = {category["slug"] for category, _ in (await terms_of(db, ids)).values() if category}
+    out: list[dict[str, str]] = []
+    cursor: str | None = None
+    while True:
+        listed = await taxonomy.listed(db, found, cursor=cursor, limit=_TERMS_A_READ)
+        out.extend(
+            {"slug": term["slug"], "label": term["label"]}
+            for term in listed["items"]
+            if term["slug"] in held
+        )
+        cursor = listed["next_cursor"]
+        if cursor is None:
+            return out
 
 
 async def page_of(
