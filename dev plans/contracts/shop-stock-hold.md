@@ -20,22 +20,22 @@ Stock only goes back once Stripe has ended the page, so nothing sells twice.
 
 ## 2. Interfaces
 
-**payments, `payments.public`:** `await end(db, checkout_id) -> bool`. It ends an open checkout early: it locks the row, asks Stripe to expire the session (`POST /v1/checkout/sessions/{id}/expire`), marks the row `expired` and emits `payments.checkout.expired` once, as Stripe's own notice would. It answers False, and changes nothing, when the row isn't open or Stripe won't end it: Stripe ends only an open session, so a paid one stays paid. Stripe being unreachable also answers False, and is logged. Stripe's own `checkout.session.expired` notice for that session arrives later and finds the row not open, so it changes nothing.
+**payments, `payments.public`:** `await end(db, checkout_id) -> bool`. It ends an open checkout early: it locks the row, asks Stripe to expire the session (`POST /v1/checkout/sessions/{id}/expire`), marks the row `expired` and emits `payments.checkout.expired` once, as Stripe's own notice would. It answers False, and changes nothing, when the row isn't open or Stripe won't end it: Stripe ends only an open session, so a paid one stays paid. Stripe being unreachable also answers False, and is logged. A refusal for a session Stripe has ended already (its deadline passed, or an earlier end whose transaction rolled back) is read back, and the row follows Stripe: True. Stripe's own `checkout.session.expired` notice for that session arrives later and finds the row not open, so it changes nothing.
 
 **shop, HTTP (`/api/shop`):**
 
 | Route | What changes |
 | --- | --- |
-| `POST /checkout` | Answers `{url, key}`. The `key` is the order's own key, the one in the thank-you address. It may send `replaces: <key>`, the key the browser kept from its last checkout: if that order is still pending, its checkout is ended (`payments.end`) and its stock given back first, in the same transaction. If Stripe won't end it, its hold stays and the checkout goes on as today, 409 `shop.sold_out` if short. Stripe's cancel address is now `<path>/cart?back=<key>`. |
+| `POST /checkout` | Answers `{url, key}`. The `key` is the order's own key, the one in the thank-you address. It may send `replaces: <key>`, the key the browser kept from its last checkout: if that order is still pending, its checkout is ended (`payments.end`) and its stock given back first, in a transaction of its own, committed before the new checkout starts. A new checkout refused then leaves the old one ended, and the two never hold locks on each other's variants at once (cubic and Codex on #274). If Stripe won't end it, its hold stays and the checkout goes on as today, 409 `shop.sold_out` if short. Stripe's cancel address is now `<path>/cart?back=<key>`. |
 | `POST /quote` | It may send `replaces`, and the buyer's own pending order's hold then counts as available. The quote ends nothing. Each line gains `held: int`: how many of it other open checkouts hold now (0 when stock is unlimited). |
-| `POST /checkout/end` `{key}` | New, public, `rate_limit("20/10m")`, answers 204. It ends the pending order's checkout and gives its stock back. Any other key or state: 204 and nothing, so the route tells a stranger nothing. |
+| `POST /checkout/end` `{key}` | New, public, `rate_limit("20/10m")`, answers 204 for any well-formed key (422 for a malformed one). It ends the pending order's checkout and, once Stripe has ended the page, gives its stock back. Any other key or state, or a Stripe that won't end it: 204 and nothing, so the route tells a stranger nothing. |
 
 An order ended this way is `expired`, as one that lapsed is, with the same audit row (`shop.order.expired`).
 
 **shop, web (`public.ts`):** a site's own cart and thank-you pages get it all by using shop's hooks:
 
 - `useCheckout()` keeps the answer's key in the browser (`localStorage` `mf-shop-checkout`, beside the cart) before it goes to Stripe. `useQuote()` and `useCheckout()` send it as `replaces` on their own.
-- `useBackFromCheckout()` (new) belongs on the cart page. When the address has `?back=`, it posts `/checkout/end`, takes `back` out of the address (history replace), forgets the kept key and asks for the quote again.
+- `useBackFromCheckout()` (new) belongs on the cart page. When the address has `?back=`, it posts `/checkout/end`, takes `back` out of the address (history replace), forgets the kept key and asks for the quote again. If the site can't be reached, it keeps the key, so the quote still counts that hold as the buyer's and the next checkout ends it. A full storage keeps the key in memory, as the cart does.
 - `useOrderView(key)` forgets the kept key once that order isn't pending.
 - `QuoteLine.held` is in the `Quote` type. The held words are the site's to draw, these being the owner's.
 
@@ -66,3 +66,9 @@ payments: `stripe_api.py` (`expire_session`), `service.py` and `public.py` (`end
 ## 7. Open questions
 
 None. The owner answered both on 2026-12-18.
+
+## 8. Changes after review (#274)
+
+- **The last checkout ends in a transaction of its own** (cubic's P1 and Codex): §2 had it ended in the new checkout's transaction. A new checkout refused after Stripe had closed the old page then rolled the old one's end back, its stock held until Stripe's notice. While holding the old variants' locks, it also waited for the new ones' locks, against the order `_hold` keeps. The route now commits the end first. A test refuses the new checkout and finds the old one ended.
+- **payments' `end` follows a Stripe that has ended the session already**: a refusal is read back, and an `expired` session ends the row too. The fake refuses a session past its deadline, as Stripe does.
+- **The browser keeps the key when the end can't be sent**, and in memory when its storage is full.

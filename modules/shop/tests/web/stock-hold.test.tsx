@@ -127,4 +127,39 @@ describe("the last checkout, kept in this browser", () => {
       expect(window.localStorage.getItem(CHECKOUT_KEY)).toBeNull();
     });
   });
+
+  it("is kept when the site can't be reached to end it, so the next checkout ends it (cubic on #274)", async () => {
+    window.localStorage.setItem(CHECKOUT_KEY, FIRST);
+    const tried: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((request: Request) => {
+        tried.push(`${request.method} ${new URL(request.url).pathname}`);
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }),
+    );
+    renderWithKernel(<BackProbe />, { path: `/marketplace/cart?back=${FIRST}` });
+    expect(await screen.findByText("At nothing")).toBeInTheDocument();
+    expect(tried).toEqual(["POST /api/shop/checkout/end"]);
+    expect(window.localStorage.getItem(CHECKOUT_KEY)).toBe(FIRST);
+  });
+
+  // Last: a full storage turns this file's shop store to memory for the rest of it.
+  it("is kept in memory when the browser's storage is full (cubic on #274)", async () => {
+    const asked: Asked[] = [];
+    vi.stubGlobal("fetch", site([SECOND, FIRST], asked));
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<CheckoutProbe />);
+    await user.click(screen.getByRole("button", { name: "Check out" }));
+    expect(await screen.findByText("Sent to Stripe")).toBeInTheDocument();
+    full.mockRestore();
+    await user.click(screen.getByRole("button", { name: "Check out" }));
+    await waitFor(() => {
+      const checkouts = asked.filter((each) => each.route === "POST /api/shop/checkout").map((each) => each.body);
+      expect(checkouts.at(-1)).toEqual({ lines: [{ variant_id: A, quantity: 1 }], replaces: SECOND });
+    });
+  });
 });

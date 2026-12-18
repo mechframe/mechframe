@@ -2,8 +2,8 @@
 
 ## 0.1.6
 
-- Added (VM Website's SP13, `dev plans/contracts/shop-stock-hold.md`): `payments.public.end(db, checkout_id)` ends an open checkout early. Stripe expires its session first (`POST /v1/checkout/sessions/{id}/expire`), so its page can't be paid from then on; then the row is `expired` and `payments.checkout.expired` is emitted once, as Stripe's own notice would. It answers False and changes nothing when the row isn't open, or when Stripe won't end it (paid meanwhile, or unreachable), so a seller gives back what it held only for a page that can't be paid. Stripe's notice for an ended session finds the row not open.
-- Tests: `test_end.py`, each case seen failing first; the harness's Stripe fake answers the expire call, refusing a session that isn't open as Stripe does.
+- Added (VM Website's SP13, `dev plans/contracts/shop-stock-hold.md`): `payments.public.end(db, checkout_id)` ends an open checkout early. Stripe expires its session first (`POST /v1/checkout/sessions/{id}/expire`), so its page can't be paid from then on; then the row is `expired` and `payments.checkout.expired` is emitted once, as Stripe's own notice would. It answers False and changes nothing when the row isn't open, or when Stripe won't end it (paid meanwhile, or unreachable), so a seller gives back what it held only for a page that can't be paid. A session Stripe has ended already (its deadline passed, or an earlier end whose transaction rolled back), its notice not here yet, is read back from Stripe and the row follows it. Stripe's notice for an ended session finds the row not open.
+- Tests: `test_end.py`, each case seen failing first; the harness's Stripe fake answers the expire call, refusing a session that isn't open, or is past its deadline, as Stripe does. A refusal is asked once, Stripe down three times (the SDK's retries).
 
 ## 0.1.5
 

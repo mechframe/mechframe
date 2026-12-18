@@ -258,7 +258,7 @@
     "/api/shop/checkout": {
       "post": {
         "summary": "Checkout",
-        "description": "The order made with its stock held and Stripe's checkout started, in one\ntransaction, the buyer's last one (`replaces`) ended first; 409\n`shop.sold_out` naming the variants there isn't enough of.",
+        "description": "The order made with its stock held and Stripe's checkout started, in one\ntransaction; 409 `shop.sold_out` naming the variants there isn't enough of.\nThe buyer's last checkout (`replaces`) is ended first and committed on its\nown, so a refusal here leaves it ended (cubic and Codex on #274).",
         "operationId": "checkout_api_shop_checkout_post",
         "requestBody": {
           "content": {

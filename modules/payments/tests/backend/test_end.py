@@ -184,19 +184,44 @@ async def test_paid_at_stripe_before_its_notice_stays_open(
     assert emitted == []
 
 
-@pytest.mark.parametrize("trouble", ["down", "refuse"])
+@pytest.mark.parametrize(("trouble", "asked"), [("down", stripe_api.RETRIES + 1), ("refuse", 1)])
 async def test_stripe_failing_leaves_it_open(
-    session: AsyncSession, fake: FakeStripe, emitted: list[tuple[str, Any]], trouble: str
+    session: AsyncSession,
+    fake: FakeStripe,
+    emitted: list[tuple[str, Any]],
+    trouble: str,
+    asked: int,
 ) -> None:
+    """Stripe down is asked again, as the SDK retries a 500; a refusal once (cubic on #274)."""
     checkout_id = await _start(session)
     row = await _row(session, checkout_id)
-    fake.trouble.extend([trouble] * (stripe_api.RETRIES + 1))
+    fake.trouble.extend([trouble] * asked)
 
     assert await service.end(session, checkout_id) is False
 
+    assert len(_expires(fake)) == asked
     assert fake.sessions[row.provider_id]["status"] == "open"
     assert (await _row(session, checkout_id)).status == "open"
     assert emitted == []
+
+
+async def test_one_stripe_ended_already_is_ended_here_too(
+    session: AsyncSession, fake: FakeStripe, emitted: list[tuple[str, Any]]
+) -> None:
+    """Stripe ended the session (its deadline passed, or an earlier end whose
+    transaction rolled back), its notice not here yet: Stripe refuses to end it
+    again, reads it `expired`, and the row follows, once (cubic on #274)."""
+    checkout_id = await _start(session)
+    row = await _row(session, checkout_id)
+    fake.sessions[row.provider_id]["expires_at"] = 0  # past its deadline at Stripe
+
+    assert await service.end(session, checkout_id) is True
+
+    assert fake.sessions[row.provider_id]["status"] == "expired"
+    assert (await _row(session, checkout_id)).status == "expired"
+    assert [name for name, _ in emitted] == ["payments.checkout.expired"]
+    assert await service.end(session, checkout_id) is False
+    assert len(emitted) == 1
 
 
 def test_end_is_public() -> None:

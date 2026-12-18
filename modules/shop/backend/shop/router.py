@@ -126,15 +126,20 @@ async def checkout(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """The order made with its stock held and Stripe's checkout started, in one
-    transaction, the buyer's last one (`replaces`) ended first; 409
-    `shop.sold_out` naming the variants there isn't enough of."""
+    transaction; 409 `shop.sold_out` naming the variants there isn't enough of.
+    The buyer's last checkout (`replaces`) is ended first and committed on its
+    own, so a refusal here leaves it ended (cubic and Codex on #274)."""
+    user_id = user.id if user else None
+    user_email = user.email if user else None
+    if body.replaces is not None:
+        await service.end_checkout(db, body.replaces)
+        await db.commit()
     url, key = await service.checkout(
         db,
         [line.model_dump() for line in body.lines],
         body.country,
-        user_id=user.id if user else None,
-        user_email=user.email if user else None,
-        replaces=body.replaces,
+        user_id=user_id,
+        user_email=user_email,
     )
     await db.commit()
     return {"url": url, "key": key}

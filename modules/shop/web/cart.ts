@@ -170,7 +170,7 @@ export function keepCheckout(key: string): void {
   try {
     storage()?.setItem(CHECKOUT_KEY, key);
   } catch {
-    // full or blocked: the page keeps it
+    inMemory = true; // full or blocked: the page keeps it from now on, as it does the cart
   }
 }
 

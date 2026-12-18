@@ -264,6 +264,9 @@ class FakeStripe:
         session = self.sessions.get(session_id)
         if session is None or session["livemode"] != live:
             return _error(404, "invalid_request_error", f"No such checkout.session: '{session_id}'")
+        if session["status"] == "open" and _now() >= session["expires_at"]:
+            # Stripe ended it at its deadline on its own (cubic on #274): it reads expired.
+            session["status"] = "expired"
         if session["status"] != "open":
             return _error(
                 400,

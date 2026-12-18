@@ -126,6 +126,29 @@ async def test_a_next_checkout_ends_the_one_before(browser: Browser) -> None:
     assert await _pay_refused(browser, first)
 
 
+async def test_the_last_one_stays_ended_when_the_next_checkout_is_refused(
+    browser: Browser,
+) -> None:
+    """The last checkout is ended in its own transaction, before the next one
+    starts: a next one refused (here, sold out) doesn't roll its end back over a
+    page Stripe has closed, and the two never hold locks on each other's
+    variants at once (cubic and Codex on #274)."""
+    made, variant = await _one_of_one(browser)
+    other = await browser.product(variants=[{"label": "Original", "price": 50000, "stock": 1}])
+    gone: str = other["variants"][0]["id"]
+    await browser.stranger().checkout((gone, 1))  # someone else holds the other's one
+    buyer = browser.stranger()
+    first = await buyer.checkout((variant, 1))
+
+    refused = await buyer.http.post(f"{API}/checkout", json=_body(gone, 1, first.key))
+
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["code"] == "shop.sold_out"
+    assert (await browser.order(first.order_id))["status"] == "expired"
+    assert await browser.held(made["id"]) == [(1, 0)]
+    assert await _stripe_status(browser, first) == "expired"
+
+
 async def test_one_paid_meanwhile_is_never_ended(browser: Browser) -> None:
     """Paid on Stripe's page, its notice not here yet: Stripe won't end it, so
     its stock stays held, the next checkout is sold out and the order is paid."""

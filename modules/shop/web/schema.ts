@@ -118,8 +118,9 @@ export interface paths {
         /**
          * Checkout
          * @description The order made with its stock held and Stripe's checkout started, in one
-         *     transaction, the buyer's last one (`replaces`) ended first; 409
-         *     `shop.sold_out` naming the variants there isn't enough of.
+         *     transaction; 409 `shop.sold_out` naming the variants there isn't enough of.
+         *     The buyer's last checkout (`replaces`) is ended first and committed on its
+         *     own, so a refusal here leaves it ended (cubic and Codex on #274).
          */
         post: operations["checkout_api_shop_checkout_post"];
         delete?: never;

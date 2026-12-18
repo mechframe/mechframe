@@ -431,8 +431,11 @@ async def end(db: AsyncSession, checkout_id: str) -> bool:
     then the row is `expired` and `payments.checkout.expired` emitted once, in
     the caller's transaction, as Stripe's own notice would. False, changing
     nothing, when the row isn't open or Stripe won't end it (paid meanwhile, or
-    unreachable): the seller keeps what it holds until Stripe's notice. The
-    notice for an ended session, when it comes, finds the row not open."""
+    unreachable): the seller keeps what it holds until Stripe's notice. A session
+    Stripe has ended already (its deadline passed, or an earlier end whose
+    transaction rolled back), its notice not here yet, is refused, read and found
+    `expired`: the row follows it now. The notice, when it comes, finds the row
+    not open."""
     row = await _checkout(db, checkout_id, lock=True)
     if row.status != "open":
         return False
@@ -442,10 +445,13 @@ async def end(db: AsyncSession, checkout_id: str) -> bool:
     try:
         await stripe_api.expire_session(found.keys.secret_key, row.provider_id)
     except stripe_api.Failed as error:
-        log.warning(
-            "Stripe didn't end a checkout early: %s", error.kind, extra={"checkout": checkout_id}
-        )
-        return False
+        if error.kind != "invalid" or not await _ended_at_stripe(found.keys, row.provider_id):
+            log.warning(
+                "Stripe didn't end a checkout early: %s",
+                error.kind,
+                extra={"checkout": checkout_id},
+            )
+            return False
     row.status = "expired"
     await db.flush()
     await events.emit(
@@ -454,6 +460,16 @@ async def end(db: AsyncSession, checkout_id: str) -> bool:
         CheckoutExpired(checkout_id=str(row.id), purpose=row.purpose),
     )
     return True
+
+
+async def _ended_at_stripe(keys: Keys, session_id: str) -> bool:
+    """Whether Stripe has the session `expired`: a refusal to end it was for one
+    ended already, not one that's paid."""
+    try:
+        session = await stripe_api.session(keys.secret_key, session_id)
+    except stripe_api.Failed:
+        return False
+    return session.get("status") == "expired"
 
 
 def _refunded(row: Refund) -> Refunded:
