@@ -118,14 +118,16 @@ export function useBackFromCheckout(): void {
   const queryClient = useQueryClient();
   const ending = useRef<string | null>(null);
   // The address as it is now, for when the end comes back (CodeRabbit on #274).
-  const latestRef = useRef({ params, setParams, here: true });
+  const latestRef = useRef({ params, setParams });
   useEffect(() => {
-    latestRef.current = { params, setParams, here: true };
+    latestRef.current = { params, setParams };
   });
+  // Whether the page is still drawn, kept apart from the address that changes each render.
+  const hereRef = useRef(false);
   useEffect(() => {
-    const latest = latestRef.current;
+    hereRef.current = true;
     return () => {
-      latest.here = false;
+      hereRef.current = false;
     };
   }, []);
   useEffect(() => {
@@ -144,7 +146,7 @@ export function useBackFromCheckout(): void {
       // key counts for nothing, and the next checkout or the thank-you page drops it.
       await queryClient.invalidateQueries({ queryKey: ["post", QUOTE] });
       const now = latestRef.current;
-      if (!now.here || now.params.get("back") !== back) return; // the buyer has moved on
+      if (!hereRef.current || now.params.get("back") !== back) return; // the buyer has moved on
       const next = new URLSearchParams(now.params);
       next.delete("back");
       now.setParams(next, { replace: true });

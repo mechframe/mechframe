@@ -7,6 +7,7 @@
  */
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -68,6 +69,21 @@ function BackAndMoveProbe() {
       <p>{`At ${search || "nothing"}`}</p>
       <button type="button" onClick={() => { setParams({ back: FIRST, from: "cart" }); }}>
         Show the cart's own
+      </button>
+    </div>
+  );
+}
+
+/** The cart's Back hook drawn, then gone (the buyer leaves the cart) while its end is out. */
+function LeavingProbe() {
+  const [cart, setCart] = useState(true);
+  const { search } = useLocation();
+  return (
+    <div>
+      <p>{`Now ${search || "nothing"}`}</p>
+      {cart ? <BackAndMoveProbe /> : null}
+      <button type="button" onClick={() => { setCart(false); }}>
+        Leave the cart
       </button>
     </div>
   );
@@ -196,6 +212,28 @@ describe("the last checkout, kept in this browser", () => {
     expect(await screen.findByText(`At ?back=${FIRST}&from=cart`)).toBeInTheDocument();
     answer();
     expect(await screen.findByText("At ?from=cart")).toBeInTheDocument();
+  });
+
+  it("leaves the address be when the page has gone by the time the end comes back (CodeRabbit on #274)", async () => {
+    let answer = (): void => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => { resolve(new Response(null, { status: 204 })); };
+          }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithKernel(<LeavingProbe />, { path: `/marketplace/cart?back=${FIRST}&from=stripe` });
+    await user.click(screen.getByRole("button", { name: "Show the cart's own" })); // drawn again
+    expect(await screen.findByText(`Now ?back=${FIRST}&from=cart`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Leave the cart" }));
+    expect(screen.queryByRole("button", { name: "Show the cart's own" })).not.toBeInTheDocument();
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText(`Now ?back=${FIRST}&from=cart`)).toBeInTheDocument();
   });
 
   // Last: a full storage turns this file's shop store to memory for the rest of it.
