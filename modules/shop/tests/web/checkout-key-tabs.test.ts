@@ -1,8 +1,8 @@
 /**
  * The last checkout's key and the browser's other tabs (`dev plans/contracts/shop-stock-hold.md`;
  * cubic on #274): a page whose key the storage refused keeps it in memory, and never
- * removes from storage a key another tab put there since. Its own file, in this order:
- * the first refused write turns this module's key to memory for the rest of the file.
+ * removes from storage a key another tab put there since. Its own file: a refused write
+ * turns this module's key to memory for the rest of it, so each test refuses its own.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -31,7 +31,11 @@ describe("the kept key, with other tabs", () => {
   });
 
   it("forgetting this page's key leaves another tab's newer one in storage", () => {
-    keepCheckout(FIRST); // in memory: the storage refused this page's key before
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    });
+    keepCheckout(FIRST); // in memory: the storage refused this page's key
+    vi.restoreAllMocks();
     window.localStorage.setItem(CHECKOUT_KEY, THEIRS); // another tab's checkout since
     forgetCheckout(FIRST);
     expect(keptCheckout()).toBeNull();
