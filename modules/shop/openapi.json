@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Shop",
-    "version": "0.1.6"
+    "version": "0.1.7"
   },
   "paths": {
     "/api/shop/status": {
@@ -209,7 +209,7 @@
     "/api/shop/quote": {
       "post": {
         "summary": "Quote",
-        "description": "The cart at today's prices and stock, gone and short lines flagged, and where it ships.",
+        "description": "The cart at today's prices and stock, gone and short lines flagged, what\nothers' checkouts hold, and where it ships; the buyer's own open checkout\n(`replaces`) counts as theirs.",
         "operationId": "quote_api_shop_quote_post",
         "requestBody": {
           "content": {
@@ -258,7 +258,7 @@
     "/api/shop/checkout": {
       "post": {
         "summary": "Checkout",
-        "description": "The order made with its stock held and Stripe's checkout started, in one\ntransaction; 409 `shop.sold_out` naming the variants there isn't enough of.",
+        "description": "The order made with its stock held and Stripe's checkout started, in one\ntransaction, the buyer's last one (`replaces`) ended first; 409\n`shop.sold_out` naming the variants there isn't enough of.",
         "operationId": "checkout_api_shop_checkout_post",
         "requestBody": {
           "content": {
@@ -280,6 +280,48 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shop/checkout/end": {
+      "post": {
+        "summary": "End Checkout",
+        "description": "Back from Stripe's page: that order's checkout ended and its stock given\nback, once Stripe has ended the page. Any other key or state: 204 and\nnothing, so the answer tells no one whether a key is an order's.",
+        "operationId": "end_checkout_api_shop_checkout_end_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
@@ -2550,6 +2592,18 @@
               }
             ],
             "title": "Country"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{16,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
           }
         },
         "additionalProperties": false,
@@ -2564,15 +2618,35 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "url"
+          "url",
+          "key"
         ],
         "title": "CheckoutStarted",
         "description": "Where to send the buyer: Stripe's page."
+      },
+      "EndIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{16,64}$",
+            "title": "Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "EndIn"
       },
       "LineIn": {
         "properties": {
@@ -3590,6 +3664,18 @@
               }
             ],
             "title": "Country"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{16,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
           }
         },
         "additionalProperties": false,
@@ -3677,6 +3763,10 @@
           "short": {
             "type": "boolean",
             "title": "Short"
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held"
           }
         },
         "additionalProperties": false,
@@ -3693,7 +3783,8 @@
           "available",
           "ships",
           "gone",
-          "short"
+          "short",
+          "held"
         ],
         "title": "QuoteLine"
       },

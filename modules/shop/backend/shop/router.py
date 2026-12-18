@@ -32,6 +32,7 @@ from shop.schemas import (
     CategoryList,
     CheckoutIn,
     CheckoutStarted,
+    EndIn,
     LiveProduct,
     MyOrders,
     NewProduct,
@@ -105,8 +106,12 @@ async def read_product(slug: str, db: AsyncSession = Depends(get_db)) -> Respons
     dependencies=[Depends(public), Depends(rate_limit("60/1m"))],
 )
 async def quote(body: QuoteIn, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    """The cart at today's prices and stock, gone and short lines flagged, and where it ships."""
-    return await service.quote(db, [line.model_dump() for line in body.lines], body.country)
+    """The cart at today's prices and stock, gone and short lines flagged, what
+    others' checkouts hold, and where it ships; the buyer's own open checkout
+    (`replaces`) counts as theirs."""
+    return await service.quote(
+        db, [line.model_dump() for line in body.lines], body.country, body.replaces
+    )
 
 
 @router.post(
@@ -121,16 +126,32 @@ async def checkout(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """The order made with its stock held and Stripe's checkout started, in one
-    transaction; 409 `shop.sold_out` naming the variants there isn't enough of."""
-    url = await service.checkout(
+    transaction, the buyer's last one (`replaces`) ended first; 409
+    `shop.sold_out` naming the variants there isn't enough of."""
+    url, key = await service.checkout(
         db,
         [line.model_dump() for line in body.lines],
         body.country,
         user_id=user.id if user else None,
         user_email=user.email if user else None,
+        replaces=body.replaces,
     )
     await db.commit()
-    return {"url": url}
+    return {"url": url, "key": key}
+
+
+@router.post(
+    "/checkout/end",
+    status_code=204,
+    dependencies=[Depends(public), Depends(rate_limit("20/10m"))],
+)
+async def end_checkout(body: EndIn, db: AsyncSession = Depends(get_db)) -> Response:
+    """Back from Stripe's page: that order's checkout ended and its stock given
+    back, once Stripe has ended the page. Any other key or state: 204 and
+    nothing, so the answer tells no one whether a key is an order's."""
+    await service.end_checkout(db, body.key)
+    await db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/orders/mine", response_model=MyOrders)

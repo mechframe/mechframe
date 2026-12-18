@@ -24,6 +24,10 @@ export type OrderLineShown = Schemas["OrderLineShown"];
 export type MyOrders = Schemas["MyOrders"];
 /** One line of the cart: a variant and how many, 1 to 10. */
 export type CartLine = Schemas["LineIn"];
+/** What checkout is sent: the lines, where it ships, and the last checkout it replaces. */
+export type CheckoutIn = Schemas["CheckoutIn"];
+/** Stripe's page's address, and the order's key the browser keeps. */
+export type CheckoutStarted = Schemas["CheckoutStarted"];
 
 export const STATUS = "/api/shop/status";
 export const PRODUCTS = "/api/shop/products";
@@ -31,6 +35,7 @@ export const PRODUCT = "/api/shop/products/{slug}";
 export const CATEGORIES = "/api/shop/categories";
 export const QUOTE = "/api/shop/quote";
 export const CHECKOUT = "/api/shop/checkout";
+export const CHECKOUT_END = "/api/shop/checkout/end";
 export const MINE = "/api/shop/orders/mine";
 export const ORDER_VIEW = "/api/shop/orders/view/{key}";
 

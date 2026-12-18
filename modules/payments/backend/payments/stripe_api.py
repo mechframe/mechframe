@@ -123,6 +123,13 @@ async def create_session(key: str, params: dict[str, Any], *, idempotency_key: s
     return Session(made.id, str(made.url), bool(made.livemode), int(made.expires_at))
 
 
+async def expire_session(key: str, session_id: str) -> None:
+    """Stripe ends an open session early: its page can't be paid from then on.
+    A session that isn't open (paid, or ended already) is refused: `Failed`."""
+    async with _client(key) as client:
+        await client.v1.checkout.sessions.expire_async(session_id)
+
+
 async def session(key: str, session_id: str) -> dict[str, Any]:
     """The session, its payment's charge and its shipping rate expanded, as plain data."""
     async with _client(key) as client:

@@ -4,7 +4,7 @@ Takes money for any module: a seller hands payments its lines, payments makes a 
 
 ## What it does
 
-**Starting a checkout.** A module that lists `payments` in `requires` calls `payments.public.start` with a purpose of its own (`shop.order:<id>`), its lines (each priced from its own row, in whole minor units), the buyer's email if it knows it, its success and cancel paths, and its shipping rates if it ships. payments makes the session (card only: Apple Pay and Google Pay come with it on Stripe's page; 31 minutes to pay, Stripe's 30 and one for the clocks), keeps its row in the caller's transaction, and answers `{id, url, expires_at}`: send the buyer to `url`. A start whose transaction is rolled back keeps nothing, and its session lapses with nobody sent to it. Nothing is ever copied into Stripe's catalog, and staff never see a Stripe id.
+**Starting a checkout.** A module that lists `payments` in `requires` calls `payments.public.start` with a purpose of its own (`shop.order:<id>`), its lines (each priced from its own row, in whole minor units), the buyer's email if it knows it, its success and cancel paths, and its shipping rates if it ships. payments makes the session (card only: Apple Pay and Google Pay come with it on Stripe's page; 31 minutes to pay, Stripe's 30 and one for the clocks), keeps its row in the caller's transaction, and answers `{id, url, expires_at}`: send the buyer to `url`. A start whose transaction is rolled back keeps nothing, and its session lapses with nobody sent to it. `end` ends an open checkout early, as when its buyer comes back from Stripe's page: Stripe expires the session first, then the row is `expired` and `payments.checkout.expired` emitted, as Stripe's own notice would; a checkout paid meanwhile, or a Stripe that won't answer, answers False and changes nothing. Nothing is ever copied into Stripe's catalog, and staff never see a Stripe id.
 
 **Closed until it opens.** Until the owner opens the Marketplace, `start` refuses everyone with 503 `payments.closed` but those who hold `payments.settings.manage`: the owner's test order. Without a key it refuses everyone with 503 `payments.not_connected`.
 
@@ -67,7 +67,7 @@ A site's CSP needs nothing more: the buyer leaves for Stripe's page and comes ba
 
 ## Extension points
 
-- Backend `public.py`: `start`, `checkout`, `details`, `refund`, `connected`, `is_open`, `currency`, `seller`, and the types `Line`, `Rate`, `Shipping`, `Checkout`, `Paid`, `Buyer`, `Refund` and `Seller`. A seller finds its own thing by an event's `purpose`.
+- Backend `public.py`: `start`, `checkout`, `details`, `refund`, `end`, `connected`, `is_open`, `currency`, `seller`, and the types `Line`, `Rate`, `Shipping`, `Checkout`, `Paid`, `Buyer`, `Refund` and `Seller`. A seller finds its own thing by an event's `purpose`.
 
 ## Known limits
 

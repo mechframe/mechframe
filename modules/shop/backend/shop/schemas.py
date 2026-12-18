@@ -30,6 +30,8 @@ TYPE_PATTERN = r"^[a-z][a-z0-9-]*\.[a-z][a-z0-9_]*$"
 SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 TERM_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 COUNTRY_PATTERN = r"^[A-Z]{2}$"
+#: An order's key, as checkout answers it and Stripe's addresses carry it.
+KEY_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
 MAX_DESCRIPTION_SENT = 20_000
 MAX_TAGS = 20
 MAX_IMAGES = 20
@@ -144,10 +146,18 @@ class QuoteIn(_Body):
     lines: list[LineIn] = Field(min_length=1, max_length=MAX_LINES)
     #: Where it ships, once the cart has asked ("Ships to").
     country: str | None = Field(default=None, pattern=COUNTRY_PATTERN)
+    #: The key of this browser's last checkout: while that order is pending,
+    #: what it holds counts as the buyer's own, and a checkout ends it first.
+    replaces: str | None = Field(default=None, pattern=KEY_PATTERN)
 
 
 class CheckoutIn(QuoteIn):
     pass
+
+
+class EndIn(_Body):
+    #: The order's key, from Stripe's Back link (`<path>/cart?back=<key>`).
+    key: str = Field(pattern=KEY_PATTERN)
 
 
 class ProductPreviewIn(_Body):
@@ -276,6 +286,9 @@ class QuoteLine(Answer):
     gone: bool
     #: More asked than there is: `available` says how many.
     short: bool
+    #: How many of it other people's open checkouts hold now, back within half
+    #: an hour if they don't pay; 0 when its stock has no limit.
+    held: int
 
 
 class Quote(Answer):
@@ -298,6 +311,9 @@ class CheckoutStarted(Answer):
     """Where to send the buyer: Stripe's page."""
 
     url: str
+    #: The order's key: the browser keeps it until the buyer is back, and sends
+    #: it as `replaces` with the next quote and checkout.
+    key: str
 
 
 class OrderLineShown(Answer):

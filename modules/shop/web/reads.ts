@@ -2,9 +2,29 @@
 // §2 B): a site's own shop pages draw from these, as VM Website's Marketplace
 // does, and so does a module that lists shop in `requires` (`public.ts`,
 // decision 0057).
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useSearchParams } from "react-router";
 
-import { CATEGORIES, CHECKOUT, MINE, ORDER_VIEW, PRODUCT, PRODUCTS, QUOTE, STATUS, api, useApiMutation, useApiQuery, type CartLine } from "./api";
+import type { ApiProblem } from "@/kernel";
+
+import {
+  CATEGORIES,
+  CHECKOUT,
+  CHECKOUT_END,
+  MINE,
+  ORDER_VIEW,
+  PRODUCT,
+  PRODUCTS,
+  QUOTE,
+  STATUS,
+  api,
+  useApiQuery,
+  type CartLine,
+  type CheckoutIn,
+  type CheckoutStarted,
+} from "./api";
+import { forgetCheckout, keepCheckout, keptCheckout } from "./cart";
 
 /** How often the thank-you page asks again while Stripe's notice is on its way. */
 export const PENDING_POLL_MS = 3000;
@@ -42,10 +62,13 @@ export function useProduct(slug: string) {
 /**
  * The cart at today's prices and stock (`useCart().lines`): gone and short
  * lines flagged, the subtotal, where it ships and whether to ask "Ships to"
- * first. Not asked while the cart is empty.
+ * first. Not asked while the cart is empty. What this browser's last checkout
+ * holds counts as the buyer's own; each line's `held` is what other people's
+ * open checkouts hold, back within half an hour if they don't pay.
  */
 export function useQuote(lines: readonly CartLine[], country: string | null = null) {
-  const body = { lines: [...lines], country };
+  const replaces = keptCheckout();
+  const body = { lines: [...lines], country, ...(replaces ? { replaces } : {}) };
   return useQuery({
     queryKey: ["post", QUOTE, { body }],
     enabled: lines.length > 0,
@@ -62,14 +85,57 @@ export function useQuote(lines: readonly CartLine[], country: string | null = nu
  * with its stock held and sends the buyer to Stripe's page. A refusal is an
  * ApiProblem: 409 `shop.sold_out` naming the variants in `extra.variants`,
  * 422 `shop.country_needed`, 503 `payments.closed` while the Marketplace is
- * closed. The cart stays until the buyer is back on the thank-you page.
+ * closed. The cart stays until the buyer is back on the thank-you page. This
+ * browser's last checkout is ended first (`replaces`), and the new one's key
+ * kept in its place before the buyer goes to Stripe.
  */
 export function useCheckout() {
-  return useApiMutation("post", CHECKOUT, {
-    onSuccess: ({ url }: { url: string }) => {
+  return useMutation<CheckoutStarted, ApiProblem, { body: CheckoutIn }>({
+    mutationFn: async ({ body }) => {
+      const replaces = body.replaces ?? keptCheckout();
+      const { data } = await api.POST(CHECKOUT, { body: { ...body, ...(replaces ? { replaces } : {}) } });
+      if (!data) throw new Error("The site answered without Stripe's page.");
+      return data;
+    },
+    onSuccess: ({ url, key }) => {
+      keepCheckout(key);
       window.location.assign(url);
     },
   });
+}
+
+/**
+ * For the cart page. Back from Stripe's page by its Back link (`?back=<key>`):
+ * that checkout ended and its stock given back once Stripe has ended the page,
+ * `back` taken out of the address, the kept key forgotten and the quote asked
+ * again. A checkout Stripe won't end (paid meanwhile) keeps its hold.
+ */
+export function useBackFromCheckout(): void {
+  const [params, setParams] = useSearchParams();
+  const back = params.get("back");
+  const queryClient = useQueryClient();
+  const ending = useRef<string | null>(null);
+  useEffect(() => {
+    if (back === null || ending.current === back) return;
+    ending.current = back;
+    void (async () => {
+      try {
+        await api.POST(CHECKOUT_END, { body: { key: back } });
+      } catch {
+        // Not a key, or the site couldn't be reached: its hold lapses on its own.
+      }
+      forgetCheckout(back);
+      await queryClient.invalidateQueries({ queryKey: ["post", QUOTE] });
+      setParams(
+        (now) => {
+          const next = new URLSearchParams(now);
+          next.delete("back");
+          return next;
+        },
+        { replace: true },
+      );
+    })();
+  }, [back, queryClient, setParams]);
 }
 
 /** The signed-in account's orders, newest first, a page at a time. */
@@ -89,10 +155,11 @@ export function useMyOrders() {
 /**
  * The thank-you page's order, by the key in Stripe's return address
  * (`?order=`). While it's pending (Stripe's notice not here yet) it asks
- * again every few seconds.
+ * again every few seconds; once it isn't, this browser stops keeping its key
+ * as the last checkout.
  */
 export function useOrderView(key: string) {
-  return useApiQuery(
+  const view = useApiQuery(
     "get",
     ORDER_VIEW,
     { params: { path: { key } } },
@@ -102,4 +169,9 @@ export function useOrderView(key: string) {
         query.state.data?.status === "pending" ? PENDING_POLL_MS : false,
     },
   );
+  const status = view.data?.status;
+  useEffect(() => {
+    if (status !== undefined && status !== "pending") forgetCheckout(key);
+  }, [key, status]);
+  return view;
 }

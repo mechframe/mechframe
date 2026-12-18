@@ -95,7 +95,9 @@ export interface paths {
         put?: never;
         /**
          * Quote
-         * @description The cart at today's prices and stock, gone and short lines flagged, and where it ships.
+         * @description The cart at today's prices and stock, gone and short lines flagged, what
+         *     others' checkouts hold, and where it ships; the buyer's own open checkout
+         *     (`replaces`) counts as theirs.
          */
         post: operations["quote_api_shop_quote_post"];
         delete?: never;
@@ -116,9 +118,32 @@ export interface paths {
         /**
          * Checkout
          * @description The order made with its stock held and Stripe's checkout started, in one
-         *     transaction; 409 `shop.sold_out` naming the variants there isn't enough of.
+         *     transaction, the buyer's last one (`replaces`) ended first; 409
+         *     `shop.sold_out` naming the variants there isn't enough of.
          */
         post: operations["checkout_api_shop_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/checkout/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Checkout
+         * @description Back from Stripe's page: that order's checkout ended and its stock given
+         *     back, once Stripe has ended the page. Any other key or state: 204 and
+         *     nothing, so the answer tells no one whether a key is an order's.
+         */
+        post: operations["end_checkout_api_shop_checkout_end_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -764,6 +789,8 @@ export interface components {
             lines: components["schemas"]["LineIn"][];
             /** Country */
             country?: string | null;
+            /** Replaces */
+            replaces?: string | null;
         };
         /**
          * CheckoutStarted
@@ -772,6 +799,13 @@ export interface components {
         CheckoutStarted: {
             /** Url */
             url: string;
+            /** Key */
+            key: string;
+        };
+        /** EndIn */
+        EndIn: {
+            /** Key */
+            key: string;
         };
         /** LineIn */
         LineIn: {
@@ -1105,6 +1139,8 @@ export interface components {
             lines: components["schemas"]["LineIn"][];
             /** Country */
             country?: string | null;
+            /** Replaces */
+            replaces?: string | null;
         };
         /** QuoteLine */
         QuoteLine: {
@@ -1134,6 +1170,8 @@ export interface components {
             gone: boolean;
             /** Short */
             short: boolean;
+            /** Held */
+            held: number;
         };
         /** RateIn */
         RateIn: {
@@ -1516,6 +1554,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CheckoutStarted"];
                 };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    end_checkout_api_shop_checkout_end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
             422: {

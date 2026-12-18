@@ -4,7 +4,9 @@
 lines, card only, expiring in 31 minutes (Stripe takes 30 at least, counted by
 its own clock), and adds its row to the seller's transaction: a start whose
 transaction is rolled back keeps no checkout, and the session Stripe made then
-lapses with nobody sent to it. It refuses with 503 `payments.not_connected`
+lapses with nobody sent to it. `end` ends an open one early, Stripe's session
+expired before its row, so a seller gives back what it held only for a page
+that can't be paid. It refuses with 503 `payments.not_connected`
 before anything's asked of Stripe, and `payments.closed` unless the
 Marketplace is open or the person may make a test order (the lock
 `payments.test_order`, which only an owner and `payments.settings.manage`
@@ -421,6 +423,37 @@ async def details(db: AsyncSession, checkout_id: str) -> Buyer:
         rate_label=rate.get("display_name") if isinstance(rate, dict) else None,
         card_last4=(card or {}).get("last4"),
     )
+
+
+async def end(db: AsyncSession, checkout_id: str) -> bool:
+    """An open checkout ended early (`dev plans/contracts/shop-stock-hold.md`):
+    Stripe expires its session first, so its page can't be paid from then on,
+    then the row is `expired` and `payments.checkout.expired` emitted once, in
+    the caller's transaction, as Stripe's own notice would. False, changing
+    nothing, when the row isn't open or Stripe won't end it (paid meanwhile, or
+    unreachable): the seller keeps what it holds until Stripe's notice. The
+    notice for an ended session, when it comes, finds the row not open."""
+    row = await _checkout(db, checkout_id, lock=True)
+    if row.status != "open":
+        return False
+    found = await state(db)
+    if found.keys is None:
+        return False
+    try:
+        await stripe_api.expire_session(found.keys.secret_key, row.provider_id)
+    except stripe_api.Failed as error:
+        log.warning(
+            "Stripe didn't end a checkout early: %s", error.kind, extra={"checkout": checkout_id}
+        )
+        return False
+    row.status = "expired"
+    await db.flush()
+    await events.emit(
+        db,
+        "payments.checkout.expired",
+        CheckoutExpired(checkout_id=str(row.id), purpose=row.purpose),
+    )
+    return True
 
 
 def _refunded(row: Refund) -> Refunded:

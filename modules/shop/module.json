@@ -1,7 +1,7 @@
 {
   "id": "shop",
   "name": "Shop",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "status": "experimental",
   "category": "commerce",
   "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -18,7 +18,7 @@
   "requires": {
     "kernel": "^0.1.0-dev.1",
     "modules": {
-      "payments": "^0.1",
+      "payments": "^0.1.6",
       "media": "^0.2"
     }
   },

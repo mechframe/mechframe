@@ -1,5 +1,14 @@
 # Changelog: shop
 
+## 0.1.7
+
+VM Website's SP13, a buyer who backs out gets their stock back (`dev plans/contracts/shop-stock-hold.md`, the owner's answers of 2026-12-18). Needs payments 0.1.6.
+
+- Added: Stripe's Back link is `<path>/cart?back=<key>`, and `POST /api/shop/checkout/end` `{key}` (public, 204 whatever the key) ends that order's checkout through `payments.end` and gives its stock back at once, the order `expired`. `useBackFromCheckout()` does it on a site's cart page and takes `back` out of the address.
+- Added: `POST /checkout` answers the order's `key` beside `url`, and `useCheckout()` keeps it in the browser (`mf-shop-checkout`). `useQuote()` and `useCheckout()` send it as `replaces`: the quote counts what that order holds as the buyer's own, and the next checkout ends it first. A checkout Stripe won't end (paid meanwhile) keeps its hold, and the new one is 409 `shop.sold_out` as before. `useOrderView()` forgets the key once its order isn't pending.
+- Added: each quote line's `held`, how many other people's open checkouts hold, so a site can say someone is checking out the last one rather than "Sold out".
+- Tests: each seen failing first. Giving the stock back before Stripe has ended the page, and `held` counting the buyer's own hold, each fail them again.
+
 ## 0.1.6
 
 VM Website's asks for its own Marketplace pages (`dev plans/contracts/shop-public-reads.md`, SP10 to SP12):

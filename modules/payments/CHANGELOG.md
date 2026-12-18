@@ -1,5 +1,10 @@
 # Changelog: payments
 
+## 0.1.6
+
+- Added (VM Website's SP13, `dev plans/contracts/shop-stock-hold.md`): `payments.public.end(db, checkout_id)` ends an open checkout early. Stripe expires its session first (`POST /v1/checkout/sessions/{id}/expire`), so its page can't be paid from then on; then the row is `expired` and `payments.checkout.expired` is emitted once, as Stripe's own notice would. It answers False and changes nothing when the row isn't open, or when Stripe won't end it (paid meanwhile, or unreachable), so a seller gives back what it held only for a page that can't be paid. Stripe's notice for an ended session finds the row not open.
+- Tests: `test_end.py`, each case seen failing first; the harness's Stripe fake answers the expire call, refusing a session that isn't open as Stripe does.
+
 ## 0.1.5
 
 - Fixed (the v1.0 gate's evidence, `dev plans/2026-12-06-v1-gate-evidence.md`): `MODULE.md` gains Source and license, the eighth section SPEC 17 asks of it, now checked by `tools.validate_schemas`. The contract tests put `PUT /admin/payments/settings` to who may reach it, as every other admin route already was: signed out 401, an admin who isn't the owner 403.

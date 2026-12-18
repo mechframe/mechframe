@@ -142,6 +142,49 @@ const actions = {
   },
 };
 
+// --- this browser's last checkout (`dev plans/contracts/shop-stock-hold.md`) ---------------------
+
+/** The key of this browser's last checkout, kept until the buyer is back: the quote counts
+ * what it holds as theirs, and the next checkout ends it first (`replaces`). */
+export const CHECKOUT_KEY = "mf-shop-checkout";
+const ORDER_KEY = /^[A-Za-z0-9_-]{16,64}$/;
+let keptInMemory: string | null = null;
+
+/** The kept key, or null for none (or one that isn't a key). */
+export function keptCheckout(): string | null {
+  const store = storage();
+  let found = keptInMemory;
+  if (store) {
+    try {
+      found = store.getItem(CHECKOUT_KEY);
+    } catch {
+      found = keptInMemory;
+    }
+  }
+  return found !== null && ORDER_KEY.test(found) ? found : null;
+}
+
+/** The checkout just started, kept in place of the last. */
+export function keepCheckout(key: string): void {
+  keptInMemory = key;
+  try {
+    storage()?.setItem(CHECKOUT_KEY, key);
+  } catch {
+    // full or blocked: the page keeps it
+  }
+}
+
+/** The kept key forgotten; given `key`, only while it's that one. */
+export function forgetCheckout(key?: string): void {
+  if (key !== undefined && keptCheckout() !== key) return;
+  keptInMemory = null;
+  try {
+    storage()?.removeItem(CHECKOUT_KEY);
+  } catch {
+    // blocked: nothing kept there
+  }
+}
+
 /** The cart in this browser, the same in every tab, with what changes it. */
 export function useCart(): Cart {
   const lines = useSyncExternalStore(subscribe, read, () => EMPTY);

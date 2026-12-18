@@ -2,11 +2,11 @@
 tests, the contract suite and the end-to-end server all send payments'
 requests through `FakeStripe.transport`, an httpx2 one under Stripe's own SDK.
 
-It answers the seven calls payments makes, as Stripe's API version pinned by
+It answers the eight calls payments makes, as Stripe's API version pinned by
 the SDK shapes them: a Checkout Session made (`POST /v1/checkout/sessions`, its
 `price_data` and `shipping_rate_data` inline), read (`GET .../{id}`, with the
 `expand[]` payments asks for), listed (the key's check, `limit=1`, or by its
-`payment_intent`); a refund made (`POST /v1/refunds`), read, and a charge's
+`payment_intent`), ended early (`POST .../{id}/expire`, an open one only); a refund made (`POST /v1/refunds`), read, and a charge's
 refunds listed; and the webhook
 endpoints listed (`GET /v1/webhook_endpoints`, the notices' check). Any key
 `sk_` or `rk_`, then `test_` or `live_`, is accepted in that mode, but
@@ -20,8 +20,8 @@ or failed), each answering the signed event Stripe would send. `signed(event)` s
 unless a test changes it) at the kernel's clock, so a test that moves the clock
 moves Stripe's too; the harness's test routes (`harness.testing`) post it to
 the site's webhook. `trouble` makes the next requests go wrong, one way a call:
-`down` (a 500, which the SDK retries), `refuse` (a 400 for the next checkout,
-as Stripe refuses a parameter) or `pending_refund` (the next refund pending, as
+`down` (a 500, which the SDK retries), `refuse` (a 400 for the next checkout
+or expire, as Stripe refuses a parameter) or `pending_refund` (the next refund pending, as
 when the balance is short). `endpoints` is what the endpoints list answers.
 
 `page(id)` is Stripe's hosted page for the end-to-end tests: the lines, the
@@ -219,6 +219,13 @@ class FakeStripe:
                     each for each in listed if each["payment_intent"] == sent["payment_intent"]
                 ]
             return _list(listed[-int(sent.get("limit", 10)) :], "/v1/checkout/sessions")
+        if (
+            method == "POST"
+            and len(parts) == 5
+            and parts[:3] == ["v1", "checkout", "sessions"]
+            and parts[4] == "expire"
+        ):
+            return self._expire_session(parts[3], live)
         if method == "GET" and len(parts) == 4 and parts[:3] == ["v1", "checkout", "sessions"]:
             found = self.sessions.get(parts[3])
             if found is None or found["livemode"] != live:
@@ -246,6 +253,26 @@ class FakeStripe:
         if method == "GET" and path == "/v1/webhook_endpoints":
             return _list([each for each in self.endpoints if each["livemode"] == live], path)
         return _error(404, "invalid_request_error", f"Unrecognized request URL ({method}: {path}).")
+
+    def _expire_session(self, session_id: str, live: bool) -> httpx2.Response:
+        """`POST /v1/checkout/sessions/{id}/expire`: an open session ended, its page
+        unpayable; any other refused, as Stripe refuses it. Stripe's notice
+        follows, as for one that lapses: a test sends it (`event`)."""
+        if self.trouble and self.trouble[0] == "refuse":
+            self.trouble.popleft()
+            return _error(400, "invalid_request_error", "This Checkout Session can't be expired.")
+        session = self.sessions.get(session_id)
+        if session is None or session["livemode"] != live:
+            return _error(404, "invalid_request_error", f"No such checkout.session: '{session_id}'")
+        if session["status"] != "open":
+            return _error(
+                400,
+                "invalid_request_error",
+                f'Only Checkout Sessions with a status in ["open"] can be expired. '
+                f"This session has a status of \"{session['status']}\".",
+            )
+        session["status"] = "expired"
+        return httpx2.Response(200, json=session)
 
     def _make_session(self, sent: dict[str, Any], live: bool) -> httpx2.Response:
         if self.trouble and self.trouble[0] == "refuse":

@@ -374,10 +374,11 @@ async def _check_delivers(db: AsyncSession, variants: Sequence[dict[str, Any]]) 
 # --- variants --------------------------------------------------------------------------------
 
 
-def available(variant: Variant) -> int | None:
+def available(variant: Variant, own: int = 0) -> int | None:
     """How many can be bought now; None for no limit. A variant that doesn't
-    ship sells one at a time."""
-    left = None if variant.stock is None else max(variant.stock - variant.held, 0)
+    ship sells one at a time. `own` is what the asker's own open checkout holds
+    of it, theirs to buy again."""
+    left = None if variant.stock is None else max(variant.stock - max(variant.held - own, 0), 0)
     if not variant.ships:
         return 1 if left is None else min(left, 1)
     return left
@@ -1148,6 +1149,8 @@ class _CartLine:
     quantity: int
     variant: Variant | None
     product: Product | None
+    #: What the buyer's own open checkout holds of it (`replaces`).
+    own: int = 0
 
     @property
     def gone(self) -> bool:
@@ -1155,7 +1158,14 @@ class _CartLine:
 
     @property
     def available(self) -> int | None:
-        return None if self.variant is None else available(self.variant)
+        return None if self.variant is None else available(self.variant, self.own)
+
+    @property
+    def held(self) -> int:
+        """What other people's open checkouts hold of it now: back if they don't pay."""
+        if self.variant is None or self.variant.stock is None:
+            return 0
+        return max(self.variant.held - self.own, 0)
 
     @property
     def short(self) -> bool:
@@ -1172,7 +1182,9 @@ def _merged(lines: Sequence[dict[str, Any]]) -> list[tuple[uuid.UUID, int]]:
     return list(found.items())
 
 
-async def _cart(db: AsyncSession, lines: Sequence[dict[str, Any]]) -> list[_CartLine]:
+async def _cart(
+    db: AsyncSession, lines: Sequence[dict[str, Any]], own: dict[uuid.UUID, int] | None = None
+) -> list[_CartLine]:
     wanted = _merged(lines)
     rows = await db.execute(
         select(Variant, Product)
@@ -1181,9 +1193,52 @@ async def _cart(db: AsyncSession, lines: Sequence[dict[str, Any]]) -> list[_Cart
         .execution_options(populate_existing=True)
     )
     found = {variant.id: (variant, product) for variant, product in rows}
-    return [
-        _CartLine(ident, quantity, *found.get(ident, (None, None))) for ident, quantity in wanted
-    ]
+    mine = own or {}
+    cart = []
+    for ident, quantity in wanted:
+        variant, product = found.get(ident, (None, None))
+        cart.append(_CartLine(ident, quantity, variant, product, own=mine.get(ident, 0)))
+    return cart
+
+
+async def _pending_order_id(db: AsyncSession, key: str | None) -> uuid.UUID | None:
+    """The pending order whose key the browser kept (`replaces`), or None."""
+    if not key:
+        return None
+    found: uuid.UUID | None = await db.scalar(
+        select(Order.id).where(Order.view_hash == _key_hash(key), Order.status == "pending")
+    )
+    return found
+
+
+async def _own_holds(db: AsyncSession, key: str | None) -> dict[uuid.UUID, int]:
+    """What the buyer's own pending order holds of each variant: theirs to buy
+    again, so the quote doesn't refuse them their own hold. Reads only."""
+    order_id = await _pending_order_id(db, key)
+    if order_id is None:
+        return {}
+    held: dict[uuid.UUID, int] = {}
+    for line in (await lines_of(db, [order_id]))[order_id]:
+        if line.held and line.variant_id is not None:
+            held[line.variant_id] = held.get(line.variant_id, 0) + line.quantity
+    return held
+
+
+async def end_checkout(db: AsyncSession, key: str | None) -> bool:
+    """The buyer's pending order, by the key the browser kept, ended: Stripe's
+    page first (`payments.end`), then its stock back and the order `expired`,
+    in the caller's transaction. False, changing nothing, for any other key or
+    state, or while Stripe won't end it (paid meanwhile): its hold stays."""
+    order_id = await _pending_order_id(db, key)
+    if order_id is None:
+        return False
+    order = await _locked(db, order_id)
+    if order is None or order.status != "pending":
+        return False
+    if not await payments.end(db, str(order.checkout_id)):
+        return False
+    await _lapse(db, order)
+    return True
 
 
 @dataclass(frozen=True)
@@ -1218,9 +1273,14 @@ def _rate(rate: Rate) -> dict[str, Any]:
 
 
 async def quote(
-    db: AsyncSession, lines: Sequence[dict[str, Any]], country: str | None
+    db: AsyncSession,
+    lines: Sequence[dict[str, Any]],
+    country: str | None,
+    replaces: str | None = None,
 ) -> dict[str, Any]:
-    cart = await _cart(db, lines)
+    """The cart at today's prices and stock; what the buyer's own open checkout
+    holds (`replaces`) counts as theirs, and `held` says what others' hold."""
+    cart = await _cart(db, lines, await _own_holds(db, replaces))
     shipping = await _shipping(db, country)
     pictures = await _pictures(db, list({line.product.id for line in cart if line.product}))
     ships = any(line.variant.ships for line in cart if not line.gone and line.variant)
@@ -1241,6 +1301,7 @@ async def quote(
                 "ships": bool(variant.ships) if variant and product else False,
                 "gone": line.gone,
                 "short": line.short,
+                "held": line.held if not line.gone else 0,
             }
         )
     can_ship = not ships or bool(shipping.chosen)
@@ -1335,9 +1396,14 @@ async def checkout(
     *,
     user_id: uuid.UUID | None,
     user_email: str | None,
-) -> str:
+    replaces: str | None = None,
+) -> tuple[str, str]:
     """The order made pending with its stock held, and payments' checkout
-    started, in the caller's transaction; answers Stripe's page's address."""
+    started, in the caller's transaction; answers Stripe's page's address and
+    the order's key. The buyer's own pending order (`replaces`) is ended first,
+    its stock back, once Stripe has ended its page; if Stripe won't, it keeps
+    its hold and this one is refused as short."""
+    await end_checkout(db, replaces)
     cart = await _cart(db, lines)
     unbuyable = [line.variant_id for line in cart if line.gone or line.short]
     if unbuyable:
@@ -1379,7 +1445,7 @@ async def checkout(
         user_id=user_id,
         email=user_email,
         success_path=f"{base()}/thanks?order={key}",
-        cancel_path=f"{base()}/cart",
+        cancel_path=f"{base()}/cart?back={key}",
         shipping=shipping,
     )
     found = await payments.checkout(db, started.id)
@@ -1429,7 +1495,7 @@ async def checkout(
         kept = set(await db.scalars(select(Variant.id).where(Variant.id.in_(sent))))
         raise _sold_out([ident for ident in sent if ident not in kept]) from None
     await _hold_if_limited(db, cart, written)
-    return started.url
+    return started.url, key
 
 
 async def _hold_if_limited(
@@ -1679,6 +1745,12 @@ async def lapsed(db: AsyncSession, purpose: str) -> None:
     order = await _locked(db, order_id)
     if order is None or order.status != "pending":
         return
+    await _lapse(db, order)
+
+
+async def _lapse(db: AsyncSession, order: Order) -> None:
+    """A locked pending order's hold given back and the order `expired`: its
+    checkout lapsed, or the buyer ended it (`end_checkout`)."""
     lines = (await lines_of(db, [order.id]))[order.id]
     await _stock(db, lines, take=0, release=1)
     order.status = "expired"
