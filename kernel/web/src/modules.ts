@@ -131,7 +131,7 @@ function checkSlots(definition: ModuleDefinition): void {
         throw new Error(`${definition.id}'s ${name} entry must load its part (lazy).`);
       } else if (name === "refs.upload") {
         checkUpload(definition.id, entry);
-      } else if ((name === "editor.tools" || name === "content.share" || name === "content.reactions" || name === "content.comments" || name === "shop.order.actions") && (typeof entry.id !== "string" || entry.id === "")) {
+      } else if ((name === "editor.tools" || name === "content.share" || name === "content.reactions" || name === "content.comments" || name === "shop.order.actions" || name === "auth.sign_up") && (typeof entry.id !== "string" || entry.id === "")) {
         throw new Error(`${definition.id}'s ${name} entry must have an id.`);
       } else if (name === "prose.embed" && typeof entry.claims !== "function") {
         throw new Error(`${definition.id}'s prose.embed entry must say which links it claims (claims).`);
@@ -203,6 +203,29 @@ export type SiteDefinition = {
    * downloads' `useMyDownloads`.
    */
   accountPages?: AccountPageLink[];
+  /**
+   * The site's own parts of the sign-in pages: its mark, its art and the line
+   * under it, Create an account's words and the footer's (decision 0103).
+   * Each is the kernel's own where it isn't given. The pages' sizes, their
+   * phone layout and their forms stay the kernel's.
+   */
+  signIn?: SiteAuthParts;
+};
+
+/** What a site gives for the sign-in pages (`defineSite`'s `signIn`, decision 0103). */
+export type SiteAuthParts = {
+  /** Beside the site's name, in a 36px box: a drawing or a picture. Settings' logo where none. Hidden from a screen reader, which hears the name. */
+  mark?: ComponentType;
+  /**
+   * Beside the form on a wide window: a picture, drawn round at up to 520px,
+   * and a line under it. `src` is an imported picture's, a path on this site
+   * or an https address. Settings' logo where none.
+   */
+  art?: { src: string; words?: string };
+  /** Create an account's heading and the words under it. */
+  signUp?: { title: string; lead: string };
+  /** The footer's words, after the "©" and the year the page writes. The site's name where none. */
+  copyright?: string;
 };
 
 /** A page of the site's own in the account's pills: its address and the pill's words. */
@@ -282,6 +305,49 @@ export function siteAccountPages(site?: SiteDefinition): readonly AccountPageLin
   return (site?.accountPages ?? []).map(({ to, label }) => ({ to, label }));
 }
 
+/**
+ * Whether a picture's address is a path on this site (the browser reads
+ * "//host" and "/\\host" as another), an https one, or a picture Vite wrote
+ * into the code, as it does an imported one under 4 KB in a build but not in
+ * dev. In an `<img>` none of them can run a script.
+ */
+function isPicture(src: unknown): src is string {
+  if (typeof src !== "string" || src.includes("\\")) return false;
+  return (src.startsWith("/") && !src.startsWith("//")) || (src.startsWith("https://") && URL.canParse(src)) || src.startsWith("data:image/");
+}
+
+function checkSignIn(site: SiteDefinition): void {
+  const given: unknown = site.signIn;
+  if (given === undefined) return;
+  if (typeof given !== "object" || given === null || Array.isArray(given)) {
+    throw new Error("The site's signIn is an object of parts: mark, art, signUp and copyright.");
+  }
+  const { mark, art, signUp, copyright } = given as Record<string, unknown>;
+  const words = (name: string, value: unknown) => {
+    if (typeof value !== "string" || value.trim() === "") throw new Error(`The site's signIn needs words for ${name}: leave the part out to keep the kernel's.`);
+  };
+  if (mark !== undefined && !isComponent(mark)) throw new Error("The site's signIn mark must be a component, such as `mark: Mark`.");
+  if (art !== undefined) {
+    const { src, words: line } = (typeof art === "object" && art !== null ? art : {}) as Record<string, unknown>;
+    if (!isPicture(src)) throw new Error(`The site's signIn art.src must be an imported picture, a path on this site or an https address, not ${JSON.stringify(src)}.`);
+    if (line !== undefined) words("art.words", line);
+  }
+  if (signUp !== undefined) {
+    const { title, lead } = (typeof signUp === "object" && signUp !== null ? signUp : {}) as Record<string, unknown>;
+    words("signUp.title", title);
+    words("signUp.lead", lead);
+  }
+  if (copyright !== undefined) {
+    words("copyright", copyright);
+    if ((copyright as string).includes("\u00a9")) throw new Error("The site's signIn copyright is the words after the year: the page writes the \u00a9 and the year.");
+  }
+}
+
+/** The site's own parts for the sign-in pages (decision 0103); none for a site that gives none. */
+export function siteSignIn(site?: SiteDefinition): SiteAuthParts {
+  return { ...site?.signIn };
+}
+
 function checkFrame(site: SiteDefinition): void {
   for (const part of ["header", "footer"] as const) {
     const given: unknown = site[part];
@@ -305,6 +371,7 @@ export function siteModule(site: SiteDefinition): ModuleDefinition {
   checkFrame(site);
   checkLeaveOff(site);
   checkAccountPages(site);
+  checkSignIn(site);
   const definition: ModuleDefinition = {
     id: SITE,
     routes: { public: site.routes.public, member: site.routes.member, admin: [] },
@@ -319,7 +386,7 @@ export function siteModule(site: SiteDefinition): ModuleDefinition {
  * Registers the site's own pages, in `src/site/site.ts`. Checks them as
  * `defineModule` checks a module's: nothing under /admin, no path given twice,
  * no route that takes one of the kernel's pages, and slot entries the kernel
- * can show. A header or footer it gives must be a component.
+ * can show. A header, footer or sign-in mark it gives must be a component.
  */
 export function defineSite(site: SiteDefinition): SiteDefinition {
   siteModule(site);

@@ -1,7 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { defineModule, type SignUpPartProps, type SiteDefinition } from "../../index";
 import { renderApp, testUser } from "../../testing";
 import { problem, routedFetch } from "../test-fetch";
 
@@ -12,6 +13,37 @@ beforeAll(async () => {
 
 const sentEmail = { status: 202, body: { status: "check_email" } };
 
+/** What the page sent, apart from the lists it read. */
+const writes = (sent: readonly Request[]) => sent.filter((request) => request.method !== "GET");
+
+/** A module that keeps the site's news list, with its box on the form. */
+const listKeeper = defineModule({
+  id: "list",
+  routes: { public: [], member: [], admin: [] },
+  slots: {
+    "auth.sign_up": [
+      {
+        id: "news",
+        lazy: () =>
+          Promise.resolve({
+            default: ({ news, onNews }: SignUpPartProps) => (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={news}
+                  onChange={(event) => {
+                    onNews(event.target.checked);
+                  }}
+                />
+                Send me news
+              </label>
+            ),
+          }),
+      },
+    ],
+  },
+});
+
 async function fill(email: string, password: string) {
   await userEvent.type(await screen.findByLabelText("Email"), email);
   await userEvent.type(screen.getByLabelText("Password"), password);
@@ -20,22 +52,88 @@ async function fill(email: string, password: string) {
 
 describe("signing up", () => {
   it("sends the email and password, then says a link is on its way", async () => {
-    const { sent } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
+    const { sent: all } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
     renderApp({ path: "/sign-up" });
     expect(await screen.findByRole("heading", { level: 1, name: "Create an account" })).toBeInTheDocument();
     await fill("new@mechframe.test", "copper heron valley");
     expect(await screen.findByRole("heading", { level: 1, name: "Check your email" })).toHaveFocus();
     expect(screen.getByText(/We sent a link to new@mechframe.test/)).toBeInTheDocument();
-    expect(await sent[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley" });
+    expect(await writes(all)[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley", news: false });
+  });
+
+  it("sends the name if one is given, and the news only when it's asked for (decision 0104)", async () => {
+    const { sent: all } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
+    renderApp({ path: "/sign-up", modules: [listKeeper] });
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveAttribute("autocomplete", "name");
+    expect(name).not.toBeRequired();
+    const box = await screen.findByRole("checkbox", { name: "Send me news" });
+    expect(box).not.toBeChecked();
+    await userEvent.type(name, "Ann Lee");
+    await userEvent.click(box);
+    await fill("new@mechframe.test", "copper heron valley");
+    await screen.findByRole("heading", { level: 1, name: "Check your email" });
+    expect(await writes(all)[0]?.clone().json()).toEqual({ email: "new@mechframe.test", password: "copper heron valley", name: "Ann Lee", news: true });
+  });
+
+  it("says what's wrong with a name the server refuses, on the name", async () => {
+    const refused = problem(422, "kernel.invalid_request");
+    routedFetch({ "POST /api/auth/sign-up": { ...refused, body: { ...(refused.body as object), errors: { "body.name": ["Too long."] } } } });
+    renderApp({ path: "/sign-up" });
+    await userEvent.type(await screen.findByLabelText("Name"), "x".repeat(121));
+    await fill("new@mechframe.test", "copper heron valley");
+    await waitFor(() => {
+      expect(screen.getByLabelText("Name")).toHaveAccessibleDescription(expect.stringContaining("up to 120 characters") as string);
+    });
+    expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("");
+    // Gone once it's put right, not at the next try (CodeRabbit on #272).
+    await userEvent.clear(screen.getByLabelText("Name"));
+    expect(screen.getByLabelText("Name")).not.toHaveAccessibleDescription(expect.stringContaining("up to 120 characters") as string);
+    expect(screen.getByLabelText("Name")).not.toBeInvalid();
+  });
+
+  it("sends the same form again when asked, and says so without saying whether one went", async () => {
+    const { sent: all } = routedFetch({ "POST /api/auth/sign-up": sentEmail });
+    renderApp({ path: "/sign-up" });
+    await userEvent.type(await screen.findByLabelText("Name"), "Ann Lee");
+    await fill("new@mechframe.test", "copper heron valley");
+    await userEvent.click(await screen.findByRole("button", { name: "Send it again" }));
+    expect(await screen.findByText("Another link is on its way.")).toBeInTheDocument();
+    expect(writes(all)).toHaveLength(2);
+    expect(await writes(all)[1]?.clone().json()).toEqual(await writes(all)[0]?.clone().json());
+  });
+
+  it("says when it couldn't send it again", async () => {
+    let tries = 0;
+    routedFetch({
+      "POST /api/auth/sign-up": () => {
+        tries += 1;
+        return tries === 1 ? sentEmail : { ...problem(429, "kernel.rate_limited") };
+      },
+    });
+    renderApp({ path: "/sign-up" });
+    await fill("new@mechframe.test", "copper heron valley");
+    await userEvent.click(await screen.findByRole("button", { name: "Send it again" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("Another link is on its way.")).toBeNull();
+  });
+
+  it("offers the providers that are on over the form, carrying next (KS1)", async () => {
+    routedFetch({ "GET /api/auth/oauth/providers": { status: 200, body: { providers: [{ id: "google", name: "Google" }] } } });
+    renderApp({ path: "/sign-up?next=%2Fblog" });
+    const google = await screen.findByRole("link", { name: "Continue with Google" });
+    expect(google).toHaveAttribute("href", "/api/auth/oauth/google/start?next=%2Fblog");
+    expect(google.compareDocumentPosition(screen.getByLabelText("Name")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("or")).toBeInTheDocument();
   });
 
   it("asks for an address and 12 characters before sending", async () => {
-    const { fetch } = routedFetch({});
+    const { sent: all } = routedFetch({});
     renderApp({ path: "/sign-up" });
     await fill("not-an-address", "short");
     expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Enter your email address.");
     expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(expect.stringContaining("Use at least 12 characters.") as string);
-    expect(fetch).not.toHaveBeenCalled();
+    expect(writes(all)).toHaveLength(0);
   });
 
   it("puts the server's refusal on the field it's about", async () => {
@@ -80,7 +178,7 @@ describe("signing up", () => {
 
 describe("forgetting the password", () => {
   it("sends the email, says a link may be on its way, and sends again when asked", async () => {
-    const { sent } = routedFetch({ "POST /api/auth/password/reset-request": sentEmail });
+    const { sent: all } = routedFetch({ "POST /api/auth/password/reset-request": sentEmail });
     renderApp({ path: "/forgot-password" });
     expect(await screen.findByRole("heading", { level: 1, name: "Reset password" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send reset link" }));
@@ -90,7 +188,7 @@ describe("forgetting the password", () => {
     expect(await screen.findByText(/If ann@mechframe.test belongs to an account/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send it again" }));
     expect(await screen.findByText(/another link is on its way/)).toBeInTheDocument();
-    expect(sent).toHaveLength(2);
+    expect(writes(all)).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/sign-in");
   });
 
@@ -113,5 +211,50 @@ describe("the frame", () => {
     expect(screen.getByRole("contentinfo")).toHaveTextContent(`© ${String(new Date().getFullYear())} Vibrant`);
     expect(screen.queryByRole("navigation", { name: "Site" })).toBeNull();
     expect(document.querySelectorAll("img")).toHaveLength(2);
+  });
+
+  it("draws the site's own mark, art, words and footer (decision 0103)", async () => {
+    const signIn = {
+      mark: () => <svg data-testid="mark" />,
+      art: { src: "/art.webp", words: "Feel it" },
+      signUp: { title: "Join in", lead: "Free, and quick." },
+      copyright: "Vibrant and Its Label LLC",
+    };
+    const sitePages = { routes: { public: [], member: [] }, signIn };
+    renderApp({ path: "/sign-up", site: { name: "Vibrant", logo: "/logo.svg" }, sitePages });
+    expect(await screen.findByRole("heading", { level: 1, name: "Join in" })).toBeInTheDocument();
+    expect(screen.getByText("Free, and quick.")).toBeInTheDocument();
+    // The mark in place of the logo, inside the way home, which still says only the site's name.
+    const home = screen.getByRole("link", { name: "Vibrant" });
+    expect(within(home).getByTestId("mark")).toBeInTheDocument();
+    expect(home.querySelector("img")).toBeNull();
+    // The art is decoration; its line is words on the page.
+    const art = [...document.querySelectorAll("img")];
+    expect(art.map((img) => [img.getAttribute("src"), img.alt])).toEqual([["/art.webp", ""]]);
+    expect(screen.getByText("Feel it").closest("[aria-hidden]")).toBeNull();
+    expect(screen.getByRole("contentinfo")).toHaveTextContent(`© ${String(new Date().getFullYear())} Vibrant and Its Label LLC`);
+  });
+
+  it("draws the art with no logo, and the logo where the site gives no art", async () => {
+    const pages = (signIn: NonNullable<SiteDefinition["signIn"]>) => ({ routes: { public: [], member: [] }, signIn });
+    const first = renderApp({ path: "/sign-in", site: { name: "Vibrant" }, sitePages: pages({ art: { src: "/art.webp" } }) });
+    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    expect([...document.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/art.webp"]);
+    expect(document.querySelector(".mf-auth-main--alone")).toBeNull();
+    first.unmount();
+    renderApp({ path: "/sign-in", site: { name: "Vibrant", logo: "/logo.svg" }, sitePages: pages({ copyright: "Vibrant LLC" }) });
+    await screen.findByRole("heading", { level: 1, name: "Sign in" });
+    expect([...document.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logo.svg", "/logo.svg"]);
+  });
+
+  it("leaves out a mark that fails to draw, and keeps the page", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const mark = () => {
+      throw new Error("no mark");
+    };
+    renderApp({ path: "/sign-in", site: { name: "Vibrant" }, sitePages: { routes: { public: [], member: [] }, signIn: { mark } } });
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Vibrant" }).children).toHaveLength(0);
+    expect(said).toHaveBeenCalledWith("The site's sign-in mark failed to show.", expect.any(Error), expect.any(String));
   });
 });

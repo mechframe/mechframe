@@ -78,5 +78,13 @@
   "routes._mail_new_device/unnamed": [
     "New sign-in to Vibe Site",
     "Someone signed in to your Vibe Site account from a new device (a browser we could not name) on March 5, 2026 at 09:07 UTC.\n\nIf that was you, there's nothing to do.\n\nIf it wasn't, reset your password from the sign-in page, https://vibe.test/sign-in: that signs every device out.\n"
+  ],
+  "sign_up._verify_mail/news": [
+    "Confirm your email for Vibe Site",
+    "Welcome to Vibe Site. Confirm this is your address by opening this link within 24 hours:\n\nhttps://vibe.test/auth/verify?token=VERIFYTOKEN\n\nConfirming also signs you up for our news. You can stop it from any email.\n\nIf you didn't make an account, ignore this message: nothing more will be sent.\n"
+  ],
+  "sign_up._resend_mail/news": [
+    "Confirm your email for Vibe Site",
+    "Here is a new link to confirm this is your Vibe Site address. Open it within 24 hours:\n\nhttps://vibe.test/auth/verify?token=VERIFYTOKEN\n\nConfirming also signs you up for our news. You can stop it from any email.\n\nAny earlier link no longer works.\n"
   ]
 }

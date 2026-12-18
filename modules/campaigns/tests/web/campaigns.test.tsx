@@ -132,6 +132,37 @@ describe("NewsletterSignup", () => {
   });
 });
 
+// --- the news box on Create an account -------------------------------------------------------
+
+describe("Create an account's news box", () => {
+  it("is offered while sign-ups are open, never ticked, and goes with the form", async () => {
+    const sent = routed({ "POST /api/auth/sign-up": { status: 202, body: { status: "check_email" } } });
+    const user = userEvent.setup();
+    renderApp({ path: "/sign-up", modules: [campaigns] });
+    const box = await screen.findByRole("checkbox", { name: "Send me news and releases" });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    await user.type(screen.getByLabelText("Email"), "fan@example.com");
+    await user.type(screen.getByLabelText("Password"), "copper heron valley");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByRole("heading", { level: 1, name: "Check your email" });
+    const [post] = sentTo(sent, "POST", "/api/auth/sign-up");
+    expect(await json(post as Request)).toMatchObject({ email: "fan@example.com", news: true });
+    // One yes, kept by the kernel until its link is pressed: campaigns is sent nothing here.
+    expect(sentTo(sent, "POST", "/api/campaigns/subscribe")).toHaveLength(0);
+  });
+
+  it("isn't there while Settings closes sign-ups", async () => {
+    const sent = routed({ "GET /api/campaigns/signup": { status: 200, body: { open: false } } });
+    renderApp({ path: "/sign-up", modules: [campaigns] });
+    await screen.findByRole("button", { name: "Create account" });
+    await waitFor(() => {
+      expect(sentTo(sent, "GET", "/api/campaigns/signup")).not.toHaveLength(0);
+    });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+});
+
 // --- the confirm and unsubscribe pages ------------------------------------------------------
 
 describe("the link pages", () => {
@@ -464,6 +495,7 @@ describe("the words", () => {
   it("names a source and a reason as the board does", () => {
     expect(sourceWords("form")).toBe("A sign-up form");
     expect(sourceWords("contact")).toBe("The contact form");
+    expect(sourceWords("sign-up")).toBe("Creating an account");
     expect(sourceWords("music-page")).toBe("Music page");
     expect(whyWords("bounced", "address: 5.1.2")).toBe("Bounced: the domain doesn't exist");
     expect(whyWords("bounced", "Set aside by hand")).toBe("Bounced");

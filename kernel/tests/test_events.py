@@ -150,10 +150,11 @@ async def _deliveries(app: FastAPI, listener: events.Listener) -> list[JobRow]:
 # --- declaring --------------------------------------------------------------------------
 
 
-def test_the_kernel_declares_the_eleven_events_it_emits() -> None:
+def test_the_kernel_declares_the_twelve_events_it_emits() -> None:
     assert {events.declaration(model) for model in events.KERNEL_PAYLOADS} == {
         ("auth.user.created", 1),
         ("auth.user.verified", 2),
+        ("auth.news.requested", 1),
         ("auth.user.role_changed", 1),
         ("auth.user.suspended", 1),
         ("auth.user.restored", 1),

@@ -1070,6 +1070,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/step-up/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Up Recent
+         * @description 204 while the sign-in is recent, else 403 `auth.step_up_required`: what
+         *     a page asks before it leaves for an address that needs one, since a page
+         *     can't ask once the browser has gone (linking a provider, decision 0111).
+         */
+        post: operations["step_up_recent_api_auth_step_up_recent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/step-up": {
         parameters: {
             query?: never;
@@ -3601,6 +3623,13 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * News
+             * @default false
+             */
+            news: boolean;
         };
         /** SignedIn */
         SignedIn: {
@@ -6227,6 +6256,33 @@ export interface operations {
         };
     };
     sign_out_api_auth_sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    step_up_recent_api_auth_step_up_recent_post: {
         parameters: {
             query?: never;
             header?: never;

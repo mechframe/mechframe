@@ -14,6 +14,11 @@
 @layer mf.base, mf.kit, mf.screens;
 
 @layer mf.screens {
+  /* The glow is wider than the art, so it's cut at the page's edge (SI22). */
+  .mf-auth {
+    overflow-x: clip;
+  }
+
   .mf-auth-header {
     border-bottom: 1px solid color-mix(in srgb, var(--mf-color-border-strong) 55%, transparent);
   }
@@ -53,9 +58,19 @@
     text-decoration: none;
   }
 
-  .mf-auth-name img {
+  .mf-auth-name > img,
+  .mf-auth-mark {
+    flex: none;
     width: 2.25rem;
     height: 2.25rem;
+    object-fit: contain;
+  }
+
+  /* The site's own mark fills its box, whatever size it's drawn at. */
+  .mf-auth-mark > :is(img, svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
   }
 
@@ -90,6 +105,52 @@
   .mf-auth-panel .mf-button--large {
     gap: 0.625rem;
     width: 100%;
+  }
+
+  /* The passkey's button and a provider's, one group over "or". */
+  .mf-auth-ways {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .mf-auth-provider img {
+    flex: none;
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Google's own dark button (its sign-in branding guidelines), its colours the same on every
+     theme, since the G's file has that ground (themes/README.md). */
+  .mf-auth-provider--google,
+  .mf-auth-provider--google:hover {
+    border-color: var(--mf-color-provider-google-edge);
+    background: var(--mf-color-provider-google-fill);
+    color: var(--mf-color-provider-google-words);
+  }
+
+  /* Why a provider's sign-in didn't work, in the site's type (the board's notes). */
+  .mf-auth-panel .mf-attention-icon,
+  .mf-account > .mf-attention .mf-attention-icon {
+    margin-top: 0.25rem;
+  }
+
+  .mf-auth-panel .mf-attention-words,
+  .mf-account > .mf-attention .mf-attention-words {
+    gap: 0.25rem;
+  }
+
+  .mf-auth-panel .mf-attention-what,
+  .mf-account > .mf-attention .mf-attention-what {
+    font-size: 1.0625rem;
+  }
+
+  .mf-auth-panel .mf-attention-why,
+  .mf-account > .mf-attention .mf-attention-why {
+    color: var(--mf-color-text);
+    font-size: 0.9375rem;
+    line-height: inherit;
   }
 
   /* Filled to its end: its edge keeps its width with no colour of its own, so a browser that
@@ -205,7 +266,9 @@
 
   .mf-auth-art {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    gap: 1.125rem;
+    align-items: center;
   }
 
   .mf-auth-art-frame {
@@ -234,6 +297,18 @@
     height: 100%;
     border-radius: 50%;
     object-fit: cover;
+  }
+
+  /* The site's line under its art, over the glow, which reaches past the picture. */
+  .mf-auth-art-words {
+    position: relative;
+    margin: 0;
+    color: var(--mf-color-text-strong);
+    font-family: var(--mf-font-display);
+    font-size: 2.125rem;
+    font-weight: 800;
+    text-align: center;
+    text-transform: uppercase;
   }
 
   @media (max-width: 61.25rem) {

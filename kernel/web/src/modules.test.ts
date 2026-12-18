@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { defineModule, defineSite, type LinkLoaders, type ModuleDefinition, type SiteDefinition, type Slots } from "../index";
-import { siteAccountPages, withSite } from "./modules";
+import { siteAccountPages, siteSignIn, withSite } from "./modules";
 import kernelManifest from "../../kernel.json";
 import { KERNEL_WEB_VERSION } from "./version";
 
@@ -308,5 +308,51 @@ describe("the site's own account pages (decision 0098)", () => {
       { to: "/account/downloads", label: "Files" },
     ];
     expect(() => defineSite({ routes, accountPages: twice })).toThrow(/twice/);
+  });
+});
+
+describe("a site's parts for the sign-in pages (decision 0103)", () => {
+  type SignIn = Required<NonNullable<SiteDefinition["signIn"]>>;
+  const routes = { public: [], member: [] };
+  const Mark = () => null;
+
+  it("gives what the site gave, and nothing for a site that gives none", () => {
+    const signIn: SignIn = {
+      mark: Mark,
+      art: { src: "/assets/art.webp", words: "Feel it" },
+      signUp: { title: "Join in", lead: "It's free." },
+      copyright: "The Site and Its Label LLC",
+    };
+    expect(siteSignIn(defineSite({ routes, signIn }))).toEqual(signIn);
+    expect(siteSignIn(defineSite({ routes, signIn: {} }))).toEqual({});
+    expect(siteSignIn(defineSite({ routes }))).toEqual({});
+    expect(siteSignIn()).toEqual({});
+  });
+
+  it("refuses what isn't an object of parts, and a mark that isn't a component", () => {
+    for (const signIn of [[], "mark", null]) {
+      expect(() => defineSite({ routes, signIn: signIn as unknown as SignIn }), JSON.stringify(signIn)).toThrow(/signIn is an object/);
+    }
+    expect(() => defineSite({ routes, signIn: { mark: "/mark.svg" as unknown as SignIn["mark"] } })).toThrow(/mark must be a component/);
+  });
+
+  // Vite gives an imported picture under 4 KB as a data: address, in the build and not in dev.
+  it("takes a picture on this site, an imported one or one at an https address, and refuses any other", () => {
+    for (const src of ["/art.webp", "/assets/art-B1x2.webp?v=2", "https://cdn.mechframe.test/art.webp", "data:image/svg+xml,%3csvg%3e%3c/svg%3e"]) {
+      expect(siteSignIn(defineSite({ routes, signIn: { art: { src } } })), src).toEqual({ art: { src } });
+    }
+    for (const src of ["", "art.webp", "./art.webp", "//cdn.mechframe.test/art.webp", "/\\cdn.mechframe.test/art.webp", "http://cdn.mechframe.test/art.webp", "https://", "javascript:alert(1)", "data:text/html,x"]) {
+      expect(() => defineSite({ routes, signIn: { art: { src } } }), src).toThrow(/art\.src/);
+    }
+    expect(() => defineSite({ routes, signIn: { art: "/art.webp" as unknown as SignIn["art"] } })).toThrow(/art\.src/);
+  });
+
+  it("refuses words given empty, and a copyright that says the year again", () => {
+    const art = { src: "/art.webp" };
+    expect(() => defineSite({ routes, signIn: { art: { ...art, words: " " } } })).toThrow(/art\.words/);
+    expect(() => defineSite({ routes, signIn: { signUp: { title: "", lead: "It's free." } } })).toThrow(/signUp\.title/);
+    expect(() => defineSite({ routes, signIn: { signUp: { title: "Join in" } as unknown as SignIn["signUp"] } })).toThrow(/signUp\.lead/);
+    expect(() => defineSite({ routes, signIn: { copyright: "" } })).toThrow(/copyright/);
+    expect(() => defineSite({ routes, signIn: { copyright: "© 2026 The Site" } })).toThrow(/writes the © and the year/);
   });
 });

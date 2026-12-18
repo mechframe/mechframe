@@ -37,6 +37,9 @@
   --mf-color-palette-warning-700: #9A5900;
   --mf-color-palette-danger-700: #BF3536;
   --mf-color-palette-info-700: #2864B8;
+  --mf-color-provider-google-fill: #131314;
+  --mf-color-provider-google-edge: #8E918F;
+  --mf-color-provider-google-words: #E3E3E3;
   --mf-color-canvas: var(--mf-color-palette-neutral-100);
   --mf-color-rail: var(--mf-color-palette-neutral-50);
   --mf-color-surface: var(--mf-color-palette-neutral-50);

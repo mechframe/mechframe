@@ -43,6 +43,12 @@ the ID token didn't hold up, the account can't sign in) is audited with its
 reason and goes to `/sign-in?oauth=failed`, or to `next` with `oauth=failed`
 for a link. `next` is kept only when it's a path on this site.
 
+**A browser refused at either address gets a page, not JSON** (KS2, decision
+0111): a request whose `Accept` has `text/html` is sent (302) to
+`/sign-in?oauth=failed`, or for a link to `/account?oauth=failed`, or to sign
+in first. The addresses are fixed, with nothing of the request in them.
+Anything else still gets the problem and its status.
+
 **Unlinking** needs a recent sign-in and leaves a way in: a password, a
 passkey or another identity (409 `auth.last_sign_in_method`). Both linking
 and unlinking are audited and mailed (14.3).
@@ -55,11 +61,14 @@ sealed; the Settings form can't change them (`oauth.OWN_ROUTE`).
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable, Coroutine
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -87,7 +96,37 @@ from kernel.errors import Problem
 from kernel.ratelimit import rate_limit
 from kernel.settings import settings
 
+
+class _Page(APIRoute):
+    """A route a browser opens as a page: its refusals, the limit's too, send
+    a browser on to a page that can say so (KS2)."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        answer = super().get_route_handler()
+
+        async def handler(request: Request) -> Response:
+            try:
+                return await answer(request)
+            except (Problem, RequestValidationError) as refused:
+                if "text/html" not in request.headers.get("accept", ""):
+                    raise
+                status = refused.status if isinstance(refused, Problem) else 422
+                return _redirect(_refused_to(request, status))
+
+        return handler
+
+
+def _refused_to(request: Request, status: int) -> str:
+    """The page for a refusal: the account's own for a link, which only someone
+    signed in starts. Fixed addresses: nothing of the request goes into them."""
+    if request.query_params.get("link") != "1":
+        return "/sign-in?oauth=failed"
+    return "/sign-in?next=%2Faccount" if status == 401 else "/account?oauth=failed"
+
+
 router = APIRouter()
+#: Start and the callback, the two addresses a browser opens.
+pages = APIRouter(route_class=_Page)
 admin_router = APIRouter(tags=["kernel"])
 
 #: Starts and callbacks per browser address, as sign-in's own limit (14.6).
@@ -158,7 +197,7 @@ async def providers(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
 # --- start ---------------------------------------------------------------------------------
 
 
-@router.get(
+@pages.get(
     "/oauth/{provider}/start",
     dependencies=[Depends(public), Depends(rate_limit(LIMIT))],
     response_class=RedirectResponse,
@@ -218,7 +257,7 @@ async def start(
 # --- the callback --------------------------------------------------------------------------
 
 
-@router.get(
+@pages.get(
     "/oauth/{provider}/callback",
     dependencies=[Depends(public), Depends(rate_limit(LIMIT))],
     response_class=RedirectResponse,
@@ -508,6 +547,9 @@ async def _link(
     await _linked(request, db, user, provider, "account_page")
     await db.commit()
     return _redirect(taken.next)
+
+
+router.include_router(pages)
 
 
 # --- the account's identities -----------------------------------------------------------

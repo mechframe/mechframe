@@ -409,6 +409,13 @@ async def sign_out(request: Request, db: AsyncSession = Depends(get_db)) -> Resp
     return response
 
 
+@router.post("/step-up/recent", status_code=204, dependencies=[Depends(require_recent_auth())])
+async def step_up_recent() -> None:
+    """204 while the sign-in is recent, else 403 `auth.step_up_required`: what
+    a page asks before it leaves for an address that needs one, since a page
+    can't ask once the browser has gone (linking a provider, decision 0111)."""
+
+
 @router.post("/step-up", dependencies=[Depends(current_user)], response_model=SteppedUp)
 async def step_up(
     body: StepUp,

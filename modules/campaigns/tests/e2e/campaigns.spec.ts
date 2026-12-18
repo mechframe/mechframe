@@ -13,22 +13,26 @@ import { THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests
 // The kernel's bot check holds a form sent faster than this (hook 5).
 const PERSON = { website: "", elapsed_ms: 5_000 };
 
-/** The newest confirm link mailed to `to`, its path and query, waiting for it to be sent. */
-async function confirmLink(request: APIRequestContext, to: string): Promise<string> {
-  let found = "";
+/** The newest mail to `to` holding `link`, waiting for it to be sent: its words, and the link's path and query. */
+async function mailedWith(request: APIRequestContext, to: string, link: RegExp): Promise<{ text: string; found: string }> {
+  let mail = { text: "", found: "" };
   await expect
     .poll(
       async () => {
         const answer = await request.get(`/api/_test/mail?to=${encodeURIComponent(to)}`);
         const { messages } = (await answer.json()) as { messages: { text: string }[] };
-        const link = messages.map((message) => /https?:\/\/[^/\s]+(\/newsletter\/confirm\?token=\S+)/.exec(message.text)?.[1]).filter(Boolean).at(-1);
-        found = link ?? "";
-        return found !== "";
+        mail = messages.map(({ text }) => ({ text, found: link.exec(text)?.[1] ?? "" })).filter((each) => each.found).at(-1) ?? mail;
+        return mail.found !== "";
       },
       { timeout: 10_000 },
     )
     .toBe(true);
-  return found;
+  return mail;
+}
+
+/** The newest newsletter confirm link mailed to `to`, its path and query. */
+async function confirmLink(request: APIRequestContext, to: string): Promise<string> {
+  return (await mailedWith(request, to, /https?:\/\/[^/\s]+(\/newsletter\/confirm\?token=\S+)/)).found;
 }
 
 for (const [name, canvas] of Object.entries(THEMES)) {
@@ -58,6 +62,39 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByRole("heading", { name: "You're unsubscribed" })).toBeVisible();
     expect(await axe(page)).toEqual([]);
     await visitor.close();
+  });
+
+  test(`someone making an account ticks the news box, and one link does both (${name})`, async ({ browser }) => {
+    const address = `new-${randomBytes(4).toString("hex")}@example.com`;
+    const visitor = await browser.newContext();
+    const page = await visitor.newPage();
+    await page.goto("/sign-up");
+    await theme(page, name, canvas);
+    await page.getByLabel("Name", { exact: true }).fill("Ann Lee");
+    await page.getByLabel("Email").fill(address);
+    await page.getByLabel("Password").fill("quiet orbit lantern 4471 marsh");
+    await page.getByRole("checkbox", { name: "Send me news and releases" }).check();
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+    const mail = await mailedWith(page.request, address, /https?:\/\/[^/\s]+(\/auth\/verify\?token=\S+)/);
+    expect(mail.text).toContain("Confirming also signs you up for our news.");
+    await page.goto(mail.found);
+    await page.getByRole("button", { name: "Confirm my email" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Email confirmed" })).toBeVisible();
+    // The harness runs the queue when it's asked: the account's yes is delivered to campaigns.
+    expect((await page.request.post("/api/_test/jobs/run")).status()).toBe(204);
+    await visitor.close();
+
+    // On the Subscribers tab, from the account, with no second email to press.
+    const staff = await browser.newContext();
+    const desk = await staff.newPage();
+    const admin = await makeUser(desk.request, "campaigns", { totp: true, roles: ["member", "admin"] });
+    await signInTo(desk, admin, "/admin/campaigns?tab=subscribers");
+    const row = desk.getByRole("row").filter({ hasText: address });
+    await expect(row).toContainText("Creating an account");
+    const { messages } = (await (await desk.request.get(`/api/_test/mail?to=${encodeURIComponent(address)}`)).json()) as { messages: unknown[] };
+    expect(messages).toHaveLength(1);
+    await staff.close();
   });
 
   test(`an admin writes an email, tests it and finds it on the Newsletter page (${name})`, async ({ page }) => {

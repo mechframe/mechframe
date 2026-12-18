@@ -3,6 +3,11 @@
 - `contact.news.requested` v1 `{message_id, email, name}`: the address becomes
   pending from the source `contact` and gets the confirmation email, unless
   it's subscribed or set aside already.
+- `auth.news.requested` v1 `{user_id, email, name}`: the address becomes
+  subscribed at once, from the source `sign-up`, with no email of campaigns'
+  own (decision 0104). The kernel emits it only when its reader presses a link
+  whose email said it signs them up, so the address is proven and asked for.
+  One set aside stays so, and an account deleted since is left alone.
 - `blog.post.published` v1, with `email_subscribers` true: the post's email,
   its title, its summary when the payload carries one, and a link to its
   path, sent at once (§8, 3).
@@ -20,7 +25,7 @@ from pydantic import BaseModel, ConfigDict
 
 from campaigns import service
 from campaigns.models import MAX_EMAIL
-from kernel import email, events, jobs
+from kernel import email, events, jobs, people
 
 
 class NewsRequested(BaseModel):
@@ -29,6 +34,16 @@ class NewsRequested(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     message_id: uuid.UUID
+    email: str
+    name: str = ""
+
+
+class AccountNewsRequested(BaseModel):
+    """campaigns' view of the kernel's payload (decision 0104)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    user_id: uuid.UUID
     email: str
     name: str = ""
 
@@ -59,6 +74,26 @@ async def _news(ctx: jobs.Context, event: events.Event) -> None:
         await db.commit()
 
 
+async def _account_news(ctx: jobs.Context, event: events.Event) -> None:
+    heard = event.parse(AccountNewsRequested)
+    address = heard.email.strip()
+    if not email.is_address(address) or len(address.lower()) > MAX_EMAIL:
+        return
+    async with ctx.sessions() as db:
+        if not await service.first_time(db, f"event:{event.id}"):
+            return
+        # A confirmed account is gone only once its person was erased: never put them back.
+        if heard.user_id in await people.by_ids(db, [heard.user_id]):
+            await service.subscribe_proven(
+                db,
+                address=address,
+                name=" ".join(heard.name.split())[:200] or None,
+                source="sign-up",
+                user_id=heard.user_id,
+            )
+        await db.commit()
+
+
 async def _post(ctx: jobs.Context, event: events.Event) -> None:
     heard = event.parse(PostPublished)
     if not heard.email_subscribers or not heard.path.startswith("/"):
@@ -73,4 +108,5 @@ async def _post(ctx: jobs.Context, event: events.Event) -> None:
 
 
 NEWS = events.on("contact.news.requested", "campaigns.news_requested")(_news)
+ACCOUNT_NEWS = events.on("auth.news.requested", "campaigns.account_news_requested")(_account_news)
 POST = events.on("blog.post.published", "campaigns.post_published")(_post)

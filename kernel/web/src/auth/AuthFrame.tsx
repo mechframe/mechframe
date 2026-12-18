@@ -1,9 +1,13 @@
 /**
  * The frame the sign-in screens sit in (VM Website design/site/Auth.dc.html):
  * the site's name, home, and "Back to the site" above; one column of form
- * beside the site's mark; the year and the site's name below. No site menus:
+ * beside the site's art; the year and the site's name below. No site menus:
  * a person signing in has one thing to do. Every public kernel page, the
  * landings from mail among them, sits in it.
+ *
+ * A site gives its own mark, art and words with `defineSite`'s `signIn`
+ * (decision 0103). Where it gives none, the mark and the art are its logo
+ * from Settings, and the footer says its name.
  *
  * `AuthPanel` is a screen's column: its heading (focused when the screen
  * moves on to another step, `focus`), its lead line, then the form.
@@ -13,12 +17,16 @@ import "./auth.css";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, Outlet } from "react-router";
 
+import { useKernelSetup } from "../app/context";
 import { Skip } from "../app/frames";
 import { useSite } from "../site/site";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 
 export function AuthFrame() {
   const site = useSite();
-  const mark = site?.logo ?? "";
+  const { mark: Mark, art, copyright } = useKernelSetup().signIn ?? {};
+  const logo = site?.logo ?? "";
+  const picture = art?.src ?? logo;
   return (
     <div className="mf-auth mf-site-look">
       <Skip />
@@ -26,7 +34,15 @@ export function AuthFrame() {
         <div className="mf-auth-bar">
           {site ? (
             <Link to="/" className="mf-auth-name">
-              {mark ? <img src={mark} alt="" /> : null}
+              {Mark ? (
+                <ErrorBoundary where="The site's sign-in mark" fallback={() => null}>
+                  <span className="mf-auth-mark" aria-hidden="true">
+                    <Mark />
+                  </span>
+                </ErrorBoundary>
+              ) : logo ? (
+                <img src={logo} alt="" />
+              ) : null}
               {site.name}
             </Link>
           ) : (
@@ -37,20 +53,21 @@ export function AuthFrame() {
           </Link>
         </div>
       </header>
-      <main id="main" className={mark ? "mf-auth-main" : "mf-auth-main mf-auth-main--alone"}>
+      <main id="main" className={picture ? "mf-auth-main" : "mf-auth-main mf-auth-main--alone"}>
         <Outlet />
-        {mark ? (
-          <div className="mf-auth-art" aria-hidden="true">
-            <div className="mf-auth-art-frame">
-              <img src={mark} alt="" />
+        {picture ? (
+          <div className="mf-auth-art">
+            <div className="mf-auth-art-frame" aria-hidden="true">
+              <img src={picture} alt="" />
             </div>
+            {art?.words ? <p className="mf-auth-art-words">{art.words}</p> : null}
           </div>
         ) : null}
       </main>
       <footer className="mf-auth-footer">
         <div className="mf-auth-bar">
           <span>
-            © {new Date().getFullYear()} {site?.name}
+            © {new Date().getFullYear()} {copyright ?? site?.name}
           </span>
         </div>
       </footer>

@@ -320,6 +320,53 @@ async def request_news(
     await email.queue(db, CONFIRM, row.email, {"link": link})
 
 
+async def subscribe_proven(
+    db: AsyncSession, *, address: str, name: str | None, source: str, user_id: uuid.UUID
+) -> None:
+    """An address whose owner has just asked for the news from its own mailbox
+    (decision 0104): subscribed at once, a pending one too, with no
+    confirmation of its own. One set aside or unsubscribed stays as it is."""
+    key = normal(address)
+    if await is_set_aside(db, key):
+        return
+    now = clock.now()
+    _, hashed, sealed = _token()
+    made = await db.scalar(
+        insert(Subscriber)
+        .values(
+            id=uuid.uuid4(),
+            email=address.strip(),
+            email_normal=key,
+            name=name,
+            source=source,
+            status="subscribed",
+            token_hash=hashed,
+            token_sealed=sealed,
+            confirmed_at=now,
+            created_at=now,
+            user_id=user_id,
+        )
+        .on_conflict_do_nothing(index_elements=[Subscriber.email_normal])
+        .returning(Subscriber.id)
+    )
+    row = await db.scalar(
+        select(Subscriber).where(Subscriber.email_normal == key).with_for_update()
+    )
+    # Looked at again under the lock, as `confirm` does: it may have been set
+    # aside since. A removal sets the address aside and commits before this
+    # insert could make its row again, so the row made here goes again
+    # (CodeRabbit on #272, twice).
+    if await is_set_aside(db, key):
+        if made is not None:
+            await db.execute(delete(Subscriber).where(Subscriber.id == made))
+        return
+    if row is None or row.status != "pending":
+        return
+    row.status, row.confirmed_at = "subscribed", now
+    row.name = row.name or name
+    row.user_id = row.user_id or user_id
+
+
 async def by_token(db: AsyncSession, token: str, *, lock: bool = False) -> Subscriber:
     query = select(Subscriber).where(Subscriber.token_hash == _hash(token))
     if lock:

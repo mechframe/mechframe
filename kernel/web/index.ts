@@ -19,7 +19,7 @@ export {
 } from "./src/api/client";
 export type { ApiClientOptions, KernelPaths, ProblemBody } from "./src/api/client";
 export { defineModule, defineSite } from "./src/modules";
-export type { ModuleDefinition, ModuleRoute, SiteDefinition } from "./src/modules";
+export type { ModuleDefinition, ModuleRoute, SiteAuthParts, SiteDefinition } from "./src/modules";
 export type {
   AdminLinkEntry,
   CommentPartProps,
@@ -40,6 +40,8 @@ export type {
   RefUploadEntry,
   RefUploader,
   SharePartProps,
+  SignUpEntry,
+  SignUpPartProps,
   SlotName,
   Slots,
 } from "./src/slots/types";

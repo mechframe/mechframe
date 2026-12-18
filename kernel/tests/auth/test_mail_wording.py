@@ -52,6 +52,8 @@ BUILDERS: dict[str, Callable[[KernelConfig], tuple[str, str]]] = {
     "sign_up._verify_mail": lambda c: sign_up._verify_mail(c, "VERIFYTOKEN"),
     "sign_up._notice": sign_up._notice,
     "sign_up._resend_mail": lambda c: sign_up._resend_mail(c, "VERIFYTOKEN"),
+    "sign_up._verify_mail/news": lambda c: sign_up._verify_mail(c, "VERIFYTOKEN", news=True),
+    "sign_up._resend_mail/news": lambda c: sign_up._resend_mail(c, "VERIFYTOKEN", news=True),
     "totp._added": lambda c: totp._added(c, AT, "UNDOTOKEN"),
     "totp._removed": lambda c: totp._removed(c, AT),
     "totp._replaced": lambda c: totp._replaced(c, AT),

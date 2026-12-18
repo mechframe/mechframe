@@ -3,7 +3,7 @@
  */
 import { createContext, useContext } from "react";
 
-import type { AccountPageLink, ModuleDefinition, SiteFrameParts } from "../modules";
+import type { AccountPageLink, ModuleDefinition, SiteAuthParts, SiteFrameParts } from "../modules";
 import type { IconName } from "../slots/types";
 
 /**
@@ -20,6 +20,8 @@ export type KernelSetup = {
   frame?: SiteFrameParts;
   /** The site's own account pages, after the kernel's four in the account's pills (`defineSite`, decision 0098). */
   accountPages?: readonly AccountPageLink[];
+  /** The site's own mark, art and words for the sign-in pages (`defineSite`, decision 0103); the kernel's own where none. */
+  signIn?: SiteAuthParts;
 };
 
 export const KernelContext = createContext<KernelSetup>({ modules: [], adminSections: [] });

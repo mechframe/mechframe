@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 (2026-12-17)
+
+- Added: "Send me news and releases" on the kernel's Create an account (the slot `auth.sign_up`), shown while sign-ups are open and never ticked. The link in the account's own email confirms both, so there is no second confirmation: campaigns hears `auth.news.requested` and subscribes the address at once, from "Creating an account". An address set aside stays out, one removed from the list while the yes is on its way stays removed, and one whose account was deleted since is left alone (decision 0104).
+- Needs the kernel `0.1.0-dev.5`.
+
 ## 0.1.2 (2026-12-14)
 
 - Changed: every date on the Newsletter page is in US order, "November 22, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick).

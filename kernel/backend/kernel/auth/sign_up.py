@@ -10,20 +10,32 @@ plan). Closed answers 403 `auth.sign_up_closed`, invite-only 403
 `member` accounts (14.1).
 
 **Nothing says whether an account exists.** The password is judged before the
-address is looked at, and either way one Argon2 hash is spent and one audit
-row written. A new address gets an unverified account and a link to
-`/auth/verify?token=…`. An address that has an account gets a notice instead,
-at the address as the account keeps it, and its account is left exactly as
-it was. Both answer 202
-`{"status": "check_email"}`, and the mail is queued with the change (`kernel.email.queue_message`), for the worker to send. Two
-sign-ups for one new address at once make one account: the insert skips a
-taken address, and the later one is sent the notice.
+address is looked at, and either way one Argon2 run is spent (a hash for a new
+address, a check for one that has an account) and one audit row written. A new
+address gets an unverified account and a link to `/auth/verify?token=…`. An
+address that has an account gets a notice instead, at the address as the
+account keeps it, and its account is left exactly as it was, its name too.
+Both answer 202 `{"status": "check_email"}`, and the mail is queued with the
+change (`kernel.email.queue_message`), for the worker to send. Two sign-ups
+for one new address at once make one account: the insert skips a taken
+address, and the later one is sent the notice.
+
+**Send it again** (decision 0104): for an address whose account isn't
+confirmed yet, the account's own password gets a new link in place of the
+notice, and the last link is voided. Within 60 seconds of the last one it
+sends nothing. The answer is the same, so a guesser learns nothing: only the
+mailbox sees which mail came.
+
+**News** (decision 0104): `news` waits on the link's row, and is dropped where
+no module hears `auth.news.requested`. Pressing that link emits the event,
+since its own email said it would. Nothing else that confirms the address
+does. A new link carries the wish over, and a form sent again gives its own.
 
 **Limits:** 5 sign-ups per IP an hour (14.6). Past 3 sign-up mails to one
-address in 15 minutes, a sign-up is answered the same and sends no notice, so
-the form can't be used to flood someone's inbox. An account's verification
-link counts toward the 3 but always goes out: there is only one per account,
-and notices from sign-ups racing it mustn't crowd it out.
+address in 15 minutes, a sign-up is answered the same and sends no notice and
+no new link, so the form can't be used to flood someone's inbox. A new
+account's first link counts toward the 3 but always goes out: there is only
+one per account, and notices from sign-ups racing it mustn't crowd it out.
 
 **Verifying** takes the link's token once, within 24 hours, and only while
 the account still has the address it was sent to. It signs nobody in. It
@@ -58,6 +70,7 @@ from kernel.auth import accounts, audit, mails, tokens
 from kernel.auth.answers import CheckEmail, Verified
 from kernel.auth.dependencies import current_user
 from kernel.auth.models import Token, User, UserRole
+from kernel.auth.names import MAX_SENT, clean_name
 from kernel.auth.passwords import Passwords, refusal, site_context
 from kernel.config import KernelConfig
 from kernel.db import get_db
@@ -79,6 +92,8 @@ _MAIL_SCOPE = "auth.sign_up.mail"
 _RESEND_SCOPE = "auth.verify_email.resend"
 _VERIFY = "verify_email"
 _MEMBER = "member"
+#: Heard by the module that keeps the site's news list (decision 0104).
+_NEWS_EVENT = "auth.news.requested"
 
 
 class SignUp(BaseModel):
@@ -86,6 +101,15 @@ class SignUp(BaseModel):
 
     email: str = Field(max_length=MAX_ADDRESS + 64)
     password: str = Field(max_length=1024)
+    #: The name people see, by the Profile page's rules; none when empty or left out.
+    name: str | None = Field(default=None, max_length=MAX_SENT)
+    #: Whether they ticked "Send me news": kept on the link, acted on once it's pressed.
+    news: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def _cleaned(cls, value: str | None) -> str | None:
+        return None if value is None else clean_name(value)
 
     @field_validator("email")
     @classmethod
@@ -159,17 +183,32 @@ async def sign_up(
     if reason is not None:
         raise Problem("auth.password_rejected", 422, reason)
     passwords = cast(Passwords, request.app.state.passwords)
-    # Spent for an address that has an account too, so the time says nothing.
-    hashed = await passwords.hash(body.password)
-    made: uuid.UUID | None = await db.scalar(
-        insert(User)
-        .values(email=email, email_normal=normal, password_hash=hashed)
-        .on_conflict_do_nothing(index_elements=[User.email_normal])
-        .returning(User.id)
-    )
+    news = body.news and bool(events.listeners(_NEWS_EVENT))
+    existing = await accounts.by_email(db, normal)
+    made: uuid.UUID | None = None
+    # One Argon2 run either way, so the time says nothing.
+    if existing is None:
+        hashed = await passwords.hash(body.password)
+        made = await db.scalar(
+            insert(User)
+            .values(email=email, email_normal=normal, password_hash=hashed, display_name=body.name)
+            .on_conflict_do_nothing(index_elements=[User.email_normal])
+            .returning(User.id)
+        )
+        if made is None:  # another sign-up made it meanwhile
+            existing = await accounts.by_email(db, normal)
+    else:
+        kept = existing.password_hash if _unconfirmed(existing) else None
+        # One made with other parameters would take its own time to check, so
+        # it isn't: its owner gets the notice (CodeRabbit on #272).
+        if kept is not None and passwords.needs_rehash(kept):
+            kept = None
+        if await passwords.check(body.password, kept) and await _send_again(
+            db, request, existing.id, kept, news=news
+        ):
+            return {"status": "check_email"}
     to = email
     if made is None:
-        existing = await accounts.by_email(db, normal)
         audit.record(
             db,
             request,
@@ -183,11 +222,9 @@ async def sign_up(
     else:
         db.add(UserRole(user_id=made, role_id=_MEMBER))
         await events.emit(db, "auth.user.created", events.UserCreated(user_id=made))
-        token = await tokens.issue(
-            db, _VERIFY, made, normal, lifetime=timedelta(hours=VERIFY_LIFETIME_HOURS)
-        )
+        token = await _issue(db, made, normal, news=news)
         audit.record(db, request, "auth.sign_up", "success", actor=made, subject=made)
-        subject, text, html = _verify_mail(config, token)
+        subject, text, html = _verify_mail(config, token, news=news)
     limiter = cast(RateLimiter, request.app.state.limiter)
     allowed = await limiter.hit(SIGN_UP_MAILS, _MAIL_SCOPE, normal)
     if allowed or made is not None:
@@ -196,9 +233,79 @@ async def sign_up(
     return {"status": "check_email"}
 
 
-def _verify_mail(config: KernelConfig, token: str) -> mails.Mail:
+def _unconfirmed(user: User) -> bool:
+    """Whether the account waits on its address, so its own password may ask
+    for another link."""
+    return user.email_verified_at is None and user.status == "active"
+
+
+async def _send_again(
+    db: AsyncSession, request: Request, user_id: uuid.UUID, kept: str | None, *, news: bool
+) -> bool:
+    """A new link for an unconfirmed account whose password was given, in
+    place of the last. False when the account has moved on since it was read
+    (confirmed, suspended, gone or its password changed): the caller answers
+    as for any address with an account. Commits when it's True."""
+    await accounts.lock(db, user_id)  # before its token rows, as every route does
+    user = await db.get(User, user_id, populate_existing=True)
+    if user is None or not _unconfirmed(user) or user.password_hash != kept:
+        return False
+    limiter = cast(RateLimiter, request.app.state.limiter)
+    if await _sent_lately(db, user.id):
+        result = "waiting"
+    elif not await limiter.hit(SIGN_UP_MAILS, _MAIL_SCOPE, user.email_normal):
+        result = "limited"
+    else:
+        result = "sent_again"
+        await tokens.void(db, user.id, (_VERIFY,))
+        token = await _issue(db, user.id, user.email_normal, news=news)
+        mail = _resend_mail(request.app.state.config, token, news=news)
+        await queue_message(db, user.email, *mail)
+    audit.record(db, request, "auth.sign_up", result, subject=user.id)
+    await db.commit()
+    return True
+
+
+async def _issue(db: AsyncSession, user_id: uuid.UUID, normal: str, *, news: bool) -> str:
+    """A link's token for the account's address, with its wish for the news."""
+    return await tokens.issue(
+        db,
+        _VERIFY,
+        user_id,
+        normal,
+        lifetime=timedelta(hours=VERIFY_LIFETIME_HOURS),
+        data={"news": True} if news else None,
+    )
+
+
+async def _sent_lately(db: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Whether a link went to the account within the resend wait."""
+    recent = exists().where(
+        Token.purpose == _VERIFY,
+        Token.user_id == user_id,
+        Token.created_at > clock.now() - RESEND_WAIT,
+    )
+    return bool(await db.scalar(select(recent)))
+
+
+async def _asked_for_news(db: AsyncSession, user: User) -> bool:
+    """Whether the last link to the account's address carried the news."""
+    data = await db.scalar(
+        select(Token.data)
+        .where(
+            Token.purpose == _VERIFY,
+            Token.user_id == user.id,
+            Token.email_normal == user.email_normal,
+        )
+        .order_by(Token.created_at.desc())
+        .limit(1)
+    )
+    return data is not None and data.get("news") is True and bool(events.listeners(_NEWS_EVENT))
+
+
+def _verify_mail(config: KernelConfig, token: str, *, news: bool = False) -> mails.Mail:
     return mails.rendered(
-        "kernel.verify_email",
+        "kernel.verify_email_news" if news else "kernel.verify_email",
         link=f"{_site(config)}/auth/verify?token={token}",
         hours=VERIFY_LIFETIME_HOURS,
     )
@@ -243,6 +350,13 @@ async def verify_email(
         await events.emit(
             db, "auth.user.verified", events.UserVerified(user_id=user.id, email=user.email)
         )
+    if redeemed.data.get("news") is True:
+        # This link's own email said so (decision 0104), whatever else confirmed the address since.
+        await events.emit(
+            db,
+            _NEWS_EVENT,
+            events.NewsRequested(user_id=user.id, email=user.email, name=user.display_name or ""),
+        )
     audit.record(db, request, "auth.email_verified", "success", actor=user.id, subject=user.id)
     await db.commit()
     return {"status": "verified"}
@@ -266,26 +380,20 @@ async def resend_verification(
     if fresh is None or fresh.email_verified_at is not None:
         await db.rollback()
         raise _already_verified()
-    recent = exists().where(
-        Token.purpose == _VERIFY,
-        Token.user_id == fresh.id,
-        Token.created_at > clock.now() - RESEND_WAIT,
-    )
-    if await db.scalar(select(recent)):
+    if await _sent_lately(db, fresh.id):
         audit.record(
             db, request, "auth.verification_resent", "waiting", actor=fresh.id, subject=fresh.id
         )
         await db.commit()
         return {"status": "check_email"}
+    news = await _asked_for_news(db, fresh)
     await tokens.void(db, fresh.id, (_VERIFY,))
-    token = await tokens.issue(
-        db, _VERIFY, fresh.id, fresh.email_normal, lifetime=timedelta(hours=VERIFY_LIFETIME_HOURS)
-    )
+    token = await _issue(db, fresh.id, fresh.email_normal, news=news)
     audit.record(
         db, request, "auth.verification_resent", "success", actor=fresh.id, subject=fresh.id
     )
     to = fresh.email
-    await queue_message(db, to, *_resend_mail(request.app.state.config, token))
+    await queue_message(db, to, *_resend_mail(request.app.state.config, token, news=news))
     await db.commit()
     return {"status": "check_email"}
 
@@ -294,9 +402,9 @@ def _already_verified() -> Problem:
     return Problem("auth.already_verified", 409, "This address is verified already.")
 
 
-def _resend_mail(config: KernelConfig, token: str) -> mails.Mail:
+def _resend_mail(config: KernelConfig, token: str, *, news: bool = False) -> mails.Mail:
     return mails.rendered(
-        "kernel.verify_email_again",
+        "kernel.verify_email_again_news" if news else "kernel.verify_email_again",
         link=f"{_site(config)}/auth/verify?token={token}",
         hours=VERIFY_LIFETIME_HOURS,
     )

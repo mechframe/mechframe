@@ -5,13 +5,19 @@
  * session (`setSessionUser`), and the page then moves on to `?next=` when it's
  * a path on this site, else home.
  *
+ * An outside provider's button is under the passkey's (`providers.tsx`), and
+ * its sign-in lands here when it isn't done (decision 0111): with a second step
+ * to give, its challenge in the address's fragment (`useHandedOver`); to connect
+ * the provider after signing in the usual way, which goes on to the account
+ * (KS3); or with why it didn't work.
+ *
  * The answers never say whether an account exists (auth-api.md): a wrong
  * password and an unknown address read the same, and the code step says a
  * code was sent whether or not one was.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type SubmitEvent } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router";
+import { useLayoutEffect, useState, type SubmitEvent } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { ApiProblem, api } from "../api/client";
 import type { components } from "../api/schema";
@@ -25,6 +31,7 @@ import { Field, Input } from "../ui/Field";
 import { Icon } from "../ui/Icon";
 import { AuthPanel, FormError, Or } from "./AuthFrame";
 import { PasskeyCancelled, getPasskey, passkeysWork } from "./passkey";
+import { ProviderButtons, ProviderNotice, useProviders, type Provider } from "./providers";
 import { said } from "./words";
 
 export type Method = components["schemas"]["SecondFactorNeeded"]["methods"][number];
@@ -59,13 +66,46 @@ const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
 type Step = { at: "start" } | { at: "code"; email: string } | { at: "second"; challenge: string; methods: Method[] };
 
+const METHODS: readonly string[] = ["passkey", "totp", "recovery_code"] satisfies Method[];
+
+/**
+ * The second step a provider's sign-in hands over: `/sign-in?oauth=second_factor`
+ * with the challenge, its methods and `next` in the fragment, which no server or
+ * `Referer` sees. It's read once and taken out of the address before the page is
+ * painted, as a mail's token is (`token.ts`); `next` stays, as `?next=`.
+ */
+function useHandedOver(): Step {
+  const { search, hash } = useLocation();
+  const navigate = useNavigate();
+  const carries = new URLSearchParams(search).get("oauth") === "second_factor";
+  const [step] = useState((): Step => {
+    const given = new URLSearchParams(carries ? hash.slice(1) : "");
+    const challenge = given.get("challenge") ?? "";
+    const methods = (given.get("methods") ?? "").split(",").filter((each): each is Method => METHODS.includes(each));
+    return challenge && methods.length > 0 ? { at: "second", challenge, methods } : { at: "start" };
+  });
+  useLayoutEffect(() => {
+    if (!carries) return;
+    const next = safeNext(new URLSearchParams(hash.slice(1)).get("next"));
+    void navigate({ search: next ? `?next=${encodeURIComponent(next)}` : "", hash: "" }, { replace: true });
+  }, [carries, hash, navigate]);
+  return step;
+}
+
 export default function SignIn() {
   const session = useSession();
-  const next = useNextPath();
+  const [params] = useSearchParams();
+  const asked = useNextPath();
+  // Sent here to connect a provider: on to where that's done (KS3).
+  const next = params.has("link") && !params.has("next") ? "/account" : asked;
   const site = useSite();
-  const signedIn = useSignedIn();
-  const [step, setStep] = useState<Step>({ at: "start" });
+  const keepSignedIn = useSignedIn();
+  const { ready, providers } = useProviders();
+  const handed = useHandedOver();
+  const [step, setStep] = useState<Step>(handed);
   const [moved, setMoved] = useState(false);
+  const [signedInHere, setSignedInHere] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [notice, setNotice] = useState("");
   const goTo = (next: Step) => {
     setMoved(true);
@@ -73,8 +113,20 @@ export default function SignIn() {
   };
   const title = useTitle("Sign in");
 
-  if (session.status === "signed-in") return <Navigate to={next} replace />;
+  // A second step handed over is finished here, whoever another tab has signed in meanwhile.
+  const finishing = handed.at === "second" && step === handed && !finished;
+  if (session.status === "signed-in" && !finishing) {
+    // Signed in all along, a provider's refusal was of a link: their account says so.
+    const linking = !signedInHere && params.get("oauth") === "failed";
+    return <Navigate to={linking ? "/account?oauth=failed" : next} replace />;
+  }
+  if (!ready) return <Seo title={title} noindex />;
 
+  const signedIn = async (user: SessionUser) => {
+    setSignedInHere(true);
+    await keepSignedIn(user);
+    setFinished(true);
+  };
   const answered = async (answer: Answer) => {
     if (answer.status === "signed_in") await signedIn(answer.user);
     else goTo({ at: "second", challenge: answer.challenge, methods: answer.methods });
@@ -88,6 +140,8 @@ export default function SignIn() {
           lead={site ? `Welcome back to ${site.name}.` : "Welcome back."}
           notice={notice}
           moved={moved}
+          next={next}
+          providers={providers}
           onAnswer={answered}
           onCodeSent={(email) => {
             setNotice("");
@@ -125,12 +179,16 @@ function Start({
   lead,
   notice,
   moved,
+  next: goesTo,
+  providers,
   onAnswer,
   onCodeSent,
 }: {
   lead: string;
   notice: string;
   moved: boolean;
+  next: string;
+  providers: readonly Provider[];
   onAnswer: (answer: Answer) => Promise<void>;
   onCodeSent: (email: string) => void;
 }) {
@@ -141,6 +199,7 @@ function Start({
   const [passwordError, setPasswordError] = useState("");
   const [error, setError] = useState(notice);
   const [busy, setBusy] = useState(false);
+  const passkeys = passkeysWork();
   const next = params.get("next");
   const signUp = next ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up";
 
@@ -200,12 +259,18 @@ function Start({
 
   return (
     <AuthPanel title="Sign in" lead={lead} step="start" focus={moved}>
-      {passkeysWork() ? (
+      <ProviderNotice params={params} providers={providers} />
+      {passkeys || providers.length > 0 ? (
         <>
-          <Button variant="strong" size="large" disabled={busy} onClick={() => void withPasskey()}>
-            <Icon name="key" />
-            Sign in with a passkey
-          </Button>
+          <div className="mf-auth-ways">
+            {passkeys ? (
+              <Button variant="strong" size="large" disabled={busy} onClick={() => void withPasskey()}>
+                <Icon name="key" />
+                Sign in with a passkey
+              </Button>
+            ) : null}
+            <ProviderButtons providers={providers} next={goesTo} />
+          </div>
           <Or />
         </>
       ) : null}

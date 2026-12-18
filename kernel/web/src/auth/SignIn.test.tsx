@@ -74,12 +74,12 @@ describe("signing in with a password", () => {
   });
 
   it("asks for what's missing before sending anything", async () => {
-    const { fetch } = routedFetch({});
+    const { sent } = routedFetch({});
     renderApp({ path: "/sign-in" });
     await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
     expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Enter the email address of your account.");
     expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Enter your password.");
-    expect(fetch).not.toHaveBeenCalled();
+    expect(sent.filter((request) => request.method !== "GET")).toHaveLength(0);
   });
 
   it("sends someone already signed in on to next", async () => {
@@ -349,5 +349,115 @@ describe("signing in with a passkey", () => {
     renderApp({ path: "/sign-in" });
     await userEvent.click(await screen.findByRole("button", { name: "Sign in with a passkey" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Your browser couldn't use a passkey here.");
+  });
+});
+
+describe("an outside provider", () => {
+  const google = { id: "google", name: "Google" };
+  const on = (...providers: object[]) => ({ "GET /api/auth/oauth/providers": { status: 200, body: { providers } } });
+
+  it("is a link that leaves for its start, carrying next, over or", async () => {
+    routedFetch(on(google));
+    renderApp({ path: "/sign-in?next=%2Fblog" });
+    const link = await screen.findByRole("link", { name: "Continue with Google" });
+    expect(link).toHaveAttribute("href", "/api/auth/oauth/google/start?next=%2Fblog");
+    expect(link.querySelector("img")).toHaveAttribute("alt", "");
+    expect(screen.getByText("or")).toBeInTheDocument();
+  });
+
+  it("is words alone without a mark of its own, and leaves nothing behind when none is on", async () => {
+    routedFetch(on({ id: "other", name: "Other" }));
+    const { unmount } = renderApp({ path: "/sign-in" });
+    const other = await screen.findByRole("link", { name: "Continue with Other" });
+    expect(other).toHaveAttribute("href", "/api/auth/oauth/other/start");
+    expect(other.querySelector("img")).toBeNull();
+    unmount();
+    routedFetch(on());
+    renderApp({ path: "/sign-in" });
+    expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Continue with/ })).toBeNull();
+    expect(screen.queryByText("or")).toBeNull();
+  });
+
+  it.each([
+    ["link=google", "Google isn't connected to your account yet", "Note"],
+    ["oauth=closed", "No account here uses that Google address", "Warning"],
+    ["oauth=unverified", "Google hasn't confirmed your email address", "Warning"],
+    ["oauth=failed", "Signing in with Google didn't finish", "Warning"],
+  ])("says why it ended here, for ?%s", async (query, words, tone) => {
+    routedFetch(on(google));
+    renderApp({ path: `/sign-in?${query}` });
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: tone })).toBeInTheDocument();
+  });
+
+  it("names no provider when it can't tell which one it was", async () => {
+    routedFetch(on(google, { id: "other", name: "Other" }));
+    renderApp({ path: "/sign-in?oauth=failed" });
+    expect(await screen.findByText("That sign-in didn't finish")).toBeInTheDocument();
+  });
+
+  it("says to connect it first even when the list can't be read (CodeRabbit on #272)", async () => {
+    routedFetch({});
+    renderApp({ path: "/sign-in?link=google" });
+    expect(await screen.findByText("That account isn't connected here yet")).toBeInTheDocument();
+    expect(screen.getByText("Sign in the way you usually do, then connect it under Sign-in and security.")).toBeInTheDocument();
+  });
+
+  it("finishes the second step handed over though another tab has signed someone in (CodeRabbit on #272)", async () => {
+    routedFetch({ ...on(google), "POST /api/auth/sign-in/second-factor": signedIn });
+    const { router } = renderApp({
+      path: "/sign-in?oauth=second_factor#challenge=c-9&methods=totp&next=%2Fblog",
+      session: testUser({ id: "00000000-0000-4000-8000-0000000000ff", email: "bo@mechframe.test" }),
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "One more step" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Code from your app"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => {
+      expect(at(router)).toBe("/blog");
+    });
+  });
+
+  it("takes the second step its sign-in handed over, out of the address, then goes on to next", async () => {
+    const { sent } = routedFetch({ ...on(google), "POST /api/auth/sign-in/second-factor": signedIn });
+    const { router } = renderApp({ path: "/sign-in?oauth=second_factor#challenge=c-9&methods=totp%2Crecovery_code%2Cmagic&next=%2Fblog" });
+    expect(await screen.findByRole("heading", { level: 1, name: "One more step" })).toBeInTheDocument();
+    expect(at(router) + router.state.location.hash).toBe("/sign-in?next=%2Fblog");
+    await userEvent.type(screen.getByLabelText("Code from your app"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => {
+      expect(at(router)).toBe("/blog");
+    });
+    expect(await bodyOf(sent.find((request) => request.method === "POST"))).toEqual({ challenge: "c-9", totp: "123456" });
+  });
+
+  it("starts again when what it handed over is no second step, and keeps no other site's next", async () => {
+    routedFetch(on(google));
+    const { router } = renderApp({ path: "/sign-in?oauth=second_factor#methods=totp&next=%2F%2Fevil.test" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(at(router) + router.state.location.hash).toBe("/sign-in");
+  });
+
+  it("goes on to the account to connect it, after signing in the usual way (KS3)", async () => {
+    routedFetch({ ...on(google), "POST /api/auth/sign-in": signedIn });
+    const { router } = renderApp({ path: "/sign-in?link=google" });
+    await typePassword();
+    await waitFor(() => {
+      expect(at(router)).toBe("/account");
+    });
+  });
+
+  it("sends someone signed in all along to their account, and someone who signs in here on to next", async () => {
+    routedFetch({ ...on(google), "POST /api/auth/sign-in": signedIn });
+    const { router, unmount } = renderApp({ path: "/sign-in?oauth=failed", session: user });
+    await waitFor(() => {
+      expect(at(router)).toBe("/account?oauth=failed");
+    });
+    unmount();
+    const second = renderApp({ path: "/sign-in?oauth=failed&next=%2Fblog" });
+    await typePassword();
+    await waitFor(() => {
+      expect(at(second.router)).toBe("/blog");
+    });
   });
 });

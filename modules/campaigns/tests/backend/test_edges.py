@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kernel import Database, Problem, clock
 from kernel import events as kernel_events
 
+from ..conftest import make_person
 from .test_bounces import arf
 
 pytestmark = pytest.mark.db
@@ -173,6 +174,138 @@ async def test_a_news_request_is_taken_once_and_a_bad_address_is_dropped(
     bad = {"message_id": str(uuid.uuid4()), "email": "not an address", "name": ""}
     await events._news(ctx, _event(bad))  # type: ignore[arg-type]
     assert await db.scalar(select(Subscriber).where(Subscriber.email == "not an address")) is None
+
+
+async def test_a_new_account_s_yes_subscribes_at_once_and_is_taken_once(
+    database: Database, db: AsyncSession
+) -> None:
+    """The kernel's `auth.news.requested` (decision 0104): its reader pressed a
+    link whose email said so, so campaigns asks nothing more."""
+    ctx, address, once = Ctx(database), _address(), uuid.uuid4()
+    person, _ = await make_person(db)
+    await db.commit()
+    payload = {"user_id": str(person), "email": address.upper(), "name": " Rae  Lee "}
+    await events._account_news(ctx, _event(payload, once))  # type: ignore[arg-type]
+    row = await db.scalar(select(Subscriber).where(Subscriber.email_normal == address))
+    assert row is not None
+    assert (row.status, row.source, row.name) == ("subscribed", "sign-up", "Rae Lee")
+    assert row.confirmed_at is not None
+    assert (row.confirm_sent_at, row.user_id) == (None, person)
+    await db.execute(delete(Subscriber).where(Subscriber.id == row.id))
+    await db.commit()
+    await events._account_news(ctx, _event(payload, once))  # type: ignore[arg-type]
+    assert await db.scalar(select(Subscriber).where(Subscriber.email_normal == address)) is None
+    await events._account_news(  # type: ignore[arg-type]
+        ctx, _event({**payload, "email": "not an address"})
+    )
+    assert await db.scalar(select(Subscriber).where(Subscriber.email == "not an address")) is None
+
+
+async def test_a_late_delivery_never_puts_an_erased_person_back(
+    database: Database, db: AsyncSession
+) -> None:
+    address = _address()
+    payload = {"user_id": str(uuid.uuid4()), "email": address, "name": ""}
+    await events._account_news(Ctx(database), _event(payload))  # type: ignore[arg-type]
+    assert await db.scalar(select(Subscriber).where(Subscriber.email_normal == address)) is None
+
+
+async def test_a_new_account_s_yes_confirms_a_pending_address_and_leaves_one_set_aside(
+    database: Database, db: AsyncSession
+) -> None:
+    ctx, pending, left = Ctx(database), _address(), _address()
+    await service.request_news(db, address=pending, name="Rae", source="form")
+    await service.request_news(db, address=left, name=None, source="form")
+    await service.set_aside(db, left, "unsubscribed")
+    person, _ = await make_person(db)
+    await db.commit()
+    for address in (pending, left):
+        payload = {"user_id": str(person), "email": address, "name": "Another"}
+        await events._account_news(ctx, _event(payload))  # type: ignore[arg-type]
+    rows = {
+        row.email_normal: row
+        for row in await db.scalars(
+            select(Subscriber)
+            .where(Subscriber.email_normal.in_([pending, left]))
+            .execution_options(populate_existing=True)
+        )
+    }
+    assert (rows[pending].status, rows[pending].source, rows[pending].name) == (
+        "subscribed",
+        "form",
+        "Rae",
+    )
+    assert rows[pending].confirmed_at is not None
+    assert rows[left].status == "pending"  # set aside: nothing the account says puts it back
+
+
+async def test_an_address_set_aside_while_a_new_account_s_yes_waits_stays_as_it_is(
+    database: Database, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Set aside between the first look and the row's lock (CodeRabbit on #272)."""
+    address = _address()
+    await service.request_news(db, address=address, name=None, source="form")
+    person, _ = await make_person(db)
+    await db.commit()
+    look, looks = service.is_set_aside, 0
+
+    async def meanwhile(session: AsyncSession, key: str) -> bool:
+        nonlocal looks
+        looks += 1
+        found: bool = await look(session, key)
+        if looks == 1:
+            async with database.sessions() as other:
+                await service.set_aside(other, key, "bounced", "address: 5.1.1")
+                await other.commit()
+        return found
+
+    monkeypatch.setattr(service, "is_set_aside", meanwhile)
+    async with database.sessions() as session:
+        await service.subscribe_proven(
+            session, address=address, name=None, source="sign-up", user_id=person
+        )
+        await session.commit()
+    row = await db.scalar(
+        select(Subscriber)
+        .where(Subscriber.email_normal == address)
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None
+    assert (row.status, row.confirmed_at) == ("pending", None)
+
+
+async def test_a_subscriber_removed_while_a_new_account_s_yes_waits_stays_gone(
+    database: Database, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Removed between the first look and the insert: the row the yes made goes
+    again, its name with it (CodeRabbit on #272, a second time)."""
+    address = _address()
+    await service.request_news(db, address=address, name="Rae", source="form")
+    person, _ = await make_person(db)
+    await db.commit()
+    gone = await db.scalar(select(Subscriber.id).where(Subscriber.email_normal == address))
+    assert gone is not None
+    look, looks = service.is_set_aside, 0
+
+    async def meanwhile(session: AsyncSession, key: str) -> bool:
+        nonlocal looks
+        looks += 1
+        found: bool = await look(session, key)
+        if looks == 1:
+            async with database.sessions() as other:
+                await service.remove_subscriber(other, gone, by=uuid.uuid4())
+                await other.commit()
+        return found
+
+    monkeypatch.setattr(service, "is_set_aside", meanwhile)
+    async with database.sessions() as session:
+        await service.subscribe_proven(
+            session, address=address, name="Rae", source="sign-up", user_id=person
+        )
+        await session.commit()
+    assert await db.scalar(select(Subscriber.id).where(Subscriber.email_normal == address)) is None
+    why = await db.scalar(select(SetAside.why).where(SetAside.email_normal == address))
+    assert why == "unsubscribed"
 
 
 async def test_a_post_is_taken_only_with_email_subscribers_and_a_path_on_the_site(

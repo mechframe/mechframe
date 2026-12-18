@@ -38,6 +38,10 @@ def rendered(name: str, **context: str | int) -> Mail:
     return message.subject, message.text, message.html
 
 
+#: What a confirming email says when its link signs its reader up for the news too.
+_NEWS = "Confirming also signs you up for our news. You can stop it from any email."
+
+
 def _undo(what: str) -> str:
     """The lines an "added" mail ends with: the undo link, and the reset."""
     return (
@@ -75,11 +79,29 @@ TEMPLATES: dict[str, Template] = {
         "$link\n\n"
         "If you didn't make an account, ignore this message: nothing more will be sent.\n",
     ),
+    # The same two for someone who ticked the news box (decision 0104). Someone else may have
+    # ticked it for them, so the email whose link signs them up says that it does.
+    "kernel.verify_email_news": Template(
+        "Confirm your email for $site_name",
+        "Welcome to $site_name. Confirm this is your address by opening this link "
+        "within $hours hours:\n\n"
+        "$link\n\n"
+        f"{_NEWS}\n\n"
+        "If you didn't make an account, ignore this message: nothing more will be sent.\n",
+    ),
     "kernel.verify_email_again": Template(
         "Confirm your email for $site_name",
         "Here is a new link to confirm this is your $site_name address. "
         "Open it within $hours hours:\n\n"
         "$link\n\n"
+        "Any earlier link no longer works.\n",
+    ),
+    "kernel.verify_email_again_news": Template(
+        "Confirm your email for $site_name",
+        "Here is a new link to confirm this is your $site_name address. "
+        "Open it within $hours hours:\n\n"
+        "$link\n\n"
+        f"{_NEWS}\n\n"
         "Any earlier link no longer works.\n",
     ),
     "kernel.sign_up_exists": Template(

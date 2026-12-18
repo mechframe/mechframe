@@ -868,7 +868,8 @@ async def test_an_unconfirmed_account_is_claimed_with_nothing_left_to_who_made_i
                 db, purpose, squatter.id, squatter.email, lifetime=timedelta(days=7), data=data
             )
             for purpose, data in {
-                "verify_email": {},
+                # Whoever made it ticked the news box: the invitee never said yes (decision 0104).
+                "verify_email": {"news": True},
                 "reset_password": {},
                 "magic_link": {},
                 "email_change": {"kind": "undo", "email": "other@site.test"},

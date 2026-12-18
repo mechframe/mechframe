@@ -44,6 +44,8 @@ from .conftest import SITE, Client, Draining, Heard, make_config
 PASSWORD = "quiet orbit lantern 4471 marsh"
 _SAME_ORIGIN = {"Origin": SITE, "Sec-Fetch-Site": "same-origin"}
 START = "/api/auth/oauth/test/start"
+#: What a browser sends when it opens a page.
+PAGE = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
 _SECTIONS = (oauth.SECTION, "kernel.auth")
 
 
@@ -302,6 +304,42 @@ async def test_starts_are_limited_as_sign_in_is(site: Site) -> None:
     browser = site.browser()
     answers = [(await browser.get(START)).status_code for _ in range(11)]
     assert answers == [302] * 10 + [429]
+
+
+async def test_a_browser_past_the_limit_gets_the_page(site: Site) -> None:
+    browser = site.browser()
+    for _ in range(10):
+        assert (await browser.get(START, headers=PAGE)).status_code == 302
+    landed = await browser.get(START, headers=PAGE)
+    assert (landed.status_code, landed.headers["location"]) == (302, "/sign-in?oauth=failed")
+
+
+async def test_a_browser_refused_a_link_lands_on_its_account(site: Site) -> None:
+    """Stale, unconfirmed or set off by another site: the account page says
+    nothing changed. Only someone signed out is sent to sign in."""
+    link = {"link": "1", "next": "/blog"}
+    signed_out = await site.browser().get(START, params=link, headers=PAGE)
+    assert signed_out.headers["location"] == "/sign-in?next=%2Faccount"
+    _, unverified = await _account(site, verified=False)
+    fresh = await _signed_in(site, unverified)
+    _, email = await _account(site)
+    browser = await _signed_in(site, email)
+    elsewhere = {**PAGE, "Sec-Fetch-Site": "cross-site"}
+    refused = [
+        await fresh.get(START, params=link, headers=PAGE),
+        await browser.get(START, params=link, headers=elsewhere),
+        await browser.get("/api/auth/oauth/nowhere/start", params=link, headers=PAGE),
+    ]
+    clock.advance(11 * 60)
+    refused.append(await browser.get(START, params=link, headers=PAGE))
+    assert [(each.status_code, each.headers["location"]) for each in refused] == [
+        (302, "/account?oauth=failed")
+    ] * 4
+
+
+async def test_a_mangled_address_gets_the_page_too(site: Site) -> None:
+    landed = await site.browser().get(START, params={"link": "perhaps"}, headers=PAGE)
+    assert (landed.status_code, landed.headers["location"]) == (302, "/sign-in?oauth=failed")
 
 
 async def test_a_code_is_exchanged_once(site: Site) -> None:
