@@ -21,5 +21,5 @@
 - **Consequences:**
   - The kernel is `0.1.0-dev.6`. There is no migration. **A site with a theme of its own adds the three tokens,** or its Google button has no fill.
   - The sign-in pages wait for the list of providers before they draw their ways in, so no button moves the form. A list that can't be read is no buttons, and every other way in works.
-  - The owner's page for the keys (Settings › Sign-in, SPEC 14.2) has its routes and no web yet. Until it does, the host's `OAUTH_GOOGLE_CLIENT_ID` and `OAUTH_GOOGLE_CLIENT_SECRET` switch Google on.
+  - **The owner's page for the keys, Settings › Sign-in** (SPEC 14.2), came in a PR of its own, right after (#275): a card per provider, drawn as Settings › AI's key is, since no board draws it. It says where the keys in use come from, with the host's client id when the host's pair is in use, shows the redirect address to copy, saves a pair after a recent sign-in, and asks before it removes one. Only the owner has the tab (`kernel.oauth.manage`). The host's `OAUTH_GOOGLE_*` pair switches Google on without it.
 - **See:** decisions 0095 (the backend), 0103 and 0104 (the pages' other parts), and 0098 (the account's pages).

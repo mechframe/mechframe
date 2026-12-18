@@ -99,6 +99,58 @@ test("a refusal is a page: an old link back, and a link nobody signed in asked f
   await expect(page.getByText("Test provider wasn't connected")).toBeVisible();
 });
 
+// The keys are the one site's, and saving a real pair would put Google on every page another spec
+// is reading, so the save is answered here. What it keeps is kernel/tests/test_oauth.py's.
+test("the owner finds the address to register and saves Google's keys in Settings, Sign-in", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const owner = await makeUser(page.request, "keys", { totp: true, roles: ["member", "owner"] });
+  await signInTo(page, owner, "/admin/settings/sign-in");
+  await expect(page.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
+  const address = await page.getByLabel("Redirect address").inputValue();
+  expect(new URL(address).pathname).toBe("/api/auth/oauth/google/callback");
+  await page.getByRole("button", { name: "Copy the address" }).click();
+  await expect(page.getByText("The address is copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+
+  const google = { id: "google", name: "Google", unreadable: false, redirect_uri: address };
+  const on = { providers: [{ ...google, source: "settings", client_id: "123.apps.test" }] };
+  const off = { providers: [{ ...google, source: "none", client_id: "" }] };
+  let removed = false;
+  await page.route("**/api/kernel/admin/oauth/google", async (route) => {
+    if (route.request().method() !== "DELETE") return route.fulfill({ json: on });
+    removed = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/kernel/admin/oauth", (route) => route.fulfill({ json: removed ? off : on }));
+  await page.getByLabel("Client id").fill("123.apps.test");
+  await page.getByLabel("Client secret").fill("typed-secret-e2e");
+  await page.getByRole("button", { name: "Save the keys" }).click();
+  await expect(page.getByText("Google is on, with the keys saved here.")).toBeVisible();
+  await expect(page.getByLabel("Replace the client secret")).toHaveValue("");
+  expect(await page.content()).not.toContain("typed-secret-e2e");
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `${name} at ${String(size.width)}`).toEqual([]);
+    }
+  }
+  await page.getByRole("button", { name: "Remove the saved keys" }).click();
+  const asked = page.getByRole("dialog", { name: "Remove Google's keys?" });
+  await expect(asked).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  await asked.getByRole("button", { name: "Remove the keys" }).click();
+  await expect(page.getByText("Google's saved keys are removed.")).toBeVisible();
+  await expect(asked).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
+  await expect(page.getByLabel("Client id")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Remove the saved keys" })).toBeHidden();
+});
+
 // --- the boards ---------------------------------------------------------------
 
 type Box = { x: number; y: number; width: number; height: number };

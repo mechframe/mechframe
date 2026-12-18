@@ -165,6 +165,7 @@ KERNEL_PAGES: tuple[KernelPage, ...] = (
     KernelPage("/admin/settings/features", "Features", "admin"),
     KernelPage("/admin/settings/system", "System", "admin"),
     KernelPage("/admin/settings/ai", "AI", "admin"),
+    KernelPage("/admin/settings/sign-in", "Sign-in", "admin"),
     KernelPage("/admin/settings/writing", "Writing", "admin"),
     KernelPage("/admin/settings/writing/styles/:id", "Writing style", "admin"),
 )

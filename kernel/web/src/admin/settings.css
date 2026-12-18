@@ -78,6 +78,17 @@
     gap: 0.75rem; /* the board's 12px */
   }
 
+  /* A provider's keys (Settings › Sign-in), as the AI tab's key form is drawn: its parts 14px
+     apart, and the button that copies the redirect address on its label's line, centred on it. */
+  .mf-settings-keys {
+    display: grid;
+    gap: 0.875rem;
+  }
+
+  .mf-settings-copy .mf-field-head {
+    align-items: center;
+  }
+
   .mf-settings-lead,
   .mf-settings-quiet {
     margin: 0;
