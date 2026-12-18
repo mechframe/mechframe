@@ -1,5 +1,14 @@
 # Changelog: shop
 
+## 0.1.6
+
+VM Website's asks for its own Marketplace pages (`dev plans/contracts/shop-public-reads.md`, SP10 to SP12):
+
+- Added (SP10): `shop.public.products(db, *, category=None)`, every live product's card, newest first, with `updated_at` as a `datetime`, so a site whose shop is at its own path can list its products in its own server copy and sitemap.
+- Added (SP11): `GET /api/shop/categories` (public, cached a minute), `shop.public.categories(db)` and `useCategories()`: the categories with a live product, in the order staff set.
+- Added (SP12): a card's `price_varies`, true when some variant costs more than its `price`, so a card can say "From". Each card also gains `updated_at`. Both are on `GET /products` and `GET /products/{slug}`.
+- Tests: each seen failing first; the categories' live filter and the "From" rule each fail them again when broken.
+
 ## 0.1.5
 
 - Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `refs.find(..., pin=True)` (decision 0092), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.

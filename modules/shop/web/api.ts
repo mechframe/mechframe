@@ -14,6 +14,8 @@ export type LiveProduct = Schemas["LiveProduct"];
 export type VariantShown = Schemas["VariantShown"];
 export type ProductPicture = Schemas["ProductPicture"];
 export type Term = Schemas["Term"];
+/** A category with a live product: its slug and label. */
+export type Category = Term;
 export type Quote = Schemas["Quote"];
 export type QuoteLine = Schemas["QuoteLine"];
 export type RateShown = Schemas["RateShown"];
@@ -26,6 +28,7 @@ export type CartLine = Schemas["LineIn"];
 export const STATUS = "/api/shop/status";
 export const PRODUCTS = "/api/shop/products";
 export const PRODUCT = "/api/shop/products/{slug}";
+export const CATEGORIES = "/api/shop/categories";
 export const QUOTE = "/api/shop/quote";
 export const CHECKOUT = "/api/shop/checkout";
 export const MINE = "/api/shop/orders/mine";

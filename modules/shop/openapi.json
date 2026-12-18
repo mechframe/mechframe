@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Shop",
-    "version": "0.1.5"
+    "version": "0.1.6"
   },
   "paths": {
     "/api/shop/status": {
@@ -110,6 +110,35 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shop/categories": {
+      "get": {
+        "summary": "List Categories",
+        "description": "The categories with a live product, in the order staff set.",
+        "operationId": "list_categories_api_shop_categories_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryList"
                 }
               }
             }
@@ -2481,6 +2510,24 @@
         ],
         "title": "AdminVariant"
       },
+      "CategoryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Term"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CategoryList",
+        "description": "The categories with a live product, in the order staff set."
+      },
       "CheckoutIn": {
         "properties": {
           "lines": {
@@ -2576,6 +2623,10 @@
             "type": "integer",
             "title": "Price"
           },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies"
+          },
           "currency": {
             "type": "string",
             "title": "Currency"
@@ -2615,6 +2666,11 @@
             "type": "boolean",
             "title": "Preorder"
           },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
           "description_html": {
             "type": "string",
             "title": "Description Html"
@@ -2653,12 +2709,14 @@
           "line",
           "path",
           "price",
+          "price_varies",
           "currency",
           "picture",
           "category",
           "tags",
           "sold_out",
           "preorder",
+          "updated_at",
           "description_html",
           "pictures",
           "variants",
@@ -3122,6 +3180,10 @@
             "type": "integer",
             "title": "Price"
           },
+          "price_varies": {
+            "type": "boolean",
+            "title": "Price Varies"
+          },
           "currency": {
             "type": "string",
             "title": "Currency"
@@ -3160,6 +3222,11 @@
           "preorder": {
             "type": "boolean",
             "title": "Preorder"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "additionalProperties": false,
@@ -3171,12 +3238,14 @@
           "line",
           "path",
           "price",
+          "price_varies",
           "currency",
           "picture",
           "category",
           "tags",
           "sold_out",
-          "preorder"
+          "preorder",
+          "updated_at"
         ],
         "title": "ProductCard"
       },

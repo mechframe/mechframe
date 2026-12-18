@@ -29,6 +29,7 @@ from shop.schemas import (
     AdminOrderList,
     AdminProduct,
     AdminProductList,
+    CategoryList,
     CheckoutIn,
     CheckoutStarted,
     LiveProduct,
@@ -81,6 +82,12 @@ async def list_products(
     """Live products, newest first, 40 a page: of a category, or about a thing (`<type>:<id>`)."""
     found = await service.page_of(db, category=category, about=about, cursor=cursor)
     return answer(ProductPage, found, headers=CACHED)
+
+
+@router.get("/categories", response_model=CategoryList, dependencies=[Depends(public)])
+async def list_categories(db: AsyncSession = Depends(get_db)) -> Response:
+    """The categories with a live product, in the order staff set."""
+    return answer(CategoryList, {"items": await service.live_categories(db)}, headers=CACHED)
 
 
 @router.get("/products/{slug}", response_model=LiveProduct, dependencies=[Depends(public)])

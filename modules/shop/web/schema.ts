@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Categories
+         * @description The categories with a live product, in the order staff set.
+         */
+        get: operations["list_categories_api_shop_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/products/{slug}": {
         parameters: {
             query?: never;
@@ -730,6 +750,14 @@ export interface components {
             /** Sold */
             sold: boolean;
         };
+        /**
+         * CategoryList
+         * @description The categories with a live product, in the order staff set.
+         */
+        CategoryList: {
+            /** Items */
+            items: components["schemas"]["Term"][];
+        };
         /** CheckoutIn */
         CheckoutIn: {
             /** Lines */
@@ -772,6 +800,8 @@ export interface components {
             path: string;
             /** Price */
             price: number;
+            /** Price Varies */
+            price_varies: boolean;
             /** Currency */
             currency: string;
             picture: components["schemas"]["ProductPicture"] | null;
@@ -782,6 +812,11 @@ export interface components {
             sold_out: boolean;
             /** Preorder */
             preorder: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
             /** Description Html */
             description_html: string;
             /** Pictures */
@@ -956,6 +991,8 @@ export interface components {
             path: string;
             /** Price */
             price: number;
+            /** Price Varies */
+            price_varies: boolean;
             /** Currency */
             currency: string;
             picture: components["schemas"]["ProductPicture"] | null;
@@ -966,6 +1003,11 @@ export interface components {
             sold_out: boolean;
             /** Preorder */
             preorder: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * ProductChange
@@ -1329,6 +1371,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_categories_api_shop_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryList"];
                 };
             };
             /** @description A problem (RFC 9457) */
