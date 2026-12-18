@@ -44,7 +44,7 @@ from typing import Any
 
 from media import public as media
 from payments import public as payments
-from sqlalchemy import delete, exists, func, or_, select, text, update
+from sqlalchemy import delete, exists, func, literal, or_, select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
@@ -1183,21 +1183,37 @@ def _merged(lines: Sequence[dict[str, Any]]) -> list[tuple[uuid.UUID, int]]:
 
 
 async def _cart(
-    db: AsyncSession, lines: Sequence[dict[str, Any]], own: dict[uuid.UUID, int] | None = None
+    db: AsyncSession, lines: Sequence[dict[str, Any]], replaces: str | None = None
 ) -> list[_CartLine]:
+    """The cart's variants as they are now. With `replaces`, what the buyer's own
+    pending order holds of each, read in the same statement as what every
+    checkout holds, so the two are of one moment (CodeRabbit on #274)."""
     wanted = _merged(lines)
+    own: ColumnElement[Any] = literal(0)
+    if replaces:
+        own = (
+            select(func.coalesce(func.sum(OrderLine.quantity), 0))
+            .join(Order, Order.id == OrderLine.order_id)
+            .where(
+                OrderLine.variant_id == Variant.id,
+                OrderLine.held.is_(True),
+                Order.view_hash == _key_hash(replaces),
+                Order.status == "pending",
+            )
+            .correlate(Variant)
+            .scalar_subquery()
+        )
     rows = await db.execute(
-        select(Variant, Product)
+        select(Variant, Product, own)
         .join(Product, Product.id == Variant.product_id)
         .where(Variant.id.in_([ident for ident, _ in wanted]), lifecycle.visible(Product))
         .execution_options(populate_existing=True)
     )
-    found = {variant.id: (variant, product) for variant, product in rows}
-    mine = own or {}
+    found = {variant.id: (variant, product, int(mine)) for variant, product, mine in rows}
     cart = []
     for ident, quantity in wanted:
-        variant, product = found.get(ident, (None, None))
-        cart.append(_CartLine(ident, quantity, variant, product, own=mine.get(ident, 0)))
+        variant, product, held = found.get(ident, (None, None, 0))
+        cart.append(_CartLine(ident, quantity, variant, product, own=held))
     return cart
 
 
@@ -1209,19 +1225,6 @@ async def _pending_order_id(db: AsyncSession, key: str | None) -> uuid.UUID | No
         select(Order.id).where(Order.view_hash == _key_hash(key), Order.status == "pending")
     )
     return found
-
-
-async def _own_holds(db: AsyncSession, key: str | None) -> dict[uuid.UUID, int]:
-    """What the buyer's own pending order holds of each variant: theirs to buy
-    again, so the quote doesn't refuse them their own hold. Reads only."""
-    order_id = await _pending_order_id(db, key)
-    if order_id is None:
-        return {}
-    held: dict[uuid.UUID, int] = {}
-    for line in (await lines_of(db, [order_id]))[order_id]:
-        if line.held and line.variant_id is not None:
-            held[line.variant_id] = held.get(line.variant_id, 0) + line.quantity
-    return held
 
 
 async def end_checkout(db: AsyncSession, key: str | None) -> bool:
@@ -1280,7 +1283,7 @@ async def quote(
 ) -> dict[str, Any]:
     """The cart at today's prices and stock; what the buyer's own open checkout
     holds (`replaces`) counts as theirs, and `held` says what others' hold."""
-    cart = await _cart(db, lines, await _own_holds(db, replaces))
+    cart = await _cart(db, lines, replaces)
     shipping = await _shipping(db, country)
     pictures = await _pictures(db, list({line.product.id for line in cart if line.product}))
     ships = any(line.variant.ships for line in cart if not line.gone and line.variant)

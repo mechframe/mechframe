@@ -7,7 +7,7 @@
  */
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithKernel } from "@/kernel/testing";
@@ -57,6 +57,20 @@ function BackProbe() {
   useBackFromCheckout();
   const { search } = useLocation();
   return <p>{`At ${search || "nothing"}`}</p>;
+}
+
+function BackAndMoveProbe() {
+  useBackFromCheckout();
+  const [, setParams] = useSearchParams();
+  const { search } = useLocation();
+  return (
+    <div>
+      <p>{`At ${search || "nothing"}`}</p>
+      <button type="button" onClick={() => { setParams({ back: FIRST, from: "cart" }); }}>
+        Show the cart's own
+      </button>
+    </div>
+  );
 }
 
 function ThanksProbe({ orderKey }: { orderKey: string }) {
@@ -149,6 +163,39 @@ describe("the last checkout, kept in this browser", () => {
     expect(await screen.findByText("At nothing")).toBeInTheDocument();
     expect(tried).toEqual(["POST /api/shop/checkout/end"]);
     expect(window.localStorage.getItem(CHECKOUT_KEY)).toBe(FIRST);
+  });
+
+  it("keeps the key from Stripe's Back link when this browser kept none, never over a newer one (CodeRabbit on #274)", async () => {
+    // The page that kept the key in memory (storage full) is gone after the trip to Stripe.
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+    renderWithKernel(<BackProbe />, { path: `/marketplace/cart?back=${FIRST}` });
+    expect(await screen.findByText("At nothing")).toBeInTheDocument();
+    expect(window.localStorage.getItem(CHECKOUT_KEY)).toBe(FIRST);
+
+    window.localStorage.setItem(CHECKOUT_KEY, SECOND); // a newer checkout, from another tab
+    renderWithKernel(<BackProbe />, { path: `/marketplace/cart?back=${FIRST}&again=1` });
+    expect(await screen.findByText("At ?again=1")).toBeInTheDocument();
+    expect(window.localStorage.getItem(CHECKOUT_KEY)).toBe(SECOND);
+  });
+
+  it("leaves the address as it is when the end comes back, not as it was when it was sent (CodeRabbit on #274)", async () => {
+    let answer = (): void => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => { resolve(new Response(null, { status: 204 })); };
+          }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithKernel(<BackAndMoveProbe />, { path: `/marketplace/cart?back=${FIRST}&from=stripe` });
+    expect(await screen.findByText(`At ?back=${FIRST}&from=stripe`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show the cart's own" }));
+    expect(await screen.findByText(`At ?back=${FIRST}&from=cart`)).toBeInTheDocument();
+    answer();
+    expect(await screen.findByText("At ?from=cart")).toBeInTheDocument();
   });
 
   // Last: a full storage turns this file's shop store to memory for the rest of it.

@@ -24,7 +24,7 @@ import {
   type CheckoutIn,
   type CheckoutStarted,
 } from "./api";
-import { forgetCheckout, keepCheckout, keptCheckout } from "./cart";
+import { forgetCheckout, keepCheckout, keepCheckoutIfNone, keptCheckout } from "./cart";
 
 /** How often the thank-you page asks again while Stripe's notice is on its way. */
 export const PENDING_POLL_MS = 3000;
@@ -117,9 +117,22 @@ export function useBackFromCheckout(): void {
   const back = params.get("back");
   const queryClient = useQueryClient();
   const ending = useRef<string | null>(null);
+  // The address as it is now, for when the end comes back (CodeRabbit on #274).
+  const latestRef = useRef({ params, setParams, here: true });
+  useEffect(() => {
+    latestRef.current = { params, setParams, here: true };
+  });
+  useEffect(() => {
+    const latest = latestRef.current;
+    return () => {
+      latest.here = false;
+    };
+  }, []);
   useEffect(() => {
     if (back === null || ending.current === back) return;
     ending.current = back;
+    // The page that kept the key in memory (storage full) is gone after Stripe's.
+    keepCheckoutIfNone(back);
     void (async () => {
       try {
         await api.POST(CHECKOUT_END, { body: { key: back } });
@@ -130,16 +143,13 @@ export function useBackFromCheckout(): void {
       // (cubic on #274). One still open is ended by the next checkout; an ended one's
       // key counts for nothing, and the next checkout or the thank-you page drops it.
       await queryClient.invalidateQueries({ queryKey: ["post", QUOTE] });
-      setParams(
-        (now) => {
-          const next = new URLSearchParams(now);
-          next.delete("back");
-          return next;
-        },
-        { replace: true },
-      );
+      const now = latestRef.current;
+      if (!now.here || now.params.get("back") !== back) return; // the buyer has moved on
+      const next = new URLSearchParams(now.params);
+      next.delete("back");
+      now.setParams(next, { replace: true });
     })();
-  }, [back, queryClient, setParams]);
+  }, [back, queryClient]);
 }
 
 /** The signed-in account's orders, newest first, a page at a time. */

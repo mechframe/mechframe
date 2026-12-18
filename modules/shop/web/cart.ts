@@ -149,10 +149,22 @@ const actions = {
 export const CHECKOUT_KEY = "mf-shop-checkout";
 const ORDER_KEY = /^[A-Za-z0-9_-]{16,64}$/;
 let keptInMemory: string | null = null;
+// The key's own fallback, apart from the cart's: a cart the storage refuses
+// doesn't hide a key kept there, nor a refused key the cart (CodeRabbit and cubic on #274).
+let keyInMemory = false;
+
+function keyStorage(): Storage | null {
+  if (keyInMemory) return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 /** The kept key, or null for none (or one that isn't a key). */
 export function keptCheckout(): string | null {
-  const store = storage();
+  const store = keyStorage();
   let found = keptInMemory;
   if (store) {
     try {
@@ -168,17 +180,20 @@ export function keptCheckout(): string | null {
 export function keepCheckout(key: string): void {
   keptInMemory = key;
   try {
-    storage()?.setItem(CHECKOUT_KEY, key);
+    keyStorage()?.setItem(CHECKOUT_KEY, key);
   } catch {
-    // Full or blocked: the page keeps it from now on, as it does the cart, the cart
-    // read first so one no part of the page has read yet isn't lost (cubic on #274).
+    keyInMemory = true; // full or blocked: the page keeps it from now on
     try {
-      read();
+      window.localStorage.removeItem(CHECKOUT_KEY); // not the one before it, next visit
     } catch {
-      // unreadable too: the cart as last read
+      // blocked: nothing kept there
     }
-    inMemory = true;
   }
+}
+
+/** `key` kept when this browser keeps none (the page that kept it is gone), never over another. */
+export function keepCheckoutIfNone(key: string): void {
+  if (keptCheckout() === null && ORDER_KEY.test(key)) keepCheckout(key);
 }
 
 /** The kept key forgotten; given `key`, only while it's that one. */
@@ -186,7 +201,7 @@ export function forgetCheckout(key?: string): void {
   if (key !== undefined && keptCheckout() !== key) return;
   keptInMemory = null;
   try {
-    storage()?.removeItem(CHECKOUT_KEY);
+    window.localStorage.removeItem(CHECKOUT_KEY);
   } catch {
     // blocked: nothing kept there
   }
