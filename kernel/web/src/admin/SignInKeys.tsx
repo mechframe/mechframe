@@ -30,6 +30,9 @@ import { useToast } from "../ui/Toast";
 import { SettingsPage } from "./SettingsPage";
 
 type ProviderKeys = components["schemas"]["ProviderKeys"];
+type KeysPage = components["schemas"]["KeysPage"];
+
+const LIST = ["get", "/api/kernel/admin/oauth"] as const;
 
 /** Where the keys in use come from, as the page says it. */
 export function sourceWords({ id, name, source, client_id }: Pick<ProviderKeys, "id" | "name" | "source" | "client_id">): string {
@@ -39,22 +42,29 @@ export function sourceWords({ id, name, source, client_id }: Pick<ProviderKeys, 
   return `${name} is off. Save its keys here, or set ${host} on the host.`;
 }
 
-function Keys({ provider, onChanged }: { provider: ProviderKeys; onChanged: () => void }) {
+function Keys({ provider, onChanged }: { provider: ProviderKeys; onChanged: (page?: KeysPage) => void }) {
   const { id, name, source, unreadable } = provider;
   const toast = useToast();
   const saved = source === "settings";
-  const [clientId, setClientId] = useState(saved ? provider.client_id : "");
+  const held = saved ? provider.client_id : "";
+  const [clientId, setClientId] = useState(held);
+  // A new read of the saved id fills the field again, whoever saved it; the same read again leaves a
+  // draft alone (CodeRabbit on #275).
+  const [seen, setSeen] = useState(held);
+  if (held !== seen) {
+    setSeen(held);
+    setClientId(held);
+  }
   const [secret, setSecret] = useState("");
   const [errors, setErrors] = useState<Readonly<Record<string, string[]>>>({});
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
 
-  const change = async (work: () => Promise<unknown>, done: string): Promise<boolean> => {
+  const change = async (work: () => Promise<KeysPage | undefined>, done: string): Promise<boolean> => {
     setBusy(true);
     setErrors({});
     try {
-      await work();
-      onChanged();
+      onChanged(await work());
       toast({ tone: "success", text: done });
       return true;
     } catch (error) {
@@ -68,12 +78,17 @@ function Keys({ provider, onChanged }: { provider: ProviderKeys; onChanged: () =
 
   const save = async () => {
     const body = { client_id: clientId.trim(), client_secret: secret.trim() };
-    const kept = await change(() => api.PUT("/api/kernel/admin/oauth/{provider}", { params: { path: { provider: id } }, body }), `${name}'s keys are saved.`);
+    const put = async () => (await api.PUT("/api/kernel/admin/oauth/{provider}", { params: { path: { provider: id } }, body })).data;
+    const kept = await change(put, `${name}'s keys are saved.`);
     if (kept) setSecret("");
   };
 
   const remove = async () => {
-    const gone = await change(() => api.DELETE("/api/kernel/admin/oauth/{provider}", { params: { path: { provider: id } } }), `${name}'s saved keys are removed.`);
+    const del = async () => {
+      await api.DELETE("/api/kernel/admin/oauth/{provider}", { params: { path: { provider: id } } });
+      return undefined;
+    };
+    const gone = await change(del, `${name}'s saved keys are removed.`);
     if (gone) setClientId("");
     setRemoving(false);
   };
@@ -123,6 +138,7 @@ function Keys({ provider, onChanged }: { provider: ProviderKeys; onChanged: () =
         <Field label="Client id" hint={`From your ${name} app's page. It isn't a secret.`} error={errors.client_id?.join(" ")}>
           <Input
             value={clientId}
+            readOnly={busy}
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => {
@@ -138,6 +154,7 @@ function Keys({ provider, onChanged }: { provider: ProviderKeys; onChanged: () =
           <Input
             type="password"
             value={secret}
+            readOnly={busy}
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => {
@@ -193,17 +210,23 @@ function Keys({ provider, onChanged }: { provider: ProviderKeys; onChanged: () =
 export default function SignInKeys() {
   const queries = useQueryClient();
   const page = useApiQuery("get", "/api/kernel/admin/oauth");
-  const changed = () => {
-    void page.refetch();
+  // A save answers with the page as it now is; a removal answers nothing, so the page is read again.
+  // Read again or not, a failure says so over the cards, apart from the change's own toast.
+  const changed = (now?: KeysPage) => {
+    if (now) queries.setQueryData(LIST, now);
+    else void page.refetch();
     // The buttons the site's own pages draw, read before the change.
     void queries.invalidateQueries({ queryKey: ["get", "/api/auth/oauth/providers"] });
   };
   return (
     <SettingsPage page="Sign-in">
+      {page.data && page.error ? (
+        <LoadError what="The keys as they are now" error={page.error} onRetry={() => void page.refetch()} />
+      ) : null}
       {page.data ? (
         page.data.providers.map((provider) => <Keys key={provider.id} provider={provider} onChanged={changed} />)
       ) : page.error ? (
-        <LoadError what="the sign-in keys" error={page.error} onRetry={() => void page.refetch()} />
+        <LoadError what="The sign-in keys" error={page.error} onRetry={() => void page.refetch()} />
       ) : (
         <p className="mf-settings-quiet">Loading the keys…</p>
       )}

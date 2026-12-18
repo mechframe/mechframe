@@ -132,6 +132,94 @@ describe("Settings → Sign-in", () => {
     expect(screen.queryByRole("button", { name: "Remove the saved keys" })).toBeNull();
   });
 
+  it("keeps the id as saved, and follows a pair saved since from elsewhere", async () => {
+    let id = "";
+    answers({
+      "GET /api/kernel/admin/oauth": () => (id ? keys({ source: "settings", client_id: id }) : keys()),
+      [PUT]: () => {
+        id = "123.apps";
+        return keys({ source: "settings", client_id: id });
+      },
+    });
+    const { queryClient } = renderApp({ path: PAGE, session: owner });
+    const field = await screen.findByLabelText("Client id");
+    await userEvent.type(field, " 123.apps ");
+    await userEvent.type(screen.getByLabelText("Client secret"), "a-secret");
+    await userEvent.click(screen.getByRole("button", { name: "Save the keys" }));
+    // The server's trimmed id, not the spaces typed round it.
+    await waitFor(() => {
+      expect(screen.getByLabelText("Client id")).toHaveValue("123.apps");
+    });
+    id = "other.apps";
+    await queryClient.invalidateQueries({ queryKey: ["get", "/api/kernel/admin/oauth"] });
+    await waitFor(() => {
+      expect(screen.getByLabelText("Client id")).toHaveValue("other.apps");
+    });
+  });
+
+  it("holds both fields still while a save is on its way", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const { fetch } = answers({ [PUT]: keys({ source: "settings", client_id: "123.apps" }) });
+    const real = fetch.getMockImplementation();
+    // The save's answer waits until the test lets it go.
+    fetch.mockImplementation((request: Request) => (request.method === "PUT" ? held.then(() => real?.(request)) : real?.(request)) as Promise<Response>);
+    renderApp({ path: PAGE, session: owner });
+    await userEvent.type(await screen.findByLabelText("Client id"), "123.apps");
+    await userEvent.type(screen.getByLabelText("Client secret"), "first");
+    await userEvent.click(screen.getByRole("button", { name: "Save the keys" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Client secret")).toHaveAttribute("readonly");
+    });
+    await userEvent.type(screen.getByLabelText("Client secret"), "-later");
+    await userEvent.type(screen.getByLabelText("Client id"), "-later");
+    expect(screen.getByLabelText("Client secret")).toHaveValue("first");
+    expect(screen.getByLabelText("Client id")).toHaveValue("123.apps");
+    answer();
+    expect(await screen.findByText("Google's keys are saved.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Replace the client secret")).not.toHaveAttribute("readonly");
+  });
+
+  it("draws the saved pair from the save's own answer, when the page can't be read again", async () => {
+    let saved = false;
+    answers({
+      "GET /api/kernel/admin/oauth": () => (saved ? problem(503, "kernel.unavailable") : keys()),
+      [PUT]: () => {
+        saved = true;
+        return keys({ source: "settings", client_id: "123.apps" });
+      },
+    });
+    renderApp({ path: PAGE, session: owner });
+    await userEvent.type(await screen.findByLabelText("Client id"), "123.apps");
+    await userEvent.type(screen.getByLabelText("Client secret"), "a-secret");
+    await userEvent.click(screen.getByRole("button", { name: "Save the keys" }));
+    expect(await screen.findByText("Google's keys are saved.")).toBeInTheDocument();
+    expect(await screen.findByText("Google is on, with the keys saved here.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove the saved keys" })).toBeInTheDocument();
+  });
+
+  it("says when the page can't be read again after a removal, apart from the removal", async () => {
+    let removed = false;
+    let readable = false;
+    answers({
+      "GET /api/kernel/admin/oauth": () => (!removed ? keys({ source: "settings", client_id: "123.apps" }) : readable ? keys() : problem(503, "kernel.unavailable")),
+      "DELETE /api/kernel/admin/oauth/google": () => {
+        removed = true;
+        return { status: 204 };
+      },
+    });
+    renderApp({ path: PAGE, session: owner });
+    await userEvent.click(await screen.findByRole("button", { name: "Remove the saved keys" }));
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Remove Google's keys?" })).getByRole("button", { name: "Remove the keys" }));
+    expect(await screen.findByText("Google's saved keys are removed.")).toBeInTheDocument();
+    const failed = within(await screen.findByRole("alert"));
+    expect(failed.getByText("The keys as they are now couldn't be loaded.")).toBeInTheDocument();
+    readable = true;
+    await userEvent.click(failed.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/^Google is off\./)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("copies the redirect address, or says to select it", async () => {
     answers();
     const user = userEvent.setup();
