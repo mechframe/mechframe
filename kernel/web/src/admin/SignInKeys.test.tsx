@@ -132,7 +132,7 @@ describe("Settings → Sign-in", () => {
     expect(screen.queryByRole("button", { name: "Remove the saved keys" })).toBeNull();
   });
 
-  it("keeps the id as saved, and follows a pair saved since from elsewhere", async () => {
+  it("keeps the id as saved, keeps a draft through the same read, and takes a pair saved since from elsewhere", async () => {
     let id = "";
     answers({
       "GET /api/kernel/admin/oauth": () => (id ? keys({ source: "settings", client_id: id }) : keys()),
@@ -150,6 +150,11 @@ describe("Settings → Sign-in", () => {
     await waitFor(() => {
       expect(screen.getByLabelText("Client id")).toHaveValue("123.apps");
     });
+    // A draft stays through a read of the same saved id…
+    await userEvent.type(screen.getByLabelText("Client id"), "-draft");
+    await queryClient.invalidateQueries({ queryKey: ["get", "/api/kernel/admin/oauth"] });
+    expect(screen.getByLabelText("Client id")).toHaveValue("123.apps-draft");
+    // …and gives way to a pair saved since from elsewhere, the id now in use.
     id = "other.apps";
     await queryClient.invalidateQueries({ queryKey: ["get", "/api/kernel/admin/oauth"] });
     await waitFor(() => {
@@ -180,9 +185,10 @@ describe("Settings → Sign-in", () => {
     expect(screen.getByLabelText("Replace the client secret")).not.toHaveAttribute("readonly");
   });
 
-  it("draws the saved pair from the save's own answer, when the page can't be read again", async () => {
+  it("draws the saved pair from the save's own answer, and doesn't read the page again", async () => {
     let saved = false;
-    answers({
+    // A read after the save would fail, so one made would show.
+    const { sent } = answers({
       "GET /api/kernel/admin/oauth": () => (saved ? problem(503, "kernel.unavailable") : keys()),
       [PUT]: () => {
         saved = true;
@@ -196,6 +202,8 @@ describe("Settings → Sign-in", () => {
     expect(await screen.findByText("Google's keys are saved.")).toBeInTheDocument();
     expect(await screen.findByText("Google is on, with the keys saved here.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove the saved keys" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(sent.filter((request) => request.method === "GET" && new URL(request.url).pathname === "/api/kernel/admin/oauth")).toHaveLength(1);
   });
 
   it("says when the page can't be read again after a removal, apart from the removal", async () => {
