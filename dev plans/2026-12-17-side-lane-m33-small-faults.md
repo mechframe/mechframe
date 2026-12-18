@@ -63,3 +63,36 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 Fill in the Result below (what landed, the versions, what's left, IDs used) and tell the main lane. Promotion candidates go there too.
 
 ## Result
+
+**State, 2026-12-17, Eastern.** The owner picked the site template's CI as this lane's next job ("Site template's CI", 2026-12-17). Landed, in order:
+
+- **#268** (43f90030): the kit's notes (`.mf-toasts`, z-index 10 to 1000) open over a site's header. VM Website measured it clean at a39b9d6e and can drop its own rule (`site/frame.css`). No contract change: the kernel stays `0.1.0-dev.3`.
+- **#269** (fa4ff726): a new site's CI starts its own Postgres (`backend/tests/ci_postgres.py`: Docker Hub, or else Docker's copy on Amazon), and its ESLint refuses a date in the visitor's order. With it:
+  - `e2e.yml`'s site smoke starts its database with the template's script, so that copy is run for real. The fallback to Amazon has only ever run against a stand-in.
+  - The date rule, in both configs, lets a count follow the browser (`harness/web/src/lint.test.ts` holds it).
+  - Shop's contract tests find an order by its id: the orders search finds its number in an address or a title too, and that failed one CI run by chance.
+- **#267**, community 0.4.1, section 4's faults 1 to 4, carries this Result. VM Website measured it clean at d927a3d9 (its `2026-12-17-premerge-265-267-268.md`) but for the initials' colour, the owner's pick. Found on the way and fixed there: an open thread's reply count didn't go up, and a message heard while a conversation was first being read was lost.
+
+**IDs used:** none. Decisions 0109 and 0110 and section 7's five migrations are free.
+
+**For the main lane:** #267 to #269 and community 0.4.1 aren't in `docs/progress.json`, `CLAUDE.md` or the ledger.
+
+**Left, each the owner's to pick:**
+
+- **Shop's reads, SP10 to SP13** (VM Website's `2026-12-17-ask-shop-public-reads.md`): live products for its sitemap, the categories that have products, a card's lowest price, and the stock a cancelled checkout holds for 31 minutes. It wants the first two before it deploys its Marketplace pages.
+- **Fault 5, "Community" at 390 px:** it needs 420 px (Machined Light's fallback) to 451 (Arial) and has 350. Wrapping it makes the page jump as a site's own font loads, so it wasn't small.
+- **Section 5's two questions,** Roles' words on pins and shop's prices, put to the owner on 2026-12-17 and not answered.
+- A note shown while one of the kit's modal dialogs is open sits behind it: the dialog is in the browser's top layer, which no z-index reaches.
+- A message sent between a conversation's first read being answered and the socket joining can still be missed till the next read.
+- A Fire count of ten or more is still one figure wider when it comes.
+
+**Not explained:** community's "nothing moves when the page's line comes" failed once on the owner's PC (Machined Light, 560 px, a member): the harness's header took a second row after the first measure. It passed in 24 later tries, and delaying the session, the pages menu or the site's name didn't bring it back. Keep the trace if it returns.
+
+**Traps met:**
+
+- A browser test that compares whole pixels fails by 1 px in CI's font: allow a pixel.
+- `gh pr create` can fail with GitHub's GraphQL error while its REST API works: `gh api repos/<repo>/pulls`.
+- A PR that changes a workflow runs Python 3.13 in CI as well as 3.12.
+- esquery's `:has(> A > B)` matches nothing, with no error: write `:has(> A:has(B))`, and test a lint rule on code it must refuse.
+
+**Promotion candidates:** the last trap, for `verify-real-pass`; and "make the suspected cause happen on purpose before naming it", for `DEBUG_PROTOCOL.md`: three plausible causes of the one unexplained failure were each ruled out that way.

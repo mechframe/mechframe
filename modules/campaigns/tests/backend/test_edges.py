@@ -274,6 +274,40 @@ async def test_an_address_set_aside_while_a_new_account_s_yes_waits_stays_as_it_
     assert (row.status, row.confirmed_at) == ("pending", None)
 
 
+async def test_a_subscriber_removed_while_a_new_account_s_yes_waits_stays_gone(
+    database: Database, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Removed between the first look and the insert: the row the yes made goes
+    again, its name with it (CodeRabbit on #272, a second time)."""
+    address = _address()
+    await service.request_news(db, address=address, name="Rae", source="form")
+    person, _ = await make_person(db)
+    await db.commit()
+    gone = await db.scalar(select(Subscriber.id).where(Subscriber.email_normal == address))
+    assert gone is not None
+    look, looks = service.is_set_aside, 0
+
+    async def meanwhile(session: AsyncSession, key: str) -> bool:
+        nonlocal looks
+        looks += 1
+        found: bool = await look(session, key)
+        if looks == 1:
+            async with database.sessions() as other:
+                await service.remove_subscriber(other, gone, by=uuid.uuid4())
+                await other.commit()
+        return found
+
+    monkeypatch.setattr(service, "is_set_aside", meanwhile)
+    async with database.sessions() as session:
+        await service.subscribe_proven(
+            session, address=address, name="Rae", source="sign-up", user_id=person
+        )
+        await session.commit()
+    assert await db.scalar(select(Subscriber.id).where(Subscriber.email_normal == address)) is None
+    why = await db.scalar(select(SetAside.why).where(SetAside.email_normal == address))
+    assert why == "unsubscribed"
+
+
 async def test_a_post_is_taken_only_with_email_subscribers_and_a_path_on_the_site(
     database: Database, db: AsyncSession
 ) -> None:

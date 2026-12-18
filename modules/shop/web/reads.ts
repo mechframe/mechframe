@@ -4,7 +4,7 @@
 // decision 0057).
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
-import { CHECKOUT, MINE, ORDER_VIEW, PRODUCT, PRODUCTS, QUOTE, STATUS, api, useApiMutation, useApiQuery, type CartLine } from "./api";
+import { CATEGORIES, CHECKOUT, MINE, ORDER_VIEW, PRODUCT, PRODUCTS, QUOTE, STATUS, api, useApiMutation, useApiQuery, type CartLine } from "./api";
 
 /** How often the thank-you page asks again while Stripe's notice is on its way. */
 export const PENDING_POLL_MS = 3000;
@@ -27,6 +27,11 @@ export function useProducts({ category = "", about = "" }: { category?: string; 
     },
     getNextPageParam: (last) => last.next_cursor,
   });
+}
+
+/** The categories with a live product, in the order staff set. */
+export function useCategories() {
+  return useApiQuery("get", CATEGORIES);
 }
 
 /** The live product at `slug`; any other slug is an ApiProblem, 404 `shop.product_not_found`. */

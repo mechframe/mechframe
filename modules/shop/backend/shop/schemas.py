@@ -218,6 +218,8 @@ class ProductCard(Answer):
     path: str
     #: Its cheapest variant's price.
     price: int
+    #: Some variant costs more than `price`: a card says "From".
+    price_varies: bool
     currency: str
     picture: ProductPicture | None
     category: Term | None
@@ -225,11 +227,19 @@ class ProductCard(Answer):
     #: Every variant sold out.
     sold_out: bool
     preorder: bool
+    #: When the product last changed.
+    updated_at: When
 
 
 class ProductPage(Answer):
     items: list[ProductCard]
     next_cursor: str | None
+
+
+class CategoryList(Answer):
+    """The categories with a live product, in the order staff set."""
+
+    items: list[Term]
 
 
 class LiveProduct(ProductCard):

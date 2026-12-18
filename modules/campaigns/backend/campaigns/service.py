@@ -331,7 +331,7 @@ async def subscribe_proven(
         return
     now = clock.now()
     _, hashed, sealed = _token()
-    await db.execute(
+    made = await db.scalar(
         insert(Subscriber)
         .values(
             id=uuid.uuid4(),
@@ -347,13 +347,20 @@ async def subscribe_proven(
             user_id=user_id,
         )
         .on_conflict_do_nothing(index_elements=[Subscriber.email_normal])
+        .returning(Subscriber.id)
     )
     row = await db.scalar(
         select(Subscriber).where(Subscriber.email_normal == key).with_for_update()
     )
     # Looked at again under the lock, as `confirm` does: it may have been set
-    # aside since (CodeRabbit on #272).
-    if row is None or row.status != "pending" or await is_set_aside(db, key):
+    # aside since. A removal sets the address aside and commits before this
+    # insert could make its row again, so the row made here goes again
+    # (CodeRabbit on #272, twice).
+    if await is_set_aside(db, key):
+        if made is not None:
+            await db.execute(delete(Subscriber).where(Subscriber.id == made))
+        return
+    if row is None or row.status != "pending":
         return
     row.status, row.confirmed_at = "subscribed", now
     row.name = row.name or name

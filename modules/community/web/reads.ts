@@ -6,7 +6,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { ApiProblem } from "@/kernel";
 
-import { READ, api, keys, readOverview, readPins, sooner, type ChannelCard, type Community, type Earlier, type MessageView, type Messages } from "./api";
+import { READ, api, keys, readDms, readOverview, readPins, sooner, type ChannelCard, type Community, type Earlier, type MessageView, type Messages } from "./api";
 
 /** The most a count reads to, as the server's: past 99 it's "99+". */
 export const MOST_UNREAD = 100;
@@ -46,6 +46,11 @@ export function readChannelsAgain(client: QueryClient): void {
 /** Reads the list of what's pinned in `slug` again, after a first read still on its way. */
 export function readPinsAgain(client: QueryClient, slug: string): void {
   again(client, keys.pins(slug), () => readPins(slug));
+}
+
+/** Reads the conversation's messages again if they're being read: that answer may be from before what's just been heard. */
+export function readDmsAgain(client: QueryClient, id: string): void {
+  if (client.getQueryState(keys.dm(id))?.fetchStatus === "fetching") again(client, keys.dm(id), () => readDms(id));
 }
 
 /**

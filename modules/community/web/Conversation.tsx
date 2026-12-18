@@ -33,6 +33,7 @@ import { Mark } from "./icons";
 import { FORMER, OtherMark } from "./Inbox";
 import { applyDm, typingWords, type DmTyping, type LiveStatus } from "./live";
 import { Act, Message } from "./Message";
+import { useStickToEnd } from "./stick";
 import { timedOutWords } from "./words";
 
 export const BLOCKED = "You can't message this member.";
@@ -96,8 +97,6 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   const older = useQuery<Earlier | null>({ queryKey: keys.dmEarlier(id), queryFn: () => null, enabled: false });
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<{ id: string; message: MessageView } | null>(null);
-  const feed = useRef<HTMLDivElement>(null);
-  const atEnd = useRef(true);
 
   const gone = card.isError && card.error instanceof ApiProblem && card.error.status === 404;
   const unread = card.data?.unread ?? false;
@@ -118,10 +117,7 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   const earlier = older.data ?? null;
   const items = earlier ? [...earlier.items.filter((each) => !newest.some((one) => one.id === each.id)), ...newest] : newest;
   const before = earlier ? earlier.before : (page.data?.before ?? null);
-  useEffect(() => {
-    const box = feed.current;
-    if (box && atEnd.current) box.scrollTop = box.scrollHeight;
-  }, [items.length, id]);
+  const { feed, onScroll } = useStickToEnd(items.length, id, items.at(-1)?.id ?? null);
 
   if (gone || (page.isError && page.error instanceof ApiProblem && page.error.status === 404)) {
     return (
@@ -189,14 +185,7 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
       </div>
       {card.isError ? <LoadError what="The conversation" error={card.error} onRetry={() => void card.refetch()} inline /> : null}
       <div className="mf-community-body">
-        <div
-          className="mf-community-feed"
-          ref={feed}
-          onScroll={() => {
-            const box = feed.current;
-            if (box) atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-          }}
-        >
+        <div className="mf-community-feed" ref={feed} onScroll={onScroll}>
           {before ? (
             <Button size="small" className="mf-community-older" disabled={loading} onClick={() => void loadOlder()}>
               {loading ? "Loading…" : "Earlier messages"}
