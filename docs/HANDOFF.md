@@ -1,56 +1,64 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-17, Claude Code on the owner's machine, the main lane: both lanes closed (M5e and M32), and both next prompts written.
+Overwritten every session. This one: 2026-12-19, Claude Code on the owner's machine, the main lane: both lanes closed (M5f and M33), and both next prompts written.
 
-- **Landed since M5e's close:** the side lane's #257, #259, #260, #261 and #262, with docs in #258 and #263. No other PR is open and nothing is half-done.
-- **`main`** was dbe37026 (#263), then this docs PR. The kernel is `0.1.0-dev.3`. Progress: 55 of 62 steps to v1.0 (88%).
+- **Landed since M5e's close:** the main lane's #265, #266, #270 to #272 and #275; the side lane's #267 to #269, #273 and #274, with docs #276 and #277. No other PR is open and nothing is half-done.
+- **`main`** was 029a37dc (#277), then this docs PR. The kernel is `0.1.0-dev.6`. Progress: 55 of 62 steps to v1.0 (88%).
 
 ## State
 
-- **Community is 0.4.0:** unread counts per channel and a "New" line (#259, decision 0106, `community_0003`), and pinned messages (#261, decision 0108, `community_0004`). Its browser tests hold on a busy PC (#257).
-- **Words fit any site, and dates are in US order everywhere** (#260, decision 0107; SPEC 8). ESLint and `tests/test_us_dates.py` hold it. It stepped blog, media, pages, campaigns and social.
-- **portfolio 0.1.3** (#262): VM Website's PF1 to PF3.
-- **CI's database** starts with `python -m tools.ci_postgres`: Docker Hub, or else Docker's copy on Amazon (#261).
-- **Invites are in** (#253, decision 0099; `dev plans/contracts/k2-invites-and-keys.md`, part A). **API keys (part B) wait** for the first thing that needs one; 3 contract cases stay expected failures until then.
-- **VM Website** has `main` at 020b457b, all but social, and reports it deployed on its staging. No invite goes out there until the site has mail. It waits for the sign-in pages.
+- **The sign-in pages are VM Website's Auth board** (#265, with PF4's admin menu order), to `dev plans/contracts/signin-pages.md`, approved as recommended (#266):
+  - a site's own mark, art, words and footer, `defineSite`'s `signIn` (#270, decision 0103);
+  - a Name, the news box and Send it again at sign-up (#271, decision 0104; campaigns 0.1.3);
+  - Continue with Google on Sign in and Create an account, Connected accounts on `/account`, and a refused browser sent back to Sign in (#272, decision 0111).
+  - VM Website measured #270 to #272 clean before they landed.
+- **Settings › Sign-in** (#275): the owner's page for a provider's keys, built like Settings › AI's key card (no board draws it). It shows the redirect address to register, and names the host's client id when the host's pair is in use.
+- **K2 step 9 has left** Google on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord, one small PR each (`dev plans/contracts/k2-oauth.md`; Apple's cross-site POST its own).
+- **The side lane, M33:**
+  - community 0.4.1 (#267);
+  - the kit's notes over a site's header, at z-index 1000 (#268);
+  - a new site's CI starts its own Postgres and refuses a date in the visitor's order (#269);
+  - shop 0.1.6, VM Website's SP10 to SP12 (#273);
+  - shop 0.1.7 and payments 0.1.6, SP13: Stripe's Back link ends the checkout and gives its stock back (#274). The held-stock words stay as the owner wrote them (#277).
+- **VM Website** has deployed `main` at 071f9345 (its b9112eb), all but social: kernel `dev.6`, community 0.4.1, campaigns 0.1.3, shop 0.1.6.
+  - Not taken: #274 and #275.
+  - Google sign-in is off there, and it has no mail, Stripe or products yet.
+  - Its measure found CM39 and KS10, which were on the site before the take too: read its `docs/HANDOFF.md` before acting on either.
 - **Step 2b** waits for the owner's CORS and VM Website's measures. **The v1.0 gate's** answers stand; the freeze is the owner's word.
 
 ## Next
 
-**Main lane** (`dev plans/2026-12-17-next-session-m5f-signin-pages.md`):
+**Main lane** (`dev plans/2026-12-19-next-session-m5g-google-staging.md`):
 
-1. **The sign-in pages to VM Website's boards** (SI1 to SI11, SI21), with PF4, the admin menu's order. Beside it, one contract for the owner: a site's own mark, art, words and footer there, a Name and a news box on Create an account, and KS1 and KS2.
-2. **K2 step 9's web** (Continue with Google, Connected accounts): the boards are ready. It's K2's last step.
-3. Roster's "Invite an artist" can now open `/admin/people/invites?role=…`.
+1. **Google on staging, with the owner:** the steps for a Google OAuth client and its redirect address. The owner types the keys, as host variables now or on Settings › Sign-in once VM Website takes #275. Then a real sign-in, which VM Website checks.
+2. **The next provider,** in the order the owner picks, one PR each.
 
-**Side lane** (`dev plans/2026-12-17-side-lane-m33-small-faults.md`, the owner's pick, 2026-12-17): the small faults M32 saw and left alone.
+**Side lane** (`dev plans/2026-12-19-side-lane-m34-owner-picks.md`): the owner picks from M33's leftovers and `request_news`'s race.
 
 ## Open questions for the owner
 
-- **KS1, Google on `/sign-up` too:** VM Website relays it as your pick. The contract you approved names the sign-in page only, so it needs your word here.
-- **The freeze** (decision 0091), on your word. **Google on staging:** your app's keys once step 9's web is in.
+- **Roster's "Invite an artist":** the Members board no longer draws it, and roster can't know which role an invite carries. Drop it, or a roster setting that names the role?
+- **The other four providers:** their order. Each needs its app made in the owner's account.
+- **`request_news`** (campaigns) has the race #272 fixed in `subscribe_proven`: an address set aside meanwhile still gets a row. It was there before.
+- **The freeze** (decision 0091), on your word. **Stripe:** test keys and the webhook on staging, before the launch. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
 - **Guest erasure (#219), to confirm:** a guest's checkout pending at erasure keeps the buyer's details once paid.
-- **Stripe:** test keys and the webhook on staging, before the launch. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
-- **A cloud session for one MechFrame job,** for its tests' sake (the side lane asked, 2026-12-16). It sees only what's in the repo, so the rules in `C:\DEV` would need writing there first.
 - **Wording:** Roles' words for `community.channel.manage` don't mention pins; shop's prices follow the reader's browser; two Vibrant Mindz phrases are drawn in every theme (#218).
-- **Clean-up:** old worktrees (`cmd /c rmdir` each `node_modules` junction first) and the ledger's old assets.
-- **`CLAUDE.md`** is over the workspace's 150 lines: lean it, or not now.
+- **A cloud session for one MechFrame job** (the side lane asked, 2026-12-16): the rules in `C:\DEV` would need writing into the repo first.
+- **Clean-up:** three old worktrees (`discography-0-1-0`, `remote-control-standby-7caa13`, `roster-contract-owner-a7eeaa`; `cmd /c rmdir` each `node_modules` junction first) and the ledger's old assets.
+- **`CLAUDE.md`** is 169 lines, over the workspace's 150: lean it, or not now.
 
 ## Notes
 
 - **IDs:**
-  - **Main lane:** decisions 0091 (the freeze's), 0103, 0104 and 0111 to 0114; migrations `kernel_0023`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`.
-  - **Side lane:** used 0106 to 0108. It has 0109 and 0110; migrations `community_0005`, `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`.
+  - **Main lane:** decisions 0091 (the freeze's) and 0112 to 0114; migrations `kernel_0023`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`. M5f used 0103, 0104 and 0111, and no migration.
+  - **Side lane:** decisions 0109 and 0110; migrations `community_0005`, `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`. M33 used none.
 - **Traps met:**
-  - A path that doesn't exist stops pytest before any test, and a background command that ends in `echo` still reports success: end it in the tests' own exit code.
-  - `audit.record` must be called directly: `tests` read the action off the call, so a helper that takes it fails them.
-  - `refreshSession` drops personal queries: a landing that finishes after it keeps its data in state.
-  - A `tr` drawn as a grid loses its table roles in some browsers: give the roles by hand.
-  - On a busy PC Vitest's fork workers don't start (`--pool=threads`), and specs time out: check the CPU, then run them again before blaming the change.
-  - CI's font is wider than Geist: a board test measures a head against its words, not a fixed height.
-  - A red "Initialize containers" is the image store, not the code: read the job's log first.
-  - A bot's quota can run out mid-PR: CodeRabbit's check says "skipping", not failed. Say so; don't count it as a review.
-- **Still true:** no full local suite before a push; CI's full suite gates landing (about 35 minutes), and Auto-fix doesn't wake on success.
+  - pytest given an empty path list runs the whole suite, and a glob that matches nothing runs none ("no tests ran"): check a computed list with `--collect-only -q` first.
+  - `npm run api:check` fails on line endings alone in some modules' `schema.ts`: compare with `tr -d '\r'` before believing it.
+  - A settings card that reads its list again after a save can lose a draft and draw a failed read as the save's: set the query from the save's own answer (`setQueryData`), and keep a draft through a read that brings nothing new (#275).
+  - CodeRabbit's quota runs out mid-PR ("skipping"), and it saves "learnings" under the owner's name (app.coderabbit.ai/learnings).
+  - The side lane's: M33's Result.
+- **Still true:** no full local suite before a push; CI's full suite gates landing (about 20 to 35 minutes), and Auto-fix doesn't wake on success: ask the owner to say "land".
 
 ## Warnings
 
