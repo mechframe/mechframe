@@ -53,8 +53,9 @@ export function productPath(slug: string, base: string = SHOP): string {
 /**
  * A price in minor units as the buyer reads it, "$25.00", in the order's
  * currency. Every currency payments offers has two decimals. In US format
- * whatever the reader's browser writes numbers in, as dates are (decision
- * 0107; the owner, 2026-12-19), unless a site names another `locale`.
+ * whatever the reader's browser writes numbers in (the owner, 2026-12-19),
+ * to match the dates' US order (decision 0107), unless a site names another
+ * `locale`.
  */
 export function money(amount: number, currency: string, locale = "en-US"): string {
   return new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase() }).format(amount / 100);

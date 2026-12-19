@@ -2,7 +2,7 @@
 
 ## 0.1.8
 
-- Changed: **a price is in US format whatever the reader's browser writes numbers in**, "$25.00" and "$1,234.56", as every date is (decision 0107; the owner's pick, 2026-12-19). `money()` gave "US$25.00" in a British browser. A site may still name its own `locale`. Nothing changes in a US browser, so nothing looks different on the boards.
+- Changed: **a price is in US format whatever the reader's browser writes numbers in**, "$25.00" and "$1,234.56" (the owner's pick, 2026-12-19), to match the dates, which are in US order by decision 0107. `money()` gave "US$25.00" in a British browser. A site may still name its own `locale`. Nothing changes in a US browser, so nothing looks different on the boards.
 - **To upgrade:** copy the module's files again over the site's. There's no migration, and no answer changes.
 - Its test, in `tests/web/cart.test.tsx`, was seen failing first, in a browser that writes numbers the British way.
 
