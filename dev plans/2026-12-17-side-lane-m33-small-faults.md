@@ -64,7 +64,7 @@ Fill in the Result below (what landed, the versions, what's left, IDs used) and 
 
 ## Result
 
-**State, 2026-12-17, Eastern.** The owner picked the site template's CI as this lane's next job ("Site template's CI", 2026-12-17). Landed, in order:
+**State, 2026-12-18, Eastern.** The owner picked the site template's CI as this lane's next job ("Site template's CI", 2026-12-17), then shop's reads ("Shop reads SP10–SP12", 2026-12-17) and SP13 ("SP13's stock hold", 2026-12-18). Landed, in order:
 
 - **#268** (43f90030): the kit's notes (`.mf-toasts`, z-index 10 to 1000) open over a site's header. VM Website measured it clean at a39b9d6e and can drop its own rule (`site/frame.css`). No contract change: the kernel stays `0.1.0-dev.3`.
 - **#269** (fa4ff726): a new site's CI starts its own Postgres (`backend/tests/ci_postgres.py`: Docker Hub, or else Docker's copy on Amazon), and its ESLint refuses a date in the visitor's order. With it:
@@ -72,14 +72,17 @@ Fill in the Result below (what landed, the versions, what's left, IDs used) and 
   - The date rule, in both configs, lets a count follow the browser (`harness/web/src/lint.test.ts` holds it).
   - Shop's contract tests find an order by its id: the orders search finds its number in an address or a title too, and that failed one CI run by chance.
 - **#267**, community 0.4.1, section 4's faults 1 to 4, carries this Result. VM Website measured it clean at d927a3d9 (its `2026-12-17-premerge-265-267-268.md`) but for the initials' colour, the owner's pick. Found on the way and fixed there: an open thread's reply count didn't go up, and a message heard while a conversation was first being read was lost.
+- **#273** (9f9310ee), shop 0.1.6, VM Website's SP10 to SP12 (`dev plans/contracts/shop-public-reads.md`): `shop.public.products()` lists live products for a site's own server copy and sitemap; `GET /api/shop/categories` and `useCategories()` give the categories that have one; a card gains `price_varies`, for "From", and `updated_at`. Nothing looks different.
+- **#274** (66b173ff), shop 0.1.7 and payments 0.1.6, SP13 (`dev plans/contracts/shop-stock-hold.md`, the owner's two answers of 2026-12-18): a buyer who takes Stripe's Back link gets the stock back at once (`payments.public.end`, `POST /api/shop/checkout/end`, `useBackFromCheckout()`). The browser keeps its open checkout's key, so the next checkout ends that one first, in a transaction of its own. A quote line's `held` says what other people's checkouts hold. Its review closed 23 threads, each fix with a test seen failing first (the contract's §8). Nothing looks different.
 
 **IDs used:** none. Decisions 0109 and 0110 and section 7's five migrations are free.
 
-**For the main lane:** #267 to #269 and community 0.4.1 aren't in `docs/progress.json`, `CLAUDE.md` or the ledger.
+**For the main lane:** #267 to #269, #273 and #274 (community 0.4.1, shop 0.1.6 and 0.1.7, payments 0.1.6) aren't in `docs/progress.json`, `CLAUDE.md` or the ledger.
+
+**For VM Website, taking shop 0.1.7:** its cart page calls `useBackFromCheckout()`. Where a line's `held` is above 0, the site draws the owner's words, "Someone is checking out the last one. If they don't buy it, it's back within half an hour.", rather than "Sold out".
 
 **Left, each the owner's to pick:**
 
-- **Shop's reads, SP10 to SP13** (VM Website's `2026-12-17-ask-shop-public-reads.md`): live products for its sitemap, the categories that have products, a card's lowest price, and the stock a cancelled checkout holds for 31 minutes. It wants the first two before it deploys its Marketplace pages.
 - **Fault 5, "Community" at 390 px:** it needs 420 px (Machined Light's fallback) to 451 (Arial) and has 350. Wrapping it makes the page jump as a site's own font loads, so it wasn't small.
 - **Section 5's two questions,** Roles' words on pins and shop's prices, put to the owner on 2026-12-17 and not answered.
 - A note shown while one of the kit's modal dialogs is open sits behind it: the dialog is in the browser's top layer, which no z-index reaches.
@@ -94,5 +97,8 @@ Fill in the Result below (what landed, the versions, what's left, IDs used) and 
 - `gh pr create` can fail with GitHub's GraphQL error while its REST API works: `gh api repos/<repo>/pulls`.
 - A PR that changes a workflow runs Python 3.13 in CI as well as 3.12.
 - esquery's `:has(> A > B)` matches nothing, with no error: write `:has(> A:has(B))`, and test a lint rule on code it must refuse.
+- A test that leans on what an earlier test left (here, a module's memory) passes in its file and fails alone: run each new test alone too (cubic on #274).
+- See a regression test fail against the commit that had the bug, not against a later merge that had already fixed it.
+- Stripe ends a session at its deadline before its notice arrives, and then refuses to expire it: read the session back before calling the refusal a failure.
 
-**Promotion candidates:** the last trap, for `verify-real-pass`; and "make the suspected cause happen on purpose before naming it", for `DEBUG_PROTOCOL.md`: three plausible causes of the one unexplained failure were each ruled out that way.
+**Promotion candidates:** the esquery trap and "run each new test alone", for `verify-real-pass`; and "make the suspected cause happen on purpose before naming it", for `DEBUG_PROTOCOL.md`: three plausible causes of the one unexplained failure were each ruled out that way.
