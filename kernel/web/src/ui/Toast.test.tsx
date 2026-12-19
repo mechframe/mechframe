@@ -1,5 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithKernel } from "../../testing";
@@ -273,6 +273,50 @@ describe("a note while a modal dialog is open (M33's leftover)", () => {
     expect(screen.queryByRole("dialog", { name: "Pick a colour" })).toBeNull();
     expect(note).toBeInTheDocument();
     expect(note.closest("dialog")).toBe(screen.getByRole("dialog", { name: "Edit role" }));
+  });
+
+  it("keeps a dialog's place among those open when its heading changes (cubic on #283)", () => {
+    function Swapped() {
+      const first = useRef<HTMLHeadingElement>(null);
+      const second = useRef<HTMLHeadingElement>(null);
+      const [swapped, setSwapped] = useState(false);
+      const [inner, setInner] = useState(false);
+      return (
+        <Dialog title="Outer" heading={swapped ? second : first} onClose={vi.fn()}>
+          <button
+            type="button"
+            onClick={() => {
+              setInner(true);
+            }}
+          >
+            Inner
+          </button>
+          {inner ? (
+            <Dialog title="Inside" onClose={vi.fn()}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSwapped(true);
+                }}
+              >
+                Swap
+              </button>
+              <Sender note={{ text: "From inside" }} />
+            </Dialog>
+          ) : null}
+        </Dialog>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Swapped />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Inner" }));
+    const inner = screen.getByRole("dialog", { name: "Inside" });
+    fireEvent.click(within(inner).getByRole("button", { name: "Swap" }));
+    fireEvent.click(within(inner).getByRole("button", { name: "Send" }));
+    expect(screen.getByText("From inside").closest("dialog")).toBe(inner);
   });
 
   it("keeps a note's own time as a dialog opens over it and closes (cubic on #283)", () => {

@@ -51,6 +51,8 @@ export function Dialog({ title, onClose, returnTo, heading, wide = false, classN
   const dialog = useRef<HTMLDialogElement>(null);
   const own = useRef<HTMLHeadingElement>(null);
   const titleRef = heading ?? own;
+  // The heading it focuses as it opens: one given later is the caller's to focus.
+  const firstTitle = useRef(titleRef);
   const opener = useRef<Element | null>(typeof document === "undefined" ? null : document.activeElement);
   const close = useRef(onClose);
   const fallback = useRef(returnTo);
@@ -60,7 +62,9 @@ export function Dialog({ title, onClose, returnTo, heading, wide = false, classN
   });
 
   // Opened as it's laid out, before it's painted. Its closing is told here too, before
-  // React takes it from the page: a layout effect's cleanup runs first (cubic on #283).
+  // React takes it from the page: a layout effect's cleanup runs first. Once only, as it
+  // mounts: its place among the dialogs open is from when it opened, whatever its heading
+  // becomes (cubic on #283).
   useLayoutEffect(() => {
     const box = dialog.current;
     // Whether something inside took the focus itself before it opened: a
@@ -74,7 +78,7 @@ export function Dialog({ title, onClose, returnTo, heading, wide = false, classN
       opened.push(box);
       tell();
     }
-    if (!took) titleRef.current?.focus();
+    if (!took) firstTitle.current.current?.focus();
     return () => {
       const at = box ? opened.lastIndexOf(box) : -1;
       if (at >= 0) {
@@ -82,7 +86,7 @@ export function Dialog({ title, onClose, returnTo, heading, wide = false, classN
         tell();
       }
     };
-  }, [titleRef]);
+  }, []);
 
   // Focus goes back once it has gone: until then the page is inert, and takes none.
   useEffect(() => {
