@@ -74,7 +74,7 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   const card = useQuery({ queryKey: keys.conversation(id), queryFn: () => readConversation(id), retry: false });
   const page = useQuery({
     queryKey: keys.dm(id),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const fresh = await readDms(id);
       // Read again (a reconnect), the earlier pages loaded are read again too, back to where the
       // oldest of them started: an edit, a hold or a delete missed meanwhile is right (Codex on #233).
@@ -87,6 +87,9 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
           items = [...found.items, ...items];
           before = found.before;
         }
+        // Cancelled for a newer read (the join's, a reconnect's): TanStack lets this run on, but
+        // its answer may be older than that read's, so it writes nothing (CodeRabbit on #281).
+        if (signal.aborted) throw new Error("Read again since.");
         client.setQueryData<Earlier>(keys.dmEarlier(id), { items, before });
       }
       return fresh;

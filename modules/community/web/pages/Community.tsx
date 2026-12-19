@@ -202,7 +202,7 @@ export default function Community() {
 
   const page = useQuery({
     queryKey: keys.page(readable ?? ""),
-    queryFn: async (): Promise<PageRead> => {
+    queryFn: async ({ signal }): Promise<PageRead> => {
       const slug = readable ?? "";
       const started = Date.now();
       const fresh = await readPage(slug);
@@ -225,6 +225,9 @@ export default function Community() {
         now = client.getQueryData<Earlier>(keys.earlier(slug));
       }
       if (Date.now() - started > SAID_FOR) throw new Error("The messages took too long to come.");
+      // Cancelled for a newer read (`readAllAgain`, a reconnect): TanStack lets this run on, but its
+      // answer may be older than that read's, so it writes nothing (CodeRabbit on #281).
+      if (signal.aborted) throw new Error("Read again since.");
       // What the socket said while this was on its way stays: what went, edits and new messages.
       const caught = caughtUp(client, slug, started, fresh.items, items);
       if (had) client.setQueryData<Earlier>(keys.earlier(slug), { items: caught.older, before });
