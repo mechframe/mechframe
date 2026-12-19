@@ -73,15 +73,17 @@ Fill in the Result below (what landed, the versions, what's left, IDs used) and 
   - Shop's contract tests find an order by its id: the orders search finds its number in an address or a title too, and that failed one CI run by chance.
 - **#267**, community 0.4.1, section 4's faults 1 to 4, carries this Result. VM Website measured it clean at d927a3d9 (its `2026-12-17-premerge-265-267-268.md`) but for the initials' colour, the owner's pick. Found on the way and fixed there: an open thread's reply count didn't go up, and a message heard while a conversation was first being read was lost.
 - **#273** (9f9310ee), shop 0.1.6, VM Website's SP10 to SP12 (`dev plans/contracts/shop-public-reads.md`): `shop.public.products()` lists live products for a site's own server copy and sitemap; `GET /api/shop/categories` and `useCategories()` give the categories that have one; a card gains `price_varies`, for "From", and `updated_at`. Nothing looks different.
-- **#274** (66b173ff), shop 0.1.7 and payments 0.1.6, SP13 (`dev plans/contracts/shop-stock-hold.md`, the owner's two answers of 2026-12-18): a buyer who takes Stripe's Back link gets the stock back at once (`payments.public.end`, `POST /api/shop/checkout/end`, `useBackFromCheckout()`). The browser keeps its open checkout's key, so the next checkout ends that one first, in a transaction of its own. A quote line's `held` says what other people's checkouts hold. Its review closed 23 threads, each fix with a test seen failing first (the contract's §8). Nothing looks different.
+- **#274** (66b173ff), shop 0.1.7 and payments 0.1.6, SP13 (`dev plans/contracts/shop-stock-hold.md`, the owner's two answers of 2026-12-18): a buyer who takes Stripe's Back link asks for the checkout to end (`payments.public.end`, `POST /api/shop/checkout/end`, `useBackFromCheckout()`), and the stock comes back once Stripe has ended the page. While Stripe refuses (paid meanwhile) or can't be reached, the order and its hold stay. The browser keeps the key either way, so the next checkout tries to end that one first, in a transaction of its own. A quote line's `held` says what other people's checkouts hold. Its review closed 23 threads (the contract's §8 lists what changed), each fix with a test seen failing first (§6). Nothing looks different.
 
 **IDs used:** none. Decisions 0109 and 0110 and section 7's five migrations are free.
 
 **For the main lane:** #267 to #269, #273 and #274 (community 0.4.1, shop 0.1.6 and 0.1.7, payments 0.1.6) aren't in `docs/progress.json`, `CLAUDE.md` or the ledger.
 
-**For VM Website, taking shop 0.1.7:** its cart page calls `useBackFromCheckout()`. Where a line's `held` is above 0, the site draws the owner's words, "Someone is checking out the last one. If they don't buy it, it's back within half an hour.", rather than "Sold out".
+**For VM Website, taking shop 0.1.7:** its cart page calls `useBackFromCheckout()`. Where a line's `available` is 0 and its `held` above 0, so every one left is in someone else's checkout, the site draws the owner's words, "Someone is checking out the last one. If they don't buy it, it's back within half an hour.", rather than "Sold out".
 
 **Left, each the owner's to pick:**
+
+- **The held words** (CodeRabbit on #276): they promise half an hour, while a checkout holds for 31 minutes and the stock comes back only when Stripe's notice does; and they say "the last one" when other checkouts may hold more than one. Keep them, or reword.
 
 - **Fault 5, "Community" at 390 px:** it needs 420 px (Machined Light's fallback) to 451 (Arial) and has 350. Wrapping it makes the page jump as a site's own font loads, so it wasn't small.
 - **Section 5's two questions,** Roles' words on pins and shop's prices, put to the owner on 2026-12-17 and not answered.
