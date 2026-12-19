@@ -4,7 +4,7 @@
 
 - Fixed: **a message sent between a channel's first read and the socket's watch is no longer missed** till the next read. The server says `watching` once the watch is in place, and the page reads its messages again then, an open thread's too. A read still on its way is let finish and then asked again: TanStack folds a read asked meanwhile into the one on its way, whose answer may be from before.
 - Fixed: the same for a conversation in Messages. Its first read, still on its way as the socket joins, is let finish and read again; it used to stand for the read the join asks for.
-- Changed: `community.channel.manage` on Roles reads "Make, change, order and archive the channels, pin messages in any of them, and change community's settings". It didn't name the pins (the owner's pick, 2026-12-19).
+- Changed: `community.channel.manage` on Roles reads "Make, change, order and archive the channels, and pin messages in any of them". It didn't name the pins (the owner's pick, 2026-12-19), and it named community's settings, which are saved with the kernel's `kernel.settings.manage` (cubic on #281).
 - **To upgrade:** copy the module's files again over the site's. There's no migration. The socket's new frame, `watching {channel}`, is one an older page ignores.
 - Each fix's test was seen failing first: in `tests/web` (the channel, its thread, a conversation) and `tests/backend/test_live.py`.
 

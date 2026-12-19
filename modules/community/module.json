@@ -23,7 +23,7 @@
   "permissions": [
     {
       "key": "community.channel.manage",
-      "description": "Make, change, order and archive the channels, pin messages in any of them, and change community's settings",
+      "description": "Make, change, order and archive the channels, and pin messages in any of them",
       "default_roles": [
         "admin",
         "editor"
