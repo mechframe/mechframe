@@ -206,7 +206,12 @@ describe("a note while a modal dialog is open (M33's leftover)", () => {
           Colour
         </button>
         {inner ? (
-          <Dialog title="Pick a colour" onClose={vi.fn()}>
+          <Dialog
+            title="Pick a colour"
+            onClose={() => {
+              setInner(false);
+            }}
+          >
             <Sender note={{ text: "Colour picked" }} />
           </Dialog>
         ) : null}
@@ -231,8 +236,10 @@ describe("a note while a modal dialog is open (M33's leftover)", () => {
     expect(within(dialog).getByRole("button", { name: "Close: It couldn't be saved" })).toBeInTheDocument();
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    // A failure stays until it's closed: back on the page.
-    expect(pageNotes()).toContainElement(screen.getByText("It couldn't be saved"));
+    // A failure stays until it's closed: back on the page, the same note, never out of the
+    // document on its way (payments' test held it across a close in CI).
+    expect(failed).toBeInTheDocument();
+    expect(pageNotes()).toContainElement(failed);
   });
 
   it("says a note sent as its dialog closes in the page's region, there all along", () => {
@@ -261,5 +268,63 @@ describe("a note while a modal dialog is open (M33's leftover)", () => {
     const note = screen.getByText("Colour picked");
     expect(inner).toContainElement(note);
     expect(note.closest("dialog")).toBe(inner);
+    // The inner one closed, the same note is in the one under it (cubic on #283).
+    fireEvent.keyDown(inner, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Pick a colour" })).toBeNull();
+    expect(note).toBeInTheDocument();
+    expect(note.closest("dialog")).toBe(screen.getByRole("dialog", { name: "Edit role" }));
+  });
+
+  it("keeps a note's own time as a dialog opens over it and closes (cubic on #283)", () => {
+    vi.useFakeTimers();
+    function Later() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <Sender note={{ tone: "success", text: "Saved" }} />
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            Open
+          </button>
+          {open ? (
+            <Dialog
+              title="Details"
+              onClose={() => {
+                setOpen(false);
+              }}
+            >
+              <p>The details</p>
+            </Dialog>
+          ) : null}
+        </>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Later />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const note = screen.getByText("Saved");
+    act(() => {
+      vi.advanceTimersByTime(TOAST_MS / 2);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    const dialog = screen.getByRole("dialog", { name: "Details" });
+    expect(dialog).toContainElement(note);
+    act(() => {
+      vi.advanceTimersByTime(TOAST_MS / 4);
+    });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(pageNotes()).toContainElement(note);
+    // Its eight seconds from when it was sent, not from when it last moved.
+    act(() => {
+      vi.advanceTimersByTime(TOAST_MS / 4 + 1);
+    });
+    expect(screen.queryByText("Saved")).toBeNull();
   });
 });

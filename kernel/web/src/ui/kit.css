@@ -1175,6 +1175,11 @@
     gap: 0.5rem;
   }
 
+  /* A note's own place, moved between the page's regions and a dialog's: not a box of its own. */
+  .mf-toast-place {
+    display: contents;
+  }
+
   /* Only between the two: a failure's note alone sits where any note does. */
   .mf-toast-region:not(:empty) + .mf-toast-region:not(:empty) {
     margin-top: 0.5rem;

@@ -6,32 +6,30 @@
  * first, unless something inside took it already; on closing it goes back
  * to what had it before, or to `returnTo` when that's gone (a row removed).
  */
-import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 
 // The kit's modal dialogs open now, the last drawn last. A modal dialog sits in the
 // browser's top layer, which no z-index reaches, and leaves the rest of the page inert:
 // the kit's notes are drawn inside the last one, so they're seen, heard and closed there.
 const opened: HTMLDialogElement[] = [];
-const told = new Set<() => void>();
+const watching = new Set<(top: HTMLDialogElement | null) => void>();
 
 function tell(): void {
-  for (const each of told) each();
+  const top = opened.at(-1) ?? null;
+  for (const each of watching) each(top);
 }
 
-function listen(change: () => void): () => void {
-  told.add(change);
+/**
+ * Calls `change` with the kit's modal dialog drawn last, or null, now and whenever that
+ * changes: as a dialog opens, and as it closes before it leaves the page, so the kit's
+ * notes can be moved out of it and are never out of the document (cubic on #283).
+ */
+export function watchTopDialog(change: (top: HTMLDialogElement | null) => void): () => void {
+  watching.add(change);
+  change(opened.at(-1) ?? null);
   return () => {
-    told.delete(change);
+    watching.delete(change);
   };
-}
-
-function last(): HTMLDialogElement | null {
-  return opened.at(-1) ?? null;
-}
-
-/** The kit's modal dialog open now that was drawn last, or null: where the kit's notes go. */
-export function useTopDialog(): HTMLDialogElement | null {
-  return useSyncExternalStore(listen, last, () => null);
 }
 
 export type DialogProps = {
@@ -61,7 +59,9 @@ export function Dialog({ title, onClose, returnTo, heading, wide = false, classN
     fallback.current = returnTo;
   });
 
-  useEffect(() => {
+  // Opened as it's laid out, before it's painted. Its closing is told here too, before
+  // React takes it from the page: a layout effect's cleanup runs first (cubic on #283).
+  useLayoutEffect(() => {
     const box = dialog.current;
     // Whether something inside took the focus itself before it opened: a
     // browser's showModal may focus the first action, which isn't a choice
@@ -75,17 +75,23 @@ export function Dialog({ title, onClose, returnTo, heading, wide = false, classN
       tell();
     }
     if (!took) titleRef.current?.focus();
-    const had = opener.current;
     return () => {
       const at = box ? opened.lastIndexOf(box) : -1;
       if (at >= 0) {
         opened.splice(at, 1);
         tell();
       }
+    };
+  }, [titleRef]);
+
+  // Focus goes back once it has gone: until then the page is inert, and takes none.
+  useEffect(() => {
+    const had = opener.current;
+    return () => {
       if (had instanceof HTMLElement && had.isConnected) had.focus();
       else fallback.current?.current?.focus();
     };
-  }, [titleRef]);
+  }, []);
 
   return (
     <dialog
