@@ -27,7 +27,8 @@ at most every 3 seconds, `{"pong": n}`. **What it gets:** `message.new`,
 from, and going only to a socket still on it, so a page that has moved on
 drops what was on its way; `online` (`names`,
 `count`), `channels.changed`, and `ping` (`n`) every 30 seconds; no pong by the next
-ping closes it.
+ping closes it. **`watching` (`channel`, 0.4.2)** comes once a watch is in place, so
+the page reads again for what was sent between its read and the watch.
 
 **Unread counts (0.3.0):** a signed-in socket gets `channel.count` (`channel`, `unread`),
 its reader's count as it is now in a channel they've opened and may read, the one it's
@@ -724,6 +725,9 @@ class Hub:
             except Problem as problem:
                 socket.channel = None
                 return NOT_THERE if problem.status == 404 else MAY_NOT_READ
+        # Said once the socket is on the channel: what's sent from now on reaches it, so a
+        # page reads again for what was sent between its read and the watch (0.4.2).
+        await socket.send({"type": "watching", "channel": slug})
         return None
 
     async def _typing(self, socket: Socket, slug: str, thread: Any) -> int | None:

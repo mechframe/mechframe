@@ -264,6 +264,30 @@ async def test_a_socket_that_may_not_read_a_channel_is_refused(
     assert signed_in.closed is None
 
 
+async def test_a_watch_is_said_back_once_it_is_in_place(db: AsyncSession, hub: live.Hub) -> None:
+    """`watching` comes once the socket is on the channel, so a page can read again
+    for what was sent between its read and the watch; a refused watch gets none."""
+    channel = await make_channel(db)
+    other = await make_channel(db)
+    author = await make_person(db)
+    visitor = await open_socket(hub)
+    visitor.say({"watch": channel.slug})
+    await visitor.heard("watching", channel=channel.slug)
+    assert any(
+        each.socket is visitor and each.channel is not None and each.channel.id == channel.id
+        for each in hub.sockets
+    )
+    posted = await say(db, author, channel, "after the watch")
+    await visitor.message("message.new", posted["id"])
+    visitor.say({"watch": other.slug})
+    await visitor.heard("watching", channel=other.slug)
+    members = await make_channel(db, read="members")
+    refused = await open_socket(hub)
+    refused.say({"watch": members.slug})
+    assert await refused.closes() == live.MAY_NOT_READ
+    assert [each for each in refused.sent if each.get("type") == "watching"] == []
+
+
 async def test_a_ticket_thats_altered_expired_or_another_sessions_is_refused(
     db: AsyncSession, hub: live.Hub, later: Later
 ) -> None:

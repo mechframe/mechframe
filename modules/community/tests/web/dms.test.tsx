@@ -401,6 +401,30 @@ describe("a conversation", () => {
     expect(await screen.findByText("Words of d2")).toBeInTheDocument();
   });
 
+  it("reads the conversation again once the socket joins, after a first read still on its way", async () => {
+    let reads = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    open({
+      [dmsOf(C1)]: () => {
+        reads += 1;
+        return reads === 1 ? new Promise<Answer>((done) => (finish = done)) : page([message("d1"), message("d2")]);
+      },
+    });
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    const live = await socket();
+    live.open();
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+    // d2 was sent after the server answered that read and before the socket joined: no socket heard it.
+    live.hear({ type: "online", people: [], count: 0 });
+    act(() => {
+      finish(page([message("d1")]));
+    });
+    expect(await screen.findByText("Words of d1")).toBeInTheDocument();
+    expect(await screen.findByText("Words of d2")).toBeInTheDocument();
+  });
+
   it("shows no one online across a block, though the socket names them (CM28), and no dot on the head's mark (CM24)", async () => {
     open({}, conversation(C1, { blocked: true, with: { id: ANA, name: "Ana", badge: "Fan", page: null, online: false } }));
     const shown = renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
