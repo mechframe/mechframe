@@ -52,7 +52,10 @@
   margin: 0;
   padding-bottom: 0.06em;
   font-family: var(--mf-font-display);
-  font-size: clamp(64px, 9vw, 132px);
+  /* The board's 64px at the least, but never more than the hero's room takes on one line:
+     "COMMUNITY" at 900 is 6.6 to 7.05 times its size wide in the fallback fonts, and below
+     600px the hero leaves the window less 40px (the owner's pick, 2026-12-19). */
+  font-size: clamp(min(64px, calc((100vw - 40px) / 7.5)), 9vw, 132px);
   font-weight: 900;
   line-height: 0.86;
   letter-spacing: normal;
@@ -2139,16 +2142,22 @@
   height: 14px;
 }
 
-/* CM38: that chip's place while it's on its way, as wide as one with a single figure, so what's
-   beside it and under it doesn't move when it comes. Come, it's as if this box weren't there. */
+/* CM38: that chip's place while it's on its way, as wide as one with two figures, so what's
+   beside it and under it doesn't move when it comes, with ten or more too (the owner's pick,
+   2026-12-19). Come, it's as if this box weren't there, and its count holds two figures. */
 .mf-community-fire {
   display: contents;
+}
+
+.mf-community-fire .mf-reaction-count {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
 }
 
 .mf-community-fire:empty {
   display: block;
   box-sizing: border-box;
-  width: calc(2px + 20px + 14px + 6px + 1ch);
+  width: calc(2px + 20px + 14px + 6px + 2ch);
   height: 32px;
   font-size: 14px;
   font-weight: 400;

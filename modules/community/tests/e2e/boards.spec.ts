@@ -473,7 +473,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // CM1: the board's display heading, its lead at 20px, Join free and Sign in beside the lead.
       const heading = page.getByRole("heading", { level: 1, name: "Community" });
       await expect(heading).toBeVisible();
-      const h1Size = Math.min(132, Math.max(64, size.width * 0.09));
+      // The board's 64px at the least, but smaller where the hero's room is less (the owner's pick, 2026-12-19).
+      const h1Size = Math.min(132, Math.max(Math.min(64, (size.width - 40) / 7.5), size.width * 0.09));
       expect.soft(await styleOf(heading, ["font-family", "font-weight", "text-transform"]), at).toEqual({ "font-family": display, "font-weight": "900", "text-transform": "uppercase" });
       expect.soft(await px(heading, "font-size"), at).toBeCloseTo(h1Size, 1);
       expect.soft(await px(heading, "line-height"), at).toBeCloseTo(h1Size * 0.86, 1);
@@ -1534,6 +1535,47 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     }
   });
 
+  // Fault 5 (M33): at its 64px floor the heading needs 420 to 451px in the fallback fonts, and a
+  // phone gives it the window less the hero's 40px. It fits its line at every width, Messages too.
+  test(`the heading fits its line at a phone's widths, in the fallback fonts (${name})`, async ({ page }) => {
+    const scene: Scene = { member: true, directMessages: true, dms: {} };
+    await standIns(page, () => scene);
+    await signInMember(page, "community-boards-heading");
+    for (const [path, heading] of [
+      ["/community", "Community"],
+      ["/community/messages", "Messages"],
+    ] as const) {
+      for (const width of [320, 360, 390, 419, 420, 460, 490, 520, 600]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await theme(page, name, canvas);
+        const title = page.getByRole("heading", { level: 1, name: heading });
+        await expect(title).toBeVisible();
+        // Against the hero's room, not the heading's own box, which grows with its words.
+        const { left, right, lines, from, to } = await title.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const words = range.getBoundingClientRect();
+          const hero = node.closest(".mf-community-hero");
+          if (!hero) throw new Error("No hero");
+          const box = hero.getBoundingClientRect();
+          const style = getComputedStyle(hero);
+          return {
+            left: words.left,
+            right: words.right,
+            lines: range.getClientRects().length,
+            from: box.left + parseFloat(style.paddingLeft),
+            to: box.right - parseFloat(style.paddingRight),
+          };
+        });
+        const at = `${heading} at ${String(width)}px`;
+        expect.soft(lines, `${at}: one line`).toBe(1);
+        expect.soft(left, `${at}: its left`).toBeGreaterThanOrEqual(from - 0.5);
+        expect.soft(right, `${at}: its right`).toBeLessThanOrEqual(to + 0.5);
+      }
+    }
+  });
+
   // The page waits for its own answer alone: who's reading may be slow to say, or never come, and
   // anyone reads an open channel (CodeRabbit on #260). It opens at its newest message then too.
   test(`an open channel shows while the session is still on its way (${name})`, async ({ page }) => {
@@ -1608,6 +1650,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         const read = (url: URL) => url.pathname === "/api/reactions";
         let parts = 0;
         let reads = 0;
+        // One figure and two, in turn: a count of ten or more holds the same place (M34).
+        let served = 0;
         await page.route(part, async (route) => {
           parts += 1;
           await loaded;
@@ -1617,7 +1661,15 @@ for (const [name, canvas] of Object.entries(THEMES)) {
           reads += 1;
           await answered;
           const ids = new URL(route.request().url()).searchParams.getAll("id");
-          await route.fulfill({ json: { palette: PALETTE, items: ids.map((id) => ({ id, counts: { fire: 3 }, mine: [] })) } });
+          await route.fulfill({
+            json: {
+              palette: PALETTE,
+              items: ids.map((id) => {
+                served += 1;
+                return { id, counts: { fire: served % 2 === 0 ? 12 : 3 }, mine: [] };
+              }),
+            },
+          });
         });
         await page.goto("/community/general");
         await theme(page, name, canvas);
@@ -1647,7 +1699,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         await settled();
         expect.soft(elsewhere(await places(), before), `once the part has loaded, ${at}`).toEqual([]);
         answer();
-        await expect(feed.getByRole("button", { name: "Fire, 3" })).toHaveCount(member ? 5 : 4);
+        await expect(feed.getByRole("button", { name: /^Fire, (3|12)$/ })).toHaveCount(member ? 5 : 4);
+        await expect(feed.getByRole("button", { name: "Fire, 12" })).toHaveCount(2);
         await settled();
         expect.soft(elsewhere(await places(), before), `once the counts are in, ${at}`).toEqual([]);
         const moved = await page.evaluate(() => (window as unknown as { shifts: { value: number; what: string[] }[] }).shifts);
