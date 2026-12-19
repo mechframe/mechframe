@@ -1204,6 +1204,52 @@ describe("the Community page", () => {
     expect(screen.getByText("Words of m3")).toBeInTheDocument();
   });
 
+  it("lets a read cancelled for a newer one write nothing when its old answer comes (CodeRabbit on #281)", async () => {
+    let reads = 0;
+    let earlier = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        if (new URL(request.url).searchParams.get("before") === place(5)) {
+          earlier += 1;
+          // The second read of the earlier page is the newer read's: m3 was edited before it.
+          return page([message("m3", earlier === 2 ? { html: "<p>Better words</p>", edited: true } : {})], place(3));
+        }
+        reads += 1;
+        if (reads === 2) {
+          return new Promise<Answer>((resolve) => {
+            finish = resolve;
+          });
+        }
+        return page([message("m5")], place(5));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m5")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    // A: read again, its answer held.
+    live.hear({ type: "watching", channel: "general" });
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    // B: read again while A is on its way, which cancels A, and B finishes first.
+    live.hear({ type: "watching", channel: "general" });
+    expect(await screen.findByText("Better words")).toBeInTheDocument();
+    // A's answer comes after all, and it reads on down to the earlier page: older words.
+    act(() => {
+      finish(page([message("m5")], place(5)));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    expect(earlier).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Better words")).toBeInTheDocument();
+    expect(screen.queryByText("Words of m3")).toBeNull();
+  });
+
   it("keeps earlier messages loaded while the page is read again", async () => {
     let fromFive = 0;
     let finish: (answer: Answer) => void = () => undefined;
