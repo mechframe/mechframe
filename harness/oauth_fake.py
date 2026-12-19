@@ -1,7 +1,9 @@
 """A stand-in for an OpenID Connect provider (decision 0095), so no suite asks
 Google: the kernel's sign-in with a provider, its contract cases and the
 end-to-end server all speak to `FakeOAuth`, the harness's `test` provider,
-through `kernel.auth.oauth.use_transport`.
+through `kernel.auth.oauth.use_transport`. `FakeDiscord`, at the end, stands
+in for the kernel's own `discord` provider (decision 0112), which isn't
+OpenID, at Discord's own addresses.
 
 It has its own RSA key, published at `JWKS` as a provider publishes its
 keys, and answers `TOKEN` as an authorization server does: the code, the
@@ -195,7 +197,7 @@ class FakeOAuth:
         self.asked.append(f"{request.method} {url}")
         if request.method == "GET" and url == JWKS:
             return httpx2.Response(200, json=KeySet([self.key]).as_dict(private=False))
-        if request.method == "POST" and url == self.provider.token_url:
+        if request.method == "POST" and url == TOKEN:
             return self._token(request)
         return httpx2.Response(404, json={"error": "not_found"})
 
@@ -269,7 +271,10 @@ class FakeOAuth:
         return jwt.encode({"alg": "RS256", "kid": signer.kid}, claims, signer)
 
 
-#: Where Discord answers who signed in, for the access token it gave.
+#: Discord's documented addresses, written here, not read from the kernel, so
+#: a wrong address in `oauth.DISCORD` fails the tests: its token endpoint, and
+#: where it answers who signed in for the access token it gave.
+DISCORD_TOKEN = "https://discord.com/api/oauth2/token"  # noqa: S105 - an address, not a secret
 DISCORD_ME = "https://discord.com/api/v10/users/@me"
 
 
@@ -304,10 +309,12 @@ class FakeDiscord(FakeOAuth):
 
     def _answer(self, request: httpx2.Request) -> httpx2.Response:
         url = str(request.url.copy_with(query=None))
+        self.asked.append(f"{request.method} {url}")
+        if request.method == "POST" and url == DISCORD_TOKEN:
+            return self._token(request)
         if request.method == "GET" and url == DISCORD_ME:
-            self.asked.append(f"{request.method} {url}")
             return self._me(request)
-        return super()._answer(request)
+        return httpx2.Response(404, json={"error": "not_found"})
 
     def _token_body(self, grant: Grant, seen: Authorization) -> dict[str, Any]:
         access = secrets.token_urlsafe(24)
