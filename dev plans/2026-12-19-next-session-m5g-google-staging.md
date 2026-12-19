@@ -34,7 +34,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 - **Roster's "Invite an artist":** the Members board no longer draws it, and roster can't know an invite's role. Drop it, or a roster setting naming the role?
 - **The providers' order** (job 2).
-- **Leaning `CLAUDE.md`:** 169 lines, over the workspace's 150 (`C:\DEV\LEAN-CONTEXT-PROMPT.md`).
+- **Leaning `CLAUDE.md`:** 170 lines, over the workspace's 150 (`C:\DEV\LEAN-CONTEXT-PROMPT.md`).
 - `docs/HANDOFF.md`'s other open questions. The freeze (decision 0091) is on the owner's word.
 
 ## 6. Environment and traps

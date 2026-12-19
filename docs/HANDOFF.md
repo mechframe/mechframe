@@ -45,7 +45,7 @@ Overwritten every session. This one: 2026-12-19, Claude Code on the owner's mach
 - **Wording:** Roles' words for `community.channel.manage` don't mention pins; shop's prices follow the reader's browser; two Vibrant Mindz phrases are drawn in every theme (#218).
 - **A cloud session for one MechFrame job** (the side lane asked, 2026-12-16): the rules in `C:\DEV` would need writing into the repo first.
 - **Clean-up:** three old worktrees (`discography-0-1-0`, `remote-control-standby-7caa13`, `roster-contract-owner-a7eeaa`; `cmd /c rmdir` each `node_modules` junction first) and the ledger's old assets.
-- **`CLAUDE.md`** is 169 lines, over the workspace's 150: lean it, or not now.
+- **`CLAUDE.md`** is 170 lines, over the workspace's 150: lean it, or not now.
 
 ## Notes
 
@@ -57,7 +57,7 @@ Overwritten every session. This one: 2026-12-19, Claude Code on the owner's mach
   - `npm run api:check` fails on line endings alone in some modules' `schema.ts`: compare with `tr -d '\r'` before believing it.
   - A settings card that reads its list again after a save can lose a draft and draw a failed read as the save's: set the query from the save's own answer (`setQueryData`), and keep a draft through a read that brings nothing new (#275).
   - CodeRabbit's quota runs out mid-PR ("skipping"), and it saves "learnings" under the owner's name (app.coderabbit.ai/learnings).
-  - The side lane's: M33's Result.
+  - **M33's** (its Result, `dev plans/done/2026-12-17-side-lane-m33-small-faults.md`): esquery's `:has(> A > B)` matches nothing, with no error; run each new test alone, and see a regression test fail against the commit that had the bug; Stripe may end a session at its deadline before its notice arrives, and then refuses to expire it.
 - **Still true:** no full local suite before a push; CI's full suite gates landing (about 20 to 35 minutes), and Auto-fix doesn't wake on success: ask the owner to say "land".
 
 ## Warnings
