@@ -11,10 +11,17 @@
  * `useToast()` gives `toast({tone, text})`; the provider is in every page's
  * tree (`KernelProviders`), and draws the notes at the end of the body. A note is for news only: anything the person must
  * act on belongs on the page.
+ *
+ * While one of the kit's modal dialogs is open, the notes are drawn inside the one drawn
+ * last: a modal dialog sits in the browser's top layer, which no z-index reaches, and
+ * leaves the rest of the page inert, so a note at the end of the body was neither seen,
+ * heard nor closed. The page's two regions stay all the while, so a note sent as a
+ * dialog closes is said in a region that was already there.
  */
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import { useTopDialog } from "./Dialog";
 import { Icon } from "./Icon";
 
 export type ToastTone = "success" | "danger" | "neutral";
@@ -98,26 +105,32 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const close = useCallback((id: number) => {
     setNotes((now) => now.filter((note) => note.id !== id));
   }, []);
+  const over = useTopDialog();
   const polite = notes.filter((note) => note.tone !== "danger");
   const urgent = notes.filter((note) => note.tone === "danger");
+  const regions = (shown: boolean) => (
+    <div className="mf-toasts">
+      <div aria-live="polite" className="mf-toast-region">
+        {shown
+          ? polite.map((note) => (
+              <Note key={note.id} note={note} onClose={close} />
+            ))
+          : null}
+      </div>
+      <div aria-live="assertive" className="mf-toast-region">
+        {shown
+          ? urgent.map((note) => (
+              <Note key={note.id} note={note} onClose={close} />
+            ))
+          : null}
+      </div>
+    </div>
+  );
   return (
     <ToastContext value={toast}>
       {children}
-      {createPortal(
-        <div className="mf-toasts">
-          <div aria-live="polite" className="mf-toast-region">
-            {polite.map((note) => (
-              <Note key={note.id} note={note} onClose={close} />
-            ))}
-          </div>
-          <div aria-live="assertive" className="mf-toast-region">
-            {urgent.map((note) => (
-              <Note key={note.id} note={note} onClose={close} />
-            ))}
-          </div>
-        </div>,
-        document.body,
-      )}
+      {createPortal(regions(over === null), document.body, "page")}
+      {over ? createPortal(regions(true), over, "dialog") : null}
     </ToastContext>
   );
 }

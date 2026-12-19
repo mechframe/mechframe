@@ -6,7 +6,33 @@
  * first, unless something inside took it already; on closing it goes back
  * to what had it before, or to `returnTo` when that's gone (a row removed).
  */
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+
+// The kit's modal dialogs open now, the last drawn last. A modal dialog sits in the
+// browser's top layer, which no z-index reaches, and leaves the rest of the page inert:
+// the kit's notes are drawn inside the last one, so they're seen, heard and closed there.
+const opened: HTMLDialogElement[] = [];
+const told = new Set<() => void>();
+
+function tell(): void {
+  for (const each of told) each();
+}
+
+function listen(change: () => void): () => void {
+  told.add(change);
+  return () => {
+    told.delete(change);
+  };
+}
+
+function last(): HTMLDialogElement | null {
+  return opened.at(-1) ?? null;
+}
+
+/** The kit's modal dialog open now that was drawn last, or null: where the kit's notes go. */
+export function useTopDialog(): HTMLDialogElement | null {
+  return useSyncExternalStore(listen, last, () => null);
+}
 
 export type DialogProps = {
   title: ReactNode;
@@ -43,9 +69,19 @@ export function Dialog({ title, onClose, returnTo, heading, wide = false, classN
     const before = document.activeElement;
     const took = Boolean(box?.contains(before)) && before !== box;
     if (box && !box.open) box.showModal();
+    // In the order each went into the top layer, so the last is the one on top.
+    if (box) {
+      opened.push(box);
+      tell();
+    }
     if (!took) titleRef.current?.focus();
     const had = opener.current;
     return () => {
+      const at = box ? opened.lastIndexOf(box) : -1;
+      if (at >= 0) {
+        opened.splice(at, 1);
+        tell();
+      }
       if (had instanceof HTMLElement && had.isConnected) had.focus();
       else fallback.current?.current?.focus();
     };

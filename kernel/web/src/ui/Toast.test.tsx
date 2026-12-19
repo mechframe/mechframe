@@ -1,7 +1,9 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithKernel } from "../../testing";
+import { Dialog } from "./Dialog";
 import { TOAST_MS, ToastProvider, useToast, type ToastNote } from "./Toast";
 
 function Sender({ note }: { note: ToastNote }) {
@@ -163,5 +165,101 @@ describe("cubic on #82", () => {
       vi.advanceTimersByTime(TOAST_MS * 3);
     });
     expect(screen.getByText("It couldn't be saved")).toBeInTheDocument();
+  });
+});
+
+describe("a note while a modal dialog is open (M33's leftover)", () => {
+  function Editor() {
+    const [open, setOpen] = useState(true);
+    const [inner, setInner] = useState(false);
+    const toast = useToast();
+    return open ? (
+      <Dialog
+        title="Edit role"
+        onClose={() => {
+          setOpen(false);
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            toast({ tone: "danger", text: "It couldn't be saved" });
+          }}
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            toast({ tone: "success", text: "Role saved" });
+          }}
+        >
+          Save and close
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setInner(true);
+          }}
+        >
+          Colour
+        </button>
+        {inner ? (
+          <Dialog title="Pick a colour" onClose={vi.fn()}>
+            <Sender note={{ text: "Colour picked" }} />
+          </Dialog>
+        ) : null}
+      </Dialog>
+    ) : null;
+  }
+
+  /** The page's own notes, at the end of the body, there from the start. */
+  const pageNotes = () => Array.from(document.body.children).find((each) => each.classList.contains("mf-toasts"));
+
+  it("draws it inside the dialog, above it in the top layer and not inert, and on the page again once it closes", () => {
+    render(
+      <ToastProvider>
+        <Editor />
+      </ToastProvider>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit role" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    const failed = screen.getByText("It couldn't be saved");
+    expect(dialog).toContainElement(failed);
+    expect(failed.closest("[aria-live]")).toHaveAttribute("aria-live", "assertive");
+    expect(within(dialog).getByRole("button", { name: "Close: It couldn't be saved" })).toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // A failure stays until it's closed: back on the page.
+    expect(pageNotes()).toContainElement(screen.getByText("It couldn't be saved"));
+  });
+
+  it("says a note sent as its dialog closes in the page's region, there all along", () => {
+    render(
+      <ToastProvider>
+        <Editor />
+      </ToastProvider>,
+    );
+    const polite = pageNotes()?.querySelector("[aria-live='polite']");
+    expect(polite).toBeInstanceOf(HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Save and close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(pageNotes()?.querySelector("[aria-live='polite']")).toBe(polite);
+    expect(polite).toContainElement(screen.getByText("Role saved"));
+  });
+
+  it("draws it in the dialog drawn last, one inside another", () => {
+    render(
+      <ToastProvider>
+        <Editor />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Colour" }));
+    const inner = screen.getByRole("dialog", { name: "Pick a colour" });
+    fireEvent.click(within(inner).getByRole("button", { name: "Send" }));
+    const note = screen.getByText("Colour picked");
+    expect(inner).toContainElement(note);
+    expect(note.closest("dialog")).toBe(inner);
   });
 });
