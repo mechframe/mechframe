@@ -1245,9 +1245,41 @@ describe("the Community page", () => {
       finish(page([message("m5")], place(5)));
     });
     await act(() => new Promise((done) => setTimeout(done, 30)));
-    expect(earlier).toBeGreaterThanOrEqual(2);
+    // Cancelled, it read no earlier page (cubic on #281): B's alone.
+    expect(earlier).toBe(2);
     expect(screen.getByText("Better words")).toBeInTheDocument();
     expect(screen.queryByText("Words of m3")).toBeNull();
+  });
+
+  it("lets a channel's read left before it's answered still land, for coming back to it (cubic on #281)", async () => {
+    let reads = 0;
+    const held: ((answer: Answer) => void)[] = [];
+    routed({
+      [OVERVIEW]: overview([card("general"), card("art")]),
+      [messagesOf("general")]: () => {
+        reads += 1;
+        return new Promise<Answer>((resolve) => {
+          held.push(resolve);
+        });
+      },
+      [messagesOf("art")]: page([message("a1")]),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+    const channels = await screen.findByRole("navigation", { name: "Channels" });
+    await user.click(within(channels).getByRole("link", { name: "art" }));
+    expect(await screen.findByText("Words of a1")).toBeInTheDocument();
+    act(() => {
+      held[0]?.(page([message("g1")]));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    await user.click(within(channels).getByRole("link", { name: "general" }));
+    // The first read's answer is there while the second is on its way.
+    expect(await screen.findByText("Words of g1")).toBeInTheDocument();
+    expect(reads).toBe(2);
   });
 
   it("keeps earlier messages loaded while the page is read again", async () => {

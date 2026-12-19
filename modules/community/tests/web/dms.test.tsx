@@ -646,7 +646,8 @@ describe("a conversation", () => {
       finish(newest);
     });
     await act(() => new Promise((done) => setTimeout(done, 30)));
-    expect(earlier).toBeGreaterThanOrEqual(3);
+    // Cancelled, it read no earlier page (cubic on #281): the first one's and B's alone.
+    expect(earlier).toBe(2);
     expect(screen.getByText("Better words")).toBeInTheDocument();
     expect(screen.queryByText("First words")).toBeNull();
   });
