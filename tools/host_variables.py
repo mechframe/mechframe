@@ -432,6 +432,22 @@ KERNEL = [
         "The Google app's client secret, beside `OAUTH_GOOGLE_CLIENT_ID`.",
         secret=True,
     ),
+    Var(
+        "OAUTH_DISCORD_CLIENT_ID",
+        "accounts",
+        "optional",
+        "The client id of the owner's Discord app, for Continue with Discord (decision 0112). "
+        "With its secret, the sign-in page offers Discord; a pair the owner saves in Settings → "
+        "Sign-in wins over these. Add the redirect address that page shows to the app's OAuth2 "
+        "redirects.",
+    ),
+    Var(
+        "OAUTH_DISCORD_CLIENT_SECRET",
+        "accounts",
+        "optional",
+        "The Discord app's client secret, beside `OAUTH_DISCORD_CLIENT_ID`.",
+        secret=True,
+    ),
     # --- search, consent, audit ---
     Var(
         "SEARCH_LANGUAGE",

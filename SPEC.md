@@ -658,9 +658,10 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 - Authorization code flow with PKCE (S256), a `state` tied to the browser session, and a `nonce` for OpenID providers. The state is kept as a keyed hash for 10 minutes and used once, bound to the browser by the cookie `__Host-mf_oauth`, with the verifier and nonce sealed beside it; a callback with any other state is refused before anything else happens (decision 0095).
 - Redirect URIs match a per-site allowlist exactly: `SITE_URL` + `/api/auth/oauth/<provider>/callback`, nothing else.
 - ID tokens are checked for issuer, audience, expiry, nonce and signature (RS256) against the provider's published keys.
-- A provider is switched on by its client id and secret: a pair the owner saves in Settings → Sign-in, sealed, the owner's alone (`kernel.oauth.manage`), wins over the host's `OAUTH_<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET` (decision 0095). Google first; Apple, Microsoft, GitHub and Discord after.
+- A provider that isn't OpenID gives no ID token: who signed in is read from its own API with the access token the code's exchange gave, server to server, and a read that fails, isn't 200 or isn't a JSON object signs no one in. Discord's is `/users/@me` with the scopes `identify` and `email`: its `id`, digits only, is the subject (decision 0112).
+- A provider is switched on by its client id and secret: a pair the owner saves in Settings → Sign-in, sealed, the owner's alone (`kernel.oauth.manage`), wins over the host's `OAUTH_<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET` (decision 0095). Google and Discord now (decision 0112); Apple, Microsoft and GitHub after.
 - An outside sign-in is one factor: an account with a second factor still gives it. A new identity matching no account signs up only while sign-up is open and only when the provider says its address is verified: an unverified one makes no account, which would be pre-claiming (14.3).
-- Each provider that's on has a button on Sign in and on Create an account, drawn as that provider's own rules ask, and a row under Connected accounts on the account page (decision 0111).
+- Each provider that's on has a button on Sign in and on Create an account, drawn as that provider's own rules ask, and a row under Connected accounts on the account page (decision 0111). Discord's is words alone until a board draws its mark (decision 0112).
 - **A browser refused at `/start` or `/callback` gets a page, never JSON:** a request whose `Accept` has `text/html` is sent to a fixed address on the site, with nothing of the request in it. Anything else gets the problem and its status (decision 0111).
 - Provider access tokens are not stored unless a module needs the provider's API. When stored, they are sealed.
 
@@ -675,7 +676,7 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 
 - An outside identity is keyed by the provider plus the provider's subject id, never by email.
 - A new provider identity links to an existing account automatically only when the provider says its email is verified and the existing account's email is verified too. Otherwise the person signs in the usual way first, then links from account settings.
-- GitHub: only the verified primary email from its emails API counts. Apple: relay addresses are stored as given. A provider's name is saved at the identity's first use when the account has none, because Apple sends it only then.
+- GitHub: only the verified primary email from its emails API counts. Discord: only an address its `verified` marks JSON's `true` counts (decision 0112). Apple: relay addresses are stored as given. A provider's name is saved at the identity's first use when the account has none, because Apple sends it only then.
 - Linking from account settings and unlinking both need step-up (14.4). Unlinking is allowed only while another sign-in method remains: a password, a passkey or another provider. Every link and unlink is audited and emailed.
 - **No pre-claiming an address:** a provider link, a second factor or a passkey can be added only once the account's email is verified, so whoever signs up with someone else's address can't leave a way in for the real owner to inherit.
 
@@ -963,6 +964,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Signing in with Discord (decision 0112; `dev plans/contracts/k2-oauth.md`, item 11): a provider that isn't OpenID is read from its own API with the exchange's access token; Discord's `/users/@me`, its address verified only when `verified` is true, its button words alone (14.2, 14.3). The kernel is `0.1.0-dev.7` |
 | 2026-12-17 | Signing in with an outside provider, on the pages (decision 0111, `dev plans/contracts/signin-pages.md` part D; VM Website's KS1 to KS5 and KS8): the buttons on Sign in and Create an account, the Connected accounts card, a page in place of JSON for a browser refused at `/start` or `/callback`, and `POST /api/auth/step-up/recent` (14.2, 14.4). The required tokens gain `color.provider.google-fill`, `-edge` and `-words`. The kernel is `0.1.0-dev.6` |
 | 2026-12-17 | Create an account's name and news box, and Send it again (decision 0104, `dev plans/contracts/signin-pages.md` parts B and C; VM Website's SI16, SI17 and SI21): the slot `auth.sign_up` (8), the event `auth.news.requested` v1 (11), the new link's wait (14.6), and what a sign-up takes and who may ask for another link (14.7). campaigns 0.1.3 fills the slot and hears the event. The kernel is `0.1.0-dev.5` |
 | 2026-12-17 | A site's own parts of the sign-in pages (decision 0103, `dev plans/contracts/signin-pages.md` part A; VM Website's SI12 to SI15): `defineSite`'s `signIn: { mark, art, signUp, copyright }` (8). The kernel is `0.1.0-dev.4` |

@@ -3,8 +3,8 @@
 sign-in carries through the provider, and the code's exchange with the ID
 token's checks. The routes are in `oauth_routes.py`.
 
-**Providers.** Google in step 9 (`PROVIDERS`); Apple, Microsoft, GitHub and
-Discord follow, each its own small change. A provider is on when it has a
+**Providers.** Google in step 9 and Discord (decision 0112) (`PROVIDERS`);
+Apple, Microsoft and GitHub follow, each its own small change. A provider is on when it has a
 client id and secret: a pair the owner saved in Settings → Sign-in (the
 section `kernel.oauth`, its secret sealed) wins, else the host's
 `OAUTH_<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET`, as the AI key does
@@ -26,6 +26,10 @@ for its signature against the provider's published keys (RS256 only), its
 issuer, audience, expiry and nonce, by the kernel's clock. Every call goes
 through `use_transport`'s transport when one is set (the harness's fake), as
 payments' calls to Stripe do (decision 0086); each waits `TIMEOUT_SECONDS`.
+A provider that isn't OpenID (Discord) gives no ID token: who signed in is
+read from its own address for that (`userinfo_url`) with the access token
+this exchange was given, server to server, so nothing the browser carried
+can stand in for it; each such provider has its reader in `_READERS`.
 A failure is a `Refused` with a short reason for the audit log, never the
 provider's own words or a key.
 
@@ -37,6 +41,7 @@ from __future__ import annotations
 import re
 import secrets
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -103,8 +108,22 @@ GOOGLE = Provider(
     scopes=("openid", "email", "profile"),
 )
 
-#: The providers a site can switch on, by id.
-PROVIDERS: dict[str, Provider] = {GOOGLE.id: GOOGLE}
+DISCORD = Provider(
+    id="discord",
+    name="Discord",
+    # Discord publishes an OpenID document, but its docs name no ID token's
+    # claims: who signed in is read from `/users/@me`, as they document it.
+    openid=False,
+    authorize_url="https://discord.com/oauth2/authorize",
+    token_url="https://discord.com/api/oauth2/token",  # noqa: S106 - an address, not a secret
+    issuers=(),
+    jwks_uri=None,
+    userinfo_url="https://discord.com/api/v10/users/@me",
+    scopes=("identify", "email"),
+)
+
+#: The providers a site can switch on, by id, in the order the pages list them.
+PROVIDERS: dict[str, Provider] = {GOOGLE.id: GOOGLE, DISCORD.id: DISCORD}
 
 
 @dataclass(frozen=True)
@@ -148,15 +167,17 @@ class OAuthSettings(BaseModel):
 
     google_client_id: str = Field(default="", max_length=MAX_CLIENT_ID)
     google_client_secret: SecretStr | None = None
+    discord_client_id: str = Field(default="", max_length=MAX_CLIENT_ID)
+    discord_client_secret: SecretStr | None = None
 
-    @field_validator("google_client_id")
+    @field_validator("google_client_id", "discord_client_id")
     @classmethod
     def _could_be_an_id(cls, value: str) -> str:
         if value and (problem := key_problem(value, "client id")) is not None:
             raise ValueError(problem)
         return value
 
-    @field_validator("google_client_secret")
+    @field_validator("google_client_secret", "discord_client_secret")
     @classmethod
     def _could_be_a_secret(cls, value: SecretStr | None) -> SecretStr | None:
         if value is not None and (
@@ -542,7 +563,10 @@ async def exchange(
         except Exception as error:  # the network, or an answer that isn't a token
             raise Refused(f"token_failed:{type(error).__name__}") from None
         if not provider.openid:
-            raise Refused("not_openid")  # GitHub and Discord come with their own reading
+            reader = _READERS.get(provider.id)
+            if reader is None:
+                raise Refused("not_openid")  # GitHub comes with its own reading
+            return await reader(client, provider)
         id_token = token.get("id_token")
         if not isinstance(id_token, str) or not id_token:
             raise Refused("no_id_token")
@@ -550,15 +574,68 @@ async def exchange(
     subject = found.get("sub")
     if not isinstance(subject, str) or not subject or len(subject) > 255:
         raise Refused("id_token_sub")
-    email = found.get("email")
-    email = email.strip() if isinstance(email, str) and 3 <= len(email.strip()) <= 320 else None
+    email = _email(found.get("email"))
     verified = found.get("email_verified")
     # Google writes a boolean; some providers write the word.
     is_verified = verified is True or (isinstance(verified, str) and verified == "true")
-    name = found.get("name")
     return Claims(
         subject=subject,
         email=email,
         email_verified=bool(email) and is_verified,
-        name=name.strip()[:120] if isinstance(name, str) and name.strip() else None,
+        name=_name(found.get("name")),
     )
+
+
+def _email(value: Any) -> str | None:
+    return value.strip() if isinstance(value, str) and 3 <= len(value.strip()) <= 320 else None
+
+
+def _name(value: Any) -> str | None:
+    return value.strip()[:120] if isinstance(value, str) and value.strip() else None
+
+
+async def _user(client: AsyncOAuth2Client, provider: Provider) -> Any:
+    """The provider's answer about who signed in, read with the access token
+    the exchange just gave (the client holds it and sends it as a bearer)."""
+    if provider.userinfo_url is None:
+        raise Refused("no_userinfo")
+    try:
+        response = await client.get(provider.userinfo_url, timeout=TIMEOUT_SECONDS)
+    except Exception as error:  # the network: a failure to show, not a 500
+        raise Refused(f"user_failed:{type(error).__name__}") from None
+    if response.status_code != 200:
+        raise Refused("user_refused")
+    try:
+        return response.json()
+    except ValueError:
+        raise Refused("user_unreadable") from None
+
+
+#: A Discord id: a snowflake, a 64-bit number written in digits.
+_DISCORD_ID = re.compile(r"[0-9]{1,20}")
+
+
+async def _discord(client: AsyncOAuth2Client, provider: Provider) -> Claims:
+    """Who signed in with Discord, from `/users/@me` with the `identify` and
+    `email` scopes: its `id`; its `email`, verified only when `verified` is
+    JSON's true (an account made with a phone alone has none); its
+    `global_name`, else its `username`."""
+    found = await _user(client, provider)
+    if not isinstance(found, dict):
+        raise Refused("user_unreadable")
+    subject = found.get("id")
+    if not isinstance(subject, str) or _DISCORD_ID.fullmatch(subject) is None:
+        raise Refused("user_id")
+    email = _email(found.get("email"))
+    return Claims(
+        subject=subject,
+        email=email,
+        email_verified=bool(email) and found.get("verified") is True,
+        name=_name(found.get("global_name")) or _name(found.get("username")),
+    )
+
+
+#: How each provider that isn't OpenID says who signed in.
+_READERS: dict[str, Callable[[AsyncOAuth2Client, Provider], Awaitable[Claims]]] = {
+    DISCORD.id: _discord,
+}
