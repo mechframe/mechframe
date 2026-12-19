@@ -319,6 +319,47 @@ describe("a note while a modal dialog is open (M33's leftover)", () => {
     expect(screen.getByText("From inside").closest("dialog")).toBe(inner);
   });
 
+  it("lets a note go once a dialog closes with the keyboard in it, as a move says no blur (CodeRabbit on #283)", () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Editor />
+      </ToastProvider>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit role" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Colour" }));
+    const inner = screen.getByRole("dialog", { name: "Pick a colour" });
+    fireEvent.click(within(inner).getByRole("button", { name: "Send" }));
+    const close = within(inner).getByRole("button", { name: "Close: Colour picked" });
+    act(() => {
+      close.focus();
+    });
+    // The keyboard in it holds it.
+    act(() => {
+      vi.advanceTimersByTime(TOAST_MS + 1);
+    });
+    expect(screen.getByText("Colour picked")).toBeInTheDocument();
+    // The inner dialog closes and the note moves to the outer one, which takes its focus. A
+    // browser may say no blur for that, so none reaches the note here: the hold goes all the same.
+    const unsaid = (event: Event) => {
+      if (event.target === close) event.stopImmediatePropagation();
+    };
+    window.addEventListener("focusout", unsaid, true);
+    window.addEventListener("blur", unsaid, true);
+    try {
+      fireEvent.keyDown(inner, { key: "Escape" });
+    } finally {
+      window.removeEventListener("focusout", unsaid, true);
+      window.removeEventListener("blur", unsaid, true);
+    }
+    expect(screen.getByText("Colour picked")).toBeInTheDocument();
+    expect(close).not.toHaveFocus();
+    act(() => {
+      vi.advanceTimersByTime(TOAST_MS + 1);
+    });
+    expect(screen.queryByText("Colour picked")).toBeNull();
+  });
+
   it("keeps a note's own time as a dialog opens over it and closes (cubic on #283)", () => {
     vi.useFakeTimers();
     function Later() {

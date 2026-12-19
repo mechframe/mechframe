@@ -77,10 +77,21 @@ function makeRegions(): Regions {
   return { all, polite, assertive };
 }
 
-/** Puts a note's own place in the regions it belongs in now; gives back what takes it away. */
-type Home = (id: number, place: HTMLElement, urgent: boolean) => () => void;
+/**
+ * Puts a note's own place in the regions it belongs in now, and tells it through `lost` when
+ * a move took the keyboard out of it; gives back what takes it away.
+ */
+type Home = (id: number, place: HTMLElement, urgent: boolean, lost: () => void) => () => void;
+type Placed = { place: HTMLElement; urgent: boolean; lost: () => void };
 
 function Note({ note, onClose, home }: { note: Shown; onClose: (id: number) => void; home: Home }) {
+  // The pointer and the keyboard each hold it, apart: one leaving never lets
+  // it go while the other is still in it (Codex on #82).
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // A failure stays until it's closed, so it's never gone mid-read, even by
+  // a screen reader's browse cursor, which no focus event follows (cubic on #82).
+  const held = hovered || focused || note.tone === "danger";
   // Its own place, drawn into once and moved, never drawn again (`display: contents`, so
   // the note is the region's own item).
   const [place] = useState(() => {
@@ -89,14 +100,13 @@ function Note({ note, onClose, home }: { note: Shown; onClose: (id: number) => v
     return element;
   });
   const urgent = note.tone === "danger";
-  useLayoutEffect(() => home(note.id, place, urgent), [home, note.id, place, urgent]);
-  // The pointer and the keyboard each hold it, apart: one leaving never lets
-  // it go while the other is still in it (Codex on #82).
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  // A failure stays until it's closed, so it's never gone mid-read, even by
-  // a screen reader's browse cursor, which no focus event follows (cubic on #82).
-  const held = hovered || focused || note.tone === "danger";
+  useLayoutEffect(
+    () =>
+      home(note.id, place, urgent, () => {
+        setFocused(false);
+      }),
+    [home, note.id, place, urgent],
+  );
   useEffect(() => {
     if (held) return;
     const timer = setTimeout(() => {
@@ -154,21 +164,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // dialog on top while one is open. Each note's place goes in one or the other.
   const [page] = useState(makeRegions);
   const [over] = useState(makeRegions);
-  const places = useRef(new Map<number, { place: HTMLElement; urgent: boolean }>());
+  const places = useRef(new Map<number, Placed>());
   const top = useRef<HTMLDialogElement | null>(null);
   const settle = useCallback(() => {
     const dialog = top.current;
-    if (!dialog) over.all.remove();
-    else if (over.all.parentNode !== dialog) dialog.append(over.all);
+    const before = document.activeElement;
+    // The dialog's regions go in before the notes, and out after them.
+    if (dialog && over.all.parentNode !== dialog) dialog.append(over.all);
     const into = dialog ? over : page;
     for (const { place, urgent } of places.current.values()) {
       const region = urgent ? into.assertive : into.polite;
       if (place.parentNode !== region) region.append(place);
     }
+    if (!dialog) over.all.remove();
+    // A note moved with the keyboard in it loses the focus, and not every browser says so with
+    // a blur: its hold goes all the same (CodeRabbit on #283).
+    for (const { place, lost } of places.current.values()) {
+      if (place.contains(before) && !place.contains(document.activeElement)) lost();
+    }
   }, [page, over]);
   const home = useCallback<Home>(
-    (id, place, urgent) => {
-      places.current.set(id, { place, urgent });
+    (id, place, urgent, lost) => {
+      places.current.set(id, { place, urgent, lost });
       settle();
       return () => {
         places.current.delete(id);
