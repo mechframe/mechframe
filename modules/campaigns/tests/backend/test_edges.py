@@ -18,6 +18,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Database, Problem, clock
+from kernel import email as kernel_email
 from kernel import events as kernel_events
 
 from ..conftest import make_person
@@ -306,6 +307,85 @@ async def test_a_subscriber_removed_while_a_new_account_s_yes_waits_stays_gone(
     assert await db.scalar(select(Subscriber.id).where(Subscriber.email_normal == address)) is None
     why = await db.scalar(select(SetAside.why).where(SetAside.email_normal == address))
     assert why == "unsubscribed"
+
+
+def _mail_to(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The addresses mail is queued for, as it's queued."""
+    sent: list[str] = []
+
+    async def record(db: AsyncSession, to: str, *_: Any, **__: Any) -> None:
+        sent.append(to)
+
+    monkeypatch.setattr(kernel_email, "queue_message", record)
+    return sent
+
+
+async def test_a_subscriber_removed_while_they_ask_again_stays_gone_and_unmailed(
+    database: Database, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Removed between the first look and the insert: the pending row the ask made
+    goes again, and no confirmation is queued (as `subscribe_proven`, #272)."""
+    address = _address()
+    await service.request_news(db, address=address, name="Rae", source="form", confirm=False)
+    await db.commit()
+    gone = await db.scalar(select(Subscriber.id).where(Subscriber.email_normal == address))
+    assert gone is not None
+    sent = _mail_to(monkeypatch)
+    look, looks = service.is_set_aside, 0
+
+    async def meanwhile(session: AsyncSession, key: str) -> bool:
+        nonlocal looks
+        looks += 1
+        found: bool = await look(session, key)
+        if looks == 1:
+            async with database.sessions() as other:
+                await service.remove_subscriber(other, gone, by=uuid.uuid4())
+                await other.commit()
+        return found
+
+    monkeypatch.setattr(service, "is_set_aside", meanwhile)
+    async with database.sessions() as session:
+        await service.request_news(session, address=address, name="Rae", source="form")
+        await session.commit()
+    assert await db.scalar(select(Subscriber.id).where(Subscriber.email_normal == address)) is None
+    why = await db.scalar(select(SetAside.why).where(SetAside.email_normal == address))
+    assert why == "unsubscribed"
+    assert sent == []
+
+
+async def test_an_address_set_aside_while_it_asks_again_gets_no_confirmation(
+    database: Database, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Set aside (a bounce) between the first look and the row's lock: the pending
+    row stays as it is, and no confirmation goes to the address."""
+    address = _address()
+    await service.request_news(db, address=address, name=None, source="form", confirm=False)
+    await db.commit()
+    sent = _mail_to(monkeypatch)
+    look, looks = service.is_set_aside, 0
+
+    async def meanwhile(session: AsyncSession, key: str) -> bool:
+        nonlocal looks
+        looks += 1
+        found: bool = await look(session, key)
+        if looks == 1:
+            async with database.sessions() as other:
+                await service.set_aside_if_known(other, key, "bounced", "address: 5.1.1")
+                await other.commit()
+        return found
+
+    monkeypatch.setattr(service, "is_set_aside", meanwhile)
+    async with database.sessions() as session:
+        await service.request_news(session, address=address, name="Rae", source="form")
+        await session.commit()
+    row = await db.scalar(
+        select(Subscriber)
+        .where(Subscriber.email_normal == address)
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None
+    assert (row.status, row.name, row.confirm_sent_at) == ("pending", None, None)
+    assert sent == []
 
 
 async def test_a_post_is_taken_only_with_email_subscribers_and_a_path_on_the_site(
