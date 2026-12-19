@@ -40,6 +40,7 @@ from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
 
 from kernel import clock
+from kernel.auth import oauth
 from kernel.auth.oauth import Keys, Provider
 
 HOST = "https://oauth.test"
@@ -194,7 +195,7 @@ class FakeOAuth:
         self.asked.append(f"{request.method} {url}")
         if request.method == "GET" and url == JWKS:
             return httpx2.Response(200, json=KeySet([self.key]).as_dict(private=False))
-        if request.method == "POST" and url == TOKEN:
+        if request.method == "POST" and url == self.provider.token_url:
             return self._token(request)
         return httpx2.Response(404, json={"error": "not_found"})
 
@@ -228,16 +229,16 @@ class FakeOAuth:
         ):
             return httpx2.Response(400, json={"error": "invalid_grant"})
         grant.used = True
-        return httpx2.Response(
-            200,
-            json={
-                "access_token": secrets.token_urlsafe(24),
-                "token_type": "Bearer",
-                "expires_in": 3600,
-                "scope": "openid email profile",
-                "id_token": self._id_token(grant, seen),
-            },
-        )
+        return httpx2.Response(200, json=self._token_body(grant, seen))
+
+    def _token_body(self, grant: Grant, seen: Authorization) -> dict[str, Any]:
+        return {
+            "access_token": secrets.token_urlsafe(24),
+            "token_type": "Bearer",
+            "expires_in": 3600,
+            "scope": "openid email profile",
+            "id_token": self._id_token(grant, seen),
+        }
 
     def _id_token(self, grant: Grant, seen: Authorization) -> str:
         now = int(clock.now().timestamp())
@@ -266,3 +267,89 @@ class FakeOAuth:
             return f"{part({'alg': 'none', 'kid': self.key.kid})}.{part(claims)}."
         signer = self.other_key if key == "other" else self.key
         return jwt.encode({"alg": "RS256", "kid": signer.kid}, claims, signer)
+
+
+#: Where Discord answers who signed in, for the access token it gave.
+DISCORD_ME = "https://discord.com/api/v10/users/@me"
+
+
+@dataclass
+class FakeDiscord(FakeOAuth):
+    """Discord as the kernel's `discord` provider speaks to it (decision 0112):
+    the same authorize request and code exchange, but no ID token, and
+    `/users/@me` read with the access token the exchange gave, as Discord
+    answers it with the `identify` and `email` scopes. The site switches
+    Discord on with this fake's own `CLIENT_ID` and `CLIENT_SECRET` as its
+    host keys. A subject here is a Discord id: digits.
+
+    `user_answer` replaces the next `/users/@me` answer, `(status, body)`, so
+    a test sees the kernel refuse an answer that doesn't hold up; a `bytes`
+    body is sent as it is, not as JSON."""
+
+    #: Each access token given, and the grant it was given for.
+    given: dict[str, Grant] = field(default_factory=dict)
+    user_answer: tuple[int, Any] | None = None
+    #: The `Authorization` header of each `/users/@me` read.
+    bearers: list[str] = field(default_factory=list)
+
+    @property
+    def provider(self) -> Provider:
+        return oauth.PROVIDERS["discord"]
+
+    def forget(self) -> None:
+        super().forget()
+        self.given.clear()
+        self.bearers.clear()
+        self.user_answer = None
+
+    def _answer(self, request: httpx2.Request) -> httpx2.Response:
+        url = str(request.url.copy_with(query=None))
+        if request.method == "GET" and url == DISCORD_ME:
+            self.asked.append(f"{request.method} {url}")
+            return self._me(request)
+        return super()._answer(request)
+
+    def _token_body(self, grant: Grant, seen: Authorization) -> dict[str, Any]:
+        access = secrets.token_urlsafe(24)
+        self.given[access] = grant
+        return {
+            "access_token": access,
+            "token_type": "Bearer",
+            "expires_in": 604800,
+            "refresh_token": secrets.token_urlsafe(24),
+            "scope": "identify email",
+        }
+
+    def _me(self, request: httpx2.Request) -> httpx2.Response:
+        header = request.headers.get("authorization", "")
+        self.bearers.append(header)
+        answer, self.user_answer = self.user_answer, None
+        if answer is not None:
+            status, body = answer
+            if isinstance(body, bytes):
+                return httpx2.Response(status, content=body)
+            return httpx2.Response(status, json=body)
+        grant = (
+            self.given.get(header.removeprefix("Bearer ")) if header.startswith("Bearer ") else None
+        )
+        if grant is None:
+            return httpx2.Response(401, json={"message": "401: Unauthorized", "code": 0})
+        return httpx2.Response(200, json=discord_user(grant))
+
+
+def discord_user(grant: Grant) -> dict[str, Any]:
+    """`/users/@me` for this person, as Discord writes it with the `email` scope."""
+    return {
+        "id": grant.subject,
+        "username": "ada_lovelace",
+        "global_name": grant.name,
+        "discriminator": "0",
+        "avatar": None,
+        "mfa_enabled": False,
+        "locale": "en-US",
+        "flags": 0,
+        "premium_type": 0,
+        "public_flags": 0,
+        "email": grant.email,
+        "verified": grant.email_verified,
+    }

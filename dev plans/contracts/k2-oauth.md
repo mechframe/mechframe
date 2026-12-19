@@ -80,3 +80,7 @@ The owner approved two more on 2026-12-17 (`signin-pages.md`, part D, which has 
 
 9. **Google on `/sign-up` too** (KS1), over the form, with `?next=` carried along. §2 named the sign-in page only. The callback is unchanged.
 10. **A browser refused at `/start` or `/callback` gets a page, not JSON** (KS2): a 302 to a fixed address, for a request whose `Accept` has `text/html`. Anything else still gets §2's JSON and status, item 3's 400 for a wrong state among them.
+
+The owner chose Discord to follow Google on 2026-12-19 (decision 0112, which has the detail). One item fills a gap §2 left:
+
+11. **Discord isn't read as an OpenID provider.** Its OpenID document exists, but its docs name no ID token's claims, so who signed in is read from `/users/@me` (scopes `identify email`) with the access token the exchange gave, never kept: `id` (digits) the subject, `email` verified only when `verified` is JSON's `true`, `global_name` else `username` the name. §7's rows hold for it through the harness's `FakeDiscord`, with an answer that doesn't hold up refused (`user_refused`, `user_unreadable`, `user_id`, `user_failed`). Its button is words alone until a board draws Discord's mark.
