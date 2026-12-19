@@ -52,6 +52,8 @@ export default defineRailway((ctx) => {
       ANTHROPIC_API_KEY: preserve(),
       OAUTH_GOOGLE_CLIENT_ID: preserve(),
       OAUTH_GOOGLE_CLIENT_SECRET: preserve(),
+      OAUTH_DISCORD_CLIENT_ID: preserve(),
+      OAUTH_DISCORD_CLIENT_SECRET: preserve(),
       STORAGE_ENDPOINT_URL: preserve(),
       STORAGE_ACCESS_KEY_ID: preserve(),
       STORAGE_SECRET_ACCESS_KEY: preserve(),

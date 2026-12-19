@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 (2026-12-19)
+
+- Fixed: an address set aside while its sign-up was being written still got a row. Removed from the list meanwhile, it came back as pending with a confirmation queued; set aside by a bounce or a complaint meanwhile, it was sent the confirmation again. The address is looked at again once its row is held, as "Creating an account"'s yes is (0.1.3): a row the sign-up made is deleted again, one already there stays as it is, and no confirmation is queued.
+
 ## 0.1.3 (2026-12-17)
 
 - Added: "Send me news and releases" on the kernel's Create an account (the slot `auth.sign_up`), shown while sign-ups are open and never ticked. The link in the account's own email confirms both, so there is no second confirmation: campaigns hears `auth.news.requested` and subscribes the address at once, from "Creating an account". An address set aside stays out, one removed from the list while the yes is on its way stays removed, and one whose account was deleted since is left alone (decision 0104).
