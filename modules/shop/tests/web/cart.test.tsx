@@ -99,6 +99,22 @@ describe("money and addresses", () => {
     expect(productPath("first-pressing")).toBe("/shop/product/first-pressing");
     expect(productPath("first-pressing", "/marketplace")).toBe("/marketplace/product/first-pressing");
   });
+
+  it("writes a price in US format whatever the reader's browser writes numbers in (the owner, 2026-12-19)", () => {
+    // A British browser: a formatter given no locale writes "US$25.00" there.
+    const Real = Intl.NumberFormat;
+    const british = vi.spyOn(Intl, "NumberFormat").mockImplementation(function (locale?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+      return new Real(locale ?? "en-GB", options);
+    });
+    try {
+      expect(new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(25)).toBe("US$25.00");
+      expect(money(2500, "usd")).toBe("$25.00");
+      expect(money(123456, "usd")).toBe("$1,234.56");
+      expect(money(90500, "gbp")).toBe("£905.00");
+    } finally {
+      british.mockRestore();
+    }
+  });
 });
 
 function CartProbe() {

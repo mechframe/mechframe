@@ -1,5 +1,11 @@
 # Changelog: shop
 
+## 0.1.8
+
+- Changed: **a price is in US format whatever the reader's browser writes numbers in**, "$25.00" and "$1,234.56", as every date is (decision 0107; the owner's pick, 2026-12-19). `money()` gave "US$25.00" in a British browser. A site may still name its own `locale`. Nothing changes in a US browser, so nothing looks different on the boards.
+- **To upgrade:** copy the module's files again over the site's. There's no migration, and no answer changes.
+- Its test, in `tests/web/cart.test.tsx`, was seen failing first, in a browser that writes numbers the British way.
+
 ## 0.1.7
 
 VM Website's SP13, a buyer who backs out gets their stock back (`dev plans/contracts/shop-stock-hold.md`, the owner's answers of 2026-12-18). Needs payments 0.1.6.
