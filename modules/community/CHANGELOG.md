@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3
+
+- Fixed: **a Fire count of ten or more no longer moves a message's actions and the messages under it** as it comes. The place held while the counts are on their way is two figures wide, and a count, once come, holds two figures' room (tabular figures), so one figure or two sit in the same place (the owner's pick, 2026-12-19).
+- Changed: **the Community and Messages headings fit their room on a phone.** At the board's 64px, "COMMUNITY" needs 420 to 451px in the fallback fonts and a 390px window gives the hero 350, so it ran past the page's edge. Its size is now the board's 64px at the least, except where the hero's room is less: then it's as large as one line takes, `(100vw - 40px) / 7.5` (the owner's pick, 2026-12-19). From about 520px up nothing changes.
+- **To upgrade:** copy the module's files again over the site's. There's no migration, and no answer changes.
+- Each change's check, in `tests/e2e/boards.spec.ts`, was seen failing first: a count of 12 beside one of 3, at 360 to 1440px; the heading against the hero's room at 320 to 600px, both themes.
+
 ## 0.4.2
 
 - Fixed: **a message sent between a channel's first read and the socket's watch is no longer missed** till the next read. The server says `watching` once the watch is in place, and the page reads its messages again then, an open thread's too. A read still on its way is let finish and then asked again: TanStack folds a read asked meanwhile into the one on its way, whose answer may be from before.
