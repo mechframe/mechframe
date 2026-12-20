@@ -202,8 +202,12 @@ export default function Community() {
 
   const page = useQuery({
     queryKey: keys.page(readable ?? ""),
-    queryFn: async ({ signal }): Promise<PageRead> => {
+    queryFn: async (context): Promise<PageRead> => {
       const slug = readable ?? "";
+      // Cancelled for a newer read (`readAllAgain`, a reconnect). Read only when asked: once a
+      // read has read its signal, TanStack cancels it when the reader leaves, and so a first
+      // read no longer lands for coming back to (cubic on #281).
+      const gone = () => context.signal.aborted;
       const started = Date.now();
       const fresh = await readPage(slug);
       // Read again (a reconnect), the earlier pages the reader loaded are read again too, back to
@@ -217,7 +221,7 @@ export default function Community() {
       while (now !== undefined && now !== had) {
         had = now;
         const boundary = had.before;
-        while (before && (boundary === null || newerPlace(before, boundary))) {
+        while (before && !gone() && (boundary === null || newerPlace(before, boundary))) {
           const older = await readPage(slug, before);
           items = [...older.items, ...items];
           before = older.before;
@@ -225,9 +229,9 @@ export default function Community() {
         now = client.getQueryData<Earlier>(keys.earlier(slug));
       }
       if (Date.now() - started > SAID_FOR) throw new Error("The messages took too long to come.");
-      // Cancelled for a newer read (`readAllAgain`, a reconnect): TanStack lets this run on, but its
-      // answer may be older than that read's, so it writes nothing (CodeRabbit on #281).
-      if (signal.aborted) throw new Error("Read again since.");
+      // Cancelled, TanStack lets this run on, but its answer may be older than the newer read's,
+      // so it reads no more pages and writes nothing (CodeRabbit and cubic on #281).
+      if (gone()) throw new Error("Read again since.");
       // What the socket said while this was on its way stays: what went, edits and new messages.
       const caught = caughtUp(client, slug, started, fresh.items, items);
       if (had) client.setQueryData<Earlier>(keys.earlier(slug), { items: caught.older, before });
