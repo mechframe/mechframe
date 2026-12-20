@@ -70,7 +70,7 @@ Written 2026-12-20 by the side lane ("AI DevKit Development 90 WT"), verified ag
 - #283, the kit's notes over a modal dialog, head fac63011, all green. No kernel contract change. Each note has its own place, moved between the page's regions and the top dialog's in layout effects. The main lane carries the measure request: three checks at 1440 and 390 px, in both themes.
 - #284, community 0.4.3: the Fire place two figures wide, and the heading's size `min(64px, (100vw - 40px) / 7.5)` below its room. "COMMUNITY" ran past the edge up to about 490 px in one fallback font, not just below 420 px. `boards.spec.ts`: 26 passed. It carries this Result.
 
-**Not done:** KS10's larger ×. VM Website's Dev 53 found its boards were the slip, and the owner had it redraw them. KS11 (AdminAI's note edge, VM Website's find) is open and the owner's call.
+**Not done:** CM39 and KS10, one item: the larger × in code and its ring on the board. VM Website's Dev 53 found its boards were the slip, and the owner had it redraw them, so nothing changes here and both are closed. KS11 (AdminAI's note edge, VM Website's find) is open and the owner's call.
 
 **IDs used:** none. Decisions 0109 and 0110 and the migrations above are still free.
 
