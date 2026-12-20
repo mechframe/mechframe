@@ -109,6 +109,8 @@ Who may make an account, and how hard each password is hashed.
 | `ARGON2_CONCURRENCY` | Tuning | `4` | Only if you change it | How many hashes run at once; each holds `ARGON2_MEMORY_KIB` while it runs. At least 1. |
 | `OAUTH_GOOGLE_CLIENT_ID` | Optional | blank | Only if you change it | The client id of the owner's Google app, for Sign in with Google. With its secret, the sign-in page offers Google; a pair the owner saves in Settings → Sign-in wins over these. Register the redirect address that page shows. |
 | `OAUTH_GOOGLE_CLIENT_SECRET` | Optional · Secret | blank | Only if you change it | The Google app's client secret, beside `OAUTH_GOOGLE_CLIENT_ID`. |
+| `OAUTH_DISCORD_CLIENT_ID` | Optional | blank | Only if you change it | The client id of the owner's Discord app, for Continue with Discord (decision 0112). With its secret, the sign-in page offers Discord; a pair the owner saves in Settings → Sign-in wins over these. Add the redirect address that page shows to the app's OAuth2 redirects. |
+| `OAUTH_DISCORD_CLIENT_SECRET` | Optional · Secret | blank | Only if you change it | The Discord app's client secret, beside `OAUTH_DISCORD_CLIENT_ID`. |
 
 ### Mail
 
@@ -226,7 +228,7 @@ No host variables of its own.
 
 **From the kernel:** Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `campaigns` 0.1.3 (experimental)
+### `campaigns` 0.1.4 (experimental)
 
 The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.
 
@@ -426,7 +428,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.7 (experimental)
+### `shop` 0.1.8 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 
@@ -477,4 +479,4 @@ Read only by tests, local runs and the CLI. None of these belong in a live host'
 
 Typed into the host by the site's owner, and rotated by typing a new value; for `ENCRYPTION_KEYS`, the new key goes in front and the old one stays behind it.
 
-`ANTHROPIC_API_KEY`, `BUFFER_ACCESS_TOKEN`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`, `CAMPAIGNS_RESEND_WEBHOOK_SECRET`, `DATABASE_URL`, `ENCRYPTION_KEYS`, `OAUTH_GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SECRET_KEY`, `SMTP_PASSWORD`, `STORAGE_SECRET_ACCESS_KEY`.
+`ANTHROPIC_API_KEY`, `BUFFER_ACCESS_TOKEN`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`, `CAMPAIGNS_RESEND_WEBHOOK_SECRET`, `DATABASE_URL`, `ENCRYPTION_KEYS`, `OAUTH_DISCORD_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SECRET_KEY`, `SMTP_PASSWORD`, `STORAGE_SECRET_ACCESS_KEY`.

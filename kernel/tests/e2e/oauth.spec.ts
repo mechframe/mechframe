@@ -105,10 +105,14 @@ test("the owner finds the address to register and saves Google's keys in Setting
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const owner = await makeUser(page.request, "keys", { totp: true, roles: ["member", "owner"] });
   await signInTo(page, owner, "/admin/settings/sign-in");
-  await expect(page.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
-  const address = await page.getByLabel("Redirect address").inputValue();
+  // A card per provider the kernel has (Google, then Discord, decision 0112), each its own region.
+  const card = page.getByRole("region", { name: "Google", exact: true });
+  const discord = page.getByRole("region", { name: "Discord", exact: true });
+  await expect(card.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
+  expect(new URL(await discord.getByLabel("Redirect address").inputValue()).pathname).toBe("/api/auth/oauth/discord/callback");
+  const address = await card.getByLabel("Redirect address").inputValue();
   expect(new URL(address).pathname).toBe("/api/auth/oauth/google/callback");
-  await page.getByRole("button", { name: "Copy the address" }).click();
+  await card.getByRole("button", { name: "Copy the address" }).click();
   await expect(page.getByText("The address is copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
 
@@ -122,11 +126,11 @@ test("the owner finds the address to register and saves Google's keys in Setting
     return route.fulfill({ status: 204 });
   });
   await page.route("**/api/kernel/admin/oauth", (route) => route.fulfill({ json: removed ? off : on }));
-  await page.getByLabel("Client id").fill("123.apps.test");
-  await page.getByLabel("Client secret").fill("typed-secret-e2e");
-  await page.getByRole("button", { name: "Save the keys" }).click();
-  await expect(page.getByText("Google is on, with the keys saved here.")).toBeVisible();
-  await expect(page.getByLabel("Replace the client secret")).toHaveValue("");
+  await card.getByLabel("Client id").fill("123.apps.test");
+  await card.getByLabel("Client secret").fill("typed-secret-e2e");
+  await card.getByRole("button", { name: "Save the keys" }).click();
+  await expect(card.getByText("Google is on, with the keys saved here.")).toBeVisible();
+  await expect(card.getByLabel("Replace the client secret")).toHaveValue("");
   expect(await page.content()).not.toContain("typed-secret-e2e");
   for (const size of [
     { width: 1440, height: 900 },
@@ -139,16 +143,16 @@ test("the owner finds the address to register and saves Google's keys in Setting
       expect(await axe(page), `${name} at ${String(size.width)}`).toEqual([]);
     }
   }
-  await page.getByRole("button", { name: "Remove the saved keys" }).click();
+  await card.getByRole("button", { name: "Remove the saved keys" }).click();
   const asked = page.getByRole("dialog", { name: "Remove Google's keys?" });
   await expect(asked).toBeVisible();
   expect(await axe(page)).toEqual([]);
   await asked.getByRole("button", { name: "Remove the keys" }).click();
   await expect(page.getByText("Google's saved keys are removed.")).toBeVisible();
   await expect(asked).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
-  await expect(page.getByLabel("Client id")).toHaveValue("");
-  await expect(page.getByRole("button", { name: "Remove the saved keys" })).toBeHidden();
+  await expect(card.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
+  await expect(card.getByLabel("Client id")).toHaveValue("");
+  await expect(card.getByRole("button", { name: "Remove the saved keys" })).toBeHidden();
 });
 
 // --- the boards ---------------------------------------------------------------
