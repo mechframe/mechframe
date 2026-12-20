@@ -13,6 +13,25 @@ export const MOST_UNREAD = 100;
 /** How often the page says what's been read, at most. */
 const READ_EVERY = 5_000;
 
+/** How many reads each query has started, so a read knows whether a newer one has. */
+const started = new WeakMap<object, number>();
+
+/**
+ * Starts a read of `queryKey`'s query and gives back whether a newer read of it has started
+ * since, as one does when TanStack cancels a read for a newer one. A read cancelled so runs on,
+ * and its answer may be older than the newer read's: it reads no more pages and writes
+ * nothing. It never reads TanStack's `signal`, which marks the query, not the read, so a
+ * cancelled read's late look would have the newer read cancelled and lost when the reader
+ * leaves (cubic and CodeRabbit on #281).
+ */
+export function readTurn(client: QueryClient, queryKey: QueryKey): () => boolean {
+  const query = client.getQueryCache().find({ queryKey, exact: true });
+  if (!query) return () => false;
+  const mine = (started.get(query) ?? 0) + 1;
+  started.set(query, mine);
+  return () => started.get(query) !== mine;
+}
+
 /** What each client will read again once its first read has answered, by key. */
 const waiting = new WeakMap<QueryClient, Set<string>>();
 

@@ -1251,6 +1251,54 @@ describe("the Community page", () => {
     expect(screen.queryByText("Words of m3")).toBeNull();
   });
 
+  it("lets a newer read left before it's answered still land, after the one it replaced came late (CodeRabbit on #281)", async () => {
+    let reads = 0;
+    let first: (answer: Answer) => void = () => undefined;
+    let second: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general"), card("art")]),
+      [messagesOf("general")]: () => {
+        reads += 1;
+        if (reads === 1) return page([message("m5")]);
+        return new Promise<Answer>((resolve) => {
+          if (reads === 2) first = resolve;
+          if (reads === 3) second = resolve;
+        });
+      },
+      [messagesOf("art")]: page([message("a1")]),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m5")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    // A, then B, which cancels A.
+    live.hear({ type: "watching", channel: "general" });
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    live.hear({ type: "watching", channel: "general" });
+    await waitFor(() => {
+      expect(reads).toBe(3);
+    });
+    // A's answer comes late, while B is still on its way.
+    act(() => {
+      first(page([message("m5", { html: "<p>Old words</p>" })]));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    // The reader leaves before B is answered, and B lands all the same.
+    const channels = screen.getByRole("navigation", { name: "Channels" });
+    await user.click(within(channels).getByRole("link", { name: "art" }));
+    expect(await screen.findByText("Words of a1")).toBeInTheDocument();
+    act(() => {
+      second(page([message("m5", { html: "<p>New words</p>", edited: true })]));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    await user.click(within(channels).getByRole("link", { name: "general" }));
+    expect(await screen.findByText("New words")).toBeInTheDocument();
+    expect(reads).toBe(4);
+  });
+
   it("lets a channel's read left before it's answered still land, for coming back to it (cubic on #281)", async () => {
     let reads = 0;
     const held: ((answer: Answer) => void)[] = [];

@@ -30,7 +30,7 @@ import { caughtUp, typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
 import { CardsContext, PersonCard, PersonName, type Cards } from "../Person";
 import { PinsButton, PinsList } from "../Pins";
-import { MOST_UNREAD, newLineAt, recount, useMarkRead, usePhone, useTabVisible } from "../reads";
+import { MOST_UNREAD, newLineAt, readTurn, recount, useMarkRead, usePhone, useTabVisible } from "../reads";
 import { useStickToEnd } from "../stick";
 import { initials, timedOutWords } from "../words";
 import "../community.css";
@@ -202,12 +202,10 @@ export default function Community() {
 
   const page = useQuery({
     queryKey: keys.page(readable ?? ""),
-    queryFn: async (context): Promise<PageRead> => {
+    queryFn: async (): Promise<PageRead> => {
       const slug = readable ?? "";
-      // Cancelled for a newer read (`readAllAgain`, a reconnect). Read only when asked: once a
-      // read has read its signal, TanStack cancels it when the reader leaves, and so a first
-      // read no longer lands for coming back to (cubic on #281).
-      const gone = () => context.signal.aborted;
+      // Replaced by a newer read (`readAllAgain`, a reconnect), which cancels this one.
+      const gone = readTurn(client, keys.page(slug));
       const started = Date.now();
       const fresh = await readPage(slug);
       // Read again (a reconnect), the earlier pages the reader loaded are read again too, back to
@@ -229,8 +227,8 @@ export default function Community() {
         now = client.getQueryData<Earlier>(keys.earlier(slug));
       }
       if (Date.now() - started > SAID_FOR) throw new Error("The messages took too long to come.");
-      // Cancelled, TanStack lets this run on, but its answer may be older than the newer read's,
-      // so it reads no more pages and writes nothing (CodeRabbit and cubic on #281).
+      // Replaced, it runs on, but its answer may be older than the newer read's: it reads no
+      // more pages and writes nothing (CodeRabbit and cubic on #281).
       if (gone()) throw new Error("Read again since.");
       // What the socket said while this was on its way stays: what went, edits and new messages.
       const caught = caughtUp(client, slug, started, fresh.items, items);

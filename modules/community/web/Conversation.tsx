@@ -33,6 +33,7 @@ import { Mark } from "./icons";
 import { FORMER, OtherMark } from "./Inbox";
 import { applyDm, typingWords, type DmTyping, type LiveStatus } from "./live";
 import { Act, Message } from "./Message";
+import { readTurn } from "./reads";
 import { useStickToEnd } from "./stick";
 import { timedOutWords } from "./words";
 
@@ -74,10 +75,9 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   const card = useQuery({ queryKey: keys.conversation(id), queryFn: () => readConversation(id), retry: false });
   const page = useQuery({
     queryKey: keys.dm(id),
-    queryFn: async (context) => {
-      // Cancelled for a newer read (the join's, a reconnect's): read only when asked, as the
-      // channel's page does (cubic on #281).
-      const gone = () => context.signal.aborted;
+    queryFn: async () => {
+      // Replaced by a newer read (the join's, a reconnect's), which cancels this one.
+      const gone = readTurn(client, keys.dm(id));
       const fresh = await readDms(id);
       // Read again (a reconnect), the earlier pages loaded are read again too, back to where the
       // oldest of them started: an edit, a hold or a delete missed meanwhile is right (Codex on #233).
@@ -90,8 +90,8 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
           items = [...found.items, ...items];
           before = found.before;
         }
-        // Cancelled, TanStack lets this run on, but its answer may be older than the newer read's,
-        // so it reads no more pages and writes nothing (CodeRabbit and cubic on #281).
+        // Replaced, it runs on, but its answer may be older than the newer read's: it reads no
+        // more pages and writes nothing (CodeRabbit and cubic on #281).
         if (gone()) throw new Error("Read again since.");
         client.setQueryData<Earlier>(keys.dmEarlier(id), { items, before });
       }
