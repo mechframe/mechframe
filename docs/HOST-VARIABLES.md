@@ -111,6 +111,8 @@ Who may make an account, and how hard each password is hashed.
 | `OAUTH_GOOGLE_CLIENT_SECRET` | Optional · Secret | blank | Only if you change it | The Google app's client secret, beside `OAUTH_GOOGLE_CLIENT_ID`. |
 | `OAUTH_DISCORD_CLIENT_ID` | Optional | blank | Only if you change it | The client id of the owner's Discord app, for Continue with Discord (decision 0112). With its secret, the sign-in page offers Discord; a pair the owner saves in Settings → Sign-in wins over these. Add the redirect address that page shows to the app's OAuth2 redirects. |
 | `OAUTH_DISCORD_CLIENT_SECRET` | Optional · Secret | blank | Only if you change it | The Discord app's client secret, beside `OAUTH_DISCORD_CLIENT_ID`. |
+| `OAUTH_GITHUB_CLIENT_ID` | Optional | blank | Only if you change it | The client id of the owner's GitHub OAuth app, for Continue with GitHub (decision 0113). With its secret, the sign-in page offers GitHub; a pair the owner saves in Settings → Sign-in wins over these. The app's Authorization callback URL is the redirect address that page shows. |
+| `OAUTH_GITHUB_CLIENT_SECRET` | Optional · Secret | blank | Only if you change it | The GitHub app's client secret, beside `OAUTH_GITHUB_CLIENT_ID`. |
 
 ### Mail
 
@@ -479,4 +481,4 @@ Read only by tests, local runs and the CLI. None of these belong in a live host'
 
 Typed into the host by the site's owner, and rotated by typing a new value; for `ENCRYPTION_KEYS`, the new key goes in front and the old one stays behind it.
 
-`ANTHROPIC_API_KEY`, `BUFFER_ACCESS_TOKEN`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`, `CAMPAIGNS_RESEND_WEBHOOK_SECRET`, `DATABASE_URL`, `ENCRYPTION_KEYS`, `OAUTH_DISCORD_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SECRET_KEY`, `SMTP_PASSWORD`, `STORAGE_SECRET_ACCESS_KEY`.
+`ANTHROPIC_API_KEY`, `BUFFER_ACCESS_TOKEN`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`, `CAMPAIGNS_RESEND_WEBHOOK_SECRET`, `DATABASE_URL`, `ENCRYPTION_KEYS`, `OAUTH_DISCORD_CLIENT_SECRET`, `OAUTH_GITHUB_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SECRET_KEY`, `SMTP_PASSWORD`, `STORAGE_SECRET_ACCESS_KEY`.

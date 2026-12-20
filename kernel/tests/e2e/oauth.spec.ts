@@ -105,11 +105,13 @@ test("the owner finds the address to register and saves Google's keys in Setting
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const owner = await makeUser(page.request, "keys", { totp: true, roles: ["member", "owner"] });
   await signInTo(page, owner, "/admin/settings/sign-in");
-  // A card per provider the kernel has (Google, then Discord, decision 0112), each its own region.
+  // A card per provider the kernel has (Google, Discord and GitHub, decisions 0112 and 0113), each its own region.
   const card = page.getByRole("region", { name: "Google", exact: true });
   const discord = page.getByRole("region", { name: "Discord", exact: true });
   await expect(card.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
   expect(new URL(await discord.getByLabel("Redirect address").inputValue()).pathname).toBe("/api/auth/oauth/discord/callback");
+  const github = page.getByRole("region", { name: "GitHub", exact: true });
+  expect(new URL(await github.getByLabel("Redirect address").inputValue()).pathname).toBe("/api/auth/oauth/github/callback");
   const address = await card.getByLabel("Redirect address").inputValue();
   expect(new URL(address).pathname).toBe("/api/auth/oauth/google/callback");
   await card.getByRole("button", { name: "Copy the address" }).click();

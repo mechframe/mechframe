@@ -1,9 +1,9 @@
 """A stand-in for an OpenID Connect provider (decision 0095), so no suite asks
 Google: the kernel's sign-in with a provider, its contract cases and the
 end-to-end server all speak to `FakeOAuth`, the harness's `test` provider,
-through `kernel.auth.oauth.use_transport`. `FakeDiscord`, at the end, stands
-in for the kernel's own `discord` provider (decision 0112), which isn't
-OpenID, at Discord's own addresses.
+through `kernel.auth.oauth.use_transport`. `FakeDiscord` and `FakeGitHub`, at
+the end, stand in for the kernel's own `discord` and `github` providers
+(decisions 0112 and 0113), which aren't OpenID, at their own addresses.
 
 It has its own RSA key, published at `JWKS` as a provider publishes its
 keys, and answers `TOKEN` as an authorization server does: the code, the
@@ -360,3 +360,123 @@ def discord_user(grant: Grant) -> dict[str, Any]:
         "email": grant.email,
         "verified": grant.email_verified,
     }
+
+
+#: GitHub's documented addresses for an OAuth app, written here, not read from
+#: the kernel: the token endpoint, the account, and its addresses.
+GITHUB_TOKEN = (
+    "https://github.com/login/oauth/access_token"  # noqa: S105 - an address, not a secret
+)
+GITHUB_USER = "https://api.github.com/user"
+GITHUB_EMAILS = "https://api.github.com/user/emails"
+
+
+@dataclass
+class FakeGitHub(FakeOAuth):
+    """GitHub as the kernel's `github` provider speaks to it (decision 0113),
+    as an OAuth app: the authorize request with PKCE; the code exchanged with
+    the client's id and secret in the form's body, not HTTP Basic, answered
+    as JSON only when the request asks for it (else form-encoded, as GitHub
+    does); then `/user` and `/user/emails` read with the access token it
+    gave. A subject here is GitHub's id, digits, sent by `/user` as a number.
+
+    The grant's address is the account's one address, primary, verified as
+    the grant says. `emails` replaces the next `/user/emails` list; and
+    `user_answer` and `emails_answer` replace the next answer there,
+    `(status, body)`, a `bytes` body sent as it is. `reads` keeps each read's
+    address and headers."""
+
+    given: dict[str, Grant] = field(default_factory=dict)
+    emails: list[Any] | None = None
+    user_answer: tuple[int, Any] | None = None
+    emails_answer: tuple[int, Any] | None = None
+    reads: list[tuple[str, dict[str, str]]] = field(default_factory=list)
+
+    @property
+    def provider(self) -> Provider:
+        return oauth.PROVIDERS["github"]
+
+    def forget(self) -> None:
+        super().forget()
+        self.given.clear()
+        self.reads.clear()
+        self.emails = self.user_answer = self.emails_answer = None
+
+    def _answer(self, request: httpx2.Request) -> httpx2.Response:
+        url = str(request.url.copy_with(query=None))
+        self.asked.append(f"{request.method} {url}")
+        if request.method == "POST" and url == GITHUB_TOKEN:
+            return self._github_token(request)
+        if request.method == "GET" and url in (GITHUB_USER, GITHUB_EMAILS):
+            self.reads.append((url, dict(request.headers)))
+            return self._read(request, url)
+        return httpx2.Response(404, json={"message": "Not Found"})
+
+    def _client_ok(self, request: httpx2.Request) -> bool:
+        """GitHub reads the client's id and secret from the form's body."""
+        sent = {name: values[0] for name, values in parse_qs(request.content.decode()).items()}
+        return (sent.get("client_id"), sent.get("client_secret")) == (CLIENT_ID, CLIENT_SECRET)
+
+    def _github_token(self, request: httpx2.Request) -> httpx2.Response:
+        answer = self._token(request)
+        if "application/json" in request.headers.get("accept", ""):
+            return answer
+        # Asked for nothing in particular: GitHub writes the answer as a form.
+        return httpx2.Response(
+            200,
+            content=urlencode(answer.json()).encode(),
+            headers={"content-type": "application/x-www-form-urlencoded"},
+        )
+
+    def _token_body(self, grant: Grant, seen: Authorization) -> dict[str, Any]:
+        access = f"gho_{secrets.token_urlsafe(27)}"
+        self.given[access] = grant
+        return {"access_token": access, "token_type": "bearer", "scope": "user:email"}
+
+    def _read(self, request: httpx2.Request, url: str) -> httpx2.Response:
+        if url == GITHUB_USER:
+            answer, self.user_answer = self.user_answer, None
+        else:
+            answer, self.emails_answer = self.emails_answer, None
+        if answer is not None:
+            status, body = answer
+            if isinstance(body, bytes):
+                return httpx2.Response(status, content=body)
+            return httpx2.Response(status, json=body)
+        header = request.headers.get("authorization", "")
+        grant = (
+            self.given.get(header.removeprefix("Bearer ")) if header.startswith("Bearer ") else None
+        )
+        if grant is None:
+            return httpx2.Response(401, json={"message": "Bad credentials", "status": "401"})
+        if url == GITHUB_USER:
+            return httpx2.Response(200, json=github_user(grant))
+        listed, self.emails = self.emails, None
+        return httpx2.Response(200, json=listed if listed is not None else github_emails(grant))
+
+
+def github_user(grant: Grant) -> dict[str, Any]:
+    """`/user` for this person, as GitHub writes it: no address here counts."""
+    return {
+        "login": "octocat",
+        "id": int(grant.subject),
+        "node_id": "MDQ6VXNlcjE=",
+        "type": "User",
+        "site_admin": False,
+        "name": grant.name,
+        "email": None,
+    }
+
+
+def github_emails(grant: Grant) -> list[dict[str, Any]]:
+    """`/user/emails` for this person: the grant's address, primary."""
+    if grant.email is None:
+        return []
+    return [
+        {
+            "email": grant.email,
+            "primary": True,
+            "verified": grant.email_verified,
+            "visibility": "private",
+        }
+    ]
