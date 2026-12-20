@@ -57,4 +57,26 @@ Fill in the Result below (what landed, the versions, what's left, IDs used) and 
 
 ## Result
 
-(Empty until the side lane closes.)
+Written 2026-12-20 by the side lane ("AI DevKit Development 90 WT"), verified against GitHub.
+
+**The owner's picks (2026-12-19):** build 1 to 4. For 5, a smaller heading where it doesn't fit. For CM39 and KS10, the × in code and the ring on the board, though see below. In section 5, prices in US format, and Roles' words naming the pins.
+
+**Landed** (each a fast-forward, its branch deleted):
+- #279: campaigns 0.1.4, `request_news`'s race, done as #272 did it (200713d4).
+- #282: shop 0.1.8, prices in US format, `money()`'s `locale = "en-US"` (78ed0d7a).
+- #281: community 0.4.2 (3e383bde). The server says `watching` once a watch is in place, and the page reads its messages again then (`readAllAgain` lets a first read on its way finish first). A replaced read reads no more pages and writes nothing, keeping track with `readTurn` rather than TanStack's signal. `community.channel.manage`'s words name the pins and no longer claim the settings.
+
+**Open, waiting for VM Website's measure:**
+- #283, the kit's notes over a modal dialog, head fac63011, all green. No kernel contract change. Each note has its own place, moved between the page's regions and the top dialog's in layout effects. The main lane carries the measure request: three checks at 1440 and 390 px, in both themes.
+- #284, community 0.4.3: the Fire place two figures wide, and the heading's size `min(64px, (100vw - 40px) / 7.5)` below its room. "COMMUNITY" ran past the edge up to about 490 px in one fallback font, not just below 420 px. `boards.spec.ts`: 26 passed. It carries this Result.
+
+**Not done:** KS10's larger ×. VM Website's Dev 53 found its boards were the slip, and the owner had it redraw them. KS11 (AdminAI's note edge, VM Website's find) is open and the owner's call.
+
+**IDs used:** none. Decisions 0109 and 0110 and the migrations above are still free.
+
+**Promotion candidates:**
+1. TanStack Query 5: reading `context.signal` marks the whole query, not the read. A cancelled read's late look makes its successor cancel and roll back when the reader leaves. Count reads per query instead (`readTurn`).
+2. TanStack Query 5: `invalidateQueries` on a query still fetching its first read folds into that read, whose answer may be from before. Wait on `query.promise`, then invalidate.
+3. Moving React content into a modal dialog's top layer: a portal whose container changes is mounted again (timers, holds, element identity lost). Give each item a stable node, moved in layout effects; a layout cleanup runs before React removes the host node.
+4. jsdom drops the focus from a moved or removed node with no blur, then fires one later when something else is focused. A "no blur" test must stop that later one too.
+5. A flex item's box grows with its words, so measure a heading's overflow against its container's content box, not its own `clientWidth`.
