@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2
+
+- Fixed: **a message sent between a channel's first read and the socket's watch is no longer missed** till the next read. The server says `watching` once the watch is in place, and the page reads its messages again then, an open thread's too. A read still on its way is let finish and then asked again: TanStack folds a read asked meanwhile into the one on its way, whose answer may be from before.
+- Fixed: the same for a conversation in Messages. Its first read, still on its way as the socket joins, is let finish and read again; it used to stand for the read the join asks for.
+- Fixed: a channel's or a conversation's message read, a reconnect's included, that's cancelled for a newer one reads no more pages and writes nothing when its answer comes late. TanStack lets it run on, and it used to write its older pages over the newer read's (CodeRabbit and cubic on #281). A read the reader leaves before it's answered still lands, for coming back to.
+- Changed: `community.channel.manage` on Roles reads "Make, change, order and archive the channels, and pin messages in any of them". It didn't name the pins (the owner's pick, 2026-12-19), and it named community's settings, which are saved with the kernel's `kernel.settings.manage` (cubic on #281).
+- **To upgrade:** copy the module's files again over the site's. There's no migration. The socket's new frame, `watching {channel}`, is one an older page ignores.
+- Each fix's test was seen failing first: in `tests/web` (the channel, its thread, a conversation) and `tests/backend/test_live.py`.
+
 ## 0.4.1
 
 - Fixed: **a conversation in Messages stays at its newest message** as its message box grows, as a message grows after it arrives, and as more come, as a channel has since 0.4.0 (one hook now, `web/stick.ts`). It followed a new message only. A reader who has gone back up it stays where they are.

@@ -33,6 +33,7 @@ import { Mark } from "./icons";
 import { FORMER, OtherMark } from "./Inbox";
 import { applyDm, typingWords, type DmTyping, type LiveStatus } from "./live";
 import { Act, Message } from "./Message";
+import { readTurn } from "./reads";
 import { useStickToEnd } from "./stick";
 import { timedOutWords } from "./words";
 
@@ -75,6 +76,8 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   const page = useQuery({
     queryKey: keys.dm(id),
     queryFn: async () => {
+      // Replaced by a newer read (the join's, a reconnect's), which cancels this one.
+      const gone = readTurn(client, keys.dm(id));
       const fresh = await readDms(id);
       // Read again (a reconnect), the earlier pages loaded are read again too, back to where the
       // oldest of them started: an edit, a hold or a delete missed meanwhile is right (Codex on #233).
@@ -82,11 +85,14 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
       if (had) {
         let items: MessageView[] = [];
         let before = fresh.before;
-        while (before && (had.before === null || newerPlace(before, had.before))) {
+        while (before && !gone() && (had.before === null || newerPlace(before, had.before))) {
           const found = await readDms(id, before);
           items = [...found.items, ...items];
           before = found.before;
         }
+        // Replaced, it runs on, but its answer may be older than the newer read's: it reads no
+        // more pages and writes nothing (CodeRabbit and cubic on #281).
+        if (gone()) throw new Error("Read again since.");
         client.setQueryData<Earlier>(keys.dmEarlier(id), { items, before });
       }
       return fresh;

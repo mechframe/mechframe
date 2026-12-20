@@ -490,6 +490,76 @@ describe("the Community page", () => {
     expect(screen.getAllByRole("link", { name: "Join free" }).at(-1)).toHaveAttribute("href", "/sign-up?next=%2Fcommunity%2Fcrew");
   });
 
+  it("reads the channel again once the server says it's watched: a message between the page's read and the watch", async () => {
+    let reads = 0;
+    const sent = routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: () => {
+        reads += 1;
+        return reads === 1 ? page([message("m1")]) : page([message("m1"), message("m2")]);
+      },
+    });
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    expect(live.sent).toContainEqual({ watch: "general" });
+    // m2 was sent after the page's read and before the server had the watch: no socket heard it.
+    live.hear({ type: "watching", channel: "general" });
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+    // Said of a channel no longer on screen, it reads nothing.
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    const now = sentTo(sent, "GET", "/api/community/channels/general/messages").length;
+    live.hear({ type: "watching", channel: "art" });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(sentTo(sent, "GET", "/api/community/channels/general/messages")).toHaveLength(now);
+  });
+
+  it("reads the channel again after a first read still on its way when the watch is in place", async () => {
+    let reads = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: () => {
+        reads += 1;
+        return reads === 1 ? new Promise<Answer>((done) => (finish = done)) : page([message("m1"), message("m2")]);
+      },
+    });
+    renderApp({ path: "/community/general", modules: [community] });
+    const live = await socket();
+    live.open();
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+    live.hear({ type: "watching", channel: "general" });
+    act(() => {
+      finish(page([message("m1")])); // answered before m2 was sent
+    });
+    expect(await screen.findByText("Words of m1")).toBeInTheDocument();
+    expect(await screen.findByText("Words of m2")).toBeInTheDocument();
+  });
+
+  it("reads an open thread again too once the watch is in place", async () => {
+    let reads = 0;
+    const root = message("m1", { thread: { count: 1, last_at: new Date().toISOString() } });
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: page([root]),
+      "GET /api/community/messages/m1/thread": () => {
+        reads += 1;
+        const first = message("r1", { thread_id: "m1" });
+        return { status: 200, body: { channel: "general", root, items: reads === 1 ? [first] : [first, message("r2", { thread_id: "m1" })] } };
+      },
+    });
+    renderApp({ path: "/community/general?thread=m1", modules: [community] });
+    const thread = await screen.findByRole("complementary", { name: "Thread" });
+    expect(await within(thread).findByText("Words of r1")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    live.hear({ type: "watching", channel: "general" });
+    expect(await within(thread).findByText("Words of r2")).toBeInTheDocument();
+  });
+
   it("shows what the socket hears at once: a new message, typing, an edit and a delete", async () => {
     routed({ [OVERVIEW]: overview([card("general", { can_post: true })]), [messagesOf("general")]: page([message("m1")]), "POST /api/community/live/ticket": TICKET });
     renderApp({ path: "/community/general", modules: [community], session: member });
@@ -1132,6 +1202,136 @@ describe("the Community page", () => {
     });
     expect(await screen.findByText("Words of m2")).toBeInTheDocument();
     expect(screen.getByText("Words of m3")).toBeInTheDocument();
+  });
+
+  it("lets a read cancelled for a newer one write nothing when its old answer comes (CodeRabbit on #281)", async () => {
+    let reads = 0;
+    let earlier = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general")]),
+      [messagesOf("general")]: (request) => {
+        if (new URL(request.url).searchParams.get("before") === place(5)) {
+          earlier += 1;
+          // The second read of the earlier page is the newer read's: m3 was edited before it.
+          return page([message("m3", earlier === 2 ? { html: "<p>Better words</p>", edited: true } : {})], place(3));
+        }
+        reads += 1;
+        if (reads === 2) {
+          return new Promise<Answer>((resolve) => {
+            finish = resolve;
+          });
+        }
+        return page([message("m5")], place(5));
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m5")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("Words of m3")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    // A: read again, its answer held.
+    live.hear({ type: "watching", channel: "general" });
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    // B: read again while A is on its way, which cancels A, and B finishes first.
+    live.hear({ type: "watching", channel: "general" });
+    expect(await screen.findByText("Better words")).toBeInTheDocument();
+    // A's answer comes after all, and it reads on down to the earlier page: older words.
+    act(() => {
+      finish(page([message("m5")], place(5)));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    // Cancelled, it read no earlier page (cubic on #281): B's alone.
+    expect(earlier).toBe(2);
+    expect(screen.getByText("Better words")).toBeInTheDocument();
+    expect(screen.queryByText("Words of m3")).toBeNull();
+  });
+
+  it("lets a newer read left before it's answered still land, after the one it replaced came late (CodeRabbit on #281)", async () => {
+    let reads = 0;
+    let first: (answer: Answer) => void = () => undefined;
+    let second: (answer: Answer) => void = () => undefined;
+    routed({
+      [OVERVIEW]: overview([card("general"), card("art")]),
+      [messagesOf("general")]: () => {
+        reads += 1;
+        if (reads === 1) return page([message("m5")]);
+        return new Promise<Answer>((resolve) => {
+          if (reads === 2) first = resolve;
+          if (reads === 3) second = resolve;
+        });
+      },
+      [messagesOf("art")]: page([message("a1")]),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    expect(await screen.findByText("Words of m5")).toBeInTheDocument();
+    const live = await socket();
+    live.open();
+    // A, then B, which cancels A.
+    live.hear({ type: "watching", channel: "general" });
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    live.hear({ type: "watching", channel: "general" });
+    await waitFor(() => {
+      expect(reads).toBe(3);
+    });
+    // A's answer comes late, while B is still on its way.
+    act(() => {
+      first(page([message("m5", { html: "<p>Old words</p>" })]));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    // Replaced, A's answer is thrown away (cubic on #281).
+    expect(screen.queryByText("Old words")).toBeNull();
+    expect(screen.getByText("Words of m5")).toBeInTheDocument();
+    // The reader leaves before B is answered, and B lands all the same.
+    const channels = screen.getByRole("navigation", { name: "Channels" });
+    await user.click(within(channels).getByRole("link", { name: "art" }));
+    expect(await screen.findByText("Words of a1")).toBeInTheDocument();
+    act(() => {
+      second(page([message("m5", { html: "<p>New words</p>", edited: true })]));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    await user.click(within(channels).getByRole("link", { name: "general" }));
+    expect(await screen.findByText("New words")).toBeInTheDocument();
+    expect(screen.queryByText("Old words")).toBeNull();
+    expect(reads).toBe(4);
+  });
+
+  it("lets a channel's read left before it's answered still land, for coming back to it (cubic on #281)", async () => {
+    let reads = 0;
+    const held: ((answer: Answer) => void)[] = [];
+    routed({
+      [OVERVIEW]: overview([card("general"), card("art")]),
+      [messagesOf("general")]: () => {
+        reads += 1;
+        return new Promise<Answer>((resolve) => {
+          held.push(resolve);
+        });
+      },
+      [messagesOf("art")]: page([message("a1")]),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/general", modules: [community] });
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+    const channels = await screen.findByRole("navigation", { name: "Channels" });
+    await user.click(within(channels).getByRole("link", { name: "art" }));
+    expect(await screen.findByText("Words of a1")).toBeInTheDocument();
+    act(() => {
+      held[0]?.(page([message("g1")]));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    await user.click(within(channels).getByRole("link", { name: "general" }));
+    // The first read's answer is there while the second is on its way.
+    expect(await screen.findByText("Words of g1")).toBeInTheDocument();
+    expect(reads).toBe(2);
   });
 
   it("keeps earlier messages loaded while the page is read again", async () => {
