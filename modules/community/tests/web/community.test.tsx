@@ -1286,6 +1286,9 @@ describe("the Community page", () => {
       first(page([message("m5", { html: "<p>Old words</p>" })]));
     });
     await act(() => new Promise((done) => setTimeout(done, 30)));
+    // Replaced, A's answer is thrown away (cubic on #281).
+    expect(screen.queryByText("Old words")).toBeNull();
+    expect(screen.getByText("Words of m5")).toBeInTheDocument();
     // The reader leaves before B is answered, and B lands all the same.
     const channels = screen.getByRole("navigation", { name: "Channels" });
     await user.click(within(channels).getByRole("link", { name: "art" }));
@@ -1296,6 +1299,7 @@ describe("the Community page", () => {
     await act(() => new Promise((done) => setTimeout(done, 30)));
     await user.click(within(channels).getByRole("link", { name: "general" }));
     expect(await screen.findByText("New words")).toBeInTheDocument();
+    expect(screen.queryByText("Old words")).toBeNull();
     expect(reads).toBe(4);
   });
 
