@@ -448,6 +448,22 @@ KERNEL = [
         "The Discord app's client secret, beside `OAUTH_DISCORD_CLIENT_ID`.",
         secret=True,
     ),
+    Var(
+        "OAUTH_GITHUB_CLIENT_ID",
+        "accounts",
+        "optional",
+        "The client id of the owner's GitHub OAuth app, for Continue with GitHub (decision "
+        "0113). With its secret, the sign-in page offers GitHub; a pair the owner saves in "
+        "Settings → Sign-in wins over these. The app's Authorization callback URL is the "
+        "redirect address that page shows.",
+    ),
+    Var(
+        "OAUTH_GITHUB_CLIENT_SECRET",
+        "accounts",
+        "optional",
+        "The GitHub app's client secret, beside `OAUTH_GITHUB_CLIENT_ID`.",
+        secret=True,
+    ),
     # --- search, consent, audit ---
     Var(
         "SEARCH_LANGUAGE",

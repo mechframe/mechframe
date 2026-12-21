@@ -12,12 +12,13 @@ import type { components } from "../api/schema";
 import { useApiQuery } from "../api/client";
 import { Attention } from "../ui/Attention";
 import { buttonClass } from "../ui/Button";
+import discordSymbol from "./discord-symbol-white.svg";
 import googleG from "./google-g.png";
 
 export type Provider = components["schemas"]["ProviderView"];
 
 /** The mark a provider asks for on its button, from its own files, never redrawn. One without is words alone. */
-const MARKS: Readonly<Record<string, string>> = { google: googleG };
+const MARKS: Readonly<Record<string, string>> = { google: googleG, discord: discordSymbol };
 
 const NONE: readonly Provider[] = [];
 

@@ -60,6 +60,8 @@ REQUIRED: tuple[str, ...] = (
     "color.provider.google-fill",
     "color.provider.google-edge",
     "color.provider.google-words",
+    "color.provider.discord-fill",
+    "color.provider.discord-words",
     "color.success",
     "color.warning",
     "color.danger",

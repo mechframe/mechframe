@@ -44,7 +44,7 @@ They're saved on Settings under `kernel.settings.manage`, as every module's are.
 
 ## Install notes
 
-`mechframe add roster` (it needs `media`). The migration makes no profile and no discipline: add them on Members, or in the site's seed. A site's artist role takes `roster.profile.edit` and `media.image.upload` (to upload a photo), never `roster.profile.manage`. A role that manages profiles holds `roster.profile.edit` too, as admins and editors do from the migration: Members and a profile's editor name `edit`, since the kernel's `defineModule` gives an admin route and a sidebar link one permission each (Codex on #177). A member's account is linked from their profile's editor once they've signed up: invites wait for the kernel's (K2 step 10).
+`mechframe add roster` (it needs `media`). The migration makes no profile and no discipline: add them on Members, or in the site's seed. A site's artist role takes `roster.profile.edit` and `media.image.upload` (to upload a photo), never `roster.profile.manage`. A role that manages profiles holds `roster.profile.edit` too, as admins and editors do from the migration: Members and a profile's editor name `edit`, since the kernel's `defineModule` gives an admin route and a sidebar link one permission each (Codex on #177). A member's account is linked from their profile's editor once they've signed up, or accepted an invite staff sent from People › Invites with their role set.
 
 ## Extension points
 
@@ -59,7 +59,8 @@ They're saved on Settings under `kernel.settings.manage`, as every module's are.
 
 - A member's work is picked, not gathered by credit: a new release shows on their page once someone adds it there (decision 0076). The profile-tabs hook (hook 10) waits for wave 2b's `profiles`.
 - No Videos tab: no kind credits a video to a person yet.
-- "Find {name} in Community" waits for `community`; invites wait for the kernel's.
+- "Find {name} in Community" waits for `community`.
+- No "Invite an artist": staff invite from People › Invites with the artist's role set, then link the account to its profile on Members (the owner, 2026-12-20).
 - The homepage ring is the site's own drawing, from `useMembers()`; roster gives no ring component.
 - The members list's second-factor column is the kernel's People page's, not roster's.
 

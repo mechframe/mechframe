@@ -70,6 +70,9 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0111, step-up/recent": r"/api/auth/step-up/recent\b",
         "decision 0111, Google's button tokens": r"--mf-color-provider-google-",
     },
+    "0.1.0-dev.9": {
+        "decision 0112, Discord's button tokens": r"--mf-color-provider-discord-",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -78,6 +81,7 @@ BEFORE = {
     "0.1.0-dev.3": "0.1.0-dev.2",
     "0.1.0-dev.5": "0.1.0-dev.4",
     "0.1.0-dev.6": "0.1.0-dev.5",
+    "0.1.0-dev.9": "0.1.0-dev.8",
 }
 
 
@@ -90,8 +94,12 @@ def _modules() -> list[Path]:
 
 
 def _code(module: Path) -> str:
-    """The module's own backend and web code, its tests left out."""
-    files = [*(module / "backend").rglob("*.py"), *(module / "web").rglob("*.ts*")]
+    """The module's own backend and web code, its styles among it, its tests left out."""
+    files = [
+        *(module / "backend").rglob("*.py"),
+        *(module / "web").rglob("*.ts*"),
+        *(module / "web").rglob("*.css"),
+    ]
     return "\n".join(
         path.read_text(encoding="utf-8")
         for path in files

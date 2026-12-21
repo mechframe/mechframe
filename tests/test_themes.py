@@ -96,6 +96,7 @@ PAIRS = (
     + [("color.border-control", bg, 3.0) for bg in GROUNDS]
     + [("color.accent", bg, 3.0) for bg in GROUNDS]
     + [("color.provider.google-words", "color.provider.google-fill", 4.5)]
+    + [("color.provider.discord-words", "color.provider.discord-fill", 4.5)]
 )
 
 
@@ -139,6 +140,14 @@ def test_googles_button_is_googles_own_on_every_theme(theme: themes.Theme) -> No
     """Its brand rules fix the colours, and its G is drawn on that fill (decision 0111)."""
     google = [opaque(theme, f"color.provider.google-{part}") for part in ("fill", "edge", "words")]
     assert [each.upper() for each in google] == ["#131314", "#8E918F", "#E3E3E3"]
+
+
+@pytest.mark.parametrize("theme", THEMES, ids=lambda theme: theme.name)
+def test_discords_button_is_discords_own_on_every_theme(theme: themes.Theme) -> None:
+    """Its Blurple, fill and edge alike, and white words: its white Symbol is drawn for that
+    ground (decision 0112, amended; VM Website's KS12)."""
+    discord = [opaque(theme, f"color.provider.discord-{part}") for part in ("fill", "words")]
+    assert [each.upper() for each in discord] == ["#5865F2", "#FFFFFF"]
 
 
 def test_a_tint_is_laid_over_its_ground() -> None:

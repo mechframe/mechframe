@@ -29,7 +29,18 @@ from pydantic import SecretStr
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from harness.oauth_fake import CLIENT_ID, CLIENT_SECRET, DISCORD_ME, JWKS, FakeDiscord, FakeOAuth
+from harness.oauth_fake import (
+    CLIENT_ID,
+    CLIENT_SECRET,
+    DISCORD_ME,
+    GITHUB_EMAILS,
+    GITHUB_TOKEN,
+    GITHUB_USER,
+    JWKS,
+    FakeDiscord,
+    FakeGitHub,
+    FakeOAuth,
+)
 from kernel import clock, crypto
 from kernel.app import create_app
 from kernel.auth import accounts, oauth
@@ -92,6 +103,8 @@ async def _site(url: str, fake: FakeOAuth | None = None, **config: Any) -> Async
         "oauth_google_client_secret": SecretStr(""),
         "oauth_discord_client_id": "",
         "oauth_discord_client_secret": SecretStr(""),
+        "oauth_github_client_id": "",
+        "oauth_github_client_secret": SecretStr(""),
     } | config
     app = create_app(config=make_config(database_url=url, **chosen), mailer=mail)
     test_fake = FakeOAuth(site_url=SITE)
@@ -824,12 +837,20 @@ async def test_the_owner_saves_googles_keys_which_switch_it_on(site: Site) -> No
             "unreadable": False,
             "redirect_uri": f"{SITE}/api/auth/oauth/discord/callback",
         },
+        {
+            "id": "github",
+            "name": "GitHub",
+            "source": "none",
+            "client_id": "",
+            "unreadable": False,
+            "redirect_uri": f"{SITE}/api/auth/oauth/github/callback",
+        },
     ]
     saved = await owner.put("/api/kernel/admin/oauth/google", json=_KEYS)
     assert saved.status_code == 200, saved.text
-    google, discord = saved.json()["providers"]
+    google = _card(saved, "google")
     assert (google["source"], google["client_id"]) == ("settings", _KEYS["client_id"])
-    assert (discord["id"], discord["source"]) == ("discord", "none")
+    assert [each["source"] for each in saved.json()["providers"]] == ["settings", "none", "none"]
     assert _KEYS["client_secret"] not in saved.text
     listed = (await site.browser().get("/api/auth/oauth/providers")).json()["providers"]
     assert {"id": "google", "name": "Google"} in listed
@@ -1161,3 +1182,319 @@ async def test_the_owner_saves_discords_keys_which_win_over_the_hosts(discord: S
     assert f"client_id={_DISCORD_KEYS['client_id']}" in start.headers["location"]
     [kept] = await _audit(discord, "auth.oauth_keys_saved")
     assert kept.details == {"provider": "discord"}
+
+
+# --- GitHub (decision 0113): an OAuth app; who signed in is /user, the address /user/emails' --
+
+
+@asynccontextmanager
+async def _github_site(url: str, **config: Any) -> AsyncIterator[Site]:
+    """GitHub on by the host's keys, every call to it answered by the fake."""
+    async with _site(
+        url,
+        fake=FakeGitHub(site_url=SITE),
+        oauth_github_client_id=CLIENT_ID,
+        oauth_github_client_secret=SecretStr(CLIENT_SECRET),
+        **config,
+    ) as made:
+        yield made
+
+
+@pytest_asyncio.fixture
+async def github(migrated_url: str) -> AsyncIterator[Site]:
+    async with _github_site(migrated_url) as made:
+        yield made
+
+
+def _github_fake(site: Site) -> FakeGitHub:
+    assert isinstance(site.fake, FakeGitHub)
+    return site.fake
+
+
+def _github_id() -> str:
+    """A GitHub id: a positive number, written as digits in a grant."""
+    return str(uuid.uuid4().int % 10**9 + 1)
+
+
+async def _github_flow(site: Site, browser: httpx.AsyncClient, **flow: Any) -> httpx.Response:
+    return await _flow(site, browser, provider="github", **flow)
+
+
+async def test_github_is_on_by_the_hosts_keys_and_listed(github: Site) -> None:
+    listed = (await github.browser().get("/api/auth/oauth/providers")).json()["providers"]
+    assert {"id": "github", "name": "GitHub"} in listed
+    owner = await _staff(github, "owner")
+    card = _card(await owner.get("/api/kernel/admin/oauth"), "github")
+    assert (card["source"], card["client_id"], card["redirect_uri"]) == (
+        "environment",
+        CLIENT_ID,
+        f"{SITE}/api/auth/oauth/github/callback",
+    )
+
+
+async def test_githubs_authorize_request_asks_for_the_addresses_with_pkce(github: Site) -> None:
+    start = await github.browser().get("/api/auth/oauth/github/start")
+    assert start.status_code == 302
+    location = start.headers["location"]
+    assert location.startswith("https://github.com/login/oauth/authorize?")
+    query = {name: values[0] for name, values in parse_qs(urlsplit(location).query).items()}
+    assert query["response_type"] == "code"
+    assert query["client_id"] == CLIENT_ID
+    assert query["redirect_uri"] == f"{SITE}/api/auth/oauth/github/callback"
+    assert query["scope"] == "user:email"
+    assert query["code_challenge_method"] == "S256"
+    assert len(query["state"]) == 43
+    assert "nonce" not in query
+
+
+async def test_a_github_sign_in_reads_the_account_and_its_addresses_and_keeps_no_token(
+    github: Site,
+) -> None:
+    """The token is asked for with the client's keys in the form's body and as
+    JSON (the fake refuses Basic and answers a form otherwise), then `/user`
+    and `/user/emails` are read with it, as GitHub's REST API asks."""
+    user_id, email = await _account(github)
+    subject = _github_id()
+    browser = github.browser()
+    back = await _github_flow(github, browser, subject=subject, email=email)
+    assert (back.status_code, back.headers["location"]) == (302, "/account")
+    who = await _who(browser)
+    assert who is not None
+    assert who["id"] == str(user_id)
+    [identity] = await _identities(github, user_id)
+    assert (identity.provider, identity.subject, identity.email, identity.email_verified) == (
+        "github",
+        subject,
+        email,
+        True,
+    )
+    assert identity.access_token_sealed is None
+    fake = _github_fake(github)
+    [token] = fake.given
+    assert f"POST {GITHUB_TOKEN}" in fake.asked
+    assert [url for url, _ in fake.reads] == [GITHUB_USER, GITHUB_EMAILS]
+    assert fake.emails_pages == [(1, 100)]
+    for _, headers in fake.reads:
+        assert headers["authorization"] == f"Bearer {token}"
+        assert headers["accept"] == "application/vnd.github+json"
+        assert headers["x-github-api-version"] == "2026-03-10"
+    [linked] = await _audit(github, "auth.identity_linked")
+    assert linked.details == {"provider": "github", "how": "verified_address"}
+
+
+async def test_only_githubs_verified_primary_address_counts(github: Site) -> None:
+    """A verified address that isn't the account's primary one doesn't link
+    the account it belongs to: the primary one is who signs in (14.3)."""
+    other_id, other_email = await _account(github)
+    primary = _address()
+    _github_fake(github).emails = [
+        {"email": other_email, "primary": False, "verified": True, "visibility": None},
+        {"email": primary, "primary": True, "verified": True, "visibility": "private"},
+    ]
+    browser = github.browser()
+    back = await _github_flow(github, browser, subject=_github_id(), email=primary)
+    assert back.headers["location"] == "/account"
+    who = await _who(browser)
+    assert who is not None
+    assert who["id"] != str(other_id)
+    assert who["email"] == primary
+    assert await _identities(github, other_id) == []
+
+
+async def test_githubs_unverified_primary_address_links_nothing(github: Site) -> None:
+    user_id, email = await _account(github)
+    back = await _github_flow(
+        github, github.browser(), subject=_github_id(), email=email, verified=False
+    )
+    assert back.headers["location"] == "/sign-in?link=github"
+    assert await _identities(github, user_id) == []
+
+
+async def test_githubs_unverified_primary_address_makes_no_account(github: Site) -> None:
+    email = _address()
+    browser = github.browser()
+    back = await _github_flow(github, browser, subject=_github_id(), email=email, verified=False)
+    assert back.headers["location"] == "/sign-in?oauth=unverified"
+    assert await _who(browser) is None
+    async with github.db() as db:
+        assert await db.scalar(select(User).where(User.email_normal == email)) is None
+
+
+@pytest.mark.parametrize(
+    "listed",
+    [
+        [],
+        [{"email": "spare@site.test", "primary": False, "verified": True, "visibility": None}],
+        [{"email": None, "primary": True, "verified": True, "visibility": None}],
+        [{"email": "a@site.test", "primary": "true", "verified": True, "visibility": None}],
+        ["a@site.test"],
+    ],
+    ids=["none", "no-primary", "primary-without-address", "primary-the-word", "not-objects"],
+)
+async def test_a_github_account_with_no_primary_address_signs_no_one_in(
+    github: Site, listed: list[Any]
+) -> None:
+    _github_fake(github).emails = listed
+    browser = github.browser()
+    back = await _github_flow(github, browser, subject=_github_id(), email=_address())
+    assert back.headers["location"] == "/sign-in?oauth=failed"
+    assert await _who(browser) is None
+    assert _failed_reasons(await _audit(github, "auth.sign_in")) == ["no_email"]
+
+
+async def test_a_github_primary_marked_verified_with_the_word_isnt(github: Site) -> None:
+    user_id, email = await _account(github)
+    subject = _github_id()
+    _github_fake(github).emails = [
+        {"email": email, "primary": True, "verified": "true", "visibility": None}
+    ]
+    back = await _github_flow(github, github.browser(), subject=subject, email=email)
+    assert back.headers["location"] == "/sign-in?link=github"
+    assert await _identities(github, user_id) == []
+
+
+async def test_a_github_member_is_named_by_their_name_else_their_login(github: Site) -> None:
+    named = github.browser()
+    await _github_flow(github, named, subject=_github_id(), email=_address(), name="Ada Lovelace")
+    who = await _who(named)
+    assert who is not None
+    assert who["name"] == "Ada Lovelace"
+    unnamed = github.browser()
+    await _github_flow(github, unnamed, subject=_github_id(), email=_address(), name=None)
+    who = await _who(unnamed)
+    assert who is not None
+    assert who["name"] == "octocat"
+    [first, second] = await _audit(github, "auth.sign_up")
+    assert first.details == second.details == {"method": "oauth:github"}
+
+
+@pytest.mark.parametrize(
+    ("where", "answer", "reason"),
+    [
+        ("user", (401, {"message": "Bad credentials"}), "user_refused"),
+        ("user", (200, b"<!doctype html>not json"), "user_unreadable"),
+        ("user", (200, ["not", "an", "object"]), "user_unreadable"),
+        ("user", (200, {"login": "octocat", "name": None}), "user_id"),
+        ("user", (200, {"login": "octocat", "id": "583231"}), "user_id"),
+        ("user", (200, {"login": "octocat", "id": True}), "user_id"),
+        ("user", (200, {"login": "octocat", "id": 0}), "user_id"),
+        ("user", (200, {"login": "octocat", "id": -5}), "user_id"),
+        ("user", (200, {"login": "octocat", "id": 2**63}), "user_id"),
+        ("emails", (403, {"message": "Resource not accessible by integration"}), "emails_refused"),
+        ("emails", (200, b"not json"), "emails_unreadable"),
+        ("emails", (200, {"email": "a@site.test"}), "emails_unreadable"),
+    ],
+)
+async def test_a_github_answer_that_doesnt_hold_up_signs_no_one_in(
+    github: Site, where: str, answer: tuple[int, Any], reason: str
+) -> None:
+    fake = _github_fake(github)
+    if where == "user":
+        fake.user_answer = answer
+    else:
+        fake.emails_answer = answer
+    browser = github.browser()
+    back = await _github_flow(github, browser, subject=_github_id(), email=_address())
+    assert (back.status_code, back.headers["location"]) == (302, "/sign-in?oauth=failed")
+    assert await _who(browser) is None
+    assert _failed_reasons(await _audit(github, "auth.sign_in")) == [reason]
+
+
+async def test_a_github_code_used_twice_is_refused(github: Site) -> None:
+    """A code that signed someone in, sent again with a fresh state, is
+    refused: GitHub answers a spent code with 200 and an `error`, and that is
+    still a refusal (Authlib reads the `error`)."""
+    browser = github.browser()
+    start = await browser.get("/api/auth/oauth/github/start")
+    seen = github.fake.saw_authorize(start.headers["location"])
+    assert seen is not None
+    back = github.fake.approve(seen.challenge, _github_id(), _address(), True)
+    assert back is not None
+    assert (await browser.get(back)).headers["location"] == "/"
+    assert await _who(browser) is not None
+    code = parse_qs(urlsplit(back).query)["code"][0]
+    again = github.browser()
+    restart = await again.get("/api/auth/oauth/github/start")
+    state = parse_qs(urlsplit(restart.headers["location"]).query)["state"][0]
+    refused = await again.get(
+        "/api/auth/oauth/github/callback", params={"code": code, "state": state}
+    )
+    assert refused.headers["location"] == "/sign-in?oauth=failed"
+    assert await _who(again) is None
+    assert _failed_reasons(await _audit(github, "auth.sign_in")) == ["code_refused"]
+
+
+def _spares(count: int) -> list[dict[str, Any]]:
+    return [
+        {"email": f"spare{n}@site.test", "primary": False, "verified": True, "visibility": None}
+        for n in range(count)
+    ]
+
+
+async def test_githubs_primary_address_is_found_on_a_later_page(github: Site) -> None:
+    """`/user/emails` comes in pages: they're read, 100 at a time, until the
+    primary address is found (Codex and cubic on #285)."""
+    user_id, email = await _account(github)
+    fake = _github_fake(github)
+    fake.emails = [
+        *_spares(150),
+        {"email": email, "primary": True, "verified": True, "visibility": "private"},
+    ]
+    back = await _github_flow(github, github.browser(), subject=_github_id(), email=email)
+    assert back.headers["location"] == "/account"
+    [identity] = await _identities(github, user_id)
+    assert (identity.email, identity.email_verified) == (email, True)
+    assert fake.emails_pages == [(1, 100), (2, 100)]
+
+
+async def test_githubs_pages_are_read_ten_at_most(github: Site) -> None:
+    """A thousand addresses and still no primary is no address: the reading
+    stops after ten pages."""
+    fake = _github_fake(github)
+    fake.emails = [
+        *_spares(1000),
+        {"email": _address(), "primary": True, "verified": True, "visibility": "private"},
+    ]
+    browser = github.browser()
+    back = await _github_flow(github, browser, subject=_github_id(), email=_address())
+    assert back.headers["location"] == "/sign-in?oauth=failed"
+    assert fake.emails_pages == [(page, 100) for page in range(1, 11)]
+    assert _failed_reasons(await _audit(github, "auth.sign_in")) == ["no_email"]
+
+
+class _GitHubEmailsOutOfReach(httpx2.AsyncBaseTransport):
+    """The fake GitHub, but `/user/emails` times out."""
+
+    def __init__(self, through: httpx2.AsyncBaseTransport) -> None:
+        self.through = through
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        if str(request.url.copy_with(query=None)) == GITHUB_EMAILS:
+            raise httpx2.ConnectTimeout("GitHub is out of reach", request=request)
+        return await self.through.handle_async_request(request)
+
+
+async def test_githubs_addresses_out_of_reach_sign_no_one_in(github: Site) -> None:
+    browser = github.browser()
+    before = oauth.use_transport(_GitHubEmailsOutOfReach(github.fake.transport))
+    try:
+        back = await _github_flow(github, browser, subject=_github_id(), email=_address())
+    finally:
+        oauth.use_transport(before)
+    assert back.headers["location"] == "/sign-in?oauth=failed"
+    assert await _who(browser) is None
+    assert _failed_reasons(await _audit(github, "auth.sign_in")) == ["emails_failed:ConnectTimeout"]
+
+
+_GITHUB_KEYS = {"client_id": "Ov23liAbCdEfGhIjKlMn", "client_secret": "0" * 40}
+
+
+async def test_the_owner_saves_githubs_keys_which_win_over_the_hosts(github: Site) -> None:
+    owner = await _staff(github, "owner")
+    saved = await owner.put("/api/kernel/admin/oauth/github", json=_GITHUB_KEYS)
+    assert saved.status_code == 200, saved.text
+    card = _card(saved, "github")
+    assert (card["source"], card["client_id"]) == ("settings", _GITHUB_KEYS["client_id"])
+    assert _GITHUB_KEYS["client_secret"] not in saved.text
+    start = await github.browser().get("/api/auth/oauth/github/start")
+    assert f"client_id={_GITHUB_KEYS['client_id']}" in start.headers["location"]

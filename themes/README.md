@@ -43,6 +43,8 @@ Every theme defines these; the kit styles itself with them. `tools/themes.py`'s 
 | `color.provider.google-fill` | Continue with Google's fill: Google's own dark button, so the same `#131314` on every theme, the ground its G is drawn on |
 | `color.provider.google-edge` | That button's edge, `#8E918F` on every theme |
 | `color.provider.google-words` | That button's words, `#E3E3E3` on every theme |
+| `color.provider.discord-fill` | Continue with Discord's fill and edge: Discord's Blurple, `#5865F2` on every theme, the ground its white Symbol is drawn for |
+| `color.provider.discord-words` | That button's words, `#FFFFFF` on every theme |
 | `color.success` | A success, as text or a tone |
 | `color.warning` | A warning, as text or a tone |
 | `color.danger` | A danger or an error, as text or a tone |
