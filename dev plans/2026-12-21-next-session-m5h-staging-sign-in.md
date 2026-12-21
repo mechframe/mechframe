@@ -29,7 +29,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
    - Google Cloud: a project, the consent screen (name, support address, `vybesite.com`), an OAuth client of the Web kind;
    - Discord's Developer Portal: an application, OAuth2's client id and secret;
    - GitHub: Settings › Developer settings › OAuth Apps (an OAuth app, not a GitHub App), its homepage `https://vybesite.com`.
-   - Each redirect address is `https://vybesite.com/api/auth/oauth/<provider>/callback`: check Settings › Sign-in shows the same. The owner types the pair there.
+   - Each redirect address is `https://vybesite.com/api/auth/oauth/<provider>/callback`: the owner registers it in the provider's app (Google's authorized redirect URIs, Discord's OAuth2 redirects, GitHub's callback URL), and you check Settings › Sign-in shows the same. Then the owner types the pair there.
    - Then the owner signs in with it and links it from `/account`; ask VM Website to check both.
 3. **The launch's other staging checks, with the owner:** the bucket's CORS at Cloudflare (decision 0080; `dev plans/contracts/video-and-players.md` §7), then a ~400 MB upload; Stripe's test keys, its webhook and a test order (`dev plans/2026-12-06-v1-gate-evidence.md`).
 
@@ -40,7 +40,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 ## 6. Environment and traps
 
 - `docs/HANDOFF.md`'s Notes. Python by path: `.venv/Scripts/python.exe -m …`; `MECHFRAME_REQUIRE_DB=1` for every local pytest.
-- Vitest: `node node_modules/vitest/vitest.mjs run --pool=threads <paths>`. Browser tests from a throwaway config under `test-results/e2e-config/`, two workers; tell the side lane before and after.
+- Vitest: `node node_modules/vitest/vitest.mjs run --pool=threads <paths>`. Browser tests: `npm run build`, then `node node_modules/@playwright/test/cli.js test <spec> --workers=2` with the repo's config, never beside pytest; tell the side lane before and after.
 - Nobody wakes you when CI passes (20 to 35 minutes): ask the owner to say "land".
 
 ## 7. IDs

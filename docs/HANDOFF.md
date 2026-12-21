@@ -50,7 +50,7 @@ Overwritten every session. This one: 2026-12-21, Claude Code on the owner's mach
   - GitHub's `/user/emails` is paged (30 by default): ask for 100 and stop at a short page.
   - A fake provider that takes every way of sending the keys hides the wrong one: the GitHub fake refuses the Authorization header.
   - A docs PR that lands first gives the next PR a conflict in SPEC's change log: merge `main`, keep both rows, the newer first.
-  - Find the docs tests narrowly: a loose grep ran 1,643 tests (34 minutes). `cli/tests/test_review_91.py` reads `CLAUDE.md` and `AGENTS.md`.
+  - Find the docs tests narrowly: a loose grep ran 1,643 tests (34 minutes). No test reads the root `CLAUDE.md` or `AGENTS.md` since #164; `cli/tests/test_review_91.py`'s `INSTALL_DOCS` reads `cli/README.md` and `docs/COMMANDS.md`.
   - M34's, in its Result: TanStack Query's `context.signal` marks the whole query; `invalidateQueries` during a first read folds into it; content moved into a dialog's top layer needs stable nodes.
 - **Still true:** no full local suite before a push; CI's full suite gates landing (about 20 to 35 minutes), and Auto-fix doesn't wake on success: ask the owner to say "land".
 
