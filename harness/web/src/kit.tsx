@@ -101,6 +101,20 @@ function Toaster() {
   );
 }
 
+/** A note shown while the dialog is open: drawn over it, and its Close pressed there (M34). */
+function DialogNote() {
+  const toast = useToast();
+  return (
+    <Button
+      onClick={() => {
+        toast({ tone: "danger", text: "It couldn't be deleted. Try again." });
+      }}
+    >
+      Try it
+    </Button>
+  );
+}
+
 const PROSE =
   "<h2>Who we are</h2><p>A crew from Boston making <strong>music</strong>, <em>poetry</em> and art. " +
   'See <a href="#site-look">the credits</a>.</p><blockquote><p>Sample words only.</p></blockquote>' +
@@ -174,6 +188,7 @@ function AdminLook() {
           }}
         >
           <p className="mf-dialog-lead">No one holds it, so nothing else changes.</p>
+          <DialogNote />
           <div className="mf-dialog-actions">
             <Button
               variant="primary"

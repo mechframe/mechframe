@@ -462,6 +462,28 @@ test("a note opens over a site's own sticky header and what the site opens over 
   }
 });
 
+test("a note shown while a dialog is open is drawn over it, at the window's top, and its Close can be pressed", async ({ page }) => {
+  // A modal dialog sits in the browser's top layer, which no z-index reaches (M33's leftover).
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "machined-light", THEMES["machined-light"]);
+    await page.getByRole("button", { name: "Open a dialog" }).click();
+    const dialog = page.getByRole("dialog", { name: "Delete this role?" });
+    await dialog.getByRole("button", { name: "Try it" }).click();
+    const note = page.locator(".mf-toast", { hasText: "It couldn't be deleted" });
+    await expect(note).toBeVisible();
+    const drawn = await note.evaluate((element) => {
+      const { left, top, width: wide, height } = element.getBoundingClientRect();
+      return { top, uncovered: element.contains(document.elementFromPoint(left + wide / 2, top + height / 2)) };
+    });
+    expect(drawn.uncovered, `at ${String(width)}px`).toBe(true);
+    expect(drawn.top).toBeCloseTo(16, 0);
+    await note.getByRole("button").click({ timeout: 5_000 });
+    await expect(note).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+  }
+});
+
 test("the save bar keeps its room below what scrolls, so Tab never leaves a control under it (WCAG 2.4.11)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 });
   await open(page, "machined-light", THEMES["machined-light"]);
