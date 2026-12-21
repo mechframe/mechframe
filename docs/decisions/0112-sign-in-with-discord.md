@@ -16,10 +16,10 @@
      - *Amended 2026-12-20 (VM Website's KS12, canvas 182's Auth, Account and AdminSignIn boards, on the owner's word):* the button is Discord's Blurple, `#5865F2`, fill and 1 px edge, with white words (4.61:1), pinned on hover as Google's are, in the same 54 px pill. Its mark is Discord's own white Symbol, `Discord-Symbol-White.svg` from discord.com/branding byte for byte (`kernel/web/src/auth/discord-symbol-white.svg`), never redrawn or recoloured, filling the 20 px box across, 20 by 15. The colours are two more required theme tokens, `color.provider.discord-fill` and `color.provider.discord-words`, the same on every theme, so the kernel is `0.1.0-dev.9`.
 - **Alternatives:**
   - **Discord's ID token.** Not taken: it's undocumented, so its claims (`email_verified` above all) could change without notice. `/users/@me` is what Discord documents.
-  - **Discord's mark and Blurple now.** Not taken: no VM Website board draws Discord yet, and a board-drawn change lands only once measured.
+  - **Discord's mark and Blurple now.** Not taken then: no VM Website board drew Discord yet, and a board-drawn change lands only once measured. Taken on 2026-12-20, once the boards drew it (item 7, amended).
   - **Accepting the word "true" for `verified`,** as the ID token path does for providers that write it. Not taken: Discord writes a boolean, and anything looser widens the one check that keeps a stranger's account from linking.
 - **Consequences:**
-  - The kernel is `0.1.0-dev.7`. No module calls anything new, so `tests/test_kernel_requires.py` has no row for it. There is no migration: `auth_identity` holds any provider's identity.
+  - The kernel was `0.1.0-dev.7`: no module calls anything new, so `tests/test_kernel_requires.py` had no row for it. Item 7's amendment makes it `0.1.0-dev.9`, with a row there for Discord's two tokens. There is no migration: `auth_identity` holds any provider's identity.
   - The owner makes a Discord application (discord.com/developers/applications), adds the redirect address Settings › Sign-in shows (`SITE_URL` + `/api/auth/oauth/discord/callback`) under OAuth2's Redirects, and types its client id and secret.
   - The harness's `FakeDiscord` answers Discord's token and `/users/@me` addresses; no suite reaches Discord.
 - **See:** decisions 0095 (outside sign-in), 0111 (the pages), and `dev plans/contracts/k2-oauth.md`.

@@ -142,6 +142,14 @@ def test_googles_button_is_googles_own_on_every_theme(theme: themes.Theme) -> No
     assert [each.upper() for each in google] == ["#131314", "#8E918F", "#E3E3E3"]
 
 
+@pytest.mark.parametrize("theme", THEMES, ids=lambda theme: theme.name)
+def test_discords_button_is_discords_own_on_every_theme(theme: themes.Theme) -> None:
+    """Its Blurple, fill and edge alike, and white words: its white Symbol is drawn for that
+    ground (decision 0112, amended; VM Website's KS12)."""
+    discord = [opaque(theme, f"color.provider.discord-{part}") for part in ("fill", "words")]
+    assert [each.upper() for each in discord] == ["#5865F2", "#FFFFFF"]
+
+
 def test_a_tint_is_laid_over_its_ground() -> None:
     theme = next(each for each in THEMES if each.name == "vibrant-mindz")
     assert laid_over(theme, "color.success-tint", "#000000") == "#0B1912"

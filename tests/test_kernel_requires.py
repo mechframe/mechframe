@@ -94,8 +94,12 @@ def _modules() -> list[Path]:
 
 
 def _code(module: Path) -> str:
-    """The module's own backend and web code, its tests left out."""
-    files = [*(module / "backend").rglob("*.py"), *(module / "web").rglob("*.ts*")]
+    """The module's own backend and web code, its styles among it, its tests left out."""
+    files = [
+        *(module / "backend").rglob("*.py"),
+        *(module / "web").rglob("*.ts*"),
+        *(module / "web").rglob("*.css"),
+    ]
     return "\n".join(
         path.read_text(encoding="utf-8")
         for path in files
