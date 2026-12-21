@@ -161,6 +161,8 @@ def test_a_theme_s_community_fit_is_a_number_the_heading_can_use(theme: themes.T
     if token is None:
         return
     assert token.type == "number", f"{theme.name}: {FIT} isn't a number token"
+    # Not `true`: bool is an int to isinstance, and the CSS would say True (cubic on #284).
+    assert not isinstance(token.value, bool), f"{theme.name}: {FIT} is {token.value!r}"
     assert isinstance(token.value, int | float), f"{theme.name}: {FIT} is {token.value!r}"
     assert 0 < token.value <= 9.5, f"{theme.name}: {FIT} is {token.value}, 9.5 at most"
 
