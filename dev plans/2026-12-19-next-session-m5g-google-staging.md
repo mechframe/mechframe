@@ -1,5 +1,7 @@
 # Main lane (M5g): Google on staging, then K2 step 9's other providers
 
+> **Overtaken, 2026-12-20 (the owner's answers):** job 2 is done: Discord (#280) and GitHub (#285) are in, and Apple and Microsoft are set aside until the owner asks (decision 0114). Job 3 is answered: roster's "Invite an artist" is dropped. Left of this prompt is job 1, with Discord and GitHub beside Google. Don't ask the owner for another provider. M5g's close writes the next prompt.
+
 Written 2026-12-19 at M5f's close, from the verified state. Main checkout `C:\DEV\AI-DevKit`, on `main`. The side lane runs beside you (`CLAUDE.md`, "Two lanes"); its prompt is `dev plans/2026-12-19-side-lane-m34-owner-picks.md`.
 
 ## 1. The project

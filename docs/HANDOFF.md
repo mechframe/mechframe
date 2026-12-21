@@ -3,7 +3,7 @@
 Overwritten every session. This one: 2026-12-19, Claude Code on the owner's machine, the main lane: both lanes closed (M5f and M33), and both next prompts written. Its sign-in lines are brought up to 2026-12-20, the owner's answers; this session's close rewrites it.
 
 - **Landed since M5e's close:** the main lane's #265, #266, #270 to #272 and #275; the side lane's #267 to #269, #273 and #274, with docs #276 and #277. No other PR is open and nothing is half-done.
-- **`main`** was 029a37dc (#277), then this docs PR. The kernel is `0.1.0-dev.8` since #280 and #285 (Discord and GitHub). Progress: 55 of 62 steps to v1.0 (88%).
+- **`main`** was 029a37dc (#277) at M5f's close; since then #279 to #282 and #285 have landed (518eb353). The kernel is `0.1.0-dev.8` since #280 and #285 (Discord and GitHub). Progress: 55 of 62 steps to v1.0 (88%).
 
 ## State
 
