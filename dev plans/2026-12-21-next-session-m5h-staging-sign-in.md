@@ -40,7 +40,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 ## 6. Environment and traps
 
 - `docs/HANDOFF.md`'s Notes. Python by path: `.venv/Scripts/python.exe -m …`; `MECHFRAME_REQUIRE_DB=1` for every local pytest.
-- Vitest: `node node_modules/vitest/vitest.mjs run --pool=threads <paths>`. Browser tests: `npm run build`, then `node node_modules/@playwright/test/cli.js test <spec> --workers=2` with the repo's config, never beside pytest; tell the side lane before and after.
+- Vitest: `node node_modules/vitest/vitest.mjs run --pool=threads <paths>`. Browser tests: `npm.cmd run build`, then, with `TEST_DATABASE_URL` set (`harness/e2e.py` needs it), `npm.cmd run e2e -- <spec> --workers=2` (the repo's config sets no worker count), never beside pytest; tell the side lane before and after.
 - Nobody wakes you when CI passes (20 to 35 minutes): ask the owner to say "land".
 
 ## 7. IDs

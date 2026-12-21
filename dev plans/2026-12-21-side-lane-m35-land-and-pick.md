@@ -40,7 +40,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 - The worktree uses the main checkout's `.venv` python and a junction to its `node_modules`; `cmd /c rmdir` the junction before `git worktree remove`.
 - `MECHFRAME_REQUIRE_DB=1` for every local pytest; never give pytest a computed path list that may be empty (it runs everything).
 - A busy PC: Vitest with `--pool=threads`, `--maxWorkers=1` for `dms.test.tsx`. Specs from a throwaway config in `test-results/e2e-config/` (gitignored) with its `outputDir` outside `test-results/` (the scratchpad), since Playwright empties its output folder before a run, config included; two workers. Delete the config before lint.
-- After merging `main`: `python -m tools.themes --check`, `python -m tools.openapi --check` and the catalog check (#287 added two required tokens).
+- After merging `main`: `python -m tools.themes --check`, `python -m tools.openapi --check` and `mechframe catalog --check` (#287 added two required tokens).
 - M34's traps are in its Result. Also: end a background run in the tests' own exit code, and never run Playwright beside pytest. Nobody wakes you when CI passes.
 
 ## 7. IDs
