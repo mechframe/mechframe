@@ -1,9 +1,9 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-19, Claude Code on the owner's machine, the main lane: both lanes closed (M5f and M33), and both next prompts written.
+Overwritten every session. This one: 2026-12-19, Claude Code on the owner's machine, the main lane: both lanes closed (M5f and M33), and both next prompts written. Its sign-in lines are brought up to 2026-12-20, the owner's answers; this session's close rewrites it.
 
 - **Landed since M5e's close:** the main lane's #265, #266, #270 to #272 and #275; the side lane's #267 to #269, #273 and #274, with docs #276 and #277. No other PR is open and nothing is half-done.
-- **`main`** was 029a37dc (#277), then this docs PR. The kernel is `0.1.0-dev.6`. Progress: 55 of 62 steps to v1.0 (88%).
+- **`main`** was 029a37dc (#277), then this docs PR. The kernel is `0.1.0-dev.8` since #280 and #285 (Discord and GitHub). Progress: 55 of 62 steps to v1.0 (88%).
 
 ## State
 
@@ -30,8 +30,8 @@ Overwritten every session. This one: 2026-12-19, Claude Code on the owner's mach
 
 **Main lane** (`dev plans/2026-12-19-next-session-m5g-google-staging.md`):
 
-1. **Google on staging, with the owner:** the steps for a Google OAuth client and its redirect address. The owner types the keys, as host variables now or on Settings › Sign-in once VM Website takes #275. Then a real sign-in, which VM Website checks.
-2. **The next provider,** in the order the owner picks, one PR each.
+1. **Google, Discord and GitHub on staging, with the owner:** for each, the steps for its app and its redirect address. The owner types the keys, as host variables now or on Settings › Sign-in once VM Website takes #275. Then a real sign-in, which VM Website checks.
+2. **No provider is next:** Apple and Microsoft are set aside until the owner asks (decision 0114).
 
 **Side lane** (`dev plans/2026-12-19-side-lane-m34-owner-picks.md`): the owner picks from M33's leftovers and `request_news`'s race.
 
