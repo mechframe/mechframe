@@ -150,6 +150,32 @@ def test_discords_button_is_discords_own_on_every_theme(theme: themes.Theme) -> 
     assert [each.upper() for each in discord] == ["#5865F2", "#FFFFFF"]
 
 
+FIT = "ext.community-title.fit"
+
+
+@pytest.mark.parametrize("theme", THEMES, ids=lambda theme: theme.name)
+def test_a_theme_s_community_fit_is_a_number_the_heading_can_use(theme: themes.Theme) -> None:
+    """community's headings on a phone take the theme's own fit where it names one (CM41): a
+    number above 0, and 9.5 or less, or on a phone 9vw beats the room (themes/README.md)."""
+    token = theme.by_path.get(FIT)
+    if token is None:
+        return
+    assert token.type == "number", f"{theme.name}: {FIT} isn't a number token"
+    assert isinstance(token.value, int | float), f"{theme.name}: {FIT} is {token.value!r}"
+    assert 0 < token.value <= 9.5, f"{theme.name}: {FIT} is {token.value}, 9.5 at most"
+
+
+def test_vibrant_mindz_names_its_display_face_s_fit() -> None:
+    """VM Website's measure of #284 (CM41): its display face sets COMMUNITY in about 5.05 of
+    its sizes, so its headings keep the board's 64px down to about a 363px window."""
+    theme = next(each for each in THEMES if each.name == "vibrant-mindz")
+    assert FIT in theme.by_path, f"vibrant-mindz names no {FIT}"
+    assert theme.by_path[FIT].value == 5.05
+    assert "  --mf-ext-community-title-fit: 5.05;\n" in (theme.folder / "tokens.css").read_text(
+        "utf-8"
+    )
+
+
 def test_a_tint_is_laid_over_its_ground() -> None:
     theme = next(each for each in THEMES if each.name == "vibrant-mindz")
     assert laid_over(theme, "color.success-tint", "#000000") == "#0B1912"

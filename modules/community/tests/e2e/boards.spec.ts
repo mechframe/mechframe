@@ -454,6 +454,10 @@ test.use({ locale: "en-GB" });
 // on a PC, and past the usual 30 on one that's busy. A state that never shows still fails in 5.
 test.describe.configure({ timeout: 120_000 });
 
+/** The fit each theme names for community's headings, `ext.community-title.fit` (CM41); a theme
+ * that names none takes the fallback fonts' 7.5. */
+const OWN_FIT: Partial<Record<string, number>> = { "vibrant-mindz": 5.05 };
+
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`the guest Community page sits as VM Website's board draws it (${name})`, async ({ page }) => {
     let scene: Scene = { member: false };
@@ -1538,7 +1542,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 
   // Fault 5 (M33): at its 64px floor the heading needs 420 to 451px in the fallback fonts, and a
-  // phone gives it the window less the hero's 40px. It fits its line at every width, Messages too.
+  // phone gives it the window less the hero's 40px. It fits its line at every width, Messages too,
+  // at the fallback fonts' own fit: a theme's names its display face's, which the harness hasn't
+  // (Vibrant Mindz's 5.05, CM41), so the heading takes none here.
   test(`the heading fits its line at a phone's widths, in the fallback fonts (${name})`, async ({ page }) => {
     const scene: Scene = { member: true, directMessages: true, dms: {} };
     await standIns(page, () => scene);
@@ -1553,6 +1559,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         await theme(page, name, canvas);
         const title = page.getByRole("heading", { level: 1, name: heading });
         await expect(title).toBeVisible();
+        await title.evaluate((node) => {
+          node.style.setProperty("--mf-ext-community-title-fit", "initial");
+        });
         // Against the hero's room, not the heading's own box, which grows with its words.
         const { left, right, lines, from, to } = await title.evaluate((node) => {
           const range = document.createRange();
@@ -1580,8 +1589,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 
   // CM41 (VM Website's measure of #284, the owner's pick, 2026-12-21): the fit is the theme's. A theme
   // whose display face is narrower names how many of its sizes the heading's word takes
-  // (`ext.community-title.fit`), and the heading keeps the board's 64px wherever that fits.
+  // (`ext.community-title.fit`: Vibrant Mindz's is 5.05, VM Website's measure), and the heading
+  // keeps the board's 64px wherever that fits.
   test(`a theme's own fit sizes the heading, and without one the fallback fonts' 7.5 (${name})`, async ({ page }) => {
+    const own = OWN_FIT[name] ?? 7.5;
     const scene: Scene = { member: true, directMessages: true, dms: {} };
     await standIns(page, () => scene);
     await signInMember(page, "community-boards-fit");
@@ -1597,13 +1608,17 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         const title = page.getByRole("heading", { level: 1, name: heading });
         await expect(title).toBeVisible();
         const at = `${heading} at ${String(width)}px`;
+        expect.soft(await px(title, "font-size"), `${at}, the theme's own fit, ${String(own)}`).toBeCloseTo(sized(width, own), 1);
+        await title.evaluate((node) => {
+          node.style.setProperty("--mf-ext-community-title-fit", "initial");
+        });
         expect.soft(await px(title, "font-size"), `${at}, no fit named`).toBeCloseTo(sized(width, 7.5), 1);
-        await page.evaluate(() => {
-          document.documentElement.style.setProperty("--mf-ext-community-title-fit", "5");
+        await title.evaluate((node) => {
+          node.style.setProperty("--mf-ext-community-title-fit", "5");
         });
         expect.soft(await px(title, "font-size"), `${at}, a fit of 5`).toBeCloseTo(sized(width, 5), 1);
-        await page.evaluate(() => {
-          document.documentElement.style.removeProperty("--mf-ext-community-title-fit");
+        await title.evaluate((node) => {
+          node.style.removeProperty("--mf-ext-community-title-fit");
         });
       }
     }
