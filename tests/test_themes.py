@@ -96,6 +96,7 @@ PAIRS = (
     + [("color.border-control", bg, 3.0) for bg in GROUNDS]
     + [("color.accent", bg, 3.0) for bg in GROUNDS]
     + [("color.provider.google-words", "color.provider.google-fill", 4.5)]
+    + [("color.provider.discord-words", "color.provider.discord-fill", 4.5)]
 )
 
 

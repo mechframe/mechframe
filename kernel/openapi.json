@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MechFrame kernel",
-    "version": "0.1.0-dev.8"
+    "version": "0.1.0-dev.9"
   },
   "paths": {
     "/api/kernel/health": {

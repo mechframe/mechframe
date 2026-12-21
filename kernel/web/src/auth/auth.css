@@ -130,6 +130,15 @@
     color: var(--mf-color-provider-google-words);
   }
 
+  /* Discord's Blurple with its white Symbol (discord.com/branding; VM Website's KS12), the same on
+     every theme. The Symbol fills the 20 px box across, 20 by 15. */
+  .mf-auth-provider--discord,
+  .mf-auth-provider--discord:hover {
+    border-color: var(--mf-color-provider-discord-fill);
+    background: var(--mf-color-provider-discord-fill);
+    color: var(--mf-color-provider-discord-words);
+  }
+
   /* Why a provider's sign-in didn't work, in the site's type (the board's notes). */
   .mf-auth-panel .mf-attention-icon,
   .mf-account > .mf-attention .mf-attention-icon {
