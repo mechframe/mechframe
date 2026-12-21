@@ -96,7 +96,7 @@ A theme names these when it wants its own; the kernel, or the module that reads 
 | --- | --- | --- |
 | `ext.art-glow.inner` | The middle of the glow behind the sign-in pages' art | `color.focus` at 26% |
 | `ext.art-glow.outer` | The same glow, 60% of the way out | `color.focus` at 10% |
-| `ext.community-title.fit` | community's headings on a phone: how many of its own sizes "COMMUNITY" takes in the theme's display face, a number, 9.5 at most (past that, `9vw` beats the room on a phone) | 7.5, the fallback fonts' |
+| `ext.community-title.fit` | community's headings on a phone: how many of its own sizes "COMMUNITY" takes in the theme's display face, a number, 9.5 or less (on a phone, `9vw` beats the room from about 9.7 at 320px) | 7.5, the fallback fonts' |
 
 ## Adding a theme
 

@@ -70,7 +70,7 @@ OPTIONS: dict[str, object] = {
 
 The theme's option:
 
-- `ext.community-title.fit` (optional, `themes/README.md`): how many of its own sizes the Community and Messages headings' word takes in the theme's display face. Below about 520px the heading is the board's 64px unless the hero's room is less, then `(100vw - 40px) / fit`. Without it, 7.5, "COMMUNITY" in the fallback fonts. A theme whose display face it loads is narrower names its own (Big Shoulders about 5.05), so the heading keeps 64px wherever that fits. The rule holds for a fit of 9.5 at most: past that, the heading's `9vw` is more than the hero's room on a phone (at 390px, 35.1px against 350 / 12 = 29.2px for a fit of 12), and the word runs past the edge.
+- `ext.community-title.fit` (optional, `themes/README.md`): how many of its own sizes the Community and Messages headings' word takes in the theme's display face. Below about 520px the heading is the board's 64px unless the hero's room is less, then `(100vw - 40px) / fit`. Without it, 7.5, "COMMUNITY" in the fallback fonts. A theme whose display face it loads is narrower names its own (Big Shoulders about 5.05), so the heading keeps 64px wherever that fits. Keep the fit at 9.5 or less, which holds from a 280px window up. On a phone the heading's `9vw` beats the hero's room from a fit of about 9.7 at 320px and about 10 at 390px, `(width - 40px) / 9vw` (for a fit of 12 at 390px, 35.1px against 350 / 12 = 29.2px), and the word runs past the edge.
 
 ## Install notes
 
