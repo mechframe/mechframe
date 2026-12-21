@@ -143,6 +143,8 @@
   --mf-color-provider-google-fill: #131314;
   --mf-color-provider-google-edge: #8E918F;
   --mf-color-provider-google-words: #E3E3E3;
+  --mf-color-provider-discord-fill: #5865F2;
+  --mf-color-provider-discord-words: #FFFFFF;
   --mf-color-canvas: var(--mf-color-palette-night);
   --mf-color-rail: var(--mf-color-palette-rail);
   --mf-color-surface: var(--mf-color-palette-panel);

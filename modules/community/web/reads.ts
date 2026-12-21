@@ -13,6 +13,25 @@ export const MOST_UNREAD = 100;
 /** How often the page says what's been read, at most. */
 const READ_EVERY = 5_000;
 
+/** How many reads each query has started, so a read knows whether a newer one has. */
+const started = new WeakMap<object, number>();
+
+/**
+ * Starts a read of `queryKey`'s query and gives back whether a newer read of it has started
+ * since, as one does when TanStack cancels a read for a newer one. A read cancelled so runs on,
+ * and its answer may be older than the newer read's: it reads no more pages and writes
+ * nothing. It never reads TanStack's `signal`, which marks the query, not the read, so a
+ * cancelled read's late look would have the newer read cancelled and lost when the reader
+ * leaves (cubic and CodeRabbit on #281).
+ */
+export function readTurn(client: QueryClient, queryKey: QueryKey): () => boolean {
+  const query = client.getQueryCache().find({ queryKey, exact: true });
+  if (!query) return () => false;
+  const mine = (started.get(query) ?? 0) + 1;
+  started.set(query, mine);
+  return () => started.get(query) !== mine;
+}
+
 /** What each client will read again once its first read has answered, by key. */
 const waiting = new WeakMap<QueryClient, Set<string>>();
 
@@ -36,6 +55,31 @@ function again(client: QueryClient, queryKey: QueryKey, queryFn: () => Promise<u
   };
   // The read on its way, not another: a query being fetched answers everyone who asks.
   client.query({ queryKey, queryFn }).then(ask, ask);
+}
+
+/**
+ * Reads every query under `prefix` again, as `again` does, with no read of its own to name: one on
+ * its first read is let finish and then asked again, as TanStack folds a read asked meanwhile into
+ * the one on its way, which may have been answered before what was missed (0.4.2).
+ */
+export function readAllAgain(client: QueryClient, prefix: QueryKey): void {
+  for (const query of client.getQueryCache().findAll({ queryKey: prefix })) {
+    const { queryKey } = query;
+    const running = query.state.data === undefined && query.state.fetchStatus === "fetching" ? query.promise : undefined;
+    if (running === undefined) {
+      void client.invalidateQueries({ queryKey, exact: true });
+      continue;
+    }
+    const key = query.queryHash;
+    const waits = waiting.get(client) ?? new Set<string>();
+    if (waits.has(key)) continue;
+    waiting.set(client, waits.add(key));
+    const ask = () => {
+      waits.delete(key);
+      void client.invalidateQueries({ queryKey, exact: true });
+    };
+    running.then(ask, ask);
+  }
 }
 
 /** Reads the channels again, after a first read still on its way. */

@@ -365,6 +365,18 @@ describe("an outside provider", () => {
     expect(screen.getByText("or")).toBeInTheDocument();
   });
 
+  it("gives Discord its own mark too, beside Google's G (KS12)", async () => {
+    routedFetch(on(google, { id: "discord", name: "Discord" }));
+    renderApp({ path: "/sign-in" });
+    const discord = await screen.findByRole("link", { name: "Continue with Discord" });
+    expect(discord).toHaveClass("mf-auth-provider--discord");
+    const mark = discord.querySelector("img");
+    expect(mark).toHaveAttribute("alt", "");
+    // A file address, or the file itself inlined: Discord's own Symbol either way.
+    expect(mark?.getAttribute("src")).toMatch(/discord-symbol-white/i);
+    expect(screen.getByRole("link", { name: "Continue with Google" }).querySelector("img")?.getAttribute("src")).toMatch(/google-g/);
+  });
+
   it("is words alone without a mark of its own, and leaves nothing behind when none is on", async () => {
     routedFetch(on({ id: "other", name: "Other" }));
     const { unmount } = renderApp({ path: "/sign-in" });

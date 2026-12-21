@@ -105,10 +105,16 @@ test("the owner finds the address to register and saves Google's keys in Setting
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const owner = await makeUser(page.request, "keys", { totp: true, roles: ["member", "owner"] });
   await signInTo(page, owner, "/admin/settings/sign-in");
-  await expect(page.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
-  const address = await page.getByLabel("Redirect address").inputValue();
+  // A card per provider the kernel has (Google, Discord and GitHub, decisions 0112 and 0113), each its own region.
+  const card = page.getByRole("region", { name: "Google", exact: true });
+  const discord = page.getByRole("region", { name: "Discord", exact: true });
+  await expect(card.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
+  expect(new URL(await discord.getByLabel("Redirect address").inputValue()).pathname).toBe("/api/auth/oauth/discord/callback");
+  const github = page.getByRole("region", { name: "GitHub", exact: true });
+  expect(new URL(await github.getByLabel("Redirect address").inputValue()).pathname).toBe("/api/auth/oauth/github/callback");
+  const address = await card.getByLabel("Redirect address").inputValue();
   expect(new URL(address).pathname).toBe("/api/auth/oauth/google/callback");
-  await page.getByRole("button", { name: "Copy the address" }).click();
+  await card.getByRole("button", { name: "Copy the address" }).click();
   await expect(page.getByText("The address is copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
 
@@ -122,11 +128,11 @@ test("the owner finds the address to register and saves Google's keys in Setting
     return route.fulfill({ status: 204 });
   });
   await page.route("**/api/kernel/admin/oauth", (route) => route.fulfill({ json: removed ? off : on }));
-  await page.getByLabel("Client id").fill("123.apps.test");
-  await page.getByLabel("Client secret").fill("typed-secret-e2e");
-  await page.getByRole("button", { name: "Save the keys" }).click();
-  await expect(page.getByText("Google is on, with the keys saved here.")).toBeVisible();
-  await expect(page.getByLabel("Replace the client secret")).toHaveValue("");
+  await card.getByLabel("Client id").fill("123.apps.test");
+  await card.getByLabel("Client secret").fill("typed-secret-e2e");
+  await card.getByRole("button", { name: "Save the keys" }).click();
+  await expect(card.getByText("Google is on, with the keys saved here.")).toBeVisible();
+  await expect(card.getByLabel("Replace the client secret")).toHaveValue("");
   expect(await page.content()).not.toContain("typed-secret-e2e");
   for (const size of [
     { width: 1440, height: 900 },
@@ -139,16 +145,16 @@ test("the owner finds the address to register and saves Google's keys in Setting
       expect(await axe(page), `${name} at ${String(size.width)}`).toEqual([]);
     }
   }
-  await page.getByRole("button", { name: "Remove the saved keys" }).click();
+  await card.getByRole("button", { name: "Remove the saved keys" }).click();
   const asked = page.getByRole("dialog", { name: "Remove Google's keys?" });
   await expect(asked).toBeVisible();
   expect(await axe(page)).toEqual([]);
   await asked.getByRole("button", { name: "Remove the keys" }).click();
   await expect(page.getByText("Google's saved keys are removed.")).toBeVisible();
   await expect(asked).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
-  await expect(page.getByLabel("Client id")).toHaveValue("");
-  await expect(page.getByRole("button", { name: "Remove the saved keys" })).toBeHidden();
+  await expect(card.getByRole("status").filter({ hasText: "Google is off." })).toBeVisible();
+  await expect(card.getByLabel("Client id")).toHaveValue("");
+  await expect(card.getByRole("button", { name: "Remove the saved keys" })).toBeHidden();
 });
 
 // --- the boards ---------------------------------------------------------------
@@ -215,6 +221,43 @@ for (const size of [
       expect(over.height).toBeCloseTo(54, 1);
       expect(gap(over, await boxOf(page.locator(".mf-or"), "or"))).toBeCloseTo(22, 1);
       expect((await boxOf(page.locator(".mf-auth-form"), "The form")).y).toBeGreaterThan(over.y);
+    });
+
+    test("Discord's button: its Blurple and its own white Symbol, under Google's (KS12)", async ({ page }) => {
+      await page.route("**/api/auth/oauth/providers", (route) =>
+        route.fulfill({ json: { providers: [{ id: "google", name: "Google" }, { id: "discord", name: "Discord" }] } }),
+      );
+      await page.goto("/sign-in");
+      const google = page.getByRole("link", { name: "Continue with Google" });
+      const discord = page.getByRole("link", { name: "Continue with Discord" });
+      await expect(discord).toBeVisible();
+      for (const [name, canvas] of Object.entries(THEMES)) {
+        await theme(page, name, canvas);
+        for (const state of ["at rest", "hovered"]) {
+          if (state === "hovered") await discord.hover();
+          expect(await styleOf(discord, ["background-color", "border-top-color", "border-top-width", "color", "font-size", "font-weight", "column-gap"]), `${name}, ${state}`).toEqual({
+            "background-color": "rgb(88, 101, 242)",
+            "border-top-color": "rgb(88, 101, 242)",
+            "border-top-width": "1px",
+            color: "rgb(255, 255, 255)",
+            "font-size": "17px",
+            "font-weight": "600",
+            "column-gap": "10px",
+          });
+        }
+        await page.mouse.move(0, 0);
+        expect(await axe(page), name).toEqual([]);
+      }
+      const above = await boxOf(google, "Google's button");
+      const button = await boxOf(discord, "Discord's button");
+      expect(button.height).toBeCloseTo(54, 1);
+      expect(button.width).toBeCloseTo(above.width, 1);
+      expect(gap(above, button)).toBeCloseTo(12, 1);
+      const mark = discord.locator("img");
+      expect(await mark.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+      const symbol = await boxOf(mark, "Discord's Symbol");
+      expect([symbol.width, symbol.height]).toEqual([20, 20]);
+      expect(gap(button, await boxOf(page.locator(".mf-or"), "or"))).toBeCloseTo(22, 1);
     });
 
     test("a notice in the site's type, over the ways in", async ({ page }) => {

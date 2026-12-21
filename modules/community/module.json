@@ -1,7 +1,7 @@
 {
   "id": "community",
   "name": "Community",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "status": "experimental",
   "category": "community",
   "summary": "Live channels where members talk, reply in threads and mention each other, and direct messages between members",
@@ -23,7 +23,7 @@
   "permissions": [
     {
       "key": "community.channel.manage",
-      "description": "Make, change, order and archive the channels, and change community's settings",
+      "description": "Make, change, order and archive the channels, and pin messages in any of them",
       "default_roles": [
         "admin",
         "editor"

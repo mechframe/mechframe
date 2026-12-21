@@ -401,6 +401,30 @@ describe("a conversation", () => {
     expect(await screen.findByText("Words of d2")).toBeInTheDocument();
   });
 
+  it("reads the conversation again once the socket joins, after a first read still on its way", async () => {
+    let reads = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    open({
+      [dmsOf(C1)]: () => {
+        reads += 1;
+        return reads === 1 ? new Promise<Answer>((done) => (finish = done)) : page([message("d1"), message("d2")]);
+      },
+    });
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    const live = await socket();
+    live.open();
+    await waitFor(() => {
+      expect(reads).toBe(1);
+    });
+    // d2 was sent after the server answered that read and before the socket joined: no socket heard it.
+    live.hear({ type: "online", people: [], count: 0 });
+    act(() => {
+      finish(page([message("d1")]));
+    });
+    expect(await screen.findByText("Words of d1")).toBeInTheDocument();
+    expect(await screen.findByText("Words of d2")).toBeInTheDocument();
+  });
+
   it("shows no one online across a block, though the socket names them (CM28), and no dot on the head's mark (CM24)", async () => {
     open({}, conversation(C1, { blocked: true, with: { id: ANA, name: "Ana", badge: "Fan", page: null, online: false } }));
     const shown = renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
@@ -569,6 +593,63 @@ describe("a conversation", () => {
     FakeSocket.made[1]?.open();
     expect(await screen.findByText("Fixed meanwhile")).toBeInTheDocument();
     expect(screen.getByText("Words of d1")).toBeInTheDocument();
+  });
+
+  it("lets a read cancelled for a newer one write nothing when its old answer comes (CodeRabbit on #281)", async () => {
+    const PLACE = `${String(1_764_000_000_000_001)}.${"1".padStart(32, "0")}`;
+    let reads = 0;
+    let earlier = 0;
+    let finish: (answer: Answer) => void = () => undefined;
+    const newest: Answer = { status: 200, body: { items: [message("d1")], before: PLACE } };
+    open({
+      [dmsOf(C1)]: (request) => {
+        if (new URL(request.url).searchParams.get("before")) {
+          earlier += 1;
+          // The second read of the earlier page is the newer read's: e1 was edited before it.
+          return page([message("e1", { html: earlier === 2 ? "<p>Better words</p>" : "<p>First words</p>", edited: earlier === 2 })]);
+        }
+        reads += 1;
+        if (reads === 2) {
+          return new Promise<Answer>((resolve) => {
+            finish = resolve;
+          });
+        }
+        return newest;
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    expect(await screen.findByText("Words of d1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("First words")).toBeInTheDocument();
+    // A: the join reads the conversation again, its answer held.
+    const live = await socket();
+    live.open();
+    live.hear({ type: "online", people: [], count: 0 });
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    // B: a reconnect reads it again while A is on its way, which cancels A, and B finishes first.
+    act(() => {
+      live.onclose?.({ code: 1006 });
+    });
+    await waitFor(
+      () => {
+        expect(FakeSocket.made.length).toBe(2);
+      },
+      { timeout: 3000 },
+    );
+    FakeSocket.made[1]?.open();
+    expect(await screen.findByText("Better words")).toBeInTheDocument();
+    // A's answer comes after all, and it reads on down to the earlier page: older words.
+    act(() => {
+      finish(newest);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    // Cancelled, it read no earlier page (cubic on #281): the first one's and B's alone.
+    expect(earlier).toBe(2);
+    expect(screen.getByText("Better words")).toBeInTheDocument();
+    expect(screen.queryByText("First words")).toBeNull();
   });
 
   it("says the reader's typing over the socket, naming the conversation", async () => {

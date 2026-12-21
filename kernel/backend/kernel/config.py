@@ -208,6 +208,14 @@ class KernelConfig(BaseSettings):
     #: sign-in page offers no Google button.
     oauth_google_client_id: str = ""
     oauth_google_client_secret: SecretStr = SecretStr("")
+    #: Signing in with Discord (decision 0112): the owner's Discord app's
+    #: client id and secret, as Google's are.
+    oauth_discord_client_id: str = ""
+    oauth_discord_client_secret: SecretStr = SecretStr("")
+    #: Signing in with GitHub (decision 0113): the owner's GitHub OAuth app's
+    #: client id and secret, as Google's are.
+    oauth_github_client_id: str = ""
+    oauth_github_client_secret: SecretStr = SecretStr("")
 
     rate_limit_enabled: bool = True
     #: Where counts live: memory:// for one process, redis://… once a site

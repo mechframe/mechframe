@@ -10,7 +10,9 @@
 // right; while it can't connect, they're read every 20 seconds. A channel the server
 // refuses (4403, 4404) is read again at once and watched again only once a read newer
 // than the refusal still has it on screen. Each frame about a channel names it, and one
-// for a channel no longer on screen is dropped.
+// for a channel no longer on screen is dropped. Once the server has the watch it says
+// `watching`, and the page and an open thread are read again, for what was sent between
+// their read and the watch (0.4.2).
 //
 // Direct messages (0.2.0) need no watch: a signed-in socket hears its account's
 // `dm.new`, `dm.changed`, `dm.gone` and `dm.read`, put in place in the conversation's,
@@ -28,7 +30,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "@/kernel";
 
 import { LIVE, SAID_FOR, TICKET, api, keys, sooner, type Earlier, type MessageView, type Messages, type Online, type Pins, type Said, type ThreadView } from "./api";
-import { hearCount, hearPins, readChannelsAgain, readDmsAgain, readPinsAgain } from "./reads";
+import { hearCount, hearPins, readAllAgain, readChannelsAgain, readDmsAgain, readPinsAgain } from "./reads";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 export type Typing = { name: string; thread: string | null };
@@ -55,6 +57,7 @@ type Heard =
   | { type: "channels.changed" }
   | { type: "channel.count"; channel: string; unread: number }
   | { type: "channel.pins"; channel: string; pins: number }
+  | { type: "watching"; channel: string }
   | { type: "ping"; n: number };
 
 /** What a signed-in socket hears of its account's direct messages. */
@@ -378,8 +381,17 @@ export function useLive(slug: string | null, thread: string | null, readAt = 0) 
             // The channels too, for a member's unread counts and how many are pinned in each
             // (a visitor's as well: CodeRabbit on #261).
             inHub = true;
-            void client.invalidateQueries({ queryKey: ["community", "dms"] });
+            // A conversation on its first read is let finish first: that answer may be from
+            // before what the socket missed (0.4.2).
+            readAllAgain(client, ["community", "dms"]);
             readChannelsAgain(client);
+          }
+        } else if (heard.type === "watching") {
+          // The server has the watch: what's sent from now on comes here, and what was sent
+          // between the page's read and the watch is read again, the open thread's too (0.4.2).
+          if (heard.channel === watching.current) {
+            readAllAgain(client, keys.page(heard.channel));
+            if (threadRef.current) readAllAgain(client, keys.thread(threadRef.current));
           }
         } else if (isDm(heard)) {
           // A direct message's: wherever the reader is, with no watch.

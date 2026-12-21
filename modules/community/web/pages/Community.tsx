@@ -30,7 +30,7 @@ import { caughtUp, typingWords, useLive, type Typing } from "../live";
 import { Message } from "../Message";
 import { CardsContext, PersonCard, PersonName, type Cards } from "../Person";
 import { PinsButton, PinsList } from "../Pins";
-import { MOST_UNREAD, newLineAt, recount, useMarkRead, usePhone, useTabVisible } from "../reads";
+import { MOST_UNREAD, newLineAt, readTurn, recount, useMarkRead, usePhone, useTabVisible } from "../reads";
 import { useStickToEnd } from "../stick";
 import { initials, timedOutWords } from "../words";
 import "../community.css";
@@ -204,6 +204,8 @@ export default function Community() {
     queryKey: keys.page(readable ?? ""),
     queryFn: async (): Promise<PageRead> => {
       const slug = readable ?? "";
+      // Replaced by a newer read (`readAllAgain`, a reconnect), which cancels this one.
+      const gone = readTurn(client, keys.page(slug));
       const started = Date.now();
       const fresh = await readPage(slug);
       // Read again (a reconnect), the earlier pages the reader loaded are read again too, back to
@@ -217,7 +219,7 @@ export default function Community() {
       while (now !== undefined && now !== had) {
         had = now;
         const boundary = had.before;
-        while (before && (boundary === null || newerPlace(before, boundary))) {
+        while (before && !gone() && (boundary === null || newerPlace(before, boundary))) {
           const older = await readPage(slug, before);
           items = [...older.items, ...items];
           before = older.before;
@@ -225,6 +227,9 @@ export default function Community() {
         now = client.getQueryData<Earlier>(keys.earlier(slug));
       }
       if (Date.now() - started > SAID_FOR) throw new Error("The messages took too long to come.");
+      // Replaced, it runs on, but its answer may be older than the newer read's: it reads no
+      // more pages and writes nothing (CodeRabbit and cubic on #281).
+      if (gone()) throw new Error("Read again since.");
       // What the socket said while this was on its way stays: what went, edits and new messages.
       const caught = caughtUp(client, slug, started, fresh.items, items);
       if (had) client.setQueryData<Earlier>(keys.earlier(slug), { items: caught.older, before });

@@ -3,8 +3,8 @@
 sign-in carries through the provider, and the code's exchange with the ID
 token's checks. The routes are in `oauth_routes.py`.
 
-**Providers.** Google in step 9 (`PROVIDERS`); Apple, Microsoft, GitHub and
-Discord follow, each its own small change. A provider is on when it has a
+**Providers.** Google in step 9, Discord (decision 0112) and GitHub
+(decision 0113) (`PROVIDERS`); Apple and Microsoft follow, each its own small change. A provider is on when it has a
 client id and secret: a pair the owner saved in Settings → Sign-in (the
 section `kernel.oauth`, its secret sealed) wins, else the host's
 `OAUTH_<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET`, as the AI key does
@@ -26,6 +26,10 @@ for its signature against the provider's published keys (RS256 only), its
 issuer, audience, expiry and nonce, by the kernel's clock. Every call goes
 through `use_transport`'s transport when one is set (the harness's fake), as
 payments' calls to Stripe do (decision 0086); each waits `TIMEOUT_SECONDS`.
+A provider that isn't OpenID (Discord, GitHub) gives no ID token: who signed in is
+read from its own address for that (`userinfo_url`) with the access token
+this exchange was given, server to server, so nothing the browser carried
+can stand in for it; each such provider has its reader in `_READERS`.
 A failure is a `Refused` with a short reason for the audit log, never the
 provider's own words or a key.
 
@@ -37,6 +41,7 @@ from __future__ import annotations
 import re
 import secrets
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -89,6 +94,9 @@ class Provider:
     jwks_uri: str | None
     userinfo_url: str | None
     scopes: tuple[str, ...]
+    #: How the client proves itself at `token_url`: HTTP Basic, or its id and
+    #: secret in the form's body (GitHub).
+    token_auth: str = "client_secret_basic"  # noqa: S105 - a method's name
 
 
 GOOGLE = Provider(
@@ -103,8 +111,37 @@ GOOGLE = Provider(
     scopes=("openid", "email", "profile"),
 )
 
-#: The providers a site can switch on, by id.
-PROVIDERS: dict[str, Provider] = {GOOGLE.id: GOOGLE}
+DISCORD = Provider(
+    id="discord",
+    name="Discord",
+    # Discord publishes an OpenID document, but its docs name no ID token's
+    # claims: who signed in is read from `/users/@me`, as they document it.
+    openid=False,
+    authorize_url="https://discord.com/oauth2/authorize",
+    token_url="https://discord.com/api/oauth2/token",  # noqa: S106 - an address, not a secret
+    issuers=(),
+    jwks_uri=None,
+    userinfo_url="https://discord.com/api/v10/users/@me",
+    scopes=("identify", "email"),
+)
+
+GITHUB = Provider(
+    id="github",
+    name="GitHub",
+    # An OAuth app: no ID token. Who signed in is `/user`; the address is
+    # the verified primary one of `/user/emails` (SPEC 14.3).
+    openid=False,
+    authorize_url="https://github.com/login/oauth/authorize",
+    token_url="https://github.com/login/oauth/access_token",  # noqa: S106 - an address, not a secret
+    issuers=(),
+    jwks_uri=None,
+    userinfo_url="https://api.github.com/user",
+    scopes=("user:email",),
+    token_auth="client_secret_post",  # noqa: S106 - a method's name
+)
+
+#: The providers a site can switch on, by id, in the order the pages list them.
+PROVIDERS: dict[str, Provider] = {GOOGLE.id: GOOGLE, DISCORD.id: DISCORD, GITHUB.id: GITHUB}
 
 
 @dataclass(frozen=True)
@@ -148,15 +185,19 @@ class OAuthSettings(BaseModel):
 
     google_client_id: str = Field(default="", max_length=MAX_CLIENT_ID)
     google_client_secret: SecretStr | None = None
+    discord_client_id: str = Field(default="", max_length=MAX_CLIENT_ID)
+    discord_client_secret: SecretStr | None = None
+    github_client_id: str = Field(default="", max_length=MAX_CLIENT_ID)
+    github_client_secret: SecretStr | None = None
 
-    @field_validator("google_client_id")
+    @field_validator("google_client_id", "discord_client_id", "github_client_id")
     @classmethod
     def _could_be_an_id(cls, value: str) -> str:
         if value and (problem := key_problem(value, "client id")) is not None:
             raise ValueError(problem)
         return value
 
-    @field_validator("google_client_secret")
+    @field_validator("google_client_secret", "discord_client_secret", "github_client_secret")
     @classmethod
     def _could_be_a_secret(cls, value: SecretStr | None) -> SecretStr | None:
         if value is not None and (
@@ -440,7 +481,7 @@ def _client(provider: Provider, keys: Keys, redirect: str) -> AsyncOAuth2Client:
         scope=" ".join(provider.scopes),
         redirect_uri=redirect,
         code_challenge_method="S256",
-        token_endpoint_auth_method="client_secret_basic",  # noqa: S106 - a method's name
+        token_endpoint_auth_method=provider.token_auth,
         **extra,
     )
 
@@ -542,7 +583,10 @@ async def exchange(
         except Exception as error:  # the network, or an answer that isn't a token
             raise Refused(f"token_failed:{type(error).__name__}") from None
         if not provider.openid:
-            raise Refused("not_openid")  # GitHub and Discord come with their own reading
+            reader = _READERS.get(provider.id)
+            if reader is None:
+                raise Refused("not_openid")
+            return await reader(client, provider)
         id_token = token.get("id_token")
         if not isinstance(id_token, str) or not id_token:
             raise Refused("no_id_token")
@@ -550,15 +594,135 @@ async def exchange(
     subject = found.get("sub")
     if not isinstance(subject, str) or not subject or len(subject) > 255:
         raise Refused("id_token_sub")
-    email = found.get("email")
-    email = email.strip() if isinstance(email, str) and 3 <= len(email.strip()) <= 320 else None
+    email = _email(found.get("email"))
     verified = found.get("email_verified")
     # Google writes a boolean; some providers write the word.
     is_verified = verified is True or (isinstance(verified, str) and verified == "true")
-    name = found.get("name")
     return Claims(
         subject=subject,
         email=email,
         email_verified=bool(email) and is_verified,
-        name=name.strip()[:120] if isinstance(name, str) and name.strip() else None,
+        name=_name(found.get("name")),
     )
+
+
+def _email(value: Any) -> str | None:
+    return value.strip() if isinstance(value, str) and 3 <= len(value.strip()) <= 320 else None
+
+
+def _name(value: Any) -> str | None:
+    return value.strip()[:120] if isinstance(value, str) and value.strip() else None
+
+
+async def _read(
+    client: AsyncOAuth2Client,
+    url: str | None,
+    what: str,
+    headers: dict[str, str] | None = None,
+    params: dict[str, int] | None = None,
+) -> Any:
+    """The provider's JSON answer at `url`, read with the access token the
+    exchange just gave (the client holds it and sends it as a bearer). A
+    refusal's reason starts with `what`: `user` for who signed in."""
+    if url is None:
+        raise Refused(f"no_{what}_address")
+    try:
+        response = await client.get(url, headers=headers, params=params, timeout=TIMEOUT_SECONDS)
+    except Exception as error:  # the network: a failure to show, not a 500
+        raise Refused(f"{what}_failed:{type(error).__name__}") from None
+    if response.status_code != 200:
+        raise Refused(f"{what}_refused")
+    try:
+        return response.json()
+    except ValueError:
+        raise Refused(f"{what}_unreadable") from None
+
+
+#: A Discord id: a snowflake, a 64-bit number written in digits.
+_DISCORD_ID = re.compile(r"[0-9]{1,20}")
+
+
+async def _discord(client: AsyncOAuth2Client, provider: Provider) -> Claims:
+    """Who signed in with Discord, from `/users/@me` with the `identify` and
+    `email` scopes: its `id`; its `email`, verified only when `verified` is
+    JSON's true (an account made with a phone alone has none); its
+    `global_name`, else its `username`."""
+    found = await _read(client, provider.userinfo_url, "user")
+    if not isinstance(found, dict):
+        raise Refused("user_unreadable")
+    subject = found.get("id")
+    if not isinstance(subject, str) or _DISCORD_ID.fullmatch(subject) is None:
+        raise Refused("user_id")
+    email = _email(found.get("email"))
+    return Claims(
+        subject=subject,
+        email=email,
+        email_verified=bool(email) and found.get("verified") is True,
+        name=_name(found.get("global_name")) or _name(found.get("username")),
+    )
+
+
+#: Where GitHub lists an account's addresses (the `user:email` scope), and the
+#: REST API's version every read asks for, with its media type.
+GITHUB_EMAILS = "https://api.github.com/user/emails"
+GITHUB_API_VERSION = "2026-03-10"
+_GITHUB_HEADERS = {
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": GITHUB_API_VERSION,
+}
+#: A GitHub id is a positive 64-bit integer.
+_GITHUB_MAX_ID = 2**63 - 1
+#: `/user/emails` comes in pages, 30 unless asked, 100 at most. They're read
+#: 100 at a time until the primary address is found, ten pages at most.
+GITHUB_EMAILS_PER_PAGE = 100
+GITHUB_EMAILS_PAGES = 10
+
+
+async def _github_primary(client: AsyncOAuth2Client) -> dict[str, Any] | None:
+    """The entry of `/user/emails` marked primary, read page by page: a page
+    shorter than a full one is the last."""
+    for page in range(1, GITHUB_EMAILS_PAGES + 1):
+        listed = await _read(
+            client,
+            GITHUB_EMAILS,
+            "emails",
+            _GITHUB_HEADERS,
+            {"per_page": GITHUB_EMAILS_PER_PAGE, "page": page},
+        )
+        if not isinstance(listed, list):
+            raise Refused("emails_unreadable")
+        for each in listed:
+            if isinstance(each, dict) and each.get("primary") is True:
+                return each
+        if len(listed) < GITHUB_EMAILS_PER_PAGE:
+            return None
+    return None
+
+
+async def _github(client: AsyncOAuth2Client, provider: Provider) -> Claims:
+    """Who signed in with GitHub: `/user`'s `id` (a number, kept as digits)
+    and its `name`, else its `login`; and the address, only the one
+    `/user/emails` marks primary, verified only when GitHub says `verified`
+    is true (SPEC 14.3): `/user`'s own `email` is the public one, which
+    proves nothing, and no other address in the list counts."""
+    found = await _read(client, provider.userinfo_url, "user", _GITHUB_HEADERS)
+    if not isinstance(found, dict):
+        raise Refused("user_unreadable")
+    subject = found.get("id")
+    if type(subject) is not int or not 0 < subject <= _GITHUB_MAX_ID:
+        raise Refused("user_id")
+    primary = await _github_primary(client)
+    email = _email(primary.get("email")) if primary is not None else None
+    return Claims(
+        subject=str(subject),
+        email=email,
+        email_verified=bool(email) and primary is not None and primary.get("verified") is True,
+        name=_name(found.get("name")) or _name(found.get("login")),
+    )
+
+
+#: How each provider that isn't OpenID says who signed in.
+_READERS: dict[str, Callable[[AsyncOAuth2Client, Provider], Awaitable[Claims]]] = {
+    DISCORD.id: _discord,
+    GITHUB.id: _github,
+}
