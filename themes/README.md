@@ -90,12 +90,13 @@ Rendered contrast is checked by axe, in Playwright (`kernel/tests/e2e/parity.spe
 
 ## Optional tokens
 
-A theme names these when it wants its own; the kernel has a fallback for each.
+A theme names these when it wants its own; the kernel, or the module that reads one, has a fallback for each.
 
 | Token | What it's for | Without it |
 | --- | --- | --- |
 | `ext.art-glow.inner` | The middle of the glow behind the sign-in pages' art | `color.focus` at 26% |
 | `ext.art-glow.outer` | The same glow, 60% of the way out | `color.focus` at 10% |
+| `ext.community-title.fit` | community's headings on a phone: how many of its own sizes "COMMUNITY" takes in the theme's display face, a number | 7.5, the fallback fonts' |
 
 ## Adding a theme
 

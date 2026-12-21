@@ -4,8 +4,9 @@
 
 - Fixed: **a Fire count of ten or more no longer moves a message's actions and the messages under it** as it comes. The place held while the counts are on their way is two figures wide, and a count, once come, holds two figures' room (tabular figures), so one figure or two sit in the same place (the owner's pick, 2026-12-19).
 - Changed: **the Community and Messages headings fit their room on a phone.** At the board's 64px, "COMMUNITY" needs 420 to 451px in the fallback fonts and a 390px window gives the hero 350, so it ran past the page's edge. Its size is now the board's 64px at the least, except where the hero's room is less: then it's as large as one line takes, `(100vw - 40px) / 7.5` (the owner's pick, 2026-12-19). From about 520px up nothing changes.
+- Added: **the theme's own fit for those headings**, the optional token `ext.community-title.fit` (`themes/README.md`): how many of its own sizes "COMMUNITY" takes in the theme's display face, 7.5 without it. A theme whose display face is narrower names its own (Big Shoulders about 5.05), and the heading keeps the board's 64px wherever that fits (VM Website's CM41, the owner's pick, 2026-12-21). Neither of MechFrame's themes names it: neither ships its display face.
 - **To upgrade:** copy the module's files again over the site's. There's no migration, and no answer changes.
-- Each change's check, in `tests/e2e/boards.spec.ts`, was seen failing first: a count of 12 beside one of 3, at 360 to 1440px; the heading against the hero's room at 320 to 600px, both themes.
+- Each change's check, in `tests/e2e/boards.spec.ts`, was seen failing first: a count of 12 beside one of 3, at 360 to 1440px; the heading against the hero's room at 320 to 600px, both themes; and the heading with a fit of 5 named, at 320, 390 and 520px, both themes.
 
 ## 0.4.2
 

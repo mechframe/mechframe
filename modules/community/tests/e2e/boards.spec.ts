@@ -473,8 +473,10 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // CM1: the board's display heading, its lead at 20px, Join free and Sign in beside the lead.
       const heading = page.getByRole("heading", { level: 1, name: "Community" });
       await expect(heading).toBeVisible();
-      // The board's 64px at the least, but smaller where the hero's room is less (the owner's pick, 2026-12-19).
-      const h1Size = Math.min(132, Math.max(Math.min(64, (size.width - 40) / 7.5), size.width * 0.09));
+      // The board's 64px at the least, but smaller where the hero's room is less (the owner's pick, 2026-12-19),
+      // by the theme's own fit where it names one (CM41), else the fallback fonts' 7.5.
+      const fit = Number((await heading.evaluate((node) => getComputedStyle(node).getPropertyValue("--mf-ext-community-title-fit"))).trim() || "7.5");
+      const h1Size = Math.min(132, Math.max(Math.min(64, (size.width - 40) / fit), size.width * 0.09));
       expect.soft(await styleOf(heading, ["font-family", "font-weight", "text-transform"]), at).toEqual({ "font-family": display, "font-weight": "900", "text-transform": "uppercase" });
       expect.soft(await px(heading, "font-size"), at).toBeCloseTo(h1Size, 1);
       expect.soft(await px(heading, "line-height"), at).toBeCloseTo(h1Size * 0.86, 1);
@@ -1572,6 +1574,37 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         expect.soft(lines, `${at}: one line`).toBe(1);
         expect.soft(left, `${at}: its left`).toBeGreaterThanOrEqual(from - 0.5);
         expect.soft(right, `${at}: its right`).toBeLessThanOrEqual(to + 0.5);
+      }
+    }
+  });
+
+  // CM41 (VM Website's measure of #284, the owner's pick, 2026-12-21): the fit is the theme's. A theme
+  // whose display face is narrower names how many of its sizes the heading's word takes
+  // (`ext.community-title.fit`), and the heading keeps the board's 64px wherever that fits.
+  test(`a theme's own fit sizes the heading, and without one the fallback fonts' 7.5 (${name})`, async ({ page }) => {
+    const scene: Scene = { member: true, directMessages: true, dms: {} };
+    await standIns(page, () => scene);
+    await signInMember(page, "community-boards-fit");
+    const sized = (width: number, fit: number) => Math.min(132, Math.max(Math.min(64, (width - 40) / fit), width * 0.09));
+    for (const [path, heading] of [
+      ["/community", "Community"],
+      ["/community/messages", "Messages"],
+    ] as const) {
+      for (const width of [320, 390, 520]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await theme(page, name, canvas);
+        const title = page.getByRole("heading", { level: 1, name: heading });
+        await expect(title).toBeVisible();
+        const at = `${heading} at ${String(width)}px`;
+        expect.soft(await px(title, "font-size"), `${at}, no fit named`).toBeCloseTo(sized(width, 7.5), 1);
+        await page.evaluate(() => {
+          document.documentElement.style.setProperty("--mf-ext-community-title-fit", "5");
+        });
+        expect.soft(await px(title, "font-size"), `${at}, a fit of 5`).toBeCloseTo(sized(width, 5), 1);
+        await page.evaluate(() => {
+          document.documentElement.style.removeProperty("--mf-ext-community-title-fit");
+        });
       }
     }
   });

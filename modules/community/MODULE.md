@@ -68,6 +68,10 @@ OPTIONS: dict[str, object] = {
 }
 ```
 
+The theme's option:
+
+- `ext.community-title.fit` (optional, `themes/README.md`): how many of its own sizes the Community and Messages headings' word takes in the theme's display face. Below about 520px the heading is the board's 64px unless the hero's room is less, then `(100vw - 40px) / fit`. Without it, 7.5, "COMMUNITY" in the fallback fonts. A theme whose display face it loads is narrower names its own (Big Shoulders about 5.05), so the heading keeps 64px wherever that fits.
+
 ## Install notes
 
 `mechframe add community`. It requires no module; a channel announces another module's type once that module gives it through `refs.py` and `kernel.lifecycle`. The socket needs nothing new on the host: each web process opens one more Postgres connection while it has sockets. In development the site's Vite proxy carries the socket (`ws: true`, in the template since 0.1.0); a site made before then adds it.
