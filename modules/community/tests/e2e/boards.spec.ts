@@ -1683,7 +1683,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
         const read = (url: URL) => url.pathname === "/api/reactions";
         let parts = 0;
         let reads = 0;
-        // One figure and two, in turn: a count of ten or more holds the same place (M34).
+        // One figure and two, in turn: a count of 10 to 99 holds the same place (M34).
         let served = 0;
         await page.route(part, async (route) => {
           parts += 1;

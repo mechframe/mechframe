@@ -2144,7 +2144,7 @@
 }
 
 /* CM38: that chip's place while it's on its way, as wide as one with two figures, so what's
-   beside it and under it doesn't move when it comes, with ten or more too (the owner's pick,
+   beside it and under it doesn't move when it comes, with 10 to 99 too (the owner's pick,
    2026-12-19). Come, it's as if this box weren't there, and its count holds two figures. */
 .mf-community-fire {
   display: contents;
