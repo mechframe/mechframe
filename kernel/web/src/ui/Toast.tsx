@@ -6,8 +6,9 @@
  * A note goes after `TOAST_MS`, but stays while the pointer is over it or the
  * keyboard is in it (WCAG 2.2.1); a failure stays until it's closed. Each has
  * its own Close, named by its words, which gives focus to `returnTo` when the
- * note has one (the control the note's action began from); without one, in a
- * dialog, to where the focus came into the note from there, else the dialog's heading.
+ * note has one (the control the note's action began from). Without one, in a
+ * dialog, it gives focus to the control the focus came into the note from, if
+ * that's still in the dialog, else to the dialog's heading.
  *
  * `useToast()` gives `toast({tone, text})`; the provider is in every page's
  * tree (`KernelProviders`), and draws the notes at the end of the body. A note is for news only: anything the person must
