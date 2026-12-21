@@ -360,6 +360,50 @@ describe("a note while a modal dialog is open (M33's leftover)", () => {
     expect(screen.queryByText("Colour picked")).toBeNull();
   });
 
+  // VM Website's KS13: a note's Close took the focus with it as the note went, to the page's
+  // body, and a Tab brought it back into the dialog. jsdom moves no focus off a node it
+  // removes and says no blur either, so each reads where the focus is after the Close.
+  it("gives the focus back into the dialog when a note there is closed, to where it came from (KS13)", () => {
+    render(
+      <ToastProvider>
+        <Editor />
+      </ToastProvider>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit role" });
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    act(() => {
+      save.focus();
+    });
+    fireEvent.click(save);
+    const close = within(dialog).getByRole("button", { name: "Close: It couldn't be saved" });
+    act(() => {
+      close.focus();
+    });
+    fireEvent.click(close);
+    expect(screen.queryByText("It couldn't be saved")).toBeNull();
+    expect(document.activeElement).toBe(save);
+  });
+
+  it("gives it to the dialog's heading when the focus came from nowhere in it (KS13)", () => {
+    render(
+      <ToastProvider>
+        <Editor />
+      </ToastProvider>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit role" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    act(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    const close = within(dialog).getByRole("button", { name: "Close: It couldn't be saved" });
+    act(() => {
+      close.focus();
+    });
+    fireEvent.click(close);
+    expect(screen.queryByText("It couldn't be saved")).toBeNull();
+    expect(document.activeElement).toBe(within(dialog).getByRole("heading", { name: "Edit role" }));
+  });
+
   it("keeps a note's own time as a dialog opens over it and closes (cubic on #283)", () => {
     vi.useFakeTimers();
     function Later() {

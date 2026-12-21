@@ -484,6 +484,21 @@ test("a note shown while a dialog is open is drawn over it, at the window's top,
   }
 });
 
+test("a note's Close in a dialog gives the focus back to where it came from there, not the page's body (KS13)", async ({ page }) => {
+  // VM Website's KS13: the focus went with the note, to the body the dialog leaves inert.
+  await open(page, "machined-light", THEMES["machined-light"]);
+  await page.getByRole("button", { name: "Open a dialog" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete this role?" });
+  const tryIt = dialog.getByRole("button", { name: "Try it" });
+  await tryIt.focus();
+  await page.keyboard.press("Enter");
+  const close = dialog.getByRole("button", { name: "Close: It couldn't be deleted. Try again." });
+  await close.focus();
+  await page.keyboard.press("Enter");
+  await expect(close).toHaveCount(0);
+  await expect(tryIt).toBeFocused();
+});
+
 test("the save bar keeps its room below what scrolls, so Tab never leaves a control under it (WCAG 2.4.11)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 });
   await open(page, "machined-light", THEMES["machined-light"]);

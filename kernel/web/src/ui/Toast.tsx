@@ -6,7 +6,9 @@
  * A note goes after `TOAST_MS`, but stays while the pointer is over it or the
  * keyboard is in it (WCAG 2.2.1); a failure stays until it's closed. Each has
  * its own Close, named by its words, which gives focus to `returnTo` when the
- * note has one (the control the note's action began from).
+ * note has one (the control the note's action began from). Without one, in a
+ * dialog, it gives focus to the control the focus came into the note from, if
+ * that's still in the dialog, else to the dialog's heading.
  *
  * `useToast()` gives `toast({tone, text})`; the provider is in every page's
  * tree (`KernelProviders`), and draws the notes at the end of the body. A note is for news only: anything the person must
@@ -100,6 +102,8 @@ function Note({ note, onClose, home }: { note: Shown; onClose: (id: number) => v
     return element;
   });
   const urgent = note.tone === "danger";
+  // Where the focus came into the note from, for its Close to give it back to in a dialog.
+  const cameFrom = useRef<HTMLElement | null>(null);
   useLayoutEffect(
     () =>
       home(note.id, place, urgent, () => {
@@ -125,8 +129,11 @@ function Note({ note, onClose, home }: { note: Shown; onClose: (id: number) => v
       onPointerLeave={() => {
         setHovered(false);
       }}
-      onFocus={() => {
+      onFocus={(event) => {
         setFocused(true);
+        const from = event.relatedTarget;
+        if (from instanceof HTMLElement && !event.currentTarget.contains(from)) cameFrom.current = from;
+        else if (!from) cameFrom.current = null;
       }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -139,7 +146,19 @@ function Note({ note, onClose, home }: { note: Shown; onClose: (id: number) => v
         aria-label={`Close: ${note.text}`}
         onClick={() => {
           onClose(note.id);
-          note.returnTo?.current?.focus();
+          const back = note.returnTo?.current;
+          if (back) {
+            back.focus();
+            return;
+          }
+          // In a dialog the focus would go with the note, to the page's body, which the dialog
+          // leaves inert (VM Website's KS13): back to where it came from in the dialog, else
+          // to its heading, which it focuses as it opens.
+          const dialog = place.closest("dialog");
+          if (!dialog) return;
+          const from = cameFrom.current;
+          if (from?.isConnected && dialog.contains(from)) from.focus();
+          else dialog.querySelector<HTMLElement>(".mf-dialog-title")?.focus();
         }}
       >
         <Icon name="close" />
