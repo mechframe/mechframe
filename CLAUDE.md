@@ -10,7 +10,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-19, M5f and M33; sign-in brought up to 2026-12-20)
+## Current state (2026-12-21, M5g and M34)
 
 - **v1.0 is at 88%** (55 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96), with one step of K2's left, step 9, outside sign-in: Google is in, backend and web (#235, #272, #275; decisions 0095 and 0111; `dev plans/contracts/k2-oauth.md`). Discord and GitHub are in too (#280, #285; decisions 0112 and 0113; kernel `0.1.0-dev.8`), and Discord's button is its Blurple with its own mark (#287, VM Website's KS12; `dev.9`). Apple and Microsoft are set aside by the owner (decision 0114). Left: the three on staging with the owner's keys. Step 11, deleting an account after a 14-day grace, is in (#241, decision 0096; `dev plans/contracts/k2-lifecycle.md`). Step 10's invites, an account with its role already set, are in (#251, #253, decision 0099; `dev plans/contracts/k2-invites-and-keys.md`); its API keys wait for the first thing that needs one, after v1.0.
@@ -23,7 +23,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - The slot `shop.order.actions`, drawn by `OrderActionParts`, puts other modules' actions on an order (#222, decision 0089).
   - A site leaves a module's account card off with `defineSite`'s `leaveOff: { "account.section": [ids] }` (#232, decision 0093), and puts its own pages in the account's pills with `accountPages` (#246, decision 0098; the account pages drawn to VM Website's boards, measured by it).
   - **The sign-in pages** are VM Website's Auth board, with PF4's admin menu order (#265), to `dev plans/contracts/signin-pages.md` (#266): a site's own mark, art, words and footer, `defineSite`'s `signIn` (#270, decision 0103); a Name, the news box and Send it again at sign-up (#271, decision 0104); Continue with Google and Connected accounts (#272, decision 0111).
-  - **Settings › Sign-in** is the owner's page for a provider's keys (#275), built like Settings › AI's key card: no board draws it, and VM Website hasn't taken it yet.
+  - **Settings › Sign-in** is the owner's page for a provider's keys (#275), built like Settings › AI's key card; VM Website has taken it, and its AdminSignIn board draws it now.
 - **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses, uploads and account pages (#153, #179, #229; decisions 0072, 0081 and 0090); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
@@ -31,11 +31,11 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | --- | --- |
   | media | 0.2.8 |
   | pages, blog, contact | 0.1.3, 0.1.12, 0.1.2 |
-  | embeds, campaigns, discography | 0.1.2, 0.1.3, 0.1.8 |
+  | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.8 |
   | audio-player, featured, social | 0.1.2, 0.2.4, 0.1.2 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.5, 0.1.5 |
-  | payments, shop, downloads | 0.1.6, 0.1.7, 0.1.8 |
-  | community | 0.4.1 |
+  | payments, shop, downloads | 0.1.6, 0.1.8, 0.1.8 |
+  | community | 0.4.2 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -48,23 +48,23 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - payments 0.1.0 (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217);
   - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates; 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards; 0.1.3 (#228, b7157bd), VM Website's board check of 0.1.1;
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232); 0.1.3 with shop 0.1.4, featured 0.2.3 and media 0.2.5 (#240, 35753a16, decision 0092), the side lane's: a delete can't race a new reference (`refs.find(pin=True)`, `refs.uses(deleting=True)`).
-  - shop 0.1.6 (#273), the side lane's: VM Website's SP10 to SP12, shop's public reads (`dev plans/contracts/shop-public-reads.md`); shop 0.1.7 with payments 0.1.6 (#274), SP13: Stripe's Back link ends the checkout and gives its stock back (`dev plans/contracts/shop-stock-hold.md`).
+  - shop 0.1.6 (#273), the side lane's: VM Website's SP10 to SP12, shop's public reads (`dev plans/contracts/shop-public-reads.md`); shop 0.1.7 with payments 0.1.6 (#274), SP13: Stripe's Back link ends the checkout and gives its stock back (`dev plans/contracts/shop-stock-hold.md`); shop 0.1.8 (#282), prices in US format.
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
-- **Next, main lane** (`dev plans/2026-12-19-next-session-m5g-google-staging.md`, until this session's close writes the next): Google, Discord and GitHub on staging with the owner's keys. No provider is next: Apple and Microsoft are set aside (decision 0114), and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
-- **Side lane** (next: `dev plans/2026-12-19-side-lane-m34-owner-picks.md`): the owner picks its job from M33's leftovers. What it landed in M33 (its Result: `dev plans/done/2026-12-17-side-lane-m33-small-faults.md`):
-  - community 0.4.1 (#267); the kit's notes over a site's header (#268); a new site's CI starts its own Postgres and refuses a date in the visitor's order (#269); shop 0.1.6 and 0.1.7 with payments 0.1.6 (#273, #274, above).
-  - Before: community 0.3.0 and 0.4.0, unread counts and pins (#259, #261, decisions 0106 and 0108), on 0.1.0's channels (#214, decision 0085) and 0.2.0's direct messages (#233); words that fit any site and US dates (#260, decision 0107, SPEC 8); CI's database by `python -m tools.ci_postgres` (#261); `kernel.people` (decision 0105); the kernel's asks #245 to #250 (decisions 0079, 0100 to 0102); #240, #242 and #229 (decisions 0092, 0097 and 0090).
+- **Next, main lane** (`dev plans/2026-12-21-next-session-m5h-staging-sign-in.md`): VM Website takes `main` on the owner's word, then Google, Discord and GitHub sign in on staging with the owner's keys, then the launch's other staging checks with the owner (step 2b's CORS and upload, Stripe's test order). No provider is next: Apple and Microsoft are set aside (decision 0114), and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
+- **Side lane** (next: `dev plans/2026-12-21-side-lane-m35-land-and-pick.md`): land #283 and #284 once VM Website has measured them, then the owner's pick. What it did in M34 (its Result is on #284's branch, in `dev plans/2026-12-19-side-lane-m34-owner-picks.md`):
+  - campaigns 0.1.4, `request_news`'s race (#279); community 0.4.2, nothing missed between a first read and the socket (#281); shop 0.1.8 (#282). Open: #283, the kit's notes over a modal dialog, and #284, community 0.4.3.
+  - Before: M33's #267 to #269, #273 and #274 (its Result: `dev plans/done/2026-12-17-side-lane-m33-small-faults.md`); community 0.3.0 and 0.4.0, unread counts and pins (#259, #261, decisions 0106 and 0108), on 0.1.0's channels (#214, decision 0085) and 0.2.0's direct messages (#233); words that fit any site and US dates (#260, decision 0107, SPEC 8); CI's database by `python -m tools.ci_postgres` (#261); `kernel.people` (decision 0105); the kernel's asks #245 to #250 (decisions 0079, 0100 to 0102); #240, #242 and #229 (decisions 0092, 0097 and 0090).
   - Two lanes run at once ("Two lanes", below).
 - **After v1.0:** the module roadmap and ten contract hooks (decision 0018, `docs/plans/module-roadmap.md`), and VybeSite's page builder for `pages` (the owner, 2026-11-21).
 - The state PR by PR is in `docs/archive/` (to 2026-11-21, then to 2026-11-26). Next steps, blockers and warnings live in `docs/HANDOFF.md`.
 
 ## Last Completed Task
 
-2026-12-19, Eastern (Claude Code, the owner's machine): both lanes closed, and both next prompts written.
+2026-12-21, Eastern (Claude Code, the owner's machine): the main lane closed, and both next prompts written.
 
-- **Main lane, M5f** (2026-12-17 to 2026-12-18): the sign-in pages to VM Website's boards with PF4 (#265); their contract, approved as recommended (#266); a site's own parts (#270, decision 0103, kernel `0.1.0-dev.4`), sign-up's extras (#271, decision 0104, `dev.5`, campaigns 0.1.3), Continue with Google and Connected accounts (#272, decision 0111, `dev.6`), each measured by VM Website before it landed; Settings › Sign-in (#275). No migration.
-- **Side lane, M33** (2026-12-17 to 2026-12-19): #267 to #269, #273 and #274, above, and docs #276 and #277.
-- **VM Website** has taken and deployed `main` at 071f9345 (its b9112eb), all but social. #274 and #275 aren't taken yet.
+- **Main lane, M5g** (2026-12-19 to 2026-12-21): sign in with Discord (#280, decision 0112, kernel `0.1.0-dev.7`) and GitHub (#285, decision 0113, `dev.8`); the owner's calls, Apple and Microsoft set aside and roster's invite dropped (#286, decision 0114); Discord's button in its Blurple with its own mark (#287, VM Website's KS12, `dev.9`), measured by VM Website before it landed. No migration.
+- **Side lane, M34** (2026-12-19 to 2026-12-20): #279, #281 and #282 landed; #283 and #284 wait for VM Website's measure.
+- **VM Website** has taken and deployed `main` at 78ed0d7a (its df151ba), all but social. #285 and #287 aren't taken yet.
 
 ## Read order
 

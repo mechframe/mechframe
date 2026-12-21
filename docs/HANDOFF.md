@@ -1,47 +1,40 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-19, Claude Code on the owner's machine, the main lane: both lanes closed (M5f and M33), and both next prompts written. Its sign-in lines are brought up to 2026-12-20, the owner's answers; this session's close rewrites it.
+Overwritten every session. This one: 2026-12-21, Claude Code on the owner's machine, the main lane, M5g (2026-12-19 to 2026-12-21): K2 step 9's providers built, the owner's calls recorded, and both next prompts written.
 
-- **Landed since M5e's close:** the main lane's #265, #266, #270 to #272 and #275; the side lane's #267 to #269, #273 and #274, with docs #276 and #277. No other PR is open and nothing is half-done.
-- **`main`** was 029a37dc (#277) at M5f's close; since then #279 to #282 and #285 to #287 have landed. The kernel is `0.1.0-dev.9` since #280, #285 and #287 (Discord, GitHub, and Discord's button in its Blurple). Progress: 55 of 62 steps to v1.0 (88%).
+- **Landed in M5g:** the main lane's #280 (sign in with Discord, decision 0112), #285 (GitHub, 0113), #286 (docs: Apple and Microsoft set aside, 0114; roster's "Invite an artist" dropped) and #287 (Discord's button in its Blurple with its own mark, VM Website's KS12; 0112 amended). The side lane's #279, #281 and #282.
+- **`main`** is 7cccc86b (#287), then the docs PR that carries this file. The kernel is `0.1.0-dev.9`. Progress: 55 of 62 steps to v1.0 (88%).
+- **Open:** the side lane's #283 (head fac63011) and #284 (46992031), green, waiting for VM Website's measure (asked 2026-12-21); each merges `main` before it lands.
 
 ## State
 
-- **The sign-in pages are VM Website's Auth board** (#265, with PF4's admin menu order), to `dev plans/contracts/signin-pages.md`, approved as recommended (#266):
-  - a site's own mark, art, words and footer, `defineSite`'s `signIn` (#270, decision 0103);
-  - a Name, the news box and Send it again at sign-up (#271, decision 0104; campaigns 0.1.3);
-  - Continue with Google on Sign in and Create an account, Connected accounts on `/account`, and a refused browser sent back to Sign in (#272, decision 0111).
-  - VM Website measured #270 to #272 clean before they landed.
-- **Settings › Sign-in** (#275): the owner's page for a provider's keys, built like Settings › AI's key card (no board draws it). It shows the redirect address to register, and names the host's client id when the host's pair is in use.
-- **K2 step 9 has left** Google, Discord (#280) and GitHub (#285) on staging with the owner's keys. Apple and Microsoft are set aside by the owner until they ask (decision 0114; `dev plans/contracts/k2-oauth.md`, item 13).
-- **The side lane, M33:**
-  - community 0.4.1 (#267);
-  - the kit's notes over a site's header, at z-index 1000 (#268);
-  - a new site's CI starts its own Postgres and refuses a date in the visitor's order (#269);
-  - shop 0.1.6, VM Website's SP10 to SP12 (#273);
-  - shop 0.1.7 and payments 0.1.6, SP13: Stripe's Back link ends the checkout and gives its stock back (#274). The held-stock words stay as the owner wrote them (#277).
-- **VM Website** has deployed `main` at 071f9345 (its b9112eb), all but social: kernel `dev.6`, community 0.4.1, campaigns 0.1.3, shop 0.1.6.
-  - Not taken: #274 and #275.
-  - Google sign-in is off there, and it has no mail, Stripe or products yet.
-  - Its measure found CM39 and KS10, which were on the site before the take too: read its `docs/HANDOFF.md` before acting on either.
+- **K2 step 9, outside sign-in:** Google (#235, #272, #275), Discord (#280, #287) and GitHub (#285) are built. Apple and Microsoft are set aside until the owner asks (decision 0114). Left: the three signing in on staging with the owner's keys.
+  - Discord has no ID token: who signed in is read from `/users/@me`, its address verified only when `verified` is true. Its button is Discord's Blurple with Discord's own white Symbol (two required theme tokens, `color.provider.discord-fill` and `-words`).
+  - GitHub is an OAuth app, its keys sent in the token request's body: `/user`'s `id` is the subject, and only the verified primary address of `/user/emails` counts, read 100 at a time, ten pages at most. Its button is words alone.
+  - Each redirect address is `https://vybesite.com/api/auth/oauth/<google|discord|github>/callback` on staging; Settings › Sign-in shows it.
+- **Roster's "Invite an artist"** is dropped (the owner, 2026-12-20): staff invite from People › Invites, then link the account on Members.
+- **The side lane, M34** (its Result is on #284's branch, in `dev plans/2026-12-19-side-lane-m34-owner-picks.md`): campaigns 0.1.4, `request_news`'s race (#279); community 0.4.2, nothing missed between a first read and the socket, and Roles' words name the pins (#281); shop 0.1.8, prices in US format (#282). Open: #283, the kit's notes over a modal dialog, and #284, community 0.4.3 (Fire's place two figures wide, the heading at 390 px). VM Website closed CM39 and KS10 itself (its boards' slips).
+- **VM Website** has deployed MechFrame's `main` at 78ed0d7a (its df151ba, deployment be97bc3e, 2026-12-20 9:32 PM Eastern): kernel `dev.7`, Discord on its pages, sign-in off (no keys), no mail, Stripe or products. It measured #287 clean (Dev 55), and takes `main` with #285 and #287 on the owner's word, after drawing GitHub's card on its AdminSignIn board. SI26 (its board's button words at line height normal) is its own: its boards move to 1.3.
 - **Step 2b** waits for the owner's CORS and VM Website's measures. **The v1.0 gate's** answers stand; the freeze is the owner's word.
 
 ## Next
 
-**Main lane** (`dev plans/2026-12-19-next-session-m5g-google-staging.md`):
+**Main lane** (`dev plans/2026-12-21-next-session-m5h-staging-sign-in.md`):
 
-1. **Google, Discord and GitHub on staging, with the owner:** for each, the steps for its app and its redirect address. The owner types the keys, as host variables now or on Settings › Sign-in once VM Website takes #275. Then a real sign-in, which VM Website checks.
-2. **No provider is next:** Apple and Microsoft are set aside until the owner asks (decision 0114).
+1. **VM Website takes `main`** (the owner's word), so staging has kernel `dev.9`.
+2. **Google, Discord and GitHub on staging, with the owner:** the steps for each app and its redirect address; the owner types the keys on Settings › Sign-in. Then a real sign-in and a link from `/account` for each, which VM Website checks. A fault found there is a test first, here.
+3. **The launch's other staging checks, with the owner:** the bucket's CORS and a staging upload (step 2b); Stripe's test keys, webhook and a test order (step 5).
 
-**Side lane** (`dev plans/2026-12-19-side-lane-m34-owner-picks.md`): the owner picks from M33's leftovers and `request_news`'s race.
+**Side lane** (`dev plans/2026-12-21-side-lane-m35-land-and-pick.md`): land #283 and #284 once VM Website has measured them, then the owner's pick.
 
 ## Open questions for the owner
 
-- **Answered 2026-12-20:** roster's "Invite an artist" is dropped (staff invite from People › Invites, then link on Members); Discord and GitHub were built, and Apple and Microsoft are set aside (decision 0114).
-- **`request_news`** (campaigns) has the race #272 fixed in `subscribe_proven`: an address set aside meanwhile still gets a row. It was there before.
 - **The freeze** (decision 0091), on your word. **Stripe:** test keys and the webhook on staging, before the launch. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
+- **KS11** (Admin › AI's note edge, VM Website's find): redraw its board to the built page, or a kernel change.
 - **Guest erasure (#219), to confirm:** a guest's checkout pending at erasure keeps the buyer's details once paid.
-- **Wording:** Roles' words for `community.channel.manage` don't mention pins; shop's prices follow the reader's browser; two Vibrant Mindz phrases are drawn in every theme (#218).
+- **Wording:** two Vibrant Mindz phrases are drawn in every theme (#218).
+- **Review bots:** Codex reached its usage limit on #287 (your account's plan); CodeRabbit runs out hourly.
+- **End to end's setup** got a 403 from packages.microsoft.com once (#285; the re-run passed). If it comes back, whether `e2e.yml` skips that source is yours.
 - **A cloud session for one MechFrame job** (the side lane asked, 2026-12-16): the rules in `C:\DEV` would need writing into the repo first.
 - **Clean-up:** three old worktrees (`discography-0-1-0`, `remote-control-standby-7caa13`, `roster-contract-owner-a7eeaa`; `cmd /c rmdir` each `node_modules` junction first) and the ledger's old assets.
 - **`CLAUDE.md`** is 170 lines, over the workspace's 150: lean it, or not now.
@@ -49,14 +42,16 @@ Overwritten every session. This one: 2026-12-19, Claude Code on the owner's mach
 ## Notes
 
 - **IDs:**
-  - **Main lane:** decisions 0091 (the freeze's) and 0112 to 0114; migrations `kernel_0023`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`. M5f used 0103, 0104 and 0111, and no migration.
-  - **Side lane:** decisions 0109 and 0110; migrations `community_0005`, `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`. M33 used none.
-- **Traps met:**
-  - pytest given an empty path list runs the whole suite, and a glob that matches nothing runs none ("no tests ran"): check a computed list with `--collect-only -q` first.
-  - `npm run api:check` fails on line endings alone in some modules' `schema.ts`: compare with `tr -d '\r'` before believing it.
-  - A settings card that reads its list again after a save can lose a draft and draw a failed read as the save's: set the query from the save's own answer (`setQueryData`), and keep a draft through a read that brings nothing new (#275).
-  - CodeRabbit's quota runs out mid-PR ("skipping"), and it saves "learnings" under the owner's name (app.coderabbit.ai/learnings).
-  - **M33's** (its Result, `dev plans/done/2026-12-17-side-lane-m33-small-faults.md`): esquery's `:has(> A > B)` matches nothing, with no error; run each new test alone, and see a regression test fail against the commit that had the bug; Stripe may end a session at its deadline before its notice arrives, and then refuses to expire it.
+  - **Main lane:** decisions 0091 (the freeze's) and 0115 to 0117; migrations `kernel_0023`, `shop_0002`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`. M5g used 0112 to 0114, and no migration.
+  - **Side lane:** decisions 0109 and 0110; migrations `community_0005`, `discography_0004`, `embeds_0001`, `kernel_0020`, `kernel_0024`. M34 used none.
+  - **Kernel builds:** `dev.7` (#280), `dev.8` (#285), `dev.9` (#287); the next is `dev.10`.
+- **Traps met in M5g:**
+  - Vitest inlines an asset under 4 KB as a `data:` URI: a test matches the file's name inside it, not its path.
+  - GitHub's `/user/emails` is paged (30 by default): ask for 100 and stop at a short page.
+  - A fake provider that takes every way of sending the keys hides the wrong one: the GitHub fake refuses the Authorization header.
+  - A docs PR that lands first gives the next PR a conflict in SPEC's change log: merge `main`, keep both rows, the newer first.
+  - Find the docs tests narrowly: a loose grep ran 1,643 tests (34 minutes). `cli/tests/test_review_91.py` reads `CLAUDE.md` and `AGENTS.md`.
+  - M34's, in its Result: TanStack Query's `context.signal` marks the whole query; `invalidateQueries` during a first read folds into it; content moved into a dialog's top layer needs stable nodes.
 - **Still true:** no full local suite before a push; CI's full suite gates landing (about 20 to 35 minutes), and Auto-fix doesn't wake on success: ask the owner to say "land".
 
 ## Warnings
