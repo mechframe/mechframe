@@ -137,7 +137,7 @@ An invite is an `auth_token` row: `user_id` the inviter (NOT NULL for this purpo
 
 - Inviting an owner, inviting in bulk, or an invite for anyone who holds its link.
 - Accepting with Google or a passkey. The person adds either after signing in.
-- Roster's "Invite an artist" button. It's a small roster PR after A, pointing at `/admin/people/invites?role=…`; linking the new account to its profile stays as it is.
+- Roster's "Invite an artist" button. ~~It's a small roster PR after A, pointing at `/admin/people/invites?role=…`~~ Dropped ("Changes after approval", 14); linking the new account to its profile stays as it is.
 - The board's Export, its role chips and its reminders.
 - Keys for signing a person in, keys that never end, webhooks out, a separate test data set, and OAuth clients (SPEC 14.14).
 - Opening any module's routes to keys. That's the first consumer's PR.
@@ -248,3 +248,4 @@ Made while building A (2026-12-12). None changes an answer in §8; each fills a 
 11. **An invite that ended is replaced by the next send,** not only one past its 7 days (CodeRabbit on #253). Staff who couldn't grant its role could neither resend nor revoke it, so it would have held the address for days.
 12. **A refused send counts toward no limit,** whichever limit or other send refused it (CodeRabbit on #253).
 13. **VM Website's measure of #253** (2026-12-12; its `dev plans/2026-12-12-ask-signin-invites.md`, part 1, the owner's "Those three"): the invitee's page says when the invite ends (IV2); an address with an account by now gets a page of its own in place of the form, with Sign in (IV5), or Go to your account for someone signed in to it already; and on a phone each invite is a block (IV11), through the kit's new `Table` prop `stacks`. Its boards took the rest as built.
+14. **Roster's "Invite an artist" is dropped** (the owner, 2026-12-20: "Drop it"). VM Website's Members board no longer draws it, and roster can't know which role an invite should carry. Staff invite an artist from People › Invites with the role set, and link the account to its profile on Members once it's accepted. `?role=` on the Invites tab stays, for any link that opens it with a role picked.

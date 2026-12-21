@@ -6,7 +6,7 @@
  * (`/api/auth/admin/invites`, `auth.user.manage`, and `auth.role.assign` to
  * change anything; sending and resending ask for step-up).
  *
- * `?role=<id>` picks the role, for a module's own "Invite an artist". A role
+ * `?role=<id>` picks the role, for a link that opens the tab ready. A role
  * the server would refuse isn't offered, and one asked for that way says why.
  * The link is only ever in the mail, so nothing here can show or copy it.
  */

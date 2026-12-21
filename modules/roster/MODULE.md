@@ -59,7 +59,8 @@ They're saved on Settings under `kernel.settings.manage`, as every module's are.
 
 - A member's work is picked, not gathered by credit: a new release shows on their page once someone adds it there (decision 0076). The profile-tabs hook (hook 10) waits for wave 2b's `profiles`.
 - No Videos tab: no kind credits a video to a person yet.
-- "Find {name} in Community" waits for `community`; invites wait for the kernel's.
+- "Find {name} in Community" waits for `community`.
+- No "Invite an artist": staff invite from People › Invites with the artist's role set, then link the account to its profile on Members (the owner, 2026-12-20).
 - The homepage ring is the site's own drawing, from `useMembers()`; roster gives no ring component.
 - The members list's second-factor column is the kernel's People page's, not roster's.
 

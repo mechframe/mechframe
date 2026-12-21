@@ -37,8 +37,7 @@ Overwritten every session. This one: 2026-12-19, Claude Code on the owner's mach
 
 ## Open questions for the owner
 
-- **Roster's "Invite an artist":** the Members board no longer draws it, and roster can't know which role an invite carries. Drop it, or a roster setting that names the role?
-- **The other four providers:** their order. Each needs its app made in the owner's account.
+- **Answered 2026-12-20:** roster's "Invite an artist" is dropped (staff invite from People › Invites, then link on Members); Discord and GitHub were built, and Apple and Microsoft are set aside (decision 0114).
 - **`request_news`** (campaigns) has the race #272 fixed in `subscribe_proven`: an address set aside meanwhile still gets a row. It was there before.
 - **The freeze** (decision 0091), on your word. **Stripe:** test keys and the webhook on staging, before the launch. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
 - **Guest erasure (#219), to confirm:** a guest's checkout pending at erasure keeps the buyer's details once paid.
