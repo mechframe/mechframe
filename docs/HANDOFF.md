@@ -13,7 +13,7 @@ Overwritten every session. This one: 2026-12-19, Claude Code on the owner's mach
   - Continue with Google on Sign in and Create an account, Connected accounts on `/account`, and a refused browser sent back to Sign in (#272, decision 0111).
   - VM Website measured #270 to #272 clean before they landed.
 - **Settings › Sign-in** (#275): the owner's page for a provider's keys, built like Settings › AI's key card (no board draws it). It shows the redirect address to register, and names the host's client id when the host's pair is in use.
-- **K2 step 9 has left** Google on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord, one small PR each (`dev plans/contracts/k2-oauth.md`; Apple's cross-site POST its own).
+- **K2 step 9 has left** Google, Discord (#280) and GitHub (#285) on staging with the owner's keys. Apple and Microsoft are set aside by the owner until they ask (decision 0114; `dev plans/contracts/k2-oauth.md`, item 13).
 - **The side lane, M33:**
   - community 0.4.1 (#267);
   - the kit's notes over a site's header, at z-index 1000 (#268);
