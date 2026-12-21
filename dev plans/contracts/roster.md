@@ -165,7 +165,7 @@ Branch `roster`, migration `roster_0001`, `depends_on` `kernel_0014` and `media_
 
 ## 6. Non-goals
 
-- **Invites.** "Invite an artist" waits for the kernel's invites (K2 step 10, decision 0029). Until then a member signs up, and staff link the account.
+- **Invites.** ~~"Invite an artist" waits for the kernel's invites (K2 step 10, decision 0029).~~ Dropped ("Changes after approval", 2026-12-20). A member signs up, or staff invite them from People › Invites, and staff link the account.
 - **Work gathered by credit without picking** (§8, 1), and the profile-tabs hook (hook 10), which stays before wave 2b's `profiles`.
 - **The Videos tab:** no kind credits a video to a person yet. It comes when videos are a kind (the main lane's ask C).
 - **"Find {name} in Community":** waits for `community` (step 4).
@@ -219,6 +219,8 @@ Branch `roster`, migration `roster_0001`, `depends_on` `kernel_0014` and `media_
 - **2026-11-29, disciplines kept** (the owner, at approval: "the 'disciplines' will still be used as a filter, I can work that out with the VM Website agent"). §8, 5 had dropped them. A profile has any number of the kernel taxonomy's `roster_discipline` terms, staff edit the list as portfolio's, and a member tags their own as they write their own line; the Collective page takes `?discipline=` and draws a plain filter row until VM Website's board draws its own. §2, §3, §4, §6 and §7 say so.
 
 - **2026-11-29, roster 0.1.2, the public reads** (VM Website Dev 32's ask, with the owner's OK; the site's `contracts/roster-pages.md` §8, 1): `roster.public` gains `members`, `member`, `disciplines` and `page`, each the public route's answer as Python, and exports their types (`Member`, `MemberMoved`, `MemberDiscipline`, `CollectivePage`), so a site's own Collective page, member pages and ring, and their server copy, read roster as `discography.public`'s `releases` and `release` read discography. `members` with a discipline that isn't raises the route's `roster.discipline_not_found` (404); `member` answers None where the route is 404.
+
+- **2026-12-20, "Invite an artist" dropped** (the owner: "Drop it"). The kernel's invites came with K2 step 10 (#251, #253, decision 0099), but the Members board no longer draws the button, and roster can't know which role an invite should carry. Staff invite from People › Invites with the role set, then link the account on Members. No roster code changes: the button was never built.
 
 ## Changes as built (roster 0.1.0, `claude/roster-contract-owner-a7eeaa`)
 

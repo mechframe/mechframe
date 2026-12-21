@@ -1,9 +1,9 @@
 # Handoff
 
-Overwritten every session. This one: 2026-12-19, Claude Code on the owner's machine, the main lane: both lanes closed (M5f and M33), and both next prompts written.
+Overwritten every session. This one: 2026-12-19, Claude Code on the owner's machine, the main lane: both lanes closed (M5f and M33), and both next prompts written. Its sign-in lines are brought up to 2026-12-20, the owner's answers; this session's close rewrites it.
 
 - **Landed since M5e's close:** the main lane's #265, #266, #270 to #272 and #275; the side lane's #267 to #269, #273 and #274, with docs #276 and #277. No other PR is open and nothing is half-done.
-- **`main`** was 029a37dc (#277), then this docs PR. The kernel is `0.1.0-dev.6`. Progress: 55 of 62 steps to v1.0 (88%).
+- **`main`** was 029a37dc (#277) at M5f's close; since then #279 to #282 and #285 to #287 have landed. The kernel is `0.1.0-dev.9` since #280, #285 and #287 (Discord, GitHub, and Discord's button in its Blurple). Progress: 55 of 62 steps to v1.0 (88%).
 
 ## State
 
@@ -13,7 +13,7 @@ Overwritten every session. This one: 2026-12-19, Claude Code on the owner's mach
   - Continue with Google on Sign in and Create an account, Connected accounts on `/account`, and a refused browser sent back to Sign in (#272, decision 0111).
   - VM Website measured #270 to #272 clean before they landed.
 - **Settings › Sign-in** (#275): the owner's page for a provider's keys, built like Settings › AI's key card (no board draws it). It shows the redirect address to register, and names the host's client id when the host's pair is in use.
-- **K2 step 9 has left** Google on staging with the owner's keys, then Apple, Microsoft, GitHub and Discord, one small PR each (`dev plans/contracts/k2-oauth.md`; Apple's cross-site POST its own).
+- **K2 step 9 has left** Google, Discord (#280) and GitHub (#285) on staging with the owner's keys. Apple and Microsoft are set aside by the owner until they ask (decision 0114; `dev plans/contracts/k2-oauth.md`, item 13).
 - **The side lane, M33:**
   - community 0.4.1 (#267);
   - the kit's notes over a site's header, at z-index 1000 (#268);
@@ -30,15 +30,14 @@ Overwritten every session. This one: 2026-12-19, Claude Code on the owner's mach
 
 **Main lane** (`dev plans/2026-12-19-next-session-m5g-google-staging.md`):
 
-1. **Google on staging, with the owner:** the steps for a Google OAuth client and its redirect address. The owner types the keys, as host variables now or on Settings › Sign-in once VM Website takes #275. Then a real sign-in, which VM Website checks.
-2. **The next provider,** in the order the owner picks, one PR each.
+1. **Google, Discord and GitHub on staging, with the owner:** for each, the steps for its app and its redirect address. The owner types the keys, as host variables now or on Settings › Sign-in once VM Website takes #275. Then a real sign-in, which VM Website checks.
+2. **No provider is next:** Apple and Microsoft are set aside until the owner asks (decision 0114).
 
 **Side lane** (`dev plans/2026-12-19-side-lane-m34-owner-picks.md`): the owner picks from M33's leftovers and `request_news`'s race.
 
 ## Open questions for the owner
 
-- **Roster's "Invite an artist":** the Members board no longer draws it, and roster can't know which role an invite carries. Drop it, or a roster setting that names the role?
-- **The other four providers:** their order. Each needs its app made in the owner's account.
+- **Answered 2026-12-20:** roster's "Invite an artist" is dropped (staff invite from People › Invites, then link on Members); Discord and GitHub were built, and Apple and Microsoft are set aside (decision 0114).
 - **`request_news`** (campaigns) has the race #272 fixed in `subscribe_proven`: an address set aside meanwhile still gets a row. It was there before.
 - **The freeze** (decision 0091), on your word. **Stripe:** test keys and the webhook on staging, before the launch. **The bucket's CORS at Cloudflare** (decision 0080), then a ~400 MB staging upload.
 - **Guest erasure (#219), to confirm:** a guest's checkout pending at erasure keeps the buyer's details once paid.

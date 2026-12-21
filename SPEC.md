@@ -634,7 +634,7 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 | --- | --- | --- |
 | Password | Yes | Everyone |
 | Passkey (WebAuthn) | Yes | Everyone; the preferred method |
-| OAuth / OpenID Connect: Google, Apple, Microsoft, GitHub, Discord | Yes | Everyone; each provider switched on per site |
+| OAuth / OpenID Connect: Google, GitHub, Discord (Apple and Microsoft set aside, decision 0114) | Yes | Everyone; each provider switched on per site |
 | Email code or magic link | Yes | Members only, never as a second factor |
 | SMS code | No | NIST lists SMS as a restricted authenticator (Q5) |
 
@@ -659,7 +659,7 @@ MechFrame owns all of auth: the design, the data and the tests. It never hand-ro
 - Redirect URIs match a per-site allowlist exactly: `SITE_URL` + `/api/auth/oauth/<provider>/callback`, nothing else.
 - ID tokens are checked for issuer, audience, expiry, nonce and signature (RS256) against the provider's published keys.
 - A provider that isn't OpenID gives no ID token: who signed in is read from its own API with the access token the code's exchange gave, server to server, and a read that fails, isn't 200 or isn't the JSON its provider documents signs no one in. Discord's is `/users/@me`, an object, with the scopes `identify` and `email`: its `id`, digits only, is the subject (decision 0112). GitHub's, for an OAuth app with the scope `user:email`, is `/user`, an object, its `id` the subject, and `/user/emails`, a list read 100 at a time, ten pages at most, for the address; its token is asked for with the client's id and secret in the form's body (decision 0113).
-- A provider is switched on by its client id and secret: a pair the owner saves in Settings → Sign-in, sealed, the owner's alone (`kernel.oauth.manage`), wins over the host's `OAUTH_<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET` (decision 0095). Google, Discord and GitHub now (decisions 0112 and 0113); Apple and Microsoft after.
+- A provider is switched on by its client id and secret: a pair the owner saves in Settings → Sign-in, sealed, the owner's alone (`kernel.oauth.manage`), wins over the host's `OAUTH_<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET` (decision 0095). Google, Discord and GitHub (decisions 0112 and 0113); Apple and Microsoft are set aside until the owner asks for them (decision 0114).
 - An outside sign-in is one factor: an account with a second factor still gives it. A new identity matching no account signs up only while sign-up is open and only when the provider says its address is verified: an unverified one makes no account, which would be pre-claiming (14.3).
 - Each provider that's on has a button on Sign in and on Create an account, drawn as that provider's own rules ask, and a row under Connected accounts on the account page (decision 0111). Discord's is its Blurple with its own white Symbol (decision 0112, amended); GitHub's is words alone until a board draws its mark (decision 0113).
 - **A browser refused at `/start` or `/callback` gets a page, never JSON:** a request whose `Accept` has `text/html` is sent to a fixed address on the site, with nothing of the request in it. Anything else gets the problem and its status (decision 0111).
@@ -965,6 +965,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 | Date | Change |
 | --- | --- |
 | 2026-12-20 | Continue with Discord in Discord's Blurple with its own white Symbol (decision 0112, amended; VM Website's KS12): two more required theme tokens, `color.provider.discord-fill` and `-words` (14.2). The kernel is `0.1.0-dev.9` |
+| 2026-12-20 | Signing in with Apple and Microsoft set aside by the owner (decision 0114; `dev plans/contracts/k2-oauth.md`, item 13): 14.2's providers are Google, Discord and GitHub; 14.3's Apple rules stay for when it comes |
 | 2026-12-20 | Signing in with GitHub (decision 0113; `dev plans/contracts/k2-oauth.md`, item 12): an OAuth app, the token asked for with the client's keys in the body; `/user`'s `id` the subject, and only the primary address of `/user/emails`, verified only when GitHub says so; its button words alone (14.2, 14.3). The kernel is `0.1.0-dev.8` |
 | 2026-12-19 | Signing in with Discord (decision 0112; `dev plans/contracts/k2-oauth.md`, item 11): a provider that isn't OpenID is read from its own API with the exchange's access token; Discord's `/users/@me`, its address verified only when `verified` is true, its button words alone (14.2, 14.3). The kernel is `0.1.0-dev.7` |
 | 2026-12-17 | Signing in with an outside provider, on the pages (decision 0111, `dev plans/contracts/signin-pages.md` part D; VM Website's KS1 to KS5 and KS8): the buttons on Sign in and Create an account, the Connected accounts card, a page in place of JSON for a browser refused at `/start` or `/callback`, and `POST /api/auth/step-up/recent` (14.2, 14.4). The required tokens gain `color.provider.google-fill`, `-edge` and `-words`. The kernel is `0.1.0-dev.6` |
