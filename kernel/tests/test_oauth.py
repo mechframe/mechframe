@@ -1273,6 +1273,7 @@ async def test_a_github_sign_in_reads_the_account_and_its_addresses_and_keeps_no
     [token] = fake.given
     assert f"POST {GITHUB_TOKEN}" in fake.asked
     assert [url for url, _ in fake.reads] == [GITHUB_USER, GITHUB_EMAILS]
+    assert fake.emails_pages == [(1, 100)]
     for _, headers in fake.reads:
         assert headers["authorization"] == f"Bearer {token}"
         assert headers["accept"] == "application/vnd.github+json"
@@ -1400,18 +1401,65 @@ async def test_a_github_answer_that_doesnt_hold_up_signs_no_one_in(
 
 
 async def test_a_github_code_used_twice_is_refused(github: Site) -> None:
-    """GitHub answers a spent code with 200 and an `error`: it's still a refusal."""
-    email = _address()
+    """A code that signed someone in, sent again with a fresh state, is
+    refused: GitHub answers a spent code with 200 and an `error`, and that is
+    still a refusal (Authlib reads the `error`)."""
     browser = github.browser()
     start = await browser.get("/api/auth/oauth/github/start")
     seen = github.fake.saw_authorize(start.headers["location"])
     assert seen is not None
-    back = github.fake.approve(seen.challenge, _github_id(), email, True)
+    back = github.fake.approve(seen.challenge, _github_id(), _address(), True)
     assert back is not None
-    github.fake.grants[parse_qs(urlsplit(back).query)["code"][0]].used = True
-    landed = await browser.get(back)
-    assert landed.headers["location"] == "/sign-in?oauth=failed"
+    assert (await browser.get(back)).headers["location"] == "/"
+    assert await _who(browser) is not None
+    code = parse_qs(urlsplit(back).query)["code"][0]
+    again = github.browser()
+    restart = await again.get("/api/auth/oauth/github/start")
+    state = parse_qs(urlsplit(restart.headers["location"]).query)["state"][0]
+    refused = await again.get(
+        "/api/auth/oauth/github/callback", params={"code": code, "state": state}
+    )
+    assert refused.headers["location"] == "/sign-in?oauth=failed"
+    assert await _who(again) is None
     assert _failed_reasons(await _audit(github, "auth.sign_in")) == ["code_refused"]
+
+
+def _spares(count: int) -> list[dict[str, Any]]:
+    return [
+        {"email": f"spare{n}@site.test", "primary": False, "verified": True, "visibility": None}
+        for n in range(count)
+    ]
+
+
+async def test_githubs_primary_address_is_found_on_a_later_page(github: Site) -> None:
+    """`/user/emails` comes in pages: they're read, 100 at a time, until the
+    primary address is found (Codex and cubic on #285)."""
+    user_id, email = await _account(github)
+    fake = _github_fake(github)
+    fake.emails = [
+        *_spares(150),
+        {"email": email, "primary": True, "verified": True, "visibility": "private"},
+    ]
+    back = await _github_flow(github, github.browser(), subject=_github_id(), email=email)
+    assert back.headers["location"] == "/account"
+    [identity] = await _identities(github, user_id)
+    assert (identity.email, identity.email_verified) == (email, True)
+    assert fake.emails_pages == [(1, 100), (2, 100)]
+
+
+async def test_githubs_pages_are_read_ten_at_most(github: Site) -> None:
+    """A thousand addresses and still no primary is no address: the reading
+    stops after ten pages."""
+    fake = _github_fake(github)
+    fake.emails = [
+        *_spares(1000),
+        {"email": _address(), "primary": True, "verified": True, "visibility": "private"},
+    ]
+    browser = github.browser()
+    back = await _github_flow(github, browser, subject=_github_id(), email=_address())
+    assert back.headers["location"] == "/sign-in?oauth=failed"
+    assert fake.emails_pages == [(page, 100) for page in range(1, 11)]
+    assert _failed_reasons(await _audit(github, "auth.sign_in")) == ["no_email"]
 
 
 class _GitHubEmailsOutOfReach(httpx2.AsyncBaseTransport):
@@ -1421,7 +1469,7 @@ class _GitHubEmailsOutOfReach(httpx2.AsyncBaseTransport):
         self.through = through
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
-        if str(request.url) == GITHUB_EMAILS:
+        if str(request.url.copy_with(query=None)) == GITHUB_EMAILS:
             raise httpx2.ConnectTimeout("GitHub is out of reach", request=request)
         return await self.through.handle_async_request(request)
 

@@ -381,16 +381,19 @@ class FakeGitHub(FakeOAuth):
     gave. A subject here is GitHub's id, digits, sent by `/user` as a number.
 
     The grant's address is the account's one address, primary, verified as
-    the grant says. `emails` replaces the next `/user/emails` list; and
-    `user_answer` and `emails_answer` replace the next answer there,
-    `(status, body)`, a `bytes` body sent as it is. `reads` keeps each read's
-    address and headers."""
+    the grant says. `emails` replaces the `/user/emails` list, served in
+    pages as GitHub does (`per_page`, 30 unless asked, at most 100; `page`,
+    from 1), each page read kept in `emails_pages`. `user_answer` and
+    `emails_answer` replace the next answer there, `(status, body)`, a
+    `bytes` body sent as it is. `reads` keeps each read's address and
+    headers. A refused code is GitHub's 200 with an `error`."""
 
     given: dict[str, Grant] = field(default_factory=dict)
     emails: list[Any] | None = None
     user_answer: tuple[int, Any] | None = None
     emails_answer: tuple[int, Any] | None = None
     reads: list[tuple[str, dict[str, str]]] = field(default_factory=list)
+    emails_pages: list[tuple[int, int]] = field(default_factory=list)
 
     @property
     def provider(self) -> Provider:
@@ -400,6 +403,7 @@ class FakeGitHub(FakeOAuth):
         super().forget()
         self.given.clear()
         self.reads.clear()
+        self.emails_pages.clear()
         self.emails = self.user_answer = self.emails_answer = None
 
     def _answer(self, request: httpx2.Request) -> httpx2.Response:
@@ -413,12 +417,24 @@ class FakeGitHub(FakeOAuth):
         return httpx2.Response(404, json={"message": "Not Found"})
 
     def _client_ok(self, request: httpx2.Request) -> bool:
-        """GitHub reads the client's id and secret from the form's body."""
+        """GitHub reads the client's id and secret from the form's body; a
+        client that sends HTTP Basic as well is refused here, so the kernel
+        is seen to send its keys GitHub's way alone."""
+        if request.headers.get("authorization"):
+            return False
         sent = {name: values[0] for name, values in parse_qs(request.content.decode()).items()}
         return (sent.get("client_id"), sent.get("client_secret")) == (CLIENT_ID, CLIENT_SECRET)
 
     def _github_token(self, request: httpx2.Request) -> httpx2.Response:
         answer = self._token(request)
+        if answer.status_code != 200:
+            # GitHub refuses a code or a client with 200 and an `error`.
+            error = (
+                "incorrect_client_credentials"
+                if answer.status_code == 401
+                else "bad_verification_code"
+            )
+            answer = httpx2.Response(200, json={"error": error, "error_description": "Refused."})
         if "application/json" in request.headers.get("accept", ""):
             return answer
         # Asked for nothing in particular: GitHub writes the answer as a form.
@@ -451,8 +467,11 @@ class FakeGitHub(FakeOAuth):
             return httpx2.Response(401, json={"message": "Bad credentials", "status": "401"})
         if url == GITHUB_USER:
             return httpx2.Response(200, json=github_user(grant))
-        listed, self.emails = self.emails, None
-        return httpx2.Response(200, json=listed if listed is not None else github_emails(grant))
+        listed = self.emails if self.emails is not None else github_emails(grant)
+        per_page = min(int(request.url.params.get("per_page", "30")), 100)
+        page = int(request.url.params.get("page", "1"))
+        self.emails_pages.append((page, per_page))
+        return httpx2.Response(200, json=listed[(page - 1) * per_page : page * per_page])
 
 
 def github_user(grant: Grant) -> dict[str, Any]:

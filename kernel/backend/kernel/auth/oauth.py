@@ -615,7 +615,11 @@ def _name(value: Any) -> str | None:
 
 
 async def _read(
-    client: AsyncOAuth2Client, url: str | None, what: str, headers: dict[str, str] | None = None
+    client: AsyncOAuth2Client,
+    url: str | None,
+    what: str,
+    headers: dict[str, str] | None = None,
+    params: dict[str, int] | None = None,
 ) -> Any:
     """The provider's JSON answer at `url`, read with the access token the
     exchange just gave (the client holds it and sends it as a bearer). A
@@ -623,7 +627,7 @@ async def _read(
     if url is None:
         raise Refused(f"no_{what}_address")
     try:
-        response = await client.get(url, headers=headers, timeout=TIMEOUT_SECONDS)
+        response = await client.get(url, headers=headers, params=params, timeout=TIMEOUT_SECONDS)
     except Exception as error:  # the network: a failure to show, not a 500
         raise Refused(f"{what}_failed:{type(error).__name__}") from None
     if response.status_code != 200:
@@ -668,6 +672,31 @@ _GITHUB_HEADERS = {
 }
 #: A GitHub id is a positive 64-bit integer.
 _GITHUB_MAX_ID = 2**63 - 1
+#: `/user/emails` comes in pages, 30 unless asked, 100 at most. They're read
+#: 100 at a time until the primary address is found, ten pages at most.
+GITHUB_EMAILS_PER_PAGE = 100
+GITHUB_EMAILS_PAGES = 10
+
+
+async def _github_primary(client: AsyncOAuth2Client) -> dict[str, Any] | None:
+    """The entry of `/user/emails` marked primary, read page by page: a page
+    shorter than a full one is the last."""
+    for page in range(1, GITHUB_EMAILS_PAGES + 1):
+        listed = await _read(
+            client,
+            GITHUB_EMAILS,
+            "emails",
+            _GITHUB_HEADERS,
+            {"per_page": GITHUB_EMAILS_PER_PAGE, "page": page},
+        )
+        if not isinstance(listed, list):
+            raise Refused("emails_unreadable")
+        for each in listed:
+            if isinstance(each, dict) and each.get("primary") is True:
+                return each
+        if len(listed) < GITHUB_EMAILS_PER_PAGE:
+            return None
+    return None
 
 
 async def _github(client: AsyncOAuth2Client, provider: Provider) -> Claims:
@@ -682,12 +711,7 @@ async def _github(client: AsyncOAuth2Client, provider: Provider) -> Claims:
     subject = found.get("id")
     if type(subject) is not int or not 0 < subject <= _GITHUB_MAX_ID:
         raise Refused("user_id")
-    listed = await _read(client, GITHUB_EMAILS, "emails", _GITHUB_HEADERS)
-    if not isinstance(listed, list):
-        raise Refused("emails_unreadable")
-    primary = next(
-        (each for each in listed if isinstance(each, dict) and each.get("primary") is True), None
-    )
+    primary = await _github_primary(client)
     email = _email(primary.get("email")) if primary is not None else None
     return Claims(
         subject=str(subject),
