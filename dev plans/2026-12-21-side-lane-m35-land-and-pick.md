@@ -55,4 +55,57 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
 
 ## Result
 
-(Empty until the side lane closes.)
+**State, 2026-12-21, Eastern.** Landed, in this order, each by fast-forward on green CI with no review thread open:
+
+- **#283** (8e5243fc): the kit's notes over a modal dialog.
+  - A note shown while one of the kit's dialogs is open is drawn over it, and it moves into the dialog and out again as itself.
+  - A note moved with the keyboard in it lets its hold go. A dialog's place among those open is from when it opened.
+  - VM Website measured it (its `dev plans/2026-12-21-premerge-283-284.md`). The owner: "Land it, ask KS13".
+  - No contract change: the kernel stays `0.1.0-dev.9`.
+- **#289** (a34fac4e), KS13, which VM Website found while measuring #283.
+  - The fault: a note's Close inside a dialog sent the focus to the page's body, which the dialog leaves inert.
+  - The fix: the focus now goes back to where it came into the note from, if that's still in the dialog, else to the dialog's heading. A note's `returnTo` still comes first.
+  - Its Vitest and Chromium tests were seen failing first.
+  - Only cubic reviewed it: CodeRabbit was rate-limited and Codex out of quota. The owner said to land it. No contract change.
+- **#284** (42fc53f3), community 0.4.3, which carries M34's Result:
+  - CM40: a Fire count of 10 to 99 no longer moves a message's actions.
+  - The Community and Messages headings fit their room on a phone, at the board's 64px wherever that fits.
+  - CM41, the owner's pick: the fit comes from the theme, through the optional token `ext.community-title.fit` (`themes/README.md`). It's 7.5 without the token, and 9.5 at most.
+  - Vibrant Mindz names 5.05, Big Shoulders' fit (the owner: "Add 5.05, then land"). VM Website measured that value set by hand, then checked it at 2c493cb5. `tests/test_themes.py` holds it.
+  - No kernel step, no migration.
+
+**The owner's picks, 2026-12-21:**
+- KS11 goes to VM Website's AdminAI board, not the kernel; VM Website is redrawing it.
+- Guest erasure (#219) stays as it is.
+- The three old worktrees (`discography-0-1-0`, `remote-control-standby-7caa13`, `roster-contract-owner-a7eeaa`) are removed. Each was checked clean and on `main` first.
+- CM40 is VM Website's boards' to redraw ("Boards take it").
+
+**IDs used:** none. Decisions 0109 and 0110 and section 7's five migrations are still free.
+
+**For the main lane:**
+- #283, #284 and #289 aren't yet in `docs/progress.json`, `CLAUDE.md`, `AGENTS.md` or the ledger. That's community 0.4.3, and the kernel's kit, still `0.1.0-dev.9`.
+- M34's prompt is now in `dev plans/done/`, but `CLAUDE.md`, `AGENTS.md`, `docs/HANDOFF.md` and `dev plans/README.md` still name its old path.
+
+**For VM Website, taking `main`:**
+- Its `design/theme/vibrant-mindz/tokens.json` takes the theme's 7 new lines.
+- A known edge of the 5.05 pick: whenever Big Shoulders isn't drawn on a phone, because the face fails or is still loading, the fallback sets COMMUNITY at 64px. That's about 451px wide, past the 350px hero of a 390px window.
+- MechFrame leaves that edge as it is; community's `MODULE.md` and `CHANGELOG.md` say so, after CodeRabbit raised it on #284.
+- The cure is in the site's font loading: preload the heading's weight, or add a local fallback face with `size-adjust` matched to Big Shoulders. This was sent to VM Website on 2026-12-21.
+
+**Left:** nothing of this lane's job. The worktree `community-narrow-looks`, made for #284, is removed once this PR lands.
+
+**Traps met:**
+- `isinstance(True, int)` is true, so a check that a value is a number must refuse a bool first (cubic on #284).
+- On a busy PC, a Playwright `webServer` took more than 120 s to start, so the throwaway config's timeout is 300 s.
+- `prettier --write` reflowed a whole spec to 80 columns. The repo has no Prettier config, so don't run it. If it happens, take the file back from git and apply only your edit.
+- A working-tree file can have CRLF endings (`themes/vibrant-mindz/tokens.json`). A script that edits it should match on LF after normalizing, then write the file's own endings back.
+- A pytest path list from `grep` came out empty and ran every test: section 6's trap, met again. List the paths first, then run.
+- The harness draws in fallback fonts. So the tests of a theme value measured with a web font (the fit) must set the fallback's value wherever they measure the fallback fonts.
+- CodeRabbit doesn't review on its own once its rate limit lifts.
+
+**Promotion candidates:**
+1. "A number check refuses a bool first", for `verify-real-pass`.
+2. "A value measured with a web font fails open when the font doesn't load: say so where it's set, and send the cure to whoever loads the font", for `verify-real-pass`.
+3. "Never run a formatter the repo doesn't configure", for `git-and-ci-traps`.
+4. "Edit a CRLF file by normalizing, then writing its own endings back", for `windows-shell-and-tool-traps`.
+5. "Raise Playwright's webServer timeout on a busy PC", for `windows-shell-and-tool-traps`.
