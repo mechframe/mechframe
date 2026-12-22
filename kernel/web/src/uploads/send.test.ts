@@ -318,6 +318,30 @@ describe("parts", () => {
     expect(Put.made).toHaveLength(3);
   });
 
+  it("doesn't wait for a link that never comes, cancelled or not (Codex on #291)", async () => {
+    const never = () => new Promise<never>(() => undefined);
+    const cancelled = start(PARTS, { links: never });
+    await settle();
+    cancelled.controller.abort();
+    await settle();
+    expect(cancelled.result.error).toMatchObject({ name: "AbortError" });
+
+    let calls = 0;
+    const run = start(PARTS, {
+      links: (numbers) => {
+        calls += 1;
+        return calls <= 3 ? never() : Promise.resolve(numbers.map((number) => ({ number, url: `https://bucket.test/${String(number)}` })));
+      },
+    });
+    await vi.advanceTimersByTimeAsync(STALL_MS);
+    expect(run.waiting).toEqual([true]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(open()).toHaveLength(3);
+    for (const put of open()) put.answer();
+    await run.finished;
+    expect(run.result.state).toBe("done");
+  });
+
   it("sends nothing when it was cancelled before it began", async () => {
     const controller = new AbortController();
     controller.abort();

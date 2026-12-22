@@ -127,6 +127,21 @@ function pause(signal: AbortSignal, ms: number | null, event?: string): Promise<
   });
 }
 
+/** What `asked` answers, or null once it has taken STALL_MS. A cancel doesn't wait for it. */
+function answered<T>(asked: Promise<T>, signal: AbortSignal): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      reject(cancelled());
+    };
+    const timer = setTimeout(resolve, STALL_MS, null);
+    signal.addEventListener("abort", stop, { once: true });
+    void asked.then(resolve, reject).finally(() => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+    });
+  });
+}
+
 /** Whether a link the site didn't give may come on another try: it was out of reach, busy or failing. */
 const passing = (error: unknown) => error instanceof ApiProblem && (error.status === 0 || error.status === 429 || error.status >= 500);
 
@@ -176,15 +191,17 @@ async function send<T>(ticket: SendTicket, file: Blob, options: SendOptions<T>, 
 
   /** One try: the bucket's status, or 0 when the line, or the site for a link, was lost. */
   const attempt = async (piece: Piece): Promise<number> => {
+    if (signal.aborted) throw cancelled();
     let url = whole;
     if (parts) {
       try {
-        url = (await options.links([piece.number])).find((link) => link.number === piece.number)?.url ?? null;
+        const links = await answered(options.links([piece.number]), signal);
+        if (links === null) return 0;
+        url = links.find((link) => link.number === piece.number)?.url ?? null;
       } catch (error) {
         if (passing(error)) return 0;
         throw error;
       }
-      if (signal.aborted) throw cancelled();
     }
     if (url === null) throw new Error(`The site answered without part ${String(piece.number)}'s link.`);
     return put(
