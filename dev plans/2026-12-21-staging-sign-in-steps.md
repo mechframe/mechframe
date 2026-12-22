@@ -87,7 +87,7 @@ VM Website before, so its checks don't count that as a fault.
   agent told VM Website first) and saved the keys; the agent read providers: Google, Discord and GitHub. The owner
   connected GitHub from `/account`, signed out and signed in with Continue with GitHub ("It worked"). Then cleared,
   as the owner chose: GitHub disconnected on `/account`, then Remove the saved keys ("Cleared"); the agent read
-  providers after: Google and Discord only, so no host variable holds GitHub either. The OAuth app stays on the
+  providers after: Google and Discord only, so GitHub is off. The OAuth app stays on the
   owner's GitHub, unused, for the live site.
 
 Sources: [Google Auth Platform](https://support.google.com/cloud/answer/15544987?hl=en),

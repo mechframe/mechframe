@@ -36,7 +36,7 @@ A video of up to 500 MB, or a download of up to 2 GiB, gets to the bucket over a
 
 `VideoTicket` and `UploadTicket` gain `parts`, and their `url` may be null.
 
-**Web, `@/kernel`:** `sendFile(ticket, file, { links, sent, waiting, signal, finish })`, for one PUT or parts, answering what `finish` does. It replaces media's `putFile` and downloads' copy of it. Three parts at once. A part that errors, or is quiet for 30 seconds with the rest of the upload, or for 3 minutes alone, is stopped and sent again on a fresh link after 1, 2, 4, 8 and 16 seconds; `waiting(true)` meanwhile, and the row says "Connection dropped. Trying again." After five tries it stops with today's words.
+**Web, `@/kernel`:** `sendFile(ticket, file, { links, sent, waiting, signal, finish })`, for one PUT or parts, answering what `finish` does. It replaces media's `putFile` and downloads' copy of it. Three parts at once. A part whose line drops, that the bucket answers 408, 429, 5xx, or 403 (its link may have run out), or that is quiet for 30 seconds with the rest of the upload, or for 3 minutes alone, is stopped and sent again on a fresh link after 1, 2, 4, 8 and 16 seconds; `waiting(true)` meanwhile, and the row says "Connection dropped. Trying again." After five more tries it stops with today's words, and at once for any other refusal.
 
 ## 3. Data
 

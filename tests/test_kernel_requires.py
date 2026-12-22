@@ -43,6 +43,11 @@ def _stacks_a_table(code: str) -> bool:
     return False
 
 
+#: `uploads.begin` given `parts`, among arguments that may call something themselves.
+_BEGINS_IN_PARTS = r"\.begin\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?(?<!\w)parts="  # two calls deep
+#: `sendFile` imported from the web kernel, not a module's own of that name.
+_TAKES_SEND_FILE = r"\bimport\s*\{[^}]*\bsendFile\b[^}]*\}\s*from\s*[\"']@/kernel[\"']"
+
 #: What each dev build added that a module may call, found in its code by a
 #: pattern, or by a reader where a pattern can't tell.
 ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
@@ -74,8 +79,13 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0112, Discord's button tokens": r"--mf-color-provider-discord-",
     },
     "0.1.0-dev.10": {
-        "decision 0115, uploads.part_links": r"\buploads\.part_links\(",
-        "decision 0115, the web kernel's sendFile": r"\bsendFile\b",
+        "decision 0115, uploads.begin's parts": _BEGINS_IN_PARTS,
+        # By the call alone, so a renamed import is found too.
+        "decision 0115, uploads.part_links": r"\.part_links\(",
+        "decision 0115, storage's parts": (
+            r"\.(begin_parts|signed_part|list_parts|join_parts|drop_parts)\("
+        ),
+        "decision 0115, the web kernel's sendFile": _TAKES_SEND_FILE,
     },
 }
 #: The build before each, which the module's range must refuse.
@@ -156,6 +166,41 @@ def test_a_module_that_calls_a_dev_build_s_addition_requires_that_build(module: 
 )
 def test_a_table_that_stacks_is_found_whatever_its_other_props(code: str, stacks: bool) -> None:
     assert _stacks_a_table(code) is stacks
+
+
+@pytest.mark.parametrize(
+    ("code", "begins"),
+    [
+        ("await uploads.begin(db, module=MODULE, parts=True)", True),
+        (
+            "await uploads.begin(\n    db,\n    filename=clean(name(file)),\n    parts=True,\n)",
+            True,
+        ),
+        ("await uploads.begin(db, parts=big)", True),
+        ("await upload_api.begin(db, parts=True)", True),
+        ("await uploads.begin(db, module=MODULE)\nsplit(name, parts=True)", False),
+        ("await uploads.begin(db, filename=clean(name, parts=2))", False),
+        ("await uploads.begin(db, spare_parts=True)", False),
+    ],
+)
+def test_an_upload_begun_in_parts_is_found_among_its_other_arguments(
+    code: str, begins: bool
+) -> None:
+    assert bool(re.search(_BEGINS_IN_PARTS, code)) is begins
+
+
+@pytest.mark.parametrize(
+    ("code", "takes"),
+    [
+        ('import { ApiProblem, sendFile } from "@/kernel";', True),
+        ('import {\n  type PartLink,\n  sendFile as send,\n} from "@/kernel";', True),
+        ("function sendFile(file: Blob) {}", False),
+        ('import { sendFile } from "./send";\nimport { api } from "@/kernel";', False),
+        ("// what the kernel's sendFile does", False),
+    ],
+)
+def test_only_the_web_kernels_own_send_file_is_found(code: str, takes: bool) -> None:
+    assert bool(re.search(_TAKES_SEND_FILE, code)) is takes
 
 
 def test_the_newest_build_named_is_this_kernel_or_older() -> None:
