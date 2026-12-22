@@ -144,13 +144,14 @@ jobs:
       - name: Each module's coverage (85% floor for each, SPEC.md section 16)
         run: python -m tools.module_coverage coverage.json
 
-      - name: Audit the pinned dependencies (pip-audit)
-        # Fails on any known vulnerability in either file; nothing is ignored.
+      - name: Audit the pinned dependencies (pip-audit, with the expiring allowlist)
+        # Fails on any known vulnerability in either file that isn't in
+        # tools/pip_audit_allow.json, and on an entry there that has a fix, is past
+        # its date, is no longer reported, has a newer release to look at, or whose
+        # flawed part our code uses (decision 0116).
         # The pins are the same for every Python, so once is enough.
         if: matrix.python-version == '3.12'
-        run: >-
-          python -m pip_audit --strict --progress-spinner off --require-hashes --disable-pip
-          -r requirements.txt -r requirements-dev.txt
+        run: python -m tools.pip_audit
 
   web:
     name: Web (kernel, modules, harness)

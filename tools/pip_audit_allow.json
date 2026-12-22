@@ -1,0 +1,13 @@
+{
+  "$comment": "Advisories pip-audit may report while no release fixes them (tools/pip_audit.py, decision 0116). Each entry needs the owner's yes and has: the GHSA id, the package, why it's accepted, until when (90 days at most), the package's newest version when it was accepted (`latest`: a newer release fails the check until someone looks), and the names in the package that carry the flaw and that nothing here uses (`unused`: the check fails if our code names one). Remove an entry the moment a fix ships.",
+  "allow": [
+    {
+      "id": "GHSA-rr9w-vmjp-9cg9",
+      "package": "pillow",
+      "until": "2027-01-15",
+      "why": "CVE-2026-137940: an ImageMath divide or modulo by -1 on a crafted TIFF's 32-bit pixels crashes the process. No release fixes it; the fix is merged and 13.1.0 is planned for 2027-01-02. Nothing here uses ImageMath, and media opens only PNG, JPEG and WebP.",
+      "latest": "13.0.0",
+      "unused": ["ImageMath"]
+    }
+  ]
+}
