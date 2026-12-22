@@ -120,6 +120,40 @@ async def test_a_deleted_file_is_gone() -> None:
     assert (await _fetch(await storage.signed_url(key))).status_code == 404
 
 
+async def _send(url: str, data: bytes) -> int:
+    async with httpx.AsyncClient(timeout=60) as client:
+        return (await client.put(url, content=data)).status_code
+
+
+async def test_parts_are_joined_and_a_late_one_never_reaches_the_file() -> None:
+    # What decision 0115 joins at the module's own key on: a part's link fixes its length,
+    # and leads nowhere once the parts are joined. moto checks neither.
+    key = storage.unguessable_key("kernel-live-test", ".bin")
+    data = b"a" * (5 * 1024 * 1024) + b"the last part"
+    pieces = {1: data[: 5 * 1024 * 1024], 2: data[5 * 1024 * 1024 :]}
+    parts_id = await storage.begin_parts(key, content_type="application/zip", filename="big.zip")
+    try:
+        links = {
+            number: await storage.signed_part(key, parts_id, number, size=len(piece))
+            for number, piece in pieces.items()
+        }
+        assert await _send(links[2], b"another length") == 403
+        for number, piece in pieces.items():
+            assert await _send(links[number], piece) == 200
+        parts = await storage.list_parts(key, parts_id)
+        assert parts is not None
+        assert [(part.number, part.size) for part in parts] == [
+            (number, len(piece)) for number, piece in pieces.items()
+        ]
+        await storage.join_parts(key, parts_id, parts)
+        assert await _send(links[2], b"THE LAST PART") == 404
+        assert await storage.list_parts(key, parts_id) is None
+        assert await storage.get(key) == storage.Fetched(data, "application/zip")
+    finally:
+        await storage.drop_parts(key, parts_id)
+        await storage.delete(key)
+
+
 @pytest.mark.skipif(
     not (LIVE["STORAGE_PUBLIC_BUCKET"] and LIVE["STORAGE_PUBLIC_URL"]),
     reason="no live public bucket: set TEST_STORAGE_PUBLIC_BUCKET and TEST_STORAGE_PUBLIC_URL",

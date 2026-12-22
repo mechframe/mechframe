@@ -73,6 +73,10 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     "0.1.0-dev.9": {
         "decision 0112, Discord's button tokens": r"--mf-color-provider-discord-",
     },
+    "0.1.0-dev.10": {
+        "decision 0115, uploads.part_links": r"\buploads\.part_links\(",
+        "decision 0115, the web kernel's sendFile": r"\bsendFile\b",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -82,6 +86,7 @@ BEFORE = {
     "0.1.0-dev.5": "0.1.0-dev.4",
     "0.1.0-dev.6": "0.1.0-dev.5",
     "0.1.0-dev.9": "0.1.0-dev.8",
+    "0.1.0-dev.10": "0.1.0-dev.9",
 }
 
 

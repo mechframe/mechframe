@@ -426,3 +426,238 @@ def test_the_kernel_exports_uploads_and_runs_its_prune() -> None:
     assert kernel.uploads is uploads
     assert "uploads" in kernel.__all__
     assert uploads.PRUNE in KERNEL_JOBS
+
+
+# --- a big file, in parts (decision 0115, contract `dev plans/contracts/uploads-in-parts.md`) ---
+
+#: The least any part but the last may be, at R2 and in moto.
+PART = 5 * 1024 * 1024
+#: Two whole parts and a short one.
+BIG = MP4 + b"\x01" * (2 * PART + 700 - len(MP4))
+
+
+@pytest.fixture
+def small_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(uploads, "PART_BYTES", PART)
+
+
+async def _send(
+    db: AsyncSession, ticket: uploads.Ticket, by: uuid.UUID, *numbers: int, data: bytes = BIG
+) -> None:
+    links = await uploads.part_links(db, ticket.id, module="probe", by=by, numbers=list(numbers))
+    assert [link.number for link in links] == list(numbers)
+    for link in links:
+        piece = data[(link.number - 1) * PART : link.number * PART]
+        answer = await asyncio.to_thread(requests.put, link.url, data=piece, timeout=20)
+        assert answer.status_code == 200
+
+
+def _unfinished(client: Any, bucket: str = PUBLIC) -> int:
+    """How many uploads in parts the bucket still holds."""
+    return len(client.list_multipart_uploads(Bucket=bucket).get("Uploads", []))
+
+
+async def test_a_big_file_goes_in_parts_and_is_joined_at_its_key(
+    s3: Any, db: AsyncSession, small_parts: None
+) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    assert ticket.parts == uploads.Parts(PART, 3)
+    assert ticket.url is None
+    assert ticket.headers == {}
+    await _send(db, ticket, user.id, 3, 1)
+    await _send(db, ticket, user.id, 2)
+    landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    await db.commit()
+    key = await _key(db, ticket)
+    assert landed == uploads.Landed(str(key), len(BIG), "video/mp4", True, "Clip.mp4")
+    kept = await storage.get(landed.key, public=True)
+    assert kept is not None
+    assert kept.data == BIG
+    assert _unfinished(s3) == 0
+    assert await storage.head(_held(ticket), public=True) is None  # no second copy
+
+
+async def test_only_a_module_that_asks_gets_parts_and_only_past_one(
+    s3: Any, db: AsyncSession, small_parts: None
+) -> None:
+    # A module from before parts calls `begin` as it did, on this kernel too: one PUT.
+    user = await _user(db)
+    before = await _begin(db, user, size=len(BIG))
+    small = await _begin(db, user, size=PART, parts=True)
+    for ticket in (before, small):
+        assert ticket.parts is None
+        assert ticket.url is not None
+        with pytest.raises(Problem) as whole:
+            await uploads.part_links(db, ticket.id, module="probe", by=user.id, numbers=[1])
+        _problem(whole, "kernel.upload_part", 422)
+    assert _unfinished(s3) == 0
+
+
+async def test_a_part_link_runs_out_and_is_asked_for_again(
+    s3: Any, db: AsyncSession, small_parts: None
+) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    for _ in range(2):
+        (link,) = await uploads.part_links(db, ticket.id, module="probe", by=user.id, numbers=[3])
+        assert f"X-Amz-Expires={uploads.LINK_SECONDS}" in link.url
+        clock.advance(uploads.LINK_SECONDS + 1)
+
+
+@pytest.mark.parametrize("numbers", [[], [0], [4], [1, 1], list(range(1, 10))])
+async def test_only_the_tickets_own_parts_are_linked(
+    s3: Any, db: AsyncSession, small_parts: None, numbers: list[int]
+) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    with pytest.raises(Problem) as refused:
+        await uploads.part_links(db, ticket.id, module="probe", by=user.id, numbers=numbers)
+    _problem(refused, "kernel.upload_part", 422)
+
+
+async def test_only_its_own_person_and_module_link_a_part_in_time(
+    s3: Any, db: AsyncSession, small_parts: None
+) -> None:
+    owner, other = await _user(db), await _user(db)
+    ticket = await _begin(db, owner, size=len(BIG), parts=True)
+    for module, by in (("probe", other.id), ("media", owner.id)):
+        with pytest.raises(Problem) as refused:
+            await uploads.part_links(db, ticket.id, module=module, by=by, numbers=[1])
+        _problem(refused, "kernel.upload_not_found", 404)
+    clock.advance(uploads.TICKET_HOURS * 3600 + 1)
+    with pytest.raises(Problem) as expired:
+        await uploads.part_links(db, ticket.id, module="probe", by=owner.id, numbers=[1])
+    _problem(expired, "kernel.upload_not_found", 404)
+
+
+async def test_a_finish_names_the_parts_that_never_came(
+    s3: Any, db: AsyncSession, small_parts: None
+) -> None:
+    user = await _user(db)
+    by = user.id
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    await _send(db, ticket, by, 1)
+    # A part of another length isn't the part (moto checks no signature).
+    links = await uploads.part_links(db, ticket.id, module="probe", by=by, numbers=[3])
+    await asyncio.to_thread(requests.put, links[0].url, data=b"short", timeout=10)
+    with pytest.raises(Problem) as missing:
+        await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    _problem(missing, "kernel.upload_missing", 409)
+    assert missing.value.extra == {"missing": [2, 3]}
+    await db.rollback()
+    await _send(db, ticket, by, 2, 3)  # only those, and the same ticket finishes
+    landed = await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    await db.commit()
+    kept = await storage.get(landed.key, public=True)
+    assert kept is not None
+    assert kept.data == BIG
+
+
+async def test_a_finish_in_parts_rolled_back_can_be_finished_again(
+    s3: Any, db: AsyncSession, small_parts: None
+) -> None:
+    user = await _user(db)
+    by = user.id
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    await _send(db, ticket, by, 1, 2, 3)
+    await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    await db.rollback()
+    landed = await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    await db.commit()
+    assert await _spent(db, ticket)
+    assert await storage.head(landed.key, public=True) is not None
+
+
+async def test_a_join_whose_answer_was_lost_still_finishes(
+    s3: Any, db: AsyncSession, small_parts: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The store joined the parts and its answer never came: a second try says there's no
+    # such upload, though the file is there.
+    user = await _user(db)
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    await _send(db, ticket, user.id, 1, 2, 3)
+    join = storage.join_parts
+
+    async def lost(*args: Any, **kwargs: Any) -> None:
+        await join(*args, **kwargs)
+        raise storage.StorageError("Couldn't reach the store.")
+
+    monkeypatch.setattr(storage, "join_parts", lost)
+    landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    assert landed.size == len(BIG)
+
+
+async def test_a_join_that_fails_is_the_stores_failure(
+    s3: Any, db: AsyncSession, small_parts: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    await _send(db, ticket, user.id, 1, 2, 3)
+
+    async def refused(*args: Any, **kwargs: Any) -> None:
+        raise storage.StorageError("The store refused.")
+
+    monkeypatch.setattr(storage, "join_parts", refused)
+    with pytest.raises(storage.StorageError):
+        await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+
+
+async def test_parts_that_make_another_kind_of_file_are_deleted(
+    s3: Any, db: AsyncSession, small_parts: None
+) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    key = await _key(db, ticket)
+    assert key is not None
+    await _send(db, ticket, user.id, 1, 2, 3, data=b"<html>" + BIG[6:])
+    with pytest.raises(Problem) as mismatch:
+        await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    _problem(mismatch, "kernel.upload_mismatch", 422)
+    assert await storage.head(key, public=True) is None
+
+
+async def test_a_cancel_leaves_no_parts(s3: Any, db: AsyncSession, small_parts: None) -> None:
+    user = await _user(db)
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    await _send(db, ticket, user.id, 1)
+    assert _unfinished(s3) == 1
+    await uploads.cancel(db, ticket.id, module="probe", by=user.id)
+    await db.commit()
+    assert _unfinished(s3) == 0
+    with pytest.raises(Problem) as cancelled:
+        await uploads.part_links(db, ticket.id, module="probe", by=user.id, numbers=[2])
+    _problem(cancelled, "kernel.upload_not_found", 404)
+
+
+async def test_the_prune_leaves_no_parts_and_keeps_a_finished_file(
+    s3: Any, db: AsyncSession, database: Database, small_parts: None
+) -> None:
+    user = await _user(db)
+    left = await _begin(db, user, size=len(BIG), parts=True)
+    finished = await _begin(db, user, size=len(BIG), parts=True)
+    await _send(db, left, user.id, 1)
+    await _send(db, finished, user.id, 1, 2, 3)
+    landed = await uploads.finish(db, finished.id, module="probe", by=user.id, looks_like=_is_mp4)
+    await db.commit()
+    clock.advance(uploads.TICKET_HOURS * 3600 + 1)
+    await uploads.PRUNE.run(_context(database), {})
+    db.expunge_all()
+    assert _unfinished(s3) == 0
+    for ticket in (left, finished):
+        assert await _key(db, ticket) is None
+    assert await storage.head(landed.key, public=True) is not None
+
+
+async def test_parts_the_store_cleared_are_an_upload_run_out(
+    s3: Any, db: AsyncSession, small_parts: None
+) -> None:
+    # A bucket's own clean-up rule may take unfinished parts: sending more can't help.
+    user = await _user(db)
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    key = await _key(db, ticket)
+    (held,) = s3.list_multipart_uploads(Bucket=PUBLIC)["Uploads"]
+    s3.abort_multipart_upload(Bucket=PUBLIC, Key=key, UploadId=held["UploadId"])
+    with pytest.raises(Problem) as gone:
+        await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
+    _problem(gone, "kernel.upload_not_found", 404)

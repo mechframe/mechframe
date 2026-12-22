@@ -15,7 +15,9 @@ on a live site, set up the way R2 needs (path-style addressing, SigV4, region
 - **Uploads straight to the bucket** (decision 0080): `signed_put` signs a
   browser's PUT of one file, its type, length and download header fixed by
   the signature; `head` and `peek` read back what landed, and `copy` moves
-  it on the store's side. `kernel.uploads` keeps the tickets.
+  it on the store's side. A big file goes in parts (decision 0115):
+  `begin_parts`, a `signed_part` for each, `list_parts` for what the store
+  has, then `join_parts` or `drop_parts`. `kernel.uploads` keeps the tickets.
 - **Inline or download** (SPEC 15). Only PNG, JPEG, GIF, WebP and AVIF whose
   bytes match are stored inline. Everything else, SVG included, is stored as an
   attachment, and every signed link signs `attachment` in, so a page uploaded
@@ -62,12 +64,16 @@ MAX_LINK_SECONDS = 6 * 60 * 60
 MAX_UPLOAD_LINK_SECONDS = 60 * 60
 #: The longest file name a download carries.
 MAX_FILENAME = 150
+#: The most parts a store joins into one file.
+MAX_PARTS = 10_000
 
 _SEGMENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}")
 _CONTENT_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}")
 _SUFFIX = re.compile(r"(?:\.[A-Za-z0-9]{1,10})?")
 #: The codes a store answers with for a file that isn't there (a GET's and a HEAD's).
 _MISSING = frozenset({"NoSuchKey", "404", "NotFound"})
+#: The code a store answers with for parts it isn't keeping: joined, dropped or cleared.
+_NO_PARTS = frozenset({"NoSuchUpload"})
 #: Enough of a file's start to tell the inline formats apart.
 _HEAD_BYTES = 16
 
@@ -117,6 +123,15 @@ class SignedPut:
 
     url: str
     headers: dict[str, str]
+
+
+@dataclass(frozen=True)
+class StoredPart:
+    """One part of a file being sent in parts, as the store has it."""
+
+    number: int
+    size: int
+    etag: str
 
 
 def check_key(key: str) -> None:
@@ -421,6 +436,134 @@ async def signed_put(
         ExpiresIn=expires_in,
     )
     return SignedPut(str(url), {"Content-Type": content_type, "Content-Disposition": disposition})
+
+
+async def begin_parts(
+    key: str, *, content_type: str, public: bool = False, filename: str | None = None
+) -> str:
+    """A file for `key` begun in parts: the store's id for it. Nothing is at
+    `key` until `join_parts`. Its type and download header are fixed here, and
+    it's `attachment` always, as `signed_put`'s is (SPEC 15)."""
+    check_key(key)
+    _check_type(content_type)
+    disposition = _attachment(filename)
+    client, bucket, _ = _configured(public)
+    answer = await _call(
+        "begin a file in parts",
+        client.create_multipart_upload,
+        Bucket=bucket,
+        Key=key,
+        ContentType=content_type,
+        ContentDisposition=disposition,
+    )
+    return str(answer["UploadId"])
+
+
+async def signed_part(
+    key: str,
+    parts_id: str,
+    number: int,
+    *,
+    size: int,
+    public: bool = False,
+    expires_in: int = DEFAULT_LINK_SECONDS,
+) -> str:
+    """A link a browser PUTs part `number` (1 to 10,000) to, `size` bytes
+    exactly, within `expires_in` seconds (1 to an hour). Sent again, a part
+    replaces itself. Once the parts are joined or dropped the link leads
+    nowhere. Signing is local."""
+    check_key(key)
+    if not 1 <= number <= MAX_PARTS:
+        raise ValueError(f"A part's number is 1 to {MAX_PARTS}.")
+    if size < 1:
+        raise ValueError("A part's size is at least 1 byte.")
+    if not 1 <= expires_in <= MAX_UPLOAD_LINK_SECONDS:
+        raise ValueError(f"A signed part's expires_in is 1 to {MAX_UPLOAD_LINK_SECONDS} seconds.")
+    client, bucket, _ = _configured(public)
+    url = client.generate_presigned_url(
+        "upload_part",
+        Params={
+            "Bucket": bucket,
+            "Key": key,
+            "UploadId": parts_id,
+            "PartNumber": number,
+            "ContentLength": size,
+        },
+        ExpiresIn=expires_in,
+    )
+    return str(url)
+
+
+async def list_parts(
+    key: str, parts_id: str, *, public: bool = False, page: int = 1000
+) -> list[StoredPart] | None:
+    """The parts the store has for a file begun in parts, in order; None once
+    it keeps none under that id: joined, dropped, or cleared by the bucket's
+    own rule."""
+    check_key(key)
+    client, bucket, _ = _configured(public)
+
+    def read() -> list[StoredPart] | None:
+        found: list[StoredPart] = []
+        after = 0
+        while True:
+            try:
+                answer = client.list_parts(
+                    Bucket=bucket,
+                    Key=key,
+                    UploadId=parts_id,
+                    MaxParts=page,
+                    PartNumberMarker=after,
+                )
+            except ClientError as error:
+                if _code(error) in _NO_PARTS:
+                    return None
+                raise
+            parts = [
+                StoredPart(int(part["PartNumber"]), int(part["Size"]), str(part["ETag"]))
+                for part in answer.get("Parts", [])
+            ]
+            found.extend(parts)
+            if not answer.get("IsTruncated") or not parts:
+                return found
+            after = parts[-1].number
+
+    return await _call("list a file's parts", read)
+
+
+async def join_parts(
+    key: str, parts_id: str, parts: list[StoredPart], *, public: bool = False
+) -> None:
+    """The parts made one file at `key`, on the store's side, all at once: a
+    reader sees the whole file or nothing."""
+    check_key(key)
+    client, bucket, _ = _configured(public)
+    await _call(
+        "join a file's parts",
+        client.complete_multipart_upload,
+        Bucket=bucket,
+        Key=key,
+        UploadId=parts_id,
+        MultipartUpload={
+            "Parts": [{"PartNumber": part.number, "ETag": part.etag} for part in parts]
+        },
+    )
+
+
+async def drop_parts(key: str, parts_id: str, *, public: bool = False) -> None:
+    """The parts gone, and the file never made. No error when there are none,
+    and a file already joined stays."""
+    check_key(key)
+    client, bucket, _ = _configured(public)
+
+    def drop() -> None:
+        try:
+            client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=parts_id)
+        except ClientError as error:
+            if _code(error) not in _NO_PARTS:
+                raise
+
+    await _call("drop a file's parts", drop)
 
 
 async def copy(source: str, key: str, *, public: bool = False) -> None:

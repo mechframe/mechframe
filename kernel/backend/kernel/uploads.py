@@ -1,5 +1,6 @@
 """Uploads straight to the bucket (decision 0080, amending 0054; contract
-`dev plans/contracts/video-and-players.md` §2 A; SPEC.md sections 6, 10 and 15).
+`dev plans/contracts/video-and-players.md` §2 A; in parts, decision 0115 and
+`dev plans/contracts/uploads-in-parts.md`; SPEC.md sections 6, 10 and 15).
 
 A file too big to pass through the app, such as a 500 MB video, goes from the
 browser to the bucket in one signed PUT, and the app only checks what landed:
@@ -17,21 +18,28 @@ browser to the bucket in one signed PUT, and the app only checks what landed:
   module's: the link works until it runs out, finished or not, so what it
   sends after the check must never reach the file the module serves (Codex
   on #178).
+- **In parts.** A module that calls `begin(..., parts=True)` gets a big file,
+  one over `PART_BYTES`, in parts instead: `ticket.parts` says how many and
+  how big, `ticket.url` is None, and `part_links` signs a few at a time, again
+  for each retry, so a line that drops costs one part and a slow one never
+  outlives its link. The parts are joined at the module's own key by `finish`,
+  with no copy: nothing is there until then, and once they're joined no part's
+  link leads anywhere. Without `parts`, every file is one PUT, as before.
 - **`finish`** copies what landed to the module's key on the store's side and
   checks the copy: a size or type that differs from the ticket's, or a start
   `looks_like` refuses, deletes both at once. It spends the ticket in the
   caller's transaction and answers the key, which is the module's from then on.
   It leaves the ticket's own key alone, so a finish whose transaction rolls
   back can be finished again (Codex on #178).
-- **`cancel`** deletes what landed, and a copy a finish rolled back left at
-  the module's key, and spends the ticket.
+- **`cancel`** deletes what landed, parts included, and a copy a finish rolled
+  back left at the module's key, and spends the ticket.
 - **`kernel.prune_uploads`**, hourly, deletes each ticket once its day is
   out, spent or not, and what its own key holds: a PUT may start in its
   link's last second and land long after (Codex on #178), so a ticket is kept
   that long. A ticket that runs out unspent never had a finish that
   committed, so a copy at the module's key, from a finish rolled back, goes
-  too: `begin` takes only a key that holds nothing. While storage is off it
-  waits.
+  too: `begin` takes only a key that holds nothing. Parts nobody joined go
+  with their ticket. While storage is off it waits.
 - **No route of the kernel's:** each module answers through its own routes,
   under its own permission. Its keys start with its id.
 - A caller's mistake (another module's key, a limit past `MAX_DIRECT_BYTES`,
@@ -42,7 +50,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -64,6 +72,11 @@ TICKET_HOURS = 24
 MAX_DIRECT_BYTES = 2 * 1024**3
 #: How much of a landed file `looks_like` is shown.
 PEEK_BYTES = 4096
+#: The size of each part but the last, and the most that goes in one PUT when a
+#: module takes parts. R2 wants them equal, and 5 MiB or more.
+PART_BYTES = 16 * 1024**2
+#: The most parts `part_links` signs at a time.
+MAX_LINKS = 8
 
 
 def holding_key(module: str, ticket_id: uuid.UUID) -> str:
@@ -72,14 +85,32 @@ def holding_key(module: str, ticket_id: uuid.UUID) -> str:
 
 
 @dataclass(frozen=True)
+class Parts:
+    """How a file goes in parts: each `size` bytes but the last, `count` in all."""
+
+    size: int
+    count: int
+
+
+@dataclass(frozen=True)
+class PartLink:
+    """Where one part is PUT, with no headers of its own."""
+
+    number: int
+    url: str
+
+
+@dataclass(frozen=True)
 class Ticket:
     """What the browser needs to send one file: `url` to PUT to, with
-    `headers`, before `expires_at`."""
+    `headers`, before `expires_at`; or, for a file that goes in `parts`, no
+    `url`, and `part_links` for each part's."""
 
     id: uuid.UUID
-    url: str
+    url: str | None
     headers: dict[str, str]
     expires_at: datetime
+    parts: Parts | None = None
 
 
 @dataclass(frozen=True)
@@ -124,8 +155,10 @@ async def begin(
     public: bool,
     filename: str | None,
     by: uuid.UUID,
+    parts: bool = False,
 ) -> Ticket:
-    """A ticket for one file of `size` bytes for `key`, `module`'s own. 413
+    """A ticket for one file of `size` bytes for `key`, `module`'s own. With
+    `parts`, a file over PART_BYTES goes in parts. 413
     `kernel.upload_too_large` past `max_bytes` or STORAGE_MAX_BYTES; 503
     `kernel.storage_off` while storage, or the public bucket for `public`, is off."""
     storage.check_key(key)
@@ -148,21 +181,9 @@ async def begin(
     if taken is not None:
         # The prune deletes an unspent ticket's key: it must never be a file the module keeps.
         raise ValueError(f"An upload's key holds nothing yet: {key} is taken.")
-    ticket_id = uuid.uuid4()
-    try:
-        signed = await storage.signed_put(
-            holding_key(module, ticket_id),
-            content_type=content_type,
-            size=size,
-            public=public,
-            filename=filename,
-            expires_in=LINK_SECONDS,
-        )
-    except storage.StorageNotConfigured as error:
-        raise _storage_off() from error
     now = clock.now()
     row = Upload(
-        id=ticket_id,
+        id=uuid.uuid4(),
         module=module,
         key=key,
         content_type=content_type,
@@ -173,27 +194,99 @@ async def begin(
         expires_at=now + timedelta(hours=TICKET_HOURS),
     )
     db.add(row)
+    # Before the store is asked for anything, so a row that can't be kept begins no parts there.
     await db.flush()
+    try:
+        if parts and size > PART_BYTES:
+            row.parts_id = await storage.begin_parts(
+                key, content_type=content_type, public=public, filename=filename
+            )
+            row.part_size = PART_BYTES
+            await db.flush()
+            return Ticket(row.id, None, {}, row.expires_at, _parts(row))
+        signed = await storage.signed_put(
+            holding_key(module, row.id),
+            content_type=content_type,
+            size=size,
+            public=public,
+            filename=filename,
+            expires_in=LINK_SECONDS,
+        )
+    except storage.StorageNotConfigured as error:
+        raise _storage_off() from error
     return Ticket(row.id, signed.url, signed.headers, row.expires_at)
 
 
-async def _held(db: AsyncSession, ticket_id: uuid.UUID, module: str, by: uuid.UUID) -> Upload:
-    """The ticket, locked, while it's this person's and this module's, not
-    spent, and still holds."""
-    row = await db.scalar(
-        select(Upload)
-        .where(
-            Upload.id == ticket_id,
-            Upload.module == module,
-            Upload.uploaded_by == by,
-            Upload.finished_at.is_(None),
-            Upload.expires_at > clock.now(),
-        )
-        .with_for_update()
+def _parts(row: Upload) -> Parts | None:
+    """How the ticket's file goes in parts; None for one PUT."""
+    if row.parts_id is None or row.part_size is None:
+        return None
+    return Parts(row.part_size, -(-row.size // row.part_size))
+
+
+def _part_bytes(row: Upload, parts: Parts, number: int) -> int:
+    """How many bytes part `number` is: the last is what's left."""
+    return parts.size if number < parts.count else row.size - parts.size * (parts.count - 1)
+
+
+async def _held(
+    db: AsyncSession, ticket_id: uuid.UUID, module: str, by: uuid.UUID, *, lock: bool = True
+) -> Upload:
+    """The ticket, locked unless told not to, while it's this person's and this
+    module's, not spent, and still holds."""
+    asked = select(Upload).where(
+        Upload.id == ticket_id,
+        Upload.module == module,
+        Upload.uploaded_by == by,
+        Upload.finished_at.is_(None),
+        Upload.expires_at > clock.now(),
     )
+    row = await db.scalar(asked.with_for_update() if lock else asked)
     if row is None:
         raise _not_found()
     return row
+
+
+async def part_links(
+    db: AsyncSession,
+    ticket_id: uuid.UUID,
+    *,
+    module: str,
+    by: uuid.UUID,
+    numbers: Sequence[int],
+) -> list[PartLink]:
+    """A link for each of the ticket's parts in `numbers`, 1 to MAX_LINKS of
+    them, each for that part's exact length and for LINK_SECONDS: asked for
+    again on each retry. 404 `kernel.upload_not_found` as `finish`; 422
+    `kernel.upload_part` for a number the file doesn't have, one asked for
+    twice, or a file that goes in one PUT."""
+    row = await _held(db, ticket_id, module, by, lock=False)
+    parts = _parts(row)
+    if (
+        parts is None
+        or row.parts_id is None
+        or not 1 <= len(numbers) <= MAX_LINKS
+        or len(set(numbers)) != len(numbers)
+        or not all(1 <= number <= parts.count for number in numbers)
+    ):
+        raise Problem("kernel.upload_part", 422, "That isn't a part of this upload.")
+    try:
+        return [
+            PartLink(
+                number,
+                await storage.signed_part(
+                    row.key,
+                    row.parts_id,
+                    number,
+                    size=_part_bytes(row, parts, number),
+                    public=row.public,
+                    expires_in=LINK_SECONDS,
+                ),
+            )
+            for number in numbers
+        ]
+    except storage.StorageNotConfigured as error:
+        raise _storage_off() from error
 
 
 async def key_of(
@@ -211,6 +304,37 @@ async def key_of(
     return found
 
 
+def _missing(numbers: list[int] | None = None) -> Problem:
+    return Problem(
+        "kernel.upload_missing",
+        409,
+        "The file hasn't arrived yet: send it, then try again.",
+        extra={"missing": numbers} if numbers else None,
+    )
+
+
+async def _join(row: Upload, parts: Parts, parts_id: str) -> None:
+    """The ticket's parts joined at the module's key, unless they already are:
+    by a finish that rolled back, or by a join whose answer never came."""
+    if await storage.head(row.key, public=row.public) is not None:
+        return
+    stored = await storage.list_parts(row.key, parts_id, public=row.public)
+    if stored is None:
+        raise _not_found()  # cleared by the bucket's own rule: sending more can't help
+    # The signature fixes a part's length; one that differs all the same isn't the part.
+    good = [part for part in stored if part.number <= parts.count]
+    good = [part for part in good if part.size == _part_bytes(row, parts, part.number)]
+    here = {part.number for part in good}
+    missing = [number for number in range(1, parts.count + 1) if number not in here]
+    if missing:
+        raise _missing(missing)
+    try:
+        await storage.join_parts(row.key, parts_id, good, public=row.public)
+    except storage.StorageError:
+        if await storage.head(row.key, public=row.public) is None:
+            raise
+
+
 async def finish(
     db: AsyncSession,
     ticket_id: uuid.UUID,
@@ -219,25 +343,28 @@ async def finish(
     by: uuid.UUID,
     looks_like: Callable[[bytes], bool],
 ) -> Landed:
-    """What landed for the ticket, copied to its key and checked there: the
-    ticket is spent in `db`'s transaction. 404 `kernel.upload_not_found` for
-    another person's, another module's, a spent or an expired ticket; 409
-    `kernel.upload_missing` while nothing has landed; 422
-    `kernel.upload_mismatch`, both copies deleted, for a size or type that
-    differs or a start `looks_like` refuses."""
+    """What landed for the ticket, copied to its key, or its parts joined
+    there, and checked: the ticket is spent in `db`'s transaction. 404
+    `kernel.upload_not_found` for another person's, another module's, a spent
+    or an expired ticket, and for parts the bucket cleared; 409
+    `kernel.upload_missing` while nothing has landed, with the numbers of the
+    parts that haven't in `missing`; 422 `kernel.upload_mismatch`, every copy
+    deleted, for a size or type that differs or a start `looks_like` refuses."""
     row = await _held(db, ticket_id, module, by)
     held = holding_key(row.module, row.id)
+    parts = _parts(row)
     try:
-        arrived = await storage.head(held, public=row.public)
+        if parts is not None and row.parts_id is not None:
+            await _join(row, parts, row.parts_id)
+        elif await storage.head(held, public=row.public) is None:
+            raise _missing()
+        else:
+            # The copy is what the checks read: a PUT sent meanwhile changes only the ticket's
+            # own key. That key is the prune's, after the commit or not, so a finish rolled
+            # back can run again.
+            await storage.copy(held, row.key, public=row.public)
     except storage.StorageNotConfigured as error:
         raise _storage_off() from error
-    if arrived is None:
-        raise Problem(
-            "kernel.upload_missing", 409, "The file hasn't arrived yet: send it, then try again."
-        )
-    # The copy is what the checks read: a PUT sent meanwhile changes only the ticket's own key.
-    # That key is the prune's, after the commit or not, so a finish rolled back can run again.
-    await storage.copy(held, row.key, public=row.public)
     found = await storage.head(row.key, public=row.public)
     start = await storage.peek(row.key, PEEK_BYTES, public=row.public) or b""
     row.finished_at = clock.now()
@@ -266,12 +393,21 @@ async def cancel(db: AsyncSession, ticket_id: uuid.UUID, *, module: str, by: uui
     `kernel.upload_not_found` as `finish`."""
     row = await _held(db, ticket_id, module, by)
     try:
-        await storage.delete(holding_key(row.module, row.id), public=row.public)
+        await _clear(row)
         await storage.delete(row.key, public=row.public)
     except storage.StorageNotConfigured as error:
         raise _storage_off() from error
     row.finished_at = clock.now()
     await db.flush()
+
+
+async def _clear(row: Upload) -> None:
+    """What the ticket holds of its own, gone: the file of its one PUT, or the
+    parts nobody joined. Never the module's key."""
+    if row.parts_id is not None:
+        await storage.drop_parts(row.key, row.parts_id, public=row.public)
+    else:
+        await storage.delete(holding_key(row.module, row.id), public=row.public)
 
 
 def _done() -> ColumnElement[bool]:
@@ -299,7 +435,7 @@ async def _prune(ctx: jobs.Context) -> None:
             if row is None:
                 continue
             try:
-                await storage.delete(holding_key(row.module, row.id), public=row.public)
+                await _clear(row)
                 if row.finished_at is None:
                     await storage.delete(row.key, public=row.public)
             except storage.StorageNotConfigured:

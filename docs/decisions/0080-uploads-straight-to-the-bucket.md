@@ -1,7 +1,7 @@
 # 0080: Uploads straight to the bucket, for files too big to pass through the app
 
 - **Date:** 2026-11-29
-- **Status:** Decided. The owner approved `dev plans/contracts/video-and-players.md` on 2026-11-29 as recommended ("Approve as recommended", its seven answers), the first of which is this one. It amends decision 0054, which turned this way down on 2026-11-21. Applied with its own PR, before media 0.2.0 (decision 0083) takes it for videos.
+- **Status:** Decided. The owner approved `dev plans/contracts/video-and-players.md` on 2026-11-29 as recommended ("Approve as recommended", its seven answers), the first of which is this one. It amends decision 0054, which turned this way down on 2026-11-21. Applied with its own PR, before media 0.2.0 (decision 0083) takes it for videos. **Amended by decision 0115 (2026-12-22):** a module may ask for a big file to go in parts, joined at its own key.
 - **Context:**
   - VM Website's ask C (`C:\DEV\VM Website\dev plans\2026-11-28-ask-c-uploaded-video.md`): staff upload MP4 and WebM videos of up to 500 MB into Media, played as uploaded (VM Website's `contracts/player-sources.md` §8, 6, approved 2026-11-27).
   - Decision 0054 lets a module's route take up to 64 MB (`MAX_ROUTE_BODY_BYTES`), read into memory. A 500 MB request through the app would hold the app's memory and a connection for as long as the upload takes, on a phone's upload speed, many minutes.
@@ -20,7 +20,7 @@
   - A signed POST with a size range in its policy. Rejected: Cloudflare R2 doesn't take S3's POST uploads.
   - No tickets: a token in the link, and a prune that lists a pending prefix. Rejected: a ticket says whose and whose module's a file is, and keeps a spent link's key for the prune.
   - The PUT straight to the module's key, as first built. Rejected (Codex on #178): a link still in its 15 minutes after `finish` could send other bytes of the same length and type over the checked file. A checksum signed into the link was the other fix, but a browser would have to read a 500 MB file through twice.
-  - Resumable (multipart) uploads. Not now: one PUT of up to 5 GiB is what R2 takes, and a 500 MB upload that fails is sent again.
+  - Resumable (multipart) uploads. Not now: one PUT of up to 5 GiB is what R2 takes, and a 500 MB upload that fails is sent again. (Since 2026-12-22 a big file goes in parts, decision 0115.)
 - **Consequences:**
   - The kernel gains `kernel.uploads` (SPEC 6), `storage.signed_put`, `storage.head`, `storage.peek` and `storage.copy`, the table `kernel_upload` (`kernel_0017`, SPEC 14.11), and the job `kernel.prune_uploads`.
   - discography's non-goal ("Uploads over 64 MB, and uploads straight to the bucket") holds for audio: a master stays 60 MB through the app (the contract §6).

@@ -586,3 +586,75 @@ async def test_peek_reads_an_empty_file_as_no_bytes(s3: Any) -> None:
     # A store answers a range on an empty file 416 InvalidRange (CodeRabbit on #178).
     await storage.put("kernel/empty.txt", b"", content_type="text/plain", public=True)
     assert await storage.peek("kernel/empty.txt", 8, public=True) == b""
+
+
+# --- a file sent in parts (decision 0115) ---------------------------------------------
+
+#: The least any part but the last may be, at R2 and in moto.
+FIVE = 5 * 1024 * 1024
+
+
+async def test_a_file_sent_in_parts_is_joined_with_its_type_and_download(s3: Any) -> None:
+    data = MP4 + b"\x01" * (FIVE + 100 - len(MP4))
+    parts_id = await storage.begin_parts(
+        "kernel/big.mp4", content_type="video/mp4", public=True, filename="Big.mp4"
+    )
+    assert await storage.list_parts("kernel/big.mp4", parts_id, public=True) == []
+    for number, piece in ((2, data[FIVE:]), (1, data[:FIVE])):
+        url = await storage.signed_part(
+            "kernel/big.mp4", parts_id, number, size=len(piece), public=True, expires_in=60
+        )
+        query = parse_qs(urlsplit(url).query)
+        assert query["partNumber"] == [str(number)]
+        assert query["X-Amz-Expires"] == ["60"]
+        assert "content-length" in query["X-Amz-SignedHeaders"][0]
+        sent = await asyncio.to_thread(requests.put, url, data=piece, timeout=10)
+        assert sent.status_code == 200
+    # Nothing is at the key until the parts are joined.
+    assert await storage.head("kernel/big.mp4", public=True) is None
+    parts = await storage.list_parts("kernel/big.mp4", parts_id, public=True)
+    assert parts is not None
+    assert [(part.number, part.size) for part in parts] == [(1, FIVE), (2, 100)]
+    await storage.join_parts("kernel/big.mp4", parts_id, parts, public=True)
+    kept = await storage.get("kernel/big.mp4", public=True)
+    assert kept == storage.Fetched(data, "video/mp4")
+    found = await storage.head("kernel/big.mp4", public=True)
+    assert found is not None
+    assert (found.inline, found.filename) == (False, "Big.mp4")
+    # Joined, the store keeps no parts under that id. A late one is refused: moto fails on
+    # it, so test_storage_live.py holds that.
+    assert await storage.list_parts("kernel/big.mp4", parts_id, public=True) is None
+
+
+async def test_every_part_is_listed_past_the_stores_page(s3: Any) -> None:
+    parts_id = await storage.begin_parts("kernel/many.bin", content_type="video/mp4")
+    for number in range(1, 6):
+        s3.upload_part(
+            Bucket=PRIVATE, Key="kernel/many.bin", UploadId=parts_id, PartNumber=number, Body=b"x"
+        )
+    parts = await storage.list_parts("kernel/many.bin", parts_id, page=2)
+    assert parts is not None
+    assert [part.number for part in parts] == [1, 2, 3, 4, 5]
+
+
+async def test_dropped_parts_are_gone_and_dropping_twice_is_safe(s3: Any) -> None:
+    parts_id = await storage.begin_parts("kernel/drop.bin", content_type="video/mp4")
+    s3.upload_part(
+        Bucket=PRIVATE, Key="kernel/drop.bin", UploadId=parts_id, PartNumber=1, Body=b"x"
+    )
+    await storage.drop_parts("kernel/drop.bin", parts_id)
+    assert await storage.list_parts("kernel/drop.bin", parts_id) is None
+    await storage.drop_parts("kernel/drop.bin", parts_id)
+
+
+async def test_a_part_that_cannot_be_is_refused(s3: Any) -> None:
+    with pytest.raises(ValueError, match="part's number"):
+        await storage.signed_part("kernel/a.bin", "id", 0, size=1)
+    with pytest.raises(ValueError, match="part's number"):
+        await storage.signed_part("kernel/a.bin", "id", 10_001, size=1)
+    with pytest.raises(ValueError, match="size"):
+        await storage.signed_part("kernel/a.bin", "id", 1, size=0)
+    with pytest.raises(ValueError, match="expires_in"):
+        await storage.signed_part("kernel/a.bin", "id", 1, size=1, expires_in=3601)
+    with pytest.raises(ValueError, match="content type"):
+        await storage.begin_parts("kernel/a.bin", content_type="video")

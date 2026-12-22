@@ -466,8 +466,9 @@ class Upload(Base):
     `kernel.uploads`): which module's, for which key, of what type and size,
     in which bucket, by whom, and until when its ticket holds. The browser's
     PUT lands on the ticket's own key (`uploads.holding_key`); `finish` copies
-    it to `key` and spends the ticket (`finished_at`), as `cancel` does. The
-    ticket stays until `expires_at`, as its link may still be used, and
+    it to `key` and spends the ticket (`finished_at`), as `cancel` does. A big
+    file may go in parts of `part_size` bytes instead (decision 0115), which
+    `finish` joins at `key`. The ticket stays until `expires_at`, as its link may still be used, and
     `kernel.prune_uploads` then deletes it and whatever its own key holds. An
     account deleted meanwhile leaves the ticket, its owner null, so the prune
     still finds the file."""
@@ -475,6 +476,11 @@ class Upload(Base):
     __tablename__ = "kernel_upload"
     __table_args__ = (
         CheckConstraint("size > 0", name="size_positive"),
+        CheckConstraint(
+            "(parts_id IS NULL AND part_size IS NULL)"
+            " OR (parts_id IS NOT NULL AND part_size IS NOT NULL AND part_size > 0)",
+            name="parts_whole",
+        ),
         Index("ix_kernel_upload_expires_at", "expires_at"),
         Index("ix_kernel_upload_uploaded_by", "uploaded_by"),
     )
@@ -490,6 +496,10 @@ class Upload(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: The store's id for a file sent in parts, and each part's size but the
+    #: last's; both null for one PUT.
+    parts_id: Mapped[str | None] = mapped_column(Text, default=None)
+    part_size: Mapped[int | None] = mapped_column(Integer, default=None)
     #: When `finish` or `cancel` spent it: no more finishing, and its link's
     #: file is the prune's.
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

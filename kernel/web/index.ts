@@ -94,6 +94,11 @@ export { sayAi } from "./src/ai/words";
 export { Seo } from "./src/seo/Seo";
 export type { SeoProps } from "./src/seo/Seo";
 
+// A file sent straight to the bucket on a `kernel.uploads` ticket, whole or in parts,
+// what drops sent again (decisions 0080 and 0115).
+export { UploadStopped, sendFile } from "./src/uploads/send";
+export type { PartLink, SendOptions, SendTicket } from "./src/uploads/send";
+
 // The admin's page header, for a module's admin pages too (K4.6, decision 0044).
 export { AdminPage } from "./src/admin/AdminPage";
 export type { AdminPageProps } from "./src/admin/AdminPage";

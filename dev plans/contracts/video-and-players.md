@@ -107,7 +107,7 @@ PRs 1 to 3 touch the kernel files the side lane may also touch: it's told before
 
 ## 6. Non-goals
 
-- Transcoding, resizing or re-encoding video; live streams; resumable or multipart uploads (a 500 MB PUT that fails is uploaded again).
+- Transcoding, resizing or re-encoding video; live streams; resumable or multipart uploads (a 500 MB PUT that fails is uploaded again; since 2026-12-22 a big file goes in parts, `uploads-in-parts.md`, decision 0115).
 - Audio straight to the bucket: a master stays 60 MB through the app.
 - Uploads by visitors or members.
 - Replacing a video's file (delete and upload again); more than one captions file, or captions in another language than the site's.
