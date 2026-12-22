@@ -293,14 +293,18 @@ describe("parts", () => {
     await settle();
     Put.made[1]?.answer();
     Put.made[2]?.answer();
-    online = false;
-    Put.made[0]?.cut();
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
-    expect(open()).toEqual([]);
-    expect(run.result.state).toBe("sending");
-    online = true;
-    window.dispatchEvent(new Event("online"));
-    await settle();
+    // More often than there are tries (CodeRabbit and cubic on #291).
+    for (let drop = 0; drop < 8; drop += 1) {
+      online = false;
+      open()[0]?.cut();
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(open()).toEqual([]);
+      expect(run.result.state).toBe("sending");
+      online = true;
+      window.dispatchEvent(new Event("online"));
+      await settle();
+      expect(open()).toHaveLength(1);
+    }
     Put.made.at(-1)?.answer();
     await run.finished;
     expect(run.result.state).toBe("done");
@@ -314,7 +318,10 @@ describe("parts", () => {
     await run.finished;
     expect(run.result.error).toMatchObject({ name: "AbortError" });
     expect(open()).toEqual([]);
+    // The part that was cut had a second's wait before its next link.
+    const asked = run.links.mock.calls.length;
     await vi.advanceTimersByTimeAsync(60_000);
+    expect(run.links).toHaveBeenCalledTimes(asked);
     expect(Put.made).toHaveLength(3);
   });
 
@@ -340,6 +347,21 @@ describe("parts", () => {
     for (const put of open()) put.answer();
     await run.finished;
     expect(run.result.state).toBe("done");
+  });
+
+  it("doesn't finish an upload cancelled as its last byte landed (CodeRabbit on #291)", async () => {
+    const finish = vi.fn(() => Promise.resolve());
+    const run = start(PARTS, {
+      finish,
+      sent: (bytes) => {
+        if (bytes === FILE.size) run.controller.abort();
+      },
+    });
+    await settle();
+    for (const put of open()) put.answer();
+    await run.finished;
+    expect(run.result.error).toMatchObject({ name: "AbortError" });
+    expect(finish).not.toHaveBeenCalled();
   });
 
   it("sends nothing when it was cancelled before it began", async () => {

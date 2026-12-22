@@ -10,7 +10,8 @@
  *   `ANSWER_MS`. A browser waits for either without end, and says only that it
  *   failed (staging, 2026-12-22: a 400 MB video sat at 100% for 20 minutes).
  * - `sent` is told what's on its way and what the bucket has taken, and the
- *   whole size only once the bucket has it all.
+ *   whole size only once the bucket has it all. What `finish` then takes is the
+ *   module's to say, in its own words.
  */
 import { ApiProblem } from "../api/problem";
 
@@ -129,17 +130,19 @@ function pause(signal: AbortSignal, ms: number | null, event?: string): Promise<
 
 /** What `asked` answers, or null once it has taken STALL_MS. A cancel doesn't wait for it. */
 function answered<T>(asked: Promise<T>, signal: AbortSignal): Promise<T | null> {
-  return new Promise((resolve, reject) => {
+  let over: (() => void) | undefined;
+  const first = new Promise<null>((resolve, reject) => {
     const stop = () => {
       reject(cancelled());
     };
     const timer = setTimeout(resolve, STALL_MS, null);
     signal.addEventListener("abort", stop, { once: true });
-    void asked.then(resolve, reject).finally(() => {
+    over = () => {
       clearTimeout(timer);
       signal.removeEventListener("abort", stop);
-    });
+    };
   });
+  return Promise.race([asked, first]).finally(() => over?.());
 }
 
 /** Whether a link the site didn't give may come on another try: it was out of reach, busy or failing. */
@@ -219,7 +222,7 @@ async function send<T>(ticket: SendTicket, file: Blob, options: SendOptions<T>, 
   };
 
   const deliver = async (piece: Piece): Promise<void> => {
-    for (let tries = 0; ; tries += 1) {
+    for (let tries = 0; ; ) {
       const status = await attempt(piece);
       moving.delete(piece.number);
       if (status >= 200 && status < 300) {
@@ -230,15 +233,21 @@ async function send<T>(ticket: SendTicket, file: Blob, options: SendOptions<T>, 
         return;
       }
       tell();
+      // Offline, a try fails at once and says nothing of the line: wait for it, however long
+      // and however often, and then go on.
+      if (status === 0 && !navigator.onLine) {
+        trouble(piece.number, true);
+        await pause(signal, null, "online");
+        continue;
+      }
       // A part's 403 may be a link that ran out, and the next try has a new one. The whole
       // file's link stays what it is, and any other refusal says the same thing again.
       const again = status === 0 || status === 408 || status === 429 || status >= 500 || (status === 403 && parts !== null);
       const wait = RETRY_MS[tries];
+      tries += 1;
       if (!again || wait === undefined) throw status === 0 ? lost() : refused();
       trouble(piece.number, true);
-      // Offline, a try fails at once: wait for the line, however long, and then go on.
-      if (navigator.onLine) await pause(signal, wait);
-      else await pause(signal, null, "online");
+      await pause(signal, wait);
     }
   };
 
@@ -259,12 +268,17 @@ async function send<T>(ticket: SendTicket, file: Blob, options: SendOptions<T>, 
 /**
  * Sends `file` on `ticket`, then asks `finish`, and answers what it does.
  * Throws an `UploadStopped` with words for the page when the line or the
- * bucket won't have it, an `AbortError` once `signal` is aborted, and whatever
- * `links` or `finish` threw otherwise. Cancelling the ticket is the caller's.
+ * bucket won't have it, an `AbortError` when `signal` is aborted before the
+ * bucket has the file, and whatever `links` or `finish` threw otherwise. Once
+ * `finish` is asked a cancel stops nothing, as the server may be making the
+ * file: say so on the page. Cancelling the ticket is the caller's.
  */
 export async function sendFile<T = void>(ticket: SendTicket, file: Blob, options: SendOptions<T>): Promise<T> {
+  const finish = async (): Promise<T> => {
+    if (options.signal.aborted) throw cancelled();
+    return options.finish ? options.finish() : (undefined as T);
+  };
   await send(ticket, file, options);
-  const finish = options.finish ?? (() => Promise.resolve(undefined as T));
   try {
     return await finish();
   } catch (error) {

@@ -61,7 +61,9 @@ that address to both lists. Tell the agent when both are saved.
 ## 3. The upload test (signed in as the owner on https://vybesite.com/admin)
 
 1. **Media → the Video tab → Upload** (`/admin/media?tab=video`; on the Images tab the same button opens a picker
-   for PNG, JPEG and WebP only, which caught the owner on 2026-12-22): an MP4 (H.264 video, AAC sound) or a WebM of about 400 MB (500 MB at most).
+   for PNG, JPEG and WebP only, which caught the owner on 2026-12-22): an MP4 (H.264 video, AAC sound) or a WebM,
+   under 100 MB until staging has media 0.2.9, which sends a big file in parts (decision 0115); then one of about
+   400 MB (500 MB at most).
    Watch the progress bar finish and the video appear with its poster. If it stops with "The bucket didn't take the
    file", the policy isn't right yet: tell the agent.
 2. **Players → Videos → Add video:** pick that video. **Players → Spotlight → Add track → Upload a track:** a

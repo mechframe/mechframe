@@ -114,7 +114,7 @@ Refusals when sending, in this order:
 | Table | Change | Migration |
 | --- | --- | --- |
 | `auth_token` | `uq_auth_token_live_invite`, unique on `(email_normal)` `WHERE purpose = 'invite' AND used_at IS NULL`: one waiting invite per address | `0022_invites.py` (`kernel_0022`, after `kernel_0021`) |
-| `auth_role_permission` | B, if §8, 7 is (a): `auth.key.manage` for `admin` | `0023_api_keys.py` (`kernel_0023`, after `kernel_0022`) |
+| `auth_role_permission` | B, if §8, 7 is (a): `auth.key.manage` for `admin` | `<next>_api_keys.py`, the kernel's next free number when it's built (`kernel_0023` went to decision 0115) |
 
 An invite is an `auth_token` row: `user_id` the inviter (NOT NULL for this purpose by the service), `email_normal` the invitee's address, `data` `{email, role}` (the address as typed, and the role's id), and 7 days. A resend rewrites the row's hash and dates, so its id stays. `auth_api_key` doesn't change. Both downgrades are safe.
 

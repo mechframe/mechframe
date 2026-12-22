@@ -104,7 +104,7 @@ class PartLink:
 class Ticket:
     """What the browser needs to send one file: `url` to PUT to, with
     `headers`, before `expires_at`; or, for a file that goes in `parts`, no
-    `url`, and `part_links` for each part's."""
+    `url`: `uploads.part_links` answers each part's."""
 
     id: uuid.UUID
     url: str | None
@@ -198,6 +198,8 @@ async def begin(
     await db.flush()
     try:
         if parts and size > PART_BYTES:
+            # Rolled back after this, the store is left an upload with no parts, which holds no
+            # bytes: a part's link is signed only for a ticket that was kept.
             row.parts_id = await storage.begin_parts(
                 key, content_type=content_type, public=public, filename=filename
             )
@@ -316,11 +318,11 @@ def _missing(numbers: list[int] | None = None) -> Problem:
 async def _join(row: Upload, parts: Parts, parts_id: str) -> None:
     """The ticket's parts joined at the module's key, unless they already are:
     by a finish that rolled back, or by a join whose answer never came."""
-    if await storage.head(row.key, public=row.public) is not None:
-        return
     stored = await storage.list_parts(row.key, parts_id, public=row.public)
     if stored is None:
-        raise _not_found()  # cleared by the bucket's own rule: sending more can't help
+        if await storage.head(row.key, public=row.public) is None:
+            raise _not_found()  # cleared by the bucket's own rule: sending more can't help
+        return
     # The signature fixes a part's length; one that differs all the same isn't the part.
     good = [part for part in stored if part.number <= parts.count]
     good = [part for part in good if part.size == _part_bytes(row, parts, part.number)]
@@ -331,7 +333,12 @@ async def _join(row: Upload, parts: Parts, parts_id: str) -> None:
     try:
         await storage.join_parts(row.key, parts_id, good, public=row.public)
     except storage.StorageError:
-        if await storage.head(row.key, public=row.public) is None:
+        # Joined all the same only if the parts are gone and the file is there: a file there
+        # while they wait isn't theirs.
+        if (
+            await storage.list_parts(row.key, parts_id, public=row.public) is not None
+            or await storage.head(row.key, public=row.public) is None
+        ):
             raise
 
 

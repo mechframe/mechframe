@@ -11,8 +11,9 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
@@ -494,15 +495,26 @@ async def test_only_a_module_that_asks_gets_parts_and_only_past_one(
     assert _unfinished(s3) == 0
 
 
+def _runs_out(url: str) -> datetime:
+    signed = parse_qs(urlsplit(url).query)
+    at = datetime.strptime(signed["X-Amz-Date"][0], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+    return at + timedelta(seconds=int(signed["X-Amz-Expires"][0]))
+
+
 async def test_a_part_link_runs_out_and_is_asked_for_again(
-    s3: Any, db: AsyncSession, small_parts: None
+    s3: Any, db: AsyncSession, small_parts: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The signer reads the computer's clock, so it's given the kernel's, which this test moves.
+    monkeypatch.setattr(
+        "botocore.auth.get_current_datetime", lambda: clock.now().replace(tzinfo=None)
+    )
     user = await _user(db)
     ticket = await _begin(db, user, size=len(BIG), parts=True)
-    for _ in range(2):
-        (link,) = await uploads.part_links(db, ticket.id, module="probe", by=user.id, numbers=[3])
-        assert f"X-Amz-Expires={uploads.LINK_SECONDS}" in link.url
-        clock.advance(uploads.LINK_SECONDS + 1)
+    (first,) = await uploads.part_links(db, ticket.id, module="probe", by=user.id, numbers=[3])
+    clock.advance(uploads.LINK_SECONDS + 1)
+    assert _runs_out(first.url) < clock.now()
+    (again,) = await uploads.part_links(db, ticket.id, module="probe", by=user.id, numbers=[3])
+    assert _runs_out(again.url) > clock.now()
 
 
 @pytest.mark.parametrize("numbers", [[], [0], [4], [1, 1], list(range(1, 10))])
@@ -586,6 +598,31 @@ async def test_a_join_whose_answer_was_lost_still_finishes(
     monkeypatch.setattr(storage, "join_parts", lost)
     landed = await uploads.finish(db, ticket.id, module="probe", by=user.id, looks_like=_is_mp4)
     assert landed.size == len(BIG)
+
+
+async def test_another_file_at_the_key_isnt_taken_for_the_joined_parts(
+    s3: Any, db: AsyncSession, small_parts: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `begin` took an empty key; something else was written there since (cubic on #291).
+    user = await _user(db)
+    by = user.id
+    ticket = await _begin(db, user, size=len(BIG), parts=True)
+    await db.commit()
+    key = await uploads.key_of(db, ticket.id, module="probe", by=by)
+    s3.put_object(Bucket=PUBLIC, Key=key, Body=BIG, ContentType="video/mp4")
+    with pytest.raises(Problem) as early:
+        await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
+    _problem(early, "kernel.upload_missing", 409)
+    assert early.value.extra == {"missing": [1, 2, 3]}
+    await _send(db, ticket, by, 1, 2, 3)
+
+    async def refused(*args: Any, **kwargs: Any) -> None:
+        raise storage.StorageError("The store refused.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "join_parts", refused)
+        with pytest.raises(storage.StorageError):
+            await uploads.finish(db, ticket.id, module="probe", by=by, looks_like=_is_mp4)
 
 
 async def test_a_join_that_fails_is_the_stores_failure(
