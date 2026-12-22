@@ -49,7 +49,7 @@ The site's option:
 
 ## Install notes
 
-`mechframe add downloads`. It needs the kernel 0.1.0-dev.1 or later, which `add` checks (decision 0102): on an older one, run `mechframe upgrade kernel` first. With shop, a variant's Delivers offers downloads' files once downloads is in: upload a file on Marketplace › Downloads, then pick it on the variant. Check the Rules before the first sale.
+`mechframe add downloads`. It needs the kernel 0.1.0-dev.1 or later, which `add` checks (decision 0102): on an older one, run `mechframe upgrade kernel` first. With shop, a variant's Delivers offers downloads' files once downloads is in: upload a file on Marketplace › Downloads, then pick it on the variant. Check the Rules before the first sale. The browser's upload is a PUT straight to the private bucket, so before the first one that bucket needs a CORS policy for the site's address too: PUT, with the headers `content-type` and `content-disposition` (the owner's step at the provider, as media's public bucket has; kernel decision 0080). A download needs none: it's the browser going to a signed link.
 
 A site that draws its own account Downloads page from `useMyDownloads` leaves downloads' card off the Account page with `defineSite({ ..., leaveOff: { "account.section": ["downloads"] } })` in its `site.ts` (kernel decision 0093).
 
