@@ -400,18 +400,41 @@ async def begin(
         public=True,
         filename=service.clean_filename(filename),
         by=by,
+        parts=True,
     )
+
+
+async def _for_video(
+    db: AsyncSession, ticket_id: uuid.UUID, by: uuid.UUID, video_id: uuid.UUID | None
+) -> None:
+    """With `video_id`, only a replace's ticket begun for that video: any other
+    is 404 `kernel.upload_not_found`, as the kernel answers."""
+    if video_id is not None:
+        key = await uploads.key_of(db, ticket_id, module="media", by=by)
+        if key is None or not key.startswith(f"media/videos/{video_id}/"):
+            raise Problem("kernel.upload_not_found", 404, "There's no such upload.")
+
+
+async def part_links(
+    db: AsyncSession,
+    ticket_id: uuid.UUID,
+    numbers: list[int],
+    *,
+    by: uuid.UUID,
+    video_id: uuid.UUID | None = None,
+) -> list[uploads.PartLink]:
+    """A link for each of these parts of a big video (decision 0115), with
+    `video_id` a replace's for that video only: 422 `kernel.upload_part` for a
+    part it doesn't have."""
+    await _for_video(db, ticket_id, by, video_id)
+    return await uploads.part_links(db, ticket_id, module="media", by=by, numbers=numbers)
 
 
 async def cancel(
     db: AsyncSession, ticket_id: uuid.UUID, *, by: uuid.UUID, video_id: uuid.UUID | None = None
 ) -> None:
-    """The upload given up. With `video_id`, only a replace's ticket begun for
-    that video: any other is 404 `kernel.upload_not_found`, as the kernel answers."""
-    if video_id is not None:
-        key = await uploads.key_of(db, ticket_id, module="media", by=by)
-        if key is None or not key.startswith(f"media/videos/{video_id}/"):
-            raise Problem("kernel.upload_not_found", 404, "There's no such upload.")
+    """The upload given up; with `video_id`, a replace's for that video only."""
+    await _for_video(db, ticket_id, by, video_id)
     await uploads.cancel(db, ticket_id, module="media", by=by)
 
 

@@ -10,7 +10,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, answer, get_db, public, require_permission
+from kernel import Problem, answer, get_db, public, require_permission, uploads
 from media import pictures, service, videos
 from media.schemas import (
     Image,
@@ -20,6 +20,8 @@ from media.schemas import (
     Video,
     VideoChange,
     VideoPage,
+    VideoPartLinks,
+    VideoPartNumbers,
     VideoTicket,
     VideoUploadStart,
 )
@@ -151,6 +153,24 @@ def _uuid(value: str, field: str) -> uuid.UUID:
         ) from None
 
 
+def _ticket(ticket: uploads.Ticket) -> Response:
+    """The ticket as the browser takes it: one PUT's `url`, or the `parts` it goes in."""
+    parts = ticket.parts
+    shown = {
+        "id": str(ticket.id),
+        "url": ticket.url,
+        "headers": ticket.headers,
+        "expires_at": ticket.expires_at.isoformat(),
+        "parts": {"size": parts.size, "count": parts.count} if parts else None,
+    }
+    return answer(VideoTicket, shown, status_code=201)
+
+
+def _links(links: list[uploads.PartLink]) -> Response:
+    shown = [{"number": link.number, "url": link.url} for link in links]
+    return answer(VideoPartLinks, {"links": shown})
+
+
 @router.post("/admin/videos/uploads", response_model=VideoTicket, status_code=201)
 async def begin_video_upload(
     body: VideoUploadStart, user: Any = Depends(VIDEO_UPLOAD), db: AsyncSession = Depends(get_db)
@@ -161,13 +181,20 @@ async def begin_video_upload(
         db, filename=body.filename, content_type=body.content_type, size=body.size, by=user.id
     )
     await db.commit()
-    shown = {
-        "id": str(ticket.id),
-        "url": ticket.url,
-        "headers": ticket.headers,
-        "expires_at": ticket.expires_at.isoformat(),
-    }
-    return answer(VideoTicket, shown, status_code=201)
+    return _ticket(ticket)
+
+
+@router.post("/admin/videos/uploads/{upload_id}/parts", response_model=VideoPartLinks)
+async def link_video_parts(
+    upload_id: uuid.UUID,
+    body: VideoPartNumbers,
+    user: Any = Depends(VIDEO_UPLOAD),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """A link for each of these parts of a big video, good for 15 minutes and
+    asked for again on each try: 404 `kernel.upload_not_found`, 422
+    `kernel.upload_part` for a part it doesn't have."""
+    return _links(await videos.part_links(db, upload_id, body.numbers, by=user.id))
 
 
 @router.delete("/admin/videos/uploads/{upload_id}", status_code=204)
@@ -198,13 +225,21 @@ async def begin_video_replace(
         video_id=video_id,
     )
     await db.commit()
-    shown = {
-        "id": str(ticket.id),
-        "url": ticket.url,
-        "headers": ticket.headers,
-        "expires_at": ticket.expires_at.isoformat(),
-    }
-    return answer(VideoTicket, shown, status_code=201)
+    return _ticket(ticket)
+
+
+@router.post("/admin/videos/{video_id}/uploads/{upload_id}/parts", response_model=VideoPartLinks)
+async def link_video_replace_parts(
+    video_id: uuid.UUID,
+    upload_id: uuid.UUID,
+    body: VideoPartNumbers,
+    user: Any = Depends(VIDEO_MANAGE),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """An upload's part links, for a big file that replaces this video's: 404
+    `kernel.upload_not_found` for a ticket that isn't this video's."""
+    links = await videos.part_links(db, upload_id, body.numbers, by=user.id, video_id=video_id)
+    return _links(links)
 
 
 @router.delete("/admin/videos/{video_id}/uploads/{upload_id}", status_code=204)

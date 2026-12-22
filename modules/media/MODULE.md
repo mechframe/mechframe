@@ -22,13 +22,13 @@ Use it when the site's editors upload images that more than one module places, o
   - `PUT /{id}/file` replaces the file;
   - `DELETE /{id}` deletes it (409 `media.in_use` while it's placed).
 - **Video routes** under `/api/media` (decision 0083):
-  - `POST /admin/videos/uploads` a ticket for one PUT straight to the bucket (413 `media.video_too_large` past 500 MB, 415 `media.not_video`), `DELETE /admin/videos/uploads/{id}` gives it up;
+  - `POST /admin/videos/uploads` a ticket to send one file straight to the bucket (413 `media.video_too_large` past 500 MB, 415 `media.not_video`): one PUT, or `parts` for a file over 16 MB, whose links `POST /admin/videos/uploads/{id}/parts` gives, `{numbers}` → `{links}` (0.2.9, decision 0115); `DELETE /admin/videos/uploads/{id}` gives it up;
   - `POST /admin/videos` the video a ticket landed, with its length, size and first frame (422 `kernel.upload_mismatch` for bytes that aren't MP4 or WebM);
   - `GET /admin/videos` 40 a page, newest first, with `q`, `no_captions` and `cursor`; `GET /admin/videos/{id}` one, with `used_in`;
   - `PATCH /admin/videos/{id}` its title, poster and YouTube link, with `version` (409 `media.changed`, 422 `media.not_youtube`);
   - `PUT` and `DELETE /admin/videos/{id}/captions`, a WebVTT file of up to 1 MB (422 `media.not_webvtt`);
   - `DELETE /admin/videos/{id}` (409 `media.in_use` naming the places while another module places it);
-  - `POST /admin/videos/{id}/uploads` a ticket to replace a video's file, its key under the video's own id, and `DELETE /admin/videos/{id}/uploads/{upload_id}` gives it up; `PUT /admin/videos/{id}/file` the new file a ticket landed, with its length, size and first frame (422 `kernel.upload_mismatch` for a ticket begun for another video or a new one). The id, title, poster, captions and link stay; the old file and frame are deleted a day later (0.2.4, `dev plans/contracts/video-replace.md`);
+  - `POST /admin/videos/{id}/uploads` a ticket to replace a video's file, its key under the video's own id, `POST /admin/videos/{id}/uploads/{upload_id}/parts` its parts' links, and `DELETE /admin/videos/{id}/uploads/{upload_id}` gives it up; `PUT /admin/videos/{id}/file` the new file a ticket landed, with its length, size and first frame (422 `kernel.upload_mismatch` for a ticket begun for another video or a new one). The id, title, poster, captions and link stay; the old file and frame are deleted a day later (0.2.4, `dev plans/contracts/video-replace.md`);
   - `GET /videos?ids=`, public, what the site plays, at most 50, cached a minute.
 - **The admin page** at `/admin/media`, under Content in the sidebar, with its Images and Video tabs (`?tab=video`).
 - **Tables:** `media_image` and `media_use` (migration `media_0001`); `media_video` (`media_0002`).
@@ -50,7 +50,7 @@ None of its own. Uploads need the kernel's public bucket: `STORAGE_PUBLIC_BUCKET
 
 ## Install notes
 
-`mechframe add embeds`, then `mechframe add media` (media requires embeds from 0.2.0), then the migrations. The page's images load from the public bucket's address, which the CSP's `img-src` already allows (`https:`). Pillow and python-multipart are in the kernel's pinned requirements. It requires `embeds` (`^0.1`) for a YouTube link's id. Before the first real video upload, the public bucket needs its CORS policy for the site's address (decision 0080, the owner's step at Cloudflare). `useVideo`'s `<video>` has `crossOrigin="anonymous"`, so the same policy (GET and HEAD) is what lets it and its captions load from the bucket's address at all.
+`mechframe add embeds`, then `mechframe add media` (media requires embeds from 0.2.0), then the migrations. It needs the kernel 0.1.0-dev.10 or later, which `add` checks (decision 0102): on an older one, run `mechframe upgrade kernel` first. The page's images load from the public bucket's address, which the CSP's `img-src` already allows (`https:`). Pillow and python-multipart are in the kernel's pinned requirements. It requires `embeds` (`^0.1`) for a YouTube link's id. Before the first real video upload, the public bucket needs its CORS policy for the site's address (decision 0080, the owner's step at Cloudflare). `useVideo`'s `<video>` has `crossOrigin="anonymous"`, so the same policy (GET and HEAD) is what lets it and its captions load from the bucket's address at all.
 
 ## Extension points
 

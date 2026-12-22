@@ -56,7 +56,8 @@ function captionsName(video: Video): string {
 }
 
 /** An upload in progress; `finishing` once its file is in the bucket and the video is being made, past cancelling. */
-export type VideoUpload = { key: string; name: string; bytes: number; sent: number; finishing: boolean; cancel: () => void };
+/** `waiting`: something dropped, and waits to be sent again (decision 0115). */
+export type VideoUpload = { key: string; name: string; bytes: number; sent: number; finishing: boolean; waiting: boolean; cancel: () => void };
 
 /** Media's uploads in progress, and the last file refused for its size, for the header's Upload and the tab. */
 export function useVideoUploads(onMade: (video: Video) => void) {
@@ -89,6 +90,7 @@ export function useVideoUploads(onMade: (video: Video) => void) {
         bytes: file.size,
         sent: 0,
         finishing: false,
+        waiting: false,
         // The row goes at once: what's still reading the file stops on the signal (CodeRabbit on #188).
         cancel: () => {
           controller.abort();
@@ -105,6 +107,9 @@ export function useVideoUploads(onMade: (video: Video) => void) {
         controller.signal,
         () => {
           update(key, { finishing: true });
+        },
+        (waiting) => {
+          update(key, { waiting });
         },
       );
       await queryClient.invalidateQueries({ queryKey: ["get", VIDEOS] });
@@ -131,9 +136,15 @@ function UploadRow({ upload, doing }: { upload: VideoUpload; doing?: string }) {
       <span role="progressbar" aria-label={`${doing ?? "Uploading"} ${upload.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mf-media-progress">
         <span style={{ width: `${String(percent)}%` }} />
       </span>
-      <span className="mf-media-muted">
-        {percent}% of {size(upload.bytes)}
-      </span>
+      {upload.waiting ? (
+        <span role="status" className="mf-media-muted">
+          Connection dropped. Trying again.
+        </span>
+      ) : (
+        <span className="mf-media-muted">
+          {percent}% of {size(upload.bytes)}
+        </span>
+      )}
       {/* Once the file is in the bucket the video is being made, and a cancel can't stop that (CodeRabbit on #188). */}
       {!upload.finishing ? (
         <Button size="small" onClick={upload.cancel}>
@@ -503,6 +514,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
       bytes: file.size,
       sent: 0,
       finishing: false,
+      waiting: false,
       cancel: () => {
         controller.abort();
         setReplacing(null);
@@ -518,6 +530,9 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
         controller.signal,
         () => {
           setReplacing((now) => (now ? { ...now, finishing: true } : now));
+        },
+        (waiting) => {
+          setReplacing((now) => (now ? { ...now, waiting } : now));
         },
       );
       // A title or link typed meanwhile stays, and saves on the version the replace gave.

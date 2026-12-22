@@ -319,7 +319,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `show_explicit_badge` | bool | `true` | The Parental Advisory label on explicit releases and tracks |
 | `show_lyrics` | bool | `true` | Lyrics on a track's page, for tracks that have them |
 
-### `downloads` 0.1.8 (experimental)
+### `downloads` 0.1.9 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 
@@ -352,7 +352,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
-### `media` 0.2.8 (experimental)
+### `media` 0.2.9 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 

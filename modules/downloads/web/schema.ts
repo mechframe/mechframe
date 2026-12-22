@@ -109,6 +109,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/admin/files/uploads/{upload_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Parts
+         * @description A link for each of these parts of a big file, good for 15 minutes and
+         *     asked for again on each try: 404 `kernel.upload_not_found`, 422
+         *     `kernel.upload_part` for a part it doesn't have.
+         */
+        post: operations["link_parts_api_downloads_admin_files_uploads__upload_id__parts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/admin/files/uploads/{upload_id}": {
         parameters: {
             query?: never;
@@ -545,6 +567,36 @@ export interface components {
                 [key: string]: number | boolean;
             };
         };
+        /** UploadPartLink */
+        UploadPartLink: {
+            /** Number */
+            number: number;
+            /** Url */
+            url: string;
+        };
+        /** UploadPartLinks */
+        UploadPartLinks: {
+            /** Links */
+            links: components["schemas"]["UploadPartLink"][];
+        };
+        /**
+         * UploadPartNumbers
+         * @description The parts a browser is about to send, or send again.
+         */
+        UploadPartNumbers: {
+            /** Numbers */
+            numbers: number[];
+        };
+        /**
+         * UploadParts
+         * @description How a big file goes: `count` parts of `size` bytes, the last what's left.
+         */
+        UploadParts: {
+            /** Size */
+            size: number;
+            /** Count */
+            count: number;
+        };
         /**
          * UploadStart
          * @description What the browser read of a file before it sends it.
@@ -560,6 +612,8 @@ export interface components {
         /**
          * UploadTicket
          * @description One PUT straight to the bucket: `url` with `headers`, before `expires_at`.
+         *     A file over 16 MB goes in `parts` instead, each on a link of its own, and
+         *     has no `url` (decision 0115).
          */
         UploadTicket: {
             /**
@@ -568,7 +622,7 @@ export interface components {
              */
             id: string;
             /** Url */
-            url: string;
+            url: string | null;
             /** Headers */
             headers: {
                 [key: string]: string;
@@ -578,6 +632,7 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            parts: components["schemas"]["UploadParts"] | null;
         };
     };
     responses: never;
@@ -757,6 +812,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadTicket"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    link_parts_api_downloads_admin_files_uploads__upload_id__parts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadPartNumbers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPartLinks"];
                 };
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */

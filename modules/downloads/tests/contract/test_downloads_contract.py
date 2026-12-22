@@ -35,6 +35,7 @@ SOME_KEY = "a" * 32
     [
         ("POST", f"{ADMIN}/files/uploads"),
         ("DELETE", f"{ADMIN}/files/uploads/{SOME}"),
+        ("POST", f"{ADMIN}/files/uploads/{SOME}/parts"),
         ("POST", f"{ADMIN}/files"),
         ("GET", f"{ADMIN}/files"),
         ("PATCH", f"{ADMIN}/files/{SOME}"),
@@ -133,6 +134,42 @@ async def test_a_file_kept_before_it_arrives_is_409_and_a_cancel_removes_the_tic
         f"{ADMIN}/files", json={"upload_id": given["id"], "title": "Late"}
     )
     assert late.status_code == 404
+
+
+async def test_a_big_file_goes_in_parts_and_is_kept_whole(
+    browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Decision 0115: 5 MiB is the least a store joins, so a big file here is a small one.
+    from kernel import uploads
+
+    part = 5 * 1024 * 1024
+    monkeypatch.setattr(uploads, "PART_BYTES", part)
+    await browser.as_new("editor")
+    assert (await browser.ticket()).json()["parts"] is None
+
+    data = VIDEO + b"\x01" * part
+    given = (await browser.ticket(data)).json()
+    assert (given["url"], given["headers"]) == (None, {})
+    assert given["parts"] == {"size": part, "count": 2}
+    where = f"{ADMIN}/files/uploads/{given['id']}/parts"
+    for numbers in ([], [3], [1, 1], list(range(1, 10))):
+        refused = await browser.http.post(where, json={"numbers": numbers})
+        assert refused.status_code == 422, (numbers, refused.text)
+    asked = await browser.http.post(where, json={"numbers": [1, 2]})
+    assert asked.status_code == 200, asked.text
+    pieces = {1: data[:part], 2: data[part:]}
+    keep = {"upload_id": given["id"], "title": "Big"}
+    for link in asked.json()["links"]:
+        early = await browser.http.post(f"{ADMIN}/files", json=keep)
+        assert (early.status_code, early.json()["code"]) == (409, "kernel.upload_missing")
+        assert link["number"] in early.json()["missing"]
+        sent = await asyncio.to_thread(
+            requests.put, link["url"], data=pieces[link["number"]], timeout=20
+        )
+        assert sent.status_code == 200, sent.text
+    kept = await browser.http.post(f"{ADMIN}/files", json=keep)
+    assert kept.status_code == 201, kept.text
+    assert kept.json()["bytes"] == len(data)
 
 
 async def test_a_title_change_needs_the_version_read(browser: Browser) -> None:

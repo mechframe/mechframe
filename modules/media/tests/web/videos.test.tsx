@@ -435,7 +435,7 @@ describe("an upload's row and its cancel (CodeRabbit on #188)", () => {
 
   it("offers Cancel until the file is in the bucket, even at 100% sent, then says Finishing", async () => {
     routed({ "GET /api/media/admin/videos": { status: 200, body: { items: [], next_cursor: null, no_captions: 0 } } });
-    const row = { key: "a", name: "video-6.mp4", bytes: 100, sent: 100, finishing: false, cancel: vi.fn() };
+    const row = { key: "a", name: "video-6.mp4", bytes: 100, sent: 100, finishing: false, waiting: false, cancel: vi.fn() };
     const draftRef = { current: false };
     const sending = renderWithKernel(<VideoTab uploads={[row]} tooLarge={null} selected={null} onSelect={vi.fn()} draftRef={draftRef} />, { path: "/admin/media?tab=video", session: staff });
 
@@ -565,9 +565,12 @@ class Bucket {
   progress(loaded: number) {
     this.upload.onprogress?.({ loaded });
   }
-  land() {
-    this.status = 200;
+  land(status = 200) {
+    this.status = status;
     this.onload?.();
+  }
+  drop() {
+    this.onerror?.();
   }
 }
 
@@ -600,7 +603,10 @@ function playable() {
   });
 }
 
-const TICKET = { id: "77777777-7777-4777-8777-777777777777", url: "https://bucket.test/uploads/7", headers: { "content-type": "video/webm" }, expires_at: "2026-12-02T23:00:00+00:00" };
+const TICKET = { id: "77777777-7777-4777-8777-777777777777", url: "https://bucket.test/uploads/7", headers: { "content-type": "video/webm" }, expires_at: "2026-12-02T23:00:00+00:00", parts: null };
+/** The same for a big file: two parts of 1 KB, each on its own link (decision 0115). */
+const IN_PARTS = { ...TICKET, url: null, headers: {}, parts: { size: 1024, count: 2 } };
+const LINKS = { links: [1, 2].map((number) => ({ number, url: `https://bucket.test/uploads/7?part=${String(number)}` })) };
 const RECUT = () => new File([new Uint8Array(2048)], "Recut.webm", { type: "video/webm" });
 
 type Asked = { method: string; path: string; fields?: string[] };
@@ -687,6 +693,53 @@ describe("a video's file replaced", () => {
     });
   });
 
+  it("goes in parts when it's big, each on a link from the video's own path", async () => {
+    playable();
+    const asked = library({
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: IN_PARTS },
+      [`POST /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}/parts`]: { status: 200, body: LINKS },
+      [`PUT /api/media/admin/videos/${BARE.id}/file`]: { status: 200, body: { ...BARE, version: 2, used_in: [] } },
+    });
+    const sent = vi.fn();
+    const finishing = vi.fn();
+
+    const replaced = replaceVideo(BARE.id, RECUT(), sent, new AbortController().signal, finishing);
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    expect(Bucket.puts.map((each) => each.url).sort()).toEqual(LINKS.links.map((link) => link.url));
+    Bucket.puts[0]?.land();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(finishing).not.toHaveBeenCalled();
+    Bucket.puts[1]?.land();
+
+    await expect(replaced).resolves.toMatchObject({ version: 2 });
+    expect(finishing).toHaveBeenCalledOnce();
+    expect(sent).toHaveBeenLastCalledWith(2048);
+    expect(asked.map((each) => `${each.method} ${each.path}`)).toEqual([
+      `POST /api/media/admin/videos/${BARE.id}/uploads`,
+      `POST /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}/parts`,
+      `POST /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}/parts`,
+      `PUT /api/media/admin/videos/${BARE.id}/file`,
+    ]);
+  });
+
+  it("says why in the page's own words when the bucket won't take the file", async () => {
+    playable();
+    library({
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: TICKET },
+      [`DELETE /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}`]: { status: 204 },
+    });
+
+    const replaced = replaceVideo(BARE.id, RECUT(), () => undefined, new AbortController().signal);
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    Bucket.puts[0]?.land(403);
+
+    await expect(replaced).rejects.toEqual(new VideoRefused("The bucket didn't take the file. Try again."));
+  });
+
   it("refuses a file that isn't MP4 or WebM before it asks for a ticket", async () => {
     const asked = library({});
 
@@ -717,6 +770,42 @@ describe("Replace in the video's panel", () => {
     renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: uploader });
     await screen.findByRole("button", { name: "Delete" });
     expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+  });
+
+  it("says the connection dropped while a part waits to be sent again, then goes on", async () => {
+    playable();
+    library({
+      "GET /api/media/admin/videos": listed,
+      [`GET /api/media/admin/videos/${BARE.id}`]: opened,
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: IN_PARTS },
+      [`POST /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}/parts`]: { status: 200, body: LINKS },
+      [`DELETE /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}`]: { status: 204 },
+    });
+    renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+
+    await userEvent.upload(await screen.findByLabelText("Replace the file"), RECUT());
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    act(() => {
+      Bucket.puts[0]?.progress(512);
+      Bucket.puts[1]?.drop();
+    });
+
+    expect(await screen.findByText("Connection dropped. Trying again.")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Replacing Recut.webm" })).toHaveAttribute("aria-valuenow", "25");
+    await vi.waitFor(
+      () => {
+        expect(Bucket.puts).toHaveLength(3);
+      },
+      { timeout: 3000 },
+    );
+    act(() => {
+      Bucket.puts[2]?.progress(512);
+    });
+    expect(await screen.findByText("50% of 2 KB")).toBeInTheDocument();
+    expect(screen.queryByText("Connection dropped. Trying again.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   });
 
   it("puts the replace's row in the preview's place, holds the panel's buttons, and Cancel stops it", async () => {

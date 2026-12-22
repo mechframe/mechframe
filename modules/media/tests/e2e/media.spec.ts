@@ -100,6 +100,44 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
+/** `webm` past 16 MB: an EBML Void element after it, which every player skips. */
+function padded(webm: Buffer): Buffer {
+  const size = 17 * 1024 * 1024;
+  const head = Buffer.alloc(9);
+  head[0] = 0xec;
+  head.writeBigUInt64BE((1n << 56n) | BigInt(size), 1);
+  return Buffer.concat([webm, head, Buffer.alloc(size)]);
+}
+
+// A big file in parts (decision 0115, `dev plans/contracts/uploads-in-parts.md`).
+test("a big video goes to the bucket in parts, one cut off is sent again, and it plays", async ({ page }) => {
+  test.setTimeout(120_000);
+  const refused = refusals(page);
+  const editor = await makeUser(page.request, "media", { totp: true, roles: ["member", "editor"] });
+  await signInTo(page, editor, "/admin/media?tab=video");
+
+  const sent: string[] = [];
+  await page.route(/\/e2e-public\/media\/.*partNumber=/, async (route) => {
+    const number = new URL(route.request().url()).searchParams.get("partNumber") ?? "";
+    sent.push(number);
+    if (number === "2" && sent.filter((each) => each === "2").length === 1) await route.abort("connectionreset");
+    else await route.continue();
+  });
+
+  const title = `The whole set ${randomBytes(4).toString("hex")}`;
+  await page.getByLabel("Upload a video").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: padded(await recordWebm(page)) });
+  await expect(page.getByText("Connection dropped. Trying again.")).toBeVisible({ timeout: 45_000 });
+  const video = page.getByRole("button", { name: new RegExp(`^\\d+:\\d\\d ${title}\\.webm No captions, ${title}$`) });
+  await expect(video).toBeVisible({ timeout: 60_000 });
+  expect([...sent].sort()).toEqual(["1", "2", "2"]);
+
+  await video.click();
+  await page.getByRole("button", { name: `Play ${title}` }).click();
+  const player = page.getByLabel(title, { exact: true }).and(page.locator("video"));
+  await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
+  expect(refused).toEqual([]);
+});
+
 // Replace for a video (VM Website's V1, `dev plans/contracts/video-replace.md`) and the tile's
 // length chip on the well (V6), both in media 0.2.4.
 for (const [name, canvas] of Object.entries(THEMES)) {

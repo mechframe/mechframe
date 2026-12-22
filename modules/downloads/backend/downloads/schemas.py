@@ -75,13 +75,41 @@ class RulesIn(_Body):
 # --- answers -------------------------------------------------------------------------------
 
 
+class UploadParts(Answer):
+    """How a big file goes: `count` parts of `size` bytes, the last what's left."""
+
+    size: int
+    count: int
+
+
 class UploadTicket(Answer):
-    """One PUT straight to the bucket: `url` with `headers`, before `expires_at`."""
+    """One PUT straight to the bucket: `url` with `headers`, before `expires_at`.
+    A file over 16 MB goes in `parts` instead, each on a link of its own, and
+    has no `url` (decision 0115)."""
 
     id: Id
-    url: str
+    url: str | None
     headers: dict[str, str]
     expires_at: When
+    parts: UploadParts | None
+
+
+class UploadPartNumbers(BaseModel):
+    """The parts a browser is about to send, or send again."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    numbers: list[int] = Field(min_length=1, max_length=8)
+
+
+class UploadPartLink(Answer):
+    number: int
+    #: Where the part is PUT, with no headers of its own.
+    url: str
+
+
+class UploadPartLinks(Answer):
+    links: list[UploadPartLink]
 
 
 class FileUse(Answer):

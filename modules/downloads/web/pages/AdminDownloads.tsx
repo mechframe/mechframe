@@ -21,6 +21,7 @@ import {
   Pill,
   Switch,
   Table,
+  sendFile,
   useSession,
   useToast,
   type Column,
@@ -34,6 +35,7 @@ import {
   MANAGE_FILES,
   MAX_BYTES,
   MORE,
+  PARTS,
   RESEND,
   REVOKE,
   RULES,
@@ -46,7 +48,6 @@ import {
   type AdminGrant,
   type Rules,
 } from "../api";
-import { putFile } from "../upload";
 import "../downloads.css";
 
 function day(at: string): string {
@@ -344,6 +345,8 @@ function AddFile({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [sent, setSent] = useState<number | null>(null);
+  // Something dropped, and waits to be sent again (decision 0115).
+  const [waiting, setWaiting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const cancel = useRef<AbortController | null>(null);
 
@@ -367,9 +370,19 @@ function AddFile({ onClose }: { onClose: () => void }) {
         body: { filename: file.name, content_type: file.type || "application/octet-stream", size: file.size },
       });
       if (!ticket.data) throw new Error("No ticket.");
-      upload = ticket.data.id;
-      await putFile(ticket.data.url, ticket.data.headers, file, setSent, controller.signal);
-      await api.POST(FILES, { body: { upload_id: upload, title: title.trim() || file.name } });
+      const { id } = ticket.data;
+      upload = id;
+      await sendFile(ticket.data, file, {
+        links: async (numbers) => {
+          const { data } = await api.POST(PARTS, { params: { path: { upload_id: id } }, body: { numbers } });
+          if (!data) throw new Error("No links.");
+          return data.links;
+        },
+        sent: setSent,
+        waiting: setWaiting,
+        signal: controller.signal,
+        finish: () => api.POST(FILES, { body: { upload_id: id, title: title.trim() || file.name } }),
+      });
       toast({ tone: "success", text: `${title.trim() || file.name} is in the private files.` });
       void queryClient.invalidateQueries({ queryKey: ["get", FILES] });
       // Dismissed while the file was being kept: it's in the list, and the dialog
@@ -381,6 +394,7 @@ function AddFile({ onClose }: { onClose: () => void }) {
         setProblem(error instanceof ApiProblem || error instanceof Error ? error.message : "The upload didn't finish. Try again.");
       }
       setSent(null);
+      setWaiting(false);
     }
   };
 
@@ -414,7 +428,7 @@ function AddFile({ onClose }: { onClose: () => void }) {
         </Field>
         {sent !== null && file ? (
           <p role="status" className="mf-downloads-muted">
-            Sending {size(sent)} of {size(file.size)}…
+            {waiting ? "Connection dropped. Trying again." : `Sending ${size(sent)} of ${size(file.size)}…`}
           </p>
         ) : null}
         {problem ? <p role="alert">{problem}</p> : null}

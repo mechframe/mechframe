@@ -232,7 +232,16 @@ async def begin_upload(
         public=False,
         filename=clean_filename(filename),
         by=by,
+        parts=True,
     )
+
+
+async def part_links(
+    db: AsyncSession, upload_id: uuid.UUID, numbers: list[int], *, by: uuid.UUID
+) -> list[uploads.PartLink]:
+    """A link for each of these parts of a big file (decision 0115): 422
+    `kernel.upload_part` for a part it doesn't have."""
+    return await uploads.part_links(db, upload_id, module=MODULE, by=by, numbers=numbers)
 
 
 async def cancel_upload(db: AsyncSession, upload_id: uuid.UUID, *, by: uuid.UUID) -> None:

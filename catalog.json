@@ -173,7 +173,7 @@
     {
       "id": "downloads",
       "name": "Downloads",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "status": "experimental",
       "category": "commerce",
       "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
@@ -187,7 +187,7 @@
         "People stream it rather than download it: use media's videos or audio-player"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.2",
+        "kernel": "^0.1.0-dev.10",
         "modules": {}
       },
       "conflicts": []
@@ -242,7 +242,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.8",
+      "version": "0.2.9",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -258,7 +258,7 @@
         "Videos must be transcoded, streamed live or uploaded by visitors: media keeps the file it's given, from staff"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.2",
+        "kernel": "^0.1.0-dev.10",
         "modules": {
           "embeds": "^0.1"
         }

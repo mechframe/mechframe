@@ -23,6 +23,8 @@ export const KEY = "/api/downloads/keys/{key}";
 export const KEY_LINK = "/api/downloads/keys/{key}/link";
 export const UPLOADS = "/api/downloads/admin/files/uploads";
 export const UPLOAD = "/api/downloads/admin/files/uploads/{upload_id}";
+/** Links for a big file's parts (decision 0115). */
+export const PARTS = "/api/downloads/admin/files/uploads/{upload_id}/parts";
 export const FILES = "/api/downloads/admin/files";
 export const FILE = "/api/downloads/admin/files/{file_id}";
 export const GRANTS = "/api/downloads/admin/grants";

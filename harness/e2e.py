@@ -74,7 +74,8 @@ class BucketDoor:
 
     Every other request, and the app's own start and stop, go to the app. The
     request's body is read whole and the answer sent whole: the files here are
-    a few kilobytes, and a range request (a `<video>`'s) is answered as the
+    a few kilobytes, and a big one's part is 16 MB at most (decision 0115). A
+    range request (a `<video>`'s) is answered as the
     store answers it, 206 and its `Content-Range` included."""
 
     def __init__(self, app: Callable[[Scope, Receive, Send], Awaitable[None]], target: str) -> None:

@@ -29,6 +29,8 @@ from downloads.schemas import (
     Resent,
     Rules,
     RulesIn,
+    UploadPartLinks,
+    UploadPartNumbers,
     UploadStart,
     UploadTicket,
 )
@@ -42,6 +44,7 @@ from kernel import (
     rate_limit,
     require_access,
     require_permission,
+    uploads,
 )
 
 router = APIRouter()
@@ -120,6 +123,24 @@ async def key_link(key: Key, db: AsyncSession = Depends(get_db)) -> dict[str, An
 # --- files ---------------------------------------------------------------------------------------
 
 
+def _ticket(ticket: uploads.Ticket) -> Response:
+    """The ticket as the browser takes it: one PUT's `url`, or the `parts` it goes in."""
+    parts = ticket.parts
+    shown = {
+        "id": str(ticket.id),
+        "url": ticket.url,
+        "headers": ticket.headers,
+        "expires_at": ticket.expires_at.isoformat(),
+        "parts": {"size": parts.size, "count": parts.count} if parts else None,
+    }
+    return answer(UploadTicket, shown, status_code=201)
+
+
+def _links(links: list[uploads.PartLink]) -> Response:
+    shown = [{"number": link.number, "url": link.url} for link in links]
+    return answer(UploadPartLinks, {"links": shown})
+
+
 @router.post("/admin/files/uploads", response_model=UploadTicket, status_code=201)
 async def begin_upload(
     body: UploadStart, user: Any = Depends(FILES), db: AsyncSession = Depends(get_db)
@@ -130,13 +151,20 @@ async def begin_upload(
         db, filename=body.filename, content_type=body.content_type, size=body.size, by=user.id
     )
     await db.commit()
-    shown = {
-        "id": str(ticket.id),
-        "url": ticket.url,
-        "headers": ticket.headers,
-        "expires_at": ticket.expires_at.isoformat(),
-    }
-    return answer(UploadTicket, shown, status_code=201)
+    return _ticket(ticket)
+
+
+@router.post("/admin/files/uploads/{upload_id}/parts", response_model=UploadPartLinks)
+async def link_parts(
+    upload_id: uuid.UUID,
+    body: UploadPartNumbers,
+    user: Any = Depends(FILES),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """A link for each of these parts of a big file, good for 15 minutes and
+    asked for again on each try: 404 `kernel.upload_not_found`, 422
+    `kernel.upload_part` for a part it doesn't have."""
+    return _links(await service.part_links(db, upload_id, body.numbers, by=user.id))
 
 
 @router.delete("/admin/files/uploads/{upload_id}", status_code=204)

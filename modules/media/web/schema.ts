@@ -97,6 +97,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media/admin/videos/uploads/{upload_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Video Parts
+         * @description A link for each of these parts of a big video, good for 15 minutes and
+         *     asked for again on each try: 404 `kernel.upload_not_found`, 422
+         *     `kernel.upload_part` for a part it doesn't have.
+         */
+        post: operations["link_video_parts_api_media_admin_videos_uploads__upload_id__parts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/admin/videos/uploads/{upload_id}": {
         parameters: {
             query?: never;
@@ -132,6 +154,27 @@ export interface paths {
          *     its own id: 404 `media.video_not_found`, and an upload's 413 and 415.
          */
         post: operations["begin_video_replace_api_media_admin_videos__video_id__uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media/admin/videos/{video_id}/uploads/{upload_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Video Replace Parts
+         * @description An upload's part links, for a big file that replaces this video's: 404
+         *     `kernel.upload_not_found` for a ticket that isn't this video's.
+         */
+        post: operations["link_video_replace_parts_api_media_admin_videos__video_id__uploads__upload_id__parts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -538,9 +581,41 @@ export interface components {
             /** No Captions */
             no_captions: number;
         };
+        /** VideoPartLink */
+        VideoPartLink: {
+            /** Number */
+            number: number;
+            /** Url */
+            url: string;
+        };
+        /** VideoPartLinks */
+        VideoPartLinks: {
+            /** Links */
+            links: components["schemas"]["VideoPartLink"][];
+        };
+        /**
+         * VideoPartNumbers
+         * @description The parts a browser is about to send, or send again.
+         */
+        VideoPartNumbers: {
+            /** Numbers */
+            numbers: number[];
+        };
+        /**
+         * VideoParts
+         * @description How a big file goes: `count` parts of `size` bytes, the last what's left.
+         */
+        VideoParts: {
+            /** Size */
+            size: number;
+            /** Count */
+            count: number;
+        };
         /**
          * VideoTicket
          * @description One PUT straight to the bucket: `url` with `headers`, before `expires_at`.
+         *     A file over 16 MB goes in `parts` instead, each on a link of its own, and
+         *     has no `url` (decision 0115).
          */
         VideoTicket: {
             /**
@@ -549,7 +624,7 @@ export interface components {
              */
             id: string;
             /** Url */
-            url: string;
+            url: string | null;
             /** Headers */
             headers: {
                 [key: string]: string;
@@ -559,6 +634,7 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            parts: components["schemas"]["VideoParts"] | null;
         };
         /**
          * VideoUploadStart
@@ -882,6 +958,50 @@ export interface operations {
             };
         };
     };
+    link_video_parts_api_media_admin_videos_uploads__upload_id__parts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoPartNumbers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoPartLinks"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     cancel_video_upload_api_media_admin_videos_uploads__upload_id__delete: {
         parameters: {
             query?: never;
@@ -942,6 +1062,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VideoTicket"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    link_video_replace_parts_api_media_admin_videos__video_id__uploads__upload_id__parts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoPartNumbers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoPartLinks"];
                 };
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */

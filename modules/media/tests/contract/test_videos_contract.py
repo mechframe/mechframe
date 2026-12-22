@@ -95,6 +95,7 @@ async def a_video(browser: Browser, data: bytes = MP4, **kwargs: Any) -> dict[st
     [
         ("POST", UPLOADS),
         ("DELETE", f"{UPLOADS}/{SOME}"),
+        ("POST", f"{UPLOADS}/{SOME}/parts"),
         ("POST", VIDEOS),
         ("GET", VIDEOS),
         ("GET", f"{VIDEOS}/{SOME}"),
@@ -105,6 +106,7 @@ async def a_video(browser: Browser, data: bytes = MP4, **kwargs: Any) -> dict[st
         ("POST", f"{VIDEOS}/{SOME}/uploads"),
         ("PUT", f"{VIDEOS}/{SOME}/file"),
         ("DELETE", f"{VIDEOS}/{SOME}/uploads/{SOME}"),
+        ("POST", f"{VIDEOS}/{SOME}/uploads/{SOME}/parts"),
     ],
 )
 async def test_signed_out_is_401_and_a_member_is_403(
@@ -123,7 +125,8 @@ async def test_an_editor_uploads_a_video_straight_to_the_bucket(browser: Browser
     editor = await browser.as_new("member", "editor")
 
     given = await ticket(browser)
-    assert set(given) == {"id", "url", "headers", "expires_at"}
+    assert set(given) == {"id", "url", "headers", "expires_at", "parts"}
+    assert given["parts"] is None
     assert given["headers"]["Content-Type"] == "video/mp4"
     await put(given)
     made = await finish(browser, given["id"])
@@ -643,6 +646,99 @@ async def test_a_replace_of_no_such_video_is_404_and_its_ticket_checked_as_an_up
     not_video = await replace_ticket(browser, video["id"], name="Song.mp3", kind="audio/mpeg")
     assert not_video.status_code == 415, not_video.text
     assert not_video.json()["code"] == "media.not_video"
+
+
+# --- a big file in parts (decision 0115, `dev plans/contracts/uploads-in-parts.md`) -------------
+
+#: A part's size here: the least a store joins, so a big file is a small one.
+PART = 5 * MB
+
+
+@pytest.fixture
+def small_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kernel import uploads
+
+    monkeypatch.setattr(uploads, "PART_BYTES", PART)
+
+
+async def put_part(link: dict[str, Any], data: bytes) -> None:
+    sent = await asyncio.to_thread(requests.put, link["url"], data=data, timeout=20)
+    assert sent.status_code == 200, sent.text
+
+
+async def test_a_big_video_goes_in_parts_and_a_finish_names_the_one_missing(
+    browser: Browser, small_parts: None
+) -> None:
+    await browser.as_new("member", "editor")
+    small = await ticket(browser)
+    assert small["url"]
+    assert small["parts"] is None
+
+    data = MP4 + b"\x00" * PART
+    given = await ticket(browser, data)
+    assert (given["url"], given["headers"]) == (None, {})
+    assert given["parts"] == {"size": PART, "count": 2}
+    asked = await browser.http.post(f"{UPLOADS}/{given['id']}/parts", json={"numbers": [1, 2]})
+    assert asked.status_code == 200, asked.text
+    first, second = asked.json()["links"]
+    assert (first["number"], second["number"]) == (1, 2)
+
+    await put_part(first, data[:PART])
+    early = await finish(browser, given["id"])
+    assert early.status_code == 409, early.text
+    assert (early.json()["code"], early.json()["missing"]) == ("kernel.upload_missing", [2])
+
+    await put_part(second, data[PART:])
+    made = await finish(browser, given["id"])
+    assert made.status_code == 201, made.text
+    assert (made.json()["bytes"], made.json()["content_type"]) == (len(data), "video/mp4")
+    served = await asyncio.to_thread(
+        _bucket().get_object,
+        Bucket=STORAGE["STORAGE_PUBLIC_BUCKET"],
+        Key=made.json()["src"][made.json()["src"].index("media/videos/") :],
+    )
+    assert served["Body"].read() == data
+
+
+async def test_parts_are_linked_for_their_own_person_and_only_those_the_file_has(
+    browser: Browser, small_parts: None
+) -> None:
+    await browser.as_new("member", "editor")
+    given = await ticket(browser, MP4 + b"\x00" * PART)
+    where = f"{UPLOADS}/{given['id']}/parts"
+    for numbers in ([], [3], [1, 1], list(range(1, 10))):
+        refused = await browser.http.post(where, json={"numbers": numbers})
+        assert refused.status_code == 422, (numbers, refused.text)
+    another = browser.stranger()
+    await another.as_new("member", "editor")
+    theirs = await another.http.post(where, json={"numbers": [1]})
+    assert (theirs.status_code, theirs.json()["code"]) == (404, "kernel.upload_not_found")
+
+
+async def test_a_replaces_parts_are_linked_under_its_own_video_only(
+    browser: Browser, small_parts: None
+) -> None:
+    await browser.as_new("member", "editor")
+    first = await a_video(browser)
+    second = await a_video(browser)
+    data = WEBM + b"\x00" * PART
+    given = (await replace_ticket(browser, second["id"], data)).json()
+    assert given["parts"] == {"size": PART, "count": 2}
+    crossed = await browser.http.post(
+        f"{VIDEOS}/{first['id']}/uploads/{given['id']}/parts", json={"numbers": [1]}
+    )
+    assert (crossed.status_code, crossed.json()["code"]) == (404, "kernel.upload_not_found")
+
+    asked = await browser.http.post(
+        f"{VIDEOS}/{second['id']}/uploads/{given['id']}/parts", json={"numbers": [1, 2]}
+    )
+    assert asked.status_code == 200, asked.text
+    one, two = asked.json()["links"]
+    await put_part(two, data[PART:])
+    await put_part(one, data[:PART])
+    done = await replace(browser, second["id"], given["id"])
+    assert done.status_code == 200, done.text
+    assert (done.json()["id"], done.json()["bytes"]) == (second["id"], len(data))
 
 
 async def test_replace_takes_manage_and_its_ticket_is_cancelled_there(

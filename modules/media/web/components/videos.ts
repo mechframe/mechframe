@@ -1,10 +1,11 @@
 // A video's upload from the browser (`dev plans/contracts/video-and-players.md`
 // §2 D): read in a <video> first (its length and size, and whether this
 // browser plays it at all), an MP4's boxes read for its codecs (H.264 and AAC
-// only), its first frame drawn to a WebP; then a ticket, the file PUT straight
-// to the bucket with its progress, and the video made from what was read.
+// only), its first frame drawn to a WebP; then a ticket, the file sent straight
+// to the bucket with its progress by the kernel's `sendFile` (a big one in
+// parts, what drops sent again), and the video made from what was read.
 // Every refusal is a sentence for the person.
-import { ApiProblem } from "@/kernel";
+import { ApiProblem, type PartLink, UploadStopped, sendFile } from "@/kernel";
 
 import { api, type Video, type VideoTicket } from "../api";
 
@@ -327,86 +328,75 @@ export async function check(file: File, signal?: AbortSignal): Promise<{ type: "
   }
 }
 
-/** The file PUT to the ticket's link, its bytes told to `sent` as they go. */
-export function putFile(url: string, headers: Record<string, string>, file: Blob, sent: (bytes: number) => void, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    const abort = () => {
-      request.abort();
-    };
-    request.open("PUT", url);
-    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
-    request.upload.onprogress = (event) => {
-      sent(event.loaded);
-    };
-    request.onload = () => {
-      signal.removeEventListener("abort", abort);
-      if (request.status >= 200 && request.status < 300) {
-        sent(file.size);
-        resolve();
-      } else reject(new VideoRefused("The bucket didn't take the file. Try again."));
-    };
-    request.onerror = () => {
-      signal.removeEventListener("abort", abort);
-      reject(new VideoRefused("The upload stopped before it finished. Check the connection and try again."));
-    };
-    request.onabort = () => {
-      reject(new DOMException("The upload was cancelled.", "AbortError"));
-    };
-    if (signal.aborted) {
-      reject(new DOMException("The upload was cancelled.", "AbortError"));
-      return;
-    }
-    signal.addEventListener("abort", abort, { once: true });
-    request.send(file);
-  });
-}
-
 /** A video's title from its file's name: the name without its extension. */
 export function titleOf(file: File): string {
   const name = file.name.replace(/\.[^.]+$/, "").trim();
   return (name || "Video").slice(0, 200);
 }
 
-/** The steps that differ between a new video and a replaced one: its ticket, what makes the video from the
- * landed file, and the ticket's cancel. */
+/** The steps that differ between a new video and a replaced one: its ticket, the links for a big file's
+ * parts, what makes the video from the landed file, and the ticket's cancel. */
 type Steps = {
   ticket: (type: "video/mp4" | "video/webm") => Promise<VideoTicket | undefined>;
+  links: (uploadId: string, numbers: number[]) => Promise<PartLink[] | undefined>;
   make: (form: FormData) => Promise<Video | undefined>;
   cancel: (uploadId: string) => Promise<unknown>;
 };
 
+/** What an upload tells its row as it goes: `sent` its bytes, `finishing` once the file is in the bucket, and
+ * `waiting` while something that dropped waits to be sent again. */
+type Told = { sent: (bytes: number) => void; finishing: (() => void) | undefined; waiting: ((waiting: boolean) => void) | undefined };
+
 /** A file checked, sent straight to the bucket on a ticket and made into a video by `make`. */
-async function send(file: File, sent: (bytes: number) => void, signal: AbortSignal, finishing: (() => void) | undefined, steps: Steps): Promise<Video> {
+async function send(file: File, signal: AbortSignal, told: Told, steps: Steps): Promise<Video> {
   const { type, measured, frame } = await check(file, signal);
   // Cancelled while the file was being read: no ticket is asked for (CodeRabbit on #188).
   if (signal.aborted) throw cancelled();
   const ticket = await steps.ticket(type);
   if (!ticket) throw new Error("The library answered without a ticket.");
   try {
-    await putFile(ticket.url, ticket.headers, file, sent, signal);
-    // The file is in the bucket: from here a cancel can't stop the video being made (CodeRabbit on #188).
-    finishing?.();
-    const form = new FormData();
-    form.append("upload_id", ticket.id);
-    form.append("duration_ms", String(measured.duration_ms));
-    form.append("width", String(measured.width));
-    form.append("height", String(measured.height));
-    form.append("frame", frame, frame.type === "image/webp" ? "frame.webp" : "frame.png");
-    const video = await steps.make(form);
-    if (!video) throw new Error("The library answered without the video.");
-    return video;
+    return await sendFile(ticket, file, {
+      links: async (numbers) => {
+        const links = await steps.links(ticket.id, numbers);
+        if (!links) throw new Error("The library answered without the parts' links.");
+        return links;
+      },
+      sent: told.sent,
+      ...(told.waiting ? { waiting: told.waiting } : {}),
+      signal,
+      finish: async () => {
+        // The file is in the bucket: from here a cancel can't stop the video being made (CodeRabbit on #188).
+        told.finishing?.();
+        const form = new FormData();
+        form.append("upload_id", ticket.id);
+        form.append("duration_ms", String(measured.duration_ms));
+        form.append("width", String(measured.width));
+        form.append("height", String(measured.height));
+        form.append("frame", frame, frame.type === "image/webp" ? "frame.webp" : "frame.png");
+        const video = await steps.make(form);
+        if (!video) throw new Error("The library answered without the video.");
+        return video;
+      },
+    });
   } catch (error) {
     // A cancel, or anything refused after the ticket: the ticket and what landed go.
     void steps.cancel(ticket.id).catch(() => undefined);
-    throw error;
+    throw error instanceof UploadStopped ? new VideoRefused(error.message) : error;
   }
 }
 
 /** One video, checked, sent straight to the bucket and made: what the library now has. */
-export async function uploadVideo(file: File, sent: (bytes: number) => void, signal: AbortSignal, finishing?: () => void): Promise<Video> {
-  return send(file, sent, signal, finishing, {
+export async function uploadVideo(
+  file: File,
+  sent: (bytes: number) => void,
+  signal: AbortSignal,
+  finishing?: () => void,
+  waiting?: (waiting: boolean) => void,
+): Promise<Video> {
+  return send(file, signal, { sent, finishing, waiting }, {
     ticket: async (type) => (await api.POST("/api/media/admin/videos/uploads", { body: { filename: file.name, content_type: type, size: file.size } })).data,
+    links: async (uploadId, numbers) =>
+      (await api.POST("/api/media/admin/videos/uploads/{upload_id}/parts", { params: { path: { upload_id: uploadId } }, body: { numbers } })).data?.links,
     make: async (form) => {
       form.append("title", titleOf(file));
       return (await api.POST("/api/media/admin/videos", { body: form as never, bodySerializer: () => form })).data;
@@ -418,11 +408,20 @@ export async function uploadVideo(file: File, sent: (bytes: number) => void, sig
 /** A video's file replaced by another (`dev plans/contracts/video-replace.md`): the same checks as an
  * upload, the file sent under the video's own id, and the video as it now is. Its id, title, poster,
  * captions and link stay. */
-export async function replaceVideo(id: string, file: File, sent: (bytes: number) => void, signal: AbortSignal, finishing?: () => void): Promise<Video> {
+export async function replaceVideo(
+  id: string,
+  file: File,
+  sent: (bytes: number) => void,
+  signal: AbortSignal,
+  finishing?: () => void,
+  waiting?: (waiting: boolean) => void,
+): Promise<Video> {
   const path = { video_id: id };
-  return send(file, sent, signal, finishing, {
+  return send(file, signal, { sent, finishing, waiting }, {
     ticket: async (type) =>
       (await api.POST("/api/media/admin/videos/{video_id}/uploads", { params: { path }, body: { filename: file.name, content_type: type, size: file.size } })).data,
+    links: async (uploadId, numbers) =>
+      (await api.POST("/api/media/admin/videos/{video_id}/uploads/{upload_id}/parts", { params: { path: { video_id: id, upload_id: uploadId } }, body: { numbers } })).data?.links,
     make: async (form) => (await api.PUT("/api/media/admin/videos/{video_id}/file", { params: { path }, body: form as never, bodySerializer: () => form })).data,
     cancel: (uploadId) => api.DELETE("/api/media/admin/videos/{video_id}/uploads/{upload_id}", { params: { path: { video_id: id, upload_id: uploadId } } }),
   });

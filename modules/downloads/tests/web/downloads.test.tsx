@@ -19,8 +19,44 @@ import KeyPage from "../../web/pages/KeyPage";
 import AdminDownloads from "../../web/pages/AdminDownloads";
 import ResendLinks from "../../web/ResendLinks";
 
-// The bucket's PUT is the browser's XMLHttpRequest: here it finishes at once.
-vi.mock("../../web/upload", () => ({ putFile: vi.fn(() => Promise.resolve()), UploadStopped: Error }));
+/** The bucket behind the browser's XMLHttpRequest: a PUT lands at once, after `drops` that are cut off. */
+class Bucket {
+  static puts: string[] = [];
+  static drops = 0;
+  upload: { onprogress: (() => void) | null } = { onprogress: null };
+  status = 0;
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  url = "";
+  open(_method: string, url: string) {
+    this.url = url;
+  }
+  setRequestHeader() {
+    return undefined;
+  }
+  send() {
+    Bucket.puts.push(this.url);
+    queueMicrotask(() => {
+      if (Bucket.drops > 0) {
+        Bucket.drops -= 1;
+        this.onerror?.();
+      } else {
+        this.status = 200;
+        this.onload?.();
+      }
+    });
+  }
+  abort() {
+    this.onabort?.();
+  }
+}
+
+beforeEach(() => {
+  Bucket.puts = [];
+  Bucket.drops = 0;
+  vi.stubGlobal("XMLHttpRequest", Bucket);
+});
 
 const FILE = "11111111-1111-4111-8111-111111111111";
 const KEY = "k".repeat(32);
@@ -509,6 +545,34 @@ describe("Marketplace › Downloads", () => {
     expect(screen.getByLabelText("Each link works for")).toHaveValue(30);
   });
 
+  // Decision 0115: a file over 16 MB goes in parts, and one that's cut off is sent again.
+  it("sends a big file in parts, and says so while one waits to be sent again", async () => {
+    const id = "55555555-5555-4555-8555-555555555555";
+    const asked = serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": { status: 200, body: { items: [], next_cursor: null } },
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+      "POST /api/downloads/admin/files/uploads": { status: 201, body: { id, url: null, headers: {}, expires_at: BOUGHT, parts: { size: 3, count: 2 } } },
+      [`POST /api/downloads/admin/files/uploads/${id}/parts`]: {
+        status: 200,
+        body: { links: [1, 2].map((number) => ({ number, url: `https://bucket.test/part${String(number)}` })) },
+      },
+      "POST /api/downloads/admin/files": { status: 201, body: file(1) },
+    });
+    Bucket.drops = 1;
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    await userEvent.click(await screen.findByRole("button", { name: "Add a file" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a file" });
+    await userEvent.upload(within(dialog).getByLabelText("File"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add the file" }));
+
+    expect(await within(dialog).findByText("Connection dropped. Trying again.")).toBeInTheDocument();
+    expect(await screen.findByText("track is in the private files.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(Bucket.puts.sort()).toEqual(["https://bucket.test/part1", "https://bucket.test/part1", "https://bucket.test/part2"]);
+    expect(asked.filter((each) => each.path.endsWith("/parts")).map((each) => each.body)).toEqual([{ numbers: [1] }, { numbers: [2] }, { numbers: [1] }]);
+    expect(asked.filter((each) => each.method === "POST" && each.path === "/api/downloads/admin/files")).toHaveLength(1);
+  });
+
   // CodeRabbit on #221: an upload dismissed while its file was being kept still lands
   // in the list, but its finish doesn't close the next Add a file opened meanwhile.
   it("doesn't let a dismissed upload's finish close the next Add a file", async () => {
@@ -523,7 +587,7 @@ describe("Marketplace › Downloads", () => {
         "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
         "POST /api/downloads/admin/files/uploads": {
           status: 201,
-          body: { id: "55555555-5555-4555-8555-555555555555", url: "https://bucket.test/put", headers: {}, expires_at: BOUGHT },
+          body: { id: "55555555-5555-4555-8555-555555555555", url: "https://bucket.test/put", headers: {}, expires_at: BOUGHT, parts: null },
         },
         "POST /api/downloads/admin/files": { status: 201, body: file(1) },
       },
