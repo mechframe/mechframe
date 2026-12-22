@@ -364,6 +364,32 @@ describe("parts", () => {
     expect(finish).not.toHaveBeenCalled();
   });
 
+  it("sends nothing on a link that comes with the cancel (CodeRabbit on #291)", async () => {
+    const run = start(PARTS);
+    // The links are asked for and answered by now, and no part has gone yet.
+    expect(run.links).toHaveBeenCalledTimes(3);
+    run.controller.abort();
+    await run.finished;
+    expect(run.result.error).toMatchObject({ name: "AbortError" });
+    await settle();
+    expect(Put.made).toEqual([]);
+  });
+
+  it("doesn't wait for the line once it's cancelled as the line drops", async () => {
+    const controller = new AbortController();
+    const run = start(WHOLE, {
+      signal: controller.signal,
+      waiting: () => {
+        controller.abort();
+      },
+    });
+    await settle();
+    online = false;
+    Put.made[0]?.cut();
+    await settle();
+    expect(run.result.error).toMatchObject({ name: "AbortError" });
+  });
+
   it("sends nothing when it was cancelled before it began", async () => {
     const controller = new AbortController();
     controller.abort();
