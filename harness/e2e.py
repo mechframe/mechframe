@@ -51,6 +51,9 @@ PRIVATE_BUCKET = "e2e-private"
 PUBLIC_BUCKET = "e2e-public"
 STORAGE_KEY_ID = "e2e-access-key"
 STORAGE_SECRET = "e2e-secret-key"  # noqa: S105 (made up: moto checks none)
+#: How long an idle connection is kept, in seconds: longer than any run. At uvicorn's own 5, a
+#: test that asks again after a pause of that length may find its connection just closed.
+KEEP_ALIVE = 3600
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -202,6 +205,14 @@ async def describe(database_url: str) -> None:
         await database.dispose()
 
 
+def serve(app: BucketDoor) -> None:
+    import uvicorn
+
+    uvicorn.run(
+        app, host="127.0.0.1", port=PORT, log_level="warning", timeout_keep_alive=KEEP_ALIVE
+    )
+
+
 def main(root: Path = ROOT) -> int:
     admin_url = os.environ.get("TEST_DATABASE_URL")
     if not admin_url:
@@ -217,15 +228,13 @@ def main(root: Path = ROOT) -> int:
 
     upgrade(database_url)
     os.environ.update(environment(dist))
-    import uvicorn
-
     from harness.testing import build_test_app
 
     store, address = start_bucket()
     try:
         app = build_test_app(database_url, env_file=False)  # registers the settings sections
         asyncio.run(describe(database_url))
-        uvicorn.run(BucketDoor(app, address), host="127.0.0.1", port=PORT, log_level="warning")
+        serve(BucketDoor(app, address))
     finally:
         store.stop()
     return 0

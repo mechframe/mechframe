@@ -10,6 +10,7 @@ import asyncio
 import re
 import uuid
 from pathlib import Path
+from typing import Any
 
 import asyncpg
 import pytest
@@ -88,6 +89,19 @@ def test_its_site_is_the_address_the_browser_opens(
     party = relying_party(config)
     assert (party.id, party.origins) == ("localhost", ("http://localhost:8799",))
     assert config.rate_limit_enabled is False
+
+
+def test_it_never_drops_an_idle_connection_in_a_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """uvicorn closes a connection that's been idle for 5 seconds, and a test that asks
+    again just then loses its request (ECONNRESET, on #291's comments spec)."""
+    started: dict[str, Any] = {}
+    monkeypatch.setattr("uvicorn.run", lambda app, **options: started.update(options, app=app))
+    door = e2e.BucketDoor(object(), "http://127.0.0.1:1")  # type: ignore[arg-type]
+    e2e.serve(door)
+    assert (started["app"], started["host"], started["port"]) == (door, "127.0.0.1", e2e.PORT)
+    workflow = (e2e.ROOT / ".github" / "workflows" / "e2e.yml").read_text("utf-8")
+    minutes = max(int(found) for found in re.findall(r"timeout-minutes: (\d+)", workflow))
+    assert started["timeout_keep_alive"] >= minutes * 60
 
 
 async def test_its_database_is_made_fresh_with_the_sites_description(server_url: str) -> None:
