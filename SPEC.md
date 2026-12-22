@@ -837,7 +837,7 @@ The kernel sets these defaults for every site, and a module MUST NOT weaken them
 - **Outbound requests:** private and link-local addresses are blocked for user-supplied URLs, and every call has a timeout.
 - **Webhooks:** incoming ones are signature-checked with a replay window (Stripe's included). Outgoing ones are HMAC-signed.
 - **Secrets:** environment variables only, never in the repo or in logs. gitleaks runs in CI.
-- **Python dependencies:** compiled with uv, hash-pinned, and checked with pip-audit.
+- **Python dependencies:** compiled with uv, hash-pinned, and checked with pip-audit (section 16's security row says when an advisory may pass).
 - **npm dependencies:** lockfile installs only, and `ignore-scripts=true` in `.npmrc`, since install scripts are how the 2025 npm worms spread. Each new package is justified in its PR.
 - **Provenance:** every module records its source in `source`. Nothing from the client folder named in `docs/private/README.md` or other client-confidential material enters MechFrame. VybeSite's private brand check runs on any code lifted from VybeSite before it lands.
 - **Licenses:** MechFrame is proprietary, and selected modules MAY be released under MIT. Each module states its license in `source`, and third-party code is listed in a NOTICE file.
@@ -856,7 +856,7 @@ A module is `stable` only when it passes every row below in CI. `mechframe check
 | Types and lint | mypy strict, tsc strict, zero warnings from ruff and ESLint, Black formatting |  |
 | Accessibility | No serious or critical violations on any page | axe via Playwright |
 | Public pages | Server-copy test passes (section 9); title, description, one `h1`, canonical, JSON-LD | Playwright, the SEO gate |
-| Security | Auth contract tests (14.13) when auth is touched; gitleaks and pip-audit clean; npm audit clean but for advisories with no fix that reach only the build and test tools, nothing a visitor can drive, on the expiring allowlist (`tools/npm_audit_allow.json`, 90 days at most) |  |
+| Security | Auth contract tests (14.13) when auth is touched; gitleaks clean; pip-audit clean but for advisories with no fix, in a part of the package nothing here uses, each with the owner's yes, on the expiring allowlist (`tools/pip_audit_allow.json`, 90 days at most; decision 0116); npm audit clean but for advisories with no fix that reach only the build and test tools, nothing a visitor can drive, on the expiring allowlist (`tools/npm_audit_allow.json`, 90 days at most) |  |
 | Tokens | No hard-coded colors; every theme defines the required tokens, meets their contrast pairs and stops motion under reduced motion | ESLint's rule for TypeScript, `tests/test_themes.py` for CSS and the themes |
 | Docs | `module.json` validates; `MODULE.md` has every required section | `tools.validate_schemas` in CI, over the repo's modules (decision 0094) |
 
@@ -964,6 +964,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | pip-audit may pass an advisory that no release fixes, in a part of the package nothing here uses, with the owner's yes, while it's on the expiring allowlist `tools/pip_audit_allow.json`, for 90 days at most (decision 0116; sections 15 and 16). The first is Pillow's CVE-2026-137940, until 2027-01-15 |
 | 2026-12-22 | A big file goes to the bucket in parts (decision 0115, amending 0080; `dev plans/contracts/uploads-in-parts.md`): section 6's storage row gains `begin_parts`, `signed_part`, `list_parts`, `join_parts` and `drop_parts`, and its uploads row `begin`'s `parts`, `part_links` and the web's `sendFile`; `kernel_upload` gains `parts_id` and `part_size` (`kernel_0023`, 14.11). The kernel is `0.1.0-dev.10` |
 | 2026-12-20 | Continue with Discord in Discord's Blurple with its own white Symbol (decision 0112, amended; VM Website's KS12): two more required theme tokens, `color.provider.discord-fill` and `-words` (14.2). The kernel is `0.1.0-dev.9` |
 | 2026-12-20 | Signing in with Apple and Microsoft set aside by the owner (decision 0114; `dev plans/contracts/k2-oauth.md`, item 13): 14.2's providers are Google, Discord and GitHub; 14.3's Apple rules stay for when it comes |

@@ -15,7 +15,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form.
 | Manifests against the schemas | `python -m tools.validate_schemas` |
 | Migrations | `python -m harness.migrations upgrade` (also `downgrade`, `heads`, `history`, `current`), with `DATABASE_URL` set |
 | Jobs worker, a process of its own | `python -m harness.worker`, with `JOBS_IN_WEB=false` on the web app (by default the web app runs one; decision 0035) |
-| Audit Python dependencies | `python -m pip_audit --strict --require-hashes --disable-pip -r requirements.txt -r requirements-dev.txt` |
+| Audit Python dependencies, with the expiring allowlist (`tools/pip_audit_allow.json`, decision 0116) | `python -m tools.pip_audit` |
 | Audit web dependencies, with the expiring allowlist (`tools/npm_audit_allow.json`, decision 0015) | `python -m tools.npm_audit` |
 | Web install | `npm ci` |
 | Web tests, lint, types, build | `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` |
