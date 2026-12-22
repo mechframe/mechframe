@@ -57,9 +57,16 @@ const refused = () => new UploadStopped("The bucket didn't take the file. Try ag
 /** When a byte of the upload last moved, on any of its PUTs. */
 type Line = { moved: number };
 
+// A signal already aborted never says so again, so each wait below asks first: the cancel
+// may have come just before it, with a link or from one of the page's own callbacks.
+
 /** The answer's HTTP status; 0 for a line that dropped or went quiet. */
 function put(url: string, headers: Record<string, string>, body: Blob, moved: (bytes: number) => void, line: Line, signal: AbortSignal): Promise<number> {
   return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(cancelled());
+      return;
+    }
     const request = new XMLHttpRequest();
     let watch: ReturnType<typeof setTimeout> | undefined;
     let mine = Date.now();
@@ -109,6 +116,10 @@ function put(url: string, headers: Record<string, string>, body: Blob, moved: (b
 /** Resolves after `ms`, or as soon as `event` comes to the window; rejects on a cancel. */
 function pause(signal: AbortSignal, ms: number | null, event?: string): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(cancelled());
+      return;
+    }
     const timer = ms === null ? undefined : setTimeout(done, ms);
     function over() {
       clearTimeout(timer);
@@ -141,6 +152,7 @@ function answered<T>(asked: Promise<T>, signal: AbortSignal): Promise<T | null> 
       clearTimeout(timer);
       signal.removeEventListener("abort", stop);
     };
+    if (signal.aborted) stop();
   });
   return Promise.race([asked, first]).finally(() => over?.());
 }

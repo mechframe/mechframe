@@ -150,8 +150,11 @@ async def test_parts_are_joined_and_a_late_one_never_reaches_the_file() -> None:
         assert await storage.list_parts(key, parts_id) is None
         assert await storage.get(key) == storage.Fetched(data, "application/zip")
     finally:
-        await storage.drop_parts(key, parts_id)
-        await storage.delete(key)
+        # The file goes even when dropping its parts fails.
+        try:
+            await storage.drop_parts(key, parts_id)
+        finally:
+            await storage.delete(key)
 
 
 @pytest.mark.skipif(
