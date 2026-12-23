@@ -60,6 +60,7 @@ type Run = {
   file: File;
   sent: (bytes: number) => void;
   signal: AbortSignal;
+  waiting: ((waiting: boolean) => void) | undefined;
   resolve: (made: { id: string; title: string }) => void;
   reject: (error: unknown) => void;
 };
@@ -69,9 +70,9 @@ let readiness: Map<string, RefReadiness | null> = new Map();
 let asked: string[] = [];
 
 const uploader: RefUploader = {
-  upload: (file, sent, signal) =>
+  upload: (file, sent, signal, waiting) =>
     new Promise((resolve, reject) => {
-      runs.push({ file, sent, signal, resolve, reject });
+      runs.push({ file, sent, signal, waiting, resolve, reject });
       signal.addEventListener("abort", () => {
         reject(new DOMException("The upload was cancelled.", "AbortError"));
       });
@@ -265,6 +266,38 @@ describe("a file from the picker", () => {
     await waitFor(() => {
       expect(within(picker).getByRole("button", { name: "Cancel the upload of one.wav" })).toBeDisabled();
     });
+  });
+
+  it("says the connection dropped while a file waits to be sent again, then its percent", async () => {
+    routed();
+    await players();
+    const picker = await openPicker();
+    await choose(picker, wav("one.wav"), wav("two.wav"));
+    const first = await run(0);
+    first.sent(512);
+    first.waiting?.(true);
+
+    const row = rowOfText(picker, "one.wav");
+    expect((await within(row).findByRole("status")).textContent).toBe("Connection dropped. Trying again.");
+    // The bar stays where it was, and the file can still be cancelled.
+    expect(within(row).getByRole("progressbar", { name: "Uploading one.wav" })).toHaveAttribute("aria-valuenow", "25");
+    expect(within(row).getByRole("button", { name: "Cancel the upload of one.wav" })).toBeEnabled();
+    // The next file only waits its turn.
+    expect(rowOfText(picker, "two.wav")).toHaveTextContent("0% of 2 KB. It's added to the list and to Music when it's in.");
+
+    first.sent(1024);
+    first.waiting?.(false);
+    await waitFor(() => {
+      expect(row).toHaveTextContent("50% of 2 KB. It's added to the list and to Music when it's in.");
+    });
+    expect(within(row).queryByRole("status")).toBeNull();
+
+    // Given up on: the words why take the place of the ones that said it was trying.
+    first.waiting?.(true);
+    await within(row).findByRole("status");
+    first.reject(new ApiProblem({ type: "urn:mechframe:problem:probe.stopped", title: "Stopped", status: 503, detail: "The upload stopped before it finished.", code: "probe.stopped" }));
+    expect(await within(row).findByRole("alert")).toHaveTextContent("The upload stopped before it finished.");
+    expect(row).not.toHaveTextContent("Trying again");
   });
 
   it("says why a refused one was refused, and goes on to the next", async () => {

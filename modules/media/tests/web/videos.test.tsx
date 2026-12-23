@@ -781,6 +781,48 @@ describe("a video's file replaced", () => {
   });
 });
 
+describe("a big video from another module's picker", () => {
+  afterEach(() => {
+    unplayable();
+    vi.restoreAllMocks();
+  });
+
+  it("tells its row when a part drops, and when it's on its way again", async () => {
+    playable();
+    library({
+      "POST /api/media/admin/videos/uploads": { status: 201, body: IN_PARTS },
+      [`POST /api/media/admin/videos/uploads/${TICKET.id}/parts`]: { status: 200, body: LINKS },
+      [`DELETE /api/media/admin/videos/uploads/${TICKET.id}`]: { status: 204 },
+    });
+    const waiting: boolean[] = [];
+    const controller = new AbortController();
+
+    const upload = uploader.upload(RECUT(), () => undefined, controller.signal, (now) => waiting.push(now));
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    Bucket.puts[0]?.progress(512);
+    expect(waiting).toEqual([]);
+    Bucket.puts[1]?.drop();
+    await vi.waitFor(() => {
+      expect(waiting).toEqual([true]);
+    });
+    await vi.waitFor(
+      () => {
+        expect(Bucket.puts).toHaveLength(3);
+      },
+      { timeout: 3000 },
+    );
+    Bucket.puts[2]?.progress(512);
+    await vi.waitFor(() => {
+      expect(waiting).toEqual([true, false]);
+    });
+
+    controller.abort();
+    await expect(upload).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
 describe("Replace in the video's panel", () => {
   afterEach(() => {
     unplayable();

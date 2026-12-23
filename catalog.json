@@ -218,7 +218,7 @@
     {
       "id": "featured",
       "name": "Featured",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "status": "experimental",
       "category": "content",
       "summary": "Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.",
@@ -232,7 +232,7 @@
         "Each item needs its own fields and pages; build it in its own module"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.1",
+        "kernel": "^0.1.0-dev.11",
         "modules": {
           "embeds": "^0.1"
         }
@@ -242,7 +242,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.9",
+      "version": "0.2.10",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",

@@ -1,5 +1,10 @@
 # Changelog: featured
 
+## 0.2.5
+
+- Added (decision 0115, amended; VM Website's note on #292): a file going up from the picker says "Connection dropped. Trying again." on its row while what dropped waits to be sent again, then its percent once it moves. The bar only stood still before. media 0.2.10 says when; Music's "Upload a track" goes in one request that isn't tried again, so its row never does.
+- Requires the kernel `^0.1.0-dev.11`, whose uploaders take `waiting`: run `mechframe upgrade kernel` first. No migration.
+
 ## 0.2.4
 
 - Changed (decision 0102, `dev plans/contracts/kernel-dev-builds.md`): requires the kernel `^0.1.0-dev.1`, the first build with `refs.find(..., pin=True)` (decision 0092), which it calls. `mechframe add` and `mechframe check` now refuse it on an older kernel, which it would have failed on without a word; run `mechframe upgrade kernel` first. Nothing else changes.

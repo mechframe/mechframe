@@ -9,9 +9,9 @@ import { ApiProblem, type RefUploader } from "@/kernel";
 import { VideoRefused, uploadVideo } from "./videos";
 
 const uploader: RefUploader = {
-  async upload(file, sent, signal) {
+  async upload(file, sent, signal, waiting) {
     try {
-      const video = await uploadVideo(file, sent, signal);
+      const video = await uploadVideo(file, sent, signal, undefined, waiting);
       return { id: video.id, title: video.title };
     } catch (error) {
       if (error instanceof VideoRefused) {

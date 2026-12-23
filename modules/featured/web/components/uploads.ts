@@ -27,6 +27,8 @@ export type Upload = {
   fileSize: number;
   /** Bytes sent so far. */
   sent: number;
+  /** While it goes up: something dropped, and waits to be sent again (decision 0115). */
+  waiting: boolean;
   /** Waiting or going up; made, its thing in `ref`; or refused, with the words why. */
   stage: "sending" | "made" | "refused";
   /** The thing made: its `live` and `line` are brought up to date once it's ready. */
@@ -165,6 +167,9 @@ export function useUploads({ onMade, onReady }: Events): Uploads {
           if (!stopped(signal)) patch(upload.n, { sent });
         },
         signal,
+        (waiting) => {
+          if (!stopped(signal)) patch(upload.n, { waiting });
+        },
       );
       // Cancelled as it landed: it isn't added.
       if (stopped(signal)) return;
@@ -193,6 +198,7 @@ export function useUploads({ onMade, onReady }: Events): Uploads {
           fileName: file.name,
           fileSize: file.size,
           sent: 0,
+          waiting: false,
           stage: "sending",
           ref: null,
           readiness: null,

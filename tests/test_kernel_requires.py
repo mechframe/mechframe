@@ -43,6 +43,40 @@ def _stacks_a_table(code: str) -> bool:
     return False
 
 
+def _tells_a_picker_of_drops(code: str) -> bool:
+    """Whether the code calls an uploader's `upload` with its fourth argument,
+    `waiting` (decision 0115), counting the call's own arguments: a comma in
+    quotes, or in brackets of an argument's own, isn't between two of them. An
+    argument given by name (`by=by`) is Python's, so that `upload` is a
+    module's own, not the web's."""
+    code = re.sub(r"(?m)^\s*//.*$", "", code)
+    for call in re.finditer(r"\.upload\(", code):
+        arguments: list[str] = []
+        own, depth, quote = "", 0, ""
+        for char in code[call.end() :]:
+            if quote:
+                quote = "" if char == quote else quote
+            elif char in "\"'`":
+                quote = char
+                own += char
+            elif char in "([{":
+                depth += 1
+            elif char in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif char == "," and depth == 0:
+                arguments, own = [*arguments, own], ""
+            else:
+                own += char
+        if own.strip():
+            arguments.append(own)
+        by_name = any(re.match(r"\s*\w+\s*=(?![=>])", each) for each in arguments)
+        if len(arguments) >= 4 and not by_name:
+            return True
+    return False
+
+
 #: `uploads.begin` given `parts`, among arguments that may call something themselves.
 _BEGINS_IN_PARTS = r"\.begin\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?(?<!\w)parts="  # two calls deep
 #: `sendFile` imported from the web kernel, not a module's own of that name.
@@ -87,6 +121,9 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         ),
         "decision 0115, the web kernel's sendFile": _TAKES_SEND_FILE,
     },
+    "0.1.0-dev.11": {
+        "decision 0115, a picker's uploader told of `waiting`": _tells_a_picker_of_drops,
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -97,6 +134,7 @@ BEFORE = {
     "0.1.0-dev.6": "0.1.0-dev.5",
     "0.1.0-dev.9": "0.1.0-dev.8",
     "0.1.0-dev.10": "0.1.0-dev.9",
+    "0.1.0-dev.11": "0.1.0-dev.10",
 }
 
 
@@ -201,6 +239,27 @@ def test_an_upload_begun_in_parts_is_found_among_its_other_arguments(
 )
 def test_only_the_web_kernels_own_send_file_is_found(code: str, takes: bool) -> None:
     assert bool(re.search(_TAKES_SEND_FILE, code)) is takes
+
+
+@pytest.mark.parametrize(
+    ("code", "tells"),
+    [
+        ("await uploader.upload(file, sent, signal, waiting);", True),
+        (
+            "await uploader.upload(\n  file,\n  (sent) => {\n    patch(n, { sent });\n  },\n"
+            "  signal,\n  (waiting) => {\n    patch(n, { waiting });\n  },\n);",
+            True,
+        ),
+        ("await uploader.upload(\n  file,\n  sent,\n  signal,\n);", False),
+        ("await uploader.upload(file, (sent) => patch(n, { sent, of }), signal);", False),
+        ('await uploader.upload(named(file, "a, b"), sent, signal);\nlog(a, b, c, d);', False),
+        ("await made.upload(file, sent => told(sent), signal, waiting);", True),
+        ("await service.upload(db, await _read(file), filename=file.filename, by=user.id)", False),
+        ("async upload(file, sent, signal, waiting) {}", False),
+    ],
+)
+def test_an_uploader_told_of_drops_is_found_by_its_fourth_argument(code: str, tells: bool) -> None:
+    assert _tells_a_picker_of_drops(code) is tells
 
 
 def test_the_newest_build_named_is_this_kernel_or_older() -> None:

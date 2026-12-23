@@ -1,5 +1,9 @@
 # Changelog: media
 
+## 0.2.10
+
+- Added (decision 0115, amended): "Upload a video" in another module's picker (`refs.upload`) tells the picker when something dropped waits to be sent again, so its row can say so, as Media's own does. featured 0.2.5 does. An older picker or kernel doesn't ask, and nothing changes there.
+
 ## 0.2.9
 
 - Changed (decision 0115, `dev plans/contracts/uploads-in-parts.md`): a video over 16 MB goes to the bucket in parts, three at once, by the kernel's `sendFile`. A part that drops or goes quiet is sent again, and the row says "Connection dropped. Trying again." meanwhile. Until now the whole file went in one PUT, so a line that dropped lost it all, and the bar could sit at 100% with the file not there.

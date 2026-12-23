@@ -168,6 +168,15 @@ export async function recordWebm(page: Page, milliseconds = 1200): Promise<Buffe
   return Buffer.from(bytes);
 }
 
+/** `webm` past the 16 MB where an upload goes in parts (decision 0115): an EBML Void element after it, which every player skips. */
+export function padded(webm: Buffer): Buffer {
+  const size = 17 * 1024 * 1024;
+  const head = Buffer.alloc(9);
+  head[0] = 0xec;
+  head.writeBigUInt64BE((1n << 56n) | BigInt(size), 1);
+  return Buffer.concat([webm, head, Buffer.alloc(size)]);
+}
+
 /** A WAV of silence, `seconds` long: the header and zeroed 16-bit mono samples at 8 kHz. */
 export function silentWav(seconds = 1): Buffer {
   const rate = 8000;

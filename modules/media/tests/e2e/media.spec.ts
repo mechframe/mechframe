@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { THEMES, axe, drawPng, makeUser, recordWebm, signInTo, theme } from "../../../../kernel/tests/e2e/support";
+import { THEMES, axe, drawPng, makeUser, padded, recordWebm, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
 /** A 1 x 1 PNG: the library's pictures where its answers are stubbed. */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
@@ -98,15 +98,6 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect(await axe(page)).toEqual([]);
     expect(refused).toEqual([]);
   });
-}
-
-/** `webm` past 16 MB: an EBML Void element after it, which every player skips. */
-function padded(webm: Buffer): Buffer {
-  const size = 17 * 1024 * 1024;
-  const head = Buffer.alloc(9);
-  head[0] = 0xec;
-  head.writeBigUInt64BE((1n << 56n) | BigInt(size), 1);
-  return Buffer.concat([webm, head, Buffer.alloc(size)]);
 }
 
 // A big file in parts (decision 0115, `dev plans/contracts/uploads-in-parts.md`).

@@ -61,13 +61,16 @@ type RowProps = {
 
 export function UploadRow({ upload, added, full, onAdd, onCancel }: RowProps) {
   const { ref, readiness, stage } = upload;
+  const dropped = stage === "sending" && upload.waiting;
   const title = stage === "made" && ref ? ref.title : upload.fileName;
   const sent = upload.fileSize ? Math.min(100, Math.floor((upload.sent / upload.fileSize) * 100)) : 0;
   let percent: number | null = null;
   let words: string;
   if (stage === "sending") {
     percent = sent;
-    words = `${String(sent)}% of ${sizeOf(upload.fileSize)}. It's added to the list and to ${upload.into} when it's in.`;
+    words = dropped
+      ? "Connection dropped. Trying again."
+      : `${String(sent)}% of ${sizeOf(upload.fileSize)}. It's added to the list and to ${upload.into} when it's in.`;
   } else if (stage === "refused") {
     words = upload.words;
   } else {
@@ -93,7 +96,7 @@ export function UploadRow({ upload, added, full, onAdd, onCancel }: RowProps) {
             <span style={{ width: `${String(percent)}%` }} />
           </span>
         )}
-        <span className={failed ? "mf-featured-error" : "mf-featured-hint"} role={failed ? "alert" : undefined}>
+        <span className={failed ? "mf-featured-error" : "mf-featured-hint"} role={failed ? "alert" : dropped ? "status" : undefined}>
           {words}
         </span>
       </span>

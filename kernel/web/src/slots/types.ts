@@ -91,11 +91,18 @@ export type RefReadiness = { percent: number | null; words: string; failed: bool
 /**
  * What a `refs.upload` entry loads (decision 0081): `upload` sends one file through
  * its module's own routes, telling `sent` its bytes as they go, and answers the thing
- * made; it throws an `ApiProblem` whose words go on the file's row. `readiness`, if
- * given, answers how far that thing is from ready, null once it is.
+ * made; it throws an `ApiProblem` whose words go on the file's row. An uploader that
+ * tries again when the connection drops, as `sendFile` does, calls `waiting`, if given,
+ * with true while what dropped waits to be sent again and false once it moves (decision
+ * 0115). `readiness`, if given, answers how far that thing is from ready, null once it is.
  */
 export type RefUploader = {
-  upload: (file: File, sent: (bytes: number) => void, signal: AbortSignal) => Promise<{ id: string; title: string }>;
+  upload: (
+    file: File,
+    sent: (bytes: number) => void,
+    signal: AbortSignal,
+    waiting?: (waiting: boolean) => void,
+  ) => Promise<{ id: string; title: string }>;
   readiness?: (id: string, signal: AbortSignal) => Promise<RefReadiness | null>;
 };
 

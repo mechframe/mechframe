@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { THEMES, axe, makeUser, recordWebm, signInTo, silentWav, theme } from "../../../../kernel/tests/e2e/support";
+import { THEMES, axe, makeUser, padded, recordWebm, signInTo, silentWav, theme } from "../../../../kernel/tests/e2e/support";
 
 const VIDEO = "https://youtu.be/aBcDeFgHiJk";
 
@@ -197,6 +197,35 @@ test("Add video: a video uploaded from the picker goes into Media and the player
   // It's in Media too, as the hint said.
   await page.goto("/admin/media?tab=video");
   await expect(page.getByRole("button", { name: new RegExp(`${title}\\.webm.*, ${title}$`) })).toBeVisible();
+});
+
+// A big file goes in parts (decision 0115): the row says so while the line is down.
+test("Add video: a big video whose connection drops says so on its row, goes on, and is added", async ({ page }) => {
+  test.setTimeout(120_000);
+  const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
+  const tag = randomBytes(3).toString("hex");
+  const title = `The whole set ${tag}`;
+  await signInTo(page, admin, "/admin/featured");
+  await playerTaking(page, `Sets ${tag}`, ["Videos"]);
+
+  // The second part is cut off until the line is back.
+  let down = true;
+  await page.route(/\/e2e-public\/media\/.*partNumber=2/, async (route) => {
+    if (down) await route.abort("connectionreset");
+    else await route.continue();
+  });
+
+  await page.getByRole("button", { name: "Add video" }).click();
+  const picker = page.getByRole("dialog", { name: "Add video" });
+  await picker.getByLabel("Upload a video: choose a file").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: padded(await recordWebm(page)) });
+  const row = picker.getByRole("listitem").filter({ hasText: `${title}.webm` });
+  await expect(row.getByRole("status")).toHaveText("Connection dropped. Trying again.", { timeout: 45_000 });
+  await expect(row.getByRole("button", { name: `Cancel the upload of ${title}.webm` })).toBeEnabled();
+  expect(await axe(page)).toEqual([]);
+
+  down = false;
+  await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible({ timeout: 60_000 });
+  await expect(picker.getByText("Connection dropped. Trying again.")).toHaveCount(0);
 });
 
 test("Add track: a track uploaded from the picker is a single in Music and is added", async ({ page }) => {

@@ -1,7 +1,7 @@
 # 0115: A big file goes to the bucket in parts, and what drops is sent again
 
 - **Date:** 2026-12-22
-- **Status:** Decided; applied with its PRs. The owner chose it ("Build it now") over a longer link and over leaving it, as recommended. The contract is `dev plans/contracts/uploads-in-parts.md`. It amends decision 0080, which had put parts off.
+- **Status:** Decided; applied with its PRs. Amended 2026-12-23 (item 8: a picker's row is told too). The owner chose it ("Build it now") over a longer link and over leaving it, as recommended. The contract is `dev plans/contracts/uploads-in-parts.md`. It amends decision 0080, which had put parts off.
 - **Context:**
   - Decision 0080 sends any file in one signed PUT, "and a 500 MB upload that fails is sent again".
   - On staging (2026-12-22) a 72 MB video uploaded. One of about 400 MB didn't: the page's bar read 100% within about 10 seconds, and some 20 minutes later the browser said only that the request had failed. What ended it isn't proved. Long sends from the same PC stalled that day too (`dev plans/2026-12-21-staging-cors-and-upload-steps.md`, its Result).
@@ -15,6 +15,7 @@
   5. **`cancel` and `kernel.prune_uploads` drop the parts nobody joined.** R2 clears any left after seven days by its default rule.
   6. **The web kernel's `sendFile`** sends both kinds, and takes the place of each module's own PUT. Three parts at once. A try is stopped once the whole upload has been quiet for 30 seconds, or it alone for 3 minutes: a slow line may send the parts one by one, or still hold bytes the browser counts as sent. What drops, or is answered 408, 429 or 5xx, is sent again after 1, 2, 4, 8 and 16 seconds, then the upload stops. A part the bucket answers 403 is sent again too, on a fresh link, since its old one may have run out; any other refusal stops the upload at once, and so does a 403 to a file in one PUT, whose link stays the same. While the computer is offline it waits instead. `sent` reaches the file's size only once the bucket has all of it.
   7. **The kernel is `0.1.0-dev.10`,** with the migration `kernel_0023`: `kernel_upload.parts_id` and `part_size`, both null for one PUT. K2's API keys, which held that number, take the next free one.
+  8. *Amended 2026-12-23 (VM Website's note on #292, the owner: "Add them next"):* **a `RefUploader`'s `upload` takes a last, optional `waiting`** (decision 0081's `refs.upload`), told as `sendFile` tells it, so a file added from another module's picker says "Connection dropped. Trying again." too. It's optional both ways: a picker that gives none and an uploader that ignores it work as before. media 0.2.10 tells it and featured 0.2.5 draws it. The kernel is `0.1.0-dev.11`, with no migration, and featured requires it.
 - **Alternatives:**
   - **A longer link** (an hour). Not taken (the owner): it helps only if the 15-minute link was the cause, which nothing shows, and a dropped line still loses the whole file.
   - **Leaving it, and keeping videos under about 100 MB.** Not taken (the owner): Media says 500 MB, and downloads says 2 GB.
