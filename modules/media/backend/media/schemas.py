@@ -95,8 +95,10 @@ class VideoPartNumbers(BaseModel):
 
 
 class VideoPartLink(Answer):
+    """Where one part is PUT, with no headers of its own. The link takes that
+    part alone, at its exact length."""
+
     number: int
-    #: Where the part is PUT, with no headers of its own.
     url: str
 
 

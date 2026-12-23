@@ -3,8 +3,9 @@
 ## 0.2.9
 
 - Changed (decision 0115, `dev plans/contracts/uploads-in-parts.md`): a video over 16 MB goes to the bucket in parts, three at once, by the kernel's `sendFile`. A part that drops or goes quiet is sent again, and the row says "Connection dropped. Trying again." meanwhile. Until now the whole file went in one PUT, so a line that dropped lost it all, and the bar could sit at 100% with the file not there.
-  - Routes: `POST /admin/videos/uploads/{upload_id}/parts` and `POST /admin/videos/{id}/uploads/{upload_id}/parts`, `{numbers}` → `{links: [{number, url}]}`, each under its ticket's own permission. A ticket has `parts` (`{size, count}`, or null for one PUT), and its `url` is null for a file in parts.
-  - `uploadVideo` and `replaceVideo` take a last, optional `waiting`. `putFile` is gone from `components/videos.ts`.
+  - A finish that fails once the file is in place leaves it there for the next try, and the ticket's cancel or the kernel's prune takes it. Until now media deleted it, which for a file in parts was its only copy (CodeRabbit on #292).
+  - Routes: `POST /admin/videos/uploads/{upload_id}/parts` and `POST /admin/videos/{id}/uploads/{upload_id}/parts`, `{numbers}` → `{links: [{number, url}]}`, each under its ticket's own permission: a new video's route is 404 for a replace's ticket. A ticket has `parts` (`{size, count}`, or null for one PUT), and its `url` is null for a file in parts.
+  - `uploadVideo` and `replaceVideo` take a last, optional `waiting`, and tell `finishing` true or false: false when parts the library never got are sent again, so the row has its Cancel back meanwhile. `putFile` is gone from `components/videos.ts`.
 - Requires the kernel `^0.1.0-dev.10`: run `mechframe upgrade kernel` and its migration first. The bucket's CORS policy stays as it is.
 
 ## 0.2.8

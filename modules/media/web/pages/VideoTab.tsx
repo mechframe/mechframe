@@ -55,7 +55,7 @@ function captionsName(video: Video): string {
   return `${stem}.vtt`;
 }
 
-/** An upload in progress; `finishing` once its file is in the bucket and the video is being made, past cancelling. */
+/** An upload in progress; `finishing` while its file is in the bucket and the video is being made, past cancelling. */
 /** `waiting`: something dropped, and waits to be sent again (decision 0115). */
 export type VideoUpload = { key: string; name: string; bytes: number; sent: number; finishing: boolean; waiting: boolean; cancel: () => void };
 
@@ -105,8 +105,8 @@ export function useVideoUploads(onMade: (video: Video) => void) {
           update(key, { sent });
         },
         controller.signal,
-        () => {
-          update(key, { finishing: true });
+        (finishing) => {
+          update(key, { finishing });
         },
         (waiting) => {
           update(key, { waiting });
@@ -528,8 +528,8 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
           setReplacing((now) => (now ? { ...now, sent: bytes } : now));
         },
         controller.signal,
-        () => {
-          setReplacing((now) => (now ? { ...now, finishing: true } : now));
+        (finishing) => {
+          setReplacing((now) => (now ? { ...now, finishing } : now));
         },
         (waiting) => {
           setReplacing((now) => (now ? { ...now, waiting } : now));

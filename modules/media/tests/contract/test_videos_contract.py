@@ -728,6 +728,10 @@ async def test_a_replaces_parts_are_linked_under_its_own_video_only(
         f"{VIDEOS}/{first['id']}/uploads/{given['id']}/parts", json={"numbers": [1]}
     )
     assert (crossed.status_code, crossed.json()["code"]) == (404, "kernel.upload_not_found")
+    # A new video's route takes less than a replace does, so it links no replace's parts
+    # (CodeRabbit on #292).
+    as_new = await browser.http.post(f"{UPLOADS}/{given['id']}/parts", json={"numbers": [1]})
+    assert (as_new.status_code, as_new.json()["code"]) == (404, "kernel.upload_not_found")
 
     asked = await browser.http.post(
         f"{VIDEOS}/{second['id']}/uploads/{given['id']}/parts", json={"numbers": [1, 2]}
@@ -739,6 +743,49 @@ async def test_a_replaces_parts_are_linked_under_its_own_video_only(
     done = await replace(browser, second["id"], given["id"])
     assert done.status_code == 200, done.text
     assert (done.json()["id"], done.json()["bytes"]) == (second["id"], len(data))
+
+
+@pytest.mark.parametrize("replacing", [False, True], ids=["a new video", "a replace"])
+async def test_a_big_file_joined_by_a_finish_that_failed_isnt_sent_again(
+    browser: Browser, small_parts: None, monkeypatch: pytest.MonkeyPatch, replacing: bool
+) -> None:
+    """The joined file is the parts' only copy: it stays for the next try, and
+    goes with the ticket (CodeRabbit on #292)."""
+    from kernel import storage
+
+    await browser.as_new("member", "editor")
+    data = WEBM + b"\x00" * PART
+    if replacing:
+        video = await a_video(browser)
+        given = (await replace_ticket(browser, video["id"], data)).json()
+        where = f"{VIDEOS}/{video['id']}/uploads/{given['id']}"
+    else:
+        given = await ticket(browser, data, name="Clip.webm", kind="video/webm")
+        where = f"{UPLOADS}/{given['id']}"
+
+    async def done() -> Any:
+        if replacing:
+            return await replace(browser, video["id"], given["id"])
+        return await finish(browser, given["id"])
+
+    links = (await browser.http.post(f"{where}/parts", json={"numbers": [1, 2]})).json()["links"]
+    await put_part(links[0], data[:PART])
+    await put_part(links[1], data[PART:])
+
+    real = storage.put
+
+    async def off(key: str, *args: Any, **kwargs: Any) -> Any:
+        raise storage.StorageNotConfigured("off for a moment")
+
+    monkeypatch.setattr(storage, "put", off)  # the first frame can't be kept
+    failed = await done()
+    assert (failed.status_code, failed.json()["code"]) == (503, "media.storage_off")
+    monkeypatch.setattr(storage, "put", real)
+    await asyncio.sleep(0.5)  # what a rollback deletes goes after the answer
+
+    made = await done()
+    assert made.status_code in (200, 201), made.text
+    assert made.json()["bytes"] == len(data)
 
 
 async def test_replace_takes_manage_and_its_ticket_is_cancelled_there(

@@ -170,6 +170,11 @@ async def test_a_big_file_goes_in_parts_and_is_kept_whole(
     kept = await browser.http.post(f"{ADMIN}/files", json=keep)
     assert kept.status_code == 201, kept.text
     assert kept.json()["bytes"] == len(data)
+    link = await browser.http.post(f"{API}/files/{kept.json()['id']}/link")
+    assert link.status_code == 200, link.text
+    fetched = await asyncio.to_thread(requests.get, link.json()["url"], timeout=20)
+    assert fetched.status_code == 200
+    assert fetched.content == data, "the parts were joined out of order, or changed"
 
 
 async def test_a_title_change_needs_the_version_read(browser: Browser) -> None:

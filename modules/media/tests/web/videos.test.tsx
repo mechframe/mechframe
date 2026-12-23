@@ -609,7 +609,7 @@ const IN_PARTS = { ...TICKET, url: null, headers: {}, parts: { size: 1024, count
 const LINKS = { links: [1, 2].map((number) => ({ number, url: `https://bucket.test/uploads/7?part=${String(number)}` })) };
 const RECUT = () => new File([new Uint8Array(2048)], "Recut.webm", { type: "video/webm" });
 
-type Asked = { method: string; path: string; fields?: string[] };
+type Asked = { method: string; path: string; fields?: string[]; numbers?: number[] };
 
 /** The video element as jsdom has it, after `playable`. */
 function unplayable() {
@@ -620,7 +620,7 @@ function unplayable() {
   saved = [];
 }
 
-/** The library's answers by method and path, and every request asked of it, a form's field names with it. */
+/** The library's answers by method and path, and every request asked of it, with a form's field names and the parts a link was asked for. */
 function library(answers: Record<string, Answer>): Asked[] {
   const asked: Asked[] = [];
   vi.stubGlobal(
@@ -632,6 +632,7 @@ function library(answers: Record<string, Answer>): Asked[] {
       if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
         entry.fields = [...(await request.clone().text()).matchAll(/; name="([^"]+)"/g)].map((found) => found[1] ?? "").sort();
       }
+      if (path.endsWith("/parts")) entry.numbers = ((await request.clone().json()) as { numbers: number[] }).numbers;
       asked.push(entry);
       const found = answers[`${request.method} ${path}`];
       if (!found) throw new TypeError("Failed to fetch");
@@ -645,6 +646,8 @@ function library(answers: Record<string, Answer>): Asked[] {
 }
 
 const MISMATCH = { type: "urn:mechframe:problem:kernel.upload_mismatch", title: "Unprocessable", status: 422, detail: "That file isn't the video it says it is.", code: "kernel.upload_mismatch" };
+/** What the library says when it finds the second part isn't in the bucket. */
+const MISSING = { type: "urn:mechframe:problem:kernel.upload_missing", title: "Conflict", status: 409, detail: "The file isn't in the bucket yet.", code: "kernel.upload_missing", missing: [2] };
 
 describe("a video's file replaced", () => {
   afterEach(() => {
@@ -714,14 +717,44 @@ describe("a video's file replaced", () => {
     Bucket.puts[1]?.land();
 
     await expect(replaced).resolves.toMatchObject({ version: 2 });
-    expect(finishing).toHaveBeenCalledOnce();
+    expect(finishing.mock.calls).toEqual([[true]]);
     expect(sent).toHaveBeenLastCalledWith(2048);
+    expect(asked.flatMap((each) => (each.numbers ? [each.numbers] : []))).toEqual([[1], [2]]);
     expect(asked.map((each) => `${each.method} ${each.path}`)).toEqual([
       `POST /api/media/admin/videos/${BARE.id}/uploads`,
       `POST /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}/parts`,
       `POST /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}/parts`,
       `PUT /api/media/admin/videos/${BARE.id}/file`,
     ]);
+  });
+
+  it("isn't finishing while a part the library never got is sent again (cubic on #292)", async () => {
+    playable();
+    const file = `PUT /api/media/admin/videos/${BARE.id}/file`;
+    const answers: Record<string, Answer> = {
+      [`POST /api/media/admin/videos/${BARE.id}/uploads`]: { status: 201, body: IN_PARTS },
+      [`POST /api/media/admin/videos/${BARE.id}/uploads/${TICKET.id}/parts`]: { status: 200, body: LINKS },
+      [file]: { status: 409, body: MISSING },
+    };
+    const asked = library(answers);
+    const finishing = vi.fn();
+
+    const replaced = replaceVideo(BARE.id, RECUT(), () => undefined, new AbortController().signal, finishing);
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    Bucket.puts[0]?.land();
+    Bucket.puts[1]?.land();
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(3);
+    });
+    expect(finishing.mock.calls).toEqual([[true], [false]]);
+    expect(asked.flatMap((each) => (each.numbers ? [each.numbers] : []))).toEqual([[1], [2], [2]]);
+    answers[file] = { status: 200, body: { ...BARE, version: 2, used_in: [] } };
+    Bucket.puts[2]?.land();
+
+    await expect(replaced).resolves.toMatchObject({ version: 2 });
+    expect(finishing.mock.calls).toEqual([[true], [false], [true]]);
   });
 
   it("says why in the page's own words when the bucket won't take the file", async () => {
@@ -807,6 +840,43 @@ describe("Replace in the video's panel", () => {
     expect(screen.queryByText("Connection dropped. Trying again.")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   });
+
+  // The panel's row and the grid's are each wired on their own.
+  for (const [where, label, begin, make] of [
+    ["the panel", "Replace the file", `/api/media/admin/videos/${BARE.id}/uploads`, `PUT /api/media/admin/videos/${BARE.id}/file`],
+    ["the grid", "Upload a video", "/api/media/admin/videos/uploads", "POST /api/media/admin/videos"],
+  ] as const) {
+    it(`gives Cancel back in ${where} while a part the library never got is sent again (cubic on #292)`, async () => {
+      playable();
+      library({
+        "GET /api/media/admin/videos": listed,
+        [`GET /api/media/admin/videos/${BARE.id}`]: opened,
+        [`POST ${begin}`]: { status: 201, body: IN_PARTS },
+        [`POST ${begin}/${TICKET.id}/parts`]: { status: 200, body: LINKS },
+        [`DELETE ${begin}/${TICKET.id}`]: { status: 204 },
+        [make]: { status: 409, body: MISSING },
+      });
+      renderWithKernel(<AdminMedia />, { path: `/admin/media?tab=video&video=${BARE.id}`, session: staff });
+
+      await userEvent.upload(await screen.findByLabelText(label), RECUT());
+      await vi.waitFor(() => {
+        expect(Bucket.puts).toHaveLength(2);
+      });
+      act(() => {
+        Bucket.puts[0]?.land();
+        Bucket.puts[1]?.land();
+      });
+      await vi.waitFor(() => {
+        expect(Bucket.puts).toHaveLength(3);
+      });
+
+      expect(await screen.findByRole("button", { name: "Cancel" })).toBeInTheDocument();
+      expect(screen.queryByText("Finishing…")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(Bucket.puts[2]?.aborted).toBe(true);
+      expect(screen.queryByRole("progressbar")).toBeNull();
+    });
+  }
 
   it("puts the replace's row in the preview's place, holds the panel's buttons, and Cancel stops it", async () => {
     playable();

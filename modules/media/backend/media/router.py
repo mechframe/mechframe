@@ -191,8 +191,9 @@ async def link_video_parts(
     user: Any = Depends(VIDEO_UPLOAD),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """A link for each of these parts of a big video, good for 15 minutes and
-    asked for again on each try: 404 `kernel.upload_not_found`, 422
+    """A link for each of these parts of a big video, each for its part's exact
+    length, good for 15 minutes and asked for again on each try: 404
+    `kernel.upload_not_found`, a replace's ticket included, 422
     `kernel.upload_part` for a part it doesn't have."""
     return _links(await videos.part_links(db, upload_id, body.numbers, by=user.id))
 

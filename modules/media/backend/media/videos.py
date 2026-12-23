@@ -415,6 +415,17 @@ async def _for_video(
             raise Problem("kernel.upload_not_found", 404, "There's no such upload.")
 
 
+async def _for_new(db: AsyncSession, ticket_id: uuid.UUID, by: uuid.UUID) -> None:
+    """Never a replace's ticket, whose routes take a permission of their own:
+    404 `kernel.upload_not_found`, as the kernel answers (CodeRabbit on #292)."""
+    key = await uploads.key_of(db, ticket_id, module="media", by=by)
+    matched = _KEY.fullmatch(key or "")
+    if matched is None or await db.scalar(
+        select(MediaVideo.id).where(MediaVideo.id == uuid.UUID(matched[1]))
+    ):
+        raise Problem("kernel.upload_not_found", 404, "There's no such upload.")
+
+
 async def part_links(
     db: AsyncSession,
     ticket_id: uuid.UUID,
@@ -424,9 +435,12 @@ async def part_links(
     video_id: uuid.UUID | None = None,
 ) -> list[uploads.PartLink]:
     """A link for each of these parts of a big video (decision 0115), with
-    `video_id` a replace's for that video only: 422 `kernel.upload_part` for a
-    part it doesn't have."""
-    await _for_video(db, ticket_id, by, video_id)
+    `video_id` a replace's for that video only, without it a new video's only:
+    422 `kernel.upload_part` for a part it doesn't have."""
+    if video_id is None:
+        await _for_new(db, ticket_id, by)
+    else:
+        await _for_video(db, ticket_id, by, video_id)
     return await uploads.part_links(db, ticket_id, module="media", by=by, numbers=numbers)
 
 
@@ -457,9 +471,12 @@ async def _frame_files(video: MediaVideo, prepared: pictures.Prepared) -> list[s
 async def _landed(
     db: AsyncSession, upload_id: uuid.UUID, *, by: uuid.UUID
 ) -> tuple[uploads.Landed, uuid.UUID]:
-    """The ticket finished: its file copied to the video's key and checked to
-    start as the MP4 or WebM it said (422 `kernel.upload_mismatch`, the file
-    gone). Gives what landed and the video id its key is under."""
+    """The ticket finished: its file copied to the video's key, or its parts
+    joined there, and checked to start as the MP4 or WebM it said (422
+    `kernel.upload_mismatch`, the file gone). Gives what landed and the video
+    id its key is under. Until the commit that file is the ticket's, not the
+    video's: a rollback leaves it for the next try, as it's all that's left of
+    joined parts, and the ticket's cancel or prune takes it (CodeRabbit on #292)."""
     seen: dict[str, str | None] = {}
 
     def looks_like(head: bytes) -> bool:
@@ -511,7 +528,6 @@ async def create(
     said = _title(title)
     prepared = await asyncio.to_thread(_prepared_frame, frame_data, width, height)
     landed, video_id = await _landed(db, upload_id, by=by)
-    service.until_committed(db, [landed.key])
     at = now()
     video = MediaVideo(
         id=video_id,
@@ -566,7 +582,6 @@ async def replace(
     if landed_for != video_id:
         await service._delete([landed.key])
         raise _mismatch()
-    service.until_committed(db, [landed.key])
     video = await get(db, video_id, lock=True)
     old = [
         video.key,

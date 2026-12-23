@@ -343,9 +343,9 @@ type Steps = {
   cancel: (uploadId: string) => Promise<unknown>;
 };
 
-/** What an upload tells its row as it goes: `sent` its bytes, `finishing` once the file is in the bucket, and
- * `waiting` while something that dropped waits to be sent again. */
-type Told = { sent: (bytes: number) => void; finishing: (() => void) | undefined; waiting: ((waiting: boolean) => void) | undefined };
+/** What an upload tells its row as it goes: `sent` its bytes, `finishing` true once the file is in the bucket and
+ * false again if parts of it never came and are sent again, and `waiting` while something that dropped waits to be. */
+type Told = { sent: (bytes: number) => void; finishing: ((finishing: boolean) => void) | undefined; waiting: ((waiting: boolean) => void) | undefined };
 
 /** A file checked, sent straight to the bucket on a ticket and made into a video by `make`. */
 async function send(file: File, signal: AbortSignal, told: Told, steps: Steps): Promise<Video> {
@@ -366,16 +366,22 @@ async function send(file: File, signal: AbortSignal, told: Told, steps: Steps): 
       signal,
       finish: async () => {
         // The file is in the bucket: from here a cancel can't stop the video being made (CodeRabbit on #188).
-        told.finishing?.();
+        told.finishing?.(true);
         const form = new FormData();
         form.append("upload_id", ticket.id);
         form.append("duration_ms", String(measured.duration_ms));
         form.append("width", String(measured.width));
         form.append("height", String(measured.height));
         form.append("frame", frame, frame.type === "image/webp" ? "frame.webp" : "frame.png");
-        const video = await steps.make(form);
-        if (!video) throw new Error("The library answered without the video.");
-        return video;
+        try {
+          const video = await steps.make(form);
+          if (!video) throw new Error("The library answered without the video.");
+          return video;
+        } catch (error) {
+          // Parts that never came are sent again, and a cancel stops those (cubic on #292).
+          if (ticket.parts && error instanceof ApiProblem && error.code === "kernel.upload_missing") told.finishing?.(false);
+          throw error;
+        }
       },
     });
   } catch (error) {
@@ -390,7 +396,7 @@ export async function uploadVideo(
   file: File,
   sent: (bytes: number) => void,
   signal: AbortSignal,
-  finishing?: () => void,
+  finishing?: (finishing: boolean) => void,
   waiting?: (waiting: boolean) => void,
 ): Promise<Video> {
   return send(file, signal, { sent, finishing, waiting }, {
@@ -413,7 +419,7 @@ export async function replaceVideo(
   file: File,
   sent: (bytes: number) => void,
   signal: AbortSignal,
-  finishing?: () => void,
+  finishing?: (finishing: boolean) => void,
   waiting?: (waiting: boolean) => void,
 ): Promise<Video> {
   const path = { video_id: id };

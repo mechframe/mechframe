@@ -22,7 +22,7 @@ Use it when the site's editors upload images that more than one module places, o
   - `PUT /{id}/file` replaces the file;
   - `DELETE /{id}` deletes it (409 `media.in_use` while it's placed).
 - **Video routes** under `/api/media` (decision 0083):
-  - `POST /admin/videos/uploads` a ticket to send one file straight to the bucket (413 `media.video_too_large` past 500 MB, 415 `media.not_video`): one PUT, or `parts` for a file over 16 MB, whose links `POST /admin/videos/uploads/{id}/parts` gives, `{numbers}` → `{links}` (0.2.9, decision 0115); `DELETE /admin/videos/uploads/{id}` gives it up;
+  - `POST /admin/videos/uploads` a ticket to send one file straight to the bucket (413 `media.video_too_large` past 500 MB, 415 `media.not_video`): one PUT to its `url`, or, for a file over 16 MB, `parts` `{size, count}` and a null `url` (every part is `size` bytes but the last, which is what's left). `POST /admin/videos/uploads/{id}/parts` `{numbers}` → `{links: [{number, url}]}` gives up to 8 parts' links, each for that part's exact length and good for 15 minutes (0.2.9, decision 0115); `DELETE /admin/videos/uploads/{id}` gives it up;
   - `POST /admin/videos` the video a ticket landed, with its length, size and first frame (422 `kernel.upload_mismatch` for bytes that aren't MP4 or WebM);
   - `GET /admin/videos` 40 a page, newest first, with `q`, `no_captions` and `cursor`; `GET /admin/videos/{id}` one, with `used_in`;
   - `PATCH /admin/videos/{id}` its title, poster and YouTube link, with `version` (409 `media.changed`, 422 `media.not_youtube`);

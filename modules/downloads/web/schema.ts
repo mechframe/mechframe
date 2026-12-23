@@ -120,9 +120,10 @@ export interface paths {
         put?: never;
         /**
          * Link Parts
-         * @description A link for each of these parts of a big file, good for 15 minutes and
-         *     asked for again on each try: 404 `kernel.upload_not_found`, 422
-         *     `kernel.upload_part` for a part it doesn't have.
+         * @description A link for each of these parts of a big file, each for its part's exact
+         *     length, good for 15 minutes and asked for again on each try: 404
+         *     `kernel.upload_not_found`, 422 `kernel.upload_part` for a part it doesn't
+         *     have.
          */
         post: operations["link_parts_api_downloads_admin_files_uploads__upload_id__parts_post"];
         delete?: never;
@@ -567,7 +568,11 @@ export interface components {
                 [key: string]: number | boolean;
             };
         };
-        /** UploadPartLink */
+        /**
+         * UploadPartLink
+         * @description Where one part is PUT, with no headers of its own. The link takes that
+         *     part alone, at its exact length.
+         */
         UploadPartLink: {
             /** Number */
             number: number;

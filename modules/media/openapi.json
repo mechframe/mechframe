@@ -410,7 +410,7 @@
     "/api/media/admin/videos/uploads/{upload_id}/parts": {
       "post": {
         "summary": "Link Video Parts",
-        "description": "A link for each of these parts of a big video, good for 15 minutes and\nasked for again on each try: 404 `kernel.upload_not_found`, 422\n`kernel.upload_part` for a part it doesn't have.",
+        "description": "A link for each of these parts of a big video, each for its part's exact\nlength, good for 15 minutes and asked for again on each try: 404\n`kernel.upload_not_found`, a replace's ticket included, 422\n`kernel.upload_part` for a part it doesn't have.",
         "operationId": "link_video_parts_api_media_admin_videos_uploads__upload_id__parts_post",
         "parameters": [
           {
@@ -1967,7 +1967,8 @@
           "number",
           "url"
         ],
-        "title": "VideoPartLink"
+        "title": "VideoPartLink",
+        "description": "Where one part is PUT, with no headers of its own. The link takes that\npart alone, at its exact length."
       },
       "VideoPartLinks": {
         "properties": {

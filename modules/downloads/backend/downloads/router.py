@@ -161,9 +161,10 @@ async def link_parts(
     user: Any = Depends(FILES),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """A link for each of these parts of a big file, good for 15 minutes and
-    asked for again on each try: 404 `kernel.upload_not_found`, 422
-    `kernel.upload_part` for a part it doesn't have."""
+    """A link for each of these parts of a big file, each for its part's exact
+    length, good for 15 minutes and asked for again on each try: 404
+    `kernel.upload_not_found`, 422 `kernel.upload_part` for a part it doesn't
+    have."""
     return _links(await service.part_links(db, upload_id, body.numbers, by=user.id))
 
 

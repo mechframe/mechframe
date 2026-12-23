@@ -108,8 +108,9 @@ export interface paths {
         put?: never;
         /**
          * Link Video Parts
-         * @description A link for each of these parts of a big video, good for 15 minutes and
-         *     asked for again on each try: 404 `kernel.upload_not_found`, 422
+         * @description A link for each of these parts of a big video, each for its part's exact
+         *     length, good for 15 minutes and asked for again on each try: 404
+         *     `kernel.upload_not_found`, a replace's ticket included, 422
          *     `kernel.upload_part` for a part it doesn't have.
          */
         post: operations["link_video_parts_api_media_admin_videos_uploads__upload_id__parts_post"];
@@ -581,7 +582,11 @@ export interface components {
             /** No Captions */
             no_captions: number;
         };
-        /** VideoPartLink */
+        /**
+         * VideoPartLink
+         * @description Where one part is PUT, with no headers of its own. The link takes that
+         *     part alone, at its exact length.
+         */
         VideoPartLink: {
             /** Number */
             number: number;
