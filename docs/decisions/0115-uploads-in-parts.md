@@ -1,7 +1,7 @@
 # 0115: A big file goes to the bucket in parts, and what drops is sent again
 
 - **Date:** 2026-12-22
-- **Status:** Decided; applied with its PRs. Amended 2026-12-23 (item 8: a picker's row is told too). The owner chose it ("Build it now") over a longer link and over leaving it, as recommended. The contract is `dev plans/contracts/uploads-in-parts.md`. It amends decision 0080, which had put parts off.
+- **Status:** Decided; applied with its PRs. Amended 2026-12-23 (item 8: a picker's row is told too). The owner chose it ("Build it now") over a longer link and over leaving it, as recommended. The contract is `dev plans/contracts/uploads-in-parts.md`. It amends decision 0080, which had put parts off, and by item 8 decision 0081.
 - **Context:**
   - Decision 0080 sends any file in one signed PUT, "and a 500 MB upload that fails is sent again".
   - On staging (2026-12-22) a 72 MB video uploaded. One of about 400 MB didn't: the page's bar read 100% within about 10 seconds, and some 20 minutes later the browser said only that the request had failed. What ended it isn't proved. Long sends from the same PC stalled that day too (`dev plans/2026-12-21-staging-cors-and-upload-steps.md`, its Result).
