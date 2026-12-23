@@ -43,36 +43,47 @@ def _stacks_a_table(code: str) -> bool:
     return False
 
 
+def _arguments(code: str, start: int) -> tuple[list[str], int]:
+    """A call's own arguments, or a definition's, from just past its bracket, and
+    where they end: a comma in quotes, or in brackets of an argument's own, isn't
+    between two of them."""
+    found: list[str] = []
+    own, depth, quote, at = "", 0, "", start
+    for at in range(start, len(code)):
+        char = code[at]
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "\"'`":
+            quote = char
+            own += char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif char == "," and depth == 0:
+            found, own = [*found, own], ""
+        else:
+            own += char
+    return ([*found, own] if own.strip() else found), at + 1
+
+
 def _tells_a_picker_of_drops(code: str) -> bool:
-    """Whether the code calls an uploader's `upload` with its fourth argument,
-    `waiting` (decision 0115), counting the call's own arguments: a comma in
-    quotes, or in brackets of an argument's own, isn't between two of them. An
-    argument given by name (`by=by`) is Python's, so that `upload` is a
-    module's own, not the web's."""
+    """Whether the code gives an uploader's `upload` its fourth argument, `waiting`
+    (decision 0115), or is an uploader that takes it: neither compiles on an older
+    kernel's `RefUploader`. An argument given by name (`by=by`) is Python's, so
+    that `upload` is a module's own, not the web's."""
     code = re.sub(r"(?m)^\s*//.*$", "", code)
     for call in re.finditer(r"\.upload\(", code):
-        arguments: list[str] = []
-        own, depth, quote = "", 0, ""
-        for char in code[call.end() :]:
-            if quote:
-                quote = "" if char == quote else quote
-            elif char in "\"'`":
-                quote = char
-                own += char
-            elif char in "([{":
-                depth += 1
-            elif char in ")]}":
-                if depth == 0:
-                    break
-                depth -= 1
-            elif char == "," and depth == 0:
-                arguments, own = [*arguments, own], ""
-            else:
-                own += char
-        if own.strip():
-            arguments.append(own)
-        by_name = any(re.match(r"\s*\w+\s*=(?![=>])", each) for each in arguments)
-        if len(arguments) >= 4 and not by_name:
+        given, _ = _arguments(code, call.end())
+        by_name = any(re.match(r"\s*\w+\s*=(?![=>])", each) for each in given)
+        if len(given) >= 4 and not by_name:
+            return True
+    method = r"(?<![.\w])(?<!def )(?<!function )upload(?::\s*(?:async\s*)?)?\("
+    for made in re.finditer(method, code):
+        taken, after = _arguments(code, made.end())
+        if len(taken) >= 4 and re.match(r"\s*(?:\{|=>|:\s*Promise\b)", code[after:]):
             return True
     return False
 
@@ -122,7 +133,7 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0115, the web kernel's sendFile": _TAKES_SEND_FILE,
     },
     "0.1.0-dev.11": {
-        "decision 0115, a picker's uploader told of `waiting`": _tells_a_picker_of_drops,
+        "decision 0115, an uploader's `waiting`": _tells_a_picker_of_drops,
     },
 }
 #: The build before each, which the module's range must refuse.
@@ -255,7 +266,13 @@ def test_only_the_web_kernels_own_send_file_is_found(code: str, takes: bool) -> 
         ('await uploader.upload(named(file, "a, b"), sent, signal);\nlog(a, b, c, d);', False),
         ("await made.upload(file, sent => told(sent), signal, waiting);", True),
         ("await service.upload(db, await _read(file), filename=file.filename, by=user.id)", False),
-        ("async upload(file, sent, signal, waiting) {}", False),
+        ("async upload(file, sent, signal, waiting) {}", True),
+        ("upload: async (file, sent, signal, waiting) => made(file)", True),
+        ("upload(\n  f: File,\n  s: S,\n  a: A,\n  w?: W,\n): Promise<{ id: string }> {}", True),
+        ("async upload(file, sent, signal) {}", False),
+        ("async function upload(list, into, by, at) {}", False),
+        ("void upload(list, into, by, at);", False),
+        ("async def upload(db, data, filename, by) -> Image: ...", False),
     ],
 )
 def test_an_uploader_told_of_drops_is_found_by_its_fourth_argument(code: str, tells: bool) -> None:

@@ -2,7 +2,8 @@
 
 ## 0.2.10
 
-- Added (decision 0115, amended): "Upload a video" in another module's picker (`refs.upload`) tells the picker when something dropped waits to be sent again, so its row can say so, as Media's own does. featured 0.2.5 does. An older picker or kernel doesn't ask, and nothing changes there.
+- Added (decision 0115, amended): "Upload a video" in another module's picker (`refs.upload`) tells the picker when something dropped waits to be sent again, so its row can say so, as Media's own does. featured 0.2.5 does. An older picker doesn't ask, and nothing changes there.
+- Requires the kernel `^0.1.0-dev.11`, whose `RefUploader` has `waiting` (cubic on #293): run `mechframe upgrade kernel` first. No migration.
 
 ## 0.2.9
 

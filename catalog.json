@@ -258,7 +258,7 @@
         "Videos must be transcoded, streamed live or uploaded by visitors: media keeps the file it's given, from staff"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.10",
+        "kernel": "^0.1.0-dev.11",
         "modules": {
           "embeds": "^0.1"
         }

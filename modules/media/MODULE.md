@@ -50,7 +50,7 @@ None of its own. Uploads need the kernel's public bucket: `STORAGE_PUBLIC_BUCKET
 
 ## Install notes
 
-`mechframe add embeds`, then `mechframe add media` (media requires embeds from 0.2.0), then the migrations. It needs the kernel 0.1.0-dev.10 or later, which `add` checks (decision 0102): on an older one, run `mechframe upgrade kernel` first. The page's images load from the public bucket's address, which the CSP's `img-src` already allows (`https:`). Pillow and python-multipart are in the kernel's pinned requirements. It requires `embeds` (`^0.1`) for a YouTube link's id. Before the first real video upload, the public bucket needs its CORS policy for the site's address (decision 0080, the owner's step at Cloudflare). `useVideo`'s `<video>` has `crossOrigin="anonymous"`, so the same policy (GET and HEAD) is what lets it and its captions load from the bucket's address at all.
+`mechframe add embeds`, then `mechframe add media` (media requires embeds from 0.2.0), then the migrations. It needs the kernel 0.1.0-dev.11 or later, which `add` checks (decision 0102): on an older one, run `mechframe upgrade kernel` first. The page's images load from the public bucket's address, which the CSP's `img-src` already allows (`https:`). Pillow and python-multipart are in the kernel's pinned requirements. It requires `embeds` (`^0.1`) for a YouTube link's id. Before the first real video upload, the public bucket needs its CORS policy for the site's address (decision 0080, the owner's step at Cloudflare). `useVideo`'s `<video>` has `crossOrigin="anonymous"`, so the same policy (GET and HEAD) is what lets it and its captions load from the bucket's address at all.
 
 ## Extension points
 
