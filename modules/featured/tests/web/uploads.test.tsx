@@ -279,6 +279,8 @@ describe("a file from the picker", () => {
 
     const row = rowOfText(picker, "one.wav");
     expect((await within(row).findByRole("status")).textContent).toBe("Connection dropped. Trying again.");
+    // The words it had keep their place under these, so the row keeps its height, and no one hears them.
+    expect(within(row).getByText(/^25% of 2 KB\. /)).toHaveAttribute("aria-hidden", "true");
     // The bar stays where it was, and the file can still be cancelled.
     expect(within(row).getByRole("progressbar", { name: "Uploading one.wav" })).toHaveAttribute("aria-valuenow", "25");
     expect(within(row).getByRole("button", { name: "Cancel the upload of one.wav" })).toBeEnabled();
@@ -290,6 +292,7 @@ describe("a file from the picker", () => {
     await waitFor(() => {
       expect(row).toHaveTextContent("50% of 2 KB. It's added to the list and to Music when it's in.");
     });
+    expect(within(row).getByText(/^50% of 2 KB\. /)).not.toHaveAttribute("aria-hidden");
     expect(within(row).queryByRole("status")).toBeNull();
 
     // Given up on: the words why take the place of the ones that said it was trying.

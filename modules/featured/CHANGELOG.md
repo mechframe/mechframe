@@ -2,7 +2,7 @@
 
 ## 0.2.5
 
-- Added (decision 0115, amended; VM Website's note on #292): a file going up from the picker says "Connection dropped. Trying again." on its row while what dropped waits to be sent again, then its percent once it moves. The bar only stood still before. media 0.2.10 says when; Music's "Upload a track" goes in one request that isn't tried again, so its row never does.
+- Added (decision 0115, amended; VM Website's note on #292): a file going up from the picker says "Connection dropped. Trying again." on its row while what dropped waits to be sent again, then its percent once it moves. The bar only stood still before. The row keeps its height meanwhile, so Cancel and the list under it stay where they were on a phone too (VM Website's measure of #293, the owner's choice). media 0.2.10 says when; Music's "Upload a track" goes in one request that isn't tried again, so its row never does.
 - Requires the kernel `^0.1.0-dev.11`, whose uploaders take `waiting`: run `mechframe upgrade kernel` first. No migration.
 
 ## 0.2.4

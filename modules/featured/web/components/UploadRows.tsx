@@ -68,9 +68,7 @@ export function UploadRow({ upload, added, full, onAdd, onCancel }: RowProps) {
   let words: string;
   if (stage === "sending") {
     percent = sent;
-    words = dropped
-      ? "Connection dropped. Trying again."
-      : `${String(sent)}% of ${sizeOf(upload.fileSize)}. It's added to the list and to ${upload.into} when it's in.`;
+    words = `${String(sent)}% of ${sizeOf(upload.fileSize)}. It's added to the list and to ${upload.into} when it's in.`;
   } else if (stage === "refused") {
     words = upload.words;
   } else {
@@ -96,9 +94,21 @@ export function UploadRow({ upload, added, full, onAdd, onCancel }: RowProps) {
             <span style={{ width: `${String(percent)}%` }} />
           </span>
         )}
-        <span className={failed ? "mf-featured-error" : "mf-featured-hint"} role={failed ? "alert" : dropped ? "status" : undefined}>
-          {words}
-        </span>
+        {dropped ? (
+          <span className="mf-featured-held">
+            <span className="mf-featured-hint" role="status">
+              Connection dropped. Trying again.
+            </span>
+            {/* Its percent line, unseen and unheard, keeps its place: the row keeps its height, and Cancel stays put. */}
+            <span className="mf-featured-hint" aria-hidden="true">
+              {words}
+            </span>
+          </span>
+        ) : (
+          <span className={failed ? "mf-featured-error" : "mf-featured-hint"} role={failed ? "alert" : undefined}>
+            {words}
+          </span>
+        )}
       </span>
       {stage === "sending" ? (
         // Once every byte is in, the site is making the thing and nothing can stop it.

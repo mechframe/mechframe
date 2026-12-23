@@ -243,6 +243,20 @@
   background: var(--mf-color-accent);
 }
 
+/* The words while the connection is down, laid over the percent line, which keeps its place
+ * unseen: the row is as tall as the taller of the two, in any face and at any width. */
+.mf-featured-held {
+  display: grid;
+}
+
+.mf-featured-held > * {
+  grid-area: 1 / 1;
+}
+
+.mf-featured-held > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
 .mf-featured-kind {
   width: auto;
   flex: none;

@@ -7,7 +7,7 @@
 // useFeatured, only once it starts.
 import { randomBytes } from "node:crypto";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { THEMES, axe, makeUser, padded, recordWebm, signInTo, silentWav, theme } from "../../../../kernel/tests/e2e/support";
 
@@ -199,7 +199,22 @@ test("Add video: a video uploaded from the picker goes into Media and the player
   await expect(page.getByRole("button", { name: new RegExp(`${title}\\.webm.*, ${title}$`) })).toBeVisible();
 });
 
-// A big file goes in parts (decision 0115): the row says so while the line is down.
+/** How tall an upload's row is, and where its Cancel and the picker's Done are, at each width. */
+async function places(page: Page, picker: Locator, name: string): Promise<Record<string, number[]>> {
+  const at: Record<string, number[]> = {};
+  for (const [width, height] of [[1440, 900], [430, 932], [390, 844], [360, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    const row = await picker.getByRole("listitem").filter({ hasText: name }).boundingBox();
+    const cancel = await picker.getByRole("button", { name: `Cancel the upload of ${name}` }).boundingBox();
+    const done = await picker.getByRole("button", { name: "Done" }).boundingBox();
+    if (!row || !cancel || !done) throw new Error(`Nothing to measure at ${String(width)}`);
+    at[String(width)] = [row.y, row.height, cancel.y, done.y].map((value) => Math.round(value * 10) / 10);
+  }
+  return at;
+}
+
+// A big file goes in parts (decision 0115): the row says so while the line is down, and
+// nothing moves: its height, its Cancel and the picker's Done stay where they were.
 test("Add video: a big video whose connection drops says so on its row, goes on, and is added", async ({ page }) => {
   test.setTimeout(120_000);
   const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
@@ -208,9 +223,14 @@ test("Add video: a big video whose connection drops says so on its row, goes on,
   await signInTo(page, admin, "/admin/featured");
   await playerTaking(page, `Sets ${tag}`, ["Videos"]);
 
-  // The second part is cut off until the line is back.
+  // The second part hangs until it's cut off, then is cut off until the line is back.
   let down = true;
+  let cut = (): void => undefined;
+  const hung = new Promise<void>((done) => {
+    cut = done;
+  });
   await page.route(/\/e2e-public\/media\/.*partNumber=2/, async (route) => {
+    await hung;
     if (down) await route.abort("connectionreset");
     else await route.continue();
   });
@@ -219,7 +239,14 @@ test("Add video: a big video whose connection drops says so on its row, goes on,
   const picker = page.getByRole("dialog", { name: "Add video" });
   await picker.getByLabel("Upload a video: choose a file").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: padded(await recordWebm(page)) });
   const row = picker.getByRole("listitem").filter({ hasText: `${title}.webm` });
+  const percent = row.getByText(/^94% of 17 MB\. /); // The first 16 MB, all but the part that hangs.
+  await expect(percent).toBeVisible({ timeout: 45_000 });
+  const going = await places(page, picker, `${title}.webm`);
+  cut();
   await expect(row.getByRole("status")).toHaveText("Connection dropped. Trying again.", { timeout: 45_000 });
+  await expect(percent).toBeHidden();
+  expect(await places(page, picker, `${title}.webm`)).toEqual(going);
+  await expect(row.getByRole("status")).toBeVisible();
   await expect(row.getByRole("button", { name: `Cancel the upload of ${title}.webm` })).toBeEnabled();
   expect(await axe(page)).toEqual([]);
 
