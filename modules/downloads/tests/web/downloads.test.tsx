@@ -545,7 +545,7 @@ describe("Marketplace › Downloads", () => {
     expect(screen.getByLabelText("Each link works for")).toHaveValue(30);
   });
 
-  // Decision 0115: a file over 16 MB goes in parts, and one that's cut off is sent again.
+  // Decision 0115: a file over 16 MiB goes in parts, and one that's cut off is sent again.
   it("sends a big file in parts, and says so while one waits to be sent again", async () => {
     const id = "55555555-5555-4555-8555-555555555555";
     const asked = serve({

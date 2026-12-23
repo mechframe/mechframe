@@ -2,7 +2,7 @@
 
 ## 0.1.9
 
-- Changed (decision 0115, `dev plans/contracts/uploads-in-parts.md`): a file over 16 MB goes to the private bucket in parts, three at once, by the kernel's `sendFile`. A part that drops or goes quiet is sent again, and Add a file says "Connection dropped. Trying again." meanwhile. Until now a file of up to 2 GiB went in one PUT, which lost it all when the line dropped.
+- Changed (decision 0115, `dev plans/contracts/uploads-in-parts.md`): a file over 16 MiB goes to the private bucket in parts, three at once, by the kernel's `sendFile`. A part that drops or goes quiet is sent again, and Add a file says "Connection dropped. Trying again." meanwhile. Until now a file of up to 2 GiB went in one PUT, which lost it all when the line dropped.
   - Route: `POST /admin/files/uploads/{upload_id}/parts` (`downloads.file.manage`), `{numbers}` → `{links: [{number, url}]}`. A ticket has `parts` (`{size, count}`, or null for one PUT), and its `url` is null for a file in parts.
   - `web/upload.ts` is gone.
 - Requires the kernel `^0.1.0-dev.10`: run `mechframe upgrade kernel` and its migration first. The bucket's CORS policy stays as it is.

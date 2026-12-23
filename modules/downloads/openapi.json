@@ -1704,7 +1704,7 @@
           "parts"
         ],
         "title": "UploadTicket",
-        "description": "One PUT straight to the bucket: `url` with `headers`, before `expires_at`.\nA file over 16 MB goes in `parts` instead, each on a link of its own, and\nhas no `url` (decision 0115)."
+        "description": "One PUT straight to the bucket: `url` with `headers`, before `expires_at`.\nA file over 16 MiB goes in `parts` instead, each on a link of its own, and\nhas no `url` (decision 0115)."
       }
     }
   }

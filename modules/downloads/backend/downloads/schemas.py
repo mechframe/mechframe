@@ -84,7 +84,7 @@ class UploadParts(Answer):
 
 class UploadTicket(Answer):
     """One PUT straight to the bucket: `url` with `headers`, before `expires_at`.
-    A file over 16 MB goes in `parts` instead, each on a link of its own, and
+    A file over 16 MiB goes in `parts` instead, each on a link of its own, and
     has no `url` (decision 0115)."""
 
     id: Id
