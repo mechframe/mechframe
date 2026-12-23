@@ -136,15 +136,15 @@ function UploadRow({ upload, doing }: { upload: VideoUpload; doing?: string }) {
       <span role="progressbar" aria-label={`${doing ?? "Uploading"} ${upload.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mf-media-progress">
         <span style={{ width: `${String(percent)}%` }} />
       </span>
-      {upload.waiting ? (
+      <span className="mf-media-held">
+        {/* Here from the start, empty: a screen reader says what's put into it, not one that comes with its words. */}
         <span role="status" className="mf-media-muted">
-          Connection dropped. Trying again.
+          {upload.waiting ? "Connection dropped. Trying again." : null}
         </span>
-      ) : (
-        <span className="mf-media-muted">
+        <span className="mf-media-muted" aria-hidden={upload.waiting || undefined}>
           {percent}% of {size(upload.bytes)}
         </span>
-      )}
+      </span>
       {/* Once the file is in the bucket the video is being made, and a cancel can't stop that (CodeRabbit on #188). */}
       {!upload.finishing ? (
         <Button size="small" onClick={upload.cancel}>

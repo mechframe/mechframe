@@ -40,7 +40,7 @@ Use it when the site's editors upload images that more than one module places, o
 - **Hooks:**
   - seed: three images with alt text;
   - export and erase: a person's images and videos listed, and on erase, who uploaded them forgotten;
-  - item references (hook 11): `media.video` ("Videos"), always live, its picture the poster's smallest copy; the web's `refs.upload` offers "Upload a video" where another module adds one, and tells its row when the connection drops (0.2.10);
+  - item references (hook 11): `media.video` ("Videos"), always live, its picture the poster's smallest copy; the web's `refs.upload` offers "Upload a video" where another module adds one, and tells its row when something waits to be sent again (0.2.10);
   - dashboard: "N images have no alt text" (`media.image.manage`), and a Set up step for the public bucket.
 - **Body limits:** its two image upload routes take 16 MB (`BODY_LIMITS`, decision 0054); a video's first frame 5 MB and its captions 2 MB. The video itself never passes through the app.
 

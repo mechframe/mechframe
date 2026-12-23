@@ -862,12 +862,17 @@ describe("Replace in the video's panel", () => {
     await vi.waitFor(() => {
       expect(Bucket.puts).toHaveLength(2);
     });
+    // There and empty from the start: a screen reader says what's put into it (WCAG's ARIA22).
+    const row = screen.getByRole("progressbar", { name: "Replacing Recut.webm" }).parentElement as HTMLElement;
+    const status = within(row).getByRole("status");
+    expect(status).toBeEmptyDOMElement();
     act(() => {
       Bucket.puts[0]?.progress(512);
       Bucket.puts[1]?.drop();
     });
 
-    expect(await screen.findByText("Connection dropped. Trying again.")).toBeInTheDocument();
+    expect(await screen.findByText("Connection dropped. Trying again.")).toBe(status);
+    expect(within(row).getByText("25% of 2 KB")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("progressbar", { name: "Replacing Recut.webm" })).toHaveAttribute("aria-valuenow", "25");
     await vi.waitFor(
       () => {
@@ -878,8 +883,8 @@ describe("Replace in the video's panel", () => {
     act(() => {
       Bucket.puts[2]?.progress(512);
     });
-    expect(await screen.findByText("50% of 2 KB")).toBeInTheDocument();
-    expect(screen.queryByText("Connection dropped. Trying again.")).toBeNull();
+    expect(await screen.findByText("50% of 2 KB")).not.toHaveAttribute("aria-hidden");
+    expect(status).toBeEmptyDOMElement();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   });
 

@@ -94,13 +94,14 @@ export function UploadRow({ upload, added, full, onAdd, onCancel }: RowProps) {
             <span style={{ width: `${String(percent)}%` }} />
           </span>
         )}
-        {dropped ? (
+        {stage === "sending" ? (
           <span className="mf-featured-held">
+            {/* Here from the start, empty: a screen reader says what's put into it, not one that comes with its words. */}
             <span className="mf-featured-hint" role="status">
-              Connection dropped. Trying again.
+              {dropped ? "Connection dropped. Trying again." : null}
             </span>
-            {/* Its percent line, unseen and unheard, keeps its place: the row keeps its height, and Cancel stays put. */}
-            <span className="mf-featured-hint" aria-hidden="true">
+            {/* Unseen and unheard meanwhile, it keeps its place: the row keeps its height, and Cancel stays put. */}
+            <span className="mf-featured-hint" aria-hidden={dropped || undefined}>
               {words}
             </span>
           </span>

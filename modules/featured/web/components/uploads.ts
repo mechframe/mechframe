@@ -27,7 +27,7 @@ export type Upload = {
   fileSize: number;
   /** Bytes sent so far. */
   sent: number;
-  /** While it goes up: something dropped, and waits to be sent again (decision 0115). */
+  /** While it goes up: something waits to be sent again, dropped or answered with an error that's tried again (decision 0115). */
   waiting: boolean;
   /** Waiting or going up; made, its thing in `ref`; or refused, with the words why. */
   stage: "sending" | "made" | "refused";

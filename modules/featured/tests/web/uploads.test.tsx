@@ -274,11 +274,17 @@ describe("a file from the picker", () => {
     const picker = await openPicker();
     await choose(picker, wav("one.wav"), wav("two.wav"));
     const first = await run(0);
+    const row = rowOfText(picker, "one.wav");
+    // There and empty from the start: a screen reader says what's put into it (WCAG's ARIA22).
+    const status = within(row).getByRole("status");
+    expect(status).toBeEmptyDOMElement();
     first.sent(512);
     first.waiting?.(true);
 
-    const row = rowOfText(picker, "one.wav");
-    expect((await within(row).findByRole("status")).textContent).toBe("Connection dropped. Trying again.");
+    await waitFor(() => {
+      expect(status).toHaveTextContent(/^Connection dropped\. Trying again\.$/);
+    });
+    expect(within(row).getByRole("status")).toBe(status);
     // The words it had keep their place under these, so the row keeps its height, and no one hears them.
     expect(within(row).getByText(/^25% of 2 KB\. /)).toHaveAttribute("aria-hidden", "true");
     // The bar stays where it was, and the file can still be cancelled.
@@ -293,11 +299,12 @@ describe("a file from the picker", () => {
       expect(row).toHaveTextContent("50% of 2 KB. It's added to the list and to Music when it's in.");
     });
     expect(within(row).getByText(/^50% of 2 KB\. /)).not.toHaveAttribute("aria-hidden");
-    expect(within(row).queryByRole("status")).toBeNull();
+    expect(within(row).getByRole("status")).toBe(status);
+    expect(status).toBeEmptyDOMElement();
 
     // Given up on: the words why take the place of the ones that said it was trying.
     first.waiting?.(true);
-    await within(row).findByRole("status");
+    await within(row).findByText("Connection dropped. Trying again.");
     first.reject(new ApiProblem({ type: "urn:mechframe:problem:probe.stopped", title: "Stopped", status: 503, detail: "The upload stopped before it finished.", code: "probe.stopped" }));
     expect(await within(row).findByRole("alert")).toHaveTextContent("The upload stopped before it finished.");
     expect(row).not.toHaveTextContent("Trying again");
