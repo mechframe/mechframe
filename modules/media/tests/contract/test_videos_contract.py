@@ -728,10 +728,6 @@ async def test_a_replaces_parts_are_linked_under_its_own_video_only(
         f"{VIDEOS}/{first['id']}/uploads/{given['id']}/parts", json={"numbers": [1]}
     )
     assert (crossed.status_code, crossed.json()["code"]) == (404, "kernel.upload_not_found")
-    # A new video's route takes less than a replace does, so it links no replace's parts
-    # (CodeRabbit on #292).
-    as_new = await browser.http.post(f"{UPLOADS}/{given['id']}/parts", json={"numbers": [1]})
-    assert (as_new.status_code, as_new.json()["code"]) == (404, "kernel.upload_not_found")
 
     asked = await browser.http.post(
         f"{VIDEOS}/{second['id']}/uploads/{given['id']}/parts", json={"numbers": [1, 2]}
@@ -743,6 +739,42 @@ async def test_a_replaces_parts_are_linked_under_its_own_video_only(
     done = await replace(browser, second["id"], given["id"])
     assert done.status_code == 200, done.text
     assert (done.json()["id"], done.json()["bytes"]) == (second["id"], len(data))
+
+
+@pytest.mark.parametrize("deleted", [False, True], ids=["its video there", "its video deleted"])
+async def test_a_replaces_ticket_is_never_a_new_videos(
+    browser: Browser, small_parts: None, deleted: bool
+) -> None:
+    """A new video's routes take less than a replace's do, so they know none of
+    its tickets, and one that outlives its video can't bring it back
+    (CodeRabbit and cubic on #292)."""
+    await browser.as_new("member", "editor")
+    video = await a_video(browser)
+    data = WEBM + b"\x00" * PART
+    given = (await replace_ticket(browser, video["id"], data)).json()
+    where = f"{VIDEOS}/{video['id']}"
+    asked = await browser.http.post(
+        f"{where}/uploads/{given['id']}/parts", json={"numbers": [1, 2]}
+    )
+    one, two = asked.json()["links"]
+    await put_part(one, data[:PART])
+    await put_part(two, data[PART:])
+    if deleted:
+        gone = await browser.http.delete(where)
+        assert gone.status_code == 204, gone.text
+
+    linked = await browser.http.post(f"{UPLOADS}/{given['id']}/parts", json={"numbers": [1]})
+    assert (linked.status_code, linked.json().get("code")) == (404, "kernel.upload_not_found")
+    made = await finish(browser, given["id"])
+    assert (made.status_code, made.json().get("code")) == (404, "kernel.upload_not_found")
+
+    read = await browser.http.get(where)
+    if deleted:
+        assert read.status_code == 404, read.text
+    else:
+        assert read.json()["src"] == video["src"]
+        done = await replace(browser, video["id"], given["id"])  # its own route still takes it
+        assert done.status_code == 200, done.text
 
 
 @pytest.mark.parametrize("replacing", [False, True], ids=["a new video", "a replace"])

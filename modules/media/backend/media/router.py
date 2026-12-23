@@ -298,7 +298,8 @@ async def add_video(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """The video an upload landed, with what the browser read of it and its first
-    frame: the bytes must start as MP4 or WebM (422 `kernel.upload_mismatch`)."""
+    frame: the bytes must start as MP4 or WebM (422 `kernel.upload_mismatch`).
+    A replace's ticket is 404 `kernel.upload_not_found`."""
     video = await videos.create(
         db,
         upload_id=_uuid(upload_id, "upload_id"),

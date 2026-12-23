@@ -762,7 +762,7 @@
     "/api/media/admin/videos": {
       "post": {
         "summary": "Add Video",
-        "description": "The video an upload landed, with what the browser read of it and its first\nframe: the bytes must start as MP4 or WebM (422 `kernel.upload_mismatch`).",
+        "description": "The video an upload landed, with what the browser read of it and its first\nframe: the bytes must start as MP4 or WebM (422 `kernel.upload_mismatch`).\nA replace's ticket is 404 `kernel.upload_not_found`.",
         "operationId": "add_video_api_media_admin_videos_post",
         "requestBody": {
           "required": true,

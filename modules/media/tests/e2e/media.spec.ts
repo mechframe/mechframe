@@ -198,7 +198,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     // It plays the new file from the bucket, under the video's own id, with its captions.
     await page.getByRole("button", { name: `Play ${title}` }).click();
     const player = page.getByLabel(title, { exact: true }).and(page.locator("video"));
-    await expect(player).toHaveAttribute("src", new RegExp(`/e2e-public/media/videos/${String(id)}/[0-9a-f]+\\.webm$`));
+    await expect(player).toHaveAttribute("src", new RegExp(`/e2e-public/media/videos/${String(id)}/replace-[0-9a-f]+\\.webm$`));
     await expect(player.locator("track")).toHaveAttribute("src", /\.vtt$/);
     await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(1);
     await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.duration)).toBeGreaterThan(2);

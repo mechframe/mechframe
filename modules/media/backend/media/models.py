@@ -119,7 +119,8 @@ MAX_YOUTUBE_URL = 500
 
 class MediaVideo(Base):
     """One uploaded video (`dev plans/contracts/video-and-players.md` §3): its
-    file in the public bucket at `media/videos/<id>/<uuid>.<mp4|webm>`, its
+    file in the public bucket at `media/videos/<id>/<uuid>.<mp4|webm>` (a
+    replaced one's name starts `replace-`), its
     first frame beside it as `frame-<n>-<width>.webp` with smaller copies,
     and its captions as `text/vtt`. A poster picked from Images is a use of
     that image (`media_use`), so the image can't go while the video shows it."""

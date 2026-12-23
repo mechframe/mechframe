@@ -242,6 +242,7 @@ export interface paths {
          * Add Video
          * @description The video an upload landed, with what the browser read of it and its first
          *     frame: the bytes must start as MP4 or WebM (422 `kernel.upload_mismatch`).
+         *     A replace's ticket is 404 `kernel.upload_not_found`.
          */
         post: operations["add_video_api_media_admin_videos_post"];
         delete?: never;

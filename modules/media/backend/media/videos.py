@@ -54,7 +54,9 @@ DELETE_FILES = "media.delete_files"
 KEEP_REPLACED = timedelta(days=1)
 WATCH = "https://www.youtube.com/watch?v="
 
-_KEY = re.compile(r"media/videos/([0-9a-f-]{36})/[0-9a-f]{32}\.(?:mp4|webm)")
+#: A video's file: its id, then `replace-` when a replace brought it. The key says so
+#: itself, so a replace's ticket is known as one even once its video is deleted.
+_KEY = re.compile(r"media/videos/([0-9a-f-]{36})/(replace-)?[0-9a-f]{32}\.(?:mp4|webm)")
 _CURSOR = re.compile(r"(\d{1,20})\.([0-9a-f]{32})")
 _PLAYER = re.compile(r"/embed/([A-Za-z0-9_-]{11})(?:\?|$)", re.ASCII)
 _VIDEOS = frozenset({"video", "short"})
@@ -369,8 +371,8 @@ async def begin(
     """A ticket to PUT one video straight to the public bucket: 415
     `media.not_video` for a type that isn't MP4 or WebM, 413
     `media.video_too_large` past 500 MB, 503 `media.storage_off`. With
-    `video_id`, a replace's: its file lands under that video's id (404
-    `media.video_not_found`)."""
+    `video_id`, a replace's: its file lands under that video's id, its name
+    marked `replace-` (404 `media.video_not_found`)."""
     if video_id is not None:
         await get(db, video_id)
     if content_type not in VIDEO_TYPES:
@@ -389,7 +391,8 @@ async def begin(
     if not service.storage_on():
         raise service._storage_off()
     extension = VIDEO_TYPES[content_type][0]
-    key = f"media/videos/{video_id or uuid.uuid4()}/{uuid.uuid4().hex}.{extension}"
+    folder = f"{video_id}/replace-" if video_id is not None else f"{uuid.uuid4()}/"
+    key = f"media/videos/{folder}{uuid.uuid4().hex}.{extension}"
     return await uploads.begin(
         db,
         module="media",
@@ -416,13 +419,12 @@ async def _for_video(
 
 
 async def _for_new(db: AsyncSession, ticket_id: uuid.UUID, by: uuid.UUID) -> None:
-    """Never a replace's ticket, whose routes take a permission of their own:
-    404 `kernel.upload_not_found`, as the kernel answers (CodeRabbit on #292)."""
+    """Never a replace's ticket, whose routes take a permission of their own,
+    whether or not its video is still there: 404 `kernel.upload_not_found`, as
+    the kernel answers (CodeRabbit and cubic on #292)."""
     key = await uploads.key_of(db, ticket_id, module="media", by=by)
     matched = _KEY.fullmatch(key or "")
-    if matched is None or await db.scalar(
-        select(MediaVideo.id).where(MediaVideo.id == uuid.UUID(matched[1]))
-    ):
+    if matched is None or matched[2]:
         raise Problem("kernel.upload_not_found", 404, "There's no such upload.")
 
 
@@ -524,9 +526,11 @@ async def create(
     """The video a finished ticket landed, with its first frame as its poster.
     The frame is checked first, so a refused one keeps nothing; then the
     ticket's file is copied to the video's key and checked to be the MP4 or
-    WebM it said (422 `kernel.upload_mismatch`, the file gone)."""
+    WebM it said (422 `kernel.upload_mismatch`, the file gone). A replace's
+    ticket makes no video: 404 `kernel.upload_not_found`."""
     said = _title(title)
     prepared = await asyncio.to_thread(_prepared_frame, frame_data, width, height)
+    await _for_new(db, upload_id, by)
     landed, video_id = await _landed(db, upload_id, by=by)
     at = now()
     video = MediaVideo(
