@@ -188,7 +188,10 @@ test("Add video: a video uploaded from the picker goes into Media and the player
   await live.getByRole("button", { name: "Play" }).click();
   await expect(live.getByText("State: playing")).toBeVisible({ timeout: 20_000 });
   await expect(live.getByText(/^Seconds in: [1-9]/)).toBeVisible({ timeout: 20_000 });
-  // How loud it is: the bar's, the Mute button's, and the bar's keys (media 0.2.11).
+  await live.getByRole("button", { name: "Pause" }).click();
+  await expect(live.getByText("State: paused")).toBeVisible();
+  // How loud it is: the bar's, the Mute button's, and the bar's keys (media 0.2.11). Paused, as
+  // the short clip could end meanwhile (CodeRabbit on #295).
   const sound = () => live.locator("video").evaluate((video: HTMLVideoElement) => ({ volume: video.volume, muted: video.muted }));
   const volume = live.getByRole("slider", { name: "Volume" });
   await expect(volume).toHaveValue("100");
@@ -208,8 +211,6 @@ test("Add video: a video uploaded from the picker goes into Media and the player
   expect((await sound()).muted).toBe(true);
   await volume.press("End");
   expect(await sound()).toEqual({ volume: 1, muted: false });
-  await live.getByRole("button", { name: "Pause" }).click();
-  await expect(live.getByText("State: paused")).toBeVisible();
   expect(await axe(live)).toEqual([]);
   expect(refused).toEqual([]);
   await visitor.close();
