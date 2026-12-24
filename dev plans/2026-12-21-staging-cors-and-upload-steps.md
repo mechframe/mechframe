@@ -153,16 +153,17 @@ VM Website.
   finish at 17:58:54.283, after 7.27 seconds of its own, so its PUT took about 16.6 seconds, near 4.3 MB/s; a download's ticket at 19:01:24.140 and its file's
   `POST /admin/files` at 19:01:25.491, `201`: the private bucket takes uploads too, so step 4 is done.
 - **Big files go in parts now** (decision 0115, #291 and #292, on staging since 2026-12-23, 4:43 PM Eastern): 16 MiB at
-  a time, each sent again if it drops.
+  a time (the last part is what's left), each sent again if it drops.
 - **It works** (the owner, 2026-12-23, about 6:40 PM Eastern, after being told staging was ready for the ~400 MB video:
   "Just a heads up, the video upload now works"). From the same log, UTC: the ticket at 23:35:02.117; 20 calls to
   `/parts`, all `200`, from 23:35:02.204 to 23:38:22.529; one finish, `201`, at 23:39:03.362. The whole took 4 minutes 2
   seconds.
 - **Its size isn't known, but it wasn't 400 MB:** each try asks for one part's link, a part sent again asks for another,
-  and the log doesn't say which was which. So 20 calls are at most 20 parts of 16 MiB, 335.5 MB at the most; over 318.8 MB
-  only if none was sent twice, and less if any was. Its speed is at most about 1.4 MB/s for the same reason, under a third
-  of the 72 MB video's the day before. It's the only upload in parts on staging so far, so nothing over 335.5 MB has been
-  tried there; the limit is 500 MB. What ended the first ~400 MB one is still not known.
+  and the log doesn't say which was which. So 20 calls are at most 20 parts, each 16 MiB but the last, which is
+  what's left: 335.5 MB at the most, and over 318.8 MB only if none was sent twice. Its speed is at most about 1.4 MB/s for
+  the same reason, under a third of the 72 MB video's the day before. It's the only upload in parts on staging so far, so
+  nothing over 335.5 MB has gone in parts there; the limit is 500 MB. The ~400 MB video of 2026-12-22 was sent in one
+  request, before parts, and what ended it is still not known.
 
 Sources: [R2: configure CORS](https://developers.cloudflare.com/r2/buckets/cors/),
 [R2: public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/),
