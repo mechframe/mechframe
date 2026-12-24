@@ -29,7 +29,7 @@ All under `discography.release.manage`, as the upload routes are now.
 
 - **When a file is judged:** its name and size before it's sent; its first bytes when it lands (415, the file gone, no track or release made); its length, sample rate and whether it reads to the end in the job, which already says each in words on the track.
 - **What changes for the team:** a file that starts as audio but turns out broken, too long or at a rate the site can't use is now a track with the reason on it, or a single kept as a draft. Today it's refused before a track is made.
-- **A track's title from the file's tags** is set by the job, while the title is still the one the file's name gave, by Try again too. A replaced file's tags name nothing, and a single keeps its file's name, as now.
+- **A track's title from the file's tags** is set by the job, while the title is still the one the file's name gave, by Try again too. A replaced file's tags name nothing, and a single keeps its file's name, as now. That name is the one the bucket keeps, 150 characters with its extension: a longer one gives a shorter title, to type over.
 - **Web:** `uploadTrack`, `replaceAudio` and the `refs.upload` entry use the kernel's `sendFile`. "Upload a track" on Players also says "Connection dropped. Trying again." Music's own two pages gain the percent and the same words. The hints say 500 MB, and stop asking for FLAC.
 
 ## 3. Data

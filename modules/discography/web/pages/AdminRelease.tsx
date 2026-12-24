@@ -239,7 +239,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     }
   }
 
-  async function send(from: ReleaseForm, onto: FullRelease): Promise<FullRelease> {
+  async function send(from: ReleaseForm, onto: FullRelease, again = false): Promise<FullRelease> {
     const found = releaseProblems(from);
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
@@ -278,6 +278,12 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           return send(next, theirs);
         }
         setConflict({ said: conflicting, theirs, mine: latest, fields });
+      }
+      // A song that went up as this did is a track its order doesn't name: sent
+      // once more with it, the order kept and the song last (CodeRabbit on #297).
+      if (error instanceof ApiProblem && error.code === "discography.tracks_changed" && !again) {
+        const { data: now } = await api.GET(RELEASE, { params: { path: { release_id: onto.id } } });
+        if (now) return send(withTracks(from, now), { ...onto, tracks: now.tracks }, true);
       }
       throw error;
     }

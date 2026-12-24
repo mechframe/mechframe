@@ -684,6 +684,47 @@ describe("the album editor", () => {
     expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 1, track_ids: [T2, T1] });
   });
 
+  it("saves a new order again, once, when a song has just joined the release, the song last (CodeRabbit on #297)", async () => {
+    const NEW = "71111111-1111-4111-8111-111111111111";
+    const joined = [...full().tracks, track({ id: NEW, number: 3, title: "New One" })];
+    let reads = 0;
+    let saves = 0;
+    let takes = true;
+    const sent = routed({
+      [`GET ${ONE}`]: () => {
+        reads += 1;
+        return { status: 200, body: reads === 1 ? full() : full({ tracks: joined }) };
+      },
+      [`PATCH ${ONE}`]: () => {
+        saves += 1;
+        if (saves === 1 || !takes) return problem(422, "discography.tracks_changed");
+        return { status: 200, body: full({ version: 2, tracks: [...full().tracks].reverse().concat(joined.slice(2)) }) };
+      },
+    });
+    const orders = () => Promise.all(sent.filter((each) => each.method === "PATCH").map((each) => json(each)));
+    const { unmount } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Move Pray For You up" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    expect(await screen.findByText("New One")).toBeInTheDocument();
+    expect(await orders()).toEqual([
+      { version: 1, track_ids: [T2, T1] },
+      { version: 1, track_ids: [T2, T1, NEW] },
+    ]);
+
+    // Refused again, it says so: it isn't sent for ever.
+    unmount();
+    [reads, saves, takes, sent.length] = [0, 0, false, 0];
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+    await userEvent.click(await screen.findByRole("button", { name: "Move Pray For You up" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: "Save" })[0]).toBeEnabled();
+      expect(saves).toBe(2);
+    });
+    expect(await orders()).toHaveLength(2);
+  });
+
   it("says a track can't play, and sends someone to give it audio", async () => {
     routed({ [`GET ${ONE}`]: { status: 200, body: full() } });
     renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
