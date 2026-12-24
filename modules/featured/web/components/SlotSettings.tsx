@@ -133,7 +133,7 @@ export function SlotSettings({ slot, types, first = false, onDone, onClose }: Sl
     return (
       <Dialog title={`${slot.label} settings`} onClose={close}>
         <form
-          className="mf-featured-stack mf-featured-named"
+          className="mf-featured-stack"
           onSubmit={(event) => {
             event.preventDefault();
             if (label.trim()) void save();

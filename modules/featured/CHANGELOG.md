@@ -1,5 +1,9 @@
 # Changelog: featured
 
+## 0.2.6
+
+- VM Website's board check of the pop-ups (`AdminPlayers.dc.html`, F7), with the owner's call to meet the board: 16 px between a pop-up's parts, not 20, and Upload a video (Upload a track) and Search 38 px tall, not 34. The buttons at a pop-up's foot and each row's Add stay 34. The pop-ups with no board (a placement's dates, a new player's form and its Remove step) take the same 16 px. The boards spec measures Add video and Paste links in both themes at 1440 and 390.
+
 ## 0.2.5
 
 - Added (decision 0115, amended; VM Website's note on #292): a file going up from the picker says "Connection dropped. Trying again." on its row while something waits to be sent again, its connection dropped or quiet or its answer one that's tried again, then its percent once it moves. The bar only stood still before. The row keeps its height meanwhile, so Cancel and the list under it stay where they were on a phone too (VM Website's measure of #293, the owner's choice). The words go into a status that's on the row from the start, so a screen reader says them (CodeRabbit on #293). media 0.2.10 says when; Music's "Upload a track" goes in one request that isn't tried again, so its row never does.

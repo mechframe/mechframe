@@ -1,7 +1,8 @@
 // Players measured against VM Website's AdminPlayers board (featured 0.2.0's board
 // check: F1, F2 and F4) and the picker's upload rows it draws for 0.2.1 ("Add
 // track" and "Uploading track"), and 0.2.2's pictures (F5 and F6: the mark 78 by 44 with its
-// border inside, 8px corners, the fill night), in both themes at 1440 and at a phone's 390.
+// border inside, 8px corners, the fill night), and 0.2.6's pop-ups (F7: 16px between their
+// parts, Upload and Search 38px), in both themes at 1440 and at a phone's 390.
 // featured's admin reads are answered here with the board's own rows, so nothing is
 // seeded; the upload is left on its way. Sizes the boards fix in code are compared
 // as numbers; a height that rides on the font is its own line (the harness has no
@@ -188,6 +189,70 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(sideways, `sideways in the picker ${at}`).toBeLessThanOrEqual(0);
       await going.getByRole("button", { name: "Cancel the upload of [file name 2].wav" }).click();
       await picker.getByRole("button", { name: "Done" }).click();
+    }
+  });
+}
+
+// featured 0.2.6's board check (F7): a player of videos and links, its pop-ups open.
+const FILMS = { ...slot("films", "Films", [VIDEO, "youtube"], "the homepage, in the Films bar", 1), items: [filmed(21, "[Video with no poster]", null)] };
+
+async function popupStandIns(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname.startsWith("/api/featured/admin/slots"),
+    async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (route.request().method() !== "GET") await route.fallback();
+      else if (path.endsWith("/pick")) await route.fulfill({ json: { items: [film(22, VIDEO_TITLE, null), film(23, "[Video with a poster]", null)], next_cursor: null } });
+      else if (path.endsWith("/films")) await route.fulfill({ json: FILMS });
+      else await route.fulfill({ json: { items: [FILMS], types: [{ type: VIDEO, label: "Videos" }], site_names: true } });
+    },
+  );
+}
+
+/** The space between each part of a pop-up and the next, all read at once: a dialog moves as it grows. */
+const gapsIn = (dialog: Locator) =>
+  dialog.locator(".mf-featured-stack").evaluate((node) => {
+    const parts = [...node.children].map((part) => part.getBoundingClientRect());
+    return parts.slice(1).map((part, at) => Math.round((part.top - (parts[at]?.bottom ?? 0)) * 10) / 10);
+  });
+
+for (const [name, canvas] of Object.entries(THEMES)) {
+  test(`Players' pop-ups have the board's 16px between their parts, Upload and Search 38px and the rest 34 (${name})`, async ({ page }) => {
+    const admin = await makeUser(page.request, "players-popups", { totp: true, roles: ["member", "admin"] });
+    await popupStandIns(page);
+    await signInTo(page, admin, "/admin/featured");
+
+    for (const size of WIDTHS) {
+      await page.setViewportSize(size);
+      await page.goto("/admin/featured");
+      await theme(page, name, canvas);
+      const at = `${String(size.width)}px`;
+      const tall = async (dialog: Locator, button: string) => (await boxOf(dialog.getByRole("button", { name: button, exact: true }), button)).height;
+
+      // Over the search, over the list and over Done.
+      await page.getByRole("button", { name: "Add video" }).click();
+      const picker = page.getByRole("dialog", { name: "Add video" });
+      await expect(picker.getByText(VIDEO_TITLE)).toBeVisible();
+      expect.soft(await gapsIn(picker), `Add video ${at}`).toEqual([16, 16, 16]);
+      for (const [button, height] of [
+        ["Upload a video", 38],
+        ["Search", 38],
+        [`Add ${VIDEO_TITLE}`, 34],
+        ["Done", 34],
+      ] as const) {
+        expect.soft(await tall(picker, button), `${button} ${at}`).toBeCloseTo(height, 0);
+      }
+      expect.soft(await picker.evaluate((node) => node.scrollWidth - node.clientWidth), `sideways ${at}`).toBeLessThanOrEqual(0);
+      expect(await axe(page), `axe ${at}`).toEqual([]);
+      await picker.getByRole("button", { name: "Done" }).click();
+
+      // Over Cancel and Read the links.
+      await page.getByRole("button", { name: "Paste links" }).click();
+      const paste = page.getByRole("dialog", { name: "Paste links" });
+      await expect(paste.getByRole("textbox", { name: "YouTube links" })).toBeVisible();
+      expect.soft(await gapsIn(paste), `Paste links ${at}`).toEqual([16]);
+      for (const button of ["Cancel", "Read the links"]) expect.soft(await tall(paste, button), `${button} ${at}`).toBeCloseTo(34, 0);
+      await paste.getByRole("button", { name: "Cancel" }).click();
     }
   });
 }

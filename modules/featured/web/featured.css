@@ -10,6 +10,11 @@
   min-width: 0;
 }
 
+/* A pop-up's parts, 16px apart as the boards' are (F7). */
+.mf-featured-stack {
+  gap: var(--mf-space-4);
+}
+
 /* The strip: what's playing now, and what's next. */
 .mf-featured-strip {
   display: flex;
@@ -83,10 +88,6 @@
 }
 
 /* Its settings: where it shows and what it takes, as facts; the Dashboard's mark below a rule. */
-.mf-featured-stack.mf-featured-named {
-  gap: var(--mf-space-4);
-}
-
 .mf-featured-fact {
   display: flex;
   flex-direction: column;
@@ -300,6 +301,13 @@
 
 .mf-featured-search > button {
   flex: none;
+}
+
+/* The kit's own 38px: its admin look makes a dialog's buttons 34, which is right for its foot and
+ * a row's Add, not for the two that stand among its parts (F7). */
+.mf-featured-offer > .mf-button,
+.mf-featured-search > .mf-button {
+  min-height: 2.375rem;
 }
 
 .mf-featured-fields {
