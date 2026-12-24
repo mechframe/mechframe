@@ -29,12 +29,12 @@ All under `discography.release.manage`, as the upload routes are now.
 
 - **When a file is judged:** its name and size before it's sent; its first bytes when it lands (415, the file gone, no track or release made); its length, sample rate and whether it reads to the end in the job, which already says each in words on the track.
 - **What changes for the team:** a file that starts as audio but turns out broken, too long or at a rate the site can't use is now a track with the reason on it, or a single kept as a draft. Today it's refused before a track is made.
-- **A track's title from the file's tags** is set by the job, while the title is still the one the file's name gave. A single keeps its file's name, as now.
+- **A track's title from the file's tags** is set by the job, while the title is still the one the file's name gave, by Try again too. A replaced file's tags name nothing, and a single keeps its file's name, as now.
 - **Web:** `uploadTrack`, `replaceAudio` and the `refs.upload` entry use the kernel's `sendFile`. "Upload a track" on Players also says "Connection dropped. Trying again." Music's own two pages gain the percent and the same words. The hints say 500 MB, and stop asking for FLAC.
 
 ## 3. Data
 
-No migration. A master's key is `discography/masters/<id>/<random>.<ext>` in the private bucket, as now, the id a UUID made for each upload, not its ticket's. The kernel deletes every ticket a day after it was made, spent or not: an unspent one takes its file with it, and a spent one's master is the track's and stays.
+One column, by migration `discography_0004` (none was planned; added in #297's review, 2026-12-24): `discography_track.file_named`, nullable JSONB, the title and slug a file's name gave its new track. The job reads the tags against it and clears it; a job that fails leaves it, so Try again's does the same. A single and a replaced file have none. A master's key is `discography/masters/<id>/<random>.<ext>` in the private bucket, as now, the id a UUID made for each upload, not its ticket's. The kernel deletes every ticket a day after it was made, spent or not: an unspent one takes its file with it, and a spent one's master is the track's and stays.
 
 ## 4. Files
 

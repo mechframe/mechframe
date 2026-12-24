@@ -76,7 +76,7 @@ async def process_track(ctx: jobs.Context, payload: dict[str, Any]) -> None:
     track_id, master_key = uuid.UUID(payload["track_id"]), str(payload["master_key"])
     try:
         async with asyncio.timeout(DEADLINE):
-            await _process(ctx, track_id, master_key, payload.get("named"))
+            await _process(ctx, track_id, master_key)
     except Exception:
         if ctx.try_number >= TRIES:
             # No try is left: the track says so, rather than processing for ever.
@@ -85,9 +85,7 @@ async def process_track(ctx: jobs.Context, payload: dict[str, Any]) -> None:
         raise
 
 
-async def _process(
-    ctx: jobs.Context, track_id: uuid.UUID, master_key: str, named: dict[str, str] | None
-) -> None:
+async def _process(ctx: jobs.Context, track_id: uuid.UUID, master_key: str) -> None:
     async with ctx.sessions() as db:
         track = await db.scalar(select(Track).where(Track.id == track_id))
         if track is None or track.master_key != master_key:
@@ -132,7 +130,7 @@ async def _process(
     committing = False
     async with ctx.sessions() as db:
         try:
-            await _finish(db, track_id, master_key, key, made, named)
+            await _finish(db, track_id, master_key, key, made)
             committing = True
             await db.commit()
         except BaseException:
@@ -157,17 +155,11 @@ async def _named(ctx: jobs.Context, key: str) -> bool:
 
 
 async def _finish(
-    db: AsyncSession,
-    track_id: uuid.UUID,
-    master_key: str,
-    key: str,
-    made: audio.Made,
-    named: dict[str, str] | None = None,
+    db: AsyncSession, track_id: uuid.UUID, master_key: str, key: str, made: audio.Made
 ) -> None:
     """The track takes its new stream file, if it still has the master it came
-    from, and a release waiting for it goes live (a single from a file, 0.1.6).
-    `named` is the title and slug the file's name gave a track uploaded to a
-    release, for its tags to better.
+    from, its tags' title if its file named it, and a release waiting for it
+    goes live (a single from a file, 0.1.6).
     The release is held before the track, as every request that holds both
     holds them (`service._release_then_track`), so publishing can't deadlock
     with a reorder, a save or a delete."""
@@ -195,8 +187,7 @@ async def _finish(
     track.stream_key, track.duration_ms, track.peaks = key, made.duration_ms, made.peaks
     track.audio_state, track.processing_percent, track.audio_error = "ready", 100, None
     await service._delete_later(db, old)
-    if named is not None:
-        await service.title_from_tags(db, release, track, named, made.title)
+    await service.title_from_tags(db, release, track, made.title)
     await events.emit(
         db,
         "discography.track.processed",

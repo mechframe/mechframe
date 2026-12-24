@@ -192,6 +192,10 @@ class Track(Base):
     master_key: Mapped[str | None] = mapped_column(String(512))
     master_name: Mapped[str | None] = mapped_column(String(MAX_FILENAME))
     master_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    #: The title and slug the master's name gave a new track, for the job to better
+    #: from its tags (0.1.9). None once they're read, for a single, and for a master
+    #: that took another's place: those tags name nothing.
+    file_named: Mapped[dict[str, str] | None] = mapped_column(JSONB(none_as_null=True))
     #: The MP3 a job made from it, in the public bucket under an unguessable name.
     stream_key: Mapped[str | None] = mapped_column(String(512))
     #: From the stream file once it's made; typed by staff for a link alone.

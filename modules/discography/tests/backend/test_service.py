@@ -568,7 +568,11 @@ async def test_a_failed_track_tried_again_still_takes_its_tags_title(
     first = await _uploaded(db, release, _tagged("Night Drive"), "take one.flac")
     second = await _uploaded(db, release, _tagged("Day Drive"), "take one.flac")
     assert (first.slug, second.slug) == ("take-one", "take-one-2")
+    # Words saved meanwhile say nothing of its title.
+    await service.change_track(db, second.id, 1, {"lyrics": "La la"}, by=None)
+    await db.commit()
     for track in (first, second):
+        await db.refresh(track)
         await _failed_then_tried_again(db, database, store, track)
     assert (first.title, first.slug) == ("Night Drive", "night-drive")
     assert (second.title, second.slug) == ("Day Drive", "day-drive")
@@ -589,17 +593,26 @@ async def test_a_failed_track_tried_again_keeps_what_someone_chose(
     await _process(database, played)
     await db.refresh(played)
     await _replaced(db, played, _tagged("Nor This"), "Three.flac")
-    # A single keeps its file's name, also once someone has said when it goes live.
-    name = _name()
+    # Nor does a track titled before it had any audio, whatever its file is called (CodeRabbit on #297).
+    empty = await service.create_track(db, release.id, "take one", None, by=None)
+    await db.commit()
+    await _replaced(db, empty, _tagged("Nor These"), "take one.flac")
+    # A single keeps its file's name, also once someone has said when it goes live, or
+    # given its release another title.
+    name, other = _name(), _name()
     single = await _single(db, _tagged("Nor That"), f"{name}.flac")
     await service.unpublish(db, single.release_id, by=None)
+    retitled = await _single(db, _tagged("Nor That"), f"{other}.flac")
+    its = await service.get_release(db, retitled.release_id)
+    await service.change_release(db, its.id, its.version, {"title": "Typed"}, by=None)
     await db.commit()
-    for track in (titled, placed, linked, played, single):
+    for track in (titled, placed, linked, played, empty, single, retitled):
         await db.refresh(track)
         await _failed_then_tried_again(db, database, store, track)
     assert (titled.title, titled.slug) == ("Typed", "one")
     assert (placed.title, placed.slug) == ("The Tags Title", "typed")
-    assert (linked.title, played.title, single.title) == ("v2", "Three", name)
+    assert (linked.title, played.title, empty.title) == ("v2", "Three", "take one")
+    assert (single.title, retitled.title) == (name, other)
 
 
 async def test_removing_a_track_renumbers_the_rest_and_lets_its_files_go(

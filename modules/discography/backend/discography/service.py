@@ -1602,22 +1602,19 @@ async def _take_master(
     db: AsyncSession, track: Track, landed: uploads.Landed, named: dict[str, str] | None = None
 ) -> None:
     """The landed file the track's master, and the job queued to make its stream.
-    `named` is the title and slug the file's name gave a new track, which the
-    job may better from the file's tags (`title_from_tags`)."""
+    `named` is the title and slug the file's name gave a new track, kept on it
+    for the job to better from the file's tags (`title_from_tags`)."""
     old = [{"key": track.master_key, "public": False}] if track.master_key else []
     track.master_key, track.master_bytes = landed.key, landed.size
-    track.master_name = landed.filename
+    track.master_name, track.file_named = landed.filename, named
     track.audio_state, track.processing_percent, track.audio_error = "processing", 0, None
     track.updated_at = clock.now()
     await _delete_later(db, old)
-    await _queue_process(db, track, named)
+    await _queue_process(db, track)
 
 
-async def _queue_process(db: AsyncSession, track: Track, named: dict[str, str] | None) -> None:
-    payload: dict[str, Any] = {"track_id": str(track.id), "master_key": track.master_key}
-    if named is not None:
-        payload["named"] = named
-    await jobs.enqueue(db, PROCESS, payload)
+async def _queue_process(db: AsyncSession, track: Track) -> None:
+    await jobs.enqueue(db, PROCESS, {"track_id": str(track.id), "master_key": track.master_key})
 
 
 async def upload_track(
@@ -1678,16 +1675,18 @@ async def _uploaded_track(
 
 
 async def title_from_tags(
-    db: AsyncSession, release: Release, track: Track, named: dict[str, str], title: str | None
+    db: AsyncSession, release: Release, track: Track, title: str | None
 ) -> None:
     """The job's: a track uploaded to a release takes the title in its file's
     tags, and the address that spells, each only while it's still what the
-    file's name gave (`named`), so nothing typed since is lost. Its version
-    stands, as it does when the job sets its length: an editor open on it
-    follows, and a save sends only what the person changed. The caller holds
-    the release, then the track."""
+    file's name gave (`file_named`), so nothing typed since is lost. A job that
+    fails leaves `file_named`, so Try again's does the same (Codex and
+    CodeRabbit on #297). Its version stands, as it does when the job sets its
+    length: an editor open on it follows, and a save sends only what the person
+    changed. The caller holds the release, then the track."""
+    named, track.file_named = track.file_named, None
     said = " ".join((title or "").split())[:MAX_TITLE]
-    if not said or track.title != named["title"] or said == track.title:
+    if named is None or not said or track.title != named["title"] or said == track.title:
         return
     track.title = said
     old_slug = track.slug
@@ -1740,31 +1739,8 @@ async def retry(db: AsyncSession, track_id: uuid.UUID, *, by: uuid.UUID | None) 
     if not track.master_key or track.audio_state != "failed":
         raise Problem("discography.nothing_to_retry", 409, "Only a failed upload is tried again.")
     track.audio_state, track.processing_percent, track.audio_error = "processing", 0, None
-    await _queue_process(db, track, await _named_by_its_file(db, track))
+    await _queue_process(db, track)
     return track
-
-
-async def _named_by_its_file(db: AsyncSession, track: Track) -> dict[str, str] | None:
-    """For a failed track tried again: the title and slug its file's name gave it,
-    which its tags may still better (`title_from_tags`), or None (Codex on #297).
-    Told from the track, as the job that failed took its own word with it: the
-    title is just what the file's name gives, and it's not a title someone gave,
-    as a linked track's is, nor one it has played under, nor a single's, which
-    keeps its file's name."""
-    title = single_title(track.master_name or "")
-    if track.title != title or track.stream_key or track.soundcloud_url or track.bandcamp_url:
-        return None
-    single = select(Release.id).where(
-        Release.id == track.release_id, Release.kind == "single", Release.title == title
-    )
-    if await db.scalar(single) is not None:
-        return None
-    base = slug_for(title) or "track"
-    number = track.slug.rpartition("-")[2]
-    given = track.slug == base or (
-        number.isdecimal() and track.slug == _numbered(base, int(number))
-    )
-    return {"title": title, "slug": track.slug if given else ""}
 
 
 TRACK_FIELDS = ("title", "explicit", "lyrics", "duration_ms")
