@@ -27,7 +27,7 @@ from typing import Any
 import pytest
 import pytest_asyncio
 from pydantic import BaseModel
-from sqlalchemy import select, text, update
+from sqlalchemy import event, select, text, update
 
 from kernel import clock, jobs
 from kernel.app import create_app
@@ -110,6 +110,39 @@ def _seen() -> tuple[list[tuple[int, dict[str, Any]]], Handler]:
 
 
 # --- one try ---------------------------------------------------------------------------
+
+
+async def test_a_claim_takes_as_many_jobs_as_it_asked_for_whatever_the_plan(
+    migrated_url: str,
+) -> None:
+    """The claim read its jobs in a subquery with a LIMIT, which Postgres may run
+    again for each row it checks: once its statistics called the jobs table tiny,
+    a claim of one took every job due. `run_due` ran the first and left the rest
+    "running" to their leases, for no worker (seen on 2026-12-24, in a suite whose
+    jobs didn't run for a minute). The settings here make it plan that way."""
+    planned = Database(migrated_url, pool_size=1, max_overflow=0)
+
+    @event.listens_for(planned.engine.sync_engine, "connect")
+    def nested_loops_only(connection: Any, _record: Any) -> None:
+        cursor = connection.cursor()
+        for each in ("hashjoin", "mergejoin", "hashagg", "sort", "material"):
+            cursor.execute(f"SET enable_{each} = off")
+        cursor.close()
+
+    owner = unique_id()
+    calls, handler = _seen()
+    name = f"{owner}.work"
+    worker = _worker(planned, owner, jobs.handler(name)(handler))
+    try:
+        ids = [await _enqueue(planned, name, {"n": n}) for n in range(5)]
+        assert len(await worker._claim(1)) == 1
+        states = [(await _row(planned, each)).state for each in ids]
+        assert sorted(states) == ["queued"] * 4 + ["running"]
+        assert len(await worker._claim(3)) == 3
+        assert await worker.run_due(wait=0) == 1
+        assert len(calls) == 1
+    finally:
+        await planned.dispose()
 
 
 async def test_a_due_job_runs_once_and_is_done(database: Database) -> None:
