@@ -281,10 +281,12 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
         setLength(Number.isFinite(element.duration) && element.duration > 0 ? Math.round(element.duration * 1000) : null);
       },
       // A browser says so of the `muted` it was drawn with too, once this is listening: that's how it
-      // began, not the viewer's, so the next <video> isn't given it (CodeRabbit on #297).
+      // began, not the viewer's, so the next <video> isn't given it (CodeRabbit on #297). One already
+      // swapped for the next was read as it left, so what it says late is nothing (cubic on #297).
       volumechange: () => {
+        if (drawn.current?.node !== element) return;
         const now = soundOf(element);
-        if (kept.current || !drawn.current || !sameSound(now, drawn.current.began)) kept.current = now;
+        if (kept.current || !sameSound(now, drawn.current.began)) kept.current = now;
         setHeard(now);
       },
       webkitbeginfullscreen: () => {

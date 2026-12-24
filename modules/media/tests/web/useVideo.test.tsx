@@ -6,7 +6,7 @@
  * as a browser fires them, and the element's reads are what the test sets.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicVideo } from "../../web/api";
@@ -695,6 +695,29 @@ describe("the sound", () => {
     // A browser says so of the `muted` it was drawn with too, once the page is listening
     // (seen in Chromium; CodeRabbit on #297). jsdom doesn't.
     fire("volumechange");
+    expect(screen.getByText("Muted")).toBeInTheDocument();
+    rerender(<Quiet next />);
+    expect(element().muted).toBe(false);
+    expect(screen.getByText("Heard")).toBeInTheDocument();
+  });
+
+  it("takes nothing from a <video> already swapped for the next, however late its word comes", () => {
+    function Quiet({ next }: { next?: boolean }) {
+      const { videoRef, props, muted } = useVideo(VIDEO);
+      // The moment between the swap and the hook's listeners leaving the last one (cubic on #297).
+      const last = useRef<HTMLElement | null>(null);
+      useLayoutEffect(() => {
+        last.current?.dispatchEvent(new Event("volumechange"));
+        last.current = element();
+      }, [next]);
+      return (
+        <>
+          <video key={next ? "next" : "first"} data-testid="video" ref={videoRef} muted={!next} {...props} />
+          <p>{muted ? "Muted" : "Heard"}</p>
+        </>
+      );
+    }
+    const { rerender } = render(<Quiet />);
     expect(screen.getByText("Muted")).toBeInTheDocument();
     rerender(<Quiet next />);
     expect(element().muted).toBe(false);
