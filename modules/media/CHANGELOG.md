@@ -1,5 +1,13 @@
 # Changelog: media
 
+## 0.2.11
+
+- Added: a volume control for a site's own video player (the owner, 2026-12-24: the button only muted). `useVideo` gives `volume` (0 to 1, and 0 while it's muted), `setVolume`, `volumeProps` (a bar's words and keys, as `seekProps` has them) and `canSetVolume`. The site draws the bar; one that draws none looks and works as it did.
+  - `setVolume(0)` mutes and anything over it unmutes. Unmute brings back how loud it was, and at least 10 %: a bar dragged to nothing passes its quietest steps on the way.
+  - `canSetVolume` is false on an iPhone, where Safari leaves how loud a video is to the phone's own buttons, and for a moment after the first render everywhere: draw no bar then. Mute works there.
+  - How loud it was, and whether it was muted, is kept for the next `<video>` the same player draws. Until now a new one started unmuted, at full.
+- No migration, and no new kernel.
+
 ## 0.2.10
 
 - Added (decision 0115, amended): "Upload a video" in another module's picker (`refs.upload`) tells the picker when something waits to be sent again, its connection dropped or quiet or its answer one that's tried again, so its row can say so, as Media's own does. featured 0.2.5 does. An older picker doesn't ask, and nothing changes there.

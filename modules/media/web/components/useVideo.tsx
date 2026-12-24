@@ -36,6 +36,18 @@ export type UseVideoOptions = {
 /** What goes on the `<video>`; its `ref` is `videoRef`. */
 export type VideoProps = Pick<ComponentProps<"video">, "src" | "poster" | "preload" | "playsInline" | "crossOrigin" | "children">;
 
+/** A slider's words and keys, for a bar the site draws: spread them on it. */
+export type SliderProps = {
+  role: "slider";
+  tabIndex: 0;
+  "aria-label": string;
+  "aria-valuemin": 0;
+  "aria-valuemax": number;
+  "aria-valuenow": number;
+  "aria-valuetext": string;
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+};
+
 export type VideoControls = {
   /** The `<video>`'s ref, and the element that goes full screen (the video itself when there is none). */
   videoRef: (node: HTMLVideoElement | null) => void;
@@ -49,17 +61,8 @@ export type VideoControls = {
   /** The file's own length once it's known, else the library's; null with no video. */
   duration_ms: number | null;
   seek: (ms: number) => void;
-  /** A slider's words and keys, as audio-player's bar has them: spread them on the bar. */
-  seekProps: {
-    role: "slider";
-    tabIndex: 0;
-    "aria-label": string;
-    "aria-valuemin": 0;
-    "aria-valuemax": number;
-    "aria-valuenow": number;
-    "aria-valuetext": string;
-    onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-  };
+  /** The seek bar's, as audio-player's bar has them. */
+  seekProps: SliderProps;
   /** Whether the video has captions at all: whether to offer the button. */
   captions: boolean;
   captionsOn: boolean;
@@ -67,13 +70,29 @@ export type VideoControls = {
   /** The caption showing now, its tags removed, for the site to draw over the picture. */
   cue: string | null;
   muted: boolean;
+  /** Unmute brings back how loud it was. */
   toggleMute: () => void;
+  /** How loud it plays, 0 to 1: 0 while it's muted. */
+  volume: number;
+  /** 0 mutes, anything over it unmutes. An `<input type="range">` may call it as it's dragged. */
+  setVolume: (volume: number) => void;
+  /** The volume bar's, in per cent. */
+  volumeProps: SliderProps;
+  /** False where only the device's own buttons set how loud it is, as on an iPhone, and until that's
+   *  known, a moment after the first render: draw no volume bar then. Mute works everywhere. */
+  canSetVolume: boolean;
   fullScreen: boolean;
   toggleFullScreen: () => void;
 };
 
 /** How far a seek key moves (audio-player's `SEEK_STEP_MS`). */
 const SEEK_STEP_MS = 5000;
+/** How far a volume key moves, in per cent. */
+const VOLUME_STEP = 5;
+/** How long a volume set is given to stay set. */
+const VOLUME_SETTLES_MS = 50;
+/** The least Unmute brings back: a bar dragged to nothing passes its quietest steps on the way. */
+const HEARD_AT_LEAST = 0.1;
 
 /** A time as people read it: "3:12", or "1:02:05". */
 function clock(ms: number): string {
@@ -113,7 +132,13 @@ function cueText(cues: TextTrackCueList | null): string | null {
 function setTime(element: HTMLVideoElement, seconds: number) {
   element.currentTime = seconds;
 }
-function setSound(element: HTMLVideoElement, muted: boolean) {
+type Sound = { volume: number; muted: boolean };
+const FULL: Sound = { volume: 1, muted: false };
+function soundOf(element: HTMLVideoElement): Sound {
+  return { volume: element.volume, muted: element.muted };
+}
+function setSound(element: HTMLVideoElement, { volume, muted }: Sound) {
+  element.volume = volume;
   element.muted = muted;
 }
 function setCaptionMode(track: TextTrack, mode: TextTrackMode) {
@@ -133,6 +158,26 @@ type FullScreenApi = {
   webkitExitFullscreen?: () => void;
 };
 
+/**
+ * Whether a page may set how loud a video is. An iPhone leaves that to its own buttons: Safari
+ * takes the value there and puts the old one back in a later task (WebKit's
+ * `HTMLMediaElement::setVolume`), so it's read again once that has run.
+ */
+function useCanSetVolume(): boolean {
+  const [can, setCan] = useState(false);
+  useEffect(() => {
+    const probe = document.createElement("video");
+    probe.volume = 0.5;
+    const later = setTimeout(() => {
+      setCan(probe.volume === 0.5);
+    }, VOLUME_SETTLES_MS);
+    return () => {
+      clearTimeout(later);
+    };
+  }, []);
+  return can;
+}
+
 export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions = {}): VideoControls {
   const [element, setElement] = useState<HTMLVideoElement | null>(null);
   const [stage, setStage] = useState<HTMLElement | null>(null);
@@ -140,13 +185,14 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
   const [position, setPosition] = useState(0);
   const [length, setLength] = useState<number | null>(null);
   const [wantCaptions, setWantCaptions] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [sound, setHeard] = useState<Sound>(FULL);
+  const canSetVolume = useCanSetVolume();
   const [fullScreen, setFullScreen] = useState(false);
   // An iPhone's full screen holds the video alone, never the site's stage around it.
   const [videoAlone, setVideoAlone] = useState(false);
 
   // Another video is another start: its own time and state, in this render. The viewer's
-  // choices (captions, sound) stay with the element.
+  // choices (captions, sound) stay.
   const key = video?.id ?? null;
   const [seen, setSeen] = useState(key);
   if (seen !== key) {
@@ -167,9 +213,13 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
     onPlayRef.current = onPlay;
   }, [onPlay]);
 
+  // How loud the viewer left it: a site may draw another <video> for the next one, which
+  // starts at full, so it's given theirs (0.2.11).
+  const kept = useRef<Sound | null>(null);
   const videoRef = useCallback((node: HTMLVideoElement | null) => {
     setElement(node);
-    setMuted(node ? node.muted : false);
+    if (node && kept.current) setSound(node, kept.current);
+    setHeard(node ? soundOf(node) : (kept.current ?? FULL));
   }, []);
   const stageRef = useCallback((node: HTMLElement | null) => {
     setStage(node);
@@ -211,7 +261,8 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
         setLength(Number.isFinite(element.duration) && element.duration > 0 ? Math.round(element.duration * 1000) : null);
       },
       volumechange: () => {
-        setMuted(element.muted);
+        kept.current = soundOf(element);
+        setHeard(kept.current);
       },
       webkitbeginfullscreen: () => {
         setFullScreen(true);
@@ -321,7 +372,7 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
 
   const length_ = duration ?? 0;
   const at = Math.min(position, length_ || position);
-  const seekProps: VideoControls["seekProps"] = {
+  const seekProps: SliderProps = {
     role: "slider",
     tabIndex: 0,
     "aria-label": "Seek",
@@ -342,6 +393,46 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
       if (to === undefined) return;
       event.preventDefault();
       seek(to);
+    },
+  };
+
+  // Said at once, not when the page's event comes: an <input> held to `volume` would jump back.
+  const change = (next: Sound) => {
+    if (!element) return;
+    setSound(element, next);
+    kept.current = soundOf(element);
+    setHeard(kept.current);
+  };
+  const muted = sound.muted || sound.volume === 0;
+  const volume = muted ? 0 : sound.volume;
+  const setVolume = (to: number) => {
+    if (Number.isNaN(to)) return;
+    // Muted at nothing, its last volume left alone for Unmute.
+    if (to <= 0) change({ volume: sound.volume, muted: true });
+    else change({ volume: Math.min(1, to), muted: false });
+  };
+  const percent = Math.round(volume * 100);
+  const volumeProps: SliderProps = {
+    role: "slider",
+    tabIndex: 0,
+    "aria-label": "Volume",
+    "aria-valuemin": 0,
+    "aria-valuemax": 100,
+    "aria-valuenow": percent,
+    "aria-valuetext": `${String(percent)}%`,
+    onKeyDown: (event) => {
+      const moves: Record<string, number> = {
+        ArrowRight: percent + VOLUME_STEP,
+        ArrowUp: percent + VOLUME_STEP,
+        ArrowLeft: percent - VOLUME_STEP,
+        ArrowDown: percent - VOLUME_STEP,
+        Home: 0,
+        End: 100,
+      };
+      const to = moves[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      setVolume(to / 100);
     },
   };
 
@@ -390,8 +481,12 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
     cue,
     muted,
     toggleMute: () => {
-      if (element) setSound(element, !element.muted);
+      change(muted ? { volume: Math.max(HEARD_AT_LEAST, sound.volume), muted: false } : { volume: sound.volume, muted: true });
     },
+    volume,
+    setVolume,
+    volumeProps,
+    canSetVolume,
     fullScreen,
     toggleFullScreen,
   };

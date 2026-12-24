@@ -12,15 +12,30 @@ import { ApiProblem, LoadError, defineSite, mountApp } from "@/kernel";
 import { useFeatured } from "@/modules/featured/public";
 import { useVideo, useVideos, type PublicVideo } from "@/modules/media/public";
 
-/** A video of Media's, played from the bucket: a plain button, its state and its place. */
+/** A video of Media's, played from the bucket: plain buttons, its volume, its state and its place. */
 function Player({ video }: { video: PublicVideo }) {
-  const { videoRef, stageRef, props, state, toggle, position_ms } = useVideo(video);
+  const { videoRef, stageRef, props, state, toggle, position_ms, muted, toggleMute, volume, setVolume, canSetVolume } = useVideo(video);
   return (
     <div ref={stageRef}>
       <video ref={videoRef} width={320} height={180} {...props} />
       <button type="button" onClick={toggle}>
         {state === "playing" || state === "loading" ? "Pause" : "Play"}
       </button>
+      <button type="button" onClick={toggleMute}>
+        {muted ? "Unmute" : "Mute"}
+      </button>
+      {canSetVolume ? (
+        <input
+          type="range"
+          min={0}
+          max={100}
+          aria-label="Volume"
+          value={Math.round(volume * 100)}
+          onChange={(event) => {
+            setVolume(Number(event.target.value) / 100);
+          }}
+        />
+      ) : null}
       <p>State: {state}</p>
       <p>Seconds in: {Math.floor(position_ms / 1000)}</p>
     </div>

@@ -5,7 +5,7 @@
  * and its captions track are stand-ins: the page's events are fired by hand,
  * as a browser fires them, and the element's reads are what the test sets.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,16 +38,17 @@ const OTHER: PublicVideo = {
 
 let latest: VideoControls;
 
-function Probe({ video, onPlay }: { video: PublicVideo | null; onPlay?: (() => void) | undefined }) {
+function Probe({ video, onPlay, again }: { video: PublicVideo | null; onPlay?: (() => void) | undefined; again?: boolean }) {
   const controls = useVideo(video, { onPlay });
   useEffect(() => {
     latest = controls;
   });
-  const { stageRef, videoRef, props, seekProps } = controls;
+  const { stageRef, videoRef, props, seekProps, volumeProps } = controls;
   return (
     <div ref={stageRef} data-testid="stage">
-      <video data-testid="video" ref={videoRef} {...props} />
+      <video key={again ? "again" : "first"} data-testid="video" ref={videoRef} {...props} />
       <div data-testid="seek" {...seekProps} />
+      <div data-testid="volume" {...volumeProps} />
     </div>
   );
 }
@@ -528,6 +529,148 @@ describe("the sound", () => {
       element().muted = true;
     });
     expect(latest.muted).toBe(true);
+  });
+
+  it("sets how loud it is, within silence and full, and follows the page when it changes it", () => {
+    render(<Probe video={VIDEO} />);
+    expect(latest.volume).toBe(1);
+    act(() => {
+      latest.setVolume(0.4);
+    });
+    expect(element().volume).toBeCloseTo(0.4);
+    expect(latest.volume).toBeCloseTo(0.4);
+    act(() => {
+      latest.setVolume(7);
+    });
+    expect(latest.volume).toBe(1);
+    act(() => {
+      latest.setVolume(NaN);
+    });
+    expect(latest.volume).toBe(1);
+    act(() => {
+      element().volume = 0.25;
+      fire("volumechange");
+    });
+    expect(latest.volume).toBeCloseTo(0.25);
+  });
+
+  it("is at nothing while it's muted, and Unmute brings back how loud it was", () => {
+    render(<Probe video={VIDEO} />);
+    act(() => {
+      latest.setVolume(0.6);
+    });
+    act(() => {
+      latest.toggleMute();
+      fire("volumechange");
+    });
+    expect([latest.muted, latest.volume]).toEqual([true, 0]);
+    act(() => {
+      latest.toggleMute();
+      fire("volumechange");
+    });
+    expect(latest.muted).toBe(false);
+    expect(latest.volume).toBeCloseTo(0.6);
+  });
+
+  it("is muted by a slider taken to nothing, and unmuted by one raised", () => {
+    render(<Probe video={VIDEO} />);
+    act(() => {
+      latest.setVolume(0);
+    });
+    expect([element().muted, latest.muted, latest.volume]).toEqual([true, true, 0]);
+    act(() => {
+      latest.setVolume(0.3);
+    });
+    expect([element().muted, latest.muted]).toEqual([false, false]);
+    expect(latest.volume).toBeCloseTo(0.3);
+  });
+
+  it("can be heard after Unmute, even when a slider passed its quietest step on the way to nothing", () => {
+    render(<Probe video={VIDEO} />);
+    for (const level of [0.5, 0.01, 0]) {
+      act(() => {
+        latest.setVolume(level);
+      });
+    }
+    act(() => {
+      latest.toggleMute();
+    });
+    expect(latest.muted).toBe(false);
+    expect(latest.volume).toBeCloseTo(0.1);
+  });
+
+  it("draws a slider: its words and its keys", () => {
+    render(<Probe video={VIDEO} />);
+    const slider = screen.getByRole("slider", { name: "Volume" });
+    act(() => {
+      latest.setVolume(0.5);
+    });
+    expect(slider).toHaveAttribute("aria-valuemin", "0");
+    expect(slider).toHaveAttribute("aria-valuemax", "100");
+    expect(slider).toHaveAttribute("aria-valuenow", "50");
+    expect(slider).toHaveAttribute("aria-valuetext", "50%");
+    const now = () => slider.getAttribute("aria-valuenow");
+    const after = (key: string) => {
+      const kept = fireEvent.keyDown(slider, { key });
+      return [now(), kept];
+    };
+    expect(after("ArrowRight")).toEqual(["55", false]);
+    expect(after("ArrowUp")).toEqual(["60", false]);
+    expect(after("ArrowLeft")).toEqual(["55", false]);
+    expect(after("ArrowDown")).toEqual(["50", false]);
+    expect(after("End")).toEqual(["100", false]);
+    expect(after("Home")).toEqual(["0", false]);
+    expect(latest.muted).toBe(true);
+    // Another key is the page's own.
+    expect(after("Tab")).toEqual(["0", true]);
+  });
+
+  it("keeps how loud it was, and whether it was muted, for the next <video> the site draws", () => {
+    const { rerender } = render(<Probe key="kept" video={VIDEO} />);
+    const first = element();
+    act(() => {
+      latest.setVolume(0.3);
+    });
+    rerender(<Probe key="kept" video={OTHER} again />);
+    expect(element()).not.toBe(first);
+    expect(element().volume).toBeCloseTo(0.3);
+    expect(latest.volume).toBeCloseTo(0.3);
+    act(() => {
+      latest.toggleMute();
+    });
+    rerender(<Probe key="kept" video={VIDEO} />);
+    expect(element().muted).toBe(true);
+    expect([latest.muted, latest.volume]).toEqual([true, 0]);
+  });
+
+  it("says when the page can set it, and when it can't, as on an iPhone", async () => {
+    const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "volume");
+    const { unmount } = render(<Probe video={VIDEO} />);
+    await waitFor(() => {
+      expect(latest.canSetVolume).toBe(true);
+    });
+    unmount();
+    // An iPhone takes what was set, then puts it back at full in a later task.
+    let read = 1;
+    Object.defineProperty(HTMLMediaElement.prototype, "volume", {
+      configurable: true,
+      get: () => read,
+      set: (value: number) => {
+        read = value;
+        setTimeout(() => {
+          read = 1;
+        }, 5);
+      },
+    });
+    try {
+      render(<Probe video={VIDEO} />);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+      });
+      expect(latest.canSetVolume).toBe(false);
+    } finally {
+      if (own) Object.defineProperty(HTMLMediaElement.prototype, "volume", own);
+    }
   });
 });
 
