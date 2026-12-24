@@ -147,7 +147,20 @@ VM Website.
   has no second try and nothing notices a stall, and Cloudflare's guide keeps it for files under about 100 MB.
 - **The fix:** `contracts/uploads-in-parts.md`, approved by the owner ("Build it now"). Until it's on staging, videos
   under about 100 MB.
-  VM Website was asked for the two uploads' times in staging's logs; it was offline, so the message waits for it.
+- **Staging's own request log for those tries** (from VM Website, 2026-12-22, UTC; each stamp is a request's end): tickets at 15:42:29.974 and
+  15:42:57.693, each cancelled within half a second (the CORS refusals); tickets at 15:50:35.216 and 16:01:35.465 with no
+  finish and no cancel, the page loaded again at 16:01:15 and 16:26:10; the 72 MB video's ticket at 17:58:30.386 and its
+  finish at 17:58:54.283, after 7.27 seconds of its own, so its PUT took about 16.6 seconds, near 4.3 MB/s; a download's ticket at 19:01:24.140 and its file's
+  `POST /admin/files` at 19:01:25.491, `201`: the private bucket takes uploads too, so step 4 is done.
+- **Big files go in parts now** (decision 0115, #291 and #292, on staging since 2026-12-23, 4:43 PM Eastern): 16 MB at
+  a time, each sent again if it drops.
+- **It works** (the owner, 2026-12-23, about 6:40 PM Eastern, after being told staging was ready for the ~400 MB video:
+  "Just a heads up, the video upload now works"). From the same log, UTC: the ticket at 23:35:02.117; 20 calls to
+  `/parts`, all `200`, from 23:35:02.204 to 23:38:22.529; one finish, `201`, at 23:39:03.362. The whole took 4 minutes 2
+  seconds, about 1.4 MB/s, a third of the 72 MB video's speed the day before.
+- **It wasn't 400 MB:** each try asks for one part's link, so 20 calls are at most 20 parts of 16 MiB, 335.5 MB at the
+  most (over 318.8 MB if none was sent twice). It's the only upload in parts on staging so far, so nothing over
+  335.5 MB has been tried there; the limit is 500 MB. What ended the first ~400 MB one is still not known.
 
 Sources: [R2: configure CORS](https://developers.cloudflare.com/r2/buckets/cors/),
 [R2: public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/),
