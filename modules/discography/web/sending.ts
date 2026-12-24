@@ -21,13 +21,40 @@ export function refusal(status: number, code: string, detail: string): ApiProble
   return new ApiProblem({ type: `urn:mechframe:problem:${code}`, title: "Not uploaded", status, detail, code });
 }
 
+/** Gives a ticket up, and what landed on it. */
+function giveUp(uploadId: string): void {
+  void api.DELETE("/api/discography/admin/uploads/{upload_id}", { params: { path: { upload_id: uploadId } } }).catch(() => undefined);
+}
+
+/** A ticket for `file`, or an `AbortError` as soon as `signal` says so: a ticket that comes after that is given up. */
+function ticketFor(file: File, signal: AbortSignal) {
+  const asked = api.POST("/api/discography/admin/uploads", { body: { filename: file.name, size: file.size } }).then(({ data }) => {
+    if (!data) throw refusal(502, "kernel.unexpected_answer", "The site answered without a ticket.");
+    return data;
+  });
+  return new Promise<Awaited<typeof asked>>((resolve, reject) => {
+    const stop = () => {
+      reject(new DOMException("The upload was cancelled.", "AbortError"));
+      asked.then(
+        (late) => {
+          giveUp(late.id);
+        },
+        () => undefined,
+      );
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    asked.then(resolve, reject).finally(() => {
+      signal.removeEventListener("abort", stop);
+    });
+  });
+}
+
 /** `file` sent, and what `make` answers for its ticket. Refused here when it's too large, before anything is sent. */
 async function sendMaster(file: File, signal: AbortSignal, told: Told, make: (uploadId: string) => Promise<FullTrack | undefined>): Promise<FullTrack> {
   if (file.size > MAX_MASTER_BYTES) throw refusal(413, "discography.too_large", TOO_LARGE);
   if (file.size === 0) throw refusal(415, "discography.not_audio", NOT_AUDIO);
   signal.throwIfAborted();
-  const { data: ticket } = await api.POST("/api/discography/admin/uploads", { body: { filename: file.name, size: file.size } });
-  if (!ticket) throw refusal(502, "kernel.unexpected_answer", "The site answered without a ticket.");
+  const ticket = await ticketFor(file, signal);
   try {
     return await sendFile(ticket, file, {
       links: async (numbers) => {
@@ -53,7 +80,7 @@ async function sendMaster(file: File, signal: AbortSignal, told: Told, make: (up
     });
   } catch (error) {
     // A cancel, or anything refused after the ticket: the ticket and what landed go.
-    void api.DELETE("/api/discography/admin/uploads/{upload_id}", { params: { path: { upload_id: ticket.id } } }).catch(() => undefined);
+    giveUp(ticket.id);
     throw error instanceof UploadStopped ? refusal(422, "discography.upload_stopped", error.message) : error;
   }
 }

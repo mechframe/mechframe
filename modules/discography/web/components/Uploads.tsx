@@ -23,6 +23,8 @@ export type MasterUpload = {
 export type MasterUploads = {
   /** The one on its way for `key`. */
   of: (key: string) => MasterUpload | undefined;
+  /** Cancels what's on its way for `key` now, whatever a draw before had. */
+  stop: (key: string) => void;
   /** Sends `file`, its row told as it goes: what `send` answers, or null when it was cancelled. */
   run: (key: string, file: File, send: (signal: AbortSignal, told: Told) => Promise<FullTrack>) => Promise<FullTrack | null>;
 };
@@ -30,6 +32,7 @@ export type MasterUploads = {
 export function useMasterUploads(): MasterUploads {
   const [uploads, setUploads] = useState<(MasterUpload & { turn: number })[]>([]);
   const turns = useRef(0);
+  const going = useRef(new Map<number, { key: string; cancel: () => void }>());
 
   async function run(key: string, file: File, send: (signal: AbortSignal, told: Told) => Promise<FullTrack>): Promise<FullTrack | null> {
     const controller = new AbortController();
@@ -38,12 +41,17 @@ export function useMasterUploads(): MasterUploads {
       setUploads((all) => all.map((each) => (each.turn === turn ? { ...each, ...now } : each)));
     };
     const forget = () => {
+      going.current.delete(turn);
       setUploads((all) => all.filter((each) => each.turn !== turn));
     };
+    // While its track is being made a cancel can't stop it, so its row stays until that's answered.
+    // Parts that turn out never to have come aren't sent again then.
+    let made = false;
     const cancel = () => {
       controller.abort();
-      forget();
+      if (!made) forget();
     };
+    going.current.set(turn, { key, cancel });
     setUploads((all) => [...all, { key, turn, name: file.name, bytes: file.size, sent: 0, waiting: false, finishing: false, cancel }]);
     try {
       return await send(controller.signal, {
@@ -54,6 +62,7 @@ export function useMasterUploads(): MasterUploads {
           change({ waiting });
         },
         finishing: (finishing) => {
+          made = finishing;
           change({ finishing });
         },
       });
@@ -65,7 +74,11 @@ export function useMasterUploads(): MasterUploads {
     }
   }
 
-  return { of: (key) => uploads.find((each) => each.key === key), run };
+  function stop(key: string) {
+    for (const each of [...going.current.values()]) if (each.key === key) each.cancel();
+  }
+
+  return { of: (key) => uploads.find((each) => each.key === key), stop, run };
 }
 
 /** A song's upload: its name, its bar, how far it's got, and Cancel until the bucket has it. */

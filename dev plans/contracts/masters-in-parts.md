@@ -34,11 +34,11 @@ All under `discography.release.manage`, as the upload routes are now.
 
 ## 3. Data
 
-No migration. A master's key is `discography/masters/<id>/<random>.<ext>` in the private bucket, as now, the id the upload's own. A ticket never spent is pruned by the kernel.
+No migration. A master's key is `discography/masters/<id>/<random>.<ext>` in the private bucket, as now, the id a UUID made for each upload, not its ticket's. The kernel deletes every ticket a day after it was made, spent or not: an unspent one takes its file with it, and a spent one's master is the track's and stays.
 
 ## 4. Files
 
-discography: `router.py`, `schemas.py`, `service.py`, `jobs.py`, `__init__.py` (its `BODY_LIMITS` go), `web/api.ts`, `web/singles.ts`, `web/module.web.ts`, `web/pages/AdminRelease.tsx`, `web/pages/AdminTracks.tsx`, `MODULE.md`, `CHANGELOG.md`, tests. Decision 0117, amending 0070's item 2 (60 MB). The generated files. No kernel change.
+discography: `router.py`, `schemas.py`, `service.py`, `jobs.py`, `__init__.py` (its `BODY_LIMITS` go), `web/api.ts`, `web/singles.ts`, `web/module.web.ts`, `web/pages/AdminRelease.tsx`, `web/pages/AdminTracks.tsx`, `MODULE.md`, `CHANGELOG.md`, tests. Decision 0117, amending 0070's item 2 (60 MB). The generated files. No kernel change, but it needs the kernel's uploads in parts: `requires.kernel` is `^0.1.0-dev.11`.
 
 ## 5. Conventions this follows
 
@@ -47,7 +47,7 @@ Decisions 0080, 0081 and 0115; `uploads-in-parts.md`; media's `videos.py` and `v
 ## 6. Non-goals
 
 - Tracks over 60 minutes, M4A or ALAC. Letting visitors download the original.
-- Any change at Cloudflare: the private bucket's policy already allows what Downloads sends in parts.
+- Any change at Cloudflare for a site with Downloads: the private bucket's CORS policy already allows what it sends in parts. A site with discography and no Downloads needs the same rule, PUT from the site's address, or the browser blocks each upload (decision 0080).
 
 ## 7. Acceptance
 

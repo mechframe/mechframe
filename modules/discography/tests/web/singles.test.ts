@@ -13,7 +13,7 @@ import type { FullTrack, TrackAudio } from "../../web/api";
 import { ACCEPT, MANAGE, MAX_MASTER_BYTES, NOT_AUDIO, TOO_LARGE } from "../../web/api";
 import discography from "../../web/module.web";
 import uploader from "../../web/singles";
-import { BUCKET, Bucket, TICKET, UPLOADS, fakeBucket, put, ticket } from "./bucket";
+import { BUCKET, Bucket, TICKET, UPLOADS, fakeBucket, put, ticket, ticketInParts } from "./bucket";
 
 const ID = "21111111-1111-4111-8111-111111111111";
 const RELEASE = "11111111-1111-4111-8111-111111111111";
@@ -118,17 +118,21 @@ describe("Upload a track, the offer (refs.upload)", () => {
 
 const SINGLES = "/api/discography/admin/singles";
 
-/** The site: a ticket for each file, and `answer` for the single made with it. Keeps what it was sent. */
-function site(answer: { status: number; body: unknown } = { status: 201, body: fullTrack() }) {
+/** The site: a ticket for each file, once `ready`, a link for each part asked for, and `answer` for the single made with it. Keeps what it was sent. */
+function site(answer: { status: number; body: unknown } = { status: 201, body: fullTrack() }, given = ticket(), ready: Promise<void> = Promise.resolve()) {
   const sent: { route: string; body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (request: Request) => {
       const route = `${request.method} ${new URL(request.url).pathname}`;
       const text = await request.text();
-      sent.push({ route, body: text ? (JSON.parse(text) as unknown) : null });
+      const body = text ? (JSON.parse(text) as unknown) : null;
+      sent.push({ route, body });
+      if (route === `POST ${UPLOADS}`) await ready;
+      const numbers = (body as { numbers?: number[] } | null)?.numbers ?? [];
       const answers: Record<string, { status: number; body: unknown }> = {
-        [`POST ${UPLOADS}`]: { status: 201, body: ticket() },
+        [`POST ${UPLOADS}`]: { status: 201, body: given },
+        [`POST ${UPLOADS}/${TICKET}/parts`]: { status: 200, body: { links: numbers.map((number) => ({ number, url: `${BUCKET}?partNumber=${String(number)}` })) } },
         [`POST ${SINGLES}`]: answer,
         [`DELETE ${UPLOADS}/${TICKET}`]: { status: 204, body: null },
       };
@@ -153,6 +157,7 @@ describe("Upload a track, the file sent (0.1.9, decision 0117)", () => {
       expect(Bucket.puts).toHaveLength(1);
     });
     expect(put().url).toBe(BUCKET);
+    expect(put().headers).toEqual({ "content-type": "audio/wav" });
     expect(sent).toEqual([{ route: `POST ${UPLOADS}`, body: { filename: "Night Drive.wav", size: 3000 } }]);
     put().progress(1200);
     expect(told.at(-1)).toBe(1200);
@@ -204,6 +209,46 @@ describe("Upload a track, the file sent (0.1.9, decision 0117)", () => {
     const before = sent.length;
     await expect(uploader.upload(file(), () => undefined, cancel.signal)).rejects.toMatchObject({ name: "AbortError" });
     expect(sent).toHaveLength(before);
+  });
+
+  it("asks a link for each part of a big file, sends each its own bytes, and makes the single once they're all up", async () => {
+    const sent = site(undefined, ticketInParts(4, 3));
+    const told: number[] = [];
+    const big = new File([new Uint8Array(10)], "Night Drive.wav", { type: "audio/wav" });
+    await expect(uploader.upload(big, (bytes) => told.push(bytes), new AbortController().signal)).resolves.toEqual({ id: ID, title: "Night Drive" });
+
+    const asked = sent.filter((each) => each.route === `POST ${UPLOADS}/${TICKET}/parts`).flatMap((each) => (each.body as { numbers: number[] }).numbers);
+    expect(asked.sort()).toEqual([1, 2, 3]);
+    const parts = Bucket.puts.map((each) => ({ url: each.url, size: each.size, headers: each.headers })).sort((a, b) => a.url.localeCompare(b.url));
+    expect(parts).toEqual([4, 4, 2].map((size, index) => ({ url: `${BUCKET}?partNumber=${String(index + 1)}`, size, headers: {} })));
+    expect(sent.at(-1)).toEqual({ route: `POST ${SINGLES}`, body: { upload_id: TICKET } });
+    expect(told.at(-1)).toBe(10);
+  });
+
+  it("stops at once when it's cancelled before its ticket has come, and gives up the one that comes late (CodeRabbit on #297)", async () => {
+    let come: () => void = () => undefined;
+    const sent = site(
+      undefined,
+      ticket(),
+      new Promise((resolve) => {
+        come = resolve;
+      }),
+    );
+    const cancel = new AbortController();
+    const sending = uploader.upload(file(), () => undefined, cancel.signal);
+    const stopped = expect(sending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    cancel.abort();
+    await stopped;
+    expect(sent).toHaveLength(1);
+
+    come();
+    await vi.waitFor(() => {
+      expect(sent.at(-1)?.route).toBe(`DELETE ${UPLOADS}/${TICKET}`);
+    });
+    expect(Bucket.puts).toEqual([]);
   });
 
   it("tells the picker's row when the connection drops, sends the file again, and says when it goes on", async () => {

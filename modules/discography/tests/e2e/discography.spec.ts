@@ -11,7 +11,7 @@
 // contract §7), and its track's page with the player's bar. Nothing loads from
 // SoundCloud until Play is pressed. Each board and page has nothing serious for axe,
 // in both themes, at 1440 and at a phone's 390. No track is uploaded here: `uploads.spec.ts` uploads one, and
-// featured's spec one from its picker.
+// featured's spec uploads one from its picker.
 import { randomBytes } from "node:crypto";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";

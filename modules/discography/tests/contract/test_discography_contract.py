@@ -612,6 +612,12 @@ async def test_a_big_song_goes_in_parts_and_a_spend_names_the_one_missing(
     assert early.status_code == 409, early.text
     assert (early.json()["code"], early.json()["missing"]) == ("kernel.upload_missing", [2])
 
+    # One that landed short isn't the part (moto checks no signature): it's named, and sent again.
+    await put(await browser.part(given["id"], 2), data[PART:-1])
+    short = await browser.http.post(spend, json={"upload_id": given["id"]})
+    assert (short.status_code, short.json()["code"]) == (409, "kernel.upload_missing"), short.text
+    assert short.json()["missing"] == [2]
+
     await put(await browser.part(given["id"], 2), data[PART:])
     made = await browser.http.post(spend, json={"upload_id": given["id"]})
     assert made.status_code == 201, made.text

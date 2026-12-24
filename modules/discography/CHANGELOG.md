@@ -5,8 +5,8 @@
 - A song's file may be 500 MB, up from 60, and goes straight to the private bucket, one over 16 MB in parts (decision 0117, `dev plans/contracts/masters-in-parts.md`, approved 2026-12-24; the owner, on staging). A part that drops is sent again. No migration.
 - **Changed:** `POST /admin/releases/{id}/tracks/upload`, `POST /admin/singles` and `PUT /admin/tracks/{id}/audio` take `{upload_id}` in place of a multipart file. New, all for `discography.release.manage`: `POST /admin/uploads` (`{filename, size}`, a ticket), `POST /admin/uploads/{id}/parts` and `DELETE /admin/uploads/{id}`. discography lists no `BODY_LIMITS` now.
 - **Changed:** a song over an hour, at a rate MP3 can't hold, or that breaks off is a failed track with the reason on it, a single kept as a draft; it was refused before a track was made. A file that isn't audio at all still makes none (415).
-- A track's title from the file's tags comes with its stream file, unless someone changed it meanwhile. A single keeps its file's name, as before.
-- Music's album editor and Tracks show each upload's bar, percent and Cancel, and "Connection dropped. Trying again."; Save and Publish work meanwhile. Files for a release go one after another, each cancelled alone or all at once. On Tracks a new file goes on while another track is picked.
+- A track's title from the file's tags comes with its stream file, by Try again too, unless someone changed it meanwhile. A single keeps its file's name, as before.
+- Music's album editor and Tracks show each upload's bar, percent and Cancel, and "Connection dropped. Trying again."; Save and Publish work meanwhile. Files for a release go one after another, each cancelled alone or all at once, save one whose track is already being made. On Tracks a new file goes on while another track is picked.
 - "Upload a track" on Players says when its connection drops too (`RefUploader`'s `waiting`).
 - Requires the kernel `^0.1.0-dev.11`: run `mechframe upgrade kernel` first. The private bucket's CORS policy must allow PUT from the site's address, as downloads needs.
 

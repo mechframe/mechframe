@@ -964,7 +964,7 @@
     "/api/discography/admin/releases/{release_id}/tracks/upload": {
       "post": {
         "summary": "Upload Track",
-        "description": "A track from a sent file, titled from its name until the job reads its\ntags, its stream made by that job. 415 when the file isn't audio, 409\n`kernel.upload_missing` until it has all landed.",
+        "description": "A track from a sent file, titled from its name until the job reads its\ntags, its stream made by that job. 415 when the file isn't audio; 409\n`kernel.upload_missing` until it has all landed, `missing` naming the parts\nthat aren't there or aren't their full length, to send again.",
         "operationId": "upload_track_api_discography_admin_releases__release_id__tracks_upload_post",
         "parameters": [
           {
@@ -1025,7 +1025,7 @@
     "/api/discography/admin/singles": {
       "post": {
         "summary": "Upload Single",
-        "description": "A single from a sent file (0.1.6): a draft release and its one track,\nnamed after the file without its extension, put on the site by the job once\nits stream file is made. 415 when the file isn't audio, and then no release\nis made; 409 `kernel.upload_missing` until it has all landed.",
+        "description": "A single from a sent file (0.1.6): a draft release and its one track,\nnamed after the file without its extension, put on the site by the job once\nits stream file is made. 415 when the file isn't audio, and then no release\nis made; 409 `kernel.upload_missing` until it has all landed, `missing`\nnaming the parts that aren't there or aren't their full length, to send\nagain.",
         "operationId": "upload_single_api_discography_admin_singles_post",
         "requestBody": {
           "content": {
@@ -1314,7 +1314,7 @@
     "/api/discography/admin/tracks/{track_id}/audio": {
       "put": {
         "summary": "Replace Audio",
-        "description": "A new master, from a sent file: the old stream plays until the new one is\nready. 415 when the file isn't audio, and then nothing changes.",
+        "description": "A new master, from a sent file: the old stream plays until the new one is\nready. 415 when the file isn't audio, and then nothing changes; 409\n`kernel.upload_missing` until it has all landed, `missing` naming the parts\nthat aren't there or aren't their full length, to send again.",
         "operationId": "replace_audio_api_discography_admin_tracks__track_id__audio_put",
         "parameters": [
           {
@@ -3041,7 +3041,7 @@
           "url"
         ],
         "title": "MasterPartLink",
-        "description": "Where one part is PUT, with no headers of its own."
+        "description": "Where one part is PUT, with no headers of its own: the link is signed\nfor that part alone, at its exact length."
       },
       "MasterPartLinks": {
         "properties": {

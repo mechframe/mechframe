@@ -296,8 +296,9 @@ async def upload_track(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """A track from a sent file, titled from its name until the job reads its
-    tags, its stream made by that job. 415 when the file isn't audio, 409
-    `kernel.upload_missing` until it has all landed."""
+    tags, its stream made by that job. 415 when the file isn't audio; 409
+    `kernel.upload_missing` until it has all landed, `missing` naming the parts
+    that aren't there or aren't their full length, to send again."""
     track = await service.upload_track(db, release_id, body.upload_id, by=user.id)
     shown = await service.full_track(db, track)
     await db.commit()
@@ -311,7 +312,9 @@ async def upload_single(
     """A single from a sent file (0.1.6): a draft release and its one track,
     named after the file without its extension, put on the site by the job once
     its stream file is made. 415 when the file isn't audio, and then no release
-    is made; 409 `kernel.upload_missing` until it has all landed."""
+    is made; 409 `kernel.upload_missing` until it has all landed, `missing`
+    naming the parts that aren't there or aren't their full length, to send
+    again."""
     track = await service.upload_single(db, body.upload_id, by=user.id)
     shown = await service.full_track(db, track)
     await db.commit()
@@ -367,7 +370,9 @@ async def replace_audio(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """A new master, from a sent file: the old stream plays until the new one is
-    ready. 415 when the file isn't audio, and then nothing changes."""
+    ready. 415 when the file isn't audio, and then nothing changes; 409
+    `kernel.upload_missing` until it has all landed, `missing` naming the parts
+    that aren't there or aren't their full length, to send again."""
     track = await service.replace_audio(db, track_id, body.upload_id, by=user.id)
     shown = await service.full_track(db, track)
     await db.commit()

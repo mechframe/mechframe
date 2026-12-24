@@ -59,6 +59,15 @@ function routed(answers: Answers) {
   return sent;
 }
 
+/** An answer the test gives when it's ready to. */
+function later() {
+  let give: (answer: Answer) => void = () => undefined;
+  const answer = new Promise<Answer>((resolve) => {
+    give = resolve;
+  });
+  return { answer: () => answer, give };
+}
+
 beforeEach(fakeBucket);
 
 afterEach(() => {
@@ -530,6 +539,88 @@ describe("the album editor", () => {
     expect(sent.some((each) => each.url.endsWith("/tracks/upload"))).toBe(false);
   });
 
+  it("keeps the song that's finishing when the rest are cancelled, as its track is being made (cubic on #297)", async () => {
+    Bucket.held = true;
+    const made = later();
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: made.answer });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("One.wav", "Two.wav", "Three.wav");
+    act(() => {
+      put().land();
+    });
+    expect(await screen.findByText("Finishing…")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel all 3" }));
+    expect(screen.getByRole("progressbar", { name: "Uploading One.wav" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Cancel all/ })).toBeNull();
+    expect(screen.queryByText(/more after it/)).toBeNull();
+
+    made.give({ status: 201, body: fullTrack({ title: "One" }) });
+    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar", { name: /^Uploading/ })).toBeNull();
+    expect(Bucket.puts).toHaveLength(1);
+    expect(sent.some((each) => each.method === "DELETE")).toBe(false);
+  });
+
+  it("stops the song on its way once the release is deleted, though the list moved on meanwhile (CodeRabbit on #297)", async () => {
+    Bucket.held = true;
+    const gone = later();
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "One" }) },
+      [`DELETE ${ONE}`]: gone.answer,
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("One.wav", "Two.wav", "Three.wav");
+    await userEvent.click(screen.getByRole("button", { name: "Delete release" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete release" }));
+    act(() => {
+      put().land();
+    });
+    await waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    gone.give({ status: 204 });
+    await waitFor(() => {
+      expect(put(1).aborted).toBe(true);
+    });
+    expect(await screen.findByText("Unified Vibration is deleted.")).toBeInTheDocument();
+    expect(Bucket.puts).toHaveLength(2);
+    expect(sent.filter((each) => each.url.endsWith("/tracks/upload"))).toHaveLength(1);
+  });
+
+  it("shows a song that went up while Unpublish waited, though its answer was read before it (CodeRabbit on #297)", async () => {
+    Bucket.held = true;
+    const asked = later();
+    let made = false;
+    const grown = [...full().tracks, track({ id: "71111111-1111-4111-8111-111111111111", number: 3, title: "New One" })];
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: made ? full({ tracks: grown }) : full({ status: "published" }) }),
+      [`POST ${ONE}/tracks/upload`]: () => {
+        made = true;
+        return { status: 201, body: fullTrack({ title: "New One" }) };
+      },
+      [`POST ${ONE}/unpublish`]: asked.answer,
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("New One.wav");
+    await userEvent.click(screen.getByRole("button", { name: "Unpublish" }));
+    act(() => {
+      put().land();
+    });
+    await waitFor(() => {
+      expect(sent.some((each) => each.url.endsWith("/tracks/upload"))).toBe(true);
+    });
+    // Time for a read that didn't wait to be answered before Unpublish is.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    asked.give({ status: 200, body: full() });
+    expect(await screen.findByText("The release is a draft again.")).toBeInTheDocument();
+    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+    expect(await screen.findByText("New One")).toBeInTheDocument();
+  });
+
   it("says a file that was refused by its name, and takes the ones after it (0.1.9)", async () => {
     let asked = 0;
     routed({
@@ -778,6 +869,35 @@ describe("the Tracks board", () => {
     expect(await screen.findByText(`The file for ${silent.title} is up. Its stream file is being made.`)).toBeInTheDocument();
     expect(await json(sent.find((each) => each.method === "PUT") as Request)).toEqual({ upload_id: TICKET });
     expect(screen.getByRole("button", { name: "Replace the file" })).toBeEnabled();
+  });
+
+  it("gives the new file to its panel, opened again from another track's just before it's up (0.1.9)", async () => {
+    const other = fullTrack();
+    const made = { ...silent, version: 2, audio: audio({ state: "processing", plays_from: null, percent: 0, stream_url: null }) };
+    const up = later();
+    const again = later();
+    let reads = 0;
+    routed({
+      [LIST]: { status: 200, body: { items: [other, silent], next_cursor: null, total: 2, releases: 1 } },
+      [`GET ${TRACK}`]: () => ((reads += 1) === 1 ? { status: 200, body: silent } : again.answer()),
+      [`GET /api/discography/admin/tracks/${T1}`]: { status: 200, body: other },
+      [`PUT ${TRACK}/audio`]: up.answer,
+    });
+    renderApp({ path: `/admin/music/tracks?track=${T2}`, modules: [discography], session: editor });
+
+    await userEvent.upload(await screen.findByLabelText("Upload a file", { selector: "input" }), new File(["RIFF"], "v2.wav", { type: "audio/wav" }));
+    expect(await screen.findByText("Finishing…")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Gather Around" }));
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Gather Around");
+    });
+    await userEvent.click(screen.getByRole("button", { name: silent.title }));
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(silent.title);
+    });
+    up.give({ status: 200, body: made });
+    expect(await screen.findByText(`The file for ${silent.title} is up. Its stream file is being made.`)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Replace the file" })).toBeEnabled();
   });
 
   it("refuses a replacement over 500 MB before it's sent", async () => {

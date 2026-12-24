@@ -42,7 +42,7 @@ class Store:
         return storage.StoredFile(key, len(body), content_type, False)
 
     async def signed_put(
-        self, key: str, *, content_type: str, size: int, filename: str | None, **_: Any
+        self, key: str, *, content_type: str, size: int, filename: str | None = None, **_: Any
     ) -> storage.SignedPut:
         named = storage._attachment(filename)
         return storage.SignedPut(

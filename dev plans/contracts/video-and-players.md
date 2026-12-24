@@ -108,7 +108,7 @@ PRs 1 to 3 touch the kernel files the side lane may also touch: it's told before
 ## 6. Non-goals
 
 - Transcoding, resizing or re-encoding video; live streams; an upload carried on after its page is closed or reloaded. (Uploads in parts were a non-goal here until 2026-12-22, when the kernel gained them: `uploads-in-parts.md`, decision 0115. Media takes them in 0.2.9; before it, a failed upload is sent again whole.)
-- Audio straight to the bucket: a master stays 60 MB through the app. (A non-goal until 2026-12-24: discography 0.1.9 sends a master in parts, up to 500 MB, by `masters-in-parts.md`, decision 0117.)
+- Audio straight to the bucket was a non-goal here until 2026-12-24, a master staying 60 MB through the app. No longer: discography 0.1.9 sends one in parts, up to 500 MB (`masters-in-parts.md`, decision 0117).
 - Uploads by visitors or members.
 - Replacing a video's file (delete and upload again); more than one captions file, or captions in another language than the site's.
 - A video placed by any module but featured, or "Used in" for tracks and releases.

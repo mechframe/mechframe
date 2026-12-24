@@ -9,6 +9,8 @@ export const UPLOADS = "/api/discography/admin/uploads";
 export const TICKET = "91111111-1111-4111-8111-111111111111";
 export const BUCKET = "https://bucket.mechframe.test/discography/uploads/one";
 
+type Ticket = { id: string; url: string | null; headers: Record<string, string>; expires_at: string; parts: { size: number; count: number } | null };
+
 export class Bucket {
   static puts: Bucket[] = [];
   static drops = 0;
@@ -20,14 +22,15 @@ export class Bucket {
   onabort: (() => void) | null = null;
   url = "";
   size = 0;
+  headers: Record<string, string> = {};
   aborted = false;
 
   open(_method: string, url: string): void {
     this.url = url;
   }
 
-  setRequestHeader(): void {
-    return undefined;
+  setRequestHeader(name: string, value: string): void {
+    this.headers[name] = value;
   }
 
   send(body: Blob): void {
@@ -72,6 +75,11 @@ export function fakeBucket(): void {
 }
 
 /** What `POST /admin/uploads` answers for a file sent whole. */
-export function ticket() {
+export function ticket(): Ticket {
   return { id: TICKET, url: BUCKET, headers: { "content-type": "audio/wav" }, expires_at: "2027-01-01T00:00:00Z", parts: null };
+}
+
+/** And for one sent in parts of `size` bytes: no address of its own, as each part has one. */
+export function ticketInParts(size: number, count: number): Ticket {
+  return { ...ticket(), url: null, headers: {}, parts: { size, count } };
 }

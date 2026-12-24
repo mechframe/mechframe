@@ -159,6 +159,8 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
   // a save waits for it, then reads what it answered (CodeRabbit on #145).
   const savedNow = useRef(saved);
   const inflight = useRef<Promise<FullRelease> | null>(null);
+  // And Publish or Unpublish, still waiting for its answer.
+  const changing = useRef<Promise<void> | null>(null);
   useLayoutEffect(() => {
     formNow.current = form;
     savedNow.current = saved;
@@ -205,9 +207,9 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_RELEASES] });
   }
 
-  /** Once a save that's waiting is answered: read during one, a new track would be lost to its answer. */
+  /** Once a save, Publish or Unpublish that's waiting is answered: read during one, a new track would be lost to its answer. */
   async function reread() {
-    while (inflight.current) await inflight.current.catch(() => undefined);
+    for (let waiting = inflight.current ?? changing.current; waiting; waiting = inflight.current ?? changing.current) await waiting.catch(() => undefined);
     await queryClient.invalidateQueries({ queryKey: ["get", RELEASE, { params: { path: { release_id: saved.id } } }] });
     void queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
     void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
@@ -316,24 +318,36 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     keep(answer);
   }
 
+  /** What Publish or Unpublish answers, taken in over the release as `held`; a read again waits for it. */
+  async function takeStatus(answer: Promise<{ data?: FullRelease | undefined }>, held: FullRelease) {
+    const run = answer.then(({ data }) => {
+      if (!data) throw new Error("The site answered without the release.");
+      remember(data);
+      adopt(data, held);
+    });
+    changing.current = run;
+    try {
+      await run;
+    } finally {
+      if (changing.current === run) changing.current = null;
+    }
+  }
+
   async function publish(schedule: boolean) {
     if (schedule && !at) throw new Error("Choose its release day.");
     const release = dirty || inflight.current ? await save() : savedNow.current;
-    const { data } = await api.POST("/api/discography/admin/releases/{release_id}/publish", {
-      params: { path: { release_id: release.id } },
-      body: schedule ? { at: new Date(at).toISOString() } : {},
-    });
-    if (!data) throw new Error("The site answered without the release.");
-    remember(data);
-    adopt(data, release);
+    await takeStatus(
+      api.POST("/api/discography/admin/releases/{release_id}/publish", {
+        params: { path: { release_id: release.id } },
+        body: schedule ? { at: new Date(at).toISOString() } : {},
+      }),
+      release,
+    );
     setScheduling(false);
   }
 
   async function unpublish() {
-    const { data } = await api.POST("/api/discography/admin/releases/{release_id}/unpublish", { params: { path: { release_id: saved.id } } });
-    if (!data) throw new Error("The site answered without the release.");
-    remember(data);
-    adopt(data, saved);
+    await takeStatus(api.POST("/api/discography/admin/releases/{release_id}/unpublish", { params: { path: { release_id: saved.id } } }), saved);
   }
 
   async function remove() {
@@ -375,10 +389,11 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     if (taken) toast({ tone: "success", text: taken === 1 ? "The track is up. Its stream file is being made." : `${String(taken)} tracks are up. Their stream files are being made.` });
   }
 
-  /** The file on its way and the ones after it given up; what's up already stays. */
+  /** The file on its way and the ones after it given up; what's up already stays, and so does one whose track is being made. */
   function stopUploads() {
     turnNow.current?.abort();
-    uploading?.cancel();
+    uploads.stop(saved.id);
+    setLeft((now) => Math.min(now, 1));
   }
 
   /** By id: the form's order may hold a track the server no longer shows (CodeRabbit on #145). */

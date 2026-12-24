@@ -22,5 +22,5 @@
   - A site's private bucket needs the CORS rule downloads already asks for: PUT from the site's address (decision 0080). A site with discography and no downloads adds it.
   - The job makes a 500 MB master's stream file well inside its 30 minutes: 117 seconds for 30.3 minutes of WAV on the owner's PC (2026-12-24), another program working beside it. It reads the file from disk in blocks, so its memory doesn't grow with the song: the process stayed under 182 MB. It needs the disk for the master and its stream file while it runs, about 560 MB for that one.
   - A client written against the multipart routes stops working: `{upload_id}` replaces the file. Only MechFrame's own web and featured's picker called them.
-  - The take-back of a master whose upload didn't commit (0.1.3) goes: an unspent ticket's file is the kernel's to prune.
+  - The take-back of a master whose upload didn't commit (0.1.3) goes. `kernel.prune_uploads` deletes every ticket a day after it was made, spent or not, and what its own key still holds, so a file that never became a track's goes with its ticket.
 - **See:** `dev plans/contracts/masters-in-parts.md`; `modules/discography/backend/discography/service.py`; `modules/discography/web/sending.ts`; decisions 0054, 0070, 0080, 0081 and 0115.

@@ -247,7 +247,8 @@ class MasterTicket(Answer):
 
 
 class MasterPartLink(Answer):
-    """Where one part is PUT, with no headers of its own."""
+    """Where one part is PUT, with no headers of its own: the link is signed
+    for that part alone, at its exact length."""
 
     number: int
     url: str

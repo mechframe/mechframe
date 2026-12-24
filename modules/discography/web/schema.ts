@@ -335,8 +335,9 @@ export interface paths {
         /**
          * Upload Track
          * @description A track from a sent file, titled from its name until the job reads its
-         *     tags, its stream made by that job. 415 when the file isn't audio, 409
-         *     `kernel.upload_missing` until it has all landed.
+         *     tags, its stream made by that job. 415 when the file isn't audio; 409
+         *     `kernel.upload_missing` until it has all landed, `missing` naming the parts
+         *     that aren't there or aren't their full length, to send again.
          */
         post: operations["upload_track_api_discography_admin_releases__release_id__tracks_upload_post"];
         delete?: never;
@@ -359,7 +360,9 @@ export interface paths {
          * @description A single from a sent file (0.1.6): a draft release and its one track,
          *     named after the file without its extension, put on the site by the job once
          *     its stream file is made. 415 when the file isn't audio, and then no release
-         *     is made; 409 `kernel.upload_missing` until it has all landed.
+         *     is made; 409 `kernel.upload_missing` until it has all landed, `missing`
+         *     naming the parts that aren't there or aren't their full length, to send
+         *     again.
          */
         post: operations["upload_single_api_discography_admin_singles_post"];
         delete?: never;
@@ -418,7 +421,9 @@ export interface paths {
         /**
          * Replace Audio
          * @description A new master, from a sent file: the old stream plays until the new one is
-         *     ready. 415 when the file isn't audio, and then nothing changes.
+         *     ready. 415 when the file isn't audio, and then nothing changes; 409
+         *     `kernel.upload_missing` until it has all landed, `missing` naming the parts
+         *     that aren't there or aren't their full length, to send again.
          */
         put: operations["replace_audio_api_discography_admin_tracks__track_id__audio_put"];
         post?: never;
@@ -990,7 +995,8 @@ export interface components {
         };
         /**
          * MasterPartLink
-         * @description Where one part is PUT, with no headers of its own.
+         * @description Where one part is PUT, with no headers of its own: the link is signed
+         *     for that part alone, at its exact length.
          */
         MasterPartLink: {
             /** Number */

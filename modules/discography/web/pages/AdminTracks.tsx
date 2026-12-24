@@ -275,7 +275,7 @@ export default function AdminTracks() {
                 setPending(null);
               }}
               onGone={() => {
-                uploads.of(picked)?.cancel();
+                uploads.stop(picked);
                 go("");
               }}
               upload={uploads.of(picked)}
@@ -553,15 +553,13 @@ function TrackEditor({
     while (inflight.current) await inflight.current.catch(() => undefined);
     if (savedNow.current.version < track.version) adopt(track);
   }
+  // Let go of in the same step: a panel that closes does so before the next one, opened with it, says it's here.
   useLayoutEffect(() => {
     takerRef.current = { id: saved.id, take };
-  });
-  useEffect(
-    () => () => {
+    return () => {
       takerRef.current = null;
-    },
-    [takerRef],
-  );
+    };
+  });
 
   function pickFile(list: FileList | null) {
     const picked = list?.[0];
