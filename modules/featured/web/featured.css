@@ -3,9 +3,12 @@
    target size); a row wraps onto a second line on a phone. Its lines take the font's
    own height, as the boards' do (VM Website's board check of 0.2.0, F1 and F2). */
 
+/* One column that may be narrower than what's in it: a line kept on one line is cut short, where an
+ * `auto` column would grow to hold all of it, past a phone's edge (F8). */
 .mf-featured-panel,
 .mf-featured-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--mf-space-5);
   min-width: 0;
 }
