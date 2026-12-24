@@ -147,16 +147,21 @@ class Worker:
             return []
         owners = await self._owners()
         now = clock.now()
+        # Read once, whatever the plan: as a subquery, Postgres may run it again for
+        # each row it checks, and each run skips the rows just taken and takes the
+        # next ones, past the limit, with no slot to run them in.
         due = (
             select(JobRow.id)
             .where(self._claimable(owners, now))
             .order_by(JobRow.run_at, JobRow.created_at)
             .limit(limit)
             .with_for_update(skip_locked=True)
+            .cte("due")
+            .prefix_with("MATERIALIZED")
         )
         statement = (
             update(JobRow)
-            .where(JobRow.id.in_(due))
+            .where(JobRow.id.in_(select(due.c.id)))
             .values(
                 state="running",
                 locked_until=now + timedelta(seconds=self.lease),
