@@ -692,9 +692,33 @@ describe("the sound", () => {
     }
     const { rerender } = render(<Quiet />);
     expect(screen.getByText("Muted")).toBeInTheDocument();
+    // A browser says so of the `muted` it was drawn with too, once the page is listening
+    // (seen in Chromium; CodeRabbit on #297). jsdom doesn't.
+    fire("volumechange");
+    expect(screen.getByText("Muted")).toBeInTheDocument();
     rerender(<Quiet next />);
     expect(element().muted).toBe(false);
     expect(screen.getByText("Heard")).toBeInTheDocument();
+  });
+
+  it("gives the next <video> the viewer's own mute, though it's how the first one began", () => {
+    function Quiet({ next }: { next?: boolean }) {
+      const { videoRef, props, muted, toggleMute } = useVideo(VIDEO);
+      return (
+        <>
+          <video key={next ? "next" : "first"} data-testid="video" ref={videoRef} muted={!next} {...props} />
+          <button onClick={toggleMute}>{muted ? "Unmute" : "Mute"}</button>
+        </>
+      );
+    }
+    const { rerender } = render(<Quiet />);
+    for (const name of ["Unmute", "Mute"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      fire("volumechange");
+    }
+    rerender(<Quiet next />);
+    expect(element().muted).toBe(true);
+    expect(screen.getByRole("button", { name: "Unmute" })).toBeInTheDocument();
   });
 
   it("says when the page can set it, and when it can't, as on an iPhone", async () => {

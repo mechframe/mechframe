@@ -1,5 +1,9 @@
 # Changelog: media
 
+## 0.2.12
+
+- Fixed: a `<video muted>` that the same `useVideo` player swapped for another one muted that one too, though the viewer had touched nothing. A browser tells the page of the mute it was drawn with as it does of a change, so it was kept as theirs (0.2.11; CodeRabbit on #297, seen in Chromium). What the viewer sets is still kept.
+
 ## 0.2.11
 
 - Added: a volume control for a site's own video player (the owner, 2026-12-24: the button only muted). `useVideo` gives `volume` (0 to 1, and 0 while it's muted), `setVolume`, `volumeProps` (a bar's words and keys, as `seekProps` has them) and `canSetVolume`. The site draws the bar; one that draws none looks and works as it did.
