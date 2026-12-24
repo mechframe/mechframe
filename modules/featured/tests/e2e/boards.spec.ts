@@ -39,10 +39,10 @@ const SPOTLIGHT = slot("spotlight", "Spotlight", [TRACK], "the homepage, in the 
 /** featured's reads answered with the board's rows; an upload is never answered. */
 async function standIns(page: Page): Promise<void> {
   await page.route(
-    (url) => url.pathname.startsWith("/api/featured/admin/slots") || url.pathname === "/api/discography/admin/singles",
+    (url) => url.pathname.startsWith("/api/featured/admin/slots") || url.pathname === "/api/discography/admin/uploads",
     async (route) => {
       const url = new URL(route.request().url());
-      if (url.pathname === "/api/discography/admin/singles") return;
+      if (url.pathname === "/api/discography/admin/uploads") return;
       if (route.request().method() !== "GET") {
         await route.fallback();
         return;

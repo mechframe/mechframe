@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import os
 import threading
 import time
@@ -30,14 +31,14 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Database, Problem, clock, lifecycle, load_module, server_copy
+from kernel import Database, Problem, clock, lifecycle, load_module, server_copy, uploads
 from kernel import events as kernel_events
 from kernel import seed as seeding
 from kernel import storage as kernel_storage
 from kernel.config import reset_config
-from kernel.models import SearchDocument
+from kernel.models import Job, SearchDocument
 
-from ..conftest import make_image, master, slug
+from ..conftest import make_image, make_person, master, slug
 from .conftest import Store
 
 pytestmark = pytest.mark.db
@@ -68,20 +69,51 @@ async def _linked(db: AsyncSession, release: Release, title: str = "A track") ->
     return track
 
 
-async def _uploaded(db: AsyncSession, release: Release, data: bytes | None = None) -> Track:
-    body = data or master()
-    track = await service.upload_track(
-        db, release.id, io.BytesIO(body), len(body), "Night Drive.wav", by=None
+async def _sent(
+    db: AsyncSession, data: bytes, name: str = "Night Drive.wav"
+) -> tuple[str, uuid.UUID]:
+    """A file in the bucket on its own person's ticket, as a browser's PUT
+    leaves it: the ticket's id and whose it is."""
+    by = await make_person(db)
+    ticket = await service.begin_upload(db, filename=name, size=len(data), by=by)
+    await db.commit()
+    await kernel_storage.put(
+        uploads.holding_key("discography", ticket.id),
+        data,
+        content_type=ticket.headers["Content-Type"],
+        filename=kernel_storage._named(ticket.headers["Content-Disposition"]),
     )
+    return str(ticket.id), by
+
+
+async def _uploaded(
+    db: AsyncSession, release: Release, data: bytes | None = None, name: str = "Night Drive.wav"
+) -> Track:
+    release_id = release.id
+    upload_id, by = await _sent(db, data or master(), name)
+    track = await service.upload_track(db, release_id, upload_id, by=by)
     await db.commit()
     return track
 
 
+async def _replaced(db: AsyncSession, track: Track, data: bytes, name: str = "v2.wav") -> Track:
+    track_id = track.id
+    upload_id, by = await _sent(db, data, name)
+    replaced = await service.replace_audio(db, track_id, upload_id, by=by)
+    await db.commit()
+    return replaced
+
+
 async def _process(database: Database, track: Track, try_number: int = 1) -> None:
+    """Runs the job queued last for the track's master, as it was queued."""
     ctx = SimpleNamespace(sessions=database.sessions, try_number=try_number)
-    await jobs.process_track.run(  # type: ignore[arg-type]
-        ctx, {"track_id": str(track.id), "master_key": track.master_key}
-    )
+    async with database.sessions() as db:
+        queued = await db.scalars(
+            select(Job.payload).where(Job.name == service.PROCESS).order_by(Job.created_at.desc())
+        )
+        payloads = [json.loads(each) for each in queued if each]
+    payload = next(each for each in payloads if each["master_key"] == track.master_key)
+    await jobs.process_track.run(ctx, payload)  # type: ignore[arg-type]
 
 
 # --- releases and their addresses ------------------------------------------------------------
@@ -168,7 +200,7 @@ async def test_an_upload_is_processed_into_a_stream_that_plays_first(
     track = await _uploaded(db, release, master(3.0))
     assert track.title == "Night Drive"
     assert track.audio_state == "processing"
-    assert store.keys(public=False) == [track.master_key]
+    assert store.masters() == [track.master_key]
     await service.change_track(db, track.id, track.version, {"soundcloud_url": LINK}, by=None)
     await db.commit()
 
@@ -199,9 +231,7 @@ async def test_a_replaced_upload_plays_its_old_stream_until_the_new_one_is_ready
     await db.refresh(track)
     first = track.stream_key
     assert first is not None
-    body = master(3.0)
-    await service.replace_audio(db, track.id, io.BytesIO(body), len(body), "v2.wav", by=None)
-    await db.commit()
+    await _replaced(db, track, master(3.0))
     assert track.audio_state == "processing"
 
     def heard() -> list[str | None]:
@@ -265,9 +295,7 @@ async def test_a_master_replaced_while_its_job_runs_throws_the_result_away(
     release = await _release(db)
     track = await _uploaded(db, release)
     first = track.master_key
-    body = master(2.0)
-    await service.replace_audio(db, track.id, io.BytesIO(body), len(body), "v2.wav", by=None)
-    await db.commit()
+    await _replaced(db, track, master(2.0))
     ctx = SimpleNamespace(sessions=database.sessions)
     await jobs.process_track.run(ctx, {"track_id": str(track.id), "master_key": first})  # type: ignore[arg-type]
     await db.refresh(track)
@@ -302,9 +330,7 @@ async def test_a_master_replaced_after_its_job_read_it_never_publishes_the_old_r
         jobs.process_track.run(ctx, {"track_id": str(track.id), "master_key": first})  # type: ignore[arg-type]
     )
     assert await asyncio.to_thread(reading.wait, 5)
-    body = master(2.0)
-    await service.replace_audio(db, track.id, io.BytesIO(body), len(body), "v2.wav", by=None)
-    await db.commit()
+    await _replaced(db, track, master(2.0))
     resume.set()
     await old_job
 
@@ -338,214 +364,183 @@ async def test_a_master_that_wont_read_to_its_end_fails_with_words_for_the_board
 
 
 @pytest.mark.parametrize(
-    ("data", "size", "code"),
+    ("name", "size", "status", "code"),
     [
-        (b"x" * 100, service.MAX_MASTER_BYTES + 1, "discography.too_large"),
-        (b"<html>no</html>" * 100, 1500, "discography.not_audio"),
+        ("x.wav", service.MAX_MASTER_BYTES + 1, 413, "discography.too_large"),
+        ("song.m4a", 1500, 415, "discography.not_audio"),
+        ("wav", 1500, 415, "discography.not_audio"),
     ],
 )
-async def test_an_upload_that_cant_be_taken_is_refused(
-    db: AsyncSession, store: Store, data: bytes, size: int, code: str
+async def test_a_file_that_cant_be_taken_is_refused_before_its_sent(
+    db: AsyncSession, store: Store, name: str, size: int, status: int, code: str
 ) -> None:
-    release = await _release(db)
+    by = await make_person(db)
     with pytest.raises(Problem) as refused:
-        await service.upload_track(db, release.id, io.BytesIO(data), size, "x.wav", by=None)
+        await service.begin_upload(db, filename=name, size=size, by=by)
     await db.rollback()
-    assert refused.value.code == code
+    assert (refused.value.status, refused.value.code) == (status, code)
+
+
+async def test_a_master_past_the_old_60_mb_gets_a_ticket_and_goes_in_parts(
+    db: AsyncSession, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The owner on staging, 2026-12-24: most good WAV files are 60 to 100 MB."""
+
+    async def begin_parts(key: str, **_: Any) -> str:
+        return "an upload in parts"
+
+    monkeypatch.setattr(kernel_storage, "begin_parts", begin_parts)
+    by = await make_person(db)
+    ticket = await service.begin_upload(db, filename="Catalyst.wav", size=100 * 1024 * 1024, by=by)
+    assert ticket.url is None
+    assert ticket.parts is not None
+    assert (ticket.parts.size, ticket.parts.count) == (16 * 1024 * 1024, 7)
+    await db.rollback()
 
 
 async def test_an_upload_with_storage_off_says_what_to_do(db: AsyncSession, store: Store) -> None:
     store.on = False
-    release = await _release(db)
-    body = master()
+    by = await make_person(db)
     with pytest.raises(Problem) as refused:
-        await service.upload_track(db, release.id, io.BytesIO(body), len(body), "a.wav", by=None)
+        await service.begin_upload(db, filename="a.wav", size=1500, by=by)
     await db.rollback()
     assert (refused.value.status, refused.value.code) == (503, "discography.storage_off")
 
 
-async def _taken_back() -> None:
-    """Lets the masters a transaction gave up be taken back out of the bucket."""
-    for _ in range(5):
-        await asyncio.sleep(0)
-    while service._TAKING_BACK:
-        await asyncio.gather(*list(service._TAKING_BACK))
-
-
-async def test_an_upload_that_doesnt_commit_takes_its_master_back(
+async def test_a_landed_file_that_doesnt_start_as_audio_is_refused_and_gone(
     db: AsyncSession, store: Store
 ) -> None:
-    """CodeRabbit on #145 (0.1.3): a master the request never committed stays in no bucket."""
-    release = await _release(db)
-    body = master()
-    await service.upload_track(db, release.id, io.BytesIO(body), len(body), "a.wav", by=None)
-    assert len(store.keys(public=False)) == 1
+    release_id = (await _release(db)).id  # a rollback expires the row
+    upload_id, by = await _sent(db, b"<html>no</html>" * 100, "a.wav")
+    with pytest.raises(Problem) as refused:
+        await service.upload_track(db, release_id, upload_id, by=by)
     await db.rollback()
-    await _taken_back()
-
+    assert (refused.value.status, refused.value.code) == (415, "discography.not_audio")
     assert store.keys(public=False) == []
+    assert await db.scalar(select(Track.id).where(Track.release_id == release_id)) is None
 
 
-async def test_a_replace_that_doesnt_commit_takes_its_new_master_back_and_keeps_the_old(
+async def test_a_landed_file_of_another_size_is_the_kernels_refusal(
     db: AsyncSession, store: Store
 ) -> None:
-    release = await _release(db)
-    track = await _uploaded(db, release)
-    await _taken_back()
-    first = track.master_key
-    body = master(2.0)
-    await service.replace_audio(db, track.id, io.BytesIO(body), len(body), "v2.wav", by=None)
-    await db.rollback()
-    await _taken_back()
-
-    assert store.keys(public=False) == [first]
-
-
-async def test_two_uploads_in_one_transaction_go_with_it_whichever_way_it_ends(
-    db: AsyncSession, store: Store
-) -> None:
-    """Each upload's insert is a savepoint, whose release isn't the transaction's commit."""
-    release_id = (await _release(db)).id  # the rollback expires the row
-    for name in ("a.wav", "b.wav"):
-        body = master()
-        await service.upload_track(db, release_id, io.BytesIO(body), len(body), name, by=None)
-    await db.rollback()
-    await _taken_back()
-    assert store.keys(public=False) == []
-
-    kept = []
-    for name in ("a.wav", "b.wav"):
-        body = master()
-        track = await service.upload_track(
-            db, release_id, io.BytesIO(body), len(body), name, by=None
-        )
-        kept.append(track.master_key)
-    await db.commit()
-    await _taken_back()
-    assert store.keys(public=False) == sorted(kept)
-
-
-async def test_a_session_closed_without_a_commit_takes_its_master_back(
-    database: Database, db: AsyncSession, store: Store
-) -> None:
-    """The kernel's get_db closes the session; no rollback is called."""
-    release = await _release(db)
-    async with database.sessions() as session:
-        body = master()
-        await service.upload_track(
-            session, release.id, io.BytesIO(body), len(body), "a.wav", by=None
-        )
-    await _taken_back()
-
-    assert store.keys(public=False) == []
-
-
-async def test_a_replace_whose_savepoint_rolls_back_takes_its_master_back_though_the_rest_commits(
-    db: AsyncSession, store: Store
-) -> None:
-    """cubic on #163: the transaction commits, but the savepoint the replace ran in
-    didn't, so no track names its master."""
-    release = await _release(db)
-    track = await _uploaded(db, release)
-    track_id, first = track.id, track.master_key
-    await _taken_back()
-    body = master(2.0)
-
-    async def step() -> None:
-        async with db.begin_nested():
-            await service.replace_audio(
-                db, track_id, io.BytesIO(body), len(body), "v2.wav", by=None
-            )
-            raise RuntimeError("the rest of the step failed")
-
-    with pytest.raises(RuntimeError):
-        await step()
-    await db.commit()
-    await _taken_back()
-
-    assert store.keys(public=False) == [first]
-
-
-async def test_a_master_whose_put_failed_after_it_was_stored_is_taken_back(
-    db: AsyncSession, store: Store, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """cubic on #163: the bucket took the file, then the answer was lost."""
-    kept = store.put
-
-    async def stored_then_failed(key: str, data: Any, **fields: Any) -> Any:
-        await kept(key, data, **fields)
-        raise kernel_storage.StorageError("the reply was lost")
-
-    monkeypatch.setattr(kernel_storage, "put", stored_then_failed)
-    release = await _release(db)
-    body = master()
-    with pytest.raises(kernel_storage.StorageError):
-        await service.upload_track(db, release.id, io.BytesIO(body), len(body), "a.wav", by=None)
-    await db.rollback()
-    await _taken_back()
-
-    assert store.keys(public=False) == []
-
-
-@pytest.mark.parametrize(
-    ("when", "savepoint"),
-    [("before", False), ("after", False), ("before", True)],
-    ids=["refused-before-the-server", "landed-its-reply-lost", "sent-with-a-savepoint-open"],
-)
-async def test_a_master_whose_commit_raised_stays(
-    db: AsyncSession,
-    database: Database,
-    store: Store,
-    monkeypatch: pytest.MonkeyPatch,
-    when: str,
-    savepoint: bool,
-) -> None:
-    """CodeRabbit and cubic on #163: once COMMIT raises, the client can't tell whether
-    the server took it, so the master stays, a savepoint open or not. Where the commit
-    landed, its reply lost, a track names the master; where it didn't, the master is
-    left unnamed and unreachable, by design."""
+    """Cut short on its way, not a file that isn't audio."""
     release_id = (await _release(db)).id
-    dialect = database.engine.sync_engine.dialect
-    real = dialect.do_commit
-
-    def failing(dbapi_connection: Any) -> None:
-        if when == "after":
-            real(dbapi_connection)  # the server commits; the reply never comes
-        raise ConnectionError("the reply to COMMIT was lost")
-
-    if savepoint:
-        await db.begin_nested()  # still open when commit() is called
-    body = master()
-    track = await service.upload_track(
-        db, release_id, io.BytesIO(body), len(body), "a.wav", by=None
-    )
-    key = track.master_key
-    monkeypatch.setattr(dialect, "do_commit", failing)
-    try:
-        with pytest.raises(ConnectionError):
-            await db.commit()
-    finally:
-        monkeypatch.setattr(dialect, "do_commit", real)
+    upload_id, by = await _sent(db, master())
+    [held] = store.keys(public=False)
+    store.files[(held, False)] = store.files[(held, False)][:-1]
+    with pytest.raises(Problem) as refused:
+        await service.upload_track(db, release_id, upload_id, by=by)
     await db.rollback()
-    await _taken_back()
-
-    assert store.keys(public=False) == [key]
-    async with database.sessions() as other:
-        named = await other.scalar(select(Track.id).where(Track.master_key == key))
-    assert (named is not None) == (when == "after")
+    assert (refused.value.status, refused.value.code) == (422, "kernel.upload_mismatch")
 
 
-async def test_a_master_a_track_names_is_never_taken_back(
-    database: Database, db: AsyncSession, store: Store
+async def test_an_upload_that_doesnt_commit_is_there_for_the_next_try_and_a_cancel_takes_it(
+    db: AsyncSession, store: Store
 ) -> None:
-    """A commit whose reply was lost may have landed: its master stays while a track names it."""
+    """Until its commit a master is its ticket's (decision 0117), so none is left that
+    no track names (CodeRabbit on #145)."""
+    release_id = (await _release(db)).id
+    upload_id, by = await _sent(db, master())
+    await service.upload_track(db, release_id, upload_id, by=by)
+    await db.rollback()
+
+    track = await service.upload_track(db, release_id, upload_id, by=by)
+    kept = track.master_key  # a rollback expires the row
+    await db.commit()
+    assert store.masters() == [kept]
+
+    with pytest.raises(Problem) as spent:
+        await service.upload_track(db, release_id, upload_id, by=by)
+    await db.rollback()
+    assert (spent.value.status, spent.value.code) == (404, "kernel.upload_not_found")
+
+    again, by = await _sent(db, master(2.0))
+    await service.upload_track(db, release_id, again, by=by)
+    await db.rollback()
+    await service.cancel_upload(db, uuid.UUID(again), by=by)
+    await db.commit()
+    assert store.masters() == [kept]
+
+
+async def test_a_replace_that_doesnt_commit_keeps_the_old_master(
+    db: AsyncSession, store: Store
+) -> None:
+    track = await _uploaded(db, await _release(db))
+    track_id, first = track.id, track.master_key
+    upload_id, by = await _sent(db, master(2.0), "v2.wav")
+    await service.replace_audio(db, track_id, upload_id, by=by)
+    await db.rollback()
+    await service.cancel_upload(db, uuid.UUID(upload_id), by=by)
+    await db.commit()
+
+    assert store.masters() == [first]
+    assert (await service.get_track(db, track_id)).master_key == first
+
+
+async def test_a_ticket_is_its_own_persons(db: AsyncSession, store: Store) -> None:
+    release_id = (await _release(db)).id
+    upload_id, _ = await _sent(db, master())
+    another = await make_person(db)
+    with pytest.raises(Problem) as refused:
+        await service.upload_track(db, release_id, upload_id, by=another)
+    await db.rollback()
+    assert (refused.value.status, refused.value.code) == (404, "kernel.upload_not_found")
+
+
+# --- a track's title from its file's tags (0.1.9, decision 0117) -----------------------------
+
+
+async def test_a_track_takes_its_tags_title_and_address_once_its_stream_is_made(
+    db: AsyncSession, database: Database, store: Store
+) -> None:
+    release = await _live(db)
+    track = await _uploaded(db, release, _tagged("Night  Drive"), "01_nd master.flac")
+    assert (track.title, track.slug) == ("01 nd master", "01-nd-master")
+    await _process(database, track)
+    await db.refresh(track)
+    assert (track.title, track.slug, track.version) == ("Night Drive", "night-drive", 1)
+    assert track.audio_state == "ready"
+    # An address it had while the release was live still answers.
+    assert await service.live_track(db, release.slug, "01-nd-master") == service.track_path(
+        release, track
+    )
+
+
+async def test_a_tags_address_another_track_has_is_numbered(
+    db: AsyncSession, database: Database, store: Store
+) -> None:
     release = await _release(db)
-    track = await _uploaded(db, release)
-    assert track.master_key is not None
+    await _linked(db, release, "Night Drive")
+    track = await _uploaded(db, release, _tagged("Night Drive"), "take 3.flac")
+    await _process(database, track)
+    await db.refresh(track)
+    assert (track.title, track.slug) == ("Night Drive", "night-drive-2")
 
-    await service._take_back(database.engine, track.master_key)
 
-    assert store.keys(public=False) == [track.master_key]
+async def test_a_title_or_an_address_typed_since_stands(
+    db: AsyncSession, database: Database, store: Store
+) -> None:
+    release = await _release(db)
+    titled = await _uploaded(db, release, _tagged("The Tags Title"), "one.flac")
+    await service.change_track(db, titled.id, 1, {"title": "Typed"}, by=None)
+    placed = await _uploaded(db, release, _tagged("The Tags Title"), "two.flac")
+    await service.change_track(db, placed.id, 1, {"slug": "typed"}, by=None)
+    await db.commit()
+    for track in (titled, placed):
+        await _process(database, track)
+        await db.refresh(track)
+    assert (titled.title, titled.slug) == ("Typed", "one")
+    assert (placed.title, placed.slug) == ("The Tags Title", "typed")
+
+
+async def test_a_replaced_files_tags_never_retitle_its_track(
+    db: AsyncSession, database: Database, store: Store
+) -> None:
+    track = await _linked(db, await _release(db), "v2")
+    await _replaced(db, track, _tagged("What The Tags Say"), "v2.flac")
+    await _process(database, track)
+    await db.refresh(track)
+    assert (track.title, track.audio_state) == ("v2", "ready")
 
 
 async def test_removing_a_track_renumbers_the_rest_and_lets_its_files_go(
@@ -911,12 +906,14 @@ async def test_a_release_takes_no_more_tracks_than_a_save_can_order(
         await service.create_track(db, release_id, "Three", LINK, by=None)
     await db.rollback()
     assert (refused.value.status, refused.value.code) == (409, "discography.too_many_tracks")
-    body = master(1.0)
+    upload_id, by = await _sent(db, master(1.0), "x.wav")
     with pytest.raises(Problem) as refused:
-        await service.upload_track(db, release_id, io.BytesIO(body), len(body), "x.wav", by=None)
+        await service.upload_track(db, release_id, upload_id, by=by)
     await db.rollback()
     assert refused.value.code == "discography.too_many_tracks"
-    assert store.keys(public=False) == []  # refused before the master is kept
+    await service.cancel_upload(db, uuid.UUID(upload_id), by=by)  # as the page does
+    await db.commit()
+    assert store.keys(public=False) == []
 
 
 async def test_a_role_sent_twice_by_its_id_is_refused(db: AsyncSession) -> None:
@@ -1284,10 +1281,8 @@ def _name() -> str:
 
 
 async def _single(db: AsyncSession, data: bytes | None = None, name: str | None = None) -> Track:
-    body = data or master()
-    track = await service.upload_single(
-        db, io.BytesIO(body), len(body), name or f"{_name()}.wav", by=None
-    )
+    upload_id, by = await _sent(db, data or master(), name or f"{_name()}.wav")
+    track = await service.upload_single(db, upload_id, by=by)
     await db.commit()
     return track
 
@@ -1308,41 +1303,39 @@ async def test_a_single_from_a_file_is_a_draft_named_after_its_file_waiting_for_
         "processing",
         f"{name}.flac",
     )
-    assert store.keys(public=False) == [track.master_key]
+    assert store.masters() == [track.master_key]
     assert await service.live(db, release.slug) is None
     shown = await service.full_track(db, track)
     assert (shown["release_status"], shown["publish_when_ready"]) == ("draft", True)
 
 
-async def test_a_long_names_whole_stem_is_the_title_and_only_the_kept_name_is_cut(
+async def test_a_long_name_is_cut_before_its_extension_never_through_it(
     db: AsyncSession, store: Store
 ) -> None:
-    """CodeRabbit on #187: the title is read before the name kept for the master is
-    cut to 150 characters, so an earlier dot isn't taken for the extension."""
+    """CodeRabbit on #187: the name kept for the master is 150 characters at most,
+    and a title is read from it, so an earlier dot is never taken for the extension."""
     stem = f"Mix.{uuid.uuid4().hex[:6]}" + "x" * 154
     single = await _single(db, name=f"{stem}.wav")
     release = await service.get_release(db, single.release_id)
-    assert (release.title, single.title) == (stem, stem)
-    assert single.master_name == f"{stem}.wav"[:150]
+    kept = stem[:146]
+    assert (release.title, single.title) == (kept, kept)
+    assert single.master_name == f"{kept}.wav"
 
     album = await _release(db)
-    body = master()
-    track = await service.upload_track(
-        db, album.id, io.BytesIO(body), len(body), f"{stem}.wav", by=None
-    )
-    await db.commit()
-    assert track.title == stem  # an upload with no title in its tags, the same
+    track = await _uploaded(db, album, name=f"{stem}.wav")
+    assert track.title == kept  # an upload to a release, the same
 
 
 async def test_a_single_goes_live_once_its_stream_file_is_made(
     db: AsyncSession, database: Database, store: Store, said: list[tuple[str, Any]]
 ) -> None:
-    track = await _single(db)
+    name = _name()
+    track = await _single(db, _tagged("What The Tags Say"), f"{name}.flac")
     await _process(database, track)
     release = await service.get_release(db, track.release_id)
     await db.refresh(release)
     await db.refresh(track)
-    assert track.audio_state == "ready"
+    assert (track.audio_state, track.title, release.title) == ("ready", name, name)
     assert (release.status, release.publish_when_ready) == (lifecycle.PUBLISHED, False)
     assert release.published_at is not None
     assert ("kernel.content.published", release.id) in [
@@ -1406,36 +1399,17 @@ async def test_a_single_someone_decides_on_first_keeps_their_choice(
     assert release.status == expected
 
 
-@pytest.mark.parametrize(
-    ("data", "size", "code"),
-    [
-        (b"x" * 100, service.MAX_MASTER_BYTES + 1, "discography.too_large"),
-        (b"<html>no</html>" * 100, 1500, "discography.not_audio"),
-    ],
-)
-async def test_a_single_that_cant_be_taken_is_refused_and_leaves_no_release(
-    db: AsyncSession, store: Store, data: bytes, size: int, code: str
-) -> None:
-    name = _name()
-    with pytest.raises(Problem) as refused:
-        await service.upload_single(db, io.BytesIO(data), size, f"{name}.wav", by=None)
-    await db.rollback()
-    assert refused.value.code == code
-    assert await db.scalar(select(Release.id).where(Release.title == name)) is None
-    assert store.keys(public=False) == []
-
-
-async def test_a_single_with_storage_off_says_what_to_do_and_leaves_no_release(
+async def test_a_single_whose_file_isnt_audio_is_refused_and_leaves_no_release(
     db: AsyncSession, store: Store
 ) -> None:
-    store.on = False
     name = _name()
-    body = master()
+    upload_id, by = await _sent(db, b"<html>no</html>" * 100, f"{name}.wav")
     with pytest.raises(Problem) as refused:
-        await service.upload_single(db, io.BytesIO(body), len(body), f"{name}.wav", by=None)
+        await service.upload_single(db, upload_id, by=by)
     await db.rollback()
-    assert (refused.value.status, refused.value.code) == (503, "discography.storage_off")
+    assert (refused.value.status, refused.value.code) == (415, "discography.not_audio")
     assert await db.scalar(select(Release.id).where(Release.title == name)) is None
+    assert store.keys(public=False) == []
 
 
 @pytest.mark.parametrize(

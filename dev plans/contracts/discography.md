@@ -220,3 +220,7 @@ The video contract's §2 F (`dev plans/contracts/video-and-players.md`, approved
 ## Changes after approval (0.1.8, Link it)
 
 A credited name links to one of the site's members, the Credits board's "Link it" and the public pages' credit links, which §2's "no Link it until roster" and §6's roster line left for later. Its own contract is `discography-link-it.md`, approved 2026-12-01. The artist line stays plain text (its §8, 3).
+
+## A song's file in parts (0.1.9, 2026-12-24)
+
+`dev plans/contracts/masters-in-parts.md` (approved 2026-12-24, decision 0117) replaces what this contract says of uploads: the three upload routes take `{upload_id}`, not a file; a master may be 500 MB, not 60 or 64; there are no `BODY_LIMITS`; and one over 60 minutes is a failed track with `discography.too_long`, not a 422. §6's non-goal of uploads straight to the bucket ends.

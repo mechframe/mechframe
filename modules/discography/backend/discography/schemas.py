@@ -227,6 +227,36 @@ class AdminLink(Answer):
     url: str
 
 
+class MasterParts(Answer):
+    """How a big file goes: `count` parts of `size` bytes, the last what's left."""
+
+    size: int
+    count: int
+
+
+class MasterTicket(Answer):
+    """One PUT straight to the bucket: `url` with `headers`, before `expires_at`.
+    A file over 16 MB goes in `parts` instead, each on a link of its own, and
+    has no `url` (decision 0115)."""
+
+    id: Id
+    url: str | None
+    headers: dict[str, str]
+    expires_at: When
+    parts: MasterParts | None
+
+
+class MasterPartLink(Answer):
+    """Where one part is PUT, with no headers of its own."""
+
+    number: int
+    url: str
+
+
+class MasterPartLinks(Answer):
+    links: list[MasterPartLink]
+
+
 class TrackAudio(Answer):
     """Where a track's sound is, and what it can do now."""
 
@@ -399,6 +429,25 @@ def _one_line(value: str | None) -> str | None:
 
 class _Strict(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
+
+
+class MasterUploadStart(_Strict):
+    """What the browser knows of a song's file before it sends it."""
+
+    filename: str = Field(min_length=1, max_length=255)
+    size: int = Field(ge=1)
+
+
+class MasterPartNumbers(_Strict):
+    """The parts a browser is about to send, or send again."""
+
+    numbers: list[int] = Field(min_length=1, max_length=8)
+
+
+class LandedMaster(_Strict):
+    """The ticket of a master the browser has sent."""
+
+    upload_id: str = Field(min_length=36, max_length=36)
 
 
 class CreditIn(_Strict):

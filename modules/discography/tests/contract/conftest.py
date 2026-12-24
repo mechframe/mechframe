@@ -6,6 +6,7 @@ contract suite, this one reads only the running app."""
 
 from __future__ import annotations
 
+import asyncio
 import io
 import os
 import uuid
@@ -18,12 +19,15 @@ import httpx
 import numpy as np
 import pyotp
 import pytest_asyncio
+import requests
 import soundfile as sf
 from PIL import Image
 
 SITE = "https://mechframe.test"
 PASSWORD = "quiet orbit lantern 4471 marsh"
 FILES = "https://files.mechframe.test"
+#: Where a song's file gets its ticket (0.1.9).
+MASTERS = "/api/discography/admin/uploads"
 STORAGE = {
     "STORAGE_ENDPOINT_URL": "https://r2.mechframe.test",
     "STORAGE_ACCESS_KEY_ID": "music-key-id-AKIA0000",
@@ -85,6 +89,26 @@ async def music_server(migrated_url: str) -> AsyncIterator[httpx.AsyncBaseTransp
         yield httpx.ASGITransport(app=app, raise_app_exceptions=False)
 
 
+async def put(url: str, data: bytes, headers: dict[str, str] | None = None) -> None:
+    """A browser's PUT straight to the bucket, which moto answers as R2 would."""
+    sent = await asyncio.to_thread(requests.put, url, data=data, headers=headers, timeout=30)
+    assert sent.status_code == 200, sent.text
+
+
+def masters() -> list[str]:
+    """What the private bucket holds: masters, and files whose ticket is unspent."""
+    from kernel import storage
+
+    client = storage._client(
+        STORAGE["STORAGE_ENDPOINT_URL"],
+        "auto",
+        STORAGE["STORAGE_ACCESS_KEY_ID"],
+        STORAGE["STORAGE_SECRET_ACCESS_KEY"],
+    )
+    listed = client.list_objects_v2(Bucket=STORAGE["STORAGE_BUCKET"])
+    return [str(each["Key"]) for each in listed.get("Contents", [])]
+
+
 @dataclass
 class Person:
     id: str
@@ -96,6 +120,7 @@ class Browser:
     """One cookie jar, same-origin headers, and the test-support routes."""
 
     def __init__(self, transport: httpx.AsyncBaseTransport) -> None:
+        self.transport = transport
         self.http = httpx.AsyncClient(
             transport=transport,
             base_url=SITE,
@@ -147,19 +172,56 @@ class Browser:
             "/api/media/admin/images", files={"file": ("cover.png", data, "image/png")}
         )
 
+    async def ticket(self, name: str, size: int) -> httpx.Response:
+        return await self.http.post(MASTERS, json={"filename": name, "size": size})
+
+    async def sent(self, data: bytes, name: str = "Night Drive.wav") -> dict[str, str]:
+        """A song's file in the bucket on its ticket, whole or in parts as the
+        ticket says: what spends it."""
+        given = await self.ticket(name, len(data))
+        assert given.status_code == 201, given.text
+        ticket = given.json()
+        if ticket["parts"] is None:
+            await put(ticket["url"], data, ticket["headers"])
+        else:
+            size, count = ticket["parts"]["size"], ticket["parts"]["count"]
+            for number in range(1, count + 1):
+                await put(
+                    await self.part(ticket["id"], number), data[(number - 1) * size : number * size]
+                )
+        return {"upload_id": ticket["id"]}
+
+    async def part(self, upload_id: str, number: int) -> str:
+        """The link part `number` is PUT to."""
+        linked = await self.http.post(f"{MASTERS}/{upload_id}/parts", json={"numbers": [number]})
+        assert linked.status_code == 200, linked.text
+        [link] = linked.json()["links"]
+        assert link["number"] == number
+        return str(link["url"])
+
     async def upload_track(
         self, release_id: str, data: bytes, name: str = "Night Drive.wav"
     ) -> httpx.Response:
         return await self.http.post(
             f"/api/discography/admin/releases/{release_id}/tracks/upload",
-            files={"file": (name, data, "application/octet-stream")},
+            json=await self.sent(data, name),
         )
 
     async def upload_single(self, data: bytes, name: str = "Night Drive.wav") -> httpx.Response:
         return await self.http.post(
-            "/api/discography/admin/singles",
-            files={"file": (name, data, "application/octet-stream")},
+            "/api/discography/admin/singles", json=await self.sent(data, name)
         )
+
+    async def replace_audio(
+        self, track_id: str, data: bytes, name: str = "Take 2.wav"
+    ) -> httpx.Response:
+        return await self.http.put(
+            f"/api/discography/admin/tracks/{track_id}/audio", json=await self.sent(data, name)
+        )
+
+    def stranger(self) -> Browser:
+        """Another browser on the same site, signed in as no one."""
+        return Browser(self.transport)
 
     def forget(self) -> None:
         """Signed out, as a stranger is: no cookies."""

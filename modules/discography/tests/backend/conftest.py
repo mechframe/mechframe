@@ -9,17 +9,20 @@ from typing import Any
 
 import pytest
 
-from kernel import audit, events, lifecycle, search, server_copy, storage
+from kernel import audit, events, lifecycle, search, server_copy, storage, uploads
 from kernel.settings import settings
 
 FILES = "https://files.music.test"
 
 
 class Store:
-    """The two buckets, in memory: `storage.put`, `get`, `download` and `delete`."""
+    """The two buckets, in memory: `storage`'s `put`, `download` and `delete`,
+    and what `kernel.uploads` asks of it for a file of one PUT."""
 
     def __init__(self) -> None:
         self.files: dict[tuple[str, bool], bytes] = {}
+        #: Each file's type and download name, as it was stored.
+        self.told: dict[tuple[str, bool], tuple[str, str | None]] = {}
         self.on = True
 
     async def put(
@@ -35,7 +38,32 @@ class Store:
             raise storage.StorageNotConfigured("Storage is off.")
         body = data if isinstance(data, bytes) else data.read()
         self.files[(key, public)] = body
+        self.told[(key, public)] = (content_type, storage._named(storage._attachment(filename)))
         return storage.StoredFile(key, len(body), content_type, False)
+
+    async def signed_put(
+        self, key: str, *, content_type: str, size: int, filename: str | None, **_: Any
+    ) -> storage.SignedPut:
+        named = storage._attachment(filename)
+        return storage.SignedPut(
+            f"https://bucket.test/{key}",
+            {"Content-Type": content_type, "Content-Disposition": named},
+        )
+
+    async def head(self, key: str, *, public: bool = False) -> storage.StoredFile | None:
+        found = self.files.get((key, public))
+        if found is None:
+            return None
+        content_type, name = self.told[(key, public)]
+        return storage.StoredFile(key, len(found), content_type, False, name)
+
+    async def peek(self, key: str, n: int, *, public: bool = False) -> bytes | None:
+        found = self.files.get((key, public))
+        return None if found is None else found[:n]
+
+    async def copy(self, source: str, key: str, *, public: bool = False) -> None:
+        self.files[(key, public)] = self.files[(source, public)]
+        self.told[(key, public)] = self.told[(source, public)]
 
     async def download(self, key: str, into: Any, *, public: bool = False) -> bool:
         found = self.files.get((key, public))
@@ -51,13 +79,19 @@ class Store:
     def keys(self, public: bool) -> list[str]:
         return sorted(key for key, is_public in self.files if is_public == public)
 
+    def masters(self) -> list[str]:
+        """The masters kept, a ticket's own file aside: that one's the prune's."""
+        return [key for key in self.keys(public=False) if key.startswith("discography/masters/")]
+
 
 @pytest.fixture
 def store(monkeypatch: pytest.MonkeyPatch) -> Store:
     found = Store()
-    monkeypatch.setattr(storage, "put", found.put)
-    monkeypatch.setattr(storage, "download", found.download)
-    monkeypatch.setattr(storage, "delete", found.delete)
+    for name in ("put", "download", "delete", "signed_put", "head", "peek", "copy"):
+        monkeypatch.setattr(storage, name, getattr(found, name))
+    monkeypatch.setattr(
+        uploads, "storage_missing", lambda _: [] if found.on else ["STORAGE_BUCKET"]
+    )
     return found
 
 

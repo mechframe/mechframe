@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from discography import service
@@ -21,9 +21,14 @@ from discography.schemas import (
     ArtistLinks,
     FullRelease,
     FullTrack,
+    LandedMaster,
     LinksPut,
     LiveRelease,
     LiveTrack,
+    MasterPartLinks,
+    MasterPartNumbers,
+    MasterTicket,
+    MasterUploadStart,
     MemberChoices,
     MusicMoved,
     NewRelease,
@@ -44,15 +49,6 @@ router = APIRouter()
 MANAGE = require_permission("discography.release.manage")
 #: Plays from one address in an hour: a whole album twice over, and then some.
 PLAYS_PER_IP = "60/1h"
-
-
-def _size(file: UploadFile) -> int:
-    if file.size is not None:
-        return file.size
-    file.file.seek(0, 2)
-    size = file.file.tell()
-    file.file.seek(0)
-    return size
 
 
 # --- the public ------------------------------------------------------------------------------
@@ -247,20 +243,62 @@ async def new_track(
     return shown
 
 
+@router.post("/admin/uploads", response_model=MasterTicket, status_code=201)
+async def begin_master_upload(
+    body: MasterUploadStart, user: Any = Depends(MANAGE), db: AsyncSession = Depends(get_db)
+) -> dict[str, Any]:
+    """A ticket to send one song's file straight to the private bucket (0.1.9):
+    413 `discography.too_large` past 500 MB, 415 `discography.not_audio` for a
+    name that isn't WAV, AIFF, FLAC, Ogg or MP3, 503 `discography.storage_off`."""
+    ticket = await service.begin_upload(db, filename=body.filename, size=body.size, by=user.id)
+    await db.commit()
+    parts = ticket.parts
+    return {
+        "id": str(ticket.id),
+        "url": ticket.url,
+        "headers": ticket.headers,
+        "expires_at": ticket.expires_at.isoformat(),
+        "parts": {"size": parts.size, "count": parts.count} if parts else None,
+    }
+
+
+@router.post("/admin/uploads/{upload_id}/parts", response_model=MasterPartLinks)
+async def link_master_parts(
+    upload_id: uuid.UUID,
+    body: MasterPartNumbers,
+    user: Any = Depends(MANAGE),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """A link for each of these parts of a big file, each for its part's exact
+    length, good for 15 minutes and asked for again on each try: 404
+    `kernel.upload_not_found`, 422 `kernel.upload_part` for a part it doesn't have."""
+    links = await service.part_links(db, upload_id, body.numbers, by=user.id)
+    return {"links": [{"number": each.number, "url": each.url} for each in links]}
+
+
+@router.delete("/admin/uploads/{upload_id}", status_code=204)
+async def cancel_master_upload(
+    upload_id: uuid.UUID, user: Any = Depends(MANAGE), db: AsyncSession = Depends(get_db)
+) -> Response:
+    """The upload given up: what landed, if anything, gone."""
+    await service.cancel_upload(db, upload_id, by=user.id)
+    await db.commit()
+    return Response(status_code=204)
+
+
 @router.post(
     "/admin/releases/{release_id}/tracks/upload", response_model=FullTrack, status_code=201
 )
 async def upload_track(
     release_id: uuid.UUID,
-    file: Annotated[UploadFile, File()],
+    body: LandedMaster,
     user: Any = Depends(MANAGE),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """A track from an uploaded master, titled from its tags or its name, its
-    stream made by a job. 413, 415 or 422 when the file can't be taken."""
-    track = await service.upload_track(
-        db, release_id, file.file, _size(file), file.filename, by=user.id
-    )
+    """A track from a sent file, titled from its name until the job reads its
+    tags, its stream made by that job. 415 when the file isn't audio, 409
+    `kernel.upload_missing` until it has all landed."""
+    track = await service.upload_track(db, release_id, body.upload_id, by=user.id)
     shown = await service.full_track(db, track)
     await db.commit()
     return shown
@@ -268,15 +306,13 @@ async def upload_track(
 
 @router.post("/admin/singles", response_model=FullTrack, status_code=201)
 async def upload_single(
-    file: Annotated[UploadFile, File()],
-    user: Any = Depends(MANAGE),
-    db: AsyncSession = Depends(get_db),
+    body: LandedMaster, user: Any = Depends(MANAGE), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    """A single from an uploaded master (0.1.6): a draft release and its one
-    track, named after the file without its extension, put on the site by the
-    job once its stream file is made. 413, 415 or 422 when the file can't be
-    taken, as for a track, and then no release is made."""
-    track = await service.upload_single(db, file.file, _size(file), file.filename, by=user.id)
+    """A single from a sent file (0.1.6): a draft release and its one track,
+    named after the file without its extension, put on the site by the job once
+    its stream file is made. 415 when the file isn't audio, and then no release
+    is made; 409 `kernel.upload_missing` until it has all landed."""
+    track = await service.upload_single(db, body.upload_id, by=user.id)
     shown = await service.full_track(db, track)
     await db.commit()
     return shown
@@ -326,14 +362,13 @@ async def delete_track(
 @router.put("/admin/tracks/{track_id}/audio", response_model=FullTrack)
 async def replace_audio(
     track_id: uuid.UUID,
-    file: Annotated[UploadFile, File()],
+    body: LandedMaster,
     user: Any = Depends(MANAGE),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """A new master: the old stream plays until the new one is ready."""
-    track = await service.replace_audio(
-        db, track_id, file.file, _size(file), file.filename, by=user.id
-    )
+    """A new master, from a sent file: the old stream plays until the new one is
+    ready. 415 when the file isn't audio, and then nothing changes."""
+    track = await service.replace_audio(db, track_id, body.upload_id, by=user.id)
     shown = await service.full_track(db, track)
     await db.commit()
     return shown

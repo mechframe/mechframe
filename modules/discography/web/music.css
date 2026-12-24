@@ -250,6 +250,39 @@
   list-style: none;
 }
 
+/* A song on its way up (0.1.9): its name and Cancel, its bar, then how far it's got. */
+.mf-music-upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--mf-space-2);
+  align-items: center;
+}
+
+.mf-music-upload-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mf-music-progress {
+  grid-column: 1 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--mf-color-border);
+}
+
+.mf-music-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mf-color-accent);
+}
+
+.mf-music-upload-said {
+  grid-column: 1 / -1;
+}
+
 /* --- the admin: tracks and credits ---------------------------------------- */
 
 .mf-music-pick {

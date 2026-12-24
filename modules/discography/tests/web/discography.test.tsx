@@ -17,6 +17,7 @@ import { audioWords, clock, msOf, trackState } from "../../web/api";
 import { changed, mineOf, movedTrack, releaseBody, releaseFormOf, same } from "../../web/editing";
 import discography from "../../web/module.web";
 import { playsWords } from "../../web/widgets/PlaysCard";
+import { Bucket, TICKET, UPLOADS, fakeBucket, put, ticket } from "./bucket";
 
 type Answer = { status: number; body?: unknown };
 type Answers = Record<string, Answer | ((request: Request) => Answer | Promise<Answer>)>;
@@ -44,6 +45,8 @@ function routed(answers: Answers) {
       const all: Answers = {
         "GET /api/discography/admin/roles": { status: 200, body: ROLES },
         "GET /api/discography/links": { status: 200, body: { items: [] } },
+        [`POST ${UPLOADS}`]: { status: 201, body: ticket() },
+        [`DELETE ${UPLOADS}/${TICKET}`]: { status: 204 },
         ...answers,
       };
       const found = all[`${request.method} ${new URL(request.url).pathname}`];
@@ -55,6 +58,8 @@ function routed(answers: Answers) {
   );
   return sent;
 }
+
+beforeEach(fakeBucket);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -433,17 +438,125 @@ describe("the Albums board", () => {
 });
 
 describe("the album editor", () => {
-  it("refuses a file over 60 MB before anything is sent, with the FLAC words", async () => {
+  it("refuses a file over 500 MB before anything is sent", async () => {
     const sent = routed({ [`GET ${ONE}`]: { status: 200, body: full() } });
     renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
 
     const input = await screen.findByLabelText("Upload tracks", { selector: "input" });
     const huge = new File(["x"], "Huge.wav", { type: "audio/wav" });
-    Object.defineProperty(huge, "size", { value: 60 * 1024 * 1024 + 1 });
+    Object.defineProperty(huge, "size", { value: 500 * 1024 * 1024 + 1 });
     await userEvent.upload(input, huge);
 
-    expect(await screen.findByText(/Huge\.wav: The file is over 60 MB\. Export it as FLAC/)).toBeInTheDocument();
-    expect(sent.some((each) => each.url.includes("/tracks/upload"))).toBe(false);
+    expect(await screen.findByText(/Huge\.wav: The file is over 500 MB\./)).toBeInTheDocument();
+    expect(sent.some((each) => each.method === "POST")).toBe(false);
+    expect(Bucket.puts).toEqual([]);
+  });
+
+  /** Picks files for the release and waits for the first to be on its way to the bucket. */
+  async function send(...names: string[]) {
+    await userEvent.upload(
+      await screen.findByLabelText("Upload tracks", { selector: "input" }),
+      names.map((name) => new File(["RIFF"], name, { type: "audio/wav" })),
+    );
+    await waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+  }
+
+  it("saves the release while a song goes up: only the upload waits for itself (0.1.9)", async () => {
+    Bucket.held = true;
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`PATCH ${ONE}`]: { status: 200, body: full({ title: "Catalyst", version: 2 }) },
+      [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "New One" }) },
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("New One.wav");
+    act(() => {
+      put().progress(2);
+    });
+    expect(screen.getByRole("progressbar", { name: "Uploading New One.wav" })).toHaveAttribute("aria-valuenow", "50");
+    expect(screen.getByRole("button", { name: "Upload tracks" })).toBeDisabled();
+    const title = screen.getByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "Catalyst");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    act(() => {
+      put().land();
+    });
+    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar", { name: "Uploading New One.wav" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Catalyst");
+  });
+
+  it("cancels one file and goes on to the next (0.1.9)", async () => {
+    Bucket.held = true;
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "Two" }) },
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("One.wav", "Two.wav");
+    expect(screen.getByText(/1 more after it/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel One.wav" }));
+    expect(await screen.findByRole("progressbar", { name: "Uploading Two.wav" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    act(() => {
+      put(1).land();
+    });
+    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+    expect(sent.filter((each) => each.url.endsWith("/tracks/upload"))).toHaveLength(1);
+    expect(sent.some((each) => each.method === "DELETE" && each.url.endsWith(`/uploads/${TICKET}`))).toBe(true);
+  });
+
+  it("cancels every file still to go (0.1.9)", async () => {
+    Bucket.held = true;
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: full() } });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("One.wav", "Two.wav", "Three.wav");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel all 3" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Upload tracks" })).toBeEnabled();
+    });
+    expect(Bucket.puts).toHaveLength(1);
+    expect(sent.some((each) => each.url.endsWith("/tracks/upload"))).toBe(false);
+  });
+
+  it("says a file that was refused by its name, and takes the ones after it (0.1.9)", async () => {
+    let asked = 0;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`POST ${ONE}/tracks/upload`]: () => ((asked += 1) === 1 ? problem(415, "discography.not_audio", { detail: "That isn't audio this site reads." }) : { status: 201, body: fullTrack({ title: "Two" }) }),
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await userEvent.upload(
+      await screen.findByLabelText("Upload tracks", { selector: "input" }),
+      ["notes.wav", "Two.wav"].map((name) => new File(["RIFF"], name, { type: "audio/wav" })),
+    );
+    expect(await screen.findByText("notes.wav: That isn't audio this site reads.")).toBeInTheDocument();
+    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+  });
+
+  it("says the connection dropped, and that it's trying again (0.1.9)", async () => {
+    Bucket.drops = 1;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "New One" }) },
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("New One.wav");
+    expect(await screen.findByText("Connection dropped. Trying again.")).toHaveAttribute("role", "status");
+    expect(await screen.findByText("The track is up. Its stream file is being made.", {}, { timeout: 4000 })).toBeInTheDocument();
   });
 
   it("uploads each file as a track and reads the release again", async () => {
@@ -461,8 +574,8 @@ describe("the album editor", () => {
     await userEvent.upload(input, new File(["RIFF"], "New One.wav", { type: "audio/wav" }));
     expect(await screen.findByText("New One")).toBeInTheDocument();
     expect(screen.getByText(/Making the stream file 10%/)).toBeInTheDocument();
-    const upload = sent.find((each) => each.url.endsWith("/tracks/upload")) as Request;
-    expect(upload.headers.get("content-type")).toMatch(/^multipart\/form-data; boundary=/);
+    expect(await json(sent.find((each) => each.url.endsWith("/admin/uploads")) as Request)).toEqual({ filename: "New One.wav", size: 4 });
+    expect(await json(sent.find((each) => each.url.endsWith("/tracks/upload")) as Request)).toEqual({ upload_id: TICKET });
   });
 
   it("saves the tracks' new order with the release", async () => {
@@ -634,7 +747,40 @@ describe("the Tracks board", () => {
     expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 1, lyrics: "Pray for you" });
   });
 
-  it("refuses a replacement over 60 MB before it's sent", async () => {
+  it("keeps a new file going while another track is picked and back (0.1.9)", async () => {
+    Bucket.held = true;
+    const other = fullTrack();
+    const made = { ...silent, version: 2, audio: audio({ state: "processing", plays_from: null, percent: 0, stream_url: null }) };
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [other, silent], next_cursor: null, total: 2, releases: 1 } },
+      [`GET ${TRACK}`]: { status: 200, body: silent },
+      [`GET /api/discography/admin/tracks/${T1}`]: { status: 200, body: other },
+      [`PUT ${TRACK}/audio`]: { status: 200, body: made },
+    });
+    renderApp({ path: `/admin/music/tracks?track=${T2}`, modules: [discography], session: editor });
+
+    await userEvent.upload(await screen.findByLabelText("Upload a file", { selector: "input" }), new File(["RIFF"], "v2.wav", { type: "audio/wav" }));
+    expect(await screen.findByRole("progressbar", { name: "Uploading v2.wav" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^(Upload a file|Replace the file)$/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Gather Around" }));
+    expect(await screen.findByRole("button", { name: "Gather Around", pressed: true })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("progressbar", { name: "Uploading v2.wav" })).toBeNull();
+    });
+    await userEvent.click(screen.getByRole("button", { name: silent.title }));
+    expect(await screen.findByRole("progressbar", { name: "Uploading v2.wav" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    act(() => {
+      put().land();
+    });
+    expect(await screen.findByText(`The file for ${silent.title} is up. Its stream file is being made.`)).toBeInTheDocument();
+    expect(await json(sent.find((each) => each.method === "PUT") as Request)).toEqual({ upload_id: TICKET });
+    expect(screen.getByRole("button", { name: "Replace the file" })).toBeEnabled();
+  });
+
+  it("refuses a replacement over 500 MB before it's sent", async () => {
     const sent = routed({
       [LIST]: { status: 200, body: { items: [silent], next_cursor: null, total: 1, releases: 1 } },
       [`GET ${TRACK}`]: { status: 200, body: silent },
@@ -643,12 +789,13 @@ describe("the Tracks board", () => {
 
     const input = await screen.findByLabelText("Upload a file", { selector: "input" });
     const huge = new File(["x"], "Huge.wav", { type: "audio/wav" });
-    Object.defineProperty(huge, "size", { value: 61 * 1024 * 1024 });
+    Object.defineProperty(huge, "size", { value: 501 * 1024 * 1024 });
     await userEvent.upload(input, huge);
     await waitFor(() => {
-      expect(screen.getAllByText(/Export it as FLAC/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/The file is over 500 MB/).length).toBeGreaterThan(0);
     });
-    expect(sent.some((each) => each.method === "PUT")).toBe(false);
+    expect(sent.some((each) => each.method === "PUT" || each.method === "POST")).toBe(false);
+    expect(Bucket.puts).toEqual([]);
   });
 
   it("asks before it takes theirs when a track's save crossed someone else's", async () => {

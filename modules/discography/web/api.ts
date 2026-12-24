@@ -55,10 +55,12 @@ export const PUBLIC_TRACKS = "/api/discography/tracks";
 export const MANAGE = "discography.release.manage";
 export const SETTINGS = "kernel.settings.manage";
 
-/** A master's largest size: the route's 64 MB holds it and the form's own bytes. */
-export const MAX_MASTER_BYTES = 60 * 1024 * 1024;
+/** A master's largest size (0.1.9, decision 0117): about half an hour of WAV at 24 bits and 48 kHz. */
+export const MAX_MASTER_BYTES = 500 * 1024 * 1024;
 /** What the site says of a file over it, before it's sent. */
-export const TOO_LARGE = "The file is over 60 MB. Export it as FLAC: it keeps every bit at about half the size.";
+export const TOO_LARGE = "The file is over 500 MB. Export a smaller copy, such as a FLAC, and upload that.";
+/** What the site says of a file it can't read as a song. */
+export const NOT_AUDIO = "That isn't audio this site reads: upload WAV, AIFF, FLAC, Ogg or MP3.";
 /** The masters libsndfile reads (decision 0070): no M4A or ALAC. */
 export const ACCEPT = ".wav,.wave,.aif,.aiff,.flac,.ogg,.oga,.mp3,audio/wav,audio/x-wav,audio/aiff,audio/flac,audio/ogg,audio/mpeg";
 
@@ -132,44 +134,6 @@ export function trackState(audio: TrackAudio): { label: string; tone: "success" 
   if (audio.plays_from) return { label: "Live", tone: "success" };
   if (audio.state === "processing") return { label: "Processing", tone: "info" };
   return { label: "Can't play", tone: "danger" };
-}
-
-/** Why a file can't be sent, before it is: its size; null when it may go. */
-export function fileProblem(file: File): string | null {
-  return file.size > MAX_MASTER_BYTES ? `${file.name}: ${TOO_LARGE}` : null;
-}
-
-/** A master as a form sends it: the upload routes take multipart `file`. */
-export function asForm(file: File): FormData {
-  const form = new FormData();
-  form.append("file", file);
-  return form;
-}
-
-/** A new track at the end of the release from `file`, refused here when it's too large to send. */
-export async function uploadTrack(releaseId: string, file: File): Promise<FullTrack> {
-  const problem = fileProblem(file);
-  if (problem) throw new Error(problem);
-  const { data } = await api.POST("/api/discography/admin/releases/{release_id}/tracks/upload", {
-    params: { path: { release_id: releaseId } },
-    body: { file: file as unknown as string },
-    bodySerializer: () => asForm(file),
-  });
-  if (!data) throw new Error("The site answered without the track.");
-  return data;
-}
-
-/** A new master for the track: the old stream plays until the new one is ready. */
-export async function replaceAudio(trackId: string, file: File): Promise<FullTrack> {
-  const problem = fileProblem(file);
-  if (problem) throw new Error(problem);
-  const { data } = await api.PUT("/api/discography/admin/tracks/{track_id}/audio", {
-    params: { path: { track_id: trackId } },
-    body: { file: file as unknown as string },
-    bodySerializer: () => asForm(file),
-  });
-  if (!data) throw new Error("The site answered without the track.");
-  return data;
 }
 
 /** A release's page on the site, or one of its tracks'. */

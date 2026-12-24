@@ -57,7 +57,6 @@ import {
   clock,
   pathOf,
   trackState,
-  uploadTrack,
   useApiQuery,
   type FullRelease,
   type Kind,
@@ -79,7 +78,9 @@ import {
 } from "../editing";
 import { useFocusAfterRemoval, useRowKeys } from "../rows";
 import { Credits } from "../components/Credits";
+import { UploadRow, useMasterUploads } from "../components/Uploads";
 import "../music.css";
+import { uploadTrack } from "../sending";
 
 type FormField = keyof ReleaseForm;
 
@@ -144,6 +145,12 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
   const [picking, setPicking] = useState<"cover" | "back_cover" | null>(null);
   const [linking, setLinking] = useState(false);
   const [uploadProblems, setUploadProblems] = useState<string[]>([]);
+  // The files going up, one after another: Save, Publish and the rest work meanwhile (0.1.9).
+  const uploads = useMasterUploads();
+  const uploading = uploads.of(saved.id);
+  const [left, setLeft] = useState(0);
+  /** The pick being sent: aborted, no file after the one on its way goes. */
+  const turnNow = useRef<AbortController | null>(null);
   const files = useRef<HTMLInputElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const atId = useId();
@@ -198,7 +205,9 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_RELEASES] });
   }
 
+  /** Once a save that's waiting is answered: read during one, a new track would be lost to its answer. */
   async function reread() {
+    while (inflight.current) await inflight.current.catch(() => undefined);
     await queryClient.invalidateQueries({ queryKey: ["get", RELEASE, { params: { path: { release_id: saved.id } } }] });
     void queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
     void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
@@ -329,6 +338,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
 
   async function remove() {
     await api.DELETE(RELEASE, { params: { path: { release_id: saved.id } } });
+    stopUploads();
     queryClient.removeQueries({ queryKey: ["get", RELEASE, { params: { path: { release_id: saved.id } } }] });
     await queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
     void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
@@ -338,28 +348,37 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     void navigate("/admin/music");
   }
 
-  /** Each file a track, one after another; a file too large isn't sent at all. */
+  /** Each file a track, one after another, there as soon as it's up; a file too large isn't sent at all. */
   async function upload(list: FileList | null) {
     const picked = Array.from(list ?? []);
     if (files.current) files.current.value = "";
     if (picked.length === 0) return;
-    setBusy(true);
     const problems: string[] = [];
     let taken = 0;
-    for (const file of picked) {
+    const turn = new AbortController();
+    turnNow.current = turn;
+    setUploadProblems([]);
+    for (const [index, file] of picked.entries()) {
+      if (turn.signal.aborted) break;
+      setLeft(picked.length - index);
       try {
-        await uploadTrack(saved.id, file);
+        const made = await uploads.run(saved.id, file, (signal, told) => uploadTrack(saved.id, file, signal, told));
+        if (!made) continue;
         taken += 1;
+        await reread();
       } catch (error) {
-        problems.push(error instanceof ApiProblem ? `${file.name}: ${error.detail}` : error instanceof Error ? error.message : `${file.name} didn't go up.`);
+        problems.push(`${file.name}: ${error instanceof Error ? failureWords(error) : "It didn't go up. Try again."}`);
+        setUploadProblems([...problems]);
       }
     }
-    setUploadProblems(problems);
-    setBusy(false);
-    if (taken) {
-      toast({ tone: "success", text: taken === 1 ? "The track is up. Its stream file is being made." : `${String(taken)} tracks are up. Their stream files are being made.` });
-      await reread();
-    }
+    setLeft(0);
+    if (taken) toast({ tone: "success", text: taken === 1 ? "The track is up. Its stream file is being made." : `${String(taken)} tracks are up. Their stream files are being made.` });
+  }
+
+  /** The file on its way and the ones after it given up; what's up already stays. */
+  function stopUploads() {
+    turnNow.current?.abort();
+    uploading?.cancel();
   }
 
   /** By id: the form's order may hold a track the server no longer shows (CodeRabbit on #145). */
@@ -611,7 +630,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
                 <Button
                   size="small"
                   icon="upload"
-                  disabled={busy}
+                  disabled={left > 0}
                   onClick={() => {
                     files.current?.click();
                   }}
@@ -632,7 +651,15 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
             }
           >
             <div className="mf-music-stack">
-              <p className="mf-music-hint">WAV, AIFF, FLAC, Ogg or MP3, up to 60 MB a file. Over that, export it as FLAC: it keeps every bit at about half the size.</p>
+              <p className="mf-music-hint">WAV, AIFF, FLAC, Ogg or MP3, up to 500 MB a file. Keep this page open until they're up.</p>
+              {uploading ? <UploadRow upload={uploading} more={left - 1} /> : null}
+              {uploading && left > 1 ? (
+                <div>
+                  <Button size="small" onClick={stopUploads}>
+                    Cancel all {left}
+                  </Button>
+                </div>
+              ) : null}
               {uploadProblems.length ? (
                 <ul className="mf-music-list" aria-label="Files that didn't go up">
                   {uploadProblems.map((each) => (

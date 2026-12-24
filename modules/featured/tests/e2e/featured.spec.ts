@@ -275,19 +275,27 @@ test("Add video: a big video whose connection drops says so on its row, goes on,
   await expect(picker.getByText("Connection dropped. Trying again.")).toHaveCount(0);
 });
 
-test("Add track: a track uploaded from the picker is a single in Music and is added", async ({ page }) => {
-  test.setTimeout(120_000);
+// Over 16 MB, so in parts (discography 0.1.9, decision 0117), the second cut off until the row says so.
+test("Add track: a big track whose connection drops is a single in Music, is added, and plays on the site", async ({ page, browser }) => {
+  test.setTimeout(150_000);
   const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
   const tag = randomBytes(3).toString("hex");
   const title = `Catalyst ${tag}`;
   await signInTo(page, admin, "/admin/featured");
   await playerTaking(page, `Tracks ${tag}`, ["Tracks"]);
 
+  let down = true;
+  await page.route(/\/e2e-private\/discography\/.*partNumber=2/, async (route) => {
+    if (down) await route.abort("connectionreset");
+    else await route.continue();
+  });
   await page.getByRole("button", { name: "Add track" }).click();
   const picker = page.getByRole("dialog", { name: "Add track" });
-  await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: `${title}.wav`, mimeType: "audio/wav", buffer: silentWav() });
-  await expect(picker.getByText(/A new single in Music/)).toBeVisible({ timeout: 45_000 });
-  await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible();
+  await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: `${title}.wav`, mimeType: "audio/wav", buffer: silentWav(1100) });
+  const row = picker.getByRole("listitem").filter({ hasText: `${title}.wav` });
+  await expect(row.getByRole("status")).toHaveText("Connection dropped. Trying again.", { timeout: 45_000 });
+  down = false;
+  await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible({ timeout: 60_000 });
   expect(await axe(page)).toEqual([]);
   await picker.getByRole("button", { name: "Done" }).click();
 
@@ -296,7 +304,15 @@ test("Add track: a track uploaded from the picker is a single in Music and is ad
   await bar.getByRole("button", { name: "Save and go live" }).click();
   await expect(bar).toBeHidden();
 
-  // It's a draft single in Music's own list, named for its file.
+  // It's a single in Music's own list, named for its file, and live once its stream file is made.
   await page.goto("/admin/music");
   await expect(page.getByText(title).first()).toBeVisible();
+  expect((await page.request.post("/api/_test/jobs/run")).status()).toBe(204);
+  const visitor = await browser.newContext();
+  const listener = await visitor.newPage();
+  await listener.goto("/music");
+  await listener.getByRole("link", { name: title }).click();
+  await listener.getByRole("button", { name: `Play 01 ${title}` }).click();
+  await expect(listener.getByRole("region", { name: "Player" }).getByRole("button", { name: `Pause ${title}` })).toBeVisible({ timeout: 20_000 });
+  await visitor.close();
 });

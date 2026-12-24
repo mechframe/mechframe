@@ -8,9 +8,11 @@ says `discography.release.changed`.
 **A track plays from** its stream file once the job has made it, else from
 its SoundCloud link, else in Bandcamp's own player (its own, else its
 release's; 0.1.5, `dev plans/contracts/bandcamp-player.md`), else not at all;
-a track that can't play is in no public answer. An upload is judged by its bytes (`audio.probe`), stored privately,
-and queued for `discography.process_track`; files a change leaves behind go
-after its commit (`discography.delete_files`). A single from a file (0.1.6) is
+a track that can't play is in no public answer. A master goes from the browser
+straight to the private bucket on a ticket (`kernel.uploads`, decision 0117), is
+judged by its first bytes as it lands, and is queued for
+`discography.process_track`, which reads the rest; files a change leaves behind
+go after its commit (`discography.delete_files`). A single from a file (0.1.6) is
 a draft release with that one upload, published by the job once its stream
 file is made (`publish_when_ready`), unless someone decides first.
 
@@ -35,14 +37,13 @@ Dashboard's card reads its two weeks through `plays`.
 
 from __future__ import annotations
 
-import asyncio
 import re
 import secrets
 import unicodedata
 import uuid
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from datetime import date, datetime, timedelta
-from typing import Any, BinaryIO, cast
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 import sqlalchemy as sa
@@ -58,6 +59,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from discography import audio
 from discography.models import (
     MAX_SLUG,
+    MAX_TITLE,
     MAX_TRACKS,
     MAX_URL,
     PLATFORMS,
@@ -71,7 +73,7 @@ from discography.models import (
     Track,
 )
 from discography.schemas import Settings
-from kernel import Problem, audit, clock, events, jobs, lifecycle, refs, search, storage
+from kernel import Problem, audit, clock, events, jobs, lifecycle, refs, search, storage, uploads
 from kernel import settings as module_settings
 
 MODULE = "discography"
@@ -79,8 +81,22 @@ CONTENT_TYPE = "discography.release"
 PREFIX = "/music/"
 PER_PAGE = 12
 ADMIN_PER_PAGE = 50
-#: An upload's largest master: under the route's 64 MB, which the form's own bytes share.
-MAX_MASTER_BYTES = 60 * 1024 * 1024
+#: An upload's largest master: about 30 minutes of WAV at 24 bits and 48 kHz (decision 0117).
+MAX_MASTER_BYTES = 500 * 1024 * 1024
+#: What a master's name may end in, with the extension and type it's stored under.
+#: Its bytes are judged for themselves: these say only that it's worth sending.
+MASTER_TYPES: dict[str, tuple[str, str]] = {
+    "wav": (".wav", "audio/wav"),
+    "wave": (".wav", "audio/wav"),
+    "aif": (".aiff", "audio/aiff"),
+    "aiff": (".aiff", "audio/aiff"),
+    "aifc": (".aiff", "audio/aiff"),
+    "flac": (".flac", "audio/flac"),
+    "ogg": (".ogg", "audio/ogg"),
+    "oga": (".ogg", "audio/ogg"),
+    "opus": (".ogg", "audio/ogg"),
+    "mp3": (".mp3", "audio/mpeg"),
+}
 PROCESS = "discography.process_track"
 DELETE_FILES = "discography.delete_files"
 #: A track's plays, as audio-player keeps them.
@@ -1475,9 +1491,11 @@ def _basename(filename: str | None) -> str:
     return "".join(each for each in text if each.isprintable()).strip() or "upload"
 
 
-def _clean_name(filename: str | None) -> str:
-    """The name kept for the master: its basename, 150 characters at most."""
-    return _basename(filename)[:150]
+def _kept_name(name: str) -> str:
+    """The name kept for the master: 150 characters at most, its extension whole,
+    since a title is read from it (0.1.9)."""
+    stem, _, extension = name.rpartition(".")
+    return f"{stem[: storage.MAX_FILENAME - len(extension) - 1]}.{extension}"
 
 
 def single_title(name: str) -> str:
@@ -1489,173 +1507,151 @@ def single_title(name: str) -> str:
     return words[:200] or "Untitled"
 
 
-def _title_from(name: str, probed: audio.Probe) -> str:
-    if probed.title:
-        return probed.title[:200]
-    return single_title(name)
+def _not_audio() -> Problem:
+    return Problem(
+        "discography.not_audio",
+        415,
+        "That isn't audio this site reads: upload WAV, AIFF, FLAC, Ogg or MP3.",
+    )
 
 
-def probe(source: BinaryIO, size: int) -> audio.Probe:
-    """The master, judged by its bytes: 413, 415 or 422 when it can't be taken."""
+def _storage_off() -> Problem:
+    return Problem(
+        "discography.storage_off",
+        503,
+        "Uploads need the site's storage. Until it's set up, use a SoundCloud link.",
+    )
+
+
+async def begin_upload(
+    db: AsyncSession, *, filename: str, size: int, by: uuid.UUID
+) -> uploads.Ticket:
+    """A ticket to send one master straight to the private bucket, over 16 MB in
+    parts (0.1.9, decision 0117): 415 `discography.not_audio` for a name that
+    isn't one of `MASTER_TYPES`, 413 `discography.too_large` past 500 MB, 503
+    `discography.storage_off`."""
+    name = _basename(filename)
+    kind = MASTER_TYPES.get(name.rpartition(".")[2].lower()) if "." in name else None
+    if kind is None:
+        raise _not_audio()
     if size > MAX_MASTER_BYTES:
         raise Problem(
             "discography.too_large",
             413,
-            "The file is over 60 MB. Export it as FLAC: it keeps every bit at about half the size.",
+            "The file is over 500 MB. Export a smaller copy, such as a FLAC, and upload that.",
+            extra={"max_bytes": MAX_MASTER_BYTES},
         )
+    extension, content_type = kind
     try:
-        return audio.probe(source)
-    except audio.TooLong:
-        raise Problem("discography.too_long", 422, ERROR_WORDS["discography.too_long"]) from None
-    except audio.Unsupported as error:
-        raise Problem("discography.unsupported_rate", 422, str(error)) from None
-    except audio.NotAudio:
-        raise Problem(
-            "discography.not_audio",
-            415,
-            "That isn't audio this site reads: upload WAV, AIFF, FLAC, Ogg or MP3.",
-        ) from None
+        return await uploads.begin(
+            db,
+            module=MODULE,
+            key=f"discography/masters/{uuid.uuid4()}/{secrets.token_hex(6)}{extension}",
+            content_type=content_type,
+            size=size,
+            max_bytes=MAX_MASTER_BYTES,
+            public=False,
+            filename=_kept_name(name),
+            by=by,
+            parts=True,
+        )
+    except Problem as refused:
+        if refused.code != "kernel.storage_off":
+            raise
+        raise _storage_off() from None
 
 
-#: Masters being taken back out of the bucket, held so their tasks run to their end.
-_TAKING_BACK: set[asyncio.Task[None]] = set()
+async def part_links(
+    db: AsyncSession, upload_id: uuid.UUID, numbers: list[int], *, by: uuid.UUID
+) -> list[uploads.PartLink]:
+    """A link for each of these parts of a big master (decision 0115)."""
+    return await uploads.part_links(db, upload_id, module=MODULE, by=by, numbers=numbers)
 
 
-def _until_committed(db: AsyncSession, key: str) -> Callable[[], None]:
-    """Takes the new master `key` back out of the private bucket, unless a track
-    names it, when the session's outer transaction ends without a commit, or
-    commits after a rollback inside it: a failed upload or replace leaves no
-    master that no track names (CodeRabbit on #145, 0.1.3). A rollback, a close
-    with none (the kernel's get_db), a savepoint rolled back inside a commit
-    and a put that stored the file and then failed all count (cubic on #163).
-    A clean commit leaves it alone, and so does a commit that raised: the
-    server may still finish it, its reply lost, and a track name the master
-    then, so the outcome isn't known and the master stays (CodeRabbit on
-    #163). A savepoint's release fires before_commit and after_commit too, so
-    only the outer transaction's decides, as media's files do. Returns what
-    to call when nothing was stored after all."""
-    engine = db.bind
-    state = {"committing": False, "committed": False, "rolled": False, "done": False}
-
-    def committing(session: Any) -> None:
-        if not session.in_nested_transaction():
-            state["committing"] = True  # the outer COMMIT is about to be sent
-
-    def committed(_: Any) -> None:
-        state["committed"] = True
-
-    def rolled(_: Any, __: Any) -> None:
-        state["rolled"] = True  # any rollback after the put, a savepoint's too
-
-    def ended(_: Any, transaction: Any) -> None:
-        if state["done"]:
-            return
-        if transaction.nested or transaction.parent is not None:
-            state["committed"] = False  # a savepoint's own release, not the commit
-            return
-        state["done"] = True
-        if state["committing"] and not state["committed"]:
-            return  # it may have landed, its reply lost: a master no track names is unreachable
-        if state["rolled"] or not state["committed"]:
-            task = asyncio.get_running_loop().create_task(_take_back(engine, key))
-            _TAKING_BACK.add(task)
-            task.add_done_callback(_TAKING_BACK.discard)
-
-    def nothing_stored() -> None:
-        state["done"] = True
-
-    sa.event.listen(db.sync_session, "before_commit", committing)
-    sa.event.listen(db.sync_session, "after_commit", committed)
-    sa.event.listen(db.sync_session, "after_soft_rollback", rolled)
-    sa.event.listen(db.sync_session, "after_transaction_end", ended)
-    return nothing_stored
+async def cancel_upload(db: AsyncSession, upload_id: uuid.UUID, *, by: uuid.UUID) -> None:
+    """The upload given up: what landed, if anything, gone."""
+    await uploads.cancel(db, upload_id, module=MODULE, by=by)
 
 
-async def _take_back(engine: Any, key: str) -> None:
-    """The master out of the bucket, unless a track names it after all: a commit
-    whose reply was lost may have landed, as the job's stream file may. Kept
-    when that can't be read: a master no track names is unreachable, and better
-    than a track naming one that's gone."""
+async def _landed(db: AsyncSession, upload_id: str, *, by: uuid.UUID) -> uploads.Landed:
+    """The ticket spent, its file the caller's to keep: 415 `discography.not_audio`,
+    the file gone, when it doesn't start as audio. Its length, its rate and
+    whether it reads to its end are the job's to find. Until the commit the file
+    is the ticket's: a rollback leaves it for the next try, and the ticket's
+    cancel or prune takes it, so no master is left that no track names."""
+    heard = True
+
+    def looks_like(head: bytes) -> bool:
+        nonlocal heard
+        heard = audio.starts_as_audio(head)
+        return heard
+
     try:
-        async with AsyncSession(engine) as db:
-            if await db.scalar(select(Track.id).where(Track.master_key == key)) is not None:
-                return
-        await storage.delete(key)
-    except Exception:
-        return
+        return await uploads.finish(
+            db, _uuid(upload_id, "upload_id"), module=MODULE, by=by, looks_like=looks_like
+        )
+    except Problem as refused:
+        if refused.code == "kernel.storage_off":
+            raise _storage_off() from None
+        if not heard:
+            raise _not_audio() from None
+        raise
 
 
-async def _store_master(
-    db: AsyncSession, track: Track, source: BinaryIO, size: int, name: str, probed: audio.Probe
+async def _take_master(
+    db: AsyncSession, track: Track, landed: uploads.Landed, named: dict[str, str] | None = None
 ) -> None:
-    """The master into the private bucket, and the job queued to make its stream."""
-    key = f"discography/masters/{track.id}/{secrets.token_hex(6)}{probed.extension}"
-    nothing_stored = _until_committed(db, key)  # before the put: it may store the file, then fail
-    try:
-        await storage.put(key, source, content_type=probed.content_type, filename=name)
-    except storage.StorageNotConfigured:
-        nothing_stored()
-        raise Problem(
-            "discography.storage_off",
-            503,
-            "Uploads need the site's storage. Until it's set up, use a SoundCloud link.",
-        ) from None
+    """The landed file the track's master, and the job queued to make its stream.
+    `named` is the title and slug the file's name gave a new track, which the
+    job may better from the file's tags (`title_from_tags`)."""
     old = [{"key": track.master_key, "public": False}] if track.master_key else []
-    track.master_key, track.master_name, track.master_bytes = key, name, size
+    track.master_key, track.master_bytes = landed.key, landed.size
+    track.master_name = landed.filename
     track.audio_state, track.processing_percent, track.audio_error = "processing", 0, None
     track.updated_at = clock.now()
     await _delete_later(db, old)
-    await jobs.enqueue(db, PROCESS, {"track_id": str(track.id), "master_key": key})
+    payload: dict[str, Any] = {"track_id": str(track.id), "master_key": landed.key}
+    if named is not None:
+        payload["named"] = named
+    await jobs.enqueue(db, PROCESS, payload)
 
 
 async def upload_track(
-    db: AsyncSession,
-    release_id: uuid.UUID,
-    source: BinaryIO,
-    size: int,
-    filename: str | None,
-    *,
-    by: uuid.UUID | None,
+    db: AsyncSession, release_id: uuid.UUID, upload_id: str, *, by: uuid.UUID
 ) -> Track:
-    """A new track at the end of the release from an uploaded master, titled
-    from its tags or its name, queued for processing."""
-    probed = await asyncio.to_thread(probe, source, size)  # file reads, off the event loop
-    whole = _basename(filename)
+    """A new track at the end of the release from a landed master, titled from
+    its name until the job reads its tags, queued for processing."""
+    landed = await _landed(db, upload_id, by=by)
     release = await get_release(db, release_id, lock=True)
     return await _uploaded_track(
-        db, release, source, size, whole[:150], probed, _title_from(whole, probed), by=by
+        db, release, landed, single_title(landed.filename or ""), from_tags=True, by=by
     )
 
 
-async def upload_single(
-    db: AsyncSession, source: BinaryIO, size: int, filename: str | None, *, by: uuid.UUID | None
-) -> Track:
-    """A single from an uploaded master (0.1.6, the video contract's §2 F): a
-    draft release of kind `single` and its one track, both named after the file
-    without its extension, whatever its tags say, judged and stored as an upload
-    to a release is, with `publish_when_ready`, so the job puts it on the site
-    once its stream file is made. A file refused leaves no release."""
-    probed = await asyncio.to_thread(probe, source, size)  # file reads, off the event loop
-    whole = _basename(filename)
-    title = single_title(whole)
+async def upload_single(db: AsyncSession, upload_id: str, *, by: uuid.UUID) -> Track:
+    """A single from a landed master (0.1.6, the video contract's §2 F): a draft
+    release of kind `single` and its one track, both named after the file
+    without its extension, whatever its tags say, with `publish_when_ready`, so
+    the job puts it on the site once its stream file is made. A file refused
+    leaves no release."""
+    landed = await _landed(db, upload_id, by=by)
+    title = single_title(landed.filename or "")
     release = await create_release(db, {"title": title, "kind": "single"}, by=by)
     release.publish_when_ready = True
-    return await _uploaded_track(db, release, source, size, whole[:150], probed, title, by=by)
+    return await _uploaded_track(db, release, landed, title, from_tags=False, by=by)
 
 
 async def _uploaded_track(
     db: AsyncSession,
     release: Release,
-    source: BinaryIO,
-    size: int,
-    name: str,
-    probed: audio.Probe,
+    landed: uploads.Landed,
     title: str,
     *,
-    by: uuid.UUID | None,
+    from_tags: bool,
+    by: uuid.UUID,
 ) -> Track:
-    """A track at the end of `release`, held by the caller, from a master judged
-    already: stored privately and queued for processing."""
+    """A track at the end of `release`, held by the caller, with the landed file
+    its master."""
     await _room_for_one(db, release.id)
     now = clock.now()
     track = Track(
@@ -1671,25 +1667,43 @@ async def _uploaded_track(
     )
     db.add(track)
     await _flushed(db, track.slug, "track")
-    await _store_master(db, track, source, size, name, probed)
+    named = {"title": track.title, "slug": track.slug} if from_tags else None
+    await _take_master(db, track, landed, named)
     audit.record(db, "discography.track.uploaded", actor=by, target=("discography.track", track.id))
     return track
 
 
+async def title_from_tags(
+    db: AsyncSession, release: Release, track: Track, named: dict[str, str], title: str | None
+) -> None:
+    """The job's: a track uploaded to a release takes the title in its file's
+    tags, and the address that spells, each only while it's still what the
+    file's name gave (`named`), so nothing typed since is lost. Its version
+    stands, as it does when the job sets its length: an editor open on it
+    follows, and a save sends only what the person changed. The caller holds
+    the release, then the track."""
+    said = " ".join((title or "").split())[:MAX_TITLE]
+    if not said or track.title != named["title"] or said == track.title:
+        return
+    track.title = said
+    old_slug = track.slug
+    if old_slug == named["slug"]:
+        track.slug = await unique_track_slug(db, release.id, slug_for(said), track.id)
+    await _flushed(db, track.slug, "track")
+    if track.slug != old_slug:
+        await db.execute(delete(Move).where(Move.old_path == f"{release.slug}/{track.slug}"))
+        if release.status == lifecycle.PUBLISHED:
+            await _leave(db, f"{release.slug}/{old_slug}", release.id, track.id)
+
+
 async def replace_audio(
-    db: AsyncSession,
-    track_id: uuid.UUID,
-    source: BinaryIO,
-    size: int,
-    filename: str | None,
-    *,
-    by: uuid.UUID | None,
+    db: AsyncSession, track_id: uuid.UUID, upload_id: str, *, by: uuid.UUID
 ) -> Track:
     """A new master for the track: its stream is made again. The old stream
     plays until the new one is ready."""
-    probed = await asyncio.to_thread(probe, source, size)  # file reads, off the event loop
+    landed = await _landed(db, upload_id, by=by)
     track = await get_track(db, track_id, lock=True)
-    await _store_master(db, track, source, size, _clean_name(filename), probed)
+    await _take_master(db, track, landed)
     track.version += 1
     audit.record(db, "discography.track.uploaded", actor=by, target=("discography.track", track.id))
     return track
