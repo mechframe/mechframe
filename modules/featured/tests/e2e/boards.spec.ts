@@ -287,9 +287,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
-// featured 0.2.6's F8: a line kept on one line is cut short, and never widens what it's in. A phone's
-// width, and 320, the narrowest a page has to fit (WCAG 1.4.10).
-const LONG = "Unified Vibration, Vibrant Mindz, Catalyst, petro, J Tone and everyone else on the record";
+// featured 0.2.6's F8: a line kept on one line is cut short, and never widens what it's in. A tablet's
+// width, a phone's, and 320, the narrowest a page has to fit (WCAG 1.4.10).
+const LONG = "Unified Vibration, Vibrant Mindz, Catalyst, petro, J Tone, everyone else on the record, and everyone who played, sang, mixed, mastered or drew the cover of it";
 const LONG_ROWS = [
   { ...placed(31, "[A track with a title that is far too long for a phone's one line]", LONG), state: "hidden" },
   placed(32, "[Track title]", LONG),
@@ -297,21 +297,21 @@ const LONG_ROWS = [
 const AHEAD = "[Track to come]";
 
 for (const [name, canvas] of Object.entries(THEMES)) {
-  test(`A long line never widens a player's list or its picker on a phone (${name})`, async ({ page }) => {
+  test(`A long line never widens a player's list or its picker on a tablet or a phone (${name})`, async ({ page }) => {
     const admin = await makeUser(page.request, "players-long", { totp: true, roles: ["member", "admin"] });
     await page.route(
       (url) => url.pathname.startsWith("/api/featured/admin/slots"),
       async (route) => {
         const path = new URL(route.request().url()).pathname;
         if (route.request().method() !== "GET") await route.fallback();
-        else if (path.endsWith("/pick")) await route.fulfill({ json: { items: [{ ...ref(33, AHEAD, "Unified Vibration"), live: false }, ref(34, "[Track title]", LONG)], next_cursor: null } });
+        else if (path.endsWith("/pick")) await route.fulfill({ json: { items: [{ ...ref(33, AHEAD, LONG), live: false }, ref(34, "[Track title]", LONG)], next_cursor: null } });
         else if (path.endsWith("/spotlight")) await route.fulfill({ json: { ...SPOTLIGHT, items: LONG_ROWS } });
         else await route.fulfill({ json: { items: [SPOTLIGHT], types: [{ type: TRACK, label: "Tracks" }], site_names: true } });
       },
     );
     await signInTo(page, admin, "/admin/featured");
 
-    for (const width of [390, 320]) {
+    for (const width of [768, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/admin/featured");
       await theme(page, name, canvas);
@@ -324,7 +324,20 @@ for (const [name, canvas] of Object.entries(THEMES)) {
           return { sideways: Math.max(0, node.scrollWidth - node.clientWidth), buttons: buttons.map((each) => each.getAttribute("aria-label") ?? each.textContent) };
         });
 
-      await expect(page.getByRole("list", { name: "The Spotlight, in order" }).getByText("[Track title]")).toBeVisible();
+      /** A line kept on one line, more of it than there's room for: cut short, not wrapped. */
+      const cut = (line: Locator) =>
+        line.evaluate((node) => {
+          const words = document.createRange();
+          words.selectNodeContents(node);
+          // By their tops: the browser gives a cut line as two boxes, side by side.
+          const tops = new Set([...words.getClientRects()].map((box) => Math.round(box.top)));
+          return { lines: tops.size, ends: getComputedStyle(node).textOverflow, more: node.scrollWidth > node.clientWidth };
+        });
+      const SHORT = { lines: 1, ends: "ellipsis", more: true };
+
+      const list = page.getByRole("list", { name: "The Spotlight, in order" });
+      await expect(list.getByText("[Track title]")).toBeVisible();
+      for (const line of await list.locator(".mf-featured-line").all()) expect.soft(await cut(line), `a row's line ${at}`).toEqual(SHORT);
       expect.soft(await past(page.locator(".mf-featured-panel")), `the player's list ${at}`).toEqual({ sideways: 0, buttons: [] });
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `the page ${at}`).toBeLessThanOrEqual(0);
 
@@ -332,6 +345,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const picker = page.getByRole("dialog", { name: "Add track" });
       await expect(picker.getByText("Not on the site yet", { exact: false })).toBeVisible();
       expect.soft(await past(picker), `Add track ${at}`).toEqual({ sideways: 0, buttons: [] });
+      for (const line of await picker.locator(".mf-featured-line").all()) expect.soft(await cut(line), `a choice's line ${at}`).toEqual(SHORT);
       await picker.getByRole("button", { name: "Done" }).click();
     }
   });
