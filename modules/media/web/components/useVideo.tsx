@@ -137,6 +137,13 @@ const FULL: Sound = { volume: 1, muted: false };
 function soundOf(element: HTMLVideoElement): Sound {
   return { volume: element.volume, muted: element.muted };
 }
+function isMuted({ volume, muted }: Sound): boolean {
+  return muted || volume === 0;
+}
+/** How loud it's heard, 0 while it's muted. */
+function heard(sound: Sound): number {
+  return isMuted(sound) ? 0 : sound.volume;
+}
 function setSound(element: HTMLVideoElement, { volume, muted }: Sound) {
   element.volume = volume;
   element.muted = muted;
@@ -216,9 +223,19 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
   // How loud the viewer left it: a site may draw another <video> for the next one, which
   // starts at full, so it's given theirs (0.2.11).
   const kept = useRef<Sound | null>(null);
+  // The <video> drawn now and the sound it began with: one that goes is read as it leaves, as
+  // its last change's event may not have come (CodeRabbit on #295). Left as it began, with
+  // nothing kept, it has nothing of the viewer's to hand on.
+  const drawn = useRef<{ node: HTMLVideoElement; began: Sound } | null>(null);
   const videoRef = useCallback((node: HTMLVideoElement | null) => {
     setElement(node);
+    if (drawn.current) {
+      const { node: last, began } = drawn.current;
+      const left = soundOf(last);
+      if (kept.current || left.volume !== began.volume || left.muted !== began.muted) kept.current = left;
+    }
     if (node && kept.current) setSound(node, kept.current);
+    drawn.current = node ? { node, began: soundOf(node) } : null;
     setHeard(node ? soundOf(node) : (kept.current ?? FULL));
   }, []);
   const stageRef = useCallback((node: HTMLElement | null) => {
@@ -397,19 +414,19 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
   };
 
   // Said at once, not when the page's event comes: an <input> held to `volume` would jump back.
-  const change = (next: Sound) => {
+  // From the sound as it is now, not as last drawn: one handler may change it twice (CodeRabbit on #295).
+  const change = (next: (now: Sound) => Sound) => {
     if (!element) return;
-    setSound(element, next);
+    setSound(element, next(soundOf(element)));
     kept.current = soundOf(element);
     setHeard(kept.current);
   };
-  const muted = sound.muted || sound.volume === 0;
-  const volume = muted ? 0 : sound.volume;
+  const muted = isMuted(sound);
+  const volume = heard(sound);
   const setVolume = (to: number) => {
     if (Number.isNaN(to)) return;
     // Muted at nothing, its last volume left alone for Unmute.
-    if (to <= 0) change({ volume: sound.volume, muted: true });
-    else change({ volume: Math.min(1, to), muted: false });
+    change((now) => (to <= 0 ? { volume: now.volume, muted: true } : { volume: Math.min(1, to), muted: false }));
   };
   const percent = Math.round(volume * 100);
   const volumeProps: SliderProps = {
@@ -421,11 +438,12 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
     "aria-valuenow": percent,
     "aria-valuetext": `${String(percent)}%`,
     onKeyDown: (event) => {
+      const at = Math.round(heard(element ? soundOf(element) : sound) * 100);
       const moves: Record<string, number> = {
-        ArrowRight: percent + VOLUME_STEP,
-        ArrowUp: percent + VOLUME_STEP,
-        ArrowLeft: percent - VOLUME_STEP,
-        ArrowDown: percent - VOLUME_STEP,
+        ArrowRight: at + VOLUME_STEP,
+        ArrowUp: at + VOLUME_STEP,
+        ArrowLeft: at - VOLUME_STEP,
+        ArrowDown: at - VOLUME_STEP,
         Home: 0,
         End: 100,
       };
@@ -481,7 +499,7 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
     cue,
     muted,
     toggleMute: () => {
-      change(muted ? { volume: Math.max(HEARD_AT_LEAST, sound.volume), muted: false } : { volume: sound.volume, muted: true });
+      change((now) => (isMuted(now) ? { volume: Math.max(HEARD_AT_LEAST, now.volume), muted: false } : { volume: now.volume, muted: true }));
     },
     volume,
     setVolume,

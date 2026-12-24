@@ -643,6 +643,60 @@ describe("the sound", () => {
     expect([latest.muted, latest.volume]).toEqual([true, 0]);
   });
 
+  it("goes by the sound as it is now when one handler changes it twice (CodeRabbit on #295)", () => {
+    render(<Probe video={VIDEO} />);
+    act(() => {
+      latest.setVolume(0.3);
+      latest.setVolume(0);
+    });
+    act(() => {
+      latest.toggleMute();
+    });
+    expect(latest.volume).toBeCloseTo(0.3);
+    act(() => {
+      latest.toggleMute();
+      latest.toggleMute();
+    });
+    expect([element().muted, latest.muted]).toEqual([false, false]);
+    const slider = screen.getByRole("slider", { name: "Volume" });
+    act(() => {
+      latest.setVolume(0.5);
+      for (const key of ["ArrowUp", "ArrowUp"]) slider.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    expect(latest.volume).toBeCloseTo(0.6);
+  });
+
+  it("gives the next <video> what the page just did to the last one, its event not come yet (CodeRabbit on #295)", () => {
+    const { rerender } = render(<Probe key="kept" video={VIDEO} />);
+    act(() => {
+      latest.setVolume(0.3);
+    });
+    element().volume = 0.1;
+    rerender(<Probe key="kept" video={OTHER} again />);
+    expect(element().volume).toBeCloseTo(0.1);
+    expect(latest.volume).toBeCloseTo(0.1);
+    element().muted = true;
+    rerender(<Probe key="kept" video={VIDEO} />);
+    expect([element().muted, latest.muted]).toEqual([true, true]);
+  });
+
+  it("leaves the next <video> as the site drew it while nobody has changed the sound", () => {
+    function Quiet({ next }: { next?: boolean }) {
+      const { videoRef, props, muted } = useVideo(VIDEO);
+      return (
+        <>
+          <video key={next ? "next" : "first"} data-testid="video" ref={videoRef} muted={!next} {...props} />
+          <p>{muted ? "Muted" : "Heard"}</p>
+        </>
+      );
+    }
+    const { rerender } = render(<Quiet />);
+    expect(screen.getByText("Muted")).toBeInTheDocument();
+    rerender(<Quiet next />);
+    expect(element().muted).toBe(false);
+    expect(screen.getByText("Heard")).toBeInTheDocument();
+  });
+
   it("says when the page can set it, and when it can't, as on an iPhone", async () => {
     const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "volume");
     const { unmount } = render(<Probe video={VIDEO} />);
