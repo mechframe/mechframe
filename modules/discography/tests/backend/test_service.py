@@ -543,6 +543,65 @@ async def test_a_replaced_files_tags_never_retitle_its_track(
     assert (track.title, track.audio_state) == ("v2", "ready")
 
 
+async def _failed_then_tried_again(
+    db: AsyncSession, database: Database, store: Store, track: Track
+) -> None:
+    """The track's job fails on its last try, and Try again's then works."""
+    assert track.master_key is not None
+    kept = store.files.pop((track.master_key, False))
+    await _process(database, track)
+    await db.refresh(track)
+    assert track.audio_state == "failed"
+    store.files[(track.master_key, False)] = kept
+    await service.retry(db, track.id, by=None)
+    await db.commit()
+    await _process(database, track)
+    await db.refresh(track)
+    assert track.audio_state == "ready"
+
+
+async def test_a_failed_track_tried_again_still_takes_its_tags_title(
+    db: AsyncSession, database: Database, store: Store
+) -> None:
+    """Codex on #297: Try again's job knew nothing of the file's name."""
+    release = await _release(db)
+    first = await _uploaded(db, release, _tagged("Night Drive"), "take one.flac")
+    second = await _uploaded(db, release, _tagged("Day Drive"), "take one.flac")
+    assert (first.slug, second.slug) == ("take-one", "take-one-2")
+    for track in (first, second):
+        await _failed_then_tried_again(db, database, store, track)
+    assert (first.title, first.slug) == ("Night Drive", "night-drive")
+    assert (second.title, second.slug) == ("Day Drive", "day-drive")
+
+
+async def test_a_failed_track_tried_again_keeps_what_someone_chose(
+    db: AsyncSession, database: Database, store: Store
+) -> None:
+    release = await _release(db)
+    titled = await _uploaded(db, release, _tagged("The Tags Title"), "one.flac")
+    await service.change_track(db, titled.id, 1, {"title": "Typed"}, by=None)
+    placed = await _uploaded(db, release, _tagged("The Tags Title"), "two.flac")
+    await service.change_track(db, placed.id, 1, {"slug": "typed"}, by=None)
+    # A linked track's title was typed, though its new file has the same name.
+    linked = await _replaced(db, await _linked(db, release, "v2"), _tagged("Not This"), "v2.flac")
+    # A track that has played keeps its title, whatever a later file is called.
+    played = await _uploaded(db, release, name="Three.wav")
+    await _process(database, played)
+    await db.refresh(played)
+    await _replaced(db, played, _tagged("Nor This"), "Three.flac")
+    # A single keeps its file's name, also once someone has said when it goes live.
+    name = _name()
+    single = await _single(db, _tagged("Nor That"), f"{name}.flac")
+    await service.unpublish(db, single.release_id, by=None)
+    await db.commit()
+    for track in (titled, placed, linked, played, single):
+        await db.refresh(track)
+        await _failed_then_tried_again(db, database, store, track)
+    assert (titled.title, titled.slug) == ("Typed", "one")
+    assert (placed.title, placed.slug) == ("The Tags Title", "typed")
+    assert (linked.title, played.title, single.title) == ("v2", "Three", name)
+
+
 async def test_removing_a_track_renumbers_the_rest_and_lets_its_files_go(
     db: AsyncSession, store: Store
 ) -> None:

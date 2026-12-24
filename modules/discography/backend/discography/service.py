@@ -1610,7 +1610,11 @@ async def _take_master(
     track.audio_state, track.processing_percent, track.audio_error = "processing", 0, None
     track.updated_at = clock.now()
     await _delete_later(db, old)
-    payload: dict[str, Any] = {"track_id": str(track.id), "master_key": landed.key}
+    await _queue_process(db, track, named)
+
+
+async def _queue_process(db: AsyncSession, track: Track, named: dict[str, str] | None) -> None:
+    payload: dict[str, Any] = {"track_id": str(track.id), "master_key": track.master_key}
     if named is not None:
         payload["named"] = named
     await jobs.enqueue(db, PROCESS, payload)
@@ -1736,8 +1740,31 @@ async def retry(db: AsyncSession, track_id: uuid.UUID, *, by: uuid.UUID | None) 
     if not track.master_key or track.audio_state != "failed":
         raise Problem("discography.nothing_to_retry", 409, "Only a failed upload is tried again.")
     track.audio_state, track.processing_percent, track.audio_error = "processing", 0, None
-    await jobs.enqueue(db, PROCESS, {"track_id": str(track.id), "master_key": track.master_key})
+    await _queue_process(db, track, await _named_by_its_file(db, track))
     return track
+
+
+async def _named_by_its_file(db: AsyncSession, track: Track) -> dict[str, str] | None:
+    """For a failed track tried again: the title and slug its file's name gave it,
+    which its tags may still better (`title_from_tags`), or None (Codex on #297).
+    Told from the track, as the job that failed took its own word with it: the
+    title is just what the file's name gives, and it's not a title someone gave,
+    as a linked track's is, nor one it has played under, nor a single's, which
+    keeps its file's name."""
+    title = single_title(track.master_name or "")
+    if track.title != title or track.stream_key or track.soundcloud_url or track.bandcamp_url:
+        return None
+    single = select(Release.id).where(
+        Release.id == track.release_id, Release.kind == "single", Release.title == title
+    )
+    if await db.scalar(single) is not None:
+        return None
+    base = slug_for(title) or "track"
+    number = track.slug.rpartition("-")[2]
+    given = track.slug == base or (
+        number.isdecimal() and track.slug == _numbered(base, int(number))
+    )
+    return {"title": title, "slug": track.slug if given else ""}
 
 
 TRACK_FIELDS = ("title", "explicit", "lyrics", "duration_ms")
