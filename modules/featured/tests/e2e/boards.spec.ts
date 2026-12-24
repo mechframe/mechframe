@@ -131,6 +131,13 @@ async function boxOf(locator: Locator, what: string): Promise<{ x: number; y: nu
   return box;
 }
 
+/** The space between each part of a pop-up and the next, all read at once: a dialog moves as it grows. */
+const gapsIn = (dialog: Locator) =>
+  dialog.locator(".mf-featured-stack").evaluate((node) => {
+    const parts = [...node.children].map((part) => part.getBoundingClientRect());
+    return parts.slice(1).map((part, at) => Math.round((part.top - (parts[at]?.bottom ?? 0)) * 10) / 10);
+  });
+
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`Players, its settings and its picker's uploads sit as VM Website's board draws them (${name})`, async ({ page }) => {
     const admin = await makeUser(page.request, "players-boards", { totp: true, roles: ["member", "admin"] });
@@ -166,6 +173,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const under = await boxOf(settings.getByText("Its card shows what plays now."), "the switch's words");
       const cancel = await boxOf(settings.getByRole("button", { name: "Cancel" }), "Cancel");
       expect.soft(cancel.y - (under.y + under.height), `the foot ${at}`).toBeCloseTo(16, 0);
+      expect.soft(await gapsIn(settings), `Spotlight settings ${at}`).toEqual([16, 16, 16, 16, 16]);
       await settings.getByRole("button", { name: "Cancel" }).click();
 
       // The picker: Upload a track and its words above the search; a file's row on its way.
@@ -176,6 +184,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await styleOf(hint), at).toEqual({ size: "14px", line: "normal" });
       // Its list first: the dialog grows and moves up as that comes, between one place read and the next.
       await expect(picker.getByText("[Track title]")).toBeVisible();
+      expect.soft(await gapsIn(picker), `Add track ${at}`).toEqual([16, 16, 16]);
+      expect.soft((await boxOf(upload, "Upload a track")).height, `Upload a track ${at}`).toBeCloseTo(38, 0);
       expect.soft((await boxOf(upload, "Upload a track")).y, at).toBeLessThan((await boxOf(picker.getByRole("searchbox"), "the search")).y);
       await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: "[file name 2].wav", mimeType: "audio/wav", buffer: Buffer.alloc(2048) });
       const going = picker.getByRole("listitem").filter({ hasText: "[file name 2].wav" });
@@ -193,8 +203,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
-// featured 0.2.6's board check (F7): a player of videos and links, its pop-ups open.
-const FILMS = { ...slot("films", "Films", [VIDEO, "youtube"], "the homepage, in the Films bar", 1), items: [filmed(21, "[Video with no poster]", null)] };
+// featured 0.2.6's board check (F7): a player of videos and links, its pop-ups open. The owner made it, so
+// it can be removed, and another made beside it: three of the pop-ups have no board, and take the same 16px.
+const FILMS = { ...slot("films", "Films", [VIDEO, "youtube"], "", 1), items: [filmed(21, "[Video with no poster]", null)] };
 
 async function popupStandIns(page: Page): Promise<void> {
   await page.route(
@@ -204,17 +215,10 @@ async function popupStandIns(page: Page): Promise<void> {
       if (route.request().method() !== "GET") await route.fallback();
       else if (path.endsWith("/pick")) await route.fulfill({ json: { items: [film(22, VIDEO_TITLE, null), film(23, "[Video with a poster]", null)], next_cursor: null } });
       else if (path.endsWith("/films")) await route.fulfill({ json: FILMS });
-      else await route.fulfill({ json: { items: [FILMS], types: [{ type: VIDEO, label: "Videos" }], site_names: true } });
+      else await route.fulfill({ json: { items: [FILMS], types: [{ type: VIDEO, label: "Videos" }], site_names: false } });
     },
   );
 }
-
-/** The space between each part of a pop-up and the next, all read at once: a dialog moves as it grows. */
-const gapsIn = (dialog: Locator) =>
-  dialog.locator(".mf-featured-stack").evaluate((node) => {
-    const parts = [...node.children].map((part) => part.getBoundingClientRect());
-    return parts.slice(1).map((part, at) => Math.round((part.top - (parts[at]?.bottom ?? 0)) * 10) / 10);
-  });
 
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`Players' pop-ups have the board's 16px between their parts, Upload and Search 38px and the rest 34 (${name})`, async ({ page }) => {
@@ -253,6 +257,32 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await gapsIn(paste), `Paste links ${at}`).toEqual([16]);
       for (const button of ["Cancel", "Read the links"]) expect.soft(await tall(paste, button), `${button} ${at}`).toBeCloseTo(34, 0);
       await paste.getByRole("button", { name: "Cancel" }).click();
+
+      // The hint, the two dates and the foot.
+      await page.getByRole("button", { name: /^Dates of/ }).click();
+      const dates = page.getByRole("dialog", { name: /^Dates of/ });
+      await expect(dates.getByLabel("Ends")).toBeVisible();
+      expect.soft(await gapsIn(dates), `Dates ${at}`).toEqual([16, 16, 16]);
+      for (const button of ["Clear both", "Cancel", "Set the dates"]) expect.soft(await tall(dates, button), `${button} ${at}`).toBeCloseTo(34, 0);
+      await dates.getByRole("button", { name: "Cancel" }).click();
+
+      // The name and key, what it plays, the switch and the foot.
+      await page.getByRole("button", { name: "New player" }).click();
+      const made = page.getByRole("dialog", { name: "New player" });
+      await expect(made.getByLabel("Key")).toBeVisible();
+      expect.soft(await gapsIn(made), `New player ${at}`).toEqual([16, 16, 16]);
+      for (const button of ["Cancel", "Make the player"]) expect.soft(await tall(made, button), `${button} ${at}`).toBeCloseTo(34, 0);
+      await made.getByRole("button", { name: "Cancel" }).click();
+
+      // What goes with it, and the foot.
+      await page.getByRole("button", { name: "Films settings" }).click();
+      await page.getByRole("dialog", { name: "Films settings" }).getByRole("button", { name: "Remove the player" }).click();
+      const gone = page.getByRole("dialog", { name: "Remove the Films player?" });
+      await expect(gone.getByRole("button", { name: "Keep it" })).toBeVisible();
+      expect.soft(await gapsIn(gone), `Remove ${at}`).toEqual([16]);
+      for (const button of ["Keep it", "Remove the player"]) expect.soft(await tall(gone, button), `${button} ${at}`).toBeCloseTo(34, 0);
+      await page.keyboard.press("Escape");
+      await expect(gone).toBeHidden();
     }
   });
 }

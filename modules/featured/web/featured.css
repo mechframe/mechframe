@@ -10,9 +10,13 @@
   min-width: 0;
 }
 
-/* A pop-up's parts, 16px apart as the boards' are (F7). */
+/* A pop-up's parts, 16px apart as the boards' are (F7): a paragraph's own margins would add to it. */
 .mf-featured-stack {
   gap: var(--mf-space-4);
+}
+
+.mf-featured-stack > p {
+  margin: 0;
 }
 
 /* The strip: what's playing now, and what's next. */

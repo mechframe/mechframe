@@ -2,7 +2,7 @@
 
 ## 0.2.6
 
-- VM Website's board check of the pop-ups (`AdminPlayers.dc.html`, F7), with the owner's call to meet the board: 16 px between a pop-up's parts, not 20, and Upload a video (Upload a track) and Search 38 px tall, not 34. The buttons at a pop-up's foot and each row's Add stay 34. The pop-ups with no board (a placement's dates, a new player's form and its Remove step) take the same 16 px. The boards spec measures Add video and Paste links in both themes at 1440 and 390.
+- VM Website's board check of the pop-ups (`AdminPlayers.dc.html`, F7), with the owner's call to meet the board: 16 px between a pop-up's parts, not 20, and Upload a video (Upload a track) and Search 38 px tall, not 34. The buttons at a pop-up's foot and each row's Add stay 34. The pop-ups with no board (a placement's dates, a new player's form and its Remove step) take the same 16 px; Remove's paragraph had the browser's own margins too, 32 px over its buttons, and has none now. The boards spec measures every one of them, with the Spotlight's settings and Add track, in both themes at 1440 and 390 (cubic on #294).
 
 ## 0.2.5
 
