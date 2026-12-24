@@ -283,7 +283,13 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
       // once more with it, the order kept and the song last (CodeRabbit on #297).
       if (error instanceof ApiProblem && error.code === "discography.tracks_changed" && !again) {
         const { data: now } = await api.GET(RELEASE, { params: { path: { release_id: onto.id } } });
-        if (now) return send(withTracks(from, now), { ...onto, tracks: now.tracks }, true);
+        if (now) {
+          // The page takes them in first: with a track removed elsewhere, nothing may be left to send (cubic on #297).
+          const held = { ...onto, tracks: now.tracks };
+          remember(held);
+          keep(held);
+          return send(withTracks(from, now), held, true);
+        }
       }
       throw error;
     }

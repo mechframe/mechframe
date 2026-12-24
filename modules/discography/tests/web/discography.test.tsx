@@ -722,7 +722,29 @@ describe("the album editor", () => {
       expect(screen.getAllByRole("button", { name: "Save" })[0]).toBeEnabled();
       expect(saves).toBe(2);
     });
+    expect(await screen.findByText("Refused.")).toBeInTheDocument();
     expect(await orders()).toHaveLength(2);
+  });
+
+  it("lets go of a track removed elsewhere when that's all a new order was about (cubic on #297)", async () => {
+    const three = [...full().tracks, track({ id: "71111111-1111-4111-8111-111111111111", number: 3, title: "New One" })];
+    let reads = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: () => {
+        reads += 1;
+        return { status: 200, body: reads === 1 ? full({ tracks: three }) : full() };
+      },
+      [`PATCH ${ONE}`]: problem(422, "discography.tracks_changed"),
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Move New One up" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByText("New One")).toBeNull();
+    });
+    expect(screen.getAllByRole("button", { name: "Save" })[0]).toBeDisabled();
+    expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(1);
   });
 
   it("says a track can't play, and sends someone to give it audio", async () => {
