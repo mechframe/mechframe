@@ -374,15 +374,18 @@ textarea.mf-input.mf-media-alt {
 
 .mf-media-captions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   font-size: 0.875rem;
 }
 
-/* The captions file is named after the video's: a name with no space in it breaks where it must,
-   as the File row's does, and the two buttons keep their line (VM Website's UP6). */
+/* The captions file is named after the video's. The two buttons keep their line; a name that can't stand
+   beside them takes a line of its own and they go under it (VM Website's UP8), and one with no space in it
+   breaks where it must, as the File row's does (UP6). */
 .mf-media-captions > span:first-child {
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }
