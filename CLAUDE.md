@@ -51,7 +51,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232); 0.1.3 with shop 0.1.4, featured 0.2.3 and media 0.2.5 (#240, 35753a16, decision 0092), the side lane's: a delete can't race a new reference (`refs.find(pin=True)`, `refs.uses(deleting=True)`).
   - shop 0.1.6 (#273), the side lane's: VM Website's SP10 to SP12, shop's public reads (`dev plans/contracts/shop-public-reads.md`); shop 0.1.7 with payments 0.1.6 (#274), SP13: Stripe's Back link ends the checkout and gives its stock back (`dev plans/contracts/shop-stock-hold.md`); shop 0.1.8 (#282), prices in US format; shop 0.1.9 (#298), SP14: a guest's mails open their own order (`dev plans/contracts/shop-guest-link.md`); and discography 0.1.10 (#299), SP15: a release's id on its public card and page.
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
-- **Next, main lane** (`dev plans/2026-12-24-next-session-m5i-land-uploads-stripe.md`): #300 landed on 2026-12-25; VM Website takes `main` (#295 to #300) on the owner's word, the owner's upload test, then Stripe's test keys, webhook and a test order on staging. No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
+- **Next, main lane** (`dev plans/2026-12-24-next-session-m5i-land-uploads-stripe.md`): #300 landed on 2026-12-25, and VM Website took `main` at ec326bcd (#295 to #300) in its checkout the same day; once staging has it, the owner's upload test, then Stripe's test keys, webhook and a test order on staging. No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
 - **Side lane** (next: `dev plans/2026-12-24-side-lane-m36-small-faults.md`): the date field's icon in dark themes, the template's keep-alive, Pillow 13.1 when it ships, then the owner's pick.
   - M35 (its Result: `dev plans/done/2026-12-21-side-lane-m35-land-and-pick.md`): #283, #289 (KS13) and #284 (community 0.4.3). M34: #279, #281 and #282.
   - Before: M33's #267 to #269, #273 and #274 (its Result: `dev plans/done/2026-12-17-side-lane-m33-small-faults.md`); community 0.3.0 and 0.4.0, unread counts and pins (#259, #261, decisions 0106 and 0108), on 0.1.0's channels (#214, decision 0085) and 0.2.0's direct messages (#233); words that fit any site and US dates (#260, decision 0107, SPEC 8); CI's database by `python -m tools.ci_postgres` (#261); `kernel.people` (decision 0105); the kernel's asks #245 to #250 (decisions 0079, 0100 to 0102); #240, #242 and #229 (decisions 0092, 0097 and 0090).
@@ -61,11 +61,12 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Last Completed Task
 
-2026-12-24, Eastern (Claude Code, the owner's machine): the main lane closed, and both next prompts written.
+2026-12-25, Eastern (Claude Code, the owner's machine): #300 landed, the main lane's first job in M5i.
 
-- **Main lane, M5h** (2026-12-21 to 2026-12-24): sign-in checked on staging; #291 to #299 landed; #300 built and pushed, not landed. Decisions 0115 (amended), 0116 (pip-audit's allowlist, Pillow until 2027-01-15) and 0117; migrations `kernel_0023`, `discography_0004`, `shop_0002`.
-- **Side lane, M35** (2026-12-21): #283, #289 and #284 landed.
-- **VM Website** has MechFrame's `main` at 426a34ea deployed (kernel `dev.11`, to #294); #295 to #299 aren't taken yet.
+- **Main lane, M5i** (2026-12-25): #300 landed at ec326bcd on VM Website's measure. #304 is open: media 0.2.14, VM Website's UP6 and UP7.
+- **Main lane, M5h** (2026-12-21 to 2026-12-24): sign-in checked on staging; #291 to #299 landed; #300 built and pushed. Decisions 0115 (amended), 0116 (pip-audit's allowlist, Pillow until 2027-01-15) and 0117; migrations `kernel_0023`, `discography_0004`, `shop_0002`.
+- **Side lane:** M35 (2026-12-21) landed #283, #289 and #284. M36 has #303 open, the date field's icon in dark themes (KS14).
+- **VM Website** took `main` at ec326bcd (#295 to #300) in its checkout on 2026-12-25; before that its staging had 426a34ea (kernel `dev.11`, to #294).
 
 ## Read order
 
