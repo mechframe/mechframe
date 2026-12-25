@@ -71,7 +71,8 @@ function StillGoing({ sending, changed, onStay, onLeave }: StillGoingProps) {
   const lost = "the changes you haven't saved are lost";
   return (
     <Dialog title={<Words>{title}</Words>} onClose={onStay}>
-      <p className="mf-dialog-lead">
+      {/* Read out as they change: an album's song that fails is told only in the list behind the question. */}
+      <p className="mf-dialog-lead" aria-live="polite">
         <Words>
           {sending > 0
             ? `If you leave now, ${sending === 1 ? "it stops" : "they stop"}${changed ? `, and ${lost}` : ""}.`

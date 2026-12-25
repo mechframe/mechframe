@@ -2222,6 +2222,21 @@ describe("leaving Music while a song is going up (the owner, 2026-12-24)", () =>
     expect(await question("You have changes that aren't saved")).toHaveTextContent("This release has changes that aren't saved.");
   });
 
+  // An album's song that fails is told in a list behind the question, with no note over it (CodeRabbit on #300).
+  it("has its words read out as they change, a song that failed included", async () => {
+    Bucket.held = true;
+    routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: problem(415, "discography.not_audio", { detail: "That isn't audio this site reads." }) });
+    const { router } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+    await send("Upload tracks", [wav("One.wav")]);
+    void router.navigate("/admin");
+    await question();
+    act(() => {
+      put().land();
+    });
+    const words = await within(await question("No file is going up")).findByText("Stay to see how it went.");
+    expect(words.closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
+  });
+
   it("asks nothing for the last song once it's in the bucket, and its track is made after the page is left", async () => {
     Bucket.held = true;
     let answer: (value: Answer) => void = () => undefined;
