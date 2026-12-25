@@ -251,6 +251,28 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
       const edge = line.closest(within)?.getBoundingClientRect().right ?? 0;
       return { past: Math.max(0, Math.round(line.getBoundingClientRect().right - edge), Math.round((remove?.right ?? 0) - edge)), oneLine: replace?.top === remove?.top };
     }, ".mf-media-panel");
+  /** The Poster row: whether its buttons stand beside the poster, and how far the wider of them is short of the room for it. */
+  const posterRow = () =>
+    page.locator(".mf-media-poster-row").evaluate((line) => {
+      const picture = line.querySelector(".mf-media-poster");
+      const actions = line.querySelector(".mf-media-actions");
+      if (!picture || !actions) throw new Error("the Poster row has no poster or no buttons");
+      // Each button's width on one line, whatever room it has now.
+      const widest = Math.max(
+        ...[...actions.querySelectorAll("button")].map((button) => {
+          const copy = button.cloneNode(true) as HTMLElement;
+          copy.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;width:max-content";
+          actions.append(copy);
+          const width = copy.getBoundingClientRect().width;
+          copy.remove();
+          return width;
+        }),
+      );
+      const [drawn, acted] = [picture.getBoundingClientRect(), actions.getBoundingClientRect()];
+      const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
+      return { beside: acted.top < drawn.bottom && acted.left >= drawn.right, short: drawn.width + gap + widest - line.getBoundingClientRect().width };
+    });
+  const placed: Record<string, Awaited<ReturnType<typeof posterRow>>> = {};
   const typed = page.getByRole("textbox", { name: "Title: what the site calls it" });
   // At 320 the title takes two lines in any font, as it does at 390 in a wide one.
   for (const width of [1440, 390, 360, 320]) {
@@ -291,9 +313,18 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
       expect(await over(), `${face}, its new name in the panel`).toBeLessThanOrEqual(0);
       expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth), `${face}, nothing runs out of the panel`).toBeLessThanOrEqual(0);
       expect(await row(), `${face}, the captions row`).toEqual({ past: 0, oneLine: true });
+      // The Poster row's buttons stay beside the poster wherever the wider of them has room there, and only go under
+      // it where it hasn't. A pixel either side of an exact fit is the browser's to round.
+      const place = await posterRow();
+      placed[face] = place;
+      if (place.short <= -1) expect(place.beside, `${face}, the Poster row's buttons beside the poster`).toBe(true);
+      if (place.short >= 1) expect(place.beside, `${face}, the Poster row's buttons under the poster`).toBe(false);
     }
     await wideFont(page, false);
   }
+  // Both ways are met: at 1440 the wider button has room beside the poster in either font, and at 320 in a wide one it hasn't.
+  for (const face of ["1440px", "1440px in a wide font"]) expect(placed[face]?.short, `${face}: room beside the poster`).toBeLessThanOrEqual(-1);
+  expect(placed["320px in a wide font"]?.short, "320px in a wide font: no room beside the poster").toBeGreaterThanOrEqual(1);
 });
 
 // The Captions row's name and its two buttons (VM Website's UP8). The buttons keep their line, so beside them a name
