@@ -2,7 +2,7 @@
 
 Generated from `docs/progress.json` by `python -m tools.progress`: edit the JSON, then run the tool. `tests/test_progress.py` fails when this page is stale. The same data feeds the [visual progress ledger](https://claude.ai/artifact/48auLkb7Ajmyn2SNAni9rm).
 
-Updated 2026-12-25, `main` at `ea71921e`. Progress counts steps, not effort: each row below is one step, whatever its size.
+Updated 2026-12-25, `main` at `fa4524ae`. Progress counts steps, not effort: each row below is one step, whatever its size.
 
 ## Overall
 
