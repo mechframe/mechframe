@@ -38,7 +38,7 @@ downloads mails a guest a key per file, only its hash kept (the owner's answer t
 
 - A guest's list of all their orders, or a "find my order" form.
 - New words in the mails, or a member's link.
-- The page itself. VM Website draws it. It says "Thank you" and empties the cart of a buyer who is paying (`paidNow`), so an old link opened while a newer checkout is under way would empty that newer cart: VM Website's to guard, by the order's age or its key.
+- The page itself. VM Website draws it. It says "Thank you" and empties the cart of a buyer who is paying (`paidNow`), so an old link opened while a newer checkout is under way would empty that newer cart. VM Website guards it: the browser keeps the key of the order it left for Stripe with, and the page empties the cart for that order alone, never because a mail opened it.
 
 ## 7. Acceptance
 
@@ -46,7 +46,7 @@ downloads mails a guest a key per file, only its hash kept (the owner's answer t
 - A member's mails still link to Orders.
 - A mailed key as `replaces`, or at `POST /checkout/end`, changes nothing.
 - After the buyer is erased, each mailed link is 404.
-- The key is in no table, log line or audit row but the queued mail.
+- The key itself is in no table, log line or audit row but the queued mail; `shop_order_key` keeps only its hash.
 
 ## 8. The owner's answer
 

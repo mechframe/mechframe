@@ -457,7 +457,7 @@ async def test_each_mail_to_a_guest_links_to_their_order_and_every_link_goes_on_
         assert order["tracking"] == "1Z999AA10123456784"
         assert "Ada" not in read.text
         assert email not in read.text
-    # A mailed key shows the order and nothing else.
+    # A mailed key shows the order and ends nothing (the backend's tests have one on a pending order).
     ended = await browser.stranger().http.post(f"{API}/checkout/end", json={"key": keys.pop()})
     assert ended.status_code == 204, ended.text
     assert (await browser.order(started.order_id))["status"] == "paid"
