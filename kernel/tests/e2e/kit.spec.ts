@@ -450,9 +450,16 @@ test("a note breaks a word that's wider than it is, and keeps its words and its 
       const range = document.createRange();
       range.selectNodeContents(words);
       const lines = [...range.getClientRects()];
+      // The name alone, the words up to their first space: how many lines it's on.
+      const text = words.firstChild;
+      if (!(text instanceof Text)) throw new Error("The note's words aren't text.");
+      const name = document.createRange();
+      name.setStart(text, 0);
+      name.setEnd(text, text.data.indexOf(" "));
       const box = element.getBoundingClientRect();
       const button = close.getBoundingClientRect();
       return {
+        nameLines: new Set([...name.getClientRects()].map((line) => Math.round(line.top))).size,
         window: document.documentElement.clientWidth,
         left: box.left,
         right: box.right,
@@ -463,6 +470,8 @@ test("a note breaks a word that's wider than it is, and keeps its words and its 
       };
     });
     const at = `at ${String(width)}px`;
+    // The name is broken, not cut or drawn smaller: it's on more than one line.
+    expect(drawn.nameLines, `the lines the name is on ${at}`).toBeGreaterThan(1);
     // The note keeps its place, 16px from the window's edge, and everything in it is inside it.
     expect(drawn.right, `the note's edge ${at}`).toBeCloseTo(drawn.window - 16, 0);
     expect(drawn.wordsLeft, `where its words start ${at}`).toBeGreaterThanOrEqual(drawn.left);
