@@ -539,6 +539,32 @@ describe("the album editor", () => {
     expect(sent.some((each) => each.url.endsWith("/tracks/upload"))).toBe(false);
   });
 
+  it("offers Cancel all between two files too, while the tracks are read again (CodeRabbit on #297)", async () => {
+    Bucket.held = true;
+    const reading = later();
+    let reads = 0;
+    routed({
+      [`GET ${ONE}`]: () => ((reads += 1) === 1 ? { status: 200, body: full() } : reading.answer()),
+      [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "One" }) },
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("One.wav", "Two.wav", "Three.wav");
+    act(() => {
+      put().land();
+    });
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    expect(screen.queryByRole("progressbar", { name: /^Uploading/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel all 2" }));
+    expect(screen.queryByRole("button", { name: /^Cancel all/ })).toBeNull();
+
+    reading.give({ status: 200, body: full() });
+    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+    expect(Bucket.puts).toHaveLength(1);
+  });
+
   it("keeps the song that's finishing when the rest are cancelled, as its track is being made (cubic on #297)", async () => {
     Bucket.held = true;
     const made = later();
@@ -707,6 +733,8 @@ describe("the album editor", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Move Pray For You up" }));
     await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
     expect(await screen.findByText("New One")).toBeInTheDocument();
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Save" })[0]).toBeDisabled();
     expect(await orders()).toEqual([
       { version: 1, track_ids: [T2, T1] },
       { version: 1, track_ids: [T2, T1, NEW] },
@@ -745,6 +773,54 @@ describe("the album editor", () => {
     });
     expect(screen.getAllByRole("button", { name: "Save" })[0]).toBeDisabled();
     expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(1);
+  });
+
+  it("asks when someone's own new order was saved as a song joined, and never saves over it (CodeRabbit on #297)", async () => {
+    const [first, second] = full().tracks as [AdminTrack, AdminTrack];
+    const joined = track({ id: "71111111-1111-4111-8111-111111111111", number: 3, title: "New One" });
+    const theirs = full({ version: 2, tracks: [joined, first, second] });
+    let reads = 0;
+    let saves = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: (reads += 1) === 1 ? full() : theirs }),
+      [`PATCH ${ONE}`]: async (request) => {
+        saves += 1;
+        if (saves === 1) return problem(422, "discography.tracks_changed");
+        return (await json(request)).version === 2 ? { status: 200, body: { ...theirs, version: 3 } } : problem(409, "discography.changed", { release: theirs });
+      },
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Move Pray For You up" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    expect(await screen.findByRole("radio", { name: "Keep mine" })).toBeInTheDocument();
+    expect(screen.getByText("New One, Gather Around, Pray For You")).toBeInTheDocument();
+    expect(screen.getByText("Pray For You, Gather Around, New One")).toBeInTheDocument();
+    const patches = await Promise.all(sent.filter((each) => each.method === "PATCH").map((each) => json(each)));
+    expect(patches.map((each) => each.version)).toEqual([1, 1]);
+  });
+
+  it("saves a new order over someone's save that left the order alone, and tries a changed tracklist once in all (CodeRabbit on #297)", async () => {
+    const NEW = "71111111-1111-4111-8111-111111111111";
+    const theirs = full({ version: 2, summary: "Theirs.", tracks: [...full().tracks, track({ id: NEW, number: 3, title: "New One" })] });
+    let reads = 0;
+    const answers = [problem(422, "discography.tracks_changed"), problem(409, "discography.changed", { release: theirs }), problem(422, "discography.tracks_changed")];
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: (reads += 1) === 1 ? full() : theirs }),
+      [`PATCH ${ONE}`]: () => answers.shift() ?? { status: 200, body: { ...theirs, version: 3 } },
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Move Pray For You up" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    expect(await screen.findByText("Refused.")).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Keep mine" })).toBeNull();
+    const patches = await Promise.all(sent.filter((each) => each.method === "PATCH").map((each) => json(each)));
+    expect(patches).toEqual([
+      { version: 1, track_ids: [T2, T1] },
+      { version: 1, track_ids: [T2, T1, NEW] },
+      { version: 2, track_ids: [T2, T1, NEW] },
+    ]);
   });
 
   it("says a track can't play, and sends someone to give it audio", async () => {

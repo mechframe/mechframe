@@ -275,7 +275,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           const next = withTracks(merged(latest, now, new Set(), fields), theirs);
           keep(theirs);
           setForm(next);
-          return send(next, theirs);
+          return send(next, theirs, again);
         }
         setConflict({ said: conflicting, theirs, mine: latest, fields });
       }
@@ -285,9 +285,15 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
         const { data: now } = await api.GET(RELEASE, { params: { path: { release_id: onto.id } } });
         if (now) {
           // The page takes them in first: with a track removed elsewhere, nothing may be left to send (cubic on #297).
-          const held = { ...onto, tracks: now.tracks };
+          // In the order this page knew, new ones last: someone's own new order, saved
+          // meanwhile, is then told from it, and asked about (CodeRabbit on #297).
+          const order = withTracks(releaseFormOf(onto), now).track_ids;
+          const held = { ...onto, tracks: order.flatMap((id) => now.tracks.filter((each) => each.id === id)) };
           remember(held);
           keep(held);
+          // The form too, at once, so a question asked next names the song on both sides.
+          formNow.current = withTracks(formNow.current, now);
+          setForm((mine) => withTracks(mine, now));
           return send(withTracks(from, now), held, true);
         }
       }
@@ -680,10 +686,11 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
             <div className="mf-music-stack">
               <p className="mf-music-hint">WAV, AIFF, FLAC, Ogg or MP3, up to 500 MB a file. Keep this page open until they're up.</p>
               {uploading ? <UploadRow upload={uploading} more={left - 1} /> : null}
-              {uploading && left > 1 ? (
+              {left > 1 ? (
                 <div>
                   <Button size="small" onClick={stopUploads}>
-                    Cancel all {left}
+                    {/* Between two files the one that's up still counts in `left`. */}
+                    Cancel all {uploading ? left : left - 1}
                   </Button>
                 </div>
               ) : null}
