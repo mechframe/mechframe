@@ -1211,6 +1211,14 @@
     pointer-events: auto;
   }
 
+  /* A note's words give way to its Close, and break inside a word that's wider than the note:
+     a file's name with no space or hyphen in it (KS15). Left alone they go no narrower than
+     their longest word, which took the name's end and the Close out of the note and the window. */
+  .mf-toast-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .mf-toast--success {
     --mf-tone: var(--mf-color-success);
   }

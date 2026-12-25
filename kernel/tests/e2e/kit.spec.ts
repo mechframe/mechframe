@@ -482,6 +482,57 @@ test("a note sits 16px from the window's top, a failure's too, and 8px parts the
   expect((await top(failed)) - under).toBeCloseTo(8, 0);
 });
 
+// KS15 (VM Website, 2026-12-24): a file's name with no space or hyphen in it is one word to the
+// browser, and a note's words went no narrower than their longest word. So the name ran out of the
+// note and the window, where its end couldn't be read, and it took the note's Close with it.
+test("a note breaks a word that's wider than it is, and keeps its words and its Close inside it", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "machined-light", THEMES["machined-light"]);
+    await page.getByRole("button", { name: "Show a long name's note" }).click();
+    const note = page.locator(".mf-toast", { hasText: "is in the library." });
+    await expect(note).toBeVisible();
+    const drawn = await note.evaluate((element) => {
+      const words = element.querySelector(".mf-toast-text");
+      const close = element.querySelector("button");
+      if (!words || !close) throw new Error("The note has no words or no Close.");
+      // The words line by line, as drawn: a range's boxes, one for each line.
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      const lines = [...range.getClientRects()];
+      // The name alone, the words up to their first space: how many lines it's on.
+      const text = words.firstChild;
+      if (!(text instanceof Text)) throw new Error("The note's words aren't text.");
+      const name = document.createRange();
+      name.setStart(text, 0);
+      name.setEnd(text, text.data.indexOf(" "));
+      const box = element.getBoundingClientRect();
+      const button = close.getBoundingClientRect();
+      return {
+        nameLines: new Set([...name.getClientRects()].map((line) => Math.round(line.top))).size,
+        window: document.documentElement.clientWidth,
+        left: box.left,
+        right: box.right,
+        wordsLeft: Math.min(...lines.map((line) => line.left)),
+        wordsRight: Math.max(...lines.map((line) => line.right)),
+        closeLeft: button.left,
+        closeRight: button.right,
+      };
+    });
+    const at = `at ${String(width)}px`;
+    // The name is broken, not cut or drawn smaller: it's on more than one line.
+    expect(drawn.nameLines, `the lines the name is on ${at}`).toBeGreaterThan(1);
+    // The note keeps its place, 16px from the window's edge, and everything in it is inside it.
+    expect(drawn.right, `the note's edge ${at}`).toBeCloseTo(drawn.window - 16, 0);
+    expect(drawn.wordsLeft, `where its words start ${at}`).toBeGreaterThanOrEqual(drawn.left);
+    expect(drawn.wordsRight, `where its words end ${at}`).toBeLessThanOrEqual(drawn.right);
+    expect(drawn.closeRight, `its Close ${at}`).toBeLessThanOrEqual(drawn.right);
+    expect(drawn.wordsRight, `its words, clear of its Close ${at}`).toBeLessThanOrEqual(drawn.closeLeft);
+    await note.getByRole("button").click({ timeout: 5_000 });
+    await expect(note).toHaveCount(0);
+  }
+});
+
 test("a note opens over a site's own sticky header and what the site opens over that, and its Close can be pressed", async ({ page }) => {
   // The first site's layers (VM Website): its header at 50, a panel of its own at 60.
   for (const width of [1440, 390]) {

@@ -79,6 +79,9 @@ const HISTORY: HistoryVersion[] = [
   { number: 1, changed: ["description"], via: "form", saved_at: "2026-11-17T10:00:00Z", saved_by_id: "u1" },
 ];
 
+/** A file's name with no space or hyphen in it: one word to the browser, wider than a note (KS15). */
+const LONG_NAME = "a_file_name_with_no_space_in_it_that_goes_on_and_on_and_on_and_on_and_on_and_on_and_on.mp4";
+
 function Toaster() {
   const toast = useToast();
   return (
@@ -96,6 +99,13 @@ function Toaster() {
         }}
       >
         Show a failure note
+      </Button>
+      <Button
+        onClick={() => {
+          toast({ tone: "success", text: `${LONG_NAME} is in the library.` });
+        }}
+      >
+        Show a long name's note
       </Button>
     </>
   );
