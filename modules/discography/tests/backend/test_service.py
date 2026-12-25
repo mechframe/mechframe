@@ -898,12 +898,19 @@ async def test_the_dashboard_says_a_live_track_cant_play(db: AsyncSession) -> No
     await db.execute(
         update(Track)
         .where(Track.id == track.id)
-        .values(audio_state="failed", audio_error="discography.not_audio")
+        .values(
+            master_key=f"discography/masters/{track.id}/broken.wav",
+            master_name="broken.wav",
+            audio_state="failed",
+            audio_error="discography.not_audio",
+        )
     )
     await db.commit()
     items = await dashboard.ATTENTION(db, None)
     (cant,) = [item for item in items if item.key == "discography.cant_play"]
     assert "but its upload failed, so it's hidden" in cant.why
+    (failed,) = [item for item in items if item.key == "discography.upload_failed"]
+    assert failed.why == service.ERROR_WORDS["discography.not_audio"]  # why, in its own item
 
 
 _STORAGE = {
