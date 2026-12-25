@@ -364,3 +364,18 @@ textarea.mf-input.mf-media-alt {
   gap: 10px;
   font-size: 0.875rem;
 }
+
+/* The upload question's words, over the most they come to, unseen: the buttons under them stay put. */
+.mf-media-words {
+  display: grid;
+}
+
+.mf-media-words::before {
+  content: attr(data-room);
+  visibility: hidden;
+}
+
+.mf-media-words::before,
+.mf-media-words > span {
+  grid-area: 1 / 1;
+}

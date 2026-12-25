@@ -2,7 +2,7 @@
 
 ## 0.2.7
 
-- Fixed: Players' question about a file still going up turned into the one about unsaved changes as the file landed, with "Leave without saving" where "Stay" had been: a press meant for Stay left the page and lost the list's changes (VM Website's UP5). Its two buttons stay where they are until it's answered, and only its words change, to "Nothing is going up any more" and what leaving would still lose. A file that fails meanwhile is no longer called an unsaved change there.
+- Fixed: Players' question about a file still going up turned into the one about unsaved changes as the file landed, with "Leave without saving" where "Stay" had been: a press meant for Stay left the page and lost the list's changes (VM Website's UP5). Its two buttons stay where they are until it's answered, and only its words change, to "No file is going up" and what leaving would still lose. A file that fails meanwhile is no longer called an unsaved change there.
 
 ## 0.2.6
 

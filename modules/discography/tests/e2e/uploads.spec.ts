@@ -46,7 +46,8 @@ async function hold(page: Page, url: RegExp): Promise<{ held: () => Promise<void
     });
     await route.continue().catch(() => undefined); // cancelled meanwhile
   });
-  const held = () => expect.poll(() => waiting.length).toBeGreaterThan(0);
+  // The server gives a ticket first, and is slow to on a busy machine.
+  const held = () => expect.poll(() => waiting.length, { timeout: 60_000 }).toBeGreaterThan(0);
   return {
     held,
     next: async () => {
@@ -191,11 +192,13 @@ test("Music asks before a song still going up is left, by a link or by closing t
 });
 
 test("the question's buttons stay under the pointer as the last song goes in (VM Website's UP5)", async ({ page }) => {
+  test.setTimeout(150_000);
   await newDraft(page, `Pressed late ${randomBytes(3).toString("hex")}`);
   const album = page.url();
   const files = await hold(page, /\/e2e-private\/discography\//);
   const typed = page.getByRole("textbox", { name: "Artist line" });
-  for (const size of WIDTHS) {
+  // At 320 the title takes two lines in any font, as it does at 390 in a wide one.
+  for (const size of [...WIDTHS, { width: 320, height: 800 }]) {
     await page.setViewportSize(size);
     const at = `${String(size.width)}px`;
     await typed.fill(`Not saved at ${at}`);
@@ -211,9 +214,9 @@ test("the question's buttons stay under the pointer as the last song goes in (VM
     const places = async () => ({ stay: await stay.boundingBox(), leave: await leave.boundingBox() });
     const before = await places();
     await files.next();
-    await expect(asking.getByRole("heading")).not.toHaveText("A file is still going up");
+    await expect(asking.getByRole("heading")).not.toHaveText("A file is still going up", { timeout: 60_000 });
     expect(await places(), at).toEqual(before);
-    await expect(asking).toContainText("Nothing is going up any more");
+    await expect(asking).toContainText("No file is going up");
     await expect(asking).toContainText("If you leave now, the changes you haven't saved are lost.");
 
     const spot = before.stay ?? { x: 0, y: 0, width: 0, height: 0 };
@@ -221,6 +224,6 @@ test("the question's buttons stay under the pointer as the last song goes in (VM
     await expect(asking).toBeHidden();
     expect(page.url(), at).toBe(album);
     await expect(typed).toHaveValue(`Not saved at ${at}`);
-    await expect(page.getByRole("progressbar")).toHaveCount(0);
+    await expect(page.getByRole("progressbar")).toHaveCount(0, { timeout: 60_000 }); // its track is made
   }
 });

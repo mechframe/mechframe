@@ -373,7 +373,7 @@ describe("a file from the picker", () => {
     things = [ref(NEW, "late"), ...things];
     first.resolve({ id: NEW, title: "late" });
 
-    const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
+    const over = await screen.findByRole("dialog", { name: "No file is going up" });
     await waitFor(() => {
       expect(over).toHaveTextContent("If you leave now, the changes you haven't saved are lost.");
     });
@@ -393,7 +393,7 @@ describe("a file from the picker", () => {
     void router.navigate("/admin");
     await screen.findByRole("dialog", { name: "A file is still going up" });
     first.reject(new Error("The upload stopped before it finished."));
-    const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
+    const over = await screen.findByRole("dialog", { name: "No file is going up" });
     expect(over).toHaveTextContent("Stay to see how it went.");
   });
 

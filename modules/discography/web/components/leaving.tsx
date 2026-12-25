@@ -45,6 +45,20 @@ export function LeaveQuestion({ guard, sending, what }: LeaveQuestionProps) {
   return <StillGoing sending={sending} changed={what !== ""} onStay={guard.stay} onLeave={guard.leave} />;
 }
 
+/**
+ * Words that may change while the question is open, over the most they come to
+ * (`room`, or what they began as), unseen. So neither takes more or fewer lines,
+ * in any font or width, and the buttons under them stay put.
+ */
+function Words({ children, room = children }: { children: string; room?: string }) {
+  const [most] = useState(room);
+  return (
+    <span className="mf-music-words" data-room={most}>
+      <span>{children}</span>
+    </span>
+  );
+}
+
 type StillGoingProps = { sending: number; changed: boolean; onStay: () => void; onLeave: () => void };
 
 /**
@@ -53,21 +67,18 @@ type StillGoingProps = { sending: number; changed: boolean; onStay: () => void; 
  * Stay must never be a leave (VM Website's UP5).
  */
 function StillGoing({ sending, changed, onStay, onLeave }: StillGoingProps) {
-  // Its words may come to fewer lines than they did. They keep the room they had, so the buttons under them don't move.
-  const words = useRef<HTMLParagraphElement>(null);
-  useLayoutEffect(() => {
-    const box = words.current;
-    if (box) box.style.minHeight = `${String(box.getBoundingClientRect().height)}px`;
-  });
+  const title = sending === 0 ? "No file is going up" : sending === 1 ? "A file is still going up" : `${String(sending)} files are still going up`;
   const lost = "the changes you haven't saved are lost";
   return (
-    <Dialog title={sending === 0 ? "Nothing is going up any more" : sending === 1 ? "A file is still going up" : `${String(sending)} files are still going up`} onClose={onStay}>
-      <p ref={words} className="mf-dialog-lead">
-        {sending > 0
-          ? `If you leave now, ${sending === 1 ? "it stops" : "they stop"}${changed ? `, and ${lost}` : ""}.`
-          : changed
-            ? `If you leave now, ${lost}.`
-            : "Stay to see how it went."}
+    <Dialog title={<Words>{title}</Words>} onClose={onStay}>
+      <p className="mf-dialog-lead">
+        <Words>
+          {sending > 0
+            ? `If you leave now, ${sending === 1 ? "it stops" : "they stop"}${changed ? `, and ${lost}` : ""}.`
+            : changed
+              ? `If you leave now, ${lost}.`
+              : "Stay to see how it went."}
+        </Words>
       </p>
       <div className="mf-dialog-actions">
         <Button variant="primary" onClick={onStay}>

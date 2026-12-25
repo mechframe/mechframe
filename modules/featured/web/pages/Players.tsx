@@ -99,19 +99,33 @@ function LeaveQuestion({ guard, sending, changed }: { guard: UnsavedGuard; sendi
 }
 
 /**
+ * Words that may change while the question is open, over the most they come to
+ * (`room`, or what they began as), unseen. So neither takes more or fewer lines,
+ * in any font or width, and the buttons under them stay put.
+ */
+function Words({ children, room = children }: { children: string; room?: string }) {
+  const [most] = useState(room);
+  return (
+    <span className="mf-featured-words" data-room={most}>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/**
  * The question while a file is on its way: leaving stops it. Its two buttons stay
  * where they are until it's answered, and only its words change once it's up: a
  * press meant for Stay must never be a leave (VM Website's UP5).
  */
 function StillGoing({ guard, sending, changed }: { guard: UnsavedGuard; sending: boolean; changed: boolean }) {
   const lost = "the changes you haven't saved are lost";
-  // The most its words will come to, as the file that lands is a change too: that room is theirs from
-  // the start, or on a phone the buttons move as one line becomes two (cubic on #300).
-  const [room] = useState(changed ? `If you leave now, it stops, and ${lost}.` : `If you leave now, ${lost}.`);
   return (
-    <Dialog title={sending ? "A file is still going up" : "Nothing is going up any more"} onClose={guard.stay}>
-      <p className="mf-dialog-lead mf-featured-words" data-room={room}>
-        <span>{sending ? `If you leave now, it stops${changed ? `, and ${lost}` : ""}.` : changed ? `If you leave now, ${lost}.` : "Stay to see how it went."}</span>
+    <Dialog title={<Words>{sending ? "A file is still going up" : "No file is going up"}</Words>} onClose={guard.stay}>
+      <p className="mf-dialog-lead">
+        {/* The file that lands is a change too, so with nothing else unsaved the words grow (cubic on #300). */}
+        <Words room={changed ? `If you leave now, it stops, and ${lost}.` : `If you leave now, ${lost}.`}>
+          {sending ? `If you leave now, it stops${changed ? `, and ${lost}` : ""}.` : changed ? `If you leave now, ${lost}.` : "Stay to see how it went."}
+        </Words>
       </p>
       <div className="mf-dialog-actions">
         <Button variant="primary" onClick={guard.stay}>

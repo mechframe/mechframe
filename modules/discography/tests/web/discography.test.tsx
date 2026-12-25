@@ -2210,7 +2210,7 @@ describe("leaving Music while a song is going up (the owner, 2026-12-24)", () =>
     act(() => {
       put().land();
     });
-    const over = await question("Nothing is going up any more");
+    const over = await question("No file is going up");
     expect(over).toHaveTextContent("If you leave now, the changes you haven't saved are lost.");
     expect(within(over).getByRole("button", { name: "Stay" })).toBe(stay);
     expect(within(over).getByRole("button", { name: "Leave anyway" })).toBe(leave);
@@ -2296,7 +2296,7 @@ describe("leaving Music while a song is going up (the owner, 2026-12-24)", () =>
     act(() => {
       put().land();
     });
-    const over = await question("Nothing is going up any more");
+    const over = await question("No file is going up");
     expect(over).toHaveTextContent("Stay to see how it went.");
     expect(within(over).getByRole("button", { name: "Leave anyway" })).toBeInTheDocument();
     await userEvent.click(within(over).getByRole("button", { name: "Stay" }));

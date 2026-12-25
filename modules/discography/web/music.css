@@ -582,3 +582,18 @@ span.mf-music-member-image {
   outline: 2px solid var(--mf-color-focus);
   outline-offset: 2px;
 }
+
+/* The upload question's words, over the most they come to, unseen: the buttons under them stay put. */
+.mf-music-words {
+  display: grid;
+}
+
+.mf-music-words::before {
+  content: attr(data-room);
+  visibility: hidden;
+}
+
+.mf-music-words::before,
+.mf-music-words > span {
+  grid-area: 1 / 1;
+}

@@ -2,7 +2,7 @@
 
 ## 0.1.11
 
-- Added: an album's page and Tracks ask before a song still going up is left (the owner, 2026-12-24): "A file is still going up. If you leave now, it stops", or how many, with Stay and Leave anyway, for another admin page, and the browser's own question for a closed tab or a reload. Leaving then stops them and starts none of the files after them, where they went on with no row and no Cancel. A song whose track is being made isn't asked about, as it's made either way. Its two buttons stay where they are until it's answered: once the last file is up, only its words change, to "Nothing is going up any more" and what leaving would still lose (VM Website's UP5).
+- Added: an album's page and Tracks ask before a song still going up is left (the owner, 2026-12-24): "A file is still going up. If you leave now, it stops", or how many, with Stay and Leave anyway, for another admin page, and the browser's own question for a closed tab or a reload. Leaving then stops them and starts none of the files after them, where they went on with no row and no Cancel. A song whose track is being made isn't asked about, as it's made either way. Its two buttons stay where they are until it's answered: once the last file is up, only its words change, to "No file is going up" and what leaving would still lose (VM Website's UP5).
 
 ## 0.1.10
 

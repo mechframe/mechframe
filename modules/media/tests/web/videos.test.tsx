@@ -1260,7 +1260,7 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
       Bucket.puts[0]?.land();
     });
 
-    const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
+    const over = await screen.findByRole("dialog", { name: "No file is going up" });
     expect(over).toHaveTextContent("Stay to see how it went.");
     expect(router.state.location.pathname).toBe("/admin/media");
     await userEvent.click(within(over).getByRole("button", { name: "Leave anyway" }));
@@ -1280,7 +1280,7 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
       Bucket.puts[0]?.land();
     });
 
-    const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
+    const over = await screen.findByRole("dialog", { name: "No file is going up" });
     expect(over).toHaveTextContent("If you leave now, the changes you haven't saved are lost.");
     expect(within(over).getByRole("button", { name: "Stay" })).toBe(stay);
     expect(within(over).getByRole("button", { name: "Leave anyway" })).toBe(leave);
@@ -1309,7 +1309,7 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
         Bucket.puts[0]?.land();
       });
 
-      const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
+      const over = await screen.findByRole("dialog", { name: "No file is going up" });
       expect(over).toHaveTextContent(words);
       expect(within(over).getByRole("button", { name: "Stay" })).toBe(stay);
       expect(within(over).getByRole("button", { name: "Open it anyway" })).toBe(open);

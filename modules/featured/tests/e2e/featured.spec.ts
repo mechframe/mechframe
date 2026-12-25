@@ -320,12 +320,13 @@ test("Add track: a big track whose connection drops is a single in Music, is add
 
 // The file that lands is itself a change that isn't saved, so on a phone the words go from one line to two.
 test("the question's buttons stay under the finger as the track goes in, on a phone (VM Website's UP5)", async ({ page }) => {
+  test.setTimeout(150_000);
   const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
   const tag = randomBytes(3).toString("hex");
   await signInTo(page, admin, "/admin");
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage", exact: true }).click();
   await playerTaking(page, `Pressed late ${tag}`, ["Tracks"]);
-  for (const width of [390, 360]) {
+  for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const at = `${String(width)}px`;
     let land = (): void => undefined;
@@ -350,7 +351,8 @@ test("the question's buttons stay under the finger as the track goes in, on a ph
     const places = async () => ({ stay: await stay.boundingBox(), leave: await asking.getByRole("button", { name: "Leave anyway" }).boundingBox() });
     const before = await places();
     land();
-    await expect(asking).toContainText("If you leave now, the changes you haven't saved are lost.");
+    // Its last step makes the track on the server, which takes a while on a busy machine.
+    await expect(asking).toContainText("If you leave now, the changes you haven't saved are lost.", { timeout: 60_000 });
     expect(await places(), at).toEqual(before);
     await stay.click();
     await expect(asking).toBeHidden();
