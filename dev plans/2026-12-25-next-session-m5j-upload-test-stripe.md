@@ -25,7 +25,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 Most of it is the owner's to do: don't invent work while you wait. Ask the owner whether to take one of the side lane's picks meanwhile.
 
-1. **The owner's upload test on staging:** a WAV of 60 to 100 MB on an album, opening another admin page in the same tab while it goes up (the tab stays open: closing it stops the upload); a song by Players › Spotlight › Add track; both played on `/` and `/videos` on a computer and on an iPhone in Safari. A fault is a failing test first.
+1. **The owner's upload test on staging:** a WAV of 60 to 100 MB on an album, opening another admin page in the same tab while it goes up (the tab stays open: closing it stops the upload); one reload of the tab while a file goes up, which the browser must ask about first, and staying keeps the upload going; a song by Players › Spotlight › Add track; both played on `/` and `/videos` on a computer and on an iPhone in Safari. A fault is a failing test first.
 2. **VM Website measures the states** (`dev plans/contracts/video-and-players.md` §7, Live). Then step 2b is done: its status in `docs/progress.json`, `python -m tools.progress`, and the ledger.
 3. **VM Website takes #303 to #305,** on the owner's word, which it asks for. It doesn't hold the test.
 4. **Stripe on staging:** the owner's steps are `C:\DEV\VM Website\dev plans\2026-12-24-owner-steps-stripe.md` (a sandbox). Go on when the owner says "Stripe's connected": the webhook, then a test order. Needed before the launch, not the freeze (`dev plans/2026-12-06-v1-gate-evidence.md`).
