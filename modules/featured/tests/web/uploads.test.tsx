@@ -394,7 +394,8 @@ describe("a file from the picker", () => {
     await screen.findByRole("dialog", { name: "A file is still going up" });
     first.reject(new Error("The upload stopped before it finished."));
     const over = await screen.findByRole("dialog", { name: "No file is going up" });
-    expect(over).toHaveTextContent("Stay to see how it went.");
+    // No note says how it went over the question here, so its own words are read out as they change (CodeRabbit on #300).
+    expect(within(over).getByText("Stay to see how it went.").closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
   });
 
   it("stops what's going up when the page is left", async () => {

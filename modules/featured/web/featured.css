@@ -296,17 +296,17 @@
 
 /* The dialogs. */
 /* Words that change while their question is open, over the most they come to, unseen: the buttons under them stay put. */
-.mf-featured-words {
+.mf-featured-asking {
   display: grid;
 }
 
-.mf-featured-words::before {
+.mf-featured-asking::before {
   content: attr(data-room);
   visibility: hidden;
 }
 
-.mf-featured-words::before,
-.mf-featured-words > span {
+.mf-featured-asking::before,
+.mf-featured-asking > span {
   grid-area: 1 / 1;
 }
 

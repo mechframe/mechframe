@@ -106,7 +106,7 @@ function LeaveQuestion({ guard, sending, changed }: { guard: UnsavedGuard; sendi
 function Words({ children, room = children }: { children: string; room?: string }) {
   const [most] = useState(room);
   return (
-    <span className="mf-featured-words" data-room={most}>
+    <span className="mf-featured-asking" data-room={most}>
       <span>{children}</span>
     </span>
   );
@@ -121,7 +121,7 @@ function StillGoing({ guard, sending, changed }: { guard: UnsavedGuard; sending:
   const lost = "the changes you haven't saved are lost";
   return (
     <Dialog title={<Words>{sending ? "A file is still going up" : "No file is going up"}</Words>} onClose={guard.stay}>
-      <p className="mf-dialog-lead">
+      <p className="mf-dialog-lead" aria-live="polite">
         {/* The file that lands is a change too, so with nothing else unsaved the words grow (cubic on #300). */}
         <Words room={changed ? `If you leave now, it stops, and ${lost}.` : `If you leave now, ${lost}.`}>
           {sending ? `If you leave now, it stops${changed ? `, and ${lost}` : ""}.` : changed ? `If you leave now, ${lost}.` : "Stay to see how it went."}

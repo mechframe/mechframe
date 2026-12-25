@@ -584,16 +584,16 @@ span.mf-music-member-image {
 }
 
 /* The upload question's words, over the most they come to, unseen: the buttons under them stay put. */
-.mf-music-words {
+.mf-music-asking {
   display: grid;
 }
 
-.mf-music-words::before {
+.mf-music-asking::before {
   content: attr(data-room);
   visibility: hidden;
 }
 
-.mf-music-words::before,
-.mf-music-words > span {
+.mf-music-asking::before,
+.mf-music-asking > span {
   grid-area: 1 / 1;
 }

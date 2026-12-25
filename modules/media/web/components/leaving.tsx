@@ -54,7 +54,7 @@ export function LeaveQuestion({ guard, sending, what, several = false }: LeaveQu
 function Words({ children, room = children }: { children: string; room?: string }) {
   const [most] = useState(room);
   return (
-    <span className="mf-media-words" data-room={most}>
+    <span className="mf-media-asking" data-room={most}>
       <span>{children}</span>
     </span>
   );

@@ -53,7 +53,7 @@ export function LeaveQuestion({ guard, sending, what }: LeaveQuestionProps) {
 function Words({ children, room = children }: { children: string; room?: string }) {
   const [most] = useState(room);
   return (
-    <span className="mf-music-words" data-room={most}>
+    <span className="mf-music-asking" data-room={most}>
       <span>{children}</span>
     </span>
   );

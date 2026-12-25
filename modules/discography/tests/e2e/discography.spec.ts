@@ -163,6 +163,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await listener.goto("/music");
       await theme(listener, name, canvas);
       await expect(listener.getByRole("link", { name: title })).toBeVisible();
+      // A block of words starts with its first line, nothing unseen over it.
+      const over = await listener.locator("section.mf-music-words", { has: listener.getByRole("heading", { level: 1, name: "Music" }) }).evaluate((block) => (block.firstElementChild?.getBoundingClientRect().top ?? 0) - block.getBoundingClientRect().top);
+      expect(over).toBe(0);
       await cleanAtEachWidth(listener);
       await listener.getByRole("link", { name: title }).click();
       await expect(listener.getByRole("heading", { level: 1, name: title })).toBeVisible();

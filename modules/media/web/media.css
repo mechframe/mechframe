@@ -366,16 +366,16 @@ textarea.mf-input.mf-media-alt {
 }
 
 /* The upload question's words, over the most they come to, unseen: the buttons under them stay put. */
-.mf-media-words {
+.mf-media-asking {
   display: grid;
 }
 
-.mf-media-words::before {
+.mf-media-asking::before {
   content: attr(data-room);
   visibility: hidden;
 }
 
-.mf-media-words::before,
-.mf-media-words > span {
+.mf-media-asking::before,
+.mf-media-asking > span {
   grid-area: 1 / 1;
 }
