@@ -157,3 +157,35 @@ test("a big WAV from the album editor goes on after a cut, holds nothing up, and
   await expect(page.getByRole("button", { name: "Replace the file" })).toBeEnabled();
   await expect(page.getByText(`${song}.wav`)).toBeVisible();
 });
+
+test("Music asks before a song still going up is left, by a link or by closing the tab (the owner, 2026-12-24)", async ({ page }) => {
+  await newDraft(page, `Left alone ${randomBytes(3).toString("hex")}`);
+  const album = page.url();
+  const files = await hold(page, /\/e2e-private\/discography\//);
+  await page.getByLabel("Upload tracks").and(page.locator("input")).setInputFiles(["One", "Two"].map((name) => ({ name: `${name}.wav`, mimeType: "audio/wav", buffer: silentWav(1) })));
+  await files.held();
+
+  const closing = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const browsers = await closing;
+  expect(browsers.type()).toBe("beforeunload");
+  await browsers.dismiss();
+
+  const away = page.getByRole("navigation").getByRole("link", { name: "Credits", exact: true });
+  await away.click();
+  const asking = page.getByRole("dialog", { name: "2 files are still going up" });
+  await expect(asking).toContainText("If you leave now, they stop.");
+  await cleanAtEachWidth(page);
+  await asking.getByRole("button", { name: "Stay" }).click();
+  await expect(asking).toBeHidden();
+  expect(page.url()).toBe(album);
+  await expect(page.getByRole("progressbar", { name: "Uploading One.wav" })).toBeVisible();
+
+  await away.click();
+  await asking.getByRole("button", { name: "Leave anyway" }).click();
+  await expect(page).toHaveURL(/\/admin\/music\/credits$/);
+  await page.goto(album); // no question now, and neither song was made
+  await expect(page.getByLabel("Upload tracks").and(page.locator("button"))).toBeEnabled();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Tracks, in the order they play" })).toHaveCount(0);
+});

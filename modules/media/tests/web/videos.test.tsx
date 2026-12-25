@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiProblem } from "@/kernel";
-import { renderWithKernel, testUser } from "@/kernel/testing";
+import { renderApp, renderWithKernel, testUser } from "@/kernel/testing";
 
 import type { Video } from "../../web/api";
 import uploader from "../../web/components/videoUploader";
@@ -436,12 +436,11 @@ describe("an upload's row and its cancel (CodeRabbit on #188)", () => {
   it("offers Cancel until the file is in the bucket, even at 100% sent, then says Finishing", async () => {
     routed({ "GET /api/media/admin/videos": { status: 200, body: { items: [], next_cursor: null, no_captions: 0 } } });
     const row = { key: "a", name: "video-6.mp4", bytes: 100, sent: 100, finishing: false, waiting: false, cancel: vi.fn() };
-    const draftRef = { current: false };
-    const sending = renderWithKernel(<VideoTab uploads={[row]} tooLarge={null} selected={null} onSelect={vi.fn()} draftRef={draftRef} />, { path: "/admin/media?tab=video", session: staff });
+    const sending = renderWithKernel(<VideoTab uploads={[row]} tooLarge={null} selected={null} onSelect={vi.fn()} held={null} onHold={vi.fn()} />, { path: "/admin/media?tab=video", session: staff });
 
     expect(await screen.findByRole("button", { name: "Cancel" })).toBeInTheDocument();
     sending.unmount();
-    renderWithKernel(<VideoTab uploads={[{ ...row, finishing: true }]} tooLarge={null} selected={null} onSelect={vi.fn()} draftRef={draftRef} />, { path: "/admin/media?tab=video", session: staff });
+    renderWithKernel(<VideoTab uploads={[{ ...row, finishing: true }]} tooLarge={null} selected={null} onSelect={vi.fn()} held={null} onHold={vi.fn()} />, { path: "/admin/media?tab=video", session: staff });
     expect(await screen.findByText("Finishing…")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
@@ -1107,5 +1106,250 @@ describe("Replace in the video's panel", () => {
     expect(await screen.findByText(MISMATCH.detail)).toBeInTheDocument();
     expect(screen.getByText(BARE.filename, { selector: "dd" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Play Cypher" })).toBeInTheDocument();
+  });
+});
+
+describe("leaving Media while a file is going up (the owner, 2026-12-24)", () => {
+  afterEach(() => {
+    unplayable();
+    vi.restoreAllMocks();
+  });
+
+  const PICTURE = {
+    id: "66666666-6666-4666-8666-666666666666",
+    filename: "door.png",
+    alt: "",
+    decorative: false,
+    width: 800,
+    height: 600,
+    bytes: 2048,
+    version: 1,
+    url: "/img/door.png",
+    srcset: "/img/door.png 800w",
+    created_at: "2026-11-20T10:00:00+00:00",
+    uses: [],
+  };
+  const other = { ...CAPTIONED, used_in: [] };
+  const uploads = "/api/media/admin/videos/uploads";
+  const replaces = `/api/media/admin/videos/${BARE.id}/uploads`;
+
+  /** Media at `path` in the whole app, so a move to another page takes it away, with the library behind it. */
+  function opened(path: string, answers: Record<string, Answer> = {}) {
+    playable();
+    const asked = library({
+      "GET /api/media/admin/videos": { status: 200, body: { items: [CAPTIONED, BARE], next_cursor: null, no_captions: 1 } },
+      [`GET /api/media/admin/videos/${BARE.id}`]: { status: 200, body: { ...BARE, used_in: [] } },
+      [`GET /api/media/admin/videos/${CAPTIONED.id}`]: { status: 200, body: other },
+      "GET /api/media/admin/images": { status: 200, body: { items: [PICTURE], next_cursor: null, missing_alt: 1 } },
+      [`GET /api/media/admin/images/${PICTURE.id}`]: { status: 200, body: PICTURE },
+      [`POST ${uploads}`]: { status: 201, body: TICKET },
+      [`DELETE ${uploads}/${TICKET.id}`]: { status: 204 },
+      [`POST ${replaces}`]: { status: 201, body: TICKET },
+      [`DELETE ${replaces}/${TICKET.id}`]: { status: 204 },
+      ...answers,
+    });
+    return { asked, ...renderApp({ path, modules: [media], session: staff, strict: true }) };
+  }
+
+  /** `file` picked at `label`, and on its way to the bucket as the `nth` PUT. */
+  async function send(label: string, file = RECUT(), nth = 1) {
+    await userEvent.upload(await screen.findByLabelText(label), file);
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(nth);
+    });
+  }
+
+  /** Whether a closed tab or a reload gets the browser's own question. */
+  function asksBeforeClosing(): boolean {
+    const closing = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(closing);
+    return closing.defaultPrevented;
+  }
+
+  const question = () => screen.findByRole("dialog", { name: "A file is still going up" });
+
+  it("asks before another page, and before the tab closes; Stay keeps the upload and Leave anyway stops it", async () => {
+    const { asked, router } = opened("/admin/media?tab=video");
+    expect(asksBeforeClosing()).toBe(false);
+    await send("Upload a video");
+
+    expect(asksBeforeClosing()).toBe(true);
+    void router.navigate("/admin");
+    const asking = await question();
+    expect(asking).toHaveTextContent("If you leave now, it stops.");
+    await userEvent.click(within(asking).getByRole("button", { name: "Stay" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(Bucket.puts[0]?.aborted).toBe(false);
+    expect(router.state.location.pathname).toBe("/admin/media");
+
+    void router.navigate("/admin");
+    await userEvent.click(within(await question()).getByRole("button", { name: "Leave anyway" }));
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin");
+      expect(Bucket.puts[0]?.aborted).toBe(true);
+      expect(asked.at(-1)).toEqual({ method: "DELETE", path: `${uploads}/${TICKET.id}` });
+    });
+    expect(asksBeforeClosing()).toBe(false);
+    expect(screen.queryByText(/didn't go through/)).toBeNull();
+  });
+
+  // The router asks one blocker, the last one drawn: a panel that asked its own question would hide the page's.
+  it("asks with a panel open too, on either tab", async () => {
+    const { router } = opened(`/admin/media?tab=video&video=${BARE.id}`);
+    await screen.findByRole("textbox", { name: "Title: what the site calls it" });
+    await send("Upload a video");
+    void router.navigate("/admin");
+    await userEvent.click(within(await question()).getByRole("button", { name: "Stay" }));
+
+    await userEvent.click(screen.getByRole("tab", { name: "Images" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^door\.png/ }));
+    await screen.findByRole("textbox", { name: /^Alt text/ });
+    void router.navigate("/admin");
+    expect(await question()).toBeInTheDocument();
+    expect(Bucket.puts[0]?.aborted).toBe(false);
+  });
+
+  it("says what isn't saved is lost too, and counts the files", async () => {
+    const { router } = opened(`/admin/media?tab=video&video=${BARE.id}`);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title: what the site calls it" }), "!");
+    await send("Upload a video");
+    void router.navigate("/admin");
+    const asking = await question();
+    expect(asking).toHaveTextContent("If you leave now, it stops, and the changes you haven't saved are lost.");
+    await userEvent.click(within(asking).getByRole("button", { name: "Stay" }));
+
+    await send("Upload a video", new File([new Uint8Array(2048)], "Two.webm", { type: "video/webm" }), 2);
+    void router.navigate("/admin");
+    const both = await screen.findByRole("dialog", { name: "2 files are still going up" });
+    expect(both).toHaveTextContent("If you leave now, they stop, and the changes you haven't saved are lost.");
+  });
+
+  it("asks nothing once the file is in the bucket: the video is made whether you're here or not", async () => {
+    let make: (answer: Answer) => void = () => undefined;
+    const { router } = opened("/admin/media?tab=video");
+    const answers = vi.mocked(fetch).getMockImplementation() as (request: Request) => Promise<Response>;
+    vi.mocked(fetch).mockImplementation((async (request: Request) => {
+      if (request.method !== "POST" || new URL(request.url).pathname !== "/api/media/admin/videos") return answers(request);
+      const answer = await new Promise<Answer>((resolve) => (make = resolve));
+      return new Response(JSON.stringify(answer.body), { status: answer.status, headers: { "content-type": "application/json" } });
+    }) as typeof fetch);
+    await send("Upload a video");
+    act(() => {
+      Bucket.puts[0]?.land();
+    });
+    expect(await screen.findByText("Finishing…")).toBeInTheDocument();
+
+    await vi.waitFor(() => {
+      expect(asksBeforeClosing()).toBe(false);
+    });
+    void router.navigate("/admin");
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin");
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    make({ status: 201, body: { ...BARE, filename: "Recut.webm" } });
+    expect(await screen.findByText("Recut.webm is in the library.")).toBeInTheDocument();
+  });
+
+  it("says so when the file is done while it's asking, and leaves the choice", async () => {
+    const { router } = opened("/admin/media?tab=video", { "POST /api/media/admin/videos": { status: 201, body: { ...BARE, filename: "Recut.webm" } } });
+    await send("Upload a video");
+    void router.navigate("/admin");
+    await question();
+    act(() => {
+      Bucket.puts[0]?.land();
+    });
+
+    const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
+    expect(over).toHaveTextContent("Stay to see how it went, or leave now.");
+    expect(router.state.location.pathname).toBe("/admin/media");
+    await userEvent.click(within(over).getByRole("button", { name: "Leave now" }));
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin");
+    });
+  });
+
+  it("asks before a replace is left for another page or another video, and keeps it over the Images tab", async () => {
+    const { router } = opened(`/admin/media?tab=video&video=${BARE.id}`);
+    await send("Replace the file");
+    expect(asksBeforeClosing()).toBe(true);
+    void router.navigate("/admin");
+    await userEvent.click(within(await question()).getByRole("button", { name: "Stay" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "3:12 video-2.mp4, Live at the Paradise" }));
+    const asking = await question();
+    expect(asking).toHaveTextContent("If you open the other video now, it stops.");
+    await userEvent.click(within(asking).getByRole("button", { name: "Stay" }));
+    expect(screen.getByRole("progressbar", { name: "Replacing Recut.webm" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Images" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Video" }));
+    expect(screen.getByRole("progressbar", { name: "Replacing Recut.webm" })).toBeInTheDocument();
+    expect(Bucket.puts[0]?.aborted).toBe(false);
+
+    await userEvent.click(screen.getByRole("button", { name: "3:12 video-2.mp4, Live at the Paradise" }));
+    await userEvent.click(within(await question()).getByRole("button", { name: "Open it anyway" }));
+    expect(await screen.findByDisplayValue("Live at the Paradise")).toBeInTheDocument();
+    expect(Bucket.puts[0]?.aborted).toBe(true);
+    expect(asksBeforeClosing()).toBe(false);
+  });
+
+  it("keeps a replace going when it's the first without captions and the Images tab is opened", async () => {
+    opened("/admin/media?tab=video&no_captions=1", {
+      "GET /api/media/admin/videos": { status: 200, body: { items: [BARE], next_cursor: null, no_captions: 1 } },
+    });
+    await send("Replace the file");
+    await userEvent.click(screen.getByRole("tab", { name: "Images" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Video" }));
+    expect(await screen.findByRole("progressbar", { name: "Replacing Recut.webm" })).toBeInTheDocument();
+    expect(Bucket.puts[0]?.aborted).toBe(false);
+  });
+
+  it("opens no finished upload over a replace that's still going", async () => {
+    const made = { ...CAPTIONED, id: "88888888-8888-4888-8888-888888888888", filename: "New.webm", title: "New" };
+    opened(`/admin/media?tab=video&video=${BARE.id}`, {
+      "POST /api/media/admin/videos": { status: 201, body: made },
+      [`GET /api/media/admin/videos/${made.id}`]: { status: 200, body: { ...made, used_in: [] } },
+    });
+    await send("Upload a video", new File([new Uint8Array(2048)], "New.webm", { type: "video/webm" }));
+    await send("Replace the file", RECUT(), 2);
+    act(() => {
+      Bucket.puts[0]?.land();
+    });
+    expect(await screen.findByText("New.webm is in the library.")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Replacing Recut.webm" })).toBeInTheDocument();
+    expect(Bucket.puts[1]?.aborted).toBe(false);
+  });
+
+  it("asks about an image's unsaved alt text from the Video tab, and saves it on the way", async () => {
+    const saved = { ...PICTURE, alt: "A door", version: 2 };
+    const { asked, router } = opened("/admin/media", { [`PATCH /api/media/admin/images/${PICTURE.id}`]: { status: 200, body: saved } });
+    await userEvent.click(await screen.findByRole("button", { name: /^door\.png/ }));
+    await userEvent.type(await screen.findByRole("textbox", { name: /^Alt text/ }), "A door");
+    await userEvent.click(screen.getByRole("tab", { name: "Video" }));
+    await userEvent.click(await screen.findByRole("button", { name: "3:12 video-4.webm No captions, Cypher" }));
+    await screen.findByRole("textbox", { name: "Title: what the site calls it" });
+
+    void router.navigate("/admin");
+    const asking = await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+    expect(asking).toHaveTextContent("This image's alt text has changes that aren't saved.");
+    // Its save ends with the library read again: the question keeps its words until then.
+    let read: () => void = () => undefined;
+    const answers = vi.mocked(fetch).getMockImplementation() as (request: Request) => Promise<Response>;
+    vi.mocked(fetch).mockImplementation((async (request: Request) => {
+      if (new URL(request.url).pathname === "/api/media/admin/images") await new Promise<void>((resolve) => (read = resolve));
+      return answers(request);
+    }) as typeof fetch);
+    await userEvent.click(within(asking).getByRole("button", { name: "Save and leave" }));
+    await vi.waitFor(() => {
+      expect(asked.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(within(asking).getByRole("button", { name: "Saving…" })).toBeInTheDocument();
+    expect(asking).toHaveTextContent("This image's alt text has changes that aren't saved.");
+    await vi.waitFor(() => {
+      read();
+      expect(router.state.location.pathname).toBe("/admin");
+    });
+    expect(asked.some((each) => each.method === "PATCH")).toBe(true);
   });
 });

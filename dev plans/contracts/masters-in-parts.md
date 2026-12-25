@@ -57,6 +57,7 @@ Decisions 0080, 0081 and 0115; `uploads-in-parts.md`; media's `videos.py` and `v
 - **End to end:** a WAV of over 16 MB, one part cut once, becomes a single that plays.
 - **VM Website measures** Music's two pages with the percent. Measured 2026-12-24 at 64241969: the row's height held as a song finishes (UP1), the keyboard's place kept as Cancel goes (UP2) and a failed upload's reason in the note over the page (UP3) were added after it.
 - **Live, the owner:** a WAV of 60 to 100 MB on staging, played on the site.
+- **Leaving during an upload** (the owner's pick, 2026-12-24, discography 0.1.11 and media 0.2.13): Music's two pages and Media ask first, in the words the Players page has ("A file is still going up"), and leaving stops what's going. One guard a page: the router asks one blocker, the last one drawn.
 
 ## 8. For the owner
 

@@ -6,7 +6,7 @@
 // (`dev plans/contracts/video-replace.md`), and Delete once nothing places
 // it. Uploads go straight to the bucket (`components/videos`).
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type RefObject, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -23,14 +23,13 @@ import {
   LoadError,
   Pill,
   SearchBox,
-  UnsavedDialog,
   useSession,
   useToast,
-  useUnsavedGuard,
 } from "@/kernel";
 
 import { VIDEOS, api, useApiQuery, type Video, type VideoPage } from "../api";
 import { ImagePicker } from "../components/ImagePicker";
+import { useHold, type Held } from "../components/leaving";
 import { VIDEO_ACCEPT, failure, replaceVideo, tooBig, uploadVideo } from "../components/videos";
 
 const ONE = "/api/media/admin/videos/{video_id}";
@@ -65,6 +64,19 @@ export function useVideoUploads(onMade: (video: Video) => void) {
   const toast = useToast();
   const [uploads, setUploads] = useState<VideoUpload[]>([]);
   const [tooLarge, setTooLarge] = useState<string | null>(null);
+  // What to do with a finished one as the page is now, not as it was when its file was picked.
+  const made = useRef(onMade);
+  useEffect(() => {
+    made.current = onMade;
+  });
+  // Leaving the page stops them, as it says before it's left: their rows and Cancel go with it.
+  const going = useRef(new Set<AbortController>());
+  useEffect(() => {
+    const live = going.current;
+    return () => {
+      for (const controller of live) controller.abort();
+    };
+  }, []);
 
   function update(key: string, change: Partial<VideoUpload>) {
     setUploads((now) => now.map((each) => (each.key === key ? { ...each, ...change } : each)));
@@ -82,6 +94,7 @@ export function useVideoUploads(onMade: (video: Video) => void) {
     setTooLarge(null);
     const key = `${file.name}-${String(Date.now())}-${String(Math.random())}`;
     const controller = new AbortController();
+    going.current.add(controller);
     setUploads((now) => [
       ...now,
       {
@@ -113,11 +126,12 @@ export function useVideoUploads(onMade: (video: Video) => void) {
         },
       );
       await queryClient.invalidateQueries({ queryKey: ["get", VIDEOS] });
-      onMade(video);
+      made.current(video);
       toast({ tone: "success", text: `${video.filename} is in the library.` });
     } catch (error) {
       if (!controller.signal.aborted) toast({ tone: "danger", text: failure(error) });
     } finally {
+      going.current.delete(controller);
       forget(key);
     }
   }
@@ -179,21 +193,18 @@ type VideoTabProps = {
   tooLarge: string | null;
   selected: string | null;
   onSelect: (id: string | null) => void;
-  /** Whether a video's title or link is typed but not saved, for the page: a finished upload opens only when none is (CodeRabbit on #188). */
-  draftRef: RefObject<boolean>;
+  /** What the open panel would lose, kept by the page, which asks before it's left. */
+  held: Held | null;
+  onHold: (held: Held | null) => void;
 };
 
-export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: VideoTabProps) {
+export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }: VideoTabProps) {
   const [search, setSearch] = useSearchParams();
   const onlyMissing = search.get("no_captions") === "1";
   const [q, setQ] = useState("");
-  const [dirty, setDirtyState] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
-
-  function setDirty(next: boolean) {
-    setDirtyState(next);
-    draftRef.current = next;
-  }
+  // Nothing to lose any more, saved or replaced while it asked: the question goes, and this video stays open.
+  if (asking !== null && !held) setAsking(null);
   const list = useVideoList({ ...(q ? { q } : {}), no_captions: onlyMissing });
   const listed = list.found;
   const queryClient = useQueryClient();
@@ -202,7 +213,7 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: Vi
   const shown = selected ?? (onlyMissing ? (items[0]?.id ?? null) : null);
 
   function choose(next: string) {
-    if (dirty && next !== shown) {
+    if (held && next !== shown) {
       setAsking(next);
       return;
     }
@@ -303,16 +314,45 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: Vi
           <VideoPanel
             key={shown}
             id={shown}
-            onDirty={setDirty}
+            onHold={onHold}
+            onKeep={() => {
+              onSelect(shown);
+            }}
             onGone={() => {
-              setDirty(false);
               onSelect(null);
             }}
             onChanged={refresh}
           />
         ) : null}
       </div>
-      {asking ? (
+      {asking && held?.sending ? (
+        <Dialog
+          title="A file is still going up"
+          onClose={() => {
+            setAsking(null);
+          }}
+        >
+          <p className="mf-dialog-lead">If you open the other video now, it stops{held.changed ? ", and the changes you haven't saved are lost" : ""}.</p>
+          <div className="mf-dialog-actions">
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAsking(null);
+              }}
+            >
+              Stay
+            </Button>
+            <Button
+              onClick={() => {
+                onSelect(asking);
+                setAsking(null);
+              }}
+            >
+              Open it anyway
+            </Button>
+          </div>
+        </Dialog>
+      ) : asking ? (
         <Dialog
           title="Your changes aren't saved"
           onClose={() => {
@@ -324,7 +364,6 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: Vi
             <Button
               variant="primary"
               onClick={() => {
-                setDirty(false);
                 onSelect(asking);
                 setAsking(null);
               }}
@@ -345,9 +384,16 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, draftRef }: Vi
   );
 }
 
-type PanelProps = { id: string; onDirty: (dirty: boolean) => void; onGone: () => void; onChanged: () => Promise<void> };
+type PanelProps = {
+  id: string;
+  onHold: (held: Held | null) => void;
+  /** Picks this video, open only as the first without captions until now: it stays open while it holds something. */
+  onKeep: () => void;
+  onGone: () => void;
+  onChanged: () => Promise<void>;
+};
 
-function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
+function VideoPanel({ id, onHold, onKeep, onGone, onChanged }: PanelProps) {
   const fields = useId();
   const one = useApiQuery("get", ONE, { params: { path: { video_id: id } } });
   const queryClient = useQueryClient();
@@ -369,7 +415,8 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
   const replaceSignal = useRef<AbortController | null>(null);
   const video = one.data;
   const dirty = title !== null || link !== null;
-  const guard = useUnsavedGuard(dirty, saveDraft);
+  // Once the file is in the bucket the replace is made whether the panel is open or not.
+  useHold(onHold, dirty, replacing !== null && !replacing.finishing, saveDraft);
   // While a replace is sending, the panel's other buttons wait for it.
   const locked = busy || replacing !== null;
 
@@ -397,7 +444,6 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
       setTitle(null);
       setLink(null);
       setBase(null);
-      onDirty(false);
     }
     await onChanged();
   }
@@ -507,6 +553,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
     const controller = new AbortController();
     replaceSignal.current = controller;
     const sent = video.version;
+    onKeep();
     setPlaying(false);
     setReplacing({
       key: file.name,
@@ -600,7 +647,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
             onChange={(event) => {
               if (base === null) setBase(video.version);
               setTitle(event.target.value);
-              onDirty(true);
+              onKeep();
             }}
           />
         </Field>
@@ -660,7 +707,7 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
             onChange={(event) => {
               if (base === null) setBase(video.version);
               setLink(event.target.value);
-              onDirty(true);
+              onKeep();
             }}
           />
         </Field>
@@ -745,7 +792,6 @@ function VideoPanel({ id, onDirty, onGone, onChanged }: PanelProps) {
           }}
         />
       ) : null}
-      <UnsavedDialog guard={guard} what="This video's title and link" />
     </Card>
   );
 }

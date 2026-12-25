@@ -59,6 +59,7 @@ import {
 } from "../api";
 import { Credits } from "../components/Credits";
 import { UploadRow, useMasterUploads, useUploadPlace, type MasterUpload } from "../components/Uploads";
+import { LeaveQuestion, useHold, type Held } from "../components/leaving";
 import { TRACK_LABELS, changed, conflictOf, merged, mineOf, rebased, said, trackBody, trackFormOf, trackProblems, type TrackForm } from "../editing";
 import "../music.css";
 import { replaceAudio } from "../sending";
@@ -114,6 +115,9 @@ export default function AdminTracks() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const uploads = useMasterUploads();
+  // One question for the page: the open panel's changes, and every track's file still going up.
+  const [held, setHeld] = useState<Held | null>(null);
+  const guard = useUnsavedGuard(held !== null || uploads.sending > 0, () => (held ? held.save() : Promise.resolve(null)));
   const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
   const taker = useRef<Taker | null>(null);
 
@@ -280,6 +284,7 @@ export default function AdminTracks() {
                 go("");
               }}
               upload={uploads.of(picked)}
+              onHold={setHeld}
               problem={problems.get(picked) ?? null}
               onFile={(track, file) => void replace(track, file)}
               taker={taker}
@@ -291,6 +296,7 @@ export default function AdminTracks() {
           )}
         </div>
       </div>
+      <LeaveQuestion guard={guard} sending={uploads.sending} what={held?.what ?? ""} />
     </AdminPage>
   );
 }
@@ -310,6 +316,8 @@ function remember(queryClient: QueryClient, track: FullTrack) {
 type Uploading = {
   /** The file on its way for this track. */
   upload: MasterUpload | undefined;
+  /** What the panel would lose, kept by the page, which asks before it's left. */
+  onHold: (held: Held | null) => void;
   /** Why the last one didn't go up. */
   problem: string | null;
   onFile: (track: FullTrack, file: File) => void;
@@ -355,6 +363,7 @@ function TrackEditor({
   onGo,
   onStay,
   upload,
+  onHold,
   problem,
   onFile,
   taker: takerRef,
@@ -600,7 +609,7 @@ function TrackEditor({
     }
   }
 
-  const guard = useUnsavedGuard(dirty, saveToLeave);
+  useHold(onHold, dirty, saved.title, saveToLeave);
   const switching: UnsavedGuard = {
     asking: asked,
     saving: switchSaving,
@@ -821,7 +830,6 @@ function TrackEditor({
           </Button>
         </div>
       </div>
-      <UnsavedDialog guard={guard} what={saved.title} />
       <UnsavedDialog guard={switching} what={saved.title} />
       {deleting ? (
         <Dialog

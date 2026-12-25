@@ -23,12 +23,12 @@ import {
   Switch,
   Tabs,
   TextArea,
-  UnsavedDialog,
   useToast,
   useUnsavedGuard,
 } from "@/kernel";
 
 import { LIBRARY, useApiQuery, type Image } from "../api";
+import { LeaveQuestion, useHold, type Held } from "../components/leaving";
 import { useLibrary } from "../components/library";
 import { Picture } from "../components/Picture";
 import { ACCEPT, deleteImage, describeImage, replaceImage, tooLarge, uploadImage } from "../components/upload";
@@ -59,17 +59,17 @@ export default function AdminMedia() {
   const onlyMissing = search.get("missing_alt") === "1";
   const tab = search.get("tab") === "video" ? "video" : "images";
   const [video, setVideo] = useState<string | null>(search.get("video"));
-  // A video's title or link typed but not saved: a finished upload doesn't open over it (CodeRabbit on #188).
-  const videoDraftRef = useRef(false);
+  // What each tab's panel would lose with the page. A finished upload opens over neither a title or
+  // link that isn't saved (CodeRabbit on #188) nor a replace still going up.
+  const [imageHeld, setImageHeld] = useState<Held | null>(null);
+  const [videoHeld, setVideoHeld] = useState<Held | null>(null);
   const videos = useVideoUploads((made) => {
-    if (!videoDraftRef.current) setVideo(made.id);
+    if (!videoHeld) setVideo(made.id);
   });
   const videoInput = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
-  // The panel's alt text typed but not saved (CodeRabbit on #116): moving to
-  // another image asks first, and leaving the page asks through the guard.
-  const [dirty, setDirty] = useState(false);
+  // Alt text typed but not saved (CodeRabbit on #116): another image asks first.
   const [asking, setAsking] = useState<string | null>(null);
   const library = useLibrary({ ...(q ? { q } : {}), missing_alt: onlyMissing });
   const listed = library.found;
@@ -82,9 +82,21 @@ export default function AdminMedia() {
   // "Fix the first": with the filter on and nothing picked, the first without alt text is open.
   const shown = selected ?? (onlyMissing ? (items[0]?.id ?? null) : null);
 
+  // One question for the page: both tabs' panels, and the videos on their way. A file already in the
+  // bucket isn't counted, as its video is made whether anyone stays or not.
+  const sending = videos.uploads.filter((each) => !each.finishing).length + (videoHeld?.sending ? 1 : 0);
+  const imageChanged = imageHeld?.changed ?? false;
+  const videoChanged = videoHeld?.changed ?? false;
+  const guard = useUnsavedGuard(imageChanged || videoChanged || sending > 0, async () => {
+    for (const each of [imageHeld, videoHeld]) {
+      const why = each?.changed ? await each.save() : null;
+      if (why !== null) return why;
+    }
+    return null;
+  });
 
   function choose(next: string) {
-    if (dirty && next !== shown) {
+    if (imageHeld && next !== shown) {
       setAsking(next);
       return;
     }
@@ -229,9 +241,8 @@ export default function AdminMedia() {
           <Panel
             key={shown}
             id={shown}
-            onDirty={setDirty}
+            onHold={setImageHeld}
             onGone={() => {
-              setDirty(false);
               setSelected(null);
             }}
             onChanged={refresh}
@@ -250,7 +261,6 @@ export default function AdminMedia() {
             <Button
               variant="primary"
               onClick={() => {
-                setDirty(false);
                 setSelected(asking);
                 setAsking(null);
               }}
@@ -273,18 +283,25 @@ export default function AdminMedia() {
           {
             id: "video",
             label: "Video",
-            // Drawn only while chosen: the Images tab never asks for the videos.
-            panel: tab === "video" ? <VideoTab uploads={videos.uploads} tooLarge={videos.tooLarge} selected={video} onSelect={setVideo} draftRef={videoDraftRef} /> : null,
+            // Drawn only while chosen, as the Images tab never asks for the videos, or while its panel
+            // holds something: closing it would stop a replace and lose what's typed.
+            panel: tab === "video" || videoHeld ? <VideoTab uploads={videos.uploads} tooLarge={videos.tooLarge} selected={video} onSelect={setVideo} held={videoHeld} onHold={setVideoHeld} /> : null,
           },
         ]}
+      />
+      <LeaveQuestion
+        guard={guard}
+        sending={sending}
+        what={imageChanged && videoChanged ? "The image and the video you have open" : imageChanged ? "This image's alt text" : videoChanged ? "This video's title and link" : ""}
+        several={imageChanged && videoChanged}
       />
     </AdminPage>
   );
 }
 
-type PanelProps = { id: string; onDirty: (dirty: boolean) => void; onGone: () => void; onChanged: () => Promise<void> };
+type PanelProps = { id: string; onHold: (held: Held | null) => void; onGone: () => void; onChanged: () => Promise<void> };
 
-function Panel({ id, onDirty, onGone, onChanged }: PanelProps) {
+function Panel({ id, onHold, onGone, onChanged }: PanelProps) {
   const fields = useId();
   const hintId = `${fields}-alt-hint`;
   const one = useApiQuery("get", ONE, { params: { path: { image_id: id } } });
@@ -301,13 +318,12 @@ function Panel({ id, onDirty, onGone, onChanged }: PanelProps) {
   const [base, setBase] = useState<number | null>(null);
   const image = one.data;
   const dirty = alt !== null || decorative !== null;
-  const guard = useUnsavedGuard(dirty, saveDraft);
+  useHold(onHold, dirty, false, saveDraft);
 
   function edit(next: { alt?: string; decorative?: boolean }) {
     if (base === null && image) setBase(image.version);
     if (next.alt !== undefined) setAlt(next.alt);
     if (next.decorative !== undefined) setDecorative(next.decorative);
-    onDirty(true);
   }
 
   async function saveDraft(): Promise<string | null> {
@@ -325,7 +341,6 @@ function Panel({ id, onDirty, onGone, onChanged }: PanelProps) {
         setAlt(null);
         setDecorative(null);
         setBase(null);
-        onDirty(false);
         const said = "Someone changed this image since you opened it. It now reads as they left it.";
         setProblem(said);
         return said;
@@ -349,7 +364,6 @@ function Panel({ id, onDirty, onGone, onChanged }: PanelProps) {
     setAlt(null);
     setDecorative(null);
     setBase(null);
-    onDirty(false);
     await onChanged();
   }
 
@@ -480,7 +494,6 @@ function Panel({ id, onDirty, onGone, onChanged }: PanelProps) {
         </Button>
       </div>
       {uses.length > 0 ? <p className="mf-media-muted">A file that's in use can't be deleted until it's removed from those pages.</p> : null}
-      <UnsavedDialog guard={guard} what="This image's alt text" />
     </Card>
   );
 }

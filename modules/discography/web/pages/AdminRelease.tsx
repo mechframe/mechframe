@@ -6,7 +6,7 @@
 // asks field by field (the kit's SaveConflict), and leaving with changes asks
 // first. Tracks being made into stream files are read again until they're done.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
@@ -26,7 +26,6 @@ import {
   Select,
   Switch,
   TextArea,
-  UnsavedDialog,
   buttonClass,
   failureWords,
   useToast,
@@ -80,6 +79,7 @@ import {
 import { useFocusAfterRemoval, useRowKeys } from "../rows";
 import { Credits } from "../components/Credits";
 import { UploadRow, useMasterUploads, useUploadPlace } from "../components/Uploads";
+import { LeaveQuestion } from "../components/leaving";
 import "../music.css";
 import { uploadTrack } from "../sending";
 
@@ -152,6 +152,14 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
   const [left, setLeft] = useState(0);
   /** The pick being sent: aborted, no file after the one on its way goes. */
   const turnNow = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      turnNow.current?.abort(); // leaving the page: none of the files after it goes either
+    },
+    [],
+  );
+  // What leaving would stop: the files after the one on its way, and that one until its track is being made.
+  const filesGoing = Math.max(0, left - (uploads.sending ? 0 : 1));
   const files = useRef<HTMLInputElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const atId = useId();
@@ -430,7 +438,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     );
   }
 
-  const guard = useUnsavedGuard(dirty, async () => {
+  const guard = useUnsavedGuard(dirty || filesGoing > 0, async () => {
     try {
       await save();
       return null;
@@ -852,7 +860,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           }}
         />
       ) : null}
-      <UnsavedDialog guard={guard} what="This release" />
+      <LeaveQuestion guard={guard} sending={filesGoing} what={dirty ? "This release" : ""} />
       {picking ? (
         <ImagePicker
           title={picking === "cover" ? "Choose a front cover" : "Choose a back cover"}

@@ -23,6 +23,8 @@ export type MasterUpload = {
 export type MasterUploads = {
   /** The one on its way for `key`. */
   of: (key: string) => MasterUpload | undefined;
+  /** How many leaving the page would stop: one whose track is being made is made whether anyone stays or not. */
+  sending: number;
   /** Cancels what's on its way for `key` now, whatever a draw before had. */
   stop: (key: string) => void;
   /** Sends `file`, its row told as it goes: what `send` answers, or null when it was cancelled. */
@@ -33,6 +35,13 @@ export function useMasterUploads(): MasterUploads {
   const [uploads, setUploads] = useState<(MasterUpload & { turn: number })[]>([]);
   const turns = useRef(0);
   const going = useRef(new Map<number, { key: string; cancel: () => void }>());
+  // Leaving the page stops them, as it says before it's left: their rows and Cancel go with it.
+  useEffect(() => {
+    const live = going.current;
+    return () => {
+      for (const each of [...live.values()]) each.cancel();
+    };
+  }, []);
 
   async function run(key: string, file: File, send: (signal: AbortSignal, told: Told) => Promise<FullTrack>): Promise<FullTrack | null> {
     const controller = new AbortController();
@@ -78,7 +87,7 @@ export function useMasterUploads(): MasterUploads {
     for (const each of [...going.current.values()]) if (each.key === key) each.cancel();
   }
 
-  return { of: (key) => uploads.find((each) => each.key === key), stop, run };
+  return { of: (key) => uploads.find((each) => each.key === key), sending: uploads.filter((each) => !each.finishing).length, stop, run };
 }
 
 /** What tells the page the focus is on a button that goes with an upload. */
