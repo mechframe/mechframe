@@ -180,9 +180,11 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
         const brush = sheet.getContext("2d");
         if (!brush) throw new Error("No 2D canvas.");
         brush.drawImage(image, 0, 0);
-        // Inside the field's edge and clear of its rounded corners.
+        // Inside the field's edge, and the middle half of its height, where the icon is: no pixel
+        // there is outside the field's shape, whatever a theme's corners, a pill's included.
         const inset = 8;
-        const { data } = brush.getImageData(inset, inset, image.width - 2 * inset, image.height - 2 * inset);
+        const top = Math.round(image.height / 4);
+        const { data } = brush.getImageData(inset, top, image.width - 2 * inset, image.height - 2 * top);
         const luminance = (at: number) => {
           const linear = (part: number) => {
             const c = part / 255;
@@ -190,7 +192,7 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
           };
           return 0.2126 * linear(data[at] ?? 0) + 0.7152 * linear(data[at + 1] ?? 0) + 0.0722 * linear(data[at + 2] ?? 0);
         };
-        // The first pixel is the fill: the words are at the field's start, in the fill's colour.
+        // The band's first pixel is the fill: the words are at the field's start, in the fill's colour.
         const fill = luminance(0);
         let most = 1;
         for (let at = 0; at < data.length; at += 4) {

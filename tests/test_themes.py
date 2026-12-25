@@ -186,9 +186,11 @@ BROWSER_LINES = {"light": "#000000", "dark": "#FFFFFF"}
 
 @pytest.mark.parametrize("theme", THEMES, ids=lambda theme: theme.name)
 def test_the_browser_s_own_icon_reads_on_a_theme_s_field(theme: themes.Theme) -> None:
-    """KS14: a date field's calendar icon is the browser's, drawn for the field's colour scheme,
-    light unless the theme names its own, which the kit's date fields take (themes/README.md).
-    Either way it's at least 3:1 on the field's fill (WCAG 1.4.11)."""
+    """KS14: a date field's calendar icon is the browser's, drawn for the field's colour scheme.
+    As MechFrame draws a theme that's light unless the theme names its own, which the kit's date
+    fields take (themes/README.md): neither the kernel nor a theme sets the page's. So a theme
+    whose field is dark can't leave the token out, and either way the icon is at least 3:1 on
+    the field's fill (WCAG 1.4.11)."""
     token = theme.by_path.get(SCHEME)
     scheme = "light" if token is None else token.value
     assert isinstance(scheme, str), f"{theme.name}: {SCHEME} is {scheme!r}, not a word"

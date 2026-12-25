@@ -132,10 +132,11 @@
     border-color: var(--mf-color-danger);
   }
 
-  /* A date field's calendar icon and its pop-up calendar are the browser's own, drawn for the
-     field's colour scheme: black lines for a light one, nearly unseen on a dark field (KS14).
-     A theme whose field is dark names its scheme, `ext.color-scheme` (themes/README.md), and
-     these fields alone take it (the owner, 2026-12-25); without one they keep the page's. */
+  /* A date field's calendar icon and its pop-up calendar are the browser's own. Chromium draws
+     the icon for the field's colour scheme: black lines for a light one, nearly unseen on a dark
+     field (KS14). A theme whose field is dark names its scheme, `ext.color-scheme`
+     (themes/README.md), and these fields alone take it (the owner, 2026-12-25); without one they
+     keep the page's. Chromium's icon is what's tested (kit.spec.ts). */
   .mf-input:is([type="date"], [type="datetime-local"], [type="month"], [type="time"], [type="week"]) {
     color-scheme: var(--mf-ext-color-scheme, inherit);
   }
