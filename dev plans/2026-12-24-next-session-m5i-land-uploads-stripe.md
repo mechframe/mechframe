@@ -16,14 +16,14 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 ## 3. The state (verified 2026-12-24)
 
 - **`main`:** 6016368f (#299), then the docs PR that carries this file. Kernel `0.1.0-dev.11`. v1.0 at 91% (57 of 62).
-- **#300, open:** `feat/ask-before-leaving-upload`, head 4343cf6e, in the worktree `.claude/worktrees/leave-upload`. The owner's "Carry on": a new song or video goes on uploading while other admin pages are used; closing or reloading the tab asks; replacing a video, and Players' uploads, still ask first. media 0.2.13, discography 0.1.11, featured 0.2.7. No migration. Web tests (303) and the three modules' browser tests pass here; CI was still running at the close; no review thread was open.
+- **#300, open:** `feat/ask-before-leaving-upload`, head 4343cf6e, in the worktree `.claude/worktrees/leave-upload`. The owner's "Carry on": a new song or video goes on uploading while other admin pages are used in the same tab; closing or reloading the tab asks; replacing a video, and Players' uploads, still ask first. media 0.2.13, discography 0.1.11, featured 0.2.7. No migration. Web tests (303) and the three modules' browser tests pass here; CI was still running at the close; no review thread was open.
 - **VM Website** was sent that head to measure on 2026-12-24. Staging runs `main` at 426a34ea (to #294); its take of #295 to #300 is one take, on the owner's word, with migrations `discography_0004` and `shop_0002`.
 
 ## 4. The job, in order
 
-1. **Land #300.** Read its checks, its threads and VM Website's word (`gh pr view 300`; its `dev plans/2026-12-24-premerge-leaving-up4.md`). A fault is a failing test first. Merge `main` in: if `docs/PROGRESS.md` or `rows.json` conflicts, take `main`'s and run `python -m tools.progress`. Then fast-forward, delete the branch, remove the worktree (`cmd /c rmdir` its `node_modules` first), and update `CLAUDE.md`'s versions.
+1. **Land #300.** Read its checks, its threads and VM Website's word (`gh pr view 300`; `C:\DEV\VM Website\dev plans\2026-12-24-premerge-leaving-up4.md`). A fault is a failing test first. Merge `main` in: if `docs/PROGRESS.md` or `rows.json` conflicts, take `main`'s and run `python -m tools.progress`. Then fast-forward, delete the branch, remove the worktree (`cmd /c rmdir` its `node_modules` first), and update `CLAUDE.md`'s versions.
 2. **VM Website takes `main`,** on the owner's word, which it asks for.
-3. **The owner's upload test on staging:** a WAV of 60 to 100 MB on an album, leaving the page while it goes up; a song by Players › Spotlight › Add track; both played on `/` and `/videos` on a computer and on an iPhone in Safari. That closes step 2b.
+3. **The owner's upload test on staging:** a WAV of 60 to 100 MB on an album, opening another admin page in the same tab while it goes up (the tab stays open: closing it stops the upload); a song by Players › Spotlight › Add track; both played on `/` and `/videos` on a computer and on an iPhone in Safari. VM Website then measures the states (`dev plans/contracts/video-and-players.md` §7, Live), and step 2b closes.
 4. **Stripe on staging:** the owner's steps are written, `C:\DEV\VM Website\dev plans\2026-12-24-owner-steps-stripe.md` (a sandbox). Its test order is needed before the launch, not the freeze (`dev plans/2026-12-06-v1-gate-evidence.md`).
 5. **The freeze** (decision 0091) needs only the owner's word.
 
@@ -36,7 +36,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 - `docs/HANDOFF.md`'s Notes. Python by path, `.venv/Scripts/python.exe -m …`, with `MECHFRAME_REQUIRE_DB=1`. Vitest: `node node_modules/vitest/vitest.mjs run --pool=threads --maxWorkers=2 <paths>`.
 - Browser tests: `npm.cmd run build`, then two workers, one run at a time across both lanes. From a worktree, a throwaway config in `test-results/e2e-config/`, deleted before lint.
-- An upload now outlives its page: a web test lets go of the tab and waits for the old page to go before it lands a file.
+- With #300 an upload outlives its page, never its tab: a web test lets go of the tab's hold and waits for the old page to go before it lands a file.
 - Nobody wakes you when CI passes (25 to 38 minutes): ask the owner to say "land".
 
 ## 7. IDs

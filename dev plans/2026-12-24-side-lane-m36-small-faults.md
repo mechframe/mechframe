@@ -22,7 +22,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 ## 4. The job, in order, one PR each
 
-1. **KS14, the date fields' calendar icon is nearly black in dark themes** (blog, campaigns, discography, featured, pages, portfolio and social use native date inputs). The kit sets no `color-scheme` but the QR code's (`kernel/web/src/ui/kit.css`), so the browser draws its light icon. VM Website's note: its `dev plans/2026-12-23-premerge-f7-294.md`, "KS14". Setting it for the whole page also turns the scrollbars dark, so **show the owner a before and after first**, with the narrower choice (the date fields alone). Then build the pick; VM Website measures it.
+1. **KS14, the date fields' calendar icon is nearly black in dark themes** (blog, campaigns, discography, featured, pages, portfolio and social use native `datetime-local` inputs). The kit sets no `color-scheme` but the QR code's (`kernel/web/src/ui/kit.css`), so the browser draws its light icon. VM Website's note: its `dev plans/2026-12-23-premerge-f7-294.md`, "KS14". Setting it for the whole page also turns the scrollbars dark, so **show the owner a before and after first**, with the narrower choice (the date fields alone). Then build the pick; VM Website measures it.
 2. **The template's keep-alive.** `templates/site/Dockerfile` leaves uvicorn's 5-second default. If the host's edge keeps a connection open longer, a request can meet a closing one and fail. No fault has been seen from it: read Railway's docs and uvicorn's first, and change it only if they show the mismatch.
 3. **Pillow 13.1, once it's out** (planned for 2027-01-02): raise the floor in `requirements.in`, compile the pins again, remove CVE-2026-137940 from `tools/pip_audit_allow.json` (decision 0116). The entry ends 2027-01-15, and CI fails on every PR after that.
 4. **Then the owner's pick.** Put these to them, each with pros and cons and your pick:
@@ -40,7 +40,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 - The worktree uses the main checkout's `.venv` python and a junction to its `node_modules`; `cmd /c rmdir` the junction before `git worktree remove`.
 - `MECHFRAME_REQUIRE_DB=1` for every local pytest; never give pytest a path list that may be empty (it runs everything).
 - Vitest with `--pool=threads --maxWorkers=2`. Browser tests from a throwaway config in `test-results/e2e-config/`, its `outputDir` in the scratchpad, its `webServer` timeout 300 s; delete it before lint. Never beside pytest.
-- After merging `main`: the generators' `--check` (`docs/COMMANDS.md`). CI's fonts are wider than this PC's.
+- After merging `main`: `npm.cmd run api:check`, `mechframe catalog --check` (`PYTHONPATH=cli`, `python -m mechframe`), and `--check` on `python -m tools.openapi`, `tools.themes`, `tools.event_schemas`, `tools.host_variables` and `tools.site_template`. CI's fonts are wider than this PC's.
 - CSS: search for a class name before you use it. Lint reads "#300" in a TypeScript string as a color.
 - Nobody wakes you when CI passes (25 to 38 minutes): ask the owner to say "land".
 

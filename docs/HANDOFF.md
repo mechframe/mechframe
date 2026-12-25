@@ -19,7 +19,7 @@ Overwritten every session. This one: 2026-12-24, Claude Code on the owner's mach
 
 ## Next
 
-**Main lane** (`dev plans/2026-12-24-next-session-m5i-land-uploads-stripe.md`): land #300 on VM Website's measure; its take, on the owner's word; the owner's upload test; Stripe on staging. The freeze needs only the owner's word.
+**Main lane** (`dev plans/2026-12-24-next-session-m5i-land-uploads-stripe.md`): land #300 on VM Website's measure; its take, on the owner's word; the owner's upload test, and VM Website's measure of its states; Stripe on staging. The freeze needs only the owner's word.
 
 **Side lane** (`dev plans/2026-12-24-side-lane-m36-small-faults.md`): the date fields' icon in dark themes (KS14), the template's keep-alive, Pillow 13.1 once it's out, then the owner's pick.
 
@@ -37,7 +37,7 @@ Overwritten every session. This one: 2026-12-24, Claude Code on the owner's mach
 ## Notes
 
 - **IDs:**
-  - **Main lane:** decisions 0091 (the freeze's) and 0118 to 0120; migrations `kernel_0025`, `shop_0003`, `discography_0005`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`. M5h used 0116, 0117, `kernel_0023`, `discography_0004` and `shop_0002`.
+  - **Main lane:** decisions 0091 (the freeze's) and 0118 to 0120; migrations `kernel_0025`, `shop_0003`, `discography_0005`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`. M5h used 0115 to 0117, `kernel_0023`, `discography_0004` and `shop_0002`.
   - **Side lane:** decisions 0109 and 0110; migrations `community_0005`, `embeds_0001`, `kernel_0020`, `kernel_0024`. M35 used none.
   - **Kernel builds:** `dev.10` (#291), `dev.11` (#293); the next is `dev.12`.
 - **Pillow** (decision 0116): pip-audit lets CVE-2026-137940 pass until 2027-01-15, with the owner's yes. When 13.1 ships (planned for 2027-01-02), raise the floor and remove the entry.
