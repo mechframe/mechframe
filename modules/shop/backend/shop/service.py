@@ -70,6 +70,7 @@ from shop.models import (
     MAX_SLUG,
     MAX_STOCK,
     Order,
+    OrderKey,
     OrderLine,
     Product,
     ProductImage,
@@ -1638,6 +1639,16 @@ def view_link(key: str | None = None) -> str:
     return f"{base()}/thanks" + (f"?order={key}" if key else "")
 
 
+async def _mail_link(db: AsyncSession, order: Order) -> str:
+    """Where a mail's "See your order" goes: a member's Orders, or a guest's own
+    order by a key of this mail's, so every mail's link goes on working (SP14)."""
+    if order.user_id:
+        return email.site_url() + f"{base()}/orders"
+    key = secrets.token_urlsafe(24)
+    db.add(OrderKey(key_hash=_key_hash(key), order_id=order.id, created_at=clock.now()))
+    return email.site_url() + view_link(key)
+
+
 async def _receipt(db: AsyncSession, order: Order, lines: Sequence[OrderLine]) -> None:
     if not order.email:
         return
@@ -1656,7 +1667,7 @@ async def _receipt(db: AsyncSession, order: Order, lines: Sequence[OrderLine]) -
             "tax": money(order.tax, order.currency),
             "total": money(order.total, order.currency),
             "paid_by": f"card ending {order.card_last4}" if order.card_last4 else "card",
-            "link": email.site_url() + (f"{base()}/orders" if order.user_id else base()),
+            "link": await _mail_link(db, order),
             "seller": seller.name or "The shop",
             "seller_address": seller.address,
             "policies": seller.policies_url,
@@ -1822,7 +1833,11 @@ def order_shown(order: Order, lines: Sequence[OrderLine]) -> dict[str, Any]:
 
 
 async def by_key(db: AsyncSession, key: str) -> dict[str, Any]:
-    order = await db.scalar(select(Order).where(Order.view_hash == _key_hash(key)))
+    """An order by the key the browser that bought it has, or one mailed to its guest."""
+    hashed = _key_hash(key)
+    order = await db.scalar(select(Order).where(Order.view_hash == hashed))
+    if order is None:
+        order = await db.scalar(select(Order).join(OrderKey).where(OrderKey.key_hash == hashed))
     if order is None or order.status == "expired":
         raise Problem("shop.order_not_found", 404, "There's no such order.")
     return order_shown(order, (await lines_of(db, [order.id]))[order.id])
@@ -2102,7 +2117,7 @@ async def ship(db: AsyncSession, order_id: uuid.UUID, tracking: str, *, by: uuid
                     if order.tracking
                     else "It has no tracking number."
                 ),
-                "link": email.site_url() + (f"{base()}/orders" if order.user_id else base()),
+                "link": await _mail_link(db, order),
             },
         )
     audit.record(db, "shop.order.shipped", actor=by, target=(ORDER_TYPE, order.id))
@@ -2346,8 +2361,10 @@ async def theirs(db: AsyncSession, user_id: uuid.UUID | None, address: str | Non
 
 
 async def forget(db: AsyncSession, user_id: uuid.UUID | None, address: str | None) -> None:
-    """Their orders keep their amounts and lines, and lose who they were."""
-    await db.execute(
+    """Their orders keep their amounts and lines, and lose who they were, and
+    the links mailed to them stop. The orders first: a mail being written has its
+    order locked, so its key is there by the time the keys go."""
+    forgotten = await db.scalars(
         update(Order)
         .where(_theirs(user_id, address))
         .values(
@@ -2358,4 +2375,6 @@ async def forget(db: AsyncSession, user_id: uuid.UUID | None, address: str | Non
             card_last4=None,
             forgotten_at=func.coalesce(Order.forgotten_at, clock.now()),
         )
+        .returning(Order.id)
     )
+    await db.execute(delete(OrderKey).where(OrderKey.order_id.in_(forgotten.all())))

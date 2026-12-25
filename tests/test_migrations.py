@@ -365,6 +365,8 @@ _SEED = [
     "live, currency, total, created_at, paid_at) VALUES ('00000000-0000-0000-0000-0000000000f3', "
     "repeat('a', 64), 'paid', 'to_ship', '00000000-0000-0000-0000-0000000000e1', :user, "
     "'ana@site.test', false, 'usd', 2000, now(), now())",
+    "INSERT INTO shop_order_key (key_hash, order_id, created_at) VALUES (repeat('b', 64), "
+    "'00000000-0000-0000-0000-0000000000f3', now())",
     "INSERT INTO shop_order_line (id, order_id, variant_id, product_title, variant_label, "
     "unit_price, quantity, ships, position) VALUES (gen_random_uuid(), "
     "'00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000f2', "
