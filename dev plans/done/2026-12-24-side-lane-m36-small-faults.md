@@ -89,7 +89,7 @@ No kernel contract changed: the kernel stays `0.1.0-dev.11`. No module's version
 **IDs used:** none. Decisions 0109 and 0110 and section 7's four migrations are still free.
 
 **For the main lane:**
-- #305 isn't yet in `CLAUDE.md`, `AGENTS.md`, `docs/progress.json` or the ledger as landed. #303 and #306 are, since #304.
+- The state files take #305 as landed in the PR that carries this Result, your close. #303 and #306 are in them since #304.
 - KS16 is yours to put to the owner: the kernel's own problems `kernel.unreachable` and `kernel.unexpected_answer` carry no `detail`, so a page that shows `error.detail` draws an empty red note. VM Website found it while measuring #304. This lane didn't start it.
 
 **For VM Website, taking `main`:**
@@ -101,7 +101,7 @@ No kernel contract changed: the kernel stays `0.1.0-dev.11`. No module's version
 - Pillow 13.1, when it ships.
 - Section 4's picks the owner didn't take: Downloads' Add a file (offered again, not taken), PY14 and PY15, and V8.
 - Not traced: which test leaves the export job that #306's test met.
-- The worktree `discography-single-from-file-2fee24` is left clean and detached at `main` once this PR lands, for the next side lane.
+- The worktree `discography-single-from-file-2fee24` is left clean and detached at `main`, for the next side lane.
 
 **Traps met:**
 - A count of what a site's worker ran takes in the kernel's jobs other tests left in the one database. Ask after the test's own job, or take the kernel's jobs off the worker as `kernel/tests/test_events.py`'s `_site` does.
