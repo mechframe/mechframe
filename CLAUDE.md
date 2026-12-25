@@ -10,7 +10,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-24, M5h and M35)
+## Current state (2026-12-25, M5i and M36)
 
 - **v1.0 is at 91%** (57 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96). K2's step 9, outside sign-in, closed on staging in M5h: Google, Discord and GitHub each signed in there with the owner's keys (#235, #272, #275, #280, #285, #287; decisions 0095, 0111 to 0113; `dev plans/contracts/k2-oauth.md`); GitHub's keys were then cleared, the owner's call. Apple and Microsoft are set aside (decision 0114). Step 11, deleting an account after a 14-day grace, is in (#241, decision 0096; `dev plans/contracts/k2-lifecycle.md`). Step 10's invites are in (#251, #253, decision 0099; `dev plans/contracts/k2-invites-and-keys.md`); its API keys wait for the first thing that needs one, after v1.0.
