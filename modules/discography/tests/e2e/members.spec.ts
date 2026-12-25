@@ -59,6 +59,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await expect(page).toHaveURL(/\/admin\/music\/[0-9a-f-]{36}$/);
       await page.locator("summary").filter({ hasText: "Who made it" }).click();
       await page.getByRole("button", { name: "Add a credit" }).click();
+      await page.getByRole("combobox", { name: "Role" }).selectOption({ label: "Artist" }); // the roles may come after the click
       await page.getByRole("textbox", { name: "Name" }).fill(credited);
       await page.getByRole("button", { name: "Save", exact: true }).first().click();
       await expect(page.getByText("Saved.")).toBeVisible();

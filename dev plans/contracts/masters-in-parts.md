@@ -55,7 +55,7 @@ Decisions 0080, 0081 and 0115; `uploads-in-parts.md`; media's `videos.py` and `v
 - **Contract tests:** each new route refuses anonymous (401) and members (403); another person's ticket is 404; a renamed M4A is 415 and leaves no file, track or release.
 - **The job:** a 500 MB WAV becomes a stream file inside its 30 minutes, its memory measured.
 - **End to end:** a WAV of over 16 MB, one part cut once, becomes a single that plays.
-- **VM Website measures** Music's two pages with the percent.
+- **VM Website measures** Music's two pages with the percent. Measured 2026-12-24 at 64241969: the row's height held as a song finishes (UP1), the keyboard's place kept as Cancel goes (UP2) and a failed upload's reason in the note over the page (UP3) were added after it.
 - **Live, the owner:** a WAV of 60 to 100 MB on staging, played on the site.
 
 ## 8. For the owner

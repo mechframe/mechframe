@@ -27,7 +27,7 @@ from discography.schemas import Settings
 from discography.seed import _NAMESPACE, RELEASES
 from discography.server_copy import PAGES, iso_duration
 from sqlalchemy import event as sa_event
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -889,10 +889,21 @@ async def test_a_release_is_announced_once(
 
 async def test_the_dashboard_says_a_live_track_cant_play(db: AsyncSession) -> None:
     release = await _live(db)
-    await service.create_track(db, release.id, "Pray For You", None, by=None)
+    track = await service.create_track(db, release.id, "Pray For You", None, by=None)
     await db.commit()
     items = await dashboard.ATTENTION(db, None)
-    assert any(item.key == "discography.cant_play" for item in items)
+    (cant,) = [item for item in items if item.key == "discography.cant_play"]
+    assert "but it has no audio file or link, so it's hidden" in cant.why
+    # One whose file broke has a file: the upload failed (VM Website's UP3).
+    await db.execute(
+        update(Track)
+        .where(Track.id == track.id)
+        .values(audio_state="failed", audio_error="discography.not_audio")
+    )
+    await db.commit()
+    items = await dashboard.ATTENTION(db, None)
+    (cant,) = [item for item in items if item.key == "discography.cant_play"]
+    assert "but its upload failed, so it's hidden" in cant.why
 
 
 _STORAGE = {

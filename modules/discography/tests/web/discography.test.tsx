@@ -539,7 +539,7 @@ describe("the album editor", () => {
     expect(sent.some((each) => each.url.endsWith("/tracks/upload"))).toBe(false);
   });
 
-  it("offers Cancel all between two files too, while the tracks are read again (CodeRabbit on #297)", async () => {
+  it("keeps a song's row, and Cancel all, while the tracks are read again after it (CodeRabbit on #297, VM Website's UP1)", async () => {
     Bucket.held = true;
     const reading = later();
     let reads = 0;
@@ -556,9 +556,11 @@ describe("the album editor", () => {
     await waitFor(() => {
       expect(reads).toBe(2);
     });
-    expect(screen.queryByRole("progressbar", { name: /^Uploading/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel all 2" }));
-    expect(screen.queryByRole("button", { name: /^Cancel all/ })).toBeNull();
+    expect(screen.getByRole("progressbar", { name: "Uploading One.wav" })).toBeInTheDocument();
+    expect(screen.getByText("Finishing…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Cancel all/ })).toBeNull(); // not the one that's up
+    await userEvent.click(screen.getByRole("button", { name: "Cancel the rest" }));
+    expect(screen.queryByRole("button", { name: "Cancel the rest" })).toBeNull();
 
     reading.give({ status: 200, body: full() });
     expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
@@ -576,9 +578,9 @@ describe("the album editor", () => {
       put().land();
     });
     expect(await screen.findByText("Finishing…")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel all 3" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel the rest" }));
     expect(screen.getByRole("progressbar", { name: "Uploading One.wav" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Cancel all/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel (all|the rest)/ })).toBeNull();
     expect(screen.queryByText(/more after it/)).toBeNull();
 
     made.give({ status: 201, body: fullTrack({ title: "One" }) });
@@ -586,6 +588,62 @@ describe("the album editor", () => {
     expect(screen.queryByRole("progressbar", { name: /^Uploading/ })).toBeNull();
     expect(Bucket.puts).toHaveLength(1);
     expect(sent.some((each) => each.method === "DELETE")).toBe(false);
+  });
+
+  it("keeps the keyboard's place: Cancel goes to the next song's, then to Upload tracks (VM Website's UP2)", async () => {
+    Bucket.held = true;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "Two" }) },
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("One.wav", "Two.wav", "Three.wav");
+    screen.getByRole("button", { name: "Cancel One.wav" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Cancel Two.wav" })).toHaveFocus();
+    });
+    await waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    act(() => {
+      put(1).land(); // it finishes by itself, its Cancel in use
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Cancel Three.wav" })).toHaveFocus();
+    });
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Upload tracks" })).toHaveFocus();
+    });
+  });
+
+  it("goes to Upload tracks after Cancel all, and leaves a place taken elsewhere alone (VM Website's UP2)", async () => {
+    Bucket.held = true;
+    routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "Four" }) } });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("One.wav", "Two.wav");
+    screen.getByRole("button", { name: "Cancel all 2" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Upload tracks" })).toHaveFocus();
+    });
+
+    await userEvent.upload(screen.getByLabelText("Upload tracks", { selector: "input" }), new File(["RIFF"], "Four.wav", { type: "audio/wav" }));
+    (await screen.findByRole("button", { name: "Cancel Four.wav" })).focus();
+    const line = screen.getByRole("textbox", { name: "Artist line" });
+    await userEvent.click(line);
+    await waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    act(() => {
+      put(1).land();
+    });
+    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload tracks" })).toBeEnabled();
+    expect(line).toHaveFocus();
   });
 
   it("stops the song on its way once the release is deleted, though the list moved on meanwhile (CodeRabbit on #297)", async () => {
@@ -830,6 +888,16 @@ describe("the album editor", () => {
     expect(screen.getByRole("link", { name: "Add audio" })).toHaveAttribute("href", `/admin/music/tracks?track=${T2}`);
   });
 
+  it("says an upload failed, and why, over the album, not that there's no file (VM Website's UP3)", async () => {
+    const [first, second] = full().tracks as [AdminTrack, AdminTrack];
+    const broken = { ...second, audio: audio({ state: "failed", plays_from: null, stream_url: null, error_words: "The file couldn't be read as audio. Export it again as WAV or FLAC." }) };
+    routed({ [`GET ${ONE}`]: { status: 200, body: full({ tracks: [first, broken] }) } });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+    expect(await screen.findByText("Pray For You can't play")).toBeInTheDocument();
+    expect(screen.getByText(/^The upload failed\. The file couldn't be read as audio\. Export it again as WAV or FLAC\. Until it plays, it's hidden from the release's page/)).toBeInTheDocument();
+    expect(screen.queryByText(/It has no audio file or link/)).toBeNull();
+  });
+
   it("asks field by field when someone saved first, and saves again with the choice", async () => {
     let patches = 0;
     const sent = routed({
@@ -1008,6 +1076,26 @@ describe("the Tracks board", () => {
     expect(await screen.findByText(`The file for ${silent.title} is up. Its stream file is being made.`)).toBeInTheDocument();
     expect(await json(sent.find((each) => each.method === "PUT") as Request)).toEqual({ upload_id: TICKET });
     expect(screen.getByRole("button", { name: "Replace the file" })).toBeEnabled();
+  });
+
+  it("puts the keyboard on Upload a file once its file is cancelled (VM Website's UP2)", async () => {
+    Bucket.held = true;
+    routed({ [LIST]: { status: 200, body: { items: [silent], next_cursor: null, total: 1, releases: 1 } }, [`GET ${TRACK}`]: { status: 200, body: silent } });
+    renderApp({ path: `/admin/music/tracks?track=${T2}`, modules: [discography], session: editor });
+    await userEvent.upload(await screen.findByLabelText("Upload a file", { selector: "input" }), new File(["RIFF"], "v2.wav", { type: "audio/wav" }));
+    (await screen.findByRole("button", { name: "Cancel v2.wav" })).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /^(Upload a file|Replace the file)$/ })).toHaveFocus();
+    });
+  });
+
+  it("says a track's upload failed, and why, over the table (VM Website's UP3)", async () => {
+    const broken = { ...silent, audio: audio({ state: "failed", plays_from: null, stream_url: null, error_words: "The file runs over 60 minutes." }) };
+    routed({ [LIST]: { status: 200, body: { items: [broken], next_cursor: null, total: 1, releases: 1 } } });
+    renderApp({ path: "/admin/music/tracks", modules: [discography], session: editor });
+    expect(await screen.findByText(`${silent.title} can't play`)).toBeInTheDocument();
+    expect(screen.getByText(/^The upload failed\. The file runs over 60 minutes\. Until it plays, it's hidden from its release's page/)).toBeInTheDocument();
   });
 
   it("gives the new file to its panel, opened again from another track's just before it's up (0.1.9)", async () => {

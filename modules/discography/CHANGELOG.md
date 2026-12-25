@@ -7,6 +7,8 @@
 - **Changed:** a song over an hour, at a rate MP3 can't hold, or that breaks off is a failed track with the reason on it, a single kept as a draft; it was refused before a track was made. A file that isn't audio at all still makes none (415).
 - A track's title from the file's tags comes with its stream file, by Try again too, unless someone changed it meanwhile. A replaced file's tags name nothing, and a single keeps its file's name, as before.
 - Music's album editor and Tracks show each upload's bar, percent and Cancel, and "Connection dropped. Trying again."; Save and Publish work meanwhile, and a new order saved just as a song joins the release keeps it, the song last. Files for a release go one after another, each cancelled alone or all at once, save one whose track is already being made. On Tracks a new file goes on while another track is picked.
+- An upload's row keeps its height while it finishes, and stays until its track is in the list, so nothing under it jumps between two songs. The keyboard's place goes from a Cancel to the next song's, then back to the button that starts an upload (VM Website's UP1 and UP2).
+- Fixed: the note that a track can't play says its upload failed, and why, where it said the track had no audio file or link: over the album, over Tracks and on the dashboard (VM Website's UP3).
 - "Upload a track" on Players says when its connection drops too (`RefUploader`'s `waiting`).
 - Requires the kernel `^0.1.0-dev.11`: run `mechframe upgrade kernel` first. The private bucket's CORS policy must allow PUT from the site's address, as downloads needs.
 
