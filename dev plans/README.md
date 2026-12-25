@@ -28,6 +28,8 @@ Step 2b (`contracts/video-and-players.md`) has #300 open, waiting for VM Website
 
 `2026-12-06-v1-gate-evidence.md` is the evidence for the v1.0 gate (SPEC 19, decision 0005): SPEC 16's rows for blog, community and payments, CI's runs and the modules' own coverage, VM Website's measures, the seven gaps and which lane closes each, and the owner's calls before the freeze.
 
+`2026-12-25-ks14-date-icon/before-after.png` is what the owner chose from for KS14, the date fields' calendar icon in a dark theme: the kit's page in Vibrant Mindz as Chromium draws it on Windows, as it was, with the whole page in the dark colour scheme, and with the date fields alone (the owner's pick, 2026-12-25), and what else the first would change.
+
 `contracts/` holds the one-page contract each feature that touches a seam gets before its code (`C:\DEV\knowledge\decisions\0008-feature-contracts.md`):
 
 | File | What |

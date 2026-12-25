@@ -178,6 +178,37 @@ def test_vibrant_mindz_names_its_display_face_s_fit() -> None:
     )
 
 
+SCHEME = "ext.color-scheme"
+#: The browser's own lines on a field, by the colour scheme the field is in: Chromium draws a
+#: date field's calendar icon black for a light scheme and white for a dark one.
+BROWSER_LINES = {"light": "#000000", "dark": "#FFFFFF"}
+
+
+@pytest.mark.parametrize("theme", THEMES, ids=lambda theme: theme.name)
+def test_the_browser_s_own_icon_reads_on_a_theme_s_field(theme: themes.Theme) -> None:
+    """KS14: a date field's calendar icon is the browser's, drawn for the field's colour scheme.
+    As MechFrame draws a theme that's light unless the theme names its own, which the kit's date
+    fields take (themes/README.md): neither the kernel nor a theme sets the page's. So a theme
+    whose field is dark can't leave the token out, and either way the icon is at least 3:1 on
+    the field's fill (WCAG 1.4.11)."""
+    token = theme.by_path.get(SCHEME)
+    scheme = "light" if token is None else token.value
+    assert isinstance(scheme, str), f"{theme.name}: {SCHEME} is {scheme!r}, not a word"
+    assert scheme in BROWSER_LINES, f"{theme.name}: {SCHEME} is {scheme!r}, not light or dark"
+    drawn = ratio(BROWSER_LINES[scheme], opaque(theme, "color.field"))
+    assert drawn >= 3.0, (
+        f"{theme.name}: in a {scheme} scheme the browser's icon is {drawn:.2f}:1 on "
+        f"color.field; the theme names the other in {SCHEME}"
+    )
+
+
+def test_vibrant_mindz_says_it_is_dark() -> None:
+    theme = next(each for each in THEMES if each.name == "vibrant-mindz")
+    assert SCHEME in theme.by_path, f"vibrant-mindz names no {SCHEME}"
+    assert theme.by_path[SCHEME].value == "dark"
+    assert "  --mf-ext-color-scheme: dark;\n" in (theme.folder / "tokens.css").read_text("utf-8")
+
+
 def test_a_tint_is_laid_over_its_ground() -> None:
     theme = next(each for each in THEMES if each.name == "vibrant-mindz")
     assert laid_over(theme, "color.success-tint", "#000000") == "#0B1912"

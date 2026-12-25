@@ -236,6 +236,9 @@ function AdminLook() {
         <Field label="Description">
           <TextArea placeholder="A line or two about the site" data-kit-boundary="field" />
         </Field>
+        <Field label="Publish at" hint="The browser draws this field's calendar icon.">
+          <Input type="datetime-local" defaultValue="2026-12-25T09:00" data-kit-date />
+        </Field>
         <BotFields {...bot.fields} />
       </div>
       <SearchBox label="Search files" />
