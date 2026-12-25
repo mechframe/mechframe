@@ -4,7 +4,7 @@ Overwritten every session. This one: 2026-12-24, Claude Code on the owner's mach
 
 - **Landed in M5h:** the main lane's #291 to #299; the side lane's #283, #284, #289 and #290.
 - **`main`** is 6016368f (#299), then the docs PR that carries this file. The kernel is `0.1.0-dev.11`. Progress: 57 of 62 steps to v1.0 (91%).
-- **Open:** #300 (head 4343cf6e), built and pushed, waiting for VM Website's measure.
+- **Open:** #300 (its head is on GitHub: `gh pr view 300`), built and pushed, waiting for VM Website's measure.
 
 ## State
 
