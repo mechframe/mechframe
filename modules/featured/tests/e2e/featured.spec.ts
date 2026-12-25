@@ -318,29 +318,37 @@ test("Add track: a big track whose connection drops is a single in Music, is add
   await visitor.close();
 });
 
-// The file that lands is itself a change that isn't saved, so on a phone the words go from one line to two.
-test("the question's buttons stay under the finger as the track goes in, on a phone (VM Website's UP5)", async ({ page }) => {
-  test.setTimeout(150_000);
+// A file that lands is itself a change that isn't saved, so the words grow, by a line at some widths: once as the first of
+// two goes in with the other still sending, and again as that one does (CodeRabbit on #300).
+test("the question's buttons stay under the finger as two tracks go in, on a computer and a phone (VM Website's UP5)", async ({ page }) => {
+  test.setTimeout(240_000);
   const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
   const tag = randomBytes(3).toString("hex");
   await signInTo(page, admin, "/admin");
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage", exact: true }).click();
   await playerTaking(page, `Pressed late ${tag}`, ["Tracks"]);
-  for (const width of [390, 360, 320]) {
+  // At 460 the first growth is what takes a second line; on a phone the words have two from the start.
+  for (const width of [1440, 460, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const at = `${String(width)}px`;
-    let land = (): void => undefined;
-    const held = new Promise<void>((done) => {
-      land = done;
-    });
+    // Each file waits at the bucket's door until it's let in.
+    const land: (() => void)[] = [];
+    const held = [0, 1].map(
+      () =>
+        new Promise<void>((done) => {
+          land.push(done);
+        }),
+    );
+    let sent = 0;
     await page.route(/\/e2e-private\/discography\//, async (route) => {
-      await held;
+      if (route.request().method() === "PUT") await held[sent++];
       await route.continue();
     });
     await page.getByRole("button", { name: "Add track" }).click();
     const picker = page.getByRole("dialog", { name: "Add track" });
-    await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: `At ${at} ${tag}.wav`, mimeType: "audio/wav", buffer: silentWav(1) });
-    await expect(picker.getByRole("listitem").filter({ hasText: `At ${at} ${tag}.wav` })).toBeVisible();
+    const files = [1, 2].map((n) => ({ name: `At ${at} ${tag} ${String(n)}.wav`, mimeType: "audio/wav", buffer: silentWav(n) }));
+    await picker.getByLabel("Upload a track: choose files").setInputFiles(files);
+    for (const file of files) await expect(picker.getByRole("listitem").filter({ hasText: file.name })).toBeVisible();
     await picker.getByRole("button", { name: "Done" }).click();
     await page.evaluate(() => {
       history.back();
@@ -350,10 +358,13 @@ test("the question's buttons stay under the finger as the track goes in, on a ph
     const stay = asking.getByRole("button", { name: "Stay" });
     const places = async () => ({ stay: await stay.boundingBox(), leave: await asking.getByRole("button", { name: "Leave anyway" }).boundingBox() });
     const before = await places();
-    land();
-    // Its last step makes the track on the server, which takes a while on a busy machine.
+    // A file's last step makes its track on the server, which takes a while on a busy machine.
+    land[0]?.();
+    await expect(asking).toContainText("If you leave now, it stops, and the changes you haven't saved are lost.", { timeout: 60_000 });
+    expect(await places(), `${at}, one in and one going`).toEqual(before);
+    land[1]?.();
     await expect(asking).toContainText("If you leave now, the changes you haven't saved are lost.", { timeout: 60_000 });
-    expect(await places(), at).toEqual(before);
+    expect(await places(), `${at}, both in`).toEqual(before);
     await stay.click();
     await expect(asking).toBeHidden();
     await expect(page).toHaveURL(/\/admin\/featured/);
