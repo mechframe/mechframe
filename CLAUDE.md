@@ -43,7 +43,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - Its steps 1 to 3 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **In:** #178, #179, #183, #186 to #188, #192, #196 and #197; then what the owner's uploads on staging found: files in parts (#291, #292, #293), Players' pop-ups (#294), a volume control (#295), a song of up to 500 MB (#297, decision 0117; `dev plans/contracts/masters-in-parts.md`), and a song or video that goes on uploading while other admin pages are used in the same tab, where closing or reloading the tab asks (#300, ec326bcd, on VM Website's measure: media 0.2.13, discography 0.1.11, featured 0.2.7).
-  - **Open:** #304, two small faults from that measure, media 0.2.14: a captioned video's long file name breaks in its Captions row (UP6), and an image that fails once its page is left is named in its note (UP7); waiting for VM Website's measure.
+  - **Open:** #304, small faults from that measure, media 0.2.14: a captioned video's long file name breaks in its Captions row (UP6) and takes a line of its own where it can't stand beside the row's two buttons (UP8), and an image that fails once its page is left is named in its note (UP7). VM Website measured UP6 and UP7 right and asked for UP8; waiting for its measure of UP8.
   - **Left:** once staging has #295 to #300, the owner's upload test, then VM Website's measure of its states (the contract's §7 Live). The bucket's CORS is set, and a video of about 335 MB went up on 2026-12-23.
 - **Step 5, the Marketplace,** to its approved contract (`dev plans/contracts/marketplace.md`), has every module in:
   - payments 0.1.0 (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217);
@@ -63,7 +63,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 2026-12-25, Eastern (Claude Code, the owner's machine): #300 landed, the main lane's first job in M5i.
 
-- **Main lane, M5i** (2026-12-25): #300 landed at ec326bcd on VM Website's measure. #304 is open: media 0.2.14, VM Website's UP6 and UP7.
+- **Main lane, M5i** (2026-12-25): #300 landed at ec326bcd on VM Website's measure. #304 is open: media 0.2.14, VM Website's UP6 to UP8.
 - **Main lane, M5h** (2026-12-21 to 2026-12-24): sign-in checked on staging; #291 to #299 landed; #300 built and pushed. Decisions 0115 (amended), 0116 (pip-audit's allowlist, Pillow until 2027-01-15) and 0117; migrations `kernel_0023`, `discography_0004`, `shop_0002`.
 - **Side lane:** M35 (2026-12-21) landed #283, #289 and #284. M36 landed #303 on 2026-12-25, the date field's icon in dark themes (KS14), and #306, the worker test that counted other tests' jobs; it has #305 open, a note's long word (KS15).
 - **VM Website** took `main` at ec326bcd (#295 to #300) in its checkout on 2026-12-25; before that its staging had 426a34ea (kernel `dev.11`, to #294).
