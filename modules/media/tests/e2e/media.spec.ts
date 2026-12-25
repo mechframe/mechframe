@@ -236,14 +236,16 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
   for (const width of [1440, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const at = `${String(width)}px`;
+    const name = `At ${at} ${randomBytes(40).toString("hex")}.webm`; // no space to break it at
+    const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     await typed.fill(`Not saved at ${at}`);
-    await page.getByLabel("Replace the file").setInputFiles({ ...file, name: `At ${at} ${title}.webm` });
+    await page.getByLabel("Replace the file").setInputFiles({ ...file, name });
     await sending();
     await away();
     const asking = page.getByRole("dialog", { name: /going up/ });
     await expect(asking).toContainText("If you leave now, it stops, and the changes you haven't saved are lost.");
     expect(await axe(page), at).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), at).toBeLessThanOrEqual(0);
+    expect(await over(), at).toBeLessThanOrEqual(0);
     const stay = asking.getByRole("button", { name: "Stay" });
     const places = async () => ({ stay: await stay.boundingBox(), leave: await asking.getByRole("button", { name: "Leave anyway" }).boundingBox() });
     const before = await places();
@@ -259,7 +261,8 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
     await expect(typed).toHaveValue(`Not saved at ${at}`);
     // It takes the next file only once this one has settled, as its button says.
     await expect(page.locator(".mf-media-panel > .mf-media-actions").getByRole("button", { name: "Replace", exact: true })).toBeEnabled({ timeout: 60_000 });
-    await expect(page.locator(".mf-media-facts").getByText(`At ${at} ${title}.webm`)).toBeVisible();
+    await expect(page.locator(".mf-media-facts").getByText(name)).toBeVisible();
+    expect(await over(), `${at}, its new name in the panel`).toBeLessThanOrEqual(0);
   }
 });
 

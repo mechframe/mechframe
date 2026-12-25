@@ -161,6 +161,12 @@ textarea.mf-input.mf-media-alt {
   text-align: right;
 }
 
+/* A file's name with no space in it breaks where it must, so it never widens the panel. */
+.mf-media-facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .mf-media-uses {
   display: flex;
   flex-direction: column;

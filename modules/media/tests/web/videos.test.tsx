@@ -1194,7 +1194,14 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
   }
 
   it("goes on with new videos on another page, where a closed tab still asks, and says once each is in", async () => {
-    const { asked, router } = opened("/admin/media?tab=video", { "POST /api/media/admin/videos": { status: 201, body: { ...BARE, filename: "Recut.webm" } } });
+    const names = ["Recut.webm", "Two.webm"];
+    const made = {
+      ...BARE,
+      get filename() {
+        return names.shift(); // each video made has its own file's
+      },
+    };
+    const { asked, router } = opened("/admin/media?tab=video", { "POST /api/media/admin/videos": { status: 201, body: made } });
     await screen.findByLabelText("Upload a video");
     expect(asksBeforeClosing()).toBe(false);
     await send("Upload a video");
@@ -1209,13 +1216,13 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
     });
     expect(await screen.findByText("Recut.webm is in the library.")).toBeInTheDocument();
     expect(asksBeforeClosing()).toBe(true); // the other one is still going
+    expect(screen.queryByText("Two.webm is in the library.")).toBeNull();
     act(() => {
       Bucket.puts[1]?.land();
     });
-    await vi.waitFor(() => {
-      expect(asked.filter((each) => each.method === "POST" && each.path === "/api/media/admin/videos")).toHaveLength(2);
-      expect(asksBeforeClosing()).toBe(false);
-    });
+    expect(await screen.findByText("Two.webm is in the library.")).toBeInTheDocument();
+    expect(asked.filter((each) => each.method === "POST" && each.path === "/api/media/admin/videos")).toHaveLength(2);
+    expect(asksBeforeClosing()).toBe(false);
   });
 
   it("names the video that failed on the page they've gone to", async () => {
