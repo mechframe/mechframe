@@ -27,7 +27,7 @@ from typing import Any
 import pytest
 import pytest_asyncio
 from pydantic import BaseModel
-from sqlalchemy import event, select, text, update
+from sqlalchemy import delete, event, select, text, update
 
 from kernel import clock, jobs
 from kernel.app import create_app
@@ -687,10 +687,24 @@ async def test_the_web_process_runs_none_when_not_asked(migrated_url: str) -> No
     async with Client(app):
         async with app.state.database.sessions() as db:
             await jobs.enqueue(db, f"{owner}.send", {"n": 1})
+            # What another test leaves in the one database the suite shares: a kernel
+            # job, due now. Here, a copy of someone's data whose export has gone, so
+            # there's nothing to make.
+            left = await jobs.enqueue(db, "kernel.privacy_export", {"export_id": str(uuid.uuid4())})
             await db.commit()
-        await asyncio.sleep(0.5)
-        assert calls == []
-        assert await app.state.worker.run_due() == 1
+        try:
+            await asyncio.sleep(0.5)
+            assert calls == []
+            # Its own job is what's asked after, not how many ran: a site's worker
+            # runs the kernel's jobs too, so that count took in what was left
+            # whenever its wait happened to be over (#303's CI, 2 against 1).
+            await app.state.worker.run_due()
+            assert calls == [(1, {"n": 1})]
+        finally:
+            # Whatever became of it, it isn't left for the next test's worker.
+            async with app.state.database.sessions() as db:
+                await db.execute(delete(JobRow).where(JobRow.id == left))
+                await db.commit()
 
 
 # --- the scheduler ---------------------------------------------------------------------------
