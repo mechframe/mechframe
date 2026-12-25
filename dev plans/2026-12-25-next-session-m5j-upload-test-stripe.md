@@ -16,7 +16,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 ## 3. The state (verified 2026-12-25)
 
-- **`main`:** fa4524ae (#305), then M5i's closing PR, which carries this file (#307 if no number was taken first). Kernel `0.1.0-dev.11`. v1.0 at 91% (57 of 62). No other PR is open; the main checkout is on `main`.
+- **`main`:** fa4524ae (#305), then M5i's closing PR, which carries this file (#308; the side lane's #307 was closed unlanded, its Result riding in #308). Kernel `0.1.0-dev.11`. v1.0 at 91% (57 of 62). No other PR is open; the main checkout is on `main`.
 - **Step 2b's code is all in:** #300 (ec326bcd) and #304 (c6c2bf70, media 0.2.14), each measured by VM Website. It closes on the owner's upload test.
 - **Staging** runs VM Website's take of `main` at ec326bcd (#295 to #300; migrations `discography_0004`, `shop_0002`): checked 2026-12-25, it served the build VM Website's handoff names, health ok.
 - **Not taken yet, on the owner's word:** #303 to #305: media's web and the kernel's `kit.css`, with one optional theme token (`ext.color-scheme`). No migration, no variable.
