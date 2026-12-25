@@ -15,16 +15,17 @@ settles the payment, then refunds it, with the stock where it should be.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import uuid
 from typing import Any
 
 import pytest
 from shop import privacy as shop_privacy
 from shop import service
-from shop.models import Order, Variant
-from sqlalchemy import func, select
+from shop.models import Order, OrderKey, Variant
+from sqlalchemy import func, select, update
 
-from kernel import Database, Problem, privacy
+from kernel import Database, Problem, clock, privacy
 from kernel.models import Job as JobRow
 
 from .conftest import painting, pending_order
@@ -170,6 +171,74 @@ async def test_another_module_s_purpose_is_none_of_shop_s(
         await service.lapsed(db, "shop.order:not-an-id")
         await service.refunded(db, str(uuid.uuid4()), f"shop.order:{uuid.uuid4()}", full=True)
         await db.commit()
+
+
+async def test_an_erased_guest_s_mailed_links_stop_and_no_one_else_s(
+    database: Database, installed: None, paid_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`dev plans/contracts/shop-guest-link.md` §3; only a key's hash is kept."""
+    links: dict[str, str] = {}
+
+    async def queued(_db: Any, template: str, to: str, values: dict[str, Any], **_: Any) -> None:
+        if template == "shop.receipt":
+            links[to] = values["link"].partition("?order=")[2]
+
+    monkeypatch.setattr(service.email, "queue", queued)
+    buyers = [f"{who}-{uuid.uuid4().hex[:8]}@example.test" for who in ("erased", "kept")]
+    for buyer in buyers:
+        paid_as(buyer)
+        order = await pending_order(database, await painting(database, stock=3, held=1))
+        async with database.sessions() as db:
+            await service.paid(db, str(order.checkout_id), f"shop.order:{order.id}")
+            await db.commit()
+    erased, kept = (links[buyer] for buyer in buyers)
+    assert len(erased) >= 32
+    async with database.sessions() as db:
+        assert (await service.by_key(db, erased))["status"] == "paid"
+        stored = set(await db.scalars(select(OrderKey.key_hash)))
+        assert {hashlib.sha256(key.encode()).hexdigest() for key in (erased, kept)} <= stored
+        assert not {erased, kept} & stored
+        await shop_privacy.delete_user_data(db, privacy.Subject(uuid.uuid4(), buyers[0]))
+        await db.commit()
+    async with database.sessions() as db:
+        with pytest.raises(Problem) as gone:
+            await service.by_key(db, erased)
+        assert (gone.value.code, gone.value.status) == ("shop.order_not_found", 404)
+        assert (await service.by_key(db, kept))["status"] == "paid"
+
+
+async def test_a_mailed_key_never_counts_as_the_browser_s_own(
+    database: Database, installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mail goes once its order is paid. Were its key on one still at Stripe,
+    it would end nothing and claim none of the hold: the browser's key does both."""
+
+    async def ended(*_: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(service.payments, "end", ended)
+    own, mailed = uuid.uuid4().hex, uuid.uuid4().hex
+    variant = await painting(database, stock=1, held=1)
+    order = await pending_order(database, variant)
+    async with database.sessions() as db:
+        await db.execute(
+            update(Order).where(Order.id == order.id).values(view_hash=service._key_hash(own))
+        )
+        db.add(
+            OrderKey(key_hash=service._key_hash(mailed), order_id=order.id, created_at=clock.now())
+        )
+        await db.commit()
+    lines = [{"variant_id": str(variant), "quantity": 1}]
+    async with database.sessions() as db:
+        assert (await service.by_key(db, mailed))["status"] == "pending"
+        assert [line.own for line in await service._cart(db, lines, mailed)] == [0]
+        assert [line.own for line in await service._cart(db, lines, own)] == [1]
+        assert await service.end_checkout(db, mailed) is False
+        await db.commit()
+        assert (await service.by_key(db, own))["status"] == "pending"
+        assert await db.scalar(select(Variant.held).where(Variant.id == variant)) == 1
+        assert await service.end_checkout(db, own) is True
+        await db.rollback()
 
 
 async def test_an_erased_buyer_s_orders_keep_their_amounts_and_lose_who_they_were(

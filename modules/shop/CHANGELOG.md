@@ -1,5 +1,14 @@
 # Changelog: shop
 
+## 0.1.9
+
+VM Website's SP14, a guest's own link to their order (`dev plans/contracts/shop-guest-link.md`, the owner's answer of 2026-12-24).
+
+- Changed: "See your order" in a guest's receipt and shipping notice opens **that order**, `<path>/thanks?order=<key>`, where it opened the Marketplace's front page. Each mail has a key of its own, only its hash kept, so the receipt's link, a resent receipt's and the shipping notice's all go on working. `GET /orders/view/{key}` reads either kind of key. A member's link still opens their orders.
+- A mailed key only shows the order, with its tracking once it ships: no name, address, email or card, and it ends no checkout. Erasing the buyer stops their links.
+- **To upgrade:** copy the module's files again over the site's and run the migration `shop_0002` (an empty table, `shop_order_key`). A site's thank-you page is opened from a mail now too, days later: empty the cart there only for the browser's own checkout, never because the page was opened. Mails sent before the upgrade keep the link they had.
+- Tests: each seen failing first.
+
 ## 0.1.8
 
 - Changed: **a price is in US format whatever the reader's browser writes numbers in**, "$25.00" and "$1,234.56" (the owner's pick, 2026-12-19), to match the dates, which are in US order by decision 0107. `money()` gave "US$25.00" in a British browser. A site may still name its own `locale`. Nothing changes in a US browser, so nothing looks different on the boards.
