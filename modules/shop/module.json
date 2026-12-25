@@ -1,7 +1,7 @@
 {
   "id": "shop",
   "name": "Shop",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "status": "experimental",
   "category": "commerce",
   "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -62,6 +62,7 @@
     "shop_product_image",
     "shop_rate",
     "shop_order",
+    "shop_order_key",
     "shop_order_line"
   ],
   "events": {

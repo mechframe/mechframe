@@ -9,6 +9,7 @@ import asyncio
 import csv
 import io
 import json
+import re
 from typing import Any
 
 import pytest
@@ -414,6 +415,70 @@ async def test_shipping_mails_the_buyer_and_then_refund_is_refused(browser: Brow
     told = [m for m in await browser.mail(email) if "on its way" in m["subject"]]
     assert len(told) == 1
     assert "1Z999AA10123456784" in told[0]["text"]
+
+
+def _order_link(mail: dict[str, Any]) -> str:
+    """Where a mail's "See your order" goes."""
+    found = re.search(r"See your order: (\S+)", mail["text"])
+    assert found, mail["text"]
+    return found[1]
+
+
+async def test_each_mail_to_a_guest_links_to_their_order_and_every_link_goes_on_working(
+    browser: Browser,
+) -> None:
+    """`dev plans/contracts/shop-guest-link.md` (VM Website's SP14, 0.1.9)."""
+    await browser.ready()
+    await browser.rates(US)
+    made = await browser.product()
+    email = f"{unique('guest')}@example.test"
+    started = await browser.stranger().checkout((_variant(made), 1))
+    await browser.pay(started, email=email, name="Ada Buyer")
+    resent = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/receipt")
+    assert resent.status_code == 200, resent.text
+    shipped = await browser.http.post(
+        f"{ADMIN}/orders/{started.order_id}/ship", json={"tracking": "1Z999AA10123456784"}
+    )
+    assert shipped.status_code == 200, shipped.text
+    await browser.run_jobs()
+
+    links = [_order_link(mail) for mail in await browser.mail(email)]
+    assert len(links) == 3
+    page = "https://mechframe.test/shop/thanks?order="
+    assert all(link.startswith(page) for link in links), links
+    keys = {link.removeprefix(page) for link in links}
+    assert len(keys) == 3  # each mail's own, and none the browser's from checkout
+    assert started.key not in keys
+    for key in (*keys, started.key):
+        read = await browser.stranger().http.get(f"{API}/orders/view/{key}")
+        assert read.status_code == 200, read.text
+        order = read.json()
+        assert (order["number"], order["fulfilment"]) == (shipped.json()["number"], "shipped")
+        assert order["tracking"] == "1Z999AA10123456784"
+        assert "Ada" not in read.text
+        assert email not in read.text
+    # A mailed key shows the order and nothing else.
+    ended = await browser.stranger().http.post(f"{API}/checkout/end", json={"key": keys.pop()})
+    assert ended.status_code == 204, ended.text
+    assert (await browser.order(started.order_id))["status"] == "paid"
+
+
+async def test_a_member_s_mails_still_link_to_their_orders(browser: Browser) -> None:
+    await browser.ready()
+    await browser.rates(US)
+    made = await browser.product()
+    member = browser.stranger()
+    person = await member.as_new("member")
+    started = await member.checkout((_variant(made), 1))
+    await browser.pay(started, email=person.email)
+    shipped = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
+    assert shipped.status_code == 200, shipped.text
+    await browser.run_jobs()
+    mails = [
+        each for each in await browser.mail(person.email) if "order " in each["subject"].lower()
+    ]
+    links = [_order_link(mail) for mail in mails]
+    assert links == ["https://mechframe.test/shop/orders"] * 2
 
 
 async def test_a_dashboard_refund_after_shipping_keeps_the_stock_out(browser: Browser) -> None:

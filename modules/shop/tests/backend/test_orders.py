@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 from shop import privacy as shop_privacy
 from shop import service
-from shop.models import Order, Variant
+from shop.models import Order, OrderKey, Variant
 from sqlalchemy import func, select
 
 from kernel import Database, Problem, privacy
@@ -170,6 +170,39 @@ async def test_another_module_s_purpose_is_none_of_shop_s(
         await service.lapsed(db, "shop.order:not-an-id")
         await service.refunded(db, str(uuid.uuid4()), f"shop.order:{uuid.uuid4()}", full=True)
         await db.commit()
+
+
+async def test_an_erased_guest_s_mailed_links_stop_and_no_one_else_s(
+    database: Database, installed: None, paid_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`dev plans/contracts/shop-guest-link.md` §3; only a key's hash is kept."""
+    links: dict[str, str] = {}
+
+    async def queued(_db: Any, template: str, to: str, values: dict[str, Any], **_: Any) -> None:
+        if template == "shop.receipt":
+            links[to] = values["link"].partition("?order=")[2]
+
+    monkeypatch.setattr(service.email, "queue", queued)
+    buyers = [f"{who}-{uuid.uuid4().hex[:8]}@example.test" for who in ("erased", "kept")]
+    for buyer in buyers:
+        paid_as(buyer)
+        order = await pending_order(database, await painting(database, stock=3, held=1))
+        async with database.sessions() as db:
+            await service.paid(db, str(order.checkout_id), f"shop.order:{order.id}")
+            await db.commit()
+    erased, kept = (links[buyer] for buyer in buyers)
+    assert len(erased) >= 32
+    async with database.sessions() as db:
+        assert (await service.by_key(db, erased))["status"] == "paid"
+        stored = list(await db.scalars(select(OrderKey.key_hash)))
+        assert erased not in stored
+        await shop_privacy.delete_user_data(db, privacy.Subject(uuid.uuid4(), buyers[0]))
+        await db.commit()
+    async with database.sessions() as db:
+        with pytest.raises(Problem) as gone:
+            await service.by_key(db, erased)
+        assert (gone.value.code, gone.value.status) == ("shop.order_not_found", 404)
+        assert (await service.by_key(db, kept))["status"] == "paid"
 
 
 async def test_an_erased_buyer_s_orders_keep_their_amounts_and_lose_who_they_were(

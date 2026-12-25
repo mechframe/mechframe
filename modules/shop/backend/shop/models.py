@@ -14,6 +14,8 @@
 - `shop_rate`: a fixed shipping rate for a set of countries.
 - `shop_order` and `shop_order_line`: an order as it was bought, its lines
   copied from the variants then, its amounts and buyer from Stripe once paid.
+- `shop_order_key`: a key to a guest's order for each mail that links to it
+  (`dev plans/contracts/shop-guest-link.md`), its hash alone.
 """
 
 from __future__ import annotations
@@ -217,6 +219,21 @@ class Order(Base):
     refund_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: When its buyer was erased (privacy): a payment heard after doesn't bring them back.
     forgotten_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OrderKey(Base):
+    """A key a mail to a guest carries, which shows their order and does nothing
+    else: only the browser's own (`Order.view_hash`) ends a checkout."""
+
+    __tablename__ = "shop_order_key"
+    __table_args__ = (Index("ix_shop_order_key_order_id", "order_id"),)
+
+    #: sha256 of the key; the mail alone has the key itself.
+    key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("shop_order.id", ondelete="CASCADE")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class OrderLine(Base):
