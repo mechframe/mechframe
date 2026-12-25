@@ -1261,13 +1261,64 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
     });
 
     const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
-    expect(over).toHaveTextContent("Stay to see how it went, or leave now.");
+    expect(over).toHaveTextContent("Stay to see how it went.");
     expect(router.state.location.pathname).toBe("/admin/media");
-    await userEvent.click(within(over).getByRole("button", { name: "Leave now" }));
+    await userEvent.click(within(over).getByRole("button", { name: "Leave anyway" }));
     await vi.waitFor(() => {
       expect(router.state.location.pathname).toBe("/admin");
     });
   });
+
+  // A person pressing Stay as the last file goes in still presses Stay (VM Website's UP5).
+  it("keeps its two buttons once the file is done with something typed, and asks about that alone the next time", async () => {
+    const { router } = opened(`/admin/media?tab=video&video=${BARE.id}`, { "POST /api/media/admin/videos": { status: 201, body: { ...CAPTIONED, filename: "Recut.webm" } } });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title: what the site calls it" }), "!");
+    await send("Upload a video");
+    void router.navigate("/admin");
+    const [stay, leave] = within(await question()).getAllByRole("button");
+    act(() => {
+      Bucket.puts[0]?.land();
+    });
+
+    const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
+    expect(over).toHaveTextContent("If you leave now, the changes you haven't saved are lost.");
+    expect(within(over).getByRole("button", { name: "Stay" })).toBe(stay);
+    expect(within(over).getByRole("button", { name: "Leave anyway" })).toBe(leave);
+    await userEvent.click(within(over).getByRole("button", { name: "Stay" }));
+    expect(router.state.location.pathname).toBe("/admin/media");
+
+    void router.navigate("/admin");
+    const unsaved = await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+    expect(unsaved).toHaveTextContent("This video's title and link have changes that aren't saved.");
+  });
+
+  for (const [what, typed, words] of [
+    ["nothing typed", "", "Stay to see how it went."],
+    ["something typed", "!", "If you open the other video now, the changes you haven't saved are lost."],
+  ] as const) {
+    it(`keeps the other video's question and its two buttons once a replace is done, with ${what}`, async () => {
+      const { router } = opened(`/admin/media?tab=video&video=${BARE.id}`, {
+        [`PUT /api/media/admin/videos/${BARE.id}/file`]: { status: 200, body: { ...BARE, version: 2, filename: "Recut.webm", used_in: [] } },
+      });
+      const title = await screen.findByRole("textbox", { name: "Title: what the site calls it" });
+      if (typed) await userEvent.type(title, typed);
+      await send("Replace the file");
+      await userEvent.click(screen.getByRole("button", { name: "3:12 video-2.mp4, Live at the Paradise" }));
+      const [stay, open] = within(await question()).getAllByRole("button");
+      act(() => {
+        Bucket.puts[0]?.land();
+      });
+
+      const over = await screen.findByRole("dialog", { name: "Nothing is going up any more" });
+      expect(over).toHaveTextContent(words);
+      expect(within(over).getByRole("button", { name: "Stay" })).toBe(stay);
+      expect(within(over).getByRole("button", { name: "Open it anyway" })).toBe(open);
+      await userEvent.click(within(over).getByRole("button", { name: "Stay" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(router.state.location.search).toContain(BARE.id);
+      expect(screen.getByRole("textbox", { name: "Title: what the site calls it" })).toBeInTheDocument();
+    });
+  }
 
   it("asks before a replace is left for another page or another video, and keeps it over the Images tab", async () => {
     const { router } = opened(`/admin/media?tab=video&video=${BARE.id}`);

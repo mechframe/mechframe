@@ -29,7 +29,7 @@ import {
 
 import { VIDEOS, api, useApiQuery, type Video, type VideoPage } from "../api";
 import { ImagePicker } from "../components/ImagePicker";
-import { useHold, type Held } from "../components/leaving";
+import { StillGoing, useHold, type Held } from "../components/leaving";
 import { VIDEO_ACCEPT, failure, replaceVideo, tooBig, uploadVideo } from "../components/videos";
 
 const ONE = "/api/media/admin/videos/{video_id}";
@@ -202,9 +202,11 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
   const [search, setSearch] = useSearchParams();
   const onlyMissing = search.get("no_captions") === "1";
   const [q, setQ] = useState("");
-  const [asking, setAsking] = useState<string | null>(null);
-  // Nothing to lose any more, saved or replaced while it asked: the question goes, and this video stays open.
-  if (asking !== null && !held) setAsking(null);
+  // The other video, picked while this one held something, and whether that was a file on its way.
+  const [asking, setAsking] = useState<{ next: string; aboutFile: boolean } | null>(null);
+  // Nothing to lose any more: a question about what's typed goes, and this video stays open. One that
+  // began with a file waits for its answer, or a press meant for it lands on the page.
+  if (asking && !asking.aboutFile && !held) setAsking(null);
   const list = useVideoList({ ...(q ? { q } : {}), no_captions: onlyMissing });
   const listed = list.found;
   const queryClient = useQueryClient();
@@ -214,7 +216,7 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
 
   function choose(next: string) {
     if (held && next !== shown) {
-      setAsking(next);
+      setAsking({ next, aboutFile: held.sending });
       return;
     }
     onSelect(next);
@@ -325,33 +327,20 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
           />
         ) : null}
       </div>
-      {asking && held?.sending ? (
-        <Dialog
-          title="A file is still going up"
-          onClose={() => {
+      {asking?.aboutFile ? (
+        <StillGoing
+          sending={held?.sending ? 1 : 0}
+          changed={held?.changed ?? false}
+          act="open the other video"
+          go="Open it anyway"
+          onStay={() => {
             setAsking(null);
           }}
-        >
-          <p className="mf-dialog-lead">If you open the other video now, it stops{held.changed ? ", and the changes you haven't saved are lost" : ""}.</p>
-          <div className="mf-dialog-actions">
-            <Button
-              variant="primary"
-              onClick={() => {
-                setAsking(null);
-              }}
-            >
-              Stay
-            </Button>
-            <Button
-              onClick={() => {
-                onSelect(asking);
-                setAsking(null);
-              }}
-            >
-              Open it anyway
-            </Button>
-          </div>
-        </Dialog>
+          onGo={() => {
+            onSelect(asking.next);
+            setAsking(null);
+          }}
+        />
       ) : asking ? (
         <Dialog
           title="Your changes aren't saved"
@@ -364,7 +353,7 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
             <Button
               variant="primary"
               onClick={() => {
-                onSelect(asking);
+                onSelect(asking.next);
                 setAsking(null);
               }}
             >

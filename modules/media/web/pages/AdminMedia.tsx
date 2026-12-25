@@ -293,7 +293,7 @@ export default function AdminMedia() {
         guard={guard}
         sending={sending}
         what={imageChanged && videoChanged ? "The image and the video you have open" : imageChanged ? "This image's alt text" : videoChanged ? "This video's title and link" : ""}
-        several={imageChanged && videoChanged}
+        several={videoChanged}
       />
     </AdminPage>
   );

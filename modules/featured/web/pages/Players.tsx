@@ -6,7 +6,7 @@
 // is in the address (`?slot=`), as the Dashboard's links name it. A file uploaded
 // from the picker (`refs.upload`, 0.2.1) joins its player's list once it's in.
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -90,12 +90,32 @@ function without(drafts: Record<string, Draft>, key: string): Record<string, Dra
   return Object.fromEntries(Object.entries(drafts).filter(([each]) => each !== key));
 }
 
-/** The question a move away asks while a file is on its way: leaving stops it. */
-function StillGoing({ guard, changed }: { guard: UnsavedGuard; changed: boolean }) {
-  if (!guard.asking) return null;
+/** The question a move away waits on. One that began with a file is about it until it's answered, though it's up meanwhile. */
+function LeaveQuestion({ guard, sending, changed }: { guard: UnsavedGuard; sending: boolean; changed: boolean }) {
+  const [aboutFile, setAboutFile] = useState(false);
+  const file = guard.asking && (aboutFile || sending);
+  if (file !== aboutFile) setAboutFile(file);
+  return file ? <StillGoing guard={guard} sending={sending} changed={changed} /> : <UnsavedDialog guard={guard} what="These players" several />;
+}
+
+/**
+ * The question while a file is on its way: leaving stops it. Its two buttons stay
+ * where they are until it's answered, and only its words change once it's up: a
+ * press meant for Stay must never be a leave (VM Website's UP5).
+ */
+function StillGoing({ guard, sending, changed }: { guard: UnsavedGuard; sending: boolean; changed: boolean }) {
+  // Its words may come to fewer lines than they did. They keep the room they had, so the buttons under them don't move.
+  const words = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const box = words.current;
+    if (box) box.style.minHeight = `${String(box.getBoundingClientRect().height)}px`;
+  });
+  const lost = "the changes you haven't saved are lost";
   return (
-    <Dialog title="A file is still going up" onClose={guard.stay}>
-      <p className="mf-dialog-lead">If you leave now, it stops{changed ? ", and the changes you haven't saved are lost" : ""}.</p>
+    <Dialog title={sending ? "A file is still going up" : "Nothing is going up any more"} onClose={guard.stay}>
+      <p ref={words} className="mf-dialog-lead">
+        {sending ? `If you leave now, it stops${changed ? `, and ${lost}` : ""}.` : changed ? `If you leave now, ${lost}.` : "Stay to see how it went."}
+      </p>
       <div className="mf-dialog-actions">
         <Button variant="primary" onClick={guard.stay}>
           Stay
@@ -603,7 +623,7 @@ export default function Players() {
           setConflict(null);
         }}
       />
-      {uploads.sending ? <StillGoing guard={guard} changed={count > 0} /> : <UnsavedDialog guard={guard} what="These players" several />}
+      <LeaveQuestion guard={guard} sending={uploads.sending} changed={count > 0} />
       {settings ? (
         <SlotSettings
           slot={settings === "new" ? null : settings}

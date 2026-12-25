@@ -189,3 +189,38 @@ test("Music asks before a song still going up is left, by a link or by closing t
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Tracks, in the order they play" })).toHaveCount(0);
 });
+
+test("the question's buttons stay under the pointer as the last song goes in (VM Website's UP5)", async ({ page }) => {
+  await newDraft(page, `Pressed late ${randomBytes(3).toString("hex")}`);
+  const album = page.url();
+  const files = await hold(page, /\/e2e-private\/discography\//);
+  const typed = page.getByRole("textbox", { name: "Artist line" });
+  for (const size of WIDTHS) {
+    await page.setViewportSize(size);
+    const at = `${String(size.width)}px`;
+    await typed.fill(`Not saved at ${at}`);
+    await page.getByLabel("Upload tracks").and(page.locator("input")).setInputFiles({ name: `At ${at}.wav`, mimeType: "audio/wav", buffer: silentWav(1) });
+    await files.held();
+    await page.evaluate(() => {
+      history.back(); // the browser's Back asks as a link does
+    });
+    const asking = page.getByRole("dialog");
+    await expect(asking).toContainText("If you leave now, it stops, and the changes you haven't saved are lost.");
+    const stay = asking.getByRole("button", { name: "Stay" });
+    const leave = asking.getByRole("button", { name: /^Leave/ });
+    const places = async () => ({ stay: await stay.boundingBox(), leave: await leave.boundingBox() });
+    const before = await places();
+    await files.next();
+    await expect(asking.getByRole("heading")).not.toHaveText("A file is still going up");
+    expect(await places(), at).toEqual(before);
+    await expect(asking).toContainText("Nothing is going up any more");
+    await expect(asking).toContainText("If you leave now, the changes you haven't saved are lost.");
+
+    const spot = before.stay ?? { x: 0, y: 0, width: 0, height: 0 };
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await expect(asking).toBeHidden();
+    expect(page.url(), at).toBe(album);
+    await expect(typed).toHaveValue(`Not saved at ${at}`);
+    await expect(page.getByRole("progressbar")).toHaveCount(0);
+  }
+});

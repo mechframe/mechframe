@@ -2196,17 +2196,29 @@ describe("leaving Music while a song is going up (the owner, 2026-12-24)", () =>
     expect(Bucket.puts).toHaveLength(1); // the second never starts
   });
 
-  it("says an album's unsaved fields are lost too, then asks about them alone once the file is up", async () => {
+  // A person pressing Stay as the last file goes in still presses Stay (VM Website's UP5).
+  it("says an album's unsaved fields are lost too, and keeps its two buttons once the file is up", async () => {
     Bucket.held = true;
     routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "One" }) } });
     const { router } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
     await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "!");
     await send("Upload tracks", [wav("One.wav")]);
     void router.navigate("/admin");
-    expect(await question()).toHaveTextContent("If you leave now, it stops, and the changes you haven't saved are lost.");
+    const asking = await question();
+    expect(asking).toHaveTextContent("If you leave now, it stops, and the changes you haven't saved are lost.");
+    const [stay, leave] = within(asking).getAllByRole("button");
     act(() => {
       put().land();
     });
+    const over = await question("Nothing is going up any more");
+    expect(over).toHaveTextContent("If you leave now, the changes you haven't saved are lost.");
+    expect(within(over).getByRole("button", { name: "Stay" })).toBe(stay);
+    expect(within(over).getByRole("button", { name: "Leave anyway" })).toBe(leave);
+
+    await userEvent.click(within(over).getByRole("button", { name: "Stay" }));
+    expect(router.state.location.pathname).toBe(`/admin/music/${ID}`);
+    // The next question began with no file, so it offers the save.
+    void router.navigate("/admin");
     expect(await question("You have changes that aren't saved")).toHaveTextContent("This release has changes that aren't saved.");
   });
 
@@ -2285,7 +2297,8 @@ describe("leaving Music while a song is going up (the owner, 2026-12-24)", () =>
       put().land();
     });
     const over = await question("Nothing is going up any more");
-    expect(over).toHaveTextContent("Stay to see how it went, or leave now.");
+    expect(over).toHaveTextContent("Stay to see how it went.");
+    expect(within(over).getByRole("button", { name: "Leave anyway" })).toBeInTheDocument();
     await userEvent.click(within(over).getByRole("button", { name: "Stay" }));
     expect(router.state.location.pathname).toBe("/admin/music/tracks");
     expect(await screen.findByText(`The file for ${silent.title} is up. Its stream file is being made.`)).toBeInTheDocument();

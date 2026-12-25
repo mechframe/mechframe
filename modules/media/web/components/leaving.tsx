@@ -35,27 +35,54 @@ type LeaveQuestionProps = {
 
 /** The question a move away waits on: the files still going up first, as leaving stops them, then what isn't saved. */
 export function LeaveQuestion({ guard, sending, what, several = false }: LeaveQuestionProps) {
-  // Whether this question began with a file: one that's done meanwhile leaves nothing unsaved to ask about.
+  // One that began with a file is about files until it's answered, whatever is done meanwhile.
   const [aboutFiles, setAboutFiles] = useState(false);
   const files = guard.asking && (aboutFiles || sending > 0);
   if (files !== aboutFiles) setAboutFiles(files);
   // What was being saved keeps its name until the move goes on.
   const [named, setNamed] = useState({ what, several });
   if (what && what !== named.what) setNamed({ what, several });
-  if (!files || (sending === 0 && what)) return <UnsavedDialog guard={guard} what={named.what} several={named.several} />;
-  const one = sending === 1;
+  if (!files) return <UnsavedDialog guard={guard} what={named.what} several={named.several} />;
+  return <StillGoing sending={sending} changed={what !== ""} act="leave" go="Leave anyway" onStay={guard.stay} onGo={guard.leave} />;
+}
+
+type StillGoingProps = {
+  sending: number;
+  changed: boolean;
+  /** What would stop them, after "If you", and the button that does it. */
+  act: string;
+  go: string;
+  onStay: () => void;
+  onGo: () => void;
+};
+
+/**
+ * The question while files go up. Its two buttons stay where they are until it's
+ * answered, and only its words change as the last file is up: a press meant for
+ * Stay must never be the other one (VM Website's UP5).
+ */
+export function StillGoing({ sending, changed, act, go, onStay, onGo }: StillGoingProps) {
+  // Its words may come to fewer lines than they did. They keep the room they had, so the buttons under them don't move.
+  const words = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const box = words.current;
+    if (box) box.style.minHeight = `${String(box.getBoundingClientRect().height)}px`;
+  });
+  const lost = "the changes you haven't saved are lost";
   return (
-    <Dialog title={sending === 0 ? "Nothing is going up any more" : one ? "A file is still going up" : `${String(sending)} files are still going up`} onClose={guard.stay}>
-      <p className="mf-dialog-lead">
-        {sending === 0
-          ? "Stay to see how it went, or leave now."
-          : `If you leave now, ${one ? "it stops" : "they stop"}${what ? ", and the changes you haven't saved are lost" : ""}.`}
+    <Dialog title={sending === 0 ? "Nothing is going up any more" : sending === 1 ? "A file is still going up" : `${String(sending)} files are still going up`} onClose={onStay}>
+      <p ref={words} className="mf-dialog-lead">
+        {sending > 0
+          ? `If you ${act} now, ${sending === 1 ? "it stops" : "they stop"}${changed ? `, and ${lost}` : ""}.`
+          : changed
+            ? `If you ${act} now, ${lost}.`
+            : "Stay to see how it went."}
       </p>
       <div className="mf-dialog-actions">
-        <Button variant="primary" onClick={guard.stay}>
+        <Button variant="primary" onClick={onStay}>
           Stay
         </Button>
-        <Button onClick={guard.leave}>{sending === 0 ? "Leave now" : "Leave anyway"}</Button>
+        <Button onClick={onGo}>{go}</Button>
       </div>
     </Dialog>
   );
