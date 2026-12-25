@@ -270,7 +270,11 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
       );
       const [drawn, acted] = [picture.getBoundingClientRect(), actions.getBoundingClientRect()];
       const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
-      return { beside: acted.top < drawn.bottom && acted.left >= drawn.right, short: drawn.width + gap + widest - line.getBoundingClientRect().width };
+      return {
+        beside: acted.top < drawn.bottom && acted.left >= drawn.right,
+        under: acted.top >= drawn.bottom, // not over it, as a row wrapped in reverse would have them
+        short: drawn.width + gap + widest - line.getBoundingClientRect().width,
+      };
     });
   const placed: Record<string, Awaited<ReturnType<typeof posterRow>>> = {};
   const typed = page.getByRole("textbox", { name: "Title: what the site calls it" });
@@ -318,7 +322,7 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
       const place = await posterRow();
       placed[face] = place;
       if (place.short <= -1) expect(place.beside, `${face}, the Poster row's buttons beside the poster`).toBe(true);
-      if (place.short >= 1) expect(place.beside, `${face}, the Poster row's buttons under the poster`).toBe(false);
+      if (place.short >= 1) expect(place.under, `${face}, the Poster row's buttons under the poster`).toBe(true);
     }
     await wideFont(page, false);
   }
