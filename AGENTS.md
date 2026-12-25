@@ -65,7 +65,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 - **Main lane, M5i** (2026-12-25): #300 landed at ec326bcd on VM Website's measure. #304 is open: media 0.2.14, VM Website's UP6 and UP7.
 - **Main lane, M5h** (2026-12-21 to 2026-12-24): sign-in checked on staging; #291 to #299 landed; #300 built and pushed. Decisions 0115 (amended), 0116 (pip-audit's allowlist, Pillow until 2027-01-15) and 0117; migrations `kernel_0023`, `discography_0004`, `shop_0002`.
-- **Side lane:** M35 (2026-12-21) landed #283, #289 and #284. M36 has #303 open, the date field's icon in dark themes (KS14).
+- **Side lane:** M35 (2026-12-21) landed #283, #289 and #284. M36 landed #303 on 2026-12-25, the date field's icon in dark themes (KS14), and has #305 open, a note's long word (KS15).
 - **VM Website** took `main` at ec326bcd (#295 to #300) in its checkout on 2026-12-25; before that its staging had 426a34ea (kernel `dev.11`, to #294).
 
 ## Read order
