@@ -96,11 +96,20 @@ export function useUploadPlace(): { held: Held; cancelRef: RefObject<HTMLButtonE
   const startRef = useRef<HTMLButtonElement>(null);
   // Still true once the button with the focus is gone: React says no blur for one it takes away.
   const mine = useRef(false);
+  // Any other place taken ends that, once the button is gone too. It hears each focus before `held` does.
+  useEffect(() => {
+    const elsewhere = () => {
+      mine.current = false;
+    };
+    document.addEventListener("focusin", elsewhere, true);
+    return () => {
+      document.removeEventListener("focusin", elsewhere, true);
+    };
+  }, []);
   useEffect(() => {
     if (!mine.current || document.activeElement !== document.body) return;
     const next = cancelRef.current ?? (startRef.current?.disabled ? null : startRef.current);
     if (!next) return; // a song is finishing: the next button isn't there yet
-    mine.current = false;
     next.focus({ preventScroll: true });
   });
   const held: Held = {

@@ -397,7 +397,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
       try {
         const made = await uploads.run(saved.id, file, async (signal, told) => {
           const track = await uploadTrack(saved.id, file, signal, told);
-          await reread(); // its row stays until its track is in the list, so nothing jumps between two songs
+          await reread(); // its row stays until the tracks are read again, so nothing jumps between two songs
           return track;
         });
         if (made) taken += 1;

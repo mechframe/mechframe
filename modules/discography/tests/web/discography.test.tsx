@@ -562,8 +562,11 @@ describe("the album editor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel the rest" }));
     expect(screen.queryByRole("button", { name: "Cancel the rest" })).toBeNull();
 
-    reading.give({ status: 200, body: full() });
+    expect(screen.queryByRole("link", { name: "One, just up" })).toBeNull();
+    reading.give({ status: 200, body: full({ tracks: [...full().tracks, track({ id: "71111111-1111-4111-8111-111111111111", number: 3, title: "One, just up" })] }) });
     expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "One, just up" })).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).toBeNull();
     expect(Bucket.puts).toHaveLength(1);
   });
 
@@ -617,6 +620,28 @@ describe("the album editor", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Upload tracks" })).toHaveFocus();
     });
+  });
+
+  it("never takes the place back once it was taken elsewhere, though that was left too (CodeRabbit on #297)", async () => {
+    Bucket.held = true;
+    const making = later();
+    routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: making.answer });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    await send("One.wav", "Two.wav");
+    screen.getByRole("button", { name: "Cancel One.wav" }).focus();
+    act(() => {
+      put().land();
+    });
+    expect(await screen.findByText("Finishing…")).toBeInTheDocument(); // its Cancel is gone, the next one isn't there yet
+    const line = screen.getByRole("textbox", { name: "Artist line" });
+    await userEvent.click(line);
+    act(() => {
+      line.blur(); // a click on the page itself
+    });
+    making.give({ status: 201, body: fullTrack({ title: "One" }) });
+    expect(await screen.findByRole("button", { name: "Cancel Two.wav" })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
   });
 
   it("goes to Upload tracks after Cancel all, and leaves a place taken elsewhere alone (VM Website's UP2)", async () => {
