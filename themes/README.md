@@ -96,6 +96,7 @@ A theme names these when it wants its own; the kernel, or the module that reads 
 | --- | --- | --- |
 | `ext.art-glow.inner` | The middle of the glow behind the sign-in pages' art | `color.focus` at 26% |
 | `ext.art-glow.outer` | The same glow, 60% of the way out | `color.focus` at 10% |
+| `ext.color-scheme` | The colour scheme the theme is drawn in, `light` or `dark`. The kit's date fields take it as their `color-scheme`, and Chromium draws their calendar icon for it: white lines for `dark`. A theme names `dark` when its `color.field` is dark, and a test holds Chromium's icon to 3:1 on that fill. The pop-up calendar, and what another browser draws, aren't tested | The page's own scheme, the browser's light one unless the site sets another: black lines in Chromium |
 | `ext.community-title.fit` | community's headings on a phone: how many of its own sizes "COMMUNITY" takes in the theme's display face, a number, 9.5 or less (on a phone, `9vw` beats the room from about 9.7 at 320px) | 7.5, the fallback fonts' |
 
 ## Adding a theme
