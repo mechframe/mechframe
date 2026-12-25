@@ -29,7 +29,7 @@ import {
 
 import { VIDEOS, api, useApiQuery, type Video, type VideoPage } from "../api";
 import { ImagePicker } from "../components/ImagePicker";
-import { StillGoing, useHold, type Held } from "../components/leaving";
+import { StillGoing, useHere, useHold, type Held } from "../components/leaving";
 import { VIDEO_ACCEPT, failure, replaceVideo, tooBig, uploadVideo } from "../components/videos";
 
 const ONE = "/api/media/admin/videos/{video_id}";
@@ -70,13 +70,7 @@ export function useVideoUploads(onMade: (video: Video) => void) {
     made.current = onMade;
   });
   // They go on when the page is left, their rows gone with it: a note there names what failed.
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
+  const here = useHere();
 
   function update(key: string, change: Partial<VideoUpload>) {
     setUploads((now) => now.map((each) => (each.key === key ? { ...each, ...change } : each)));

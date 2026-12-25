@@ -198,6 +198,14 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
+/** A wide font on everything, or off again: Verdana here and DejaVu Sans on Linux, where a row that fits in a narrower one doesn't. */
+const wideFont = (page: Page, on: boolean) =>
+  page.evaluate((wide) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }');
+    document.adoptedStyleSheets = wide ? [sheet] : [];
+  }, on);
+
 // Leaving Media while a video goes up (the owner, 2026-12-24): a new one goes on, and a replace, which leaving stops, asks.
 test("a new video goes on when Media is left, and a replace asks, its buttons under the finger as it's done (VM Website's UP5)", async ({ page }) => {
   test.setTimeout(200_000);
@@ -231,6 +239,18 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
 
   await page.goto("/admin/media?tab=video");
   await page.getByRole("button", { name: new RegExp(`${title}\\.webm No captions`) }).click();
+  // With captions, whose row names the file too: a long name breaks there as in the File row (VM Website's UP6).
+  await page.getByLabel("Captions file").setInputFiles({ name: "left.vtt", mimeType: "text/vtt", buffer: Buffer.from("WEBVTT\n\n00:00.000 --> 00:01.000\nOne, two\n") });
+  await expect(page.getByText("The captions are added.")).toBeVisible({ timeout: 45_000 });
+  const panel = page.locator(".mf-media-panel");
+  const captions = page.locator(".mf-media-captions");
+  /** How far the captions row runs past the panel's right edge, and whether its two buttons share a line. */
+  const row = () =>
+    captions.evaluate((line, within) => {
+      const [replace, remove] = [...line.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
+      const edge = line.closest(within)?.getBoundingClientRect().right ?? 0;
+      return { past: Math.max(0, Math.round(line.getBoundingClientRect().right - edge), Math.round((remove?.right ?? 0) - edge)), oneLine: replace?.top === remove?.top };
+    }, ".mf-media-panel");
   const typed = page.getByRole("textbox", { name: "Title: what the site calls it" });
   // At 320 the title takes two lines in any font, as it does at 390 in a wide one.
   for (const width of [1440, 390, 360, 320]) {
@@ -262,10 +282,127 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
     // It takes the next file only once this one has settled, as its button says.
     await expect(page.locator(".mf-media-panel > .mf-media-actions").getByRole("button", { name: "Replace", exact: true })).toBeEnabled({ timeout: 60_000 });
     await expect(page.locator(".mf-media-facts").getByText(name)).toBeVisible();
-    expect(await over(), `${at}, its new name in the panel`).toBeLessThanOrEqual(0);
+    await expect(captions.getByText(name.replace(/\.webm$/, ".vtt"))).toBeVisible();
+    // In the theme's font, then in a wide one, as the harness's is on Linux: there the Poster row was wider than a
+    // 320px panel and took every row with it, so its buttons go under the poster where they can't stand beside it.
+    for (const wide of [false, true]) {
+      await wideFont(page, wide);
+      const face = wide ? `${at} in a wide font` : at;
+      expect(await over(), `${face}, its new name in the panel`).toBeLessThanOrEqual(0);
+      expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth), `${face}, nothing runs out of the panel`).toBeLessThanOrEqual(0);
+      expect(await row(), `${face}, the captions row`).toEqual({ past: 0, oneLine: true });
+    }
+    await wideFont(page, false);
   }
 });
 
+// The Captions row's name and its two buttons (VM Website's UP8). The buttons keep their line, so beside them a name
+// had about twelve letters' room, and an editor's `my_new_video_final_cut_v2.vtt` was cut in three. A name that can't
+// stand beside the buttons takes a line of its own and they go under it; one that can stands beside them, as before.
+// The library's answers are stubbed here; the layout is the browser's own.
+function clip(id: string, title: string, filename: string) {
+  return {
+    id,
+    version: 1,
+    title,
+    src: `/media-fixture/${id}.webm`,
+    content_type: "video/webm",
+    bytes: 4_800_000,
+    duration_ms: 192_000,
+    width: 1920,
+    height: 1080,
+    filename,
+    poster: { url: `/media-fixture/${id}.png`, srcset: `/media-fixture/${id}.png 1920w`, width: 1920, height: 1080 },
+    poster_image_id: null,
+    captions: `/media-fixture/${id}.vtt`,
+    youtube_url: null,
+    youtube_id: null,
+    uploaded_by: { id: "44444444-4444-4444-8444-444444444444", name: "Pat" },
+    created_at: "2026-11-21T12:00:00+00:00",
+  };
+}
+
+test("a captions name that can't stand beside its buttons takes a line of its own, and they go under it (VM Website's UP8)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const SHORT = clip("55555555-5555-4555-8555-555555555555", "A short name", "cut.webm");
+  const EDITORS = clip("66666666-6666-4666-8666-666666666666", "An editor's name", "my_new_video_final_cut_v2.webm");
+  const LONG = clip("77777777-7777-4777-8777-777777777777", "A long name", `${"long_name_".repeat(7)}final.webm`); // 75 letters, no space
+  const clips = [SHORT, EDITORS, LONG];
+  await page.route(
+    (url) => url.pathname.startsWith("/media-fixture/"),
+    (route) => route.fulfill({ contentType: "image/png", body: PNG }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith("/api/media/admin/videos"),
+    (route) => {
+      const one = clips.find((each) => new URL(route.request().url()).pathname.endsWith(`/${each.id}`));
+      return route.fulfill({ json: one ? { ...one, used_in: [] } : { items: clips, next_cursor: null, no_captions: 0 } });
+    },
+  );
+  const editor = await makeUser(page.request, "media-captions", { totp: true, roles: ["member", "editor"] });
+  await signInTo(page, editor, "/admin/media?tab=video");
+  const panel = page.locator(".mf-media-panel");
+  const captions = page.locator(".mf-media-captions");
+  /** The row as it's drawn: what runs past the panel, the name's lines, where the buttons are, and the room the name needs. */
+  const drawn = () =>
+    captions.evaluate((line, within) => {
+      const [name, actions] = [...line.children] as HTMLElement[];
+      if (!name || !actions) throw new Error("the captions row has no name or no buttons");
+      const [replace, remove] = [...line.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
+      const edge = line.closest(within)?.getBoundingClientRect().right ?? 0;
+      const words = document.createRange();
+      words.selectNodeContents(name);
+      const lines = new Set([...words.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      // The name's width on one line, whatever room it has now.
+      const copy = name.cloneNode(true) as HTMLElement;
+      copy.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+      line.append(copy);
+      const natural = copy.getBoundingClientRect().width;
+      copy.remove();
+      const room = line.getBoundingClientRect().width;
+      const [named, acted] = [name.getBoundingClientRect(), actions.getBoundingClientRect()];
+      return {
+        past: Math.max(0, Math.round(line.getBoundingClientRect().right - edge), Math.round(acted.right - edge)),
+        oneLine: replace?.top === remove?.top,
+        lines,
+        under: acted.top >= named.bottom - 0.5,
+        // Over nothing: the name and the buttons fit on one line. Under nothing: the name fits on a line of its own.
+        short: natural + (parseFloat(getComputedStyle(line).columnGap) || 0) + acted.width - room,
+        spare: room - natural,
+      };
+    }, ".mf-media-panel");
+  const seen: Record<string, Awaited<ReturnType<typeof drawn>>> = {};
+
+  for (const one of clips) {
+    await page.setViewportSize({ width: 1440, height: 844 });
+    await page.getByRole("button", { name: new RegExp(`, ${one.title}$`) }).click();
+    await expect(captions.getByText(one.filename.replace(/\.webm$/, ".vtt"))).toBeVisible();
+    for (const width of [1440, 390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const wide of [false, true]) {
+        await wideFont(page, wide);
+        const face = `${one.title} at ${String(width)}px${wide ? " in a wide font" : ""}`;
+        const row = await drawn();
+        seen[`${one.title} ${String(width)}${wide ? " wide" : ""}`] = row;
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${face}, the page`).toBeLessThanOrEqual(0);
+        expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth), `${face}, nothing runs out of the panel`).toBeLessThanOrEqual(0);
+        expect({ past: row.past, oneLine: row.oneLine }, `${face}, the row in its panel, its two buttons on a line`).toEqual({ past: 0, oneLine: true });
+        // A pixel either side of an exact fit is the browser's to round.
+        if (row.short <= -1) expect({ under: row.under, lines: row.lines }, `${face}, the name beside its buttons`).toEqual({ under: false, lines: 1 });
+        if (row.short >= 1) expect(row.under, `${face}, the buttons under the name`).toBe(true);
+        if (row.short >= 1 && row.spare >= 1) expect(row.lines, `${face}, the name on one line of its own`).toBe(1);
+      }
+      await wideFont(page, false);
+    }
+  }
+  // Both ways are met: at 1440 the short name stands beside its buttons, and the editor's can't, in either font.
+  expect(seen["A short name 1440"]?.short, "the short name has room beside its buttons at 1440").toBeLessThanOrEqual(-1);
+  for (const face of ["An editor's name 1440", "An editor's name 1440 wide"]) {
+    expect(seen[face]?.short, `${face}: no room beside the buttons`).toBeGreaterThanOrEqual(1);
+    expect(seen[face], face).toMatchObject({ under: true, lines: 1 });
+  }
+  expect(seen["A long name 1440"]?.lines, "the long name breaks, in its panel").toBeGreaterThan(1);
+});
 // The page against its board (VM Website's AdminMedia, canvas version 82; media's rounds 2 and 3,
 // `dev plans/done/2026-11-22-media-round-2.md` and `-round-3.md`). The library's
 // answers and its pictures are stubbed here; the layout is the browser's own.

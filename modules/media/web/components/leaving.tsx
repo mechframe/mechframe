@@ -25,6 +25,18 @@ export function useHold(onHold: (held: Held | null) => void, changed: boolean, s
   }, [onHold, changed, sending]);
 }
 
+/** Whether what draws it is still on the page, for a request that outlives it: what failed there is named where its row was. */
+export function useHere() {
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  return here;
+}
+
 type LeaveQuestionProps = {
   guard: UnsavedGuard;
   /** Whether a file is going up that leaving would stop. */

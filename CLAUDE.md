@@ -10,7 +10,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-24, M5h and M35)
+## Current state (2026-12-25, M5i and M36)
 
 - **v1.0 is at 91%** (57 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
   - **The kernel is done**, K0 to K5 (#1 to #96). K2's step 9, outside sign-in, closed on staging in M5h: Google, Discord and GitHub each signed in there with the owner's keys (#235, #272, #275, #280, #285, #287; decisions 0095, 0111 to 0113; `dev plans/contracts/k2-oauth.md`); GitHub's keys were then cleared, the owner's call. Apple and Microsoft are set aside (decision 0114). Step 11, deleting an account after a 14-day grace, is in (#241, decision 0096; `dev plans/contracts/k2-lifecycle.md`). Step 10's invites are in (#251, #253, decision 0099; `dev plans/contracts/k2-invites-and-keys.md`); its API keys wait for the first thing that needs one, after v1.0.
@@ -29,10 +29,10 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.2.12 |
+  | media | 0.2.14 |
   | pages, blog, contact | 0.1.3, 0.1.12, 0.1.2 |
-  | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.10 |
-  | audio-player, featured, social | 0.1.2, 0.2.6, 0.1.2 |
+  | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.11 |
+  | audio-player, featured, social | 0.1.2, 0.2.7, 0.1.2 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.5, 0.1.5 |
   | payments, shop, downloads | 0.1.6, 0.1.9, 0.1.9 |
   | community | 0.4.3 |
@@ -42,8 +42,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - It's built in its own session (`C:\DEV\VM Website`) from MechFrame's `main`. Its checks against the boards send items here, with the owner's calls relayed.
   - Its steps 1 to 3 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
-  - **In:** #178, #179, #183, #186 to #188, #192, #196 and #197; then what the owner's uploads on staging found: files in parts (#291, #292, #293), Players' pop-ups (#294), a volume control (#295) and a song of up to 500 MB (#297, decision 0117; `dev plans/contracts/masters-in-parts.md`).
-  - **Open:** #300, a song or video goes on uploading while other admin pages are used in the same tab, and closing or reloading the tab asks (media 0.2.13, discography 0.1.11, featured 0.2.7), waiting for VM Website's measure.
+  - **In:** #178, #179, #183, #186 to #188, #192, #196 and #197; then what the owner's uploads on staging found: files in parts (#291, #292, #293), Players' pop-ups (#294), a volume control (#295), a song of up to 500 MB (#297, decision 0117; `dev plans/contracts/masters-in-parts.md`), and a song or video that goes on uploading while other admin pages are used in the same tab, where closing or reloading the tab asks (#300, ec326bcd, on VM Website's measure: media 0.2.13, discography 0.1.11, featured 0.2.7).
+  - **Open:** #304, small faults from that measure, media 0.2.14: a captioned video's long file name breaks in its Captions row (UP6) and takes a line of its own where it can't stand beside the row's two buttons (UP8), and an image that fails once its page is left is named in its note (UP7). VM Website measured all three right, UP8 at 47c8e5da; it lands on green CI.
   - **Left:** once staging has #295 to #300, the owner's upload test, then VM Website's measure of its states (the contract's §7 Live). The bucket's CORS is set, and a video of about 335 MB went up on 2026-12-23.
 - **Step 5, the Marketplace,** to its approved contract (`dev plans/contracts/marketplace.md`), has every module in:
   - payments 0.1.0 (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217);
@@ -51,8 +51,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232); 0.1.3 with shop 0.1.4, featured 0.2.3 and media 0.2.5 (#240, 35753a16, decision 0092), the side lane's: a delete can't race a new reference (`refs.find(pin=True)`, `refs.uses(deleting=True)`).
   - shop 0.1.6 (#273), the side lane's: VM Website's SP10 to SP12, shop's public reads (`dev plans/contracts/shop-public-reads.md`); shop 0.1.7 with payments 0.1.6 (#274), SP13: Stripe's Back link ends the checkout and gives its stock back (`dev plans/contracts/shop-stock-hold.md`); shop 0.1.8 (#282), prices in US format; shop 0.1.9 (#298), SP14: a guest's mails open their own order (`dev plans/contracts/shop-guest-link.md`); and discography 0.1.10 (#299), SP15: a release's id on its public card and page.
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
-- **Next, main lane** (`dev plans/2026-12-24-next-session-m5i-land-uploads-stripe.md`): land #300 on VM Website's measure, VM Website takes `main` on the owner's word, the owner's upload test, then Stripe's test keys, webhook and a test order on staging. No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
-- **Side lane** (next: `dev plans/2026-12-24-side-lane-m36-small-faults.md`): the date field's icon in dark themes, the template's keep-alive, Pillow 13.1 when it ships, then the owner's pick.
+- **Next, main lane** (`dev plans/2026-12-24-next-session-m5i-land-uploads-stripe.md`): #300 landed on 2026-12-25, and VM Website took `main` at ec326bcd (#295 to #300) in its checkout the same day; once staging has it, the owner's upload test, then Stripe's test keys, webhook and a test order on staging. No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
+- **Side lane** (M36, under way, from `dev plans/2026-12-24-side-lane-m36-small-faults.md`): the date field's icon in dark themes (#303, KS14) and the worker test that counted other tests' jobs (#306) are in; then a note's long word (#305, KS15), the template's keep-alive, Pillow 13.1 when it ships, and the owner's pick.
   - M35 (its Result: `dev plans/done/2026-12-21-side-lane-m35-land-and-pick.md`): #283, #289 (KS13) and #284 (community 0.4.3). M34: #279, #281 and #282.
   - Before: M33's #267 to #269, #273 and #274 (its Result: `dev plans/done/2026-12-17-side-lane-m33-small-faults.md`); community 0.3.0 and 0.4.0, unread counts and pins (#259, #261, decisions 0106 and 0108), on 0.1.0's channels (#214, decision 0085) and 0.2.0's direct messages (#233); words that fit any site and US dates (#260, decision 0107, SPEC 8); CI's database by `python -m tools.ci_postgres` (#261); `kernel.people` (decision 0105); the kernel's asks #245 to #250 (decisions 0079, 0100 to 0102); #240, #242 and #229 (decisions 0092, 0097 and 0090).
   - Two lanes run at once ("Two lanes", below).
@@ -61,11 +61,12 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Last Completed Task
 
-2026-12-24, Eastern (Claude Code, the owner's machine): the main lane closed, and both next prompts written.
+2026-12-25, Eastern (Claude Code, the owner's machine): #300 landed, the main lane's first job in M5i.
 
-- **Main lane, M5h** (2026-12-21 to 2026-12-24): sign-in checked on staging; #291 to #299 landed; #300 built and pushed, not landed. Decisions 0115 (amended), 0116 (pip-audit's allowlist, Pillow until 2027-01-15) and 0117; migrations `kernel_0023`, `discography_0004`, `shop_0002`.
-- **Side lane, M35** (2026-12-21): #283, #289 and #284 landed.
-- **VM Website** has MechFrame's `main` at 426a34ea deployed (kernel `dev.11`, to #294); #295 to #299 aren't taken yet.
+- **Main lane, M5i** (2026-12-25): #300 landed at ec326bcd on VM Website's measure. #304 is open: media 0.2.14, VM Website's UP6 to UP8.
+- **Main lane, M5h** (2026-12-21 to 2026-12-24): sign-in checked on staging; #291 to #299 landed; #300 built and pushed. Decisions 0115 (amended), 0116 (pip-audit's allowlist, Pillow until 2027-01-15) and 0117; migrations `kernel_0023`, `discography_0004`, `shop_0002`.
+- **Side lane:** M35 (2026-12-21) landed #283, #289 and #284. M36 landed #303 on 2026-12-25, the date field's icon in dark themes (KS14), and #306, the worker test that counted other tests' jobs; it has #305 open, a note's long word (KS15).
+- **VM Website** took `main` at ec326bcd (#295 to #300) in its checkout on 2026-12-25; before that its staging had 426a34ea (kernel `dev.11`, to #294).
 
 ## Read order
 

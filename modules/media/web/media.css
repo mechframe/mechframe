@@ -353,8 +353,15 @@ textarea.mf-input.mf-media-alt {
 
 .mf-media-poster-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+/* Its buttons stand beside the poster, and go under it only where the wider of them can't fit there:
+   on a 320px screen in a wide font the row was wider than its panel, and took every other row with it. */
+.mf-media-poster-row > .mf-media-actions {
+  flex: 1 1 0px;
 }
 
 .mf-media-poster {
@@ -367,10 +374,24 @@ textarea.mf-input.mf-media-alt {
 
 .mf-media-captions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   font-size: 0.875rem;
+}
+
+/* The captions file is named after the video's. The two buttons keep their line; a name that can't stand
+   beside them takes a line of its own and they go under it (VM Website's UP8), and one with no space in it
+   breaks where it must, as the File row's does (UP6). */
+.mf-media-captions > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-media-captions > .mf-media-actions {
+  flex: none;
 }
 
 /* The upload question's words, over the most they come to, unseen: the buttons under them stay put. */

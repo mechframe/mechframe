@@ -1295,6 +1295,51 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
     });
   }
 
+  // One that fails once its page is left is named, as a video is: a new image by its file, a new file by
+  // the image it was for (VM Website's UP7). On its own page the reason alone is enough.
+  const why = "That file isn't an image the site can read.";
+  for (const [what, label, method, path, named] of [
+    ["a new image", "Upload an image", "POST", "/api/media/admin/images", `porch.png didn't go up. ${why}`],
+    ["an image's new file", "Replace the file", "PUT", `/api/media/admin/images/${PICTURE.id}/file`, `The new file for door.png didn't go up. ${why}`],
+  ] as const) {
+    /** `what` picked and refused once `refuse` is called, so a test says where the person is by then. */
+    async function refused() {
+      let refuse: () => void = () => undefined;
+      const { router } = opened("/admin/media");
+      const answers = vi.mocked(fetch).getMockImplementation() as (request: Request) => Promise<Response>;
+      vi.mocked(fetch).mockImplementation((async (request: Request) => {
+        if (request.method !== method || new URL(request.url).pathname !== path) return answers(request);
+        await new Promise<void>((resolve) => (refuse = resolve));
+        const problem = { type: "about:blank", title: "Refused", status: 422, code: "media.bad_image", detail: why };
+        return new Response(JSON.stringify(problem), { status: 422, headers: { "content-type": "application/problem+json" } });
+      }) as typeof fetch);
+      await userEvent.click(await screen.findByRole("button", { name: /^door\.png/ }));
+      await userEvent.upload(await screen.findByLabelText(label), new File([new Uint8Array(64)], "porch.png", { type: "image/png" }));
+      expect(asksBeforeClosing()).toBe(true);
+      return {
+        router,
+        refuse: () => {
+          refuse();
+        },
+      };
+    }
+
+    it(`names ${what} that failed on the page they've gone to`, async () => {
+      const { router, refuse } = await refused();
+      await leave(router);
+      refuse();
+      expect(await screen.findByText(named)).toBeInTheDocument();
+      expect(asksBeforeClosing()).toBe(false);
+    });
+
+    it(`says only why ${what} failed while its page is open`, async () => {
+      const { refuse } = await refused();
+      refuse();
+      expect(await screen.findByText(why)).toBeInTheDocument();
+      expect(asksBeforeClosing()).toBe(false);
+    });
+  }
+
   it("asks before a replace is left for another page; Stay keeps it going and Leave anyway stops it", async () => {
     const { asked, router } = opened(`/admin/media?tab=video&video=${BARE.id}`);
     await send("Replace the file");
