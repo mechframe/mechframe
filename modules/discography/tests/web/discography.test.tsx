@@ -2341,4 +2341,32 @@ describe("leaving Music while a song is going up (the owner, 2026-12-24)", () =>
     });
     expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toMatchObject({ version: 2, title: "Pray For You!" });
   });
+
+  it("says a file is up at once, a save in its panel still waiting (CodeRabbit on #300)", async () => {
+    Bucket.held = true;
+    const TRACK = `/api/discography/admin/tracks/${T2}`;
+    const saving = later();
+    const titled = { ...silent, version: 2, title: "Pray For You!" };
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [silent], next_cursor: null, total: 1, releases: 1 } },
+      [`GET ${TRACK}`]: { status: 200, body: silent },
+      [`PUT ${TRACK}/audio`]: { status: 200, body: { ...titled, version: 3, audio: audio({ state: "processing", plays_from: null, percent: 0, stream_url: null }) } },
+      [`PATCH ${TRACK}`]: saving.answer,
+    });
+    renderApp({ path: `/admin/music/tracks?track=${T2}`, modules: [discography], session: editor, strict: true });
+    await send("Upload a file", [wav("v2.wav")]);
+    await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    act(() => {
+      put().land();
+    });
+    expect(await screen.findByText(/^The file for .* is up\. Its stream file is being made\.$/)).toBeInTheDocument();
+    // The panel takes the file in once its save is answered, as before.
+    expect(screen.queryByRole("button", { name: "Replace the file" })).toBeNull();
+    saving.give({ status: 200, body: titled });
+    expect(await screen.findByRole("button", { name: "Replace the file" })).toBeEnabled();
+  });
 });

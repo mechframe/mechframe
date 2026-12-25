@@ -383,6 +383,23 @@ describe("a file from the picker", () => {
     expect(router.state.location.pathname).toBe("/admin/featured");
   });
 
+  // Of two files, the first to land adds "and the changes…" while the second still goes: room for that from the start.
+  it("holds the room of its longest words from the start (CodeRabbit on #300)", async () => {
+    routed();
+    const { router } = await players();
+    const picker = await openPicker();
+    await choose(picker, wav("late.wav"), wav("later.wav"));
+    const first = await run(0);
+    await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
+    void router.navigate("/admin");
+    const asking = await screen.findByRole("dialog", { name: "A file is still going up" });
+    const longest = "If you leave now, it stops, and the changes you haven't saved are lost.";
+    expect(within(asking).getByText("If you leave now, it stops.").parentElement).toHaveAttribute("data-room", longest);
+    things = [ref(NEW, "late"), ...things];
+    first.resolve({ id: NEW, title: "late" });
+    expect(await within(asking).findByText(longest)).toBeInTheDocument();
+  });
+
   it("says nothing is lost when the file fails while it's asking", async () => {
     routed();
     const { router } = await players();

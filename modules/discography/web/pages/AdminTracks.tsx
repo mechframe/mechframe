@@ -130,10 +130,11 @@ export default function AdminTracks() {
     try {
       const made = await uploads.run(track.id, file, (signal, told) => replaceAudio(track.id, file, signal, told));
       if (!made) return;
+      // Said first: the panel's take waits for a save there, maybe one in a panel since left (CodeRabbit on #300).
+      toast({ tone: "success", text: `The file for ${made.title} is up. Its stream file is being made.` });
       // Its panel takes it in beside what's typed there; with none open, the next one starts from it.
       if (openPanel.current?.id === made.id) await openPanel.current.take(made);
       else remember(queryClient, made);
-      toast({ tone: "success", text: `The file for ${made.title} is up. Its stream file is being made.` });
     } catch (error) {
       const words = error instanceof Error ? failureWords(error) : "That didn't go through. Try again.";
       problemOf(track.id, `${file.name}: ${words}`);

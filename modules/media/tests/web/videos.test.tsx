@@ -635,7 +635,7 @@ function unplayable() {
 }
 
 /** The library's answers by method and path, and every request asked of it, with a form's field names and the parts a link was asked for. */
-function library(answers: Record<string, Answer>): Asked[] {
+function library(answers: Record<string, Answer | Promise<Answer>>): Asked[] {
   const asked: Asked[] = [];
   vi.stubGlobal(
     "fetch",
@@ -648,7 +648,7 @@ function library(answers: Record<string, Answer>): Asked[] {
       }
       if (path.endsWith("/parts")) entry.numbers = ((await request.clone().json()) as { numbers: number[] }).numbers;
       asked.push(entry);
-      const found = answers[`${request.method} ${path}`];
+      const found = await answers[`${request.method} ${path}`];
       if (!found) throw new TypeError("Failed to fetch");
       return new Response(found.body === undefined ? null : JSON.stringify(found.body), {
         status: found.status,
@@ -1149,7 +1149,7 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
   const replaces = `/api/media/admin/videos/${BARE.id}/uploads`;
 
   /** Media at `path` in the whole app, so a move to another page takes it away, with the library behind it. */
-  function opened(path: string, answers: Record<string, Answer> = {}) {
+  function opened(path: string, answers: Record<string, Answer | Promise<Answer>> = {}) {
     playable();
     const asked = library({
       "GET /api/media/admin/videos": { status: 200, body: { items: [CAPTIONED, BARE], next_cursor: null, no_captions: 1 } },
@@ -1222,6 +1222,27 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
     });
     expect(await screen.findByText("Two.webm is in the library.")).toBeInTheDocument();
     expect(asked.filter((each) => each.method === "POST" && each.path === "/api/media/admin/videos")).toHaveLength(2);
+    expect(asksBeforeClosing()).toBe(false);
+  });
+
+  it("lets go of the tab as soon as an upload is cancelled, its ticket still on its way (CodeRabbit on #300)", async () => {
+    let answer: (ticket: Answer) => void = () => undefined;
+    const ticket = new Promise<Answer>((done) => {
+      answer = done;
+    });
+    const { asked } = opened("/admin/media?tab=video", { [`POST ${uploads}`]: ticket });
+    await userEvent.upload(await screen.findByLabelText("Upload a video"), RECUT());
+    await vi.waitFor(() => {
+      expect(asked).toContainEqual({ method: "POST", path: uploads });
+    });
+    expect(asksBeforeClosing()).toBe(true);
+    await userEvent.click(await screen.findByRole("button", { name: /^Cancel/ }));
+    expect(asksBeforeClosing()).toBe(false);
+
+    answer({ status: 201, body: TICKET });
+    await vi.waitFor(() => {
+      expect(asked).toContainEqual({ method: "DELETE", path: `${uploads}/${TICKET.id}` });
+    });
     expect(asksBeforeClosing()).toBe(false);
   });
 

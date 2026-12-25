@@ -348,18 +348,24 @@ type Steps = {
  * false again if parts of it never came and are sent again, and `waiting` while something that dropped waits to be. */
 type Told = { sent: (bytes: number) => void; finishing: ((finishing: boolean) => void) | undefined; waiting: ((waiting: boolean) => void) | undefined };
 
-/** `send`, the tab held until the bucket has the file: from there its video is made whether anyone stays or not. */
+/** `send`, the tab held until the bucket has the file: from there its video is made whether anyone stays or not.
+ * A cancel lets go at once, though `send` may still wait for its ticket, to give it back (CodeRabbit on #300). */
 async function sendHeld(file: File, signal: AbortSignal, told: Told, steps: Steps): Promise<Video> {
   const hold = tabHold();
+  const letGo = () => {
+    hold(false);
+  };
   const finishing = (now: boolean) => {
-    hold(!now);
+    hold(!now && !signal.aborted);
     told.finishing?.(now);
   };
-  hold(true);
+  signal.addEventListener("abort", letGo, { once: true });
+  hold(!signal.aborted);
   try {
     return await send(file, signal, { ...told, finishing }, steps);
   } finally {
-    hold(false);
+    signal.removeEventListener("abort", letGo);
+    letGo();
   }
 }
 
