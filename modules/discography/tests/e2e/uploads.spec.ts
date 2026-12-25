@@ -26,11 +26,8 @@ async function cleanAtEachWidth(page: Page): Promise<void> {
   await page.setViewportSize(WIDTHS[0]);
 }
 
-test("a big WAV from the album editor goes on after a cut, holds nothing up, and plays on the site", async ({ page, browser }) => {
-  test.setTimeout(150_000);
-  const tag = randomBytes(3).toString("hex");
-  const title = `Half an hour ${tag}`;
-  const song = `The long one ${tag}`;
+/** Signed in as an editor, on a new draft's page. */
+async function newDraft(page: Page, title: string): Promise<void> {
   const editor = await makeUser(page.request, "music", { totp: true, roles: ["member", "editor"] });
   await signInTo(page, editor, "/admin/music");
   await page.getByRole("button", { name: "New release" }).click();
@@ -38,6 +35,67 @@ test("a big WAV from the album editor goes on after a cut, holds nothing up, and
   await making.getByRole("textbox", { name: "Title" }).fill(title);
   await making.getByRole("button", { name: "Make the draft" }).click();
   await expect(page).toHaveURL(/\/admin\/music\/[0-9a-f-]{36}$/);
+}
+
+/** Holds each request to `url` until its turn: `held()` waits for one, and `next()` lets the one that has waited longest go. */
+async function hold(page: Page, url: RegExp): Promise<{ held: () => Promise<void>; next: () => Promise<void> }> {
+  const waiting: (() => void)[] = [];
+  await page.route(url, async (route) => {
+    await new Promise<void>((go) => {
+      waiting.push(go);
+    });
+    await route.continue().catch(() => undefined); // cancelled meanwhile
+  });
+  const held = () => expect.poll(() => waiting.length).toBeGreaterThan(0);
+  return {
+    held,
+    next: async () => {
+      await held();
+      waiting.shift()?.();
+    },
+  };
+}
+
+test("a song's row keeps its height as it finishes and the next one starts, and the keyboard its place (VM Website's UP1 and UP2)", async ({ page }) => {
+  await newDraft(page, `Four short ones ${randomBytes(3).toString("hex")}`);
+  const files = await hold(page, /\/e2e-private\/discography\//);
+  const tracks = await hold(page, /\/tracks\/upload$/);
+  const pick = page.getByLabel("Upload tracks").and(page.locator("input"));
+  await pick.setInputFiles(["One", "Two", "Three", "Four"].map((name) => ({ name: `${name}.wav`, mimeType: "audio/wav", buffer: silentWav(1) })));
+  const row = page.locator(".mf-music-upload");
+  const under = page.getByRole("button", { name: /^Cancel (all|the rest)/ });
+  const places = async () => ({ row: (await row.boundingBox())?.height, under: (await under.boundingBox())?.y });
+
+  await page.getByRole("button", { name: "Cancel One.wav" }).focus();
+  await expect(page.getByRole("button", { name: "Cancel all 4" })).toBeVisible();
+  const going = await places();
+  await files.next();
+  await expect(row.getByText("Finishing…")).toBeVisible();
+  expect(await places()).toEqual(going);
+  await expect(page.getByRole("button", { name: "Cancel the rest" })).toBeVisible(); // it can't stop the one finishing
+  await tracks.next();
+  await expect(page.getByRole("button", { name: "Cancel Two.wav" })).toBeFocused();
+  expect(await places()).toEqual(going);
+
+  await files.held();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Cancel Three.wav" })).toBeFocused();
+  await files.next(); // Two's, cancelled
+  await files.next();
+  await expect(row.getByText("Finishing…")).toBeVisible();
+  await tracks.next();
+  await expect(page.getByRole("button", { name: "Cancel Four.wav" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Upload tracks" }).and(page.locator("button"))).toBeFocused(); // not its file field
+  await expect(page.getByRole("list", { name: "Tracks, in the order they play" }).getByRole("listitem")).toHaveCount(2);
+});
+
+test("a big WAV from the album editor goes on after a cut, holds nothing up, and plays on the site", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const tag = randomBytes(3).toString("hex");
+  const title = `Half an hour ${tag}`;
+  const song = `The long one ${tag}`;
+  await newDraft(page, title);
 
   // The second part hangs until it's cut off, then is cut off until the line is back.
   let down = true;

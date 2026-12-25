@@ -129,6 +129,13 @@ export function audioWords(audio: TrackAudio): string {
   return "No audio yet";
 }
 
+/** Why a track can't play, for the note over `page`: no audio, or an upload that failed, and why (VM Website's UP3). */
+export function silentWords(audio: TrackAudio, page: string): string {
+  const hidden = `hidden from ${page} and the site's players skip it.`;
+  if (audio.state !== "failed") return `It has no audio file or link, so it's ${hidden}`;
+  return ["The upload failed.", audio.error_words, `Until it plays, it's ${hidden}`].filter(Boolean).join(" ");
+}
+
 /** A track's state as its Status column says it. */
 export function trackState(audio: TrackAudio): { label: string; tone: "success" | "info" | "danger" } {
   if (audio.plays_from) return { label: "Live", tone: "success" };

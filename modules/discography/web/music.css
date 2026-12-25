@@ -254,6 +254,8 @@
 .mf-music-upload {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  /* As tall as its small Cancel once "Finishing…" is in its place too, so nothing under it moves. */
+  grid-template-rows: minmax(2.125rem, auto);
   gap: var(--mf-space-2);
   align-items: center;
 }

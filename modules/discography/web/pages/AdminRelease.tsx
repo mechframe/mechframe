@@ -56,6 +56,7 @@ import {
   audioWords,
   clock,
   pathOf,
+  silentWords,
   trackState,
   useApiQuery,
   type FullRelease,
@@ -78,7 +79,7 @@ import {
 } from "../editing";
 import { useFocusAfterRemoval, useRowKeys } from "../rows";
 import { Credits } from "../components/Credits";
-import { UploadRow, useMasterUploads } from "../components/Uploads";
+import { UploadRow, useMasterUploads, useUploadPlace } from "../components/Uploads";
 import "../music.css";
 import { uploadTrack } from "../sending";
 
@@ -275,7 +276,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           const next = withTracks(merged(latest, now, new Set(), fields), theirs);
           keep(theirs);
           setForm(next);
-          return send(next, theirs);
+          return send(next, theirs, again);
         }
         setConflict({ said: conflicting, theirs, mine: latest, fields });
       }
@@ -285,9 +286,15 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
         const { data: now } = await api.GET(RELEASE, { params: { path: { release_id: onto.id } } });
         if (now) {
           // The page takes them in first: with a track removed elsewhere, nothing may be left to send (cubic on #297).
-          const held = { ...onto, tracks: now.tracks };
+          // In the order this page knew, new ones last: someone's own new order, saved
+          // meanwhile, is then told from it, and asked about (CodeRabbit on #297).
+          const order = withTracks(releaseFormOf(onto), now).track_ids;
+          const held = { ...onto, tracks: order.flatMap((id) => now.tracks.filter((each) => each.id === id)) };
           remember(held);
           keep(held);
+          // The form too, at once, so a question asked next names the song on both sides.
+          formNow.current = withTracks(formNow.current, now);
+          setForm((mine) => withTracks(mine, now));
           return send(withTracks(from, now), held, true);
         }
       }
@@ -388,10 +395,12 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
       if (turn.signal.aborted) break;
       setLeft(picked.length - index);
       try {
-        const made = await uploads.run(saved.id, file, (signal, told) => uploadTrack(saved.id, file, signal, told));
-        if (!made) continue;
-        taken += 1;
-        await reread();
+        const made = await uploads.run(saved.id, file, async (signal, told) => {
+          const track = await uploadTrack(saved.id, file, signal, told);
+          await reread(); // its row stays until the tracks are read again, so nothing jumps between two songs
+          return track;
+        });
+        if (made) taken += 1;
       } catch (error) {
         problems.push(`${file.name}: ${error instanceof Error ? failureWords(error) : "It didn't go up. Try again."}`);
         setUploadProblems([...problems]);
@@ -430,6 +439,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     }
   });
 
+  const { held, cancelRef, startRef } = useUploadPlace();
   const saveLabel = live ? "Update" : "Save";
   const savedWords = live ? "The release is updated on the site." : "Saved.";
   const errorOf = (field: FormField, ...also: string[]) => checked[field] ?? fieldErrors(refused, field, ...also);
@@ -492,7 +502,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           <Attention
             tone="danger"
             what={`${silent.title} can't play`}
-            why="It has no audio file or link, so it's hidden from the release's page and the site's players skip it."
+            why={silentWords(silent.audio, "the release's page")}
             action={{ label: "Add audio", to: `/admin/music/tracks?track=${silent.id}` }}
           />
         </div>
@@ -655,6 +665,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
                   Add SoundCloud link
                 </Button>
                 <Button
+                  ref={startRef}
                   size="small"
                   icon="upload"
                   disabled={left > 0}
@@ -679,11 +690,12 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           >
             <div className="mf-music-stack">
               <p className="mf-music-hint">WAV, AIFF, FLAC, Ogg or MP3, up to 500 MB a file. Keep this page open until they're up.</p>
-              {uploading ? <UploadRow upload={uploading} more={left - 1} /> : null}
-              {uploading && left > 1 ? (
+              {uploading ? <UploadRow upload={uploading} held={held} cancelRef={cancelRef} more={left - 1} /> : null}
+              {left > 1 ? (
                 <div>
-                  <Button size="small" onClick={stopUploads}>
-                    Cancel all {left}
+                  <Button {...held} size="small" onClick={stopUploads}>
+                    {/* A song whose track is being made can't be stopped: not all of them, then (VM Website's UP1). */}
+                    {uploading && !uploading.finishing ? `Cancel all ${String(left)}` : "Cancel the rest"}
                   </Button>
                 </div>
               ) : null}

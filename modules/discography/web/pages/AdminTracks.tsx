@@ -51,13 +51,14 @@ import {
   api,
   audioWords,
   pathOf,
+  silentWords,
   trackState,
   useApiQuery,
   type AdminTrack,
   type FullTrack,
 } from "../api";
 import { Credits } from "../components/Credits";
-import { UploadRow, useMasterUploads, type MasterUpload } from "../components/Uploads";
+import { UploadRow, useMasterUploads, useUploadPlace, type MasterUpload } from "../components/Uploads";
 import { TRACK_LABELS, changed, conflictOf, merged, mineOf, rebased, said, trackBody, trackFormOf, trackProblems, type TrackForm } from "../editing";
 import "../music.css";
 import { replaceAudio } from "../sending";
@@ -202,7 +203,7 @@ export default function AdminTracks() {
           <Attention
             tone="danger"
             what={`${silent.title} can't play`}
-            why="It has no audio file or link, so it's hidden from its release's page and the site's players skip it."
+            why={silentWords(silent.audio, "its release's page")}
             action={{ label: "Add audio", to: `/admin/music/tracks?track=${silent.id}` }}
           />
         </div>
@@ -627,6 +628,7 @@ function TrackEditor({
     release: () => undefined,
   };
 
+  const { held, cancelRef, startRef } = useUploadPlace();
   const hasUpload = Boolean(audio.master_name);
   return (
     <Card title={saved.title} level={2} description={`Track ${String(saved.number)} of ${saved.release_title}`}>
@@ -668,6 +670,7 @@ function TrackEditor({
           ) : null}
           <div className="mf-music-row">
             <Button
+              ref={startRef}
               size="small"
               icon="upload"
               disabled={busy || Boolean(upload)}
@@ -699,7 +702,7 @@ function TrackEditor({
               </Button>
             ) : null}
           </div>
-          {upload ? <UploadRow upload={upload} /> : null}
+          {upload ? <UploadRow upload={upload} held={held} cancelRef={cancelRef} /> : null}
           {problem ? <p className="mf-music-error">{problem}</p> : null}
           <p className="mf-music-hint">Up to 500 MB. An upload gets a stream file and a waveform made from it. The original file is never public.</p>
         </section>

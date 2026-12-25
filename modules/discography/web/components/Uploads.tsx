@@ -2,7 +2,7 @@
 // Media draws a video's. The page holds them, not the form beside them, so a
 // long upload locks nothing, and its row is still there after another track was
 // picked and back.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { Button } from "@/kernel";
 
@@ -81,8 +81,50 @@ export function useMasterUploads(): MasterUploads {
   return { of: (key) => uploads.find((each) => each.key === key), stop, run };
 }
 
+/** What tells the page the focus is on a button that goes with an upload. */
+type Held = { onFocus: () => void; onBlur: () => void };
+
+/**
+ * The keyboard's place, kept as an upload's buttons come and go (VM Website's
+ * UP2): from one that went to the next song's Cancel, or to the button that
+ * starts an upload once it can be pressed again. A place taken elsewhere stays.
+ * `held` goes on each button that goes with an upload, `cancelRef` on the row's
+ * Cancel and `startRef` on the button that starts one.
+ */
+export function useUploadPlace(): { held: Held; cancelRef: RefObject<HTMLButtonElement | null>; startRef: RefObject<HTMLButtonElement | null> } {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
+  // Still true once the button with the focus is gone: React says no blur for one it takes away.
+  const mine = useRef(false);
+  // Any other place taken ends that, once the button is gone too. It hears each focus before `held` does.
+  useEffect(() => {
+    const elsewhere = () => {
+      mine.current = false;
+    };
+    document.addEventListener("focusin", elsewhere, true);
+    return () => {
+      document.removeEventListener("focusin", elsewhere, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (!mine.current || document.activeElement !== document.body) return;
+    const next = cancelRef.current ?? (startRef.current?.disabled ? null : startRef.current);
+    if (!next) return; // a song is finishing: the next button isn't there yet
+    next.focus({ preventScroll: true });
+  });
+  const held: Held = {
+    onFocus: () => {
+      mine.current = true;
+    },
+    onBlur: () => {
+      mine.current = false;
+    },
+  };
+  return { held, cancelRef, startRef };
+}
+
 /** A song's upload: its name, its bar, how far it's got, and Cancel until the bucket has it. */
-export function UploadRow({ upload, more = 0 }: { upload: MasterUpload; more?: number }) {
+export function UploadRow({ upload, held, cancelRef, more = 0 }: { upload: MasterUpload; held: Held; cancelRef: RefObject<HTMLButtonElement | null>; more?: number }) {
   const percent = upload.bytes ? Math.min(100, Math.round((upload.sent / upload.bytes) * 100)) : 0;
   const size = `${String(Math.max(1, Math.round(upload.bytes / 1024 ** 2)))} MB`;
   return (
@@ -91,7 +133,7 @@ export function UploadRow({ upload, more = 0 }: { upload: MasterUpload; more?: n
       {upload.finishing ? (
         <span className="mf-music-hint">Finishing…</span>
       ) : (
-        <Button size="small" aria-label={`Cancel ${upload.name}`} onClick={upload.cancel}>
+        <Button {...held} ref={cancelRef} size="small" aria-label={`Cancel ${upload.name}`} onClick={upload.cancel}>
           Cancel
         </Button>
       )}

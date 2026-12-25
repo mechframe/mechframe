@@ -20,13 +20,16 @@ async def _attention(db: AsyncSession, user: Any) -> list[attention.Item]:
     found = await service.unplayable_live(db)
     if found is not None:
         release, track = found
+        why = (
+            "its upload failed" if track.audio_state == "failed" else "it has no audio file or link"
+        )
         items.append(
             attention.Item(
                 key="discography.cant_play",
                 tone="danger",
                 what=f"{track.title} can't play",
                 why=(
-                    f"It's on {release.title}, which is live, but it has no audio file or link, "
+                    f"It's on {release.title}, which is live, but {why}, "
                     "so it's hidden from the tracklist."
                 ),
                 label="Add audio",
