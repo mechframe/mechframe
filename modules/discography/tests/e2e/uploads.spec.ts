@@ -185,7 +185,7 @@ test("Music asks before a song still going up is left, by a link or by closing t
   await asking.getByRole("button", { name: "Leave anyway" }).click();
   await expect(page).toHaveURL(/\/admin\/music\/credits$/);
   await page.goto(album); // no question now, and neither song was made
-  await expect(page.getByLabel("Upload tracks").and(page.locator("button"))).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Upload tracks" }).and(page.locator("button"))).toBeEnabled();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Tracks, in the order they play" })).toHaveCount(0);
 });
