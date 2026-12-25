@@ -167,6 +167,7 @@ function listed(release: FullRelease): AdminRelease {
 
 function card(overrides: Partial<ReleaseCard> = {}): ReleaseCard {
   return {
+    id: ID,
     title: "Unified Vibration",
     slug: "unified-vibration",
     kind: "album",

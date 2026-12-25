@@ -901,6 +901,11 @@ export interface components {
          * @description A live release as its page draws it.
          */
         LiveRelease: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Title */
             title: string;
             /** Slug */
@@ -1238,6 +1243,11 @@ export interface components {
          * @description A live release as a list shows it.
          */
         ReleaseCard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Title */
             title: string;
             /** Slug */

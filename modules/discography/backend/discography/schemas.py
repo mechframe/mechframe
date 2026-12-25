@@ -87,6 +87,8 @@ class MusicLink(Answer):
 class ReleaseCard(Answer):
     """A live release as a list shows it."""
 
+    #: What another module asks about it by, as `discography.release:<id>` (0.1.10).
+    id: Id
     title: str
     slug: str
     kind: Kind

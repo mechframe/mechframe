@@ -779,6 +779,7 @@ async def cards(db: AsyncSession, releases: Sequence[Release]) -> list[dict[str,
     tracks = await tracks_of(db, [release.id for release in releases])
     return [
         {
+            "id": str(release.id),
             "title": release.title,
             "slug": release.slug,
             "kind": release.kind,

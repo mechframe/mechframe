@@ -421,6 +421,21 @@ async def test_a_track_that_cant_play_is_missing_from_every_public_answer(
     assert f"/music/{release['slug']}/{silent.json()['slug']}</loc>" not in sitemap.text
 
 
+async def test_a_live_release_says_its_id_on_its_card_and_its_page(browser: Browser) -> None:
+    """What shop's `useProducts({ about })` asks by, `discography.release:<id>` (VM Website's SP15)."""
+    await browser.as_new("member", "editor")
+    release = await _release(browser)
+    await _linked(browser, release["id"])
+    await _publish(browser, release["id"])
+    browser.forget()
+
+    status, page = await _read(browser, release["slug"])
+    assert (status, page.get("id")) == (200, release["id"])
+    cards = (await browser.http.get(f"{API}/releases")).json()["items"]
+    [card] = [each for each in cards if each["slug"] == release["slug"]]
+    assert card.get("id") == release["id"]
+
+
 BANDCAMP_TRACK = "https://exampleband.bandcamp.com/track/one-more-time#bandcamp-track=987654321"
 BANDCAMP_ALBUM = "https://exampleband.bandcamp.com/album/weightless#bandcamp-album=1234567"
 BANDCAMP_CODE = (

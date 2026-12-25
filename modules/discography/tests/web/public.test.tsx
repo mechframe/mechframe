@@ -42,6 +42,7 @@ afterEach(() => {
 
 function card(overrides: Partial<ReleaseCard> = {}): ReleaseCard {
   return {
+    id: "c1111111-1111-4111-8111-111111111111",
     title: "Catalyst",
     slug: "catalyst",
     kind: "album",

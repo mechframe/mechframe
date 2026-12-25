@@ -1,5 +1,9 @@
 # Changelog: discography
 
+## 0.1.10
+
+- A live release says its `id`, on its card (`GET /releases`) and its page (`GET /releases/{slug}`), as its tracks do, so a site's release page can ask another module what is about it: shop's `useProducts({ about: "discography.release:<id>" })` (VM Website's SP15). No migration.
+
 ## 0.1.9
 
 - A song's file may be 500 MB, up from 60, and goes straight to the private bucket, one over 16 MB in parts (decision 0117, `dev plans/contracts/masters-in-parts.md`, approved 2026-12-24; the owner, on staging). A part that drops is sent again. Migration `discography_0004` keeps what a file's name called its new track (`file_named`), for the tags' title below.

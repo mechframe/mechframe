@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Discography",
-    "version": "0.1.9"
+    "version": "0.1.10"
   },
   "paths": {
     "/api/discography/releases": {
@@ -2715,6 +2715,11 @@
       },
       "LiveRelease": {
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
           "title": {
             "type": "string",
             "title": "Title"
@@ -2826,6 +2831,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "id",
           "title",
           "slug",
           "kind",
@@ -3657,6 +3663,11 @@
       },
       "ReleaseCard": {
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
           "title": {
             "type": "string",
             "title": "Title"
@@ -3732,6 +3743,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "id",
           "title",
           "slug",
           "kind",
