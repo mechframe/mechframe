@@ -68,7 +68,7 @@ No variables of its own. Uploads need the kernel's storage: masters go in `STORA
 - How a homepage draws featured's Releases deck and Spotlight is the site's own; shop's Buy the CD is its module's (§6).
 - A linked name's release doesn't show on the member's page until it's added to their work, and the artist line is never linked: only the Credits section's names are (`discography-link-it.md` §6).
 - A single waiting for its stream file says so only in the picker that made it: Albums and the album editor show it as a draft, with no "Live when ready" of their own (no board draws one yet). Its flag is the release's, so another upload added to it before its first stream file is made also puts it live when that one is ready.
-- An upload stops when its page is closed or reloaded, and the file is sent again from the start. Going to another of the site's pages lets it finish.
+- An upload stops when its tab is closed or reloaded, which the browser asks about first, and the file is sent again from the start. Going to another of the site's pages lets it finish, and a note there says how it went; coming back shows no row and no Cancel for it. A single sent from Players stops if Players is left while its file is being sent, so Players asks first; once the bucket has the file, the single is made all the same. Signing out loses an upload: its last step needs the account.
 - Uploads need the private bucket's CORS policy to allow PUT from the site's address, as downloads' do (0.1.9, decision 0080).
 
 ## Source and license

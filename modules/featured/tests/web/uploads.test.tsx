@@ -360,6 +360,61 @@ describe("a file from the picker", () => {
     expect(unsaved).toHaveTextContent("These players have changes that aren't saved.");
   });
 
+  // The file that lands is itself a change that isn't saved: a person pressing Stay then still presses Stay (VM Website's UP5).
+  it("keeps the question's two buttons once the file is up", async () => {
+    routed();
+    const { router } = await players();
+    const picker = await openPicker();
+    await choose(picker, wav("late.wav"));
+    const first = await run(0);
+    await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
+    void router.navigate("/admin");
+    const [stay, leave] = within(await screen.findByRole("dialog", { name: "A file is still going up" })).getAllByRole("button");
+    things = [ref(NEW, "late"), ...things];
+    first.resolve({ id: NEW, title: "late" });
+
+    const over = await screen.findByRole("dialog", { name: "No file is going up" });
+    await waitFor(() => {
+      expect(over).toHaveTextContent("If you leave now, the changes you haven't saved are lost.");
+    });
+    expect(within(over).getByRole("button", { name: "Stay" })).toBe(stay);
+    expect(within(over).getByRole("button", { name: "Leave anyway" })).toBe(leave);
+    await userEvent.click(within(over).getByRole("button", { name: "Stay" }));
+    expect(router.state.location.pathname).toBe("/admin/featured");
+  });
+
+  // Of two files, the first to land adds "and the changes…" while the second still goes: room for that from the start.
+  it("holds the room of its longest words from the start (CodeRabbit on #300)", async () => {
+    routed();
+    const { router } = await players();
+    const picker = await openPicker();
+    await choose(picker, wav("late.wav"), wav("later.wav"));
+    const first = await run(0);
+    await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
+    void router.navigate("/admin");
+    const asking = await screen.findByRole("dialog", { name: "A file is still going up" });
+    const longest = "If you leave now, it stops, and the changes you haven't saved are lost.";
+    expect(within(asking).getByText("If you leave now, it stops.").parentElement).toHaveAttribute("data-room", longest);
+    things = [ref(NEW, "late"), ...things];
+    first.resolve({ id: NEW, title: "late" });
+    expect(await within(asking).findByText(longest)).toBeInTheDocument();
+  });
+
+  it("says nothing is lost when the file fails while it's asking", async () => {
+    routed();
+    const { router } = await players();
+    const picker = await openPicker();
+    await choose(picker, wav("late.wav"));
+    const first = await run(0);
+    await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
+    void router.navigate("/admin");
+    await screen.findByRole("dialog", { name: "A file is still going up" });
+    first.reject(new Error("The upload stopped before it finished."));
+    const over = await screen.findByRole("dialog", { name: "No file is going up" });
+    // No note says how it went over the question here, so its own words are read out as they change (CodeRabbit on #300).
+    expect(within(over).getByText("Stay to see how it went.").closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
+  });
+
   it("stops what's going up when the page is left", async () => {
     routed();
     const { router } = await players();

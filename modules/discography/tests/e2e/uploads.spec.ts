@@ -46,7 +46,8 @@ async function hold(page: Page, url: RegExp): Promise<{ held: () => Promise<void
     });
     await route.continue().catch(() => undefined); // cancelled meanwhile
   });
-  const held = () => expect.poll(() => waiting.length).toBeGreaterThan(0);
+  // The server gives a ticket first, and is slow to on a busy machine.
+  const held = () => expect.poll(() => waiting.length, { timeout: 60_000 }).toBeGreaterThan(0);
   return {
     held,
     next: async () => {
@@ -156,4 +157,30 @@ test("a big WAV from the album editor goes on after a cut, holds nothing up, and
   await expect(page.getByRole("progressbar", { name: "Uploading take two.wav" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Replace the file" })).toBeEnabled();
   await expect(page.getByText(`${song}.wav`)).toBeVisible();
+});
+
+test("an album's songs go on when its page is left, where closing the tab still asks (the owner, 2026-12-24)", async ({ page }) => {
+  test.setTimeout(150_000);
+  const title = `Left going ${randomBytes(3).toString("hex")}`;
+  await newDraft(page, title);
+  const album = page.url();
+  const files = await hold(page, /\/e2e-private\/discography\//);
+  await page.getByLabel("Upload tracks").and(page.locator("input")).setInputFiles(["One", "Two"].map((name) => ({ name: `${name}.wav`, mimeType: "audio/wav", buffer: silentWav(1) })));
+  await files.held();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Credits", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/music\/credits$/);
+  await expect(page.getByRole("heading", { level: 1, name: title })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const closing = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const browsers = await closing;
+  expect(browsers.type()).toBe("beforeunload");
+  await browsers.dismiss();
+
+  await files.next();
+  await files.next();
+  await expect(page.getByText(`2 tracks are up in ${title}. Their stream files are being made.`)).toBeVisible({ timeout: 60_000 });
+  await page.goto(album); // nothing is lost with the page now, so nothing asks
+  await expect(page.getByRole("list", { name: "Tracks, in the order they play" }).getByRole("listitem")).toHaveCount(2);
 });

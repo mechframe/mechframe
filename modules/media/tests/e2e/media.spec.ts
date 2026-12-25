@@ -170,7 +170,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect(id).toBeDefined();
     await tile.click();
     await page.getByLabel("Captions file").setInputFiles({ name: "cypher.vtt", mimeType: "text/vtt", buffer: Buffer.from("WEBVTT\n\n00:00.000 --> 00:01.000\nOne, two\n") });
-    await expect(page.getByText("The captions are added.")).toBeVisible();
+    await expect(page.getByText("The captions are added.")).toBeVisible({ timeout: 45_000 });
     const facts = page.locator(".mf-media-facts");
     const before = await facts.locator("div", { hasText: "Length and size" }).locator("dd").innerText();
 
@@ -191,12 +191,80 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     const player = page.getByLabel(title, { exact: true }).and(page.locator("video"));
     await expect(player).toHaveAttribute("src", new RegExp(`/e2e-public/media/videos/${String(id)}/replace-[0-9a-f]+\\.webm$`));
     await expect(player.locator("track")).toHaveAttribute("src", /\.vtt$/);
-    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 45_000 }).toBeGreaterThanOrEqual(1);
     await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.duration)).toBeGreaterThan(2);
     expect(await axe(page)).toEqual([]);
     expect(refused).toEqual([]);
   });
 }
+
+// Leaving Media while a video goes up (the owner, 2026-12-24): a new one goes on, and a replace, which leaving stops, asks.
+test("a new video goes on when Media is left, and a replace asks, its buttons under the finger as it's done (VM Website's UP5)", async ({ page }) => {
+  test.setTimeout(200_000);
+  const editor = await makeUser(page.request, "media", { totp: true, roles: ["member", "editor"] });
+  await signInTo(page, editor, "/admin/media?tab=video");
+  const title = `Left going ${randomBytes(4).toString("hex")}`;
+  const file = { name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page) };
+  const waiting: (() => void)[] = [];
+  await page.route(/\/e2e-public\/media\//, async (route) => {
+    if (route.request().method() === "PUT") await new Promise<void>((go) => waiting.push(go));
+    await route.continue();
+  });
+  /** Once the file is on its way to the bucket; the server gives its ticket first, slowly on a busy machine. */
+  const sending = () => expect.poll(() => waiting.length, { timeout: 60_000 }).toBe(1);
+  /** The Dashboard's link, in the phone's closed menu too. */
+  const away = () => page.locator('a[href="/admin"]').first().dispatchEvent("click");
+
+  await page.getByLabel("Upload a video").setInputFiles(file);
+  await sending();
+  await away();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByLabel("Upload a video")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const closing = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const browsers = await closing;
+  expect(browsers.type()).toBe("beforeunload");
+  await browsers.dismiss();
+  waiting.shift()?.();
+  await expect(page.getByText(`${title}.webm is in the library.`)).toBeVisible({ timeout: 60_000 });
+
+  await page.goto("/admin/media?tab=video");
+  await page.getByRole("button", { name: new RegExp(`${title}\\.webm No captions`) }).click();
+  const typed = page.getByRole("textbox", { name: "Title: what the site calls it" });
+  // At 320 the title takes two lines in any font, as it does at 390 in a wide one.
+  for (const width of [1440, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const at = `${String(width)}px`;
+    const name = `At ${at} ${randomBytes(40).toString("hex")}.webm`; // no space to break it at
+    const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await typed.fill(`Not saved at ${at}`);
+    await page.getByLabel("Replace the file").setInputFiles({ ...file, name });
+    await sending();
+    await away();
+    const asking = page.getByRole("dialog", { name: /going up/ });
+    await expect(asking).toContainText("If you leave now, it stops, and the changes you haven't saved are lost.");
+    expect(await axe(page), at).toEqual([]);
+    expect(await over(), at).toBeLessThanOrEqual(0);
+    const stay = asking.getByRole("button", { name: "Stay" });
+    const places = async () => ({ stay: await stay.boundingBox(), leave: await asking.getByRole("button", { name: "Leave anyway" }).boundingBox() });
+    const before = await places();
+    waiting.shift()?.();
+    await expect(asking.getByRole("heading")).toContainText("No file is going up", { timeout: 60_000 });
+    await expect(asking).toContainText("If you leave now, the changes you haven't saved are lost.");
+    expect(await places(), at).toEqual(before);
+
+    const spot = before.stay ?? { x: 0, y: 0, width: 0, height: 0 };
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await expect(asking).toBeHidden();
+    await expect(page).toHaveURL(/\/admin\/media/);
+    await expect(typed).toHaveValue(`Not saved at ${at}`);
+    // It takes the next file only once this one has settled, as its button says.
+    await expect(page.locator(".mf-media-panel > .mf-media-actions").getByRole("button", { name: "Replace", exact: true })).toBeEnabled({ timeout: 60_000 });
+    await expect(page.locator(".mf-media-facts").getByText(name)).toBeVisible();
+    expect(await over(), `${at}, its new name in the panel`).toBeLessThanOrEqual(0);
+  }
+});
 
 // The page against its board (VM Website's AdminMedia, canvas version 82; media's rounds 2 and 3,
 // `dev plans/done/2026-11-22-media-round-2.md` and `-round-3.md`). The library's

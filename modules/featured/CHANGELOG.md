@@ -1,5 +1,9 @@
 # Changelog: featured
 
+## 0.2.7
+
+- Fixed: Players' question about a file still going up turned into the one about unsaved changes as the file landed, with "Leave without saving" where "Stay" had been: a press meant for Stay left the page and lost the list's changes (VM Website's UP5). Its two buttons stay where they are until it's answered, and only its words change, to "No file is going up" and what leaving would still lose, which a screen reader says. A file that fails meanwhile is no longer called an unsaved change there.
+
 ## 0.2.6
 
 - VM Website's board check of the pop-ups (`AdminPlayers.dc.html`, F7), with the owner's call to meet the board: 16 px between a pop-up's parts, not 20, and Upload a video (Upload a track) and Search 38 px tall, not 34. The buttons at a pop-up's foot and each row's Add stay 34. The pop-ups with no board (a placement's dates, a new player's form and its Remove step) take the same 16 px; Remove's paragraph had the browser's own margins too, 32 px over its buttons, and has none now. The boards spec measures every one of them, with the Spotlight's settings and Add track, in both themes at 1440 and 390 (cubic on #294).

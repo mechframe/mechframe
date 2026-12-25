@@ -1,5 +1,11 @@
 # Changelog: discography
 
+## 0.1.11
+
+- Added: closing or reloading the tab while a song is going up gets the browser's own question, on any of the site's pages (the owner, 2026-12-24). An album's songs and a track's new file went on when their page was left, and still do, the songs after the one on its way too; the album's hint says "Keep this tab open until they're up". A song whose track is being made isn't asked about, as it's made either way.
+- Fixed: an album's song that failed once its page was left was never told: the reason went to the page's own list. A note names it and its release now, and the one for songs that are up names the release there too.
+- Fixed: a track's panel opened again while its new file was still going up kept the old file, and its next save met a conflict. It takes the new one in beside what's typed.
+
 ## 0.1.10
 
 - A live release says its `id`, on its card (`GET /releases`) and its page (`GET /releases/{slug}`), as its tracks do, so a site's release page can ask another module what is about it: shop's `useProducts({ about: "discography.release:<id>" })` (VM Website's SP15). No migration.

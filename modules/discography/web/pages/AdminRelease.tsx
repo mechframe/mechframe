@@ -6,7 +6,7 @@
 // asks field by field (the kit's SaveConflict), and leaving with changes asks
 // first. Tracks being made into stream files are read again until they're done.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
@@ -82,6 +82,7 @@ import { Credits } from "../components/Credits";
 import { UploadRow, useMasterUploads, useUploadPlace } from "../components/Uploads";
 import "../music.css";
 import { uploadTrack } from "../sending";
+import { tabHold } from "../tab";
 
 type FormField = keyof ReleaseForm;
 
@@ -152,6 +153,14 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
   const [left, setLeft] = useState(0);
   /** The pick being sent: aborted, no file after the one on its way goes. */
   const turnNow = useRef<AbortController | null>(null);
+  /** Whether this page is still open, for its songs, which go on when it's left. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const files = useRef<HTMLInputElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const atId = useId();
@@ -381,19 +390,28 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     void navigate("/admin/music");
   }
 
-  /** Each file a track, one after another, there as soon as it's up; a file too large isn't sent at all. */
+  /**
+   * Each file a track, one after another, there as soon as it's up; a file too large isn't sent at all.
+   * They all go on when the page is left, and a note says there what its row and its list would have.
+   */
   async function upload(list: FileList | null) {
     const picked = Array.from(list ?? []);
     if (files.current) files.current.value = "";
     if (picked.length === 0) return;
-    const problems: string[] = [];
+    const problems: { name: string; why: string }[] = [];
     let taken = 0;
     const turn = new AbortController();
     turnNow.current = turn;
+    // The files after the one on its way are lost with the tab too, until they're given up.
+    const waiting = tabHold();
+    turn.signal.addEventListener("abort", () => {
+      waiting(false);
+    });
     setUploadProblems([]);
     for (const [index, file] of picked.entries()) {
       if (turn.signal.aborted) break;
       setLeft(picked.length - index);
+      waiting(index < picked.length - 1);
       try {
         const made = await uploads.run(saved.id, file, async (signal, told) => {
           const track = await uploadTrack(saved.id, file, signal, told);
@@ -402,12 +420,21 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
         });
         if (made) taken += 1;
       } catch (error) {
-        problems.push(`${file.name}: ${error instanceof Error ? failureWords(error) : "It didn't go up. Try again."}`);
-        setUploadProblems([...problems]);
+        problems.push({ name: file.name, why: error instanceof Error ? failureWords(error) : "It didn't go up. Try again." });
+        setUploadProblems(problems.map(({ name, why }) => `${name}: ${why}`));
       }
     }
     setLeft(0);
-    if (taken) toast({ tone: "success", text: taken === 1 ? "The track is up. Its stream file is being made." : `${String(taken)} tracks are up. Their stream files are being made.` });
+    const { title } = savedNow.current;
+    const where = here.current ? "" : ` in ${title}`;
+    if (taken) toast({ tone: "success", text: taken === 1 ? `The track is up${where}. Its stream file is being made.` : `${String(taken)} tracks are up${where}. Their stream files are being made.` });
+    const [first, ...others] = problems;
+    if (first && !here.current) {
+      toast({
+        tone: "danger",
+        text: others.length ? `${String(problems.length)} files didn't go up to ${title}. ${problems.map(({ name, why }) => `${name}: ${why}`).join(" ")}` : `${first.name} didn't go up to ${title}. ${first.why}`,
+      });
+    }
   }
 
   /** The file on its way and the ones after it given up; what's up already stays, and so does one whose track is being made. */
@@ -689,7 +716,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
             }
           >
             <div className="mf-music-stack">
-              <p className="mf-music-hint">WAV, AIFF, FLAC, Ogg or MP3, up to 500 MB a file. Keep this page open until they're up.</p>
+              <p className="mf-music-hint">WAV, AIFF, FLAC, Ogg or MP3, up to 500 MB a file. Keep this tab open until they're up.</p>
               {uploading ? <UploadRow upload={uploading} held={held} cancelRef={cancelRef} more={left - 1} /> : null}
               {left > 1 ? (
                 <div>

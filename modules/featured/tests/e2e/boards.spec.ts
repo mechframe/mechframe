@@ -131,6 +131,13 @@ async function boxOf(locator: Locator, what: string): Promise<{ x: number; y: nu
   return box;
 }
 
+/** A row's title is over the line under it, neither on top of the other. */
+async function titleOverLine(row: Locator, what: string): Promise<void> {
+  const title = await boxOf(row.locator(".mf-featured-title"), `${what}'s title`);
+  const line = await boxOf(row.locator(".mf-featured-line"), `${what}'s line`);
+  expect.soft(line.y, `${what}'s line is under its title`).toBeGreaterThanOrEqual(title.y + title.height);
+}
+
 /** The space between each part of a pop-up and the next, all read at once: a dialog moves as it grows. */
 const gapsIn = (dialog: Locator) =>
   dialog.locator(".mf-featured-stack").evaluate((node) => {
@@ -162,6 +169,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       ] as const) {
         expect.soft(await styleOf(part), `${what} ${at}`).toEqual({ size: "14px", line: "normal" });
       }
+      await titleOverLine(list.getByRole("listitem").filter({ hasText: "Hook It Up" }), `Hook It Up ${at}`);
 
       // F2 and F4: the settings' facts and note, and the foot right under the switch's row.
       await page.getByRole("button", { name: "Spotlight settings" }).click();
@@ -184,6 +192,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await styleOf(hint), at).toEqual({ size: "14px", line: "normal" });
       // Its list first: the dialog grows and moves up as that comes, between one place read and the next.
       await expect(picker.getByText("[Track title]")).toBeVisible();
+      await titleOverLine(picker.getByRole("listitem").filter({ hasText: "[Track title]" }), `[Track title] ${at}`);
       expect.soft(await gapsIn(picker), `Add track ${at}`).toEqual([16, 16, 16]);
       expect.soft((await boxOf(upload, "Upload a track")).height, `Upload a track ${at}`).toBeCloseTo(38, 0);
       expect.soft((await boxOf(upload, "Upload a track")).y, at).toBeLessThan((await boxOf(picker.getByRole("searchbox"), "the search")).y);

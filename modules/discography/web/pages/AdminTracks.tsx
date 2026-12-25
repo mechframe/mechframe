@@ -115,7 +115,6 @@ export default function AdminTracks() {
   const toast = useToast();
   const uploads = useMasterUploads();
   const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
-  const taker = useRef<Taker | null>(null);
 
   function problemOf(id: string, words: string | null) {
     setProblems((now) => {
@@ -131,10 +130,11 @@ export default function AdminTracks() {
     try {
       const made = await uploads.run(track.id, file, (signal, told) => replaceAudio(track.id, file, signal, told));
       if (!made) return;
-      // Its panel takes it in beside what's typed there; with none open, the next one starts from it.
-      if (taker.current?.id === made.id) await taker.current.take(made);
-      else remember(queryClient, made);
+      // Said first: the panel's take waits for a save there, maybe one in a panel since left (CodeRabbit on #300).
       toast({ tone: "success", text: `The file for ${made.title} is up. Its stream file is being made.` });
+      // Its panel takes it in beside what's typed there; with none open, the next one starts from it.
+      if (openPanel.current?.id === made.id) await openPanel.current.take(made);
+      else remember(queryClient, made);
     } catch (error) {
       const words = error instanceof Error ? failureWords(error) : "That didn't go through. Try again.";
       problemOf(track.id, `${file.name}: ${words}`);
@@ -282,7 +282,6 @@ export default function AdminTracks() {
               upload={uploads.of(picked)}
               problem={problems.get(picked) ?? null}
               onFile={(track, file) => void replace(track, file)}
-              taker={taker}
             />
           ) : (
             <Card title="A track" level={2}>
@@ -297,6 +296,8 @@ export default function AdminTracks() {
 
 /** The open panel's way to take in what an upload answered. */
 type Taker = { id: string; take: (track: FullTrack) => Promise<void> };
+/** The panel open now, there's one at most: a file outlives the page it was picked on, and lands in the panel as it's opened again. */
+const openPanel: { current: Taker | null } = { current: null };
 
 /** A track an answer brought, kept for every read of it; one read since, and newer, stays. */
 function remember(queryClient: QueryClient, track: FullTrack) {
@@ -313,7 +314,6 @@ type Uploading = {
   /** Why the last one didn't go up. */
   problem: string | null;
   onFile: (track: FullTrack, file: File) => void;
-  taker: RefObject<Taker | null>;
 };
 
 type Switching = {
@@ -357,7 +357,6 @@ function TrackEditor({
   upload,
   problem,
   onFile,
-  taker: takerRef,
 }: { server: FullTrack; notice: ReactNode; onGone: () => void } & Switching & Uploading) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -556,9 +555,9 @@ function TrackEditor({
   }
   // Let go of in the same step: a panel that closes does so before the next one, opened with it, says it's here.
   useLayoutEffect(() => {
-    takerRef.current = { id: saved.id, take };
+    openPanel.current = { id: saved.id, take };
     return () => {
-      takerRef.current = null;
+      openPanel.current = null;
     };
   });
 

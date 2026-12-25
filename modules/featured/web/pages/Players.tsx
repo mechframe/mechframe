@@ -90,12 +90,43 @@ function without(drafts: Record<string, Draft>, key: string): Record<string, Dra
   return Object.fromEntries(Object.entries(drafts).filter(([each]) => each !== key));
 }
 
-/** The question a move away asks while a file is on its way: leaving stops it. */
-function StillGoing({ guard, changed }: { guard: UnsavedGuard; changed: boolean }) {
-  if (!guard.asking) return null;
+/** The question a move away waits on. One that began with a file is about it until it's answered, though it's up meanwhile. */
+function LeaveQuestion({ guard, sending, changed }: { guard: UnsavedGuard; sending: boolean; changed: boolean }) {
+  const [aboutFile, setAboutFile] = useState(false);
+  const file = guard.asking && (aboutFile || sending);
+  if (file !== aboutFile) setAboutFile(file);
+  return file ? <StillGoing guard={guard} sending={sending} changed={changed} /> : <UnsavedDialog guard={guard} what="These players" several />;
+}
+
+/**
+ * Words that may change while the question is open, over the most they come to
+ * (`room`, or what they began as), unseen. So neither takes more or fewer lines,
+ * in any font or width, and the buttons under them stay put.
+ */
+function Words({ children, room = children }: { children: string; room?: string }) {
+  const [most] = useState(room);
   return (
-    <Dialog title="A file is still going up" onClose={guard.stay}>
-      <p className="mf-dialog-lead">If you leave now, it stops{changed ? ", and the changes you haven't saved are lost" : ""}.</p>
+    <span className="mf-featured-asking" data-room={most}>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/**
+ * The question while a file is on its way: leaving stops it. Its two buttons stay
+ * where they are until it's answered, and only its words change once it's up: a
+ * press meant for Stay must never be a leave (VM Website's UP5).
+ */
+function StillGoing({ guard, sending, changed }: { guard: UnsavedGuard; sending: boolean; changed: boolean }) {
+  const lost = "the changes you haven't saved are lost";
+  return (
+    <Dialog title={<Words>{sending ? "A file is still going up" : "No file is going up"}</Words>} onClose={guard.stay}>
+      <p className="mf-dialog-lead" aria-live="polite">
+        {/* A file that lands is a change too, so the words can grow, most of all with another still going (cubic and CodeRabbit on #300). */}
+        <Words room={`If you leave now, it stops, and ${lost}.`}>
+          {sending ? `If you leave now, it stops${changed ? `, and ${lost}` : ""}.` : changed ? `If you leave now, ${lost}.` : "Stay to see how it went."}
+        </Words>
+      </p>
       <div className="mf-dialog-actions">
         <Button variant="primary" onClick={guard.stay}>
           Stay
@@ -603,7 +634,7 @@ export default function Players() {
           setConflict(null);
         }}
       />
-      {uploads.sending ? <StillGoing guard={guard} changed={count > 0} /> : <UnsavedDialog guard={guard} what="These players" several />}
+      <LeaveQuestion guard={guard} sending={uploads.sending} changed={count > 0} />
       {settings ? (
         <SlotSettings
           slot={settings === "new" ? null : settings}
