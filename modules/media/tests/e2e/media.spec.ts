@@ -243,6 +243,13 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
       const edge = line.closest(within)?.getBoundingClientRect().right ?? 0;
       return { past: Math.max(0, Math.round(line.getBoundingClientRect().right - edge), Math.round((remove?.right ?? 0) - edge)), oneLine: replace?.top === remove?.top };
     }, ".mf-media-panel");
+  /** A wide font on everything, or off again: Verdana here and DejaVu Sans on Linux, where a row that fits in a narrower one doesn't. */
+  const wideFont = (on: boolean) =>
+    page.evaluate((wide) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }');
+      document.adoptedStyleSheets = wide ? [sheet] : [];
+    }, on);
   const typed = page.getByRole("textbox", { name: "Title: what the site calls it" });
   // At 320 the title takes two lines in any font, as it does at 390 in a wide one.
   for (const width of [1440, 390, 360, 320]) {
@@ -275,9 +282,16 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
     await expect(page.locator(".mf-media-panel > .mf-media-actions").getByRole("button", { name: "Replace", exact: true })).toBeEnabled({ timeout: 60_000 });
     await expect(page.locator(".mf-media-facts").getByText(name)).toBeVisible();
     await expect(captions.getByText(name.replace(/\.webm$/, ".vtt"))).toBeVisible();
-    expect(await over(), `${at}, its new name in the panel`).toBeLessThanOrEqual(0);
-    expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth), `${at}, nothing runs out of the panel`).toBeLessThanOrEqual(0);
-    expect(await row(), `${at}, the captions row`).toEqual({ past: 0, oneLine: true });
+    // In the theme's font, then in a wide one, as the harness's is on Linux: there the Poster row was wider than a
+    // 320px panel and took every row with it, so its buttons go under the poster where they can't stand beside it.
+    for (const wide of [false, true]) {
+      await wideFont(wide);
+      const face = wide ? `${at} in a wide font` : at;
+      expect(await over(), `${face}, its new name in the panel`).toBeLessThanOrEqual(0);
+      expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth), `${face}, nothing runs out of the panel`).toBeLessThanOrEqual(0);
+      expect(await row(), `${face}, the captions row`).toEqual({ past: 0, oneLine: true });
+    }
+    await wideFont(false);
   }
 });
 

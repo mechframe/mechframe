@@ -353,8 +353,15 @@ textarea.mf-input.mf-media-alt {
 
 .mf-media-poster-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+/* Its buttons stand beside the poster, and go under it only where the wider of them can't fit there:
+   on a 320px screen in a wide font the row was wider than its panel, and took every other row with it. */
+.mf-media-poster-row > .mf-media-actions {
+  flex: 1 1 0px;
 }
 
 .mf-media-poster {

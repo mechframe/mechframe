@@ -3,6 +3,7 @@
 ## 0.2.14
 
 - Fixed: a video with captions and a long file name with no space in it still made its panel, and the page, wider than the window: the Captions row names the file too, and didn't break it (VM Website's UP6). It breaks there now, as in the File row, and Replace and Remove keep their line.
+- Fixed: on a 320px screen in a wide font, a video's Poster row was wider than its panel and took every row under it past the panel's edge: its two buttons couldn't go under the poster. They do now, only where the wider of them can't stand beside it; everywhere else the row is as it was. CI's font found it, through UP6's own test, which now measures in a wide font too.
 - Fixed: an image that failed to go up once its page was left said only why, not which file (VM Website's UP7). Its note names it now, as a video's does: "porch.png didn't go up. …" for a new image, and "The new file for door.png didn't go up. …" for a replace, by the image it was for. On its own page the note is as it was.
 - No migration, and no new kernel.
 
