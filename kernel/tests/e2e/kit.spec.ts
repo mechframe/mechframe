@@ -155,6 +155,54 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
       if (theme === "vibrant-mindz") expect(fills.field).toBe(canvas);
     });
 
+    // KS14 (VM Website, 2026-12-23): Chromium draws a date field's calendar icon for the field's
+    // colour scheme, dark lines for a light one, so a dark theme's field that doesn't say it's dark
+    // has them nearly black on its fill. Measured as drawn (WCAG 1.4.11): the field's words take
+    // the fill's colour for the measure, and the icon is all that's left inside its edge.
+    test("a date field's calendar icon reaches 3:1 against the field's fill", async ({ page }) => {
+      await open(page, theme, canvas);
+      const field = page.locator(".mf-admin-look [data-kit-date]");
+      await field.scrollIntoViewIfNeeded();
+      await field.evaluate((element) => {
+        if (!(element instanceof HTMLElement)) throw new Error("no date field in the admin look");
+        element.style.color = getComputedStyle(element).backgroundColor;
+      });
+      const shot = (await field.screenshot()).toString("base64");
+      // Read in a blank page: a site's own pages load no image from a data: address (the kernel's CSP).
+      const reader = await page.context().newPage();
+      const best = await reader.evaluate(async (png) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const sheet = document.createElement("canvas");
+        sheet.width = image.width;
+        sheet.height = image.height;
+        const brush = sheet.getContext("2d");
+        if (!brush) throw new Error("No 2D canvas.");
+        brush.drawImage(image, 0, 0);
+        // Inside the field's edge and clear of its rounded corners.
+        const inset = 8;
+        const { data } = brush.getImageData(inset, inset, image.width - 2 * inset, image.height - 2 * inset);
+        const luminance = (at: number) => {
+          const linear = (part: number) => {
+            const c = part / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * linear(data[at] ?? 0) + 0.7152 * linear(data[at + 1] ?? 0) + 0.0722 * linear(data[at + 2] ?? 0);
+        };
+        // The first pixel is the fill: the words are at the field's start, in the fill's colour.
+        const fill = luminance(0);
+        let most = 1;
+        for (let at = 0; at < data.length; at += 4) {
+          const [high, low] = [luminance(at), fill].sort((x, y) => y - x) as [number, number];
+          most = Math.max(most, (high + 0.05) / (low + 0.05));
+        }
+        return most;
+      }, shot);
+      await reader.close();
+      expect(best).toBeGreaterThanOrEqual(3);
+    });
+
     // The boards' alert (VM Website's AdminMedia, canvas version 82; media's round 3): its "what"
     // 16px in 600 and its "why" 14px, both at the browser's normal line height, 3px apart, inside
     // 16px by 18px, so the box is those two lines and nothing more.
