@@ -317,3 +317,47 @@ test("Add track: a big track whose connection drops is a single in Music, is add
   await expect(listener.getByRole("region", { name: "Player" }).getByRole("button", { name: `Pause ${title}` })).toBeVisible({ timeout: 20_000 });
   await visitor.close();
 });
+
+// The file that lands is itself a change that isn't saved, so on a phone the words go from one line to two.
+test("the question's buttons stay under the finger as the track goes in, on a phone (VM Website's UP5)", async ({ page }) => {
+  const admin = await makeUser(page.request, "players", { totp: true, roles: ["member", "admin"] });
+  const tag = randomBytes(3).toString("hex");
+  await signInTo(page, admin, "/admin");
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage", exact: true }).click();
+  await playerTaking(page, `Pressed late ${tag}`, ["Tracks"]);
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    const at = `${String(width)}px`;
+    let land = (): void => undefined;
+    const held = new Promise<void>((done) => {
+      land = done;
+    });
+    await page.route(/\/e2e-private\/discography\//, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Add track" }).click();
+    const picker = page.getByRole("dialog", { name: "Add track" });
+    await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: `At ${at} ${tag}.wav`, mimeType: "audio/wav", buffer: silentWav(1) });
+    await expect(picker.getByRole("listitem").filter({ hasText: `At ${at} ${tag}.wav` })).toBeVisible();
+    await picker.getByRole("button", { name: "Done" }).click();
+    await page.evaluate(() => {
+      history.back();
+    });
+    const asking = page.getByRole("dialog", { name: /going up/ });
+    await expect(asking).toContainText("If you leave now, it stops.");
+    const stay = asking.getByRole("button", { name: "Stay" });
+    const places = async () => ({ stay: await stay.boundingBox(), leave: await asking.getByRole("button", { name: "Leave anyway" }).boundingBox() });
+    const before = await places();
+    land();
+    await expect(asking).toContainText("If you leave now, the changes you haven't saved are lost.");
+    expect(await places(), at).toEqual(before);
+    await stay.click();
+    await expect(asking).toBeHidden();
+    await expect(page).toHaveURL(/\/admin\/featured/);
+    const bar = page.getByRole("region", { name: "Changes not saved" });
+    await bar.getByRole("button", { name: "Save and go live" }).click();
+    await expect(bar).toBeHidden();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});

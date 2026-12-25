@@ -40,6 +40,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Unified Vibration's own id, beside Catalyst's. */
+const UNIFIED = "c2222222-2222-4222-8222-222222222222";
+
 function card(overrides: Partial<ReleaseCard> = {}): ReleaseCard {
   return {
     id: "c1111111-1111-4111-8111-111111111111",
@@ -95,7 +98,7 @@ describe("discography's public surface", () => {
     const sent = routed({
       "GET /api/discography/releases": (request) =>
         new URL(request.url).searchParams.get("cursor")
-          ? { status: 200, body: { items: [card({ title: "Unified Vibration", slug: "unified-vibration", year: 2024, track_count: 15, tracklist_to_come: false })], next_cursor: null } }
+          ? { status: 200, body: { items: [card({ id: UNIFIED, title: "Unified Vibration", slug: "unified-vibration", year: 2024, track_count: 15, tracklist_to_come: false })], next_cursor: null } }
           : { status: 200, body: { items: [card()], next_cursor: "c1" } },
     });
     renderWithKernel(<Releases />);
@@ -124,7 +127,7 @@ describe("discography's public surface", () => {
     const line = { title: "Hook It Up", slug: "hook-it-up", number: 2, duration_ms: 200_000, explicit: false, plays_from: "soundcloud", stream_url: null, soundcloud_url: "https://soundcloud.com/vm/hook-it-up", soundcloud_kind: "track", has_lyrics: false, path: "/music/uv/hook-it-up" };
     const release = { title: "Unified Vibration", slug: "uv", artist_line: "Vibrant Mindz", cover: null, path: "/music/uv" };
     const sent = routed({
-      "GET /api/discography/releases": { status: 200, body: { items: [card({ title: "Unified Vibration" }), card()], next_cursor: null } },
+      "GET /api/discography/releases": { status: 200, body: { items: [card({ id: UNIFIED, title: "Unified Vibration" }), card()], next_cursor: null } },
       "GET /api/discography/tracks": { status: 200, body: { items: [{ ...line, id: "t-2", release }, { ...line, id: "t-1", title: "Gather Around", number: 1, release }] } },
     });
     function Players() {
@@ -149,7 +152,7 @@ describe("discography's public surface", () => {
 
   it("answers an empty selection as nothing, asking no one, so an empty deck shows no albums staff didn't choose (Codex on #159)", async () => {
     const sent = routed({
-      "GET /api/discography/releases": { status: 200, body: { items: [card({ title: "Unified Vibration" }), card()], next_cursor: null } },
+      "GET /api/discography/releases": { status: 200, body: { items: [card({ id: UNIFIED, title: "Unified Vibration" }), card()], next_cursor: null } },
     });
     function Empty() {
       const deck = useReleases({ ids: [] });

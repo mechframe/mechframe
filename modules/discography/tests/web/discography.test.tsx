@@ -231,7 +231,7 @@ const admin = testUser({ roles: ["member", "admin"], second_factor: true, permis
 describe("the site's music", () => {
   it("lists the live releases with their label, and the artist's links", async () => {
     routed({
-      "GET /api/discography/releases": { status: 200, body: { items: [card(), card({ title: "Catalyst", slug: "catalyst", explicit: false, tracklist_to_come: true, path: "/music/catalyst" })], next_cursor: null } },
+      "GET /api/discography/releases": { status: 200, body: { items: [card(), card({ id: "c2222222-2222-4222-8222-222222222222", title: "Catalyst", slug: "catalyst", explicit: false, tracklist_to_come: true, path: "/music/catalyst" })], next_cursor: null } },
       "GET /api/discography/links": { status: 200, body: { items: [{ platform: "soundcloud", label: "SoundCloud", url: "https://soundcloud.com/vibrantmindz" }] } },
     });
     renderApp({ path: "/music", modules: [discography] });

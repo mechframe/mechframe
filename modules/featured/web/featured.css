@@ -295,6 +295,21 @@
 }
 
 /* The dialogs. */
+/* Words that change while their question is open, over the most they come to, unseen: the buttons under them stay put. */
+.mf-featured-words {
+  display: grid;
+}
+
+.mf-featured-words::before {
+  content: attr(data-room);
+  visibility: hidden;
+}
+
+.mf-featured-words::before,
+.mf-featured-words > span {
+  grid-area: 1 / 1;
+}
+
 .mf-featured-search {
   display: flex;
   flex-wrap: wrap;

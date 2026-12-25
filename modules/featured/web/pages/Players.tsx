@@ -6,7 +6,7 @@
 // is in the address (`?slot=`), as the Dashboard's links name it. A file uploaded
 // from the picker (`refs.upload`, 0.2.1) joins its player's list once it's in.
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
@@ -104,17 +104,14 @@ function LeaveQuestion({ guard, sending, changed }: { guard: UnsavedGuard; sendi
  * press meant for Stay must never be a leave (VM Website's UP5).
  */
 function StillGoing({ guard, sending, changed }: { guard: UnsavedGuard; sending: boolean; changed: boolean }) {
-  // Its words may come to fewer lines than they did. They keep the room they had, so the buttons under them don't move.
-  const words = useRef<HTMLParagraphElement>(null);
-  useLayoutEffect(() => {
-    const box = words.current;
-    if (box) box.style.minHeight = `${String(box.getBoundingClientRect().height)}px`;
-  });
   const lost = "the changes you haven't saved are lost";
+  // The most its words will come to, as the file that lands is a change too: that room is theirs from
+  // the start, or on a phone the buttons move as one line becomes two (cubic on #300).
+  const [room] = useState(changed ? `If you leave now, it stops, and ${lost}.` : `If you leave now, ${lost}.`);
   return (
     <Dialog title={sending ? "A file is still going up" : "Nothing is going up any more"} onClose={guard.stay}>
-      <p ref={words} className="mf-dialog-lead">
-        {sending ? `If you leave now, it stops${changed ? `, and ${lost}` : ""}.` : changed ? `If you leave now, ${lost}.` : "Stay to see how it went."}
+      <p className="mf-dialog-lead mf-featured-words" data-room={room}>
+        <span>{sending ? `If you leave now, it stops${changed ? `, and ${lost}` : ""}.` : changed ? `If you leave now, ${lost}.` : "Stay to see how it went."}</span>
       </p>
       <div className="mf-dialog-actions">
         <Button variant="primary" onClick={guard.stay}>
