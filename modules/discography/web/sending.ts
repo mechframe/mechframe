@@ -6,6 +6,7 @@
 import { ApiProblem, UploadStopped, sendFile } from "@/kernel";
 
 import { api, MAX_MASTER_BYTES, NOT_AUDIO, TOO_LARGE, type FullTrack } from "./api";
+import { tabHold } from "./tab";
 
 /** What an upload tells the page as it goes. */
 export type Told = {
@@ -49,6 +50,21 @@ function ticketFor(file: File, signal: AbortSignal) {
   });
 }
 
+/** `sendMaster`, the tab held until the bucket has the file: from there its track is made whether anyone stays or not. */
+async function sendHeld(file: File, signal: AbortSignal, told: Told, make: (uploadId: string) => Promise<FullTrack | undefined>): Promise<FullTrack> {
+  const hold = tabHold();
+  const finishing = (now: boolean) => {
+    hold(!now);
+    told.finishing?.(now);
+  };
+  hold(true);
+  try {
+    return await sendMaster(file, signal, { ...told, finishing }, make);
+  } finally {
+    hold(false);
+  }
+}
+
 /** `file` sent, and what `make` answers for its ticket. Refused here when it's too large, before anything is sent. */
 async function sendMaster(file: File, signal: AbortSignal, told: Told, make: (uploadId: string) => Promise<FullTrack | undefined>): Promise<FullTrack> {
   if (file.size > MAX_MASTER_BYTES) throw refusal(413, "discography.too_large", TOO_LARGE);
@@ -87,7 +103,7 @@ async function sendMaster(file: File, signal: AbortSignal, told: Told, make: (up
 
 /** A new track at the end of the release from `file`. */
 export function uploadTrack(releaseId: string, file: File, signal: AbortSignal, told: Told): Promise<FullTrack> {
-  return sendMaster(
+  return sendHeld(
     file,
     signal,
     told,
@@ -97,7 +113,7 @@ export function uploadTrack(releaseId: string, file: File, signal: AbortSignal, 
 
 /** A new master for the track: the old stream plays until the new one is ready. */
 export function replaceAudio(trackId: string, file: File, signal: AbortSignal, told: Told): Promise<FullTrack> {
-  return sendMaster(
+  return sendHeld(
     file,
     signal,
     told,
@@ -107,5 +123,5 @@ export function replaceAudio(trackId: string, file: File, signal: AbortSignal, t
 
 /** A single in Music from `file` (0.1.6): a draft that goes live once its stream file is made. */
 export function uploadSingle(file: File, signal: AbortSignal, told: Told): Promise<FullTrack> {
-  return sendMaster(file, signal, told, async (upload_id) => (await api.POST("/api/discography/admin/singles", { body: { upload_id } })).data);
+  return sendHeld(file, signal, told, async (upload_id) => (await api.POST("/api/discography/admin/singles", { body: { upload_id } })).data);
 }

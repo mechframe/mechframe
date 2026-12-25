@@ -57,7 +57,7 @@ Decisions 0080, 0081 and 0115; `uploads-in-parts.md`; media's `videos.py` and `v
 - **End to end:** a WAV of over 16 MB, one part cut once, becomes a single that plays.
 - **VM Website measures** Music's two pages with the percent. Measured 2026-12-24 at 64241969: the row's height held as a song finishes (UP1), the keyboard's place kept as Cancel goes (UP2) and a failed upload's reason in the note over the page (UP3) were added after it.
 - **Live, the owner:** a WAV of 60 to 100 MB on staging, played on the site.
-- **Leaving during an upload** (the owner's pick, 2026-12-24, discography 0.1.11 and media 0.2.13): Music's two pages and Media ask first, in the words the Players page has ("A file is still going up"), and leaving stops what's going. One guard a page: the router asks one blocker, the last one drawn. A question that began with a file keeps its two buttons until it's answered, in Players too (featured 0.2.7; VM Website's UP5).
+- **Leaving during an upload** (the owner's picks, 2026-12-24: "Ask first" for a closed tab, then "Carry on" for another page; discography 0.1.11 and media 0.2.13): new songs, new images and videos, and a new file for a track go on when another of the site's pages is opened, with a note there once they're up or have failed. The browser asks before the tab is closed or reloaded, on any page. What leaving does stop asks first, "A file is still going up": a video's replace in Media, and Players' uploads. One guard a page: the router asks one blocker, the last one drawn. A question that began with a file keeps its two buttons until it's answered (featured 0.2.7; VM Website's UP5).
 
 ## 8. For the owner
 

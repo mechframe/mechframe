@@ -15,6 +15,8 @@
    room for both, the panel level with the grid (media's round 2). */
 .mf-media-layout {
   display: grid;
+  /* Never wider than the page: a replace's long file name stretched it on a 320px screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 

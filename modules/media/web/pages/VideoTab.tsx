@@ -69,12 +69,12 @@ export function useVideoUploads(onMade: (video: Video) => void) {
   useEffect(() => {
     made.current = onMade;
   });
-  // Leaving the page stops them, as it says before it's left: their rows and Cancel go with it.
-  const going = useRef(new Set<AbortController>());
+  // They go on when the page is left, their rows gone with it: a note there names what failed.
+  const here = useRef(true);
   useEffect(() => {
-    const live = going.current;
+    here.current = true;
     return () => {
-      for (const controller of live) controller.abort();
+      here.current = false;
     };
   }, []);
 
@@ -94,7 +94,6 @@ export function useVideoUploads(onMade: (video: Video) => void) {
     setTooLarge(null);
     const key = `${file.name}-${String(Date.now())}-${String(Math.random())}`;
     const controller = new AbortController();
-    going.current.add(controller);
     setUploads((now) => [
       ...now,
       {
@@ -129,9 +128,8 @@ export function useVideoUploads(onMade: (video: Video) => void) {
       made.current(video);
       toast({ tone: "success", text: `${video.filename} is in the library.` });
     } catch (error) {
-      if (!controller.signal.aborted) toast({ tone: "danger", text: failure(error) });
+      if (!controller.signal.aborted) toast({ tone: "danger", text: here.current ? failure(error) : `${file.name} didn't go up. ${failure(error)}` });
     } finally {
-      going.current.delete(controller);
       forget(key);
     }
   }
@@ -329,7 +327,7 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
       </div>
       {asking?.aboutFile ? (
         <StillGoing
-          sending={held?.sending ? 1 : 0}
+          sending={held?.sending ?? false}
           changed={held?.changed ?? false}
           act="open the other video"
           go="Open it anyway"

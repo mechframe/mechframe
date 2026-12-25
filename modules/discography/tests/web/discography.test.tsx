@@ -19,6 +19,19 @@ import discography from "../../web/module.web";
 import { playsWords } from "../../web/widgets/PlaysCard";
 import { Bucket, TICKET, UPLOADS, fakeBucket, put, ticket } from "./bucket";
 
+// An upload outlives its page and holds the tab: one a test leaves going would hold it in the next test too.
+const holds = vi.hoisted(() => new Set<(holds: boolean) => void>());
+vi.mock("../../web/tab", async (original) => {
+  const real = await original<{ tabHold: () => (holds: boolean) => void }>();
+  return {
+    tabHold: () => {
+      const hold = real.tabHold();
+      holds.add(hold);
+      return hold;
+    },
+  };
+});
+
 type Answer = { status: number; body?: unknown };
 type Answers = Record<string, Answer | ((request: Request) => Answer | Promise<Answer>)>;
 
@@ -71,6 +84,8 @@ function later() {
 beforeEach(fakeBucket);
 
 afterEach(() => {
+  for (const hold of holds) hold(false);
+  holds.clear();
   vi.unstubAllGlobals();
 });
 
@@ -2167,155 +2182,163 @@ describe("leaving Music while a song is going up (the owner, 2026-12-24)", () =>
     return closing.defaultPrevented;
   }
 
-  const question = (name = "A file is still going up") => screen.findByRole("dialog", { name });
+  /** The page at `path` left for the Dashboard, with nothing asked. */
+  async function leave(router: ReturnType<typeof renderApp>["router"]) {
+    void router.navigate("/admin");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin");
+      expect(document.querySelector("input[type=file]")).toBeNull(); // drawn until the Dashboard's code is here
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }
 
-  it("asks before an album is left, counting its files, and leaving stops them all", async () => {
+  it("goes on with an album's songs on another page, where a closed tab still asks, and says once they're up", async () => {
     Bucket.held = true;
-    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: full() } });
+    const last = later();
+    let made = 0;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`POST ${ONE}/tracks/upload`]: () => ((made += 1) === 1 ? { status: 201, body: fullTrack({ title: "One" }) } : last.answer()),
+    });
     const { router } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor, strict: true });
     await screen.findByLabelText("Upload tracks", { selector: "input" });
     expect(asksBeforeClosing()).toBe(false);
     await send("Upload tracks", [wav("One.wav"), wav("Two.wav")]);
-
     expect(asksBeforeClosing()).toBe(true);
-    void router.navigate("/admin");
-    const asking = await question("2 files are still going up");
-    expect(asking).toHaveTextContent("If you leave now, they stop.");
-    await userEvent.click(within(asking).getByRole("button", { name: "Stay" }));
-    expect(put().aborted).toBe(false);
-    expect(router.state.location.pathname).toBe(`/admin/music/${ID}`);
 
-    void router.navigate("/admin");
-    await userEvent.click(within(await question("2 files are still going up")).getByRole("button", { name: "Leave anyway" }));
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/admin");
-      expect(put().aborted).toBe(true);
-      expect(sent.some((each) => each.method === "DELETE" && each.url.endsWith(`/uploads/${TICKET}`))).toBe(true);
+    await leave(router);
+    expect(put().aborted).toBe(false);
+    expect(asksBeforeClosing()).toBe(true);
+    act(() => {
+      put().land();
     });
-    expect(asksBeforeClosing()).toBe(false);
-    expect(Bucket.puts).toHaveLength(1); // the second never starts
+    await waitFor(() => {
+      expect(Bucket.puts).toHaveLength(2);
+    });
+    expect(asksBeforeClosing()).toBe(true);
+    act(() => {
+      put(1).land();
+    });
+    // In the bucket, its track is made whether the tab is there or not.
+    await waitFor(() => {
+      expect(made).toBe(2);
+      expect(asksBeforeClosing()).toBe(false);
+    });
+    last.give({ status: 201, body: fullTrack({ title: "Two" }) });
+    expect(await screen.findByText(`2 tracks are up in ${full().title}. Their stream files are being made.`)).toBeInTheDocument();
   });
 
-  // A person pressing Stay as the last file goes in still presses Stay (VM Website's UP5).
-  it("says an album's unsaved fields are lost too, and keeps its two buttons once the file is up", async () => {
+  it("asks before the tab closes between two songs, while the first one's track is being made", async () => {
+    Bucket.held = true;
+    const first = later();
+    routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: first.answer });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+    await send("Upload tracks", [wav("One.wav"), wav("Two.wav")]);
+    act(() => {
+      put().land();
+    });
+    expect(await screen.findByText("Finishing…")).toBeInTheDocument();
+    expect(asksBeforeClosing()).toBe(true);
+    // Given up, the second one is nothing to lose, though the first one's track is still being made.
+    await userEvent.click(screen.getByRole("button", { name: "Cancel the rest" }));
+    expect(asksBeforeClosing()).toBe(false);
+    first.give({ status: 201, body: fullTrack({ title: "One" }) });
+    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
+    expect(Bucket.puts).toHaveLength(1);
+  });
+
+  it("lets the tab go once an album's songs are cancelled", async () => {
+    Bucket.held = true;
+    routed({ [`GET ${ONE}`]: { status: 200, body: full() } });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+    await send("Upload tracks", [wav("One.wav"), wav("Two.wav")]);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel all 2" }));
+    await waitFor(() => {
+      expect(asksBeforeClosing()).toBe(false);
+    });
+    expect(Bucket.puts).toHaveLength(1);
+  });
+
+  // The page's own list of what didn't go up goes with the page.
+  for (const [what, names, said] of [
+    ["the song that didn't go up", ["One.wav"], `One.wav didn't go up to ${full().title}. That isn't audio this site reads.`],
+    ["every song that didn't", ["One.wav", "Two.wav"], `2 files didn't go up to ${full().title}. One.wav: That isn't audio this site reads. Two.wav: That isn't audio this site reads.`],
+  ] as const) {
+    it(`names ${what} on the page they've gone to`, async () => {
+      Bucket.held = true;
+      routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: problem(415, "discography.not_audio", { detail: "That isn't audio this site reads." }) });
+      const { router } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor, strict: true });
+      await send("Upload tracks", names.map(wav));
+      await leave(router);
+      for (const nth of names.keys()) {
+        await waitFor(() => {
+          expect(Bucket.puts).toHaveLength(nth + 1);
+        });
+        act(() => {
+          put(nth).land();
+        });
+      }
+      const note = await screen.findByText(said);
+      expect(note.closest("[aria-live]")).toHaveAttribute("aria-live", "assertive");
+      expect(asksBeforeClosing()).toBe(false);
+    });
+  }
+
+  it("says what failed in the album's list alone while its page is open", async () => {
+    routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: problem(415, "discography.not_audio", { detail: "That isn't audio this site reads." }) });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor, strict: true });
+    await send("Upload tracks", [wav("One.wav")]);
+    expect(await screen.findByRole("list", { name: "Files that didn't go up" })).toHaveTextContent("One.wav: That isn't audio this site reads.");
+    expect(screen.queryByText(/didn't go up/)).toBeNull();
+  });
+
+  it("asks about an album's unsaved fields alone, and leaving without them keeps its song going", async () => {
     Bucket.held = true;
     routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: { status: 201, body: fullTrack({ title: "One" }) } });
     const { router } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
     await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "!");
     await send("Upload tracks", [wav("One.wav")]);
     void router.navigate("/admin");
-    const asking = await question();
-    expect(asking).toHaveTextContent("If you leave now, it stops, and the changes you haven't saved are lost.");
-    const [stay, leave] = within(asking).getAllByRole("button");
-    act(() => {
-      put().land();
-    });
-    const over = await question("No file is going up");
-    expect(over).toHaveTextContent("If you leave now, the changes you haven't saved are lost.");
-    expect(within(over).getByRole("button", { name: "Stay" })).toBe(stay);
-    expect(within(over).getByRole("button", { name: "Leave anyway" })).toBe(leave);
-
-    await userEvent.click(within(over).getByRole("button", { name: "Stay" }));
-    expect(router.state.location.pathname).toBe(`/admin/music/${ID}`);
-    // The next question began with no file, so it offers the save.
-    void router.navigate("/admin");
-    expect(await question("You have changes that aren't saved")).toHaveTextContent("This release has changes that aren't saved.");
-  });
-
-  // An album's song that fails is told in a list behind the question, with no note over it (CodeRabbit on #300).
-  it("has its words read out as they change, a song that failed included", async () => {
-    Bucket.held = true;
-    routed({ [`GET ${ONE}`]: { status: 200, body: full() }, [`POST ${ONE}/tracks/upload`]: problem(415, "discography.not_audio", { detail: "That isn't audio this site reads." }) });
-    const { router } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
-    await send("Upload tracks", [wav("One.wav")]);
-    void router.navigate("/admin");
-    await question();
-    act(() => {
-      put().land();
-    });
-    const words = await within(await question("No file is going up")).findByText("Stay to see how it went.");
-    expect(words.closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
-  });
-
-  it("asks nothing for the last song once it's in the bucket, and its track is made after the page is left", async () => {
-    Bucket.held = true;
-    let answer: (value: Answer) => void = () => undefined;
-    routed({
-      [`GET ${ONE}`]: { status: 200, body: full() },
-      [`POST ${ONE}/tracks/upload`]: () =>
-        new Promise<Answer>((resolve) => {
-          answer = resolve;
-        }),
-    });
-    const { router } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
-    await send("Upload tracks", [wav("One.wav")]);
-    act(() => {
-      put().land();
-    });
-    expect(await screen.findByText("Finishing…")).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(asksBeforeClosing()).toBe(false);
-    });
-    void router.navigate("/admin");
+    const asking = await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+    expect(asking).toHaveTextContent("This release has changes that aren't saved.");
+    await userEvent.click(within(asking).getByRole("button", { name: "Leave without saving" }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/admin");
     });
-    answer({ status: 201, body: fullTrack({ title: "One" }) });
-    expect(await screen.findByText("The track is up. Its stream file is being made.")).toBeInTheDocument();
-  });
-
-  // The router asks one blocker, the last one drawn: whichever panel Tracks shows, exactly one asks.
-  for (const [where, to] of [
-    ["its own track's panel", `/admin/music/tracks?track=${T2}`],
-    ["another track's panel", `/admin/music/tracks?track=${T1}`],
-    ["a track that can't be read", "/admin/music/tracks?track=99999999-9999-4999-8999-999999999999"],
-    ["no track", "/admin/music/tracks"],
-  ] as const) {
-    it(`asks before Tracks is left with ${where} open`, async () => {
-      Bucket.held = true;
-      routed({
-        [LIST]: { status: 200, body: { items: [track(), silent], next_cursor: null, total: 2, releases: 1 } },
-        [`GET /api/discography/admin/tracks/${T2}`]: { status: 200, body: silent },
-        [`GET /api/discography/admin/tracks/${T1}`]: { status: 200, body: fullTrack() },
-      });
-      const { router } = renderApp({ path: `/admin/music/tracks?track=${T2}`, modules: [discography], session: editor, strict: true });
-      await send("Upload a file", [wav("v2.wav")]);
-      await act(() => router.navigate(to));
-
-      expect(asksBeforeClosing()).toBe(true);
-      void router.navigate("/admin");
-      await userEvent.click(within(await question()).getByRole("button", { name: "Stay" }));
-      expect(put().aborted).toBe(false);
-      void router.navigate("/admin");
-      await userEvent.click(within(await question()).getByRole("button", { name: "Leave anyway" }));
-      await waitFor(() => {
-        expect(router.state.location.pathname).toBe("/admin");
-        expect(put().aborted).toBe(true);
-      });
-    });
-  }
-
-  it("says so when a track's file is done while it's asking, and leaves the choice", async () => {
-    Bucket.held = true;
-    const TRACK = `/api/discography/admin/tracks/${T2}`;
-    routed({
-      [LIST]: { status: 200, body: { items: [silent], next_cursor: null, total: 1, releases: 1 } },
-      [`GET ${TRACK}`]: { status: 200, body: silent },
-      [`PUT ${TRACK}/audio`]: { status: 200, body: { ...silent, version: 2, audio: audio({ state: "processing", plays_from: null, percent: 0, stream_url: null }) } },
-    });
-    const { router } = renderApp({ path: `/admin/music/tracks?track=${T2}`, modules: [discography], session: editor });
-    await send("Upload a file", [wav("v2.wav")]);
-    void router.navigate("/admin");
-    await question();
+    expect(put().aborted).toBe(false);
     act(() => {
       put().land();
     });
-    const over = await question("No file is going up");
-    expect(over).toHaveTextContent("Stay to see how it went.");
-    expect(within(over).getByRole("button", { name: "Leave anyway" })).toBeInTheDocument();
-    await userEvent.click(within(over).getByRole("button", { name: "Stay" }));
-    expect(router.state.location.pathname).toBe("/admin/music/tracks");
+    expect(await screen.findByText(`The track is up in ${full().title}. Its stream file is being made.`)).toBeInTheDocument();
+  });
+
+  it("goes on with a track's new file, and its panel, opened again meanwhile, takes it in", async () => {
+    Bucket.held = true;
+    const TRACK = `/api/discography/admin/tracks/${T2}`;
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [silent], next_cursor: null, total: 1, releases: 1 } },
+      [`GET ${TRACK}`]: { status: 200, body: silent },
+      [`PUT ${TRACK}/audio`]: { status: 200, body: { ...silent, version: 2, audio: audio({ state: "processing", plays_from: null, percent: 0, stream_url: null }) } },
+      [`PATCH ${TRACK}`]: { status: 200, body: { ...silent, version: 3, title: "Pray For You!" } },
+    });
+    const { router } = renderApp({ path: `/admin/music/tracks?track=${T2}`, modules: [discography], session: editor, strict: true });
+    await send("Upload a file", [wav("v2.wav")]);
+    await leave(router);
+    expect(put().aborted).toBe(false);
+    expect(asksBeforeClosing()).toBe(true);
+
+    await act(() => router.navigate(`/admin/music/tracks?track=${T2}`));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "!");
+    act(() => {
+      put().land();
+    });
     expect(await screen.findByText(`The file for ${silent.title} is up. Its stream file is being made.`)).toBeInTheDocument();
+    expect(asksBeforeClosing()).toBe(true); // the title, typed and not saved
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Pray For You!");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toMatchObject({ version: 2, title: "Pray For You!" });
   });
 });

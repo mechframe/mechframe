@@ -2,10 +2,12 @@
 
 ## 0.2.13
 
-- Added: Media asks before a video still going up is left (the owner, 2026-12-24): "A file is still going up. If you leave now, it stops", with Stay and Leave anyway, for another admin page, and the browser's own question for a closed tab or a reload. Leaving then stops it, where it went on with no row and no Cancel. A file already in the bucket isn't asked about, as its video is made either way. Its two buttons stay where they are until it's answered: once the last file is up, only its words change, to "No file is going up" and what leaving would still lose (VM Website's UP5).
+- Added: closing or reloading the tab while an image or a video is going up gets the browser's own question, on any of the site's pages (the owner, 2026-12-24). A new one goes on when Media is left, as before, and a video that fails then is named in its note. A video already in the bucket isn't asked about, as it's made either way.
+- Added: Media asks before a video's replace still going up is left, which stops it: "A file is still going up. If you leave now, it stops", with Stay and Leave anyway. Its two buttons stay where they are until it's answered: once the file is up, only its words change, to "No file is going up" and what leaving would still lose (VM Website's UP5).
 - Fixed: a replace still going up was cancelled without a word when another video was opened, when the Images tab was, or when another upload finished and opened its video. Another video asks first now, and the other two leave the replace alone. A title or link typed but not saved is kept over the Images tab too.
 - Fixed: alt text typed but not saved was lost without a question when the page was left from the Video tab with a video open. With no video open the question was drawn inside the hidden Images tab: nothing showed, and the page took no click until Escape (VM Website's measure). The page asks one question for both tabs.
 - Fixed: "This video's title and link has changes that aren't saved" says "have" (VM Website's V9).
+- Fixed: on a 320px screen, a replace's long file name made the page a few pixels wider than the screen.
 
 ## 0.2.12
 

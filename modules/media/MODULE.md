@@ -61,6 +61,7 @@ None of its own. Uploads need the kernel's public bucket: `STORAGE_PUBLIC_BUCKET
 
 - A video's delete waits for a player's save that places it only with featured 0.2.3 or later, which pins what it stores (decision 0092). With an older featured, the video can be deleted all the same as the player is saved, and the player then shows nothing in its place. Upgrade featured with media. A manifest's `conflicts` names modules, not versions, so nothing stops the older pair.
 - No audio or documents. Videos are kept as uploaded: no transcoding, resizing, live streams or resumable uploads; one captions file each, in the site's language.
+- An upload stops when its tab is closed or reloaded, which the browser asks about first. Going to another of the site's pages lets a new image or video finish, and a note there says how it went; a video's replace stops with its panel, so Media asks before it's left. Signing out loses an upload: its last step needs the account.
 - No crops, focal points or sizes made on request.
 - No folders or tags in the library.
 - An image's replace deletes its old files after its commit; a video's, a day later, so a page already open plays the old file to its end. One whose delete fails stays in the bucket, unreachable.

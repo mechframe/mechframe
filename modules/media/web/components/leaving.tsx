@@ -1,7 +1,8 @@
-// The question Media asks before a file on its way is lost with the page (the
-// owner, 2026-12-24), in featured's words for its Players page. The router asks
-// one blocker, the last one drawn, so the page asks for every panel: each tells
-// it what it holds (`useHold`), and one guard answers for them all.
+// The question Media asks before a video's new file is lost with the panel that
+// sends it (the owner, 2026-12-24), in featured's words for its Players page. A
+// new video goes on when the page is left, so nothing is asked about one. The
+// router asks one blocker, the last one drawn, so the page asks for every panel:
+// each tells it what it holds (`useHold`), and one guard answers for them all.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button, Dialog, UnsavedDialog, type UnsavedGuard } from "@/kernel";
@@ -26,23 +27,23 @@ export function useHold(onHold: (held: Held | null) => void, changed: boolean, s
 
 type LeaveQuestionProps = {
   guard: UnsavedGuard;
-  /** The files that leaving would stop. */
-  sending: number;
+  /** Whether a file is going up that leaving would stop. */
+  sending: boolean;
   /** What has changes that aren't saved; blank for nothing. */
   what: string;
   several?: boolean;
 };
 
-/** The question a move away waits on: the files still going up first, as leaving stops them, then what isn't saved. */
+/** The question a move away waits on: the file still going up first, as leaving stops it, then what isn't saved. */
 export function LeaveQuestion({ guard, sending, what, several = false }: LeaveQuestionProps) {
-  // One that began with a file is about files until it's answered, whatever is done meanwhile.
-  const [aboutFiles, setAboutFiles] = useState(false);
-  const files = guard.asking && (aboutFiles || sending > 0);
-  if (files !== aboutFiles) setAboutFiles(files);
+  // One that began with a file is about it until it's answered, whatever is done meanwhile.
+  const [aboutFile, setAboutFile] = useState(false);
+  const file = guard.asking && (aboutFile || sending);
+  if (file !== aboutFile) setAboutFile(file);
   // What was being saved keeps its name until the move goes on.
   const [named, setNamed] = useState({ what, several });
   if (what && what !== named.what) setNamed({ what, several });
-  if (!files) return <UnsavedDialog guard={guard} what={named.what} several={named.several} />;
+  if (!file) return <UnsavedDialog guard={guard} what={named.what} several={named.several} />;
   return <StillGoing sending={sending} changed={what !== ""} act="leave" go="Leave anyway" onStay={guard.stay} onGo={guard.leave} />;
 }
 
@@ -61,9 +62,9 @@ function Words({ children, room = children }: { children: string; room?: string 
 }
 
 type StillGoingProps = {
-  sending: number;
+  sending: boolean;
   changed: boolean;
-  /** What would stop them, after "If you", and the button that does it. */
+  /** What would stop it, after "If you", and the button that does it. */
   act: string;
   go: string;
   onStay: () => void;
@@ -71,19 +72,18 @@ type StillGoingProps = {
 };
 
 /**
- * The question while files go up. Its two buttons stay where they are until it's
- * answered, and only its words change as the last file is up: a press meant for
+ * The question while a file goes up. Its two buttons stay where they are until it's
+ * answered, and only its words change once the file is up: a press meant for
  * Stay must never be the other one (VM Website's UP5).
  */
 export function StillGoing({ sending, changed, act, go, onStay, onGo }: StillGoingProps) {
-  const title = sending === 0 ? "No file is going up" : sending === 1 ? "A file is still going up" : `${String(sending)} files are still going up`;
   const lost = "the changes you haven't saved are lost";
   return (
-    <Dialog title={<Words>{title}</Words>} onClose={onStay}>
+    <Dialog title={<Words>{sending ? "A file is still going up" : "No file is going up"}</Words>} onClose={onStay}>
       <p className="mf-dialog-lead">
         <Words>
-          {sending > 0
-            ? `If you ${act} now, ${sending === 1 ? "it stops" : "they stop"}${changed ? `, and ${lost}` : ""}.`
+          {sending
+            ? `If you ${act} now, it stops${changed ? `, and ${lost}` : ""}.`
             : changed
               ? `If you ${act} now, ${lost}.`
               : "Stay to see how it went."}

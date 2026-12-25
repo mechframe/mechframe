@@ -159,71 +159,28 @@ test("a big WAV from the album editor goes on after a cut, holds nothing up, and
   await expect(page.getByText(`${song}.wav`)).toBeVisible();
 });
 
-test("Music asks before a song still going up is left, by a link or by closing the tab (the owner, 2026-12-24)", async ({ page }) => {
-  await newDraft(page, `Left alone ${randomBytes(3).toString("hex")}`);
+test("an album's songs go on when its page is left, where closing the tab still asks (the owner, 2026-12-24)", async ({ page }) => {
+  test.setTimeout(150_000);
+  const title = `Left going ${randomBytes(3).toString("hex")}`;
+  await newDraft(page, title);
   const album = page.url();
   const files = await hold(page, /\/e2e-private\/discography\//);
   await page.getByLabel("Upload tracks").and(page.locator("input")).setInputFiles(["One", "Two"].map((name) => ({ name: `${name}.wav`, mimeType: "audio/wav", buffer: silentWav(1) })));
   await files.held();
 
+  await page.getByRole("navigation").getByRole("link", { name: "Credits", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/music\/credits$/);
+  await expect(page.getByRole("heading", { level: 1, name: title })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const closing = page.waitForEvent("dialog");
   await page.close({ runBeforeUnload: true });
   const browsers = await closing;
   expect(browsers.type()).toBe("beforeunload");
   await browsers.dismiss();
 
-  const away = page.getByRole("navigation").getByRole("link", { name: "Credits", exact: true });
-  await away.click();
-  const asking = page.getByRole("dialog", { name: "2 files are still going up" });
-  await expect(asking).toContainText("If you leave now, they stop.");
-  await cleanAtEachWidth(page);
-  await asking.getByRole("button", { name: "Stay" }).click();
-  await expect(asking).toBeHidden();
-  expect(page.url()).toBe(album);
-  await expect(page.getByRole("progressbar", { name: "Uploading One.wav" })).toBeVisible();
-
-  await away.click();
-  await asking.getByRole("button", { name: "Leave anyway" }).click();
-  await expect(page).toHaveURL(/\/admin\/music\/credits$/);
-  await page.goto(album); // no question now, and neither song was made
-  await expect(page.getByRole("button", { name: "Upload tracks" }).and(page.locator("button"))).toBeEnabled();
-  await expect(page.getByRole("progressbar")).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Tracks, in the order they play" })).toHaveCount(0);
-});
-
-test("the question's buttons stay under the pointer as the last song goes in (VM Website's UP5)", async ({ page }) => {
-  test.setTimeout(150_000);
-  await newDraft(page, `Pressed late ${randomBytes(3).toString("hex")}`);
-  const album = page.url();
-  const files = await hold(page, /\/e2e-private\/discography\//);
-  const typed = page.getByRole("textbox", { name: "Artist line" });
-  // At 320 the title takes two lines in any font, as it does at 390 in a wide one.
-  for (const size of [...WIDTHS, { width: 320, height: 800 }]) {
-    await page.setViewportSize(size);
-    const at = `${String(size.width)}px`;
-    await typed.fill(`Not saved at ${at}`);
-    await page.getByLabel("Upload tracks").and(page.locator("input")).setInputFiles({ name: `At ${at}.wav`, mimeType: "audio/wav", buffer: silentWav(1) });
-    await files.held();
-    await page.evaluate(() => {
-      history.back(); // the browser's Back asks as a link does
-    });
-    const asking = page.getByRole("dialog");
-    await expect(asking).toContainText("If you leave now, it stops, and the changes you haven't saved are lost.");
-    const stay = asking.getByRole("button", { name: "Stay" });
-    const leave = asking.getByRole("button", { name: /^Leave/ });
-    const places = async () => ({ stay: await stay.boundingBox(), leave: await leave.boundingBox() });
-    const before = await places();
-    await files.next();
-    await expect(asking.getByRole("heading")).not.toHaveText("A file is still going up", { timeout: 60_000 });
-    expect(await places(), at).toEqual(before);
-    await expect(asking).toContainText("No file is going up");
-    await expect(asking).toContainText("If you leave now, the changes you haven't saved are lost.");
-
-    const spot = before.stay ?? { x: 0, y: 0, width: 0, height: 0 };
-    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-    await expect(asking).toBeHidden();
-    expect(page.url(), at).toBe(album);
-    await expect(typed).toHaveValue(`Not saved at ${at}`);
-    await expect(page.getByRole("progressbar")).toHaveCount(0, { timeout: 60_000 }); // its track is made
-  }
+  await files.next();
+  await files.next();
+  await expect(page.getByText(`2 tracks are up in ${title}. Their stream files are being made.`)).toBeVisible({ timeout: 60_000 });
+  await page.goto(album); // nothing is lost with the page now, so nothing asks
+  await expect(page.getByRole("list", { name: "Tracks, in the order they play" }).getByRole("listitem")).toHaveCount(2);
 });

@@ -2,7 +2,9 @@
 
 ## 0.1.11
 
-- Added: an album's page and Tracks ask before a song still going up is left (the owner, 2026-12-24): "A file is still going up. If you leave now, it stops", or how many, with Stay and Leave anyway, for another admin page, and the browser's own question for a closed tab or a reload. Leaving then stops them and starts none of the files after them, where they went on with no row and no Cancel. A song whose track is being made isn't asked about, as it's made either way. Its two buttons stay where they are until it's answered: once the last file is up, only its words change, to "No file is going up" and what leaving would still lose, which a screen reader says (VM Website's UP5).
+- Added: closing or reloading the tab while a song is going up gets the browser's own question, on any of the site's pages (the owner, 2026-12-24). An album's songs and a track's new file went on when their page was left, and still do, the songs after the one on its way too; the album's hint says "Keep this tab open until they're up". A song whose track is being made isn't asked about, as it's made either way.
+- Fixed: an album's song that failed once its page was left was never told: the reason went to the page's own list. A note names it and its release now, and the one for songs that are up names the release there too.
+- Fixed: a track's panel opened again while its new file was still going up kept the old file, and its next save met a conflict. It takes the new one in beside what's typed.
 
 ## 0.1.10
 

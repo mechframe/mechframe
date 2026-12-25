@@ -8,6 +8,7 @@
 import { ApiProblem, type PartLink, UploadStopped, sendFile } from "@/kernel";
 
 import { api, type Video, type VideoTicket } from "../api";
+import { tabHold } from "./tab";
 
 export const VIDEO_ACCEPT = "video/mp4,video/webm";
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
@@ -347,6 +348,21 @@ type Steps = {
  * false again if parts of it never came and are sent again, and `waiting` while something that dropped waits to be. */
 type Told = { sent: (bytes: number) => void; finishing: ((finishing: boolean) => void) | undefined; waiting: ((waiting: boolean) => void) | undefined };
 
+/** `send`, the tab held until the bucket has the file: from there its video is made whether anyone stays or not. */
+async function sendHeld(file: File, signal: AbortSignal, told: Told, steps: Steps): Promise<Video> {
+  const hold = tabHold();
+  const finishing = (now: boolean) => {
+    hold(!now);
+    told.finishing?.(now);
+  };
+  hold(true);
+  try {
+    return await send(file, signal, { ...told, finishing }, steps);
+  } finally {
+    hold(false);
+  }
+}
+
 /** A file checked, sent straight to the bucket on a ticket and made into a video by `make`. */
 async function send(file: File, signal: AbortSignal, told: Told, steps: Steps): Promise<Video> {
   const { type, measured, frame } = await check(file, signal);
@@ -399,7 +415,7 @@ export async function uploadVideo(
   finishing?: (finishing: boolean) => void,
   waiting?: (waiting: boolean) => void,
 ): Promise<Video> {
-  return send(file, signal, { sent, finishing, waiting }, {
+  return sendHeld(file, signal, { sent, finishing, waiting }, {
     ticket: async (type) => (await api.POST("/api/media/admin/videos/uploads", { body: { filename: file.name, content_type: type, size: file.size } })).data,
     links: async (uploadId, numbers) =>
       (await api.POST("/api/media/admin/videos/uploads/{upload_id}/parts", { params: { path: { upload_id: uploadId } }, body: { numbers } })).data?.links,
@@ -423,7 +439,7 @@ export async function replaceVideo(
   waiting?: (waiting: boolean) => void,
 ): Promise<Video> {
   const path = { video_id: id };
-  return send(file, signal, { sent, finishing, waiting }, {
+  return sendHeld(file, signal, { sent, finishing, waiting }, {
     ticket: async (type) =>
       (await api.POST("/api/media/admin/videos/{video_id}/uploads", { params: { path }, body: { filename: file.name, content_type: type, size: file.size } })).data,
     links: async (uploadId, numbers) =>

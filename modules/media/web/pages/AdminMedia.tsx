@@ -82,12 +82,12 @@ export default function AdminMedia() {
   // "Fix the first": with the filter on and nothing picked, the first without alt text is open.
   const shown = selected ?? (onlyMissing ? (items[0]?.id ?? null) : null);
 
-  // One question for the page: both tabs' panels, and the videos on their way. A file already in the
-  // bucket isn't counted, as its video is made whether anyone stays or not.
-  const sending = videos.uploads.filter((each) => !each.finishing).length + (videoHeld?.sending ? 1 : 0);
+  // One question for the page: both tabs' panels, and a video's new file, which goes with its panel.
+  // New images and videos go on when the page is left, so nothing is asked about them.
+  const sending = videoHeld?.sending ?? false;
   const imageChanged = imageHeld?.changed ?? false;
   const videoChanged = videoHeld?.changed ?? false;
-  const guard = useUnsavedGuard(imageChanged || videoChanged || sending > 0, async () => {
+  const guard = useUnsavedGuard(imageChanged || videoChanged || sending, async () => {
     for (const each of [imageHeld, videoHeld]) {
       const why = each?.changed ? await each.save() : null;
       if (why !== null) return why;
