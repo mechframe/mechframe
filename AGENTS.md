@@ -29,7 +29,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.2.13 |
+  | media | 0.2.14 |
   | pages, blog, contact | 0.1.3, 0.1.12, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.11 |
   | audio-player, featured, social | 0.1.2, 0.2.7, 0.1.2 |
@@ -43,6 +43,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - Its steps 1 to 3 are done. The iPhone Safari check of the player waits for the site's deploy with audio uploads (the owner, 2026-11-28).
 - **Step 2b** is `dev plans/contracts/video-and-players.md` (asks C, P1 and P2).
   - **In:** #178, #179, #183, #186 to #188, #192, #196 and #197; then what the owner's uploads on staging found: files in parts (#291, #292, #293), Players' pop-ups (#294), a volume control (#295), a song of up to 500 MB (#297, decision 0117; `dev plans/contracts/masters-in-parts.md`), and a song or video that goes on uploading while other admin pages are used in the same tab, where closing or reloading the tab asks (#300, ec326bcd, on VM Website's measure: media 0.2.13, discography 0.1.11, featured 0.2.7).
+  - **Open:** #304, two small faults from that measure, media 0.2.14: a captioned video's long file name breaks in its Captions row (UP6), and an image that fails once its page is left is named in its note (UP7); waiting for VM Website's measure.
   - **Left:** once staging has #295 to #300, the owner's upload test, then VM Website's measure of its states (the contract's §7 Live). The bucket's CORS is set, and a video of about 335 MB went up on 2026-12-23.
 - **Step 5, the Marketplace,** to its approved contract (`dev plans/contracts/marketplace.md`), has every module in:
   - payments 0.1.0 (#211, decision 0086), with 0.1.1 to 0.1.4, VM Website's board parity (#213, #215, #216, #217);

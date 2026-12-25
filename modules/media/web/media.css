@@ -373,6 +373,17 @@ textarea.mf-input.mf-media-alt {
   font-size: 0.875rem;
 }
 
+/* The captions file is named after the video's: a name with no space in it breaks where it must,
+   as the File row's does, and the two buttons keep their line (VM Website's UP6). */
+.mf-media-captions > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-media-captions > .mf-media-actions {
+  flex: none;
+}
+
 /* The upload question's words, over the most they come to, unseen: the buttons under them stay put. */
 .mf-media-asking {
   display: grid;

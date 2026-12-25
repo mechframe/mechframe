@@ -28,7 +28,7 @@ import {
 } from "@/kernel";
 
 import { LIBRARY, useApiQuery, type Image } from "../api";
-import { LeaveQuestion, useHold, type Held } from "../components/leaving";
+import { LeaveQuestion, useHere, useHold, type Held } from "../components/leaving";
 import { useLibrary } from "../components/library";
 import { Picture } from "../components/Picture";
 import { ACCEPT, deleteImage, describeImage, replaceImage, tooLarge, uploadImage } from "../components/upload";
@@ -77,6 +77,8 @@ export default function AdminMedia() {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  // A new image goes on when the page is left: what fails by then is named, as a video is (VM Website's UP7).
+  const here = useHere();
   const items = library.items;
   const missing = library.missing;
   // "Fix the first": with the filter on and nothing picked, the first without alt text is open.
@@ -123,7 +125,8 @@ export default function AdminMedia() {
       choose(image.id);
       toast({ tone: "success", text: `${image.filename} is in the library.` });
     } catch (error) {
-      toast({ tone: "danger", text: error instanceof ApiProblem ? error.detail : "The upload didn't go through. Try again." });
+      const why = error instanceof ApiProblem ? error.detail : "The upload didn't go through. Try again.";
+      toast({ tone: "danger", text: here.current ? why : `${file.name} didn't go up. ${why}` });
     } finally {
       setUploading(false);
     }
@@ -316,6 +319,8 @@ function Panel({ id, onHold, onGone, onChanged }: PanelProps) {
   // The version a draft was typed against: a refresh meanwhile mustn't turn it
   // into a save over another's change (CodeRabbit on #116).
   const [base, setBase] = useState<number | null>(null);
+  // A new file goes on when the panel is left: one that fails by then is named by its image.
+  const here = useHere();
   const image = one.data;
   const dirty = alt !== null || decorative !== null;
   useHold(onHold, dirty, false, saveDraft);
@@ -387,7 +392,8 @@ function Panel({ id, onHold, onGone, onChanged }: PanelProps) {
       await settle(await replaceImage(image, file));
       toast({ tone: "success", text: "Replaced: every page that places it shows the new file." });
     } catch (error) {
-      toast({ tone: "danger", text: error instanceof ApiProblem ? error.detail : "The replace didn't go through. Try again." });
+      const why = error instanceof ApiProblem ? error.detail : "The replace didn't go through. Try again.";
+      toast({ tone: "danger", text: here.current ? why : `The new file for ${image.filename} didn't go up. ${why}` });
     } finally {
       setBusy(false);
     }

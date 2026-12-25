@@ -231,6 +231,18 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
 
   await page.goto("/admin/media?tab=video");
   await page.getByRole("button", { name: new RegExp(`${title}\\.webm No captions`) }).click();
+  // With captions, whose row names the file too: a long name breaks there as in the File row (VM Website's UP6).
+  await page.getByLabel("Captions file").setInputFiles({ name: "left.vtt", mimeType: "text/vtt", buffer: Buffer.from("WEBVTT\n\n00:00.000 --> 00:01.000\nOne, two\n") });
+  await expect(page.getByText("The captions are added.")).toBeVisible({ timeout: 45_000 });
+  const panel = page.locator(".mf-media-panel");
+  const captions = page.locator(".mf-media-captions");
+  /** How far the captions row runs past the panel's right edge, and whether its two buttons share a line. */
+  const row = () =>
+    captions.evaluate((line, within) => {
+      const [replace, remove] = [...line.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
+      const edge = line.closest(within)?.getBoundingClientRect().right ?? 0;
+      return { past: Math.max(0, Math.round(line.getBoundingClientRect().right - edge), Math.round((remove?.right ?? 0) - edge)), oneLine: replace?.top === remove?.top };
+    }, ".mf-media-panel");
   const typed = page.getByRole("textbox", { name: "Title: what the site calls it" });
   // At 320 the title takes two lines in any font, as it does at 390 in a wide one.
   for (const width of [1440, 390, 360, 320]) {
@@ -262,7 +274,10 @@ test("a new video goes on when Media is left, and a replace asks, its buttons un
     // It takes the next file only once this one has settled, as its button says.
     await expect(page.locator(".mf-media-panel > .mf-media-actions").getByRole("button", { name: "Replace", exact: true })).toBeEnabled({ timeout: 60_000 });
     await expect(page.locator(".mf-media-facts").getByText(name)).toBeVisible();
+    await expect(captions.getByText(name.replace(/\.webm$/, ".vtt"))).toBeVisible();
     expect(await over(), `${at}, its new name in the panel`).toBeLessThanOrEqual(0);
+    expect(await panel.evaluate((box) => box.scrollWidth - box.clientWidth), `${at}, nothing runs out of the panel`).toBeLessThanOrEqual(0);
+    expect(await row(), `${at}, the captions row`).toEqual({ past: 0, oneLine: true });
   }
 });
 

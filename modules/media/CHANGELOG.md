@@ -1,5 +1,11 @@
 # Changelog: media
 
+## 0.2.14
+
+- Fixed: a video with captions and a long file name with no space in it still made its panel, and the page, wider than the window: the Captions row names the file too, and didn't break it (VM Website's UP6). It breaks there now, as in the File row, and Replace and Remove keep their line.
+- Fixed: an image that failed to go up once its page was left said only why, not which file (VM Website's UP7). Its note names it now, as a video's does: "porch.png didn't go up. …" for a new image, and "The new file for door.png didn't go up. …" for a replace, by the image it was for. On its own page the note is as it was.
+- No migration, and no new kernel.
+
 ## 0.2.13
 
 - Added: closing or reloading the tab while an image or a video is going up gets the browser's own question, on any of the site's pages (the owner, 2026-12-24). A new one goes on when Media is left, as before, and a video that fails then is named in its note. A video already in the bucket isn't asked about, as it's made either way.
