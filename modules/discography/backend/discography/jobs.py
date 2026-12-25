@@ -12,7 +12,9 @@ that ends in an error the job doesn't name fails the track with words, so
 the board offers Try again (CodeRabbit on #145). A release whose
 `publish_when_ready` is set, a single from a file (0.1.6), is published with
 the stream file's commit; one that fails stays a draft, its track failed, and
-goes live once a try again makes the file.
+goes live once a try again makes the file. A track uploaded to a release takes
+the title in its file's tags with the same commit, while it still has the one
+the file's name gave it (0.1.9, decision 0117).
 
 `discography.delete_files` removes masters and stream files after the commit
 that dropped them; a file already gone counts as done.
@@ -156,7 +158,8 @@ async def _finish(
     db: AsyncSession, track_id: uuid.UUID, master_key: str, key: str, made: audio.Made
 ) -> None:
     """The track takes its new stream file, if it still has the master it came
-    from, and a release waiting for it goes live (a single from a file, 0.1.6).
+    from, its tags' title if its file named it, and a release waiting for it
+    goes live (a single from a file, 0.1.6).
     The release is held before the track, as every request that holds both
     holds them (`service._release_then_track`), so publishing can't deadlock
     with a reorder, a save or a delete."""
@@ -184,6 +187,7 @@ async def _finish(
     track.stream_key, track.duration_ms, track.peaks = key, made.duration_ms, made.peaks
     track.audio_state, track.processing_percent, track.audio_error = "ready", 100, None
     await service._delete_later(db, old)
+    await service.title_from_tags(db, release, track, made.title)
     await events.emit(
         db,
         "discography.track.processed",

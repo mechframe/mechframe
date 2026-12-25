@@ -4,7 +4,7 @@
 // uploaded, replaced, removed or tried again, and its title, address, Explicit,
 // SoundCloud link, lyrics and credits are saved. `?track=` picks one and `?show=`
 // a filter, so the album editor and the dashboard can send someone straight there.
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useSearchParams } from "react-router";
 
@@ -51,15 +51,17 @@ import {
   api,
   audioWords,
   pathOf,
-  replaceAudio,
+  silentWords,
   trackState,
   useApiQuery,
   type AdminTrack,
   type FullTrack,
 } from "../api";
 import { Credits } from "../components/Credits";
+import { UploadRow, useMasterUploads, useUploadPlace, type MasterUpload } from "../components/Uploads";
 import { TRACK_LABELS, changed, conflictOf, merged, mineOf, rebased, said, trackBody, trackFormOf, trackProblems, type TrackForm } from "../editing";
 import "../music.css";
+import { replaceAudio } from "../sending";
 
 type Show = "all" | "cant_play" | "no_lyrics" | "no_credits";
 type FormField = keyof TrackForm;
@@ -107,6 +109,38 @@ export default function AdminTracks() {
   // another page does (Codex and CodeRabbit on #145).
   const settle = useRef<(() => Promise<boolean>) | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  // The files going up, each track's its own: kept here, so one goes on while
+  // another track is picked, and nothing else waits for it (0.1.9).
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const uploads = useMasterUploads();
+  const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
+  const taker = useRef<Taker | null>(null);
+
+  function problemOf(id: string, words: string | null) {
+    setProblems((now) => {
+      const next = new Map(now);
+      if (words === null) next.delete(id);
+      else next.set(id, words);
+      return next;
+    });
+  }
+
+  async function replace(track: FullTrack, file: File) {
+    problemOf(track.id, null);
+    try {
+      const made = await uploads.run(track.id, file, (signal, told) => replaceAudio(track.id, file, signal, told));
+      if (!made) return;
+      // Its panel takes it in beside what's typed there; with none open, the next one starts from it.
+      if (taker.current?.id === made.id) await taker.current.take(made);
+      else remember(queryClient, made);
+      toast({ tone: "success", text: `The file for ${made.title} is up. Its stream file is being made.` });
+    } catch (error) {
+      const words = error instanceof Error ? failureWords(error) : "That didn't go through. Try again.";
+      problemOf(track.id, `${file.name}: ${words}`);
+      toast({ tone: "danger", text: `The file for ${track.title} didn't go up. ${words}` });
+    }
+  }
 
   function go(id: string) {
     setPending(null);
@@ -169,7 +203,7 @@ export default function AdminTracks() {
           <Attention
             tone="danger"
             what={`${silent.title} can't play`}
-            why="It has no audio file or link, so it's hidden from its release's page and the site's players skip it."
+            why={silentWords(silent.audio, "its release's page")}
             action={{ label: "Add audio", to: `/admin/music/tracks?track=${silent.id}` }}
           />
         </div>
@@ -242,8 +276,13 @@ export default function AdminTracks() {
                 setPending(null);
               }}
               onGone={() => {
+                uploads.stop(picked);
                 go("");
               }}
+              upload={uploads.of(picked)}
+              problem={problems.get(picked) ?? null}
+              onFile={(track, file) => void replace(track, file)}
+              taker={taker}
             />
           ) : (
             <Card title="A track" level={2}>
@@ -256,6 +295,27 @@ export default function AdminTracks() {
   );
 }
 
+/** The open panel's way to take in what an upload answered. */
+type Taker = { id: string; take: (track: FullTrack) => Promise<void> };
+
+/** A track an answer brought, kept for every read of it; one read since, and newer, stays. */
+function remember(queryClient: QueryClient, track: FullTrack) {
+  queryClient.setQueryData<FullTrack>(["get", TRACK, { params: { path: { track_id: track.id } } }], (now) => (now && now.version > track.version ? now : track));
+  void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
+  void queryClient.invalidateQueries({ queryKey: ["get", RELEASE, { params: { path: { release_id: track.release_id } } }] });
+  void queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
+  void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_RELEASES] });
+}
+
+type Uploading = {
+  /** The file on its way for this track. */
+  upload: MasterUpload | undefined;
+  /** Why the last one didn't go up. */
+  problem: string | null;
+  onFile: (track: FullTrack, file: File) => void;
+  taker: RefObject<Taker | null>;
+};
+
 type Switching = {
   /** Set to the panel's question for the board's next pick: once any save it's waiting on is answered, does it hold changes? */
   settle: RefObject<(() => Promise<boolean>) | null>;
@@ -265,7 +325,7 @@ type Switching = {
   onStay: () => void;
 };
 
-function TrackPanel({ id, onGone, ...switching }: { id: string; onGone: () => void } & Switching) {
+function TrackPanel({ id, onGone, ...switching }: { id: string; onGone: () => void } & Switching & Uploading) {
   const read = useApiQuery(
     "get",
     TRACK,
@@ -286,7 +346,19 @@ function TrackPanel({ id, onGone, ...switching }: { id: string; onGone: () => vo
   return <TrackEditor server={read.data} notice={stale} onGone={onGone} {...switching} />;
 }
 
-function TrackEditor({ server, notice, onGone, settle: settleRef, asked, onGo, onStay }: { server: FullTrack; notice: ReactNode; onGone: () => void } & Switching) {
+function TrackEditor({
+  server,
+  notice,
+  onGone,
+  settle: settleRef,
+  asked,
+  onGo,
+  onStay,
+  upload,
+  problem,
+  onFile,
+  taker: takerRef,
+}: { server: FullTrack; notice: ReactNode; onGone: () => void } & Switching & Uploading) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const roles = useApiQuery("get", ROLES);
@@ -375,14 +447,6 @@ function TrackEditor({ server, notice, onGone, settle: settleRef, asked, onGo, o
     setForm((now) => ({ ...now, [field]: value }));
   }
 
-  function remember(track: FullTrack) {
-    queryClient.setQueryData(["get", TRACK, { params: { path: { track_id: track.id } } }], track);
-    void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
-    void queryClient.invalidateQueries({ queryKey: ["get", RELEASE, { params: { path: { release_id: track.release_id } } }] });
-    void queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
-    void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_RELEASES] });
-  }
-
   /**
    * A track an audio change answered with: the fields keep what the person
    * changed, and a field someone else saved differently since asks, as a save
@@ -390,7 +454,7 @@ function TrackEditor({ server, notice, onGone, settle: settleRef, asked, onGo, o
    * moves with the audio itself, so it never asks.
    */
   function adopt(track: FullTrack) {
-    remember(track);
+    remember(queryClient, track);
     const held = savedNow.current;
     const before = trackFormOf(held);
     const latest = formNow.current;
@@ -442,7 +506,7 @@ function TrackEditor({ server, notice, onGone, settle: settleRef, asked, onGo, o
       });
       const { data } = answered;
       if (!data) throw new Error("The site answered without the track.");
-      remember(data);
+      remember(queryClient, data);
       keep(data);
       setForm((now) => rebased(now, from, trackFormOf(data)));
       setConflict(null);
@@ -481,13 +545,27 @@ function TrackEditor({ server, notice, onGone, settle: settleRef, asked, onGo, o
     }
   }
 
-  async function upload(list: FileList | null) {
+  /**
+   * What an upload answered, minutes after it began: once a save that's waiting
+   * is answered, as adopt reads what's saved. A save answered since the file
+   * was in place has the new audio already.
+   */
+  async function take(track: FullTrack) {
+    while (inflight.current) await inflight.current.catch(() => undefined);
+    if (savedNow.current.version < track.version) adopt(track);
+  }
+  // Let go of in the same step: a panel that closes does so before the next one, opened with it, says it's here.
+  useLayoutEffect(() => {
+    takerRef.current = { id: saved.id, take };
+    return () => {
+      takerRef.current = null;
+    };
+  });
+
+  function pickFile(list: FileList | null) {
     const picked = list?.[0];
     if (file.current) file.current.value = "";
-    if (!picked) return;
-    await act(async () => {
-      adopt(await replaceAudio(saved.id, picked));
-    }, "The file is up. Its stream file is being made.");
+    if (picked) onFile(saved, picked);
   }
 
   async function removeAudio() {
@@ -550,6 +628,7 @@ function TrackEditor({ server, notice, onGone, settle: settleRef, asked, onGo, o
     release: () => undefined,
   };
 
+  const { held, cancelRef, startRef } = useUploadPlace();
   const hasUpload = Boolean(audio.master_name);
   return (
     <Card title={saved.title} level={2} description={`Track ${String(saved.number)} of ${saved.release_title}`}>
@@ -591,28 +670,41 @@ function TrackEditor({ server, notice, onGone, settle: settleRef, asked, onGo, o
           ) : null}
           <div className="mf-music-row">
             <Button
+              ref={startRef}
               size="small"
               icon="upload"
-              disabled={busy}
+              disabled={busy || Boolean(upload)}
               onClick={() => {
                 file.current?.click();
               }}
             >
               {hasUpload ? "Replace the file" : "Upload a file"}
             </Button>
-            <input ref={file} className="mf-music-file" type="file" accept={ACCEPT} tabIndex={-1} aria-label="Upload a file" onChange={(event) => void upload(event.target.files)} />
+            <input
+              ref={file}
+              className="mf-music-file"
+              type="file"
+              accept={ACCEPT}
+              tabIndex={-1}
+              aria-label="Upload a file"
+              onChange={(event) => {
+                pickFile(event.target.files);
+              }}
+            />
             {hasUpload ? (
-              <Button size="small" disabled={busy} onClick={() => void act(removeAudio, "The upload is removed.")}>
+              <Button size="small" disabled={busy || Boolean(upload)} onClick={() => void act(removeAudio, "The upload is removed.")}>
                 Remove the upload
               </Button>
             ) : null}
             {audio.state === "failed" ? (
-              <Button size="small" disabled={busy} onClick={() => void act(retry, "Trying it again.")}>
+              <Button size="small" disabled={busy || Boolean(upload)} onClick={() => void act(retry, "Trying it again.")}>
                 Try again
               </Button>
             ) : null}
           </div>
-          <p className="mf-music-hint">An upload gets a stream file and a waveform made from it. The original file is never public. Up to 60 MB: over that, export it as FLAC.</p>
+          {upload ? <UploadRow upload={upload} held={held} cancelRef={cancelRef} /> : null}
+          {problem ? <p className="mf-music-error">{problem}</p> : null}
+          <p className="mf-music-hint">Up to 500 MB. An upload gets a stream file and a waveform made from it. The original file is never public.</p>
         </section>
         <Field label="Title" error={errorOf("title")}>
           <Input

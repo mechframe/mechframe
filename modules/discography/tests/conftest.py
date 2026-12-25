@@ -48,6 +48,20 @@ def master(seconds: float = 3.0, rate: int = 44100, channels: int = 2, fmt: str 
     return out.getvalue()
 
 
+async def make_person(db: AsyncSession) -> uuid.UUID:
+    """An account, committed: whose upload a ticket is."""
+    person = uuid.uuid4()
+    await db.execute(
+        text(
+            "INSERT INTO auth_user (id, email, email_normal, display_name) "
+            "VALUES (:id, :email, :email, 'An editor')"
+        ),
+        {"id": person, "email": f"music-{person.hex[:12]}@example.test"},
+    )
+    await db.commit()
+    return person
+
+
 async def make_image(db: AsyncSession, alt: str = "A cover") -> uuid.UUID:
     """An image in the media library, committed: a row as an upload leaves one."""
     image = uuid.uuid4()

@@ -1,5 +1,17 @@
 # Changelog: discography
 
+## 0.1.9
+
+- A song's file may be 500 MB, up from 60, and goes straight to the private bucket, one over 16 MB in parts (decision 0117, `dev plans/contracts/masters-in-parts.md`, approved 2026-12-24; the owner, on staging). A part that drops is sent again. Migration `discography_0004` keeps what a file's name called its new track (`file_named`), for the tags' title below.
+- **Changed:** `POST /admin/releases/{id}/tracks/upload`, `POST /admin/singles` and `PUT /admin/tracks/{id}/audio` take `{upload_id}` in place of a multipart file. New, all for `discography.release.manage`: `POST /admin/uploads` (`{filename, size}`, a ticket), `POST /admin/uploads/{id}/parts` and `DELETE /admin/uploads/{id}`. discography lists no `BODY_LIMITS` now.
+- **Changed:** a song over an hour, at a rate MP3 can't hold, or that breaks off is a failed track with the reason on it, a single kept as a draft; it was refused before a track was made. A file that isn't audio at all still makes none (415).
+- A track's title from the file's tags comes with its stream file, by Try again too, unless someone changed it meanwhile. A replaced file's tags name nothing, and a single keeps its file's name, as before.
+- Music's album editor and Tracks show each upload's bar, percent and Cancel, and "Connection dropped. Trying again."; Save and Publish work meanwhile, and a new order saved just as a song joins the release keeps it, the song last. Files for a release go one after another, each cancelled alone or all at once, save one whose track is already being made. On Tracks a new file goes on while another track is picked.
+- An upload's row keeps its height while it finishes, and stays until its track is in the list, so nothing under it jumps between two songs. The keyboard's place goes from a Cancel to the next song's, then back to the button that starts an upload (VM Website's UP1 and UP2).
+- Fixed: the note that a track can't play says its upload failed, and why, where it said the track had no audio file or link: over the album and over Tracks. The dashboard's says its upload failed, beside the item that says why (VM Website's UP3).
+- "Upload a track" on Players says when its connection drops too (`RefUploader`'s `waiting`).
+- Requires the kernel `^0.1.0-dev.11`: run `mechframe upgrade kernel` first. The private bucket's CORS policy must allow PUT from the site's address, as downloads needs.
+
 ## 0.1.8
 
 - "Link it" (`dev plans/contracts/discography-link-it.md`, approved 2026-12-01): a credited name links to one of the site's members, item references' `roster.profile` (hook 11), so discography still doesn't require `roster`. No migration: `discography_person`'s `member` profile and `roster_profile_id` have been there since `discography_0001`.

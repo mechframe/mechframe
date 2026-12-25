@@ -2,82 +2,21 @@
  * discography 0.1.6's "Upload a track" (the video contract's §2 F, the slot
  * `refs.upload` of decision 0081): the offer a picker draws, a file sent as a
  * single with its bytes told as they go, and how far that single is from the
- * site. The upload goes by XMLHttpRequest, the one way a browser tells a body's
- * progress, so a fake one stands in; readiness reads through a fake fetch.
+ * site. The file goes to the bucket by XMLHttpRequest, so a fake one stands in
+ * (`bucket.ts`); the ticket, the single and readiness go by a fake fetch.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiProblem, defineModule, type RefUploadEntry } from "@/kernel";
 
 import type { FullTrack, TrackAudio } from "../../web/api";
-import { ACCEPT, MANAGE, MAX_MASTER_BYTES, TOO_LARGE } from "../../web/api";
+import { ACCEPT, MANAGE, MAX_MASTER_BYTES, NOT_AUDIO, TOO_LARGE } from "../../web/api";
 import discography from "../../web/module.web";
-import uploader, { SINGLES } from "../../web/singles";
+import uploader from "../../web/singles";
+import { BUCKET, Bucket, TICKET, UPLOADS, fakeBucket, put, ticket, ticketInParts } from "./bucket";
 
 const ID = "21111111-1111-4111-8111-111111111111";
 const RELEASE = "11111111-1111-4111-8111-111111111111";
-
-/** One request as the fake XMLHttpRequest saw it, answered by the test. */
-class FakeXhr {
-  static made: FakeXhr[] = [];
-  method = "";
-  url = "";
-  body: unknown = null;
-  status = 0;
-  responseText = "";
-  aborted = false;
-  sent = false;
-  type = "application/json";
-  upload: { onprogress: ((event: { loaded: number; total: number }) => void) | null } = { onprogress: null };
-  onload: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onabort: (() => void) | null = null;
-
-  constructor() {
-    FakeXhr.made.push(this);
-  }
-
-  open(method: string, url: string): void {
-    this.method = method;
-    this.url = url;
-  }
-
-  send(body: unknown): void {
-    this.sent = true;
-    this.body = body;
-  }
-
-  abort(): void {
-    this.aborted = true;
-    this.onabort?.();
-  }
-
-  getResponseHeader(name: string): string | null {
-    return name.toLowerCase() === "content-type" ? this.type : null;
-  }
-
-  progress(loaded: number, total: number): void {
-    this.upload.onprogress?.({ loaded, total });
-  }
-
-  answer(status: number, body: unknown, type = status >= 400 ? "application/problem+json" : "application/json"): void {
-    this.status = status;
-    this.type = type;
-    this.responseText = JSON.stringify(body);
-    this.onload?.();
-  }
-
-  fail(): void {
-    this.onerror?.();
-  }
-}
-
-/** The one request the fake saw, or the test fails here. */
-function only(): FakeXhr {
-  const [xhr] = FakeXhr.made;
-  if (!xhr || FakeXhr.made.length !== 1) throw new Error(`Expected one request, saw ${String(FakeXhr.made.length)}.`);
-  return xhr;
-}
 
 /** discography's one refs.upload offer, or the test fails here. */
 function offer(): RefUploadEntry {
@@ -85,11 +24,6 @@ function offer(): RefUploadEntry {
   const [found] = offers;
   if (!found || offers.length !== 1) throw new Error(`Expected one offer, saw ${String(offers.length)}.`);
   return found;
-}
-
-function fakeXhr(): void {
-  FakeXhr.made = [];
-  vi.stubGlobal("XMLHttpRequest", FakeXhr);
 }
 
 afterEach(() => {
@@ -168,7 +102,7 @@ describe("Upload a track, the offer (refs.upload)", () => {
     expect({ ...offer(), lazy: undefined }).toEqual({
       type: "discography.track",
       label: "Upload a track",
-      hint: "WAV, AIFF, FLAC, Ogg or MP3, up to 60 MB each. Each one goes into Music as a single, named after its file.",
+      hint: "WAV, AIFF, FLAC, Ogg or MP3, up to 500 MB each. Each one goes into Music as a single, named after its file.",
       into: "Music",
       accept: ACCEPT,
       multiple: true,
@@ -182,60 +116,165 @@ describe("Upload a track, the offer (refs.upload)", () => {
   });
 });
 
-describe("Upload a track, the file sent (0.1.6)", () => {
-  it("sends the file as a single, tells its bytes as they go, and answers the track made", async () => {
-    fakeXhr();
+const SINGLES = "/api/discography/admin/singles";
+
+/** The site: a ticket for each file, once `ready`, a link for each part asked for, and `answer` for the single made with it. Keeps what it was sent. */
+function site(answer: { status: number; body: unknown } = { status: 201, body: fullTrack() }, given = ticket(), ready: Promise<void> = Promise.resolve()) {
+  const sent: { route: string; body: unknown }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      const route = `${request.method} ${new URL(request.url).pathname}`;
+      const text = await request.text();
+      const body = text ? (JSON.parse(text) as unknown) : null;
+      sent.push({ route, body });
+      if (route === `POST ${UPLOADS}`) await ready;
+      const numbers = (body as { numbers?: number[] } | null)?.numbers ?? [];
+      const answers: Record<string, { status: number; body: unknown }> = {
+        [`POST ${UPLOADS}`]: { status: 201, body: given },
+        [`POST ${UPLOADS}/${TICKET}/parts`]: { status: 200, body: { links: numbers.map((number) => ({ number, url: `${BUCKET}?partNumber=${String(number)}` })) } },
+        [`POST ${SINGLES}`]: answer,
+        [`DELETE ${UPLOADS}/${TICKET}`]: { status: 204, body: null },
+      };
+      const found = answers[route];
+      if (!found) throw new TypeError("Failed to fetch");
+      const type = found.status >= 400 ? "application/problem+json" : "application/json";
+      return new Response(found.body === null ? null : JSON.stringify(found.body), { status: found.status, headers: { "content-type": type } });
+    }),
+  );
+  return sent;
+}
+
+describe("Upload a track, the file sent (0.1.9, decision 0117)", () => {
+  beforeEach(fakeBucket);
+
+  it("sends the file to the bucket, tells its bytes as they go, and makes the single with its ticket", async () => {
+    const sent = site();
+    Bucket.held = true;
     const told: number[] = [];
     const sending = uploader.upload(file("Night Drive.wav", 3000), (bytes) => told.push(bytes), new AbortController().signal);
-    const xhr = only();
-    expect([xhr.method, xhr.url]).toEqual(["POST", SINGLES]);
-    expect(xhr.body).toBeInstanceOf(FormData);
-    expect(((xhr.body as FormData).get("file") as File).name).toBe("Night Drive.wav");
-
-    xhr.progress(1200, 3300);
-    xhr.progress(3300, 3300); // the form's own bytes too: never more than the file's
-    xhr.answer(201, fullTrack());
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
+    expect(put().url).toBe(BUCKET);
+    expect(put().headers).toEqual({ "content-type": "audio/wav" });
+    expect(sent).toEqual([{ route: `POST ${UPLOADS}`, body: { filename: "Night Drive.wav", size: 3000 } }]);
+    put().progress(1200);
+    expect(told.at(-1)).toBe(1200);
+    put().land();
     await expect(sending).resolves.toEqual({ id: ID, title: "Night Drive" });
-    expect(told).toEqual([1200, 3000]);
+    expect(sent.at(-1)).toEqual({ route: `POST ${SINGLES}`, body: { upload_id: TICKET } });
+    expect(told.at(-1)).toBe(3000);
   });
 
-  it("throws the site's refusal, its words for the file's row", async () => {
-    fakeXhr();
-    const sending = uploader.upload(file("notes.wav"), () => undefined, new AbortController().signal);
+  it("throws the site's refusal, its words for the file's row, and gives the ticket up", async () => {
     const words = "That isn't audio this site reads: upload WAV, AIFF, FLAC, Ogg or MP3.";
-    only().answer(415, problemBody(415, "discography.not_audio", words));
-    const refused = await sending.catch((error: unknown) => error);
+    const sent = site({ status: 415, body: problemBody(415, "discography.not_audio", words) });
+    const refused = await uploader.upload(file("notes.wav"), () => undefined, new AbortController().signal).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(ApiProblem);
     expect(refused).toMatchObject({ status: 415, code: "discography.not_audio", message: words });
+    await vi.waitFor(() => {
+      expect(sent.at(-1)?.route).toBe(`DELETE ${UPLOADS}/${TICKET}`);
+    });
   });
 
-  it("refuses a file over 60 MB before anything is sent, with the FLAC words", async () => {
-    fakeXhr();
-    const refused = await uploader
-      .upload(file("huge.wav", MAX_MASTER_BYTES + 1), () => undefined, new AbortController().signal)
-      .catch((error: unknown) => error);
+  it.each([
+    ["over 500 MB", MAX_MASTER_BYTES + 1, { status: 413, code: "discography.too_large", message: TOO_LARGE }],
+    ["with nothing in it", 0, { status: 415, code: "discography.not_audio", message: NOT_AUDIO }],
+  ])("refuses a file %s before anything is sent", async (_what, size, words) => {
+    const sent = site();
+    const refused = await uploader.upload(file("huge.wav", size), () => undefined, new AbortController().signal).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(ApiProblem);
-    expect(refused).toMatchObject({ status: 413, code: "discography.too_large", message: TOO_LARGE });
-    expect(FakeXhr.made).toEqual([]);
+    expect(refused).toMatchObject(words);
+    expect(sent).toEqual([]);
+    expect(Bucket.puts).toEqual([]);
   });
 
-  it("stops sending when the picker cancels, and sends nothing once it has", async () => {
-    fakeXhr();
+  it("stops sending when the picker cancels, gives the ticket up, and sends nothing once it has", async () => {
+    const sent = site();
+    Bucket.held = true;
     const cancel = new AbortController();
     const sending = uploader.upload(file(), () => undefined, cancel.signal);
+    const stopped = expect(sending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => {
+      expect(Bucket.puts).toHaveLength(1);
+    });
     cancel.abort();
-    await expect(sending).rejects.toMatchObject({ name: "AbortError" });
-    expect(only().aborted).toBe(true);
+    await stopped;
+    expect(put().aborted).toBe(true);
+    await vi.waitFor(() => {
+      expect(sent.at(-1)?.route).toBe(`DELETE ${UPLOADS}/${TICKET}`);
+    });
 
+    const before = sent.length;
     await expect(uploader.upload(file(), () => undefined, cancel.signal)).rejects.toMatchObject({ name: "AbortError" });
-    expect(FakeXhr.made).toHaveLength(1);
+    expect(sent).toHaveLength(before);
   });
 
-  it("says the site couldn't be reached when the connection drops", async () => {
-    fakeXhr();
-    const sending = uploader.upload(file(), () => undefined, new AbortController().signal);
-    only().fail();
-    await expect(sending).rejects.toMatchObject({ code: "kernel.unreachable" });
+  it("asks a link for each part of a big file, sends each its own bytes, and makes the single once they're all up", async () => {
+    const sent = site(undefined, ticketInParts(4, 3));
+    const told: number[] = [];
+    const big = new File([new Uint8Array(10)], "Night Drive.wav", { type: "audio/wav" });
+    await expect(uploader.upload(big, (bytes) => told.push(bytes), new AbortController().signal)).resolves.toEqual({ id: ID, title: "Night Drive" });
+
+    const asked = sent.filter((each) => each.route === `POST ${UPLOADS}/${TICKET}/parts`).flatMap((each) => (each.body as { numbers: number[] }).numbers);
+    expect(asked.sort()).toEqual([1, 2, 3]);
+    const parts = Bucket.puts.map((each) => ({ url: each.url, size: each.size, headers: each.headers })).sort((a, b) => a.url.localeCompare(b.url));
+    expect(parts).toEqual([4, 4, 2].map((size, index) => ({ url: `${BUCKET}?partNumber=${String(index + 1)}`, size, headers: {} })));
+    expect(sent.at(-1)).toEqual({ route: `POST ${SINGLES}`, body: { upload_id: TICKET } });
+    expect(told.at(-1)).toBe(10);
+  });
+
+  it("stops at once when it's cancelled before its ticket has come, and gives up the one that comes late (CodeRabbit on #297)", async () => {
+    let come: () => void = () => undefined;
+    const sent = site(
+      undefined,
+      ticket(),
+      new Promise((resolve) => {
+        come = resolve;
+      }),
+    );
+    const cancel = new AbortController();
+    const sending = uploader.upload(file(), () => undefined, cancel.signal);
+    const stopped = expect(sending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    cancel.abort();
+    await stopped;
+    expect(sent).toHaveLength(1);
+
+    come();
+    await vi.waitFor(() => {
+      expect(sent.at(-1)?.route).toBe(`DELETE ${UPLOADS}/${TICKET}`);
+    });
+    expect(Bucket.puts).toEqual([]);
+  });
+
+  it("tells the picker's row when the connection drops, sends the file again, and says when it goes on", async () => {
+    site();
+    Bucket.drops = 1;
+    const waits: boolean[] = [];
+    await expect(uploader.upload(file(), () => undefined, new AbortController().signal, (waiting) => waits.push(waiting))).resolves.toEqual({ id: ID, title: "Night Drive" });
+    expect(waits[0]).toBe(true);
+    expect(waits.at(-1)).toBe(false);
+    expect(Bucket.puts).toHaveLength(2);
+  });
+
+  it("gives an upload that stopped for good its words, as a problem the row can say", async () => {
+    vi.useFakeTimers();
+    try {
+      site();
+      Bucket.drops = 99;
+      const sending = uploader.upload(file(), () => undefined, new AbortController().signal).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(120_000);
+      const refused = await sending;
+      expect(refused).toBeInstanceOf(ApiProblem);
+      expect(refused).toMatchObject({ status: 422, code: "discography.upload_stopped" });
+      expect((refused as ApiProblem).detail).toMatch(/try again/i);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

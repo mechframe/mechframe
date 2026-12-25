@@ -1,70 +1,12 @@
 // "Upload a track" (0.1.6, the video contract's §2 F): what discography's
 // `refs.upload` entry loads (decision 0081). A picker, featured's, hands it each
-// file: `upload` makes it a single in Music through POST /admin/singles, telling
-// its bytes as they go, and `readiness` says how far that single is from the
-// site, null once it's there.
-//
-// The file goes by XMLHttpRequest, not the typed client: fetch tells nothing of
-// a body as it's sent, and a 60 MB master on a slow line needs its percent. Its
-// answer is read as the client reads one, a refusal thrown as an ApiProblem.
-import { ApiProblem, type RefReadiness, type RefUploader } from "@/kernel";
+// file: `upload` makes it a single in Music, its bytes told as they go and its
+// drops too (0.1.9, `sending.ts`), and `readiness` says how far that single is
+// from the site, null once it's there.
+import type { RefReadiness, RefUploader } from "@/kernel";
 
-import { api, asForm, MAX_MASTER_BYTES, TOO_LARGE, type FullTrack } from "./api";
-
-/** Where a single is made from a file. */
-export const SINGLES = "/api/discography/admin/singles";
-
-/** Why a cancelled upload stopped: the signal's own reason, or an AbortError. */
-function aborted(signal: AbortSignal): Error {
-  return signal.reason instanceof Error ? signal.reason : new DOMException("The upload was cancelled.", "AbortError");
-}
-
-function refusal(status: number, code: string, detail: string): ApiProblem {
-  return new ApiProblem({ type: `urn:mechframe:problem:${code}`, title: "Refused", status, detail, code });
-}
-
-/** The track a single from `file` holds, or the site's refusal; `sent` hears its bytes. */
-function sendSingle(file: File, sent: (bytes: number) => void, signal: AbortSignal): Promise<FullTrack> {
-  if (signal.aborted) return Promise.reject(aborted(signal));
-  if (file.size > MAX_MASTER_BYTES) return Promise.reject(refusal(413, "discography.too_large", TOO_LARGE));
-  return new Promise<FullTrack>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const cancel = () => {
-      xhr.abort();
-    };
-    const done = () => {
-      signal.removeEventListener("abort", cancel);
-    };
-    xhr.open("POST", SINGLES);
-    // The form's own bytes are counted too: never more than the file's.
-    xhr.upload.onprogress = (event) => {
-      sent(Math.min(event.loaded, file.size));
-    };
-    xhr.onload = () => {
-      done();
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          resolve(JSON.parse(xhr.responseText) as FullTrack);
-        } catch {
-          reject(refusal(xhr.status, "kernel.unexpected_answer", "The site answered without the track."));
-        }
-        return;
-      }
-      const type = xhr.getResponseHeader("content-type") ?? "application/json";
-      void ApiProblem.from(new Response(xhr.responseText, { status: xhr.status, headers: { "content-type": type } })).then(reject);
-    };
-    xhr.onerror = () => {
-      done();
-      reject(ApiProblem.unreachable());
-    };
-    xhr.onabort = () => {
-      done();
-      reject(aborted(signal));
-    };
-    signal.addEventListener("abort", cancel, { once: true });
-    xhr.send(asForm(file));
-  });
-}
+import { api, type FullTrack } from "./api";
+import { refusal, uploadSingle } from "./sending";
 
 /**
  * What the picker's row says while the single's stream file is made, or once it
@@ -88,8 +30,8 @@ function readinessOf(track: FullTrack): RefReadiness | null {
 }
 
 const uploader: RefUploader = {
-  async upload(file, sent, signal) {
-    const track = await sendSingle(file, sent, signal);
+  async upload(file, sent, signal, waiting) {
+    const track = await uploadSingle(file, signal, { sent, waiting });
     return { id: track.id, title: track.title };
   },
   async readiness(id, signal) {

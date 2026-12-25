@@ -259,6 +259,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discography/admin/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin Master Upload
+         * @description A ticket to send one song's file straight to the private bucket (0.1.9):
+         *     413 `discography.too_large` past 500 MB, 415 `discography.not_audio` for a
+         *     name that isn't WAV, AIFF, FLAC, Ogg or MP3, 503 `discography.storage_off`.
+         */
+        post: operations["begin_master_upload_api_discography_admin_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discography/admin/uploads/{upload_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Master Parts
+         * @description A link for each of these parts of a big file, each for its part's exact
+         *     length, good for 15 minutes and asked for again on each try: 404
+         *     `kernel.upload_not_found`, 422 `kernel.upload_part` for a part it doesn't have.
+         */
+        post: operations["link_master_parts_api_discography_admin_uploads__upload_id__parts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discography/admin/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Master Upload
+         * @description The upload given up: what landed, if anything, gone.
+         */
+        delete: operations["cancel_master_upload_api_discography_admin_uploads__upload_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discography/admin/releases/{release_id}/tracks/upload": {
         parameters: {
             query?: never;
@@ -270,8 +334,10 @@ export interface paths {
         put?: never;
         /**
          * Upload Track
-         * @description A track from an uploaded master, titled from its tags or its name, its
-         *     stream made by a job. 413, 415 or 422 when the file can't be taken.
+         * @description A track from a sent file, titled from its name until the job reads its
+         *     tags, its stream made by that job. 415 when the file isn't audio; 409
+         *     `kernel.upload_missing` until it has all landed, `missing` naming the parts
+         *     that aren't there or aren't their full length, to send again.
          */
         post: operations["upload_track_api_discography_admin_releases__release_id__tracks_upload_post"];
         delete?: never;
@@ -291,10 +357,12 @@ export interface paths {
         put?: never;
         /**
          * Upload Single
-         * @description A single from an uploaded master (0.1.6): a draft release and its one
-         *     track, named after the file without its extension, put on the site by the
-         *     job once its stream file is made. 413, 415 or 422 when the file can't be
-         *     taken, as for a track, and then no release is made.
+         * @description A single from a sent file (0.1.6): a draft release and its one track,
+         *     named after the file without its extension, put on the site by the job once
+         *     its stream file is made. 415 when the file isn't audio, and then no release
+         *     is made; 409 `kernel.upload_missing` until it has all landed, `missing`
+         *     naming the parts that aren't there or aren't their full length, to send
+         *     again.
          */
         post: operations["upload_single_api_discography_admin_singles_post"];
         delete?: never;
@@ -352,7 +420,10 @@ export interface paths {
         get?: never;
         /**
          * Replace Audio
-         * @description A new master: the old stream plays until the new one is ready.
+         * @description A new master, from a sent file: the old stream plays until the new one is
+         *     ready. 415 when the file isn't audio, and then nothing changes; 409
+         *     `kernel.upload_missing` until it has all landed, `missing` naming the parts
+         *     that aren't there or aren't their full length, to send again.
          */
         put: operations["replace_audio_api_discography_admin_tracks__track_id__audio_put"];
         post?: never;
@@ -676,21 +747,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["MusicLink"][];
         };
-        /** Body_replace_audio_api_discography_admin_tracks__track_id__audio_put */
-        Body_replace_audio_api_discography_admin_tracks__track_id__audio_put: {
-            /** File */
-            file: string;
-        };
-        /** Body_upload_single_api_discography_admin_singles_post */
-        Body_upload_single_api_discography_admin_singles_post: {
-            /** File */
-            file: string;
-        };
-        /** Body_upload_track_api_discography_admin_releases__release_id__tracks_upload_post */
-        Body_upload_track_api_discography_admin_releases__release_id__tracks_upload_post: {
-            /** File */
-            file: string;
-        };
         /** CreditIn */
         CreditIn: {
             /** Role Id */
@@ -803,6 +859,14 @@ export interface components {
             release_status: "draft" | "scheduled" | "published";
             /** Publish When Ready */
             publish_when_ready: boolean;
+        };
+        /**
+         * LandedMaster
+         * @description The ticket of a master the browser has sent.
+         */
+        LandedMaster: {
+            /** Upload Id */
+            upload_id: string;
         };
         /**
          * LinkedMember
@@ -928,6 +992,75 @@ export interface components {
             lyrics: string | null;
             /** Credits */
             credits: components["schemas"]["MusicCredit"][];
+        };
+        /**
+         * MasterPartLink
+         * @description Where one part is PUT, with no headers of its own: the link is signed
+         *     for that part alone, at its exact length.
+         */
+        MasterPartLink: {
+            /** Number */
+            number: number;
+            /** Url */
+            url: string;
+        };
+        /** MasterPartLinks */
+        MasterPartLinks: {
+            /** Links */
+            links: components["schemas"]["MasterPartLink"][];
+        };
+        /**
+         * MasterPartNumbers
+         * @description The parts a browser is about to send, or send again.
+         */
+        MasterPartNumbers: {
+            /** Numbers */
+            numbers: number[];
+        };
+        /**
+         * MasterParts
+         * @description How a big file goes: `count` parts of `size` bytes, the last what's left.
+         */
+        MasterParts: {
+            /** Size */
+            size: number;
+            /** Count */
+            count: number;
+        };
+        /**
+         * MasterTicket
+         * @description One PUT straight to the bucket: `url` with `headers`, before `expires_at`.
+         *     A file over 16 MB goes in `parts` instead, each on a link of its own, and
+         *     has no `url` (decision 0115).
+         */
+        MasterTicket: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Url */
+            url: string | null;
+            /** Headers */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            parts: components["schemas"]["MasterParts"] | null;
+        };
+        /**
+         * MasterUploadStart
+         * @description What the browser knows of a song's file before it sends it.
+         */
+        MasterUploadStart: {
+            /** Filename */
+            filename: string;
+            /** Size */
+            size: number;
         };
         /** MemberChoice */
         MemberChoice: {
@@ -1962,6 +2095,130 @@ export interface operations {
             };
         };
     };
+    begin_master_upload_api_discography_admin_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MasterUploadStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterTicket"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    link_master_parts_api_discography_admin_uploads__upload_id__parts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MasterPartNumbers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterPartLinks"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel_master_upload_api_discography_admin_uploads__upload_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     upload_track_api_discography_admin_releases__release_id__tracks_upload_post: {
         parameters: {
             query?: never;
@@ -1973,7 +2230,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_upload_track_api_discography_admin_releases__release_id__tracks_upload_post"];
+                "application/json": components["schemas"]["LandedMaster"];
             };
         };
         responses: {
@@ -2015,7 +2272,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_upload_single_api_discography_admin_singles_post"];
+                "application/json": components["schemas"]["LandedMaster"];
             };
         };
         responses: {
@@ -2223,7 +2480,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_replace_audio_api_discography_admin_tracks__track_id__audio_put"];
+                "application/json": components["schemas"]["LandedMaster"];
             };
         };
         responses: {

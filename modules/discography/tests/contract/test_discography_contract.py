@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from ..conftest import master
-from .conftest import FILES, Browser, silence, slug, unique_image
+from .conftest import FILES, MASTERS, Browser, masters, put, silence, slug, unique_image
 
 pytestmark = pytest.mark.db
 
@@ -88,13 +88,16 @@ def _json_ld(html: str) -> list[dict[str, Any]]:
         ("POST", f"{ADMIN}/{NOBODY}/publish", {}),
         ("POST", f"{ADMIN}/{NOBODY}/unpublish", None),
         ("POST", f"{ADMIN}/{NOBODY}/tracks", {"title": "x"}),
-        ("POST", f"{ADMIN}/{NOBODY}/tracks/upload", None),
-        ("POST", f"{API}/admin/singles", None),
+        ("POST", f"{API}/admin/uploads", {"filename": "a.wav", "size": 1}),
+        ("POST", f"{API}/admin/uploads/{NOBODY}/parts", {"numbers": [1]}),
+        ("DELETE", f"{API}/admin/uploads/{NOBODY}", None),
+        ("POST", f"{ADMIN}/{NOBODY}/tracks/upload", {"upload_id": NOBODY}),
+        ("POST", f"{API}/admin/singles", {"upload_id": NOBODY}),
         ("GET", f"{API}/admin/tracks", None),
         ("GET", f"{API}/admin/tracks/{NOBODY}", None),
         ("PATCH", f"{API}/admin/tracks/{NOBODY}", {"version": 1}),
         ("DELETE", f"{API}/admin/tracks/{NOBODY}", None),
-        ("PUT", f"{API}/admin/tracks/{NOBODY}/audio", None),
+        ("PUT", f"{API}/admin/tracks/{NOBODY}/audio", {"upload_id": NOBODY}),
         ("DELETE", f"{API}/admin/tracks/{NOBODY}/audio", None),
         ("POST", f"{API}/admin/tracks/{NOBODY}/audio/retry", None),
         ("GET", f"{API}/admin/people", None),
@@ -315,7 +318,7 @@ async def test_an_upload_is_taken_past_the_sites_body_limit_and_plays_once_proce
     release = await _release(browser)
     await _publish(browser, release["id"])
     data = master(8.0)
-    assert len(data) > 1 * MB  # past the site's MAX_BODY_BYTES: the route takes 64 MB
+    assert len(data) > 1 * MB  # past the site's MAX_BODY_BYTES: it never goes through the app
 
     uploaded = await browser.upload_track(release["id"], data)
     assert uploaded.status_code == 201, uploaded.text
@@ -489,22 +492,61 @@ async def test_a_track_plays_in_bandcamps_player_its_own_else_its_albums(
 # --- the refusals and the body limits ------------------------------------------------------
 
 
-async def test_the_four_refusals_of_a_tracks_audio(browser: Browser) -> None:
+async def test_a_song_the_site_cant_take_is_refused_before_its_sent(browser: Browser) -> None:
     await browser.as_new("member", "editor")
-    release = await _release(browser)
 
-    not_audio = await browser.upload_track(release["id"], b"<html>no song</html>" * 200, "a.wav")
+    # 60 to 100 MB is most good WAV files (the owner on staging, 2026-12-24).
+    for size in (61 * MB, 100 * MB, 500 * MB):
+        taken = await browser.ticket("Catalyst.wav", size)
+        assert taken.status_code == 201, taken.text
+        assert taken.json()["url"] is None
+        assert taken.json()["parts"]["count"] == -(-size // (16 * MB))
+
+    too_large = await browser.ticket("huge.wav", 500 * MB + 1)
+    assert (too_large.status_code, too_large.json()["code"]) == (413, "discography.too_large")
+    assert "over 500 MB" in too_large.json()["detail"]
+    not_audio = await browser.ticket("song.m4a", 5 * MB)
     assert (not_audio.status_code, not_audio.json()["code"]) == (415, "discography.not_audio")
 
-    long = silence(61 * 60)
-    assert len(long) < 1 * MB
-    too_long = await browser.upload_track(release["id"], long, "set.flac")
-    assert (too_long.status_code, too_long.json()["code"]) == (422, "discography.too_long")
 
-    too_large = await browser.upload_track(release["id"], bytes(60 * MB + 1), "huge.wav")
-    assert (too_large.status_code, too_large.json()["code"]) == (413, "discography.too_large")
-    assert "Export it as FLAC" in too_large.json()["detail"]
+async def test_a_file_that_isnt_audio_is_refused_as_it_lands_and_leaves_nothing(
+    browser: Browser,
+) -> None:
+    await browser.as_new("member", "editor")
+    release = await _release(browser)
+    track = await _linked(browser, release["id"])
+    renamed = bytes([0, 0, 0, 0x20]) + b"ftypM4A " + bytes(2000)
 
+    for answer in (
+        await browser.upload_track(release["id"], b"<html>no song</html>" * 200, "a.wav"),
+        await browser.upload_track(release["id"], renamed, "really an m4a.wav"),
+        await browser.replace_audio(track["id"], renamed, "really an m4a.wav"),
+    ):
+        assert (answer.status_code, answer.json()["code"]) == (415, "discography.not_audio")
+
+    after = (await browser.http.get(f"{ADMIN}/{release['id']}")).json()
+    assert [each["id"] for each in after["tracks"]] == [track["id"]]
+    assert after["tracks"][0]["audio"]["master_name"] is None
+    assert masters() == []
+
+
+async def test_a_song_over_an_hour_is_a_track_that_says_why_it_cant_play(browser: Browser) -> None:
+    """Its length is read once it's all there, by the job (decision 0117)."""
+    await browser.as_new("member", "editor")
+    release = await _release(browser)
+    uploaded = await browser.upload_track(release["id"], silence(61 * 60), "set.flac")
+    assert uploaded.status_code == 201, uploaded.text
+    await browser.run_jobs()
+    shown = (await browser.http.get(f"{API}/admin/tracks/{uploaded.json()['id']}")).json()["audio"]
+    assert (shown["state"], shown["error"]) == ("failed", "discography.too_long")
+    assert shown["error_words"]
+
+
+async def test_a_link_that_isnt_a_soundcloud_track_is_refused_and_leaves_no_track(
+    browser: Browser,
+) -> None:
+    await browser.as_new("member", "editor")
+    release = await _release(browser)
     not_soundcloud = await browser.http.post(
         f"{ADMIN}/{release['id']}/tracks",
         json={"title": "A profile", "soundcloud_url": "https://soundcloud.com/petrodestroys"},
@@ -514,29 +556,113 @@ async def test_the_four_refusals_of_a_tracks_audio(browser: Browser) -> None:
         "discography.not_soundcloud",
     )
     after = (await browser.http.get(f"{ADMIN}/{release['id']}")).json()
-    assert after["tracks"] == []  # nothing refused left a track behind
+    assert after["tracks"] == []
 
 
-async def test_the_upload_routes_take_64_mb_and_every_other_route_the_sites_limit(
-    browser: Browser,
-) -> None:
+async def test_every_route_takes_the_sites_limit_and_no_more(browser: Browser) -> None:
+    """A song's file goes straight to the bucket, so none needs more (0.1.9)."""
     await browser.as_new("member", "editor")
     release = await _release(browser)
     track = await _linked(browser, release["id"])
 
-    over = await browser.upload_track(release["id"], bytes(64 * MB + 1), "huge.wav")
-    assert (over.status_code, over.json()["code"]) == (413, "kernel.too_large")
-    replaced = await browser.http.put(
-        f"{API}/admin/tracks/{track['id']}/audio",
-        files={"file": ("huge.wav", bytes(64 * MB + 1), "application/octet-stream")},
-    )
-    assert (replaced.status_code, replaced.json()["code"]) == (413, "kernel.too_large")
+    for method, path in (
+        ("POST", f"{ADMIN}/{release['id']}/tracks/upload"),
+        ("POST", f"{API}/admin/singles"),
+        ("PUT", f"{API}/admin/tracks/{track['id']}/audio"),
+    ):
+        whole = await browser.http.request(
+            method, path, files={"file": ("a.wav", bytes(2 * MB), "application/octet-stream")}
+        )
+        assert (whole.status_code, whole.json()["code"]) == (413, "kernel.too_large"), path
 
     words = "la " * (MB // 2)  # past the site's 1 MB as JSON
     saved = await browser.http.patch(
         f"{API}/admin/tracks/{track['id']}", json={"version": track["version"], "lyrics": words}
     )
     assert (saved.status_code, saved.json()["code"]) == (413, "kernel.too_large")
+
+
+# --- a song's file in parts (0.1.9, `dev plans/contracts/masters-in-parts.md`, decision 0117) --
+
+#: A part's size here: the least a store joins, so a big song is a small one.
+PART = 5 * MB
+
+
+@pytest.fixture
+def small_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+    from kernel import uploads
+
+    monkeypatch.setattr(uploads, "PART_BYTES", PART)
+
+
+async def test_a_big_song_goes_in_parts_and_a_spend_names_the_one_missing(
+    browser: Browser, small_parts: None
+) -> None:
+    await browser.as_new("member", "editor")
+    release = await _release(browser)
+    data = master(33.0)
+    assert PART < len(data) < 2 * PART
+
+    given = (await browser.ticket("Catalyst.wav", len(data))).json()
+    assert (given["url"], given["headers"]) == (None, {})
+    assert given["parts"] == {"size": PART, "count": 2}
+    spend = f"{ADMIN}/{release['id']}/tracks/upload"
+    await put(await browser.part(given["id"], 1), data[:PART])
+    early = await browser.http.post(spend, json={"upload_id": given["id"]})
+    assert early.status_code == 409, early.text
+    assert (early.json()["code"], early.json()["missing"]) == ("kernel.upload_missing", [2])
+
+    # One that landed short isn't the part (moto checks no signature): it's named, and sent again.
+    await put(await browser.part(given["id"], 2), data[PART:-1])
+    short = await browser.http.post(spend, json={"upload_id": given["id"]})
+    assert (short.status_code, short.json()["code"]) == (409, "kernel.upload_missing"), short.text
+    assert short.json()["missing"] == [2]
+
+    await put(await browser.part(given["id"], 2), data[PART:])
+    made = await browser.http.post(spend, json={"upload_id": given["id"]})
+    assert made.status_code == 201, made.text
+    assert (made.json()["title"], made.json()["audio"]["master_bytes"]) == ("Catalyst", len(data))
+    await browser.run_jobs()
+    played = (await browser.http.get(f"{API}/admin/tracks/{made.json()['id']}")).json()["audio"]
+    assert played["state"] == "ready"
+    assert abs(played["duration_ms"] - 33000) <= 50
+
+    again = await browser.http.post(spend, json={"upload_id": given["id"]})
+    assert (again.status_code, again.json()["code"]) == (404, "kernel.upload_not_found")
+
+
+async def test_parts_are_linked_for_their_own_person_and_only_those_the_song_has(
+    browser: Browser, small_parts: None
+) -> None:
+    await browser.as_new("member", "editor")
+    release = await _release(browser)
+    given = (await browser.ticket("Catalyst.wav", PART + 1)).json()
+    where = f"{MASTERS}/{given['id']}/parts"
+    for numbers in ([], [3], [1, 1], list(range(1, 10))):
+        refused = await browser.http.post(where, json={"numbers": numbers})
+        assert refused.status_code == 422, (numbers, refused.text)
+
+    another = browser.stranger()
+    await another.as_new("member", "editor")
+    spend = {"upload_id": given["id"]}
+    for answer in (
+        await another.http.post(where, json={"numbers": [1]}),
+        await another.http.post(f"{ADMIN}/{release['id']}/tracks/upload", json=spend),
+        await another.http.post(f"{API}/admin/singles", json=spend),
+    ):
+        assert (answer.status_code, answer.json()["code"]) == (404, "kernel.upload_not_found")
+    await another.http.aclose()
+
+
+async def test_a_song_given_up_leaves_nothing_in_the_bucket(browser: Browser) -> None:
+    await browser.as_new("member", "editor")
+    sent = await browser.sent(master(1.0))
+    assert len(masters()) == 1
+    where = f"{MASTERS}/{sent['upload_id']}"
+    assert (await browser.http.delete(where)).status_code == 204
+    assert masters() == []
+    spent = await browser.http.post(f"{API}/admin/singles", json=sent)
+    assert (spent.status_code, spent.json()["code"]) == (404, "kernel.upload_not_found")
 
 
 # --- a single from a file (0.1.6, the video contract's §2 F) -------------------------------
@@ -548,7 +674,7 @@ async def test_an_editor_uploads_a_single_a_draft_that_goes_live_once_its_stream
     await browser.as_new("member", "editor")
     name = f"Night Drive {uuid.uuid4().hex[:6]}"
     data = master(8.0)
-    assert len(data) > 1 * MB  # past the site's MAX_BODY_BYTES: the route takes 64 MB
+    assert len(data) > 1 * MB  # past the site's MAX_BODY_BYTES: it never goes through the app
 
     made = await browser.upload_single(data, f"{name}.wav")
     assert made.status_code == 201, made.text
@@ -574,23 +700,25 @@ async def test_an_editor_uploads_a_single_a_draft_that_goes_live_once_its_stream
     assert line["plays_from"] == "upload"
 
 
-async def test_a_single_that_cant_be_taken_is_refused_and_leaves_no_release(
+async def test_a_single_whose_file_isnt_audio_is_refused_and_leaves_no_release(
     browser: Browser,
 ) -> None:
     await browser.as_new("member", "editor")
     before = [each["id"] for each in (await browser.http.get(ADMIN)).json()["items"]]
-
     not_audio = await browser.upload_single(b"<html>no song</html>" * 200, "a.wav")
     assert (not_audio.status_code, not_audio.json()["code"]) == (415, "discography.not_audio")
-    too_long = await browser.upload_single(silence(61 * 60), "set.flac")
-    assert (too_long.status_code, too_long.json()["code"]) == (422, "discography.too_long")
-    too_large = await browser.upload_single(bytes(60 * MB + 1), "huge.wav")
-    assert (too_large.status_code, too_large.json()["code"]) == (413, "discography.too_large")
-    over = await browser.upload_single(bytes(64 * MB + 1), "huge.wav")
-    assert (over.status_code, over.json()["code"]) == (413, "kernel.too_large")
-
     after = [each["id"] for each in (await browser.http.get(ADMIN)).json()["items"]]
     assert after == before
+
+
+async def test_a_single_over_an_hour_is_kept_a_draft_that_says_why(browser: Browser) -> None:
+    await browser.as_new("member", "editor")
+    made = await browser.upload_single(silence(61 * 60), "set.flac")
+    assert made.status_code == 201, made.text
+    await browser.run_jobs()
+    shown = (await browser.http.get(f"{API}/admin/tracks/{made.json()['id']}")).json()
+    assert (shown["audio"]["state"], shown["audio"]["error"]) == ("failed", "discography.too_long")
+    assert shown["release_status"] == "draft"
 
 
 # --- replacing, removing and retrying the upload -------------------------------------------
@@ -606,10 +734,7 @@ async def test_a_replaced_upload_plays_the_new_stream_and_a_removed_one_falls_ba
     first = (await browser.http.get(f"{API}/admin/tracks/{track['id']}")).json()
     assert first["audio"]["state"] == "ready"
 
-    replaced = await browser.http.put(
-        f"{API}/admin/tracks/{track['id']}/audio",
-        files={"file": ("Take 2.wav", master(3.0), "application/octet-stream")},
-    )
+    replaced = await browser.replace_audio(track["id"], master(3.0))
     assert replaced.status_code == 200, replaced.text
     assert replaced.json()["audio"]["state"] == "processing"
     assert replaced.json()["audio"]["stream_url"] == first["audio"]["stream_url"]  # plays on

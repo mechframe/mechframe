@@ -213,10 +213,14 @@ The video contract's §2 F (`dev plans/contracts/video-and-players.md`, approved
 - **`discography_release.publish_when_ready`** (`discography_0003`): set on such a single; the job publishes the release with its stream file's commit and clears it. A failed stream file leaves the single a draft, its track failed, and Try again puts it live once the file is made.
 - **Whoever decides first keeps their choice:** a publish, a schedule or an unpublish clears the flag, so the job never undoes a release day or a draft someone chose. §2 F didn't say; any other reading has the job publish over them.
 - **The job's finish holds the release before the track**, as `_release_then_track` does for a save or a delete, since publishing now takes the release's lock.
-- **A title is read from the file's whole name** (`service._basename`), before the name kept for the master is cut to 150 characters, for a single and for an upload with no title in its tags (CodeRabbit on #187).
+- **A title is read from the file's whole name** (`service._basename`), before the name kept for the master is cut to 150 characters, for a single and for an upload with no title in its tags (CodeRabbit on #187). From 0.1.9 it's read from the name kept, whose extension is whole: the file goes to the bucket, which keeps its name, before the track is made, so a title from a longer name is its first 146 characters or so.
 - **`FullTrack` gains `release_status` and `publish_when_ready`** (CodeRabbit on #187): the readiness row says "it's on the site once that's done" only while the job will publish the single or it's live, and "kept as a draft" only while it is one.
 - **The web's `refs.upload` entry** sends each file by XMLHttpRequest, the one way a browser tells a body's progress, which the picker's "40% of 12 MB" needs; its answer is read as the typed client reads one, a refusal an `ApiProblem`.
 
 ## Changes after approval (0.1.8, Link it)
 
 A credited name links to one of the site's members, the Credits board's "Link it" and the public pages' credit links, which §2's "no Link it until roster" and §6's roster line left for later. Its own contract is `discography-link-it.md`, approved 2026-12-01. The artist line stays plain text (its §8, 3).
+
+## A song's file in parts (0.1.9, 2026-12-24)
+
+`dev plans/contracts/masters-in-parts.md` (approved 2026-12-24, decision 0117) replaces what this contract says of uploads: the three upload routes take `{upload_id}`, not a file; a master may be 500 MB, not 60 or 64; there are no `BODY_LIMITS`; and one over 60 minutes is a failed track with `discography.too_long`, not a 422. §6's non-goal of uploads straight to the bucket ends.

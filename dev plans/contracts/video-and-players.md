@@ -108,7 +108,7 @@ PRs 1 to 3 touch the kernel files the side lane may also touch: it's told before
 ## 6. Non-goals
 
 - Transcoding, resizing or re-encoding video; live streams; an upload carried on after its page is closed or reloaded. (Uploads in parts were a non-goal here until 2026-12-22, when the kernel gained them: `uploads-in-parts.md`, decision 0115. Media takes them in 0.2.9; before it, a failed upload is sent again whole.)
-- Audio straight to the bucket: a master stays 60 MB through the app.
+- Audio straight to the bucket was a non-goal here until 2026-12-24, a master staying 60 MB through the app. No longer: discography 0.1.9 sends one in parts, up to 500 MB (`masters-in-parts.md`, decision 0117).
 - Uploads by visitors or members.
 - Replacing a video's file (delete and upload again); more than one captions file, or captions in another language than the site's.
 - A video placed by any module but featured, or "Used in" for tracks and releases.
@@ -134,6 +134,8 @@ PRs 1 to 3 touch the kernel files the side lane may also touch: it's told before
 7. **media requires embeds, for a video's YouTube link?** *Recommended:* yes, `embeds.public.recognise`, as featured does; embeds has no tables or settings. *The other way:* media reads YouTube's ids itself, a second copy of embeds' rule.
 
 ## Changes after approval
+
+- **2026-12-24, a song of up to 500 MB (§2 F and §6, the main lane; the owner: "the audio has a 60mb limit"):** `POST /admin/singles` takes `{upload_id}`, not a file, and "Upload a track"'s hint says 500 MB. Its uploader tells the picker's row when the connection drops. A song over an hour is a single kept as a draft that says why. discography 0.1.9, `masters-in-parts.md`, decision 0117.
 
 - **2026-12-24, how loud a video plays (§2 E, the main lane; the owner, on staging: the button "only mutes and re-enables and has no volume control"):** `VideoControls` gains `volume` (0 to 1, 0 while muted), `setVolume`, `volumeProps` (a slider's words and keys, `seekProps`' shape) and `canSetVolume`, false on an iPhone, whose Safari leaves it to the phone's buttons. The viewer's sound carries to a new `<video>` too, not only to the next video given to the same one. media 0.2.11; the bar is the site's to draw.
 

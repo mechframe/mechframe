@@ -80,6 +80,8 @@ class Made:
     peaks: list[int]
     samplerate: int
     channels: int
+    #: The title in the master's own tags; None for none.
+    title: str | None = None
 
 
 def _step(samplerate: int) -> int:
@@ -93,6 +95,22 @@ def _step(samplerate: int) -> int:
         f"A master at {samplerate} Hz can't be streamed: export it at 44.1 or 48 kHz, "
         "or a whole multiple of either."
     )
+
+
+def starts_as_audio(head: bytes) -> bool:
+    """Whether a file starts as one of `FORMATS` does: what a master is judged by
+    as it lands, from its first bytes (decision 0117). The job reads the rest. A
+    renamed M4A or AAC doesn't, nor does a text file."""
+    if head[:4] in (b"RIFF", b"RIFX"):
+        return head[8:12] == b"WAVE"
+    if head[:4] == b"FORM":
+        return head[8:12] in (b"AIFF", b"AIFC")
+    if head[:4] in (b"fLaC", b"OggS") or head[:3] == b"ID3":
+        return True
+    if len(head) < 2 or head[0] != 0xFF or head[1] & 0xE0 != 0xE0:
+        return False
+    # An MPEG frame, of layer II or III: AAC's frames start the same, with layer 0.
+    return head[1] & 0x18 != 0x08 and head[1] & 0x06 in (0x02, 0x04)
 
 
 def probe(source: BinaryIO) -> Probe:
@@ -230,4 +248,4 @@ def make_stream(
     peaks = [0] * PEAKS if top <= 0 else [round(255 * float(each) / top) for each in loudest]
     duration_ms = math.floor(done * 1000 / found.samplerate + 0.5)
     progress(100)
-    return Made(duration_ms=duration_ms, peaks=peaks, samplerate=rate, channels=channels)
+    return Made(duration_ms, peaks, rate, channels, found.title)

@@ -1,6 +1,6 @@
 # 0070: Uploaded audio goes through soundfile, and the public bucket plays in `<audio>`
 
-- **Status:** Decided. The owner approved `dev plans/contracts/discography.md` on 2026-11-24, then chose soundfile over PyAV after the licence check (the contract's "Changes after approval"). Applied with the discography module.
+- **Status:** Decided. The owner approved `dev plans/contracts/discography.md` on 2026-11-24, then chose soundfile over PyAV after the licence check (the contract's "Changes after approval"). Applied with the discography module. Item 2's 60 MB is 500 MB since 2026-12-24 (decision 0117).
 - **Context:**
   - discography turns an uploaded master into a public stream file, its length and 1,000 waveform peaks, in a kernel job (decision 0035).
   - The contract first recommended PyAV, whose wheels carry FFmpeg's libraries.

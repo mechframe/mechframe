@@ -144,6 +144,9 @@ function isMuted({ volume, muted }: Sound): boolean {
 function heard(sound: Sound): number {
   return isMuted(sound) ? 0 : sound.volume;
 }
+function sameSound(one: Sound, other: Sound): boolean {
+  return one.volume === other.volume && one.muted === other.muted;
+}
 function setSound(element: HTMLVideoElement, { volume, muted }: Sound) {
   element.volume = volume;
   element.muted = muted;
@@ -232,7 +235,7 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
     if (drawn.current) {
       const { node: last, began } = drawn.current;
       const left = soundOf(last);
-      if (kept.current || left.volume !== began.volume || left.muted !== began.muted) kept.current = left;
+      if (kept.current || !sameSound(left, began)) kept.current = left;
     }
     if (node && kept.current) setSound(node, kept.current);
     drawn.current = node ? { node, began: soundOf(node) } : null;
@@ -277,9 +280,14 @@ export function useVideo(video: PublicVideo | null, { onPlay }: UseVideoOptions 
       durationchange: () => {
         setLength(Number.isFinite(element.duration) && element.duration > 0 ? Math.round(element.duration * 1000) : null);
       },
+      // A browser says so of the `muted` it was drawn with too, once this is listening: that's how it
+      // began, not the viewer's, so the next <video> isn't given it (CodeRabbit on #297). One already
+      // swapped for the next was read as it left, so what it says late is nothing (cubic on #297).
       volumechange: () => {
-        kept.current = soundOf(element);
-        setHeard(kept.current);
+        if (drawn.current?.node !== element) return;
+        const now = soundOf(element);
+        if (kept.current || !sameSound(now, drawn.current.began)) kept.current = now;
+        setHeard(now);
       },
       webkitbeginfullscreen: () => {
         setFullScreen(true);

@@ -66,6 +66,40 @@ def test_a_probe_reads_what_the_master_is_and_leaves_it_at_its_start() -> None:
     assert source.tell() == 0
 
 
+@pytest.mark.parametrize("fmt", ["WAV", "WAVEX", "AIFF", "FLAC", "OGG", "MP3"])
+def test_every_format_a_master_may_be_starts_as_audio(fmt: str) -> None:
+    assert audio.starts_as_audio(master(1.0, fmt=fmt)[:4096])
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        b"",
+        bytes([0xFF]),
+        b"<html>not a song</html>",
+        bytes([0, 0, 0, 0x20]) + b"ftypM4A isom",
+        bytes([0xFF, 0xF1, 0x50, 0x80]),  # AAC's own frames
+        bytes([0xFF, 0xFE]) + "a text file".encode("utf-16-le"),
+        b"RIFF" + bytes(4) + b"AVI LIST",
+        b"FORM" + bytes(4) + b"ILBMBMHD",
+    ],
+    ids=["empty", "one byte", "html", "m4a", "aac", "text", "avi", "image"],
+)
+def test_what_isnt_audio_doesnt_start_as_it(head: bytes) -> None:
+    assert not audio.starts_as_audio(head)
+
+
+def test_a_stream_file_says_the_title_in_its_masters_tags() -> None:
+    out = io.BytesIO()
+    with sf.SoundFile(out, "w", 44100, 2, "PCM_16", format="FLAC") as written:
+        written.title = "Night Drive"
+        written.write(np.zeros((4410, 2), dtype="float32"))
+    assert (
+        audio.make_stream(io.BytesIO(out.getvalue()), io.BytesIO(), kbps=128).title == "Night Drive"
+    )
+    assert audio.make_stream(io.BytesIO(master(0.5)), io.BytesIO(), kbps=128).title is None
+
+
 def test_bytes_that_arent_audio_are_refused() -> None:
     with pytest.raises(audio.NotAudio):
         audio.probe(io.BytesIO(b"<html>not a song</html>" * 200))

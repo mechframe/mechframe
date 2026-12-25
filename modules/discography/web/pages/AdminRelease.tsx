@@ -56,8 +56,8 @@ import {
   audioWords,
   clock,
   pathOf,
+  silentWords,
   trackState,
-  uploadTrack,
   useApiQuery,
   type FullRelease,
   type Kind,
@@ -79,7 +79,9 @@ import {
 } from "../editing";
 import { useFocusAfterRemoval, useRowKeys } from "../rows";
 import { Credits } from "../components/Credits";
+import { UploadRow, useMasterUploads, useUploadPlace } from "../components/Uploads";
 import "../music.css";
+import { uploadTrack } from "../sending";
 
 type FormField = keyof ReleaseForm;
 
@@ -144,6 +146,12 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
   const [picking, setPicking] = useState<"cover" | "back_cover" | null>(null);
   const [linking, setLinking] = useState(false);
   const [uploadProblems, setUploadProblems] = useState<string[]>([]);
+  // The files going up, one after another: Save, Publish and the rest work meanwhile (0.1.9).
+  const uploads = useMasterUploads();
+  const uploading = uploads.of(saved.id);
+  const [left, setLeft] = useState(0);
+  /** The pick being sent: aborted, no file after the one on its way goes. */
+  const turnNow = useRef<AbortController | null>(null);
   const files = useRef<HTMLInputElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const atId = useId();
@@ -152,6 +160,8 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
   // a save waits for it, then reads what it answered (CodeRabbit on #145).
   const savedNow = useRef(saved);
   const inflight = useRef<Promise<FullRelease> | null>(null);
+  // And Publish or Unpublish, still waiting for its answer.
+  const changing = useRef<Promise<void> | null>(null);
   useLayoutEffect(() => {
     formNow.current = form;
     savedNow.current = saved;
@@ -198,7 +208,9 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_RELEASES] });
   }
 
+  /** Once a save, Publish or Unpublish that's waiting is answered: read during one, a new track would be lost to its answer. */
   async function reread() {
+    for (let waiting = inflight.current ?? changing.current; waiting; waiting = inflight.current ?? changing.current) await waiting.catch(() => undefined);
     await queryClient.invalidateQueries({ queryKey: ["get", RELEASE, { params: { path: { release_id: saved.id } } }] });
     void queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
     void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
@@ -228,7 +240,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     }
   }
 
-  async function send(from: ReleaseForm, onto: FullRelease): Promise<FullRelease> {
+  async function send(from: ReleaseForm, onto: FullRelease, again = false): Promise<FullRelease> {
     const found = releaseProblems(from);
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
@@ -264,9 +276,27 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           const next = withTracks(merged(latest, now, new Set(), fields), theirs);
           keep(theirs);
           setForm(next);
-          return send(next, theirs);
+          return send(next, theirs, again);
         }
         setConflict({ said: conflicting, theirs, mine: latest, fields });
+      }
+      // A song that went up as this did is a track its order doesn't name: sent
+      // once more with it, the order kept and the song last (CodeRabbit on #297).
+      if (error instanceof ApiProblem && error.code === "discography.tracks_changed" && !again) {
+        const { data: now } = await api.GET(RELEASE, { params: { path: { release_id: onto.id } } });
+        if (now) {
+          // The page takes them in first: with a track removed elsewhere, nothing may be left to send (cubic on #297).
+          // In the order this page knew, new ones last: someone's own new order, saved
+          // meanwhile, is then told from it, and asked about (CodeRabbit on #297).
+          const order = withTracks(releaseFormOf(onto), now).track_ids;
+          const held = { ...onto, tracks: order.flatMap((id) => now.tracks.filter((each) => each.id === id)) };
+          remember(held);
+          keep(held);
+          // The form too, at once, so a question asked next names the song on both sides.
+          formNow.current = withTracks(formNow.current, now);
+          setForm((mine) => withTracks(mine, now));
+          return send(withTracks(from, now), held, true);
+        }
       }
       throw error;
     }
@@ -307,28 +337,41 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     keep(answer);
   }
 
+  /** What Publish or Unpublish answers, taken in over the release as `held`; a read again waits for it. */
+  async function takeStatus(answer: Promise<{ data?: FullRelease | undefined }>, held: FullRelease) {
+    const run = answer.then(({ data }) => {
+      if (!data) throw new Error("The site answered without the release.");
+      remember(data);
+      adopt(data, held);
+    });
+    changing.current = run;
+    try {
+      await run;
+    } finally {
+      if (changing.current === run) changing.current = null;
+    }
+  }
+
   async function publish(schedule: boolean) {
     if (schedule && !at) throw new Error("Choose its release day.");
     const release = dirty || inflight.current ? await save() : savedNow.current;
-    const { data } = await api.POST("/api/discography/admin/releases/{release_id}/publish", {
-      params: { path: { release_id: release.id } },
-      body: schedule ? { at: new Date(at).toISOString() } : {},
-    });
-    if (!data) throw new Error("The site answered without the release.");
-    remember(data);
-    adopt(data, release);
+    await takeStatus(
+      api.POST("/api/discography/admin/releases/{release_id}/publish", {
+        params: { path: { release_id: release.id } },
+        body: schedule ? { at: new Date(at).toISOString() } : {},
+      }),
+      release,
+    );
     setScheduling(false);
   }
 
   async function unpublish() {
-    const { data } = await api.POST("/api/discography/admin/releases/{release_id}/unpublish", { params: { path: { release_id: saved.id } } });
-    if (!data) throw new Error("The site answered without the release.");
-    remember(data);
-    adopt(data, saved);
+    await takeStatus(api.POST("/api/discography/admin/releases/{release_id}/unpublish", { params: { path: { release_id: saved.id } } }), saved);
   }
 
   async function remove() {
     await api.DELETE(RELEASE, { params: { path: { release_id: saved.id } } });
+    stopUploads();
     queryClient.removeQueries({ queryKey: ["get", RELEASE, { params: { path: { release_id: saved.id } } }] });
     await queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
     void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
@@ -338,28 +381,40 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     void navigate("/admin/music");
   }
 
-  /** Each file a track, one after another; a file too large isn't sent at all. */
+  /** Each file a track, one after another, there as soon as it's up; a file too large isn't sent at all. */
   async function upload(list: FileList | null) {
     const picked = Array.from(list ?? []);
     if (files.current) files.current.value = "";
     if (picked.length === 0) return;
-    setBusy(true);
     const problems: string[] = [];
     let taken = 0;
-    for (const file of picked) {
+    const turn = new AbortController();
+    turnNow.current = turn;
+    setUploadProblems([]);
+    for (const [index, file] of picked.entries()) {
+      if (turn.signal.aborted) break;
+      setLeft(picked.length - index);
       try {
-        await uploadTrack(saved.id, file);
-        taken += 1;
+        const made = await uploads.run(saved.id, file, async (signal, told) => {
+          const track = await uploadTrack(saved.id, file, signal, told);
+          await reread(); // its row stays until the tracks are read again, so nothing jumps between two songs
+          return track;
+        });
+        if (made) taken += 1;
       } catch (error) {
-        problems.push(error instanceof ApiProblem ? `${file.name}: ${error.detail}` : error instanceof Error ? error.message : `${file.name} didn't go up.`);
+        problems.push(`${file.name}: ${error instanceof Error ? failureWords(error) : "It didn't go up. Try again."}`);
+        setUploadProblems([...problems]);
       }
     }
-    setUploadProblems(problems);
-    setBusy(false);
-    if (taken) {
-      toast({ tone: "success", text: taken === 1 ? "The track is up. Its stream file is being made." : `${String(taken)} tracks are up. Their stream files are being made.` });
-      await reread();
-    }
+    setLeft(0);
+    if (taken) toast({ tone: "success", text: taken === 1 ? "The track is up. Its stream file is being made." : `${String(taken)} tracks are up. Their stream files are being made.` });
+  }
+
+  /** The file on its way and the ones after it given up; what's up already stays, and so does one whose track is being made. */
+  function stopUploads() {
+    turnNow.current?.abort();
+    uploads.stop(saved.id);
+    setLeft((now) => Math.min(now, 1));
   }
 
   /** By id: the form's order may hold a track the server no longer shows (CodeRabbit on #145). */
@@ -384,6 +439,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     }
   });
 
+  const { held, cancelRef, startRef } = useUploadPlace();
   const saveLabel = live ? "Update" : "Save";
   const savedWords = live ? "The release is updated on the site." : "Saved.";
   const errorOf = (field: FormField, ...also: string[]) => checked[field] ?? fieldErrors(refused, field, ...also);
@@ -446,7 +502,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           <Attention
             tone="danger"
             what={`${silent.title} can't play`}
-            why="It has no audio file or link, so it's hidden from the release's page and the site's players skip it."
+            why={silentWords(silent.audio, "the release's page")}
             action={{ label: "Add audio", to: `/admin/music/tracks?track=${silent.id}` }}
           />
         </div>
@@ -609,9 +665,10 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
                   Add SoundCloud link
                 </Button>
                 <Button
+                  ref={startRef}
                   size="small"
                   icon="upload"
-                  disabled={busy}
+                  disabled={left > 0}
                   onClick={() => {
                     files.current?.click();
                   }}
@@ -632,7 +689,16 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
             }
           >
             <div className="mf-music-stack">
-              <p className="mf-music-hint">WAV, AIFF, FLAC, Ogg or MP3, up to 60 MB a file. Over that, export it as FLAC: it keeps every bit at about half the size.</p>
+              <p className="mf-music-hint">WAV, AIFF, FLAC, Ogg or MP3, up to 500 MB a file. Keep this page open until they're up.</p>
+              {uploading ? <UploadRow upload={uploading} held={held} cancelRef={cancelRef} more={left - 1} /> : null}
+              {left > 1 ? (
+                <div>
+                  <Button {...held} size="small" onClick={stopUploads}>
+                    {/* A song whose track is being made can't be stopped: not all of them, then (VM Website's UP1). */}
+                    {uploading && !uploading.finishing ? `Cancel all ${String(left)}` : "Cancel the rest"}
+                  </Button>
+                </div>
+              ) : null}
               {uploadProblems.length ? (
                 <ul className="mf-music-list" aria-label="Files that didn't go up">
                   {uploadProblems.map((each) => (

@@ -37,7 +37,7 @@ export default defineModule({
       {
         type: "discography.track",
         label: "Upload a track",
-        hint: "WAV, AIFF, FLAC, Ogg or MP3, up to 60 MB each. Each one goes into Music as a single, named after its file.",
+        hint: "WAV, AIFF, FLAC, Ogg or MP3, up to 500 MB each. Each one goes into Music as a single, named after its file.",
         into: "Music",
         accept: ACCEPT,
         multiple: true,
