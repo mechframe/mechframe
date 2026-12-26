@@ -62,4 +62,40 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
 
 ## Result
 
-*(To fill in.)*
+**State, 2026-12-26, 12:15 AM Eastern.** `main` is 5bed2f64. Landed, in this order, each by fast-forward on green CI with no review thread open:
+
+- **#311** (5f949acf), downloads 0.1.10, the owner's pick: the browser asks before a tab closes while Add a file sends one, as in Media and Music.
+  - `modules/downloads/web/tab.ts` is Media's `tabHold`, the same lines. The tab is held from Add the file until the bucket has the file, again while missing parts are sent, and let go when it ends, fails or is stopped.
+  - Its tests were seen failing first, and its browser test fails with the old page. Web only: no migration.
+  - A known limit, in its `MODULE.md`: an upload that fails after its page is left says nothing.
+- **#309** (5bed2f64), KS16 and KS17: community 0.4.4, comments 0.1.6. The kernel stays `0.1.0-dev.11`.
+  - **KS16:** the client gives its own two problems a sentence (`kernel/web/src/api/problem.ts`), the sign-in pages' words, which `auth/words.ts` now reads from there. 20 reads in 6 modules could show an empty note. The owner chose "In the client" over a shared helper.
+  - **KS17, VM Website's find in its measure:** that sentence took the place of six lines modules had of their own, such as "Your message didn't send. Try again in a moment.", which two boards draw. The owner's answer, given there: "Keep the old lines". Five in community (`web/failure.ts`) and one in comments show their own again; a refusal the site words still shows the site's.
+  - VM Website measured both as right: 35 of 35 empty notes have words, 98 of 98 other shots are the same, and 48 of 48 cases of the six lines read word for word.
+
+**The owner's picks:** "In the client" (KS16); "Yes please" to Downloads' warning, then "Land it"; "Keep the old lines" (KS17, by way of VM Website). PY14 and PY15 went to the main lane (#310).
+
+**IDs used:** none. Decisions 0109 and 0110 and section 7's four migrations are still free.
+
+**For the main lane:**
+- The state files don't have #309 and #311 yet: downloads 0.1.10, community 0.4.4, comments 0.1.6.
+- `docs/progress.json` has neither.
+
+**For VM Website, taking `main`:** #309 to #312 together, once #312 is in.
+
+**Left:**
+- **Pillow 13.1:** 13.0.0 was still the newest on PyPI on 2026-12-26. It's planned for 2027-01-02, and the allowlist's entry ends 2027-01-15 (decision 0116).
+- **V8,** the search hint in Media › Video. I advised leaving it, and the owner hasn't picked. The hint is the kit's one search box, and VM Website's Orders and People boards draw the same dimmer grey, which passes 4.5:1. If it should match, the Media board is the one to correct.
+- **`tabHold` is in three modules now,** and the kernel's `ui/unsaved.ts` asks the same way. One copy in the kit would step the build. cubic noted on #311 that Chrome and Edge before 119 (October 2023) may not ask, since none of the four sets `returnValue`; left, so that all four stay alike.
+- **A 404 or 405 from the API itself** still has an empty `detail`. No page was seen to show one.
+- The worktree `discography-single-from-file-2fee24` is clean, for the next side lane.
+
+**Traps met:**
+- The Downloads link is in the admin's menu only while Marketplace is open: a browser test starts at `/admin/shop/products`.
+- A script whose last line searches logs for failures exits 1 when there are none, and the run is reported as failed. End it with `|| echo "none"`.
+- The targeted set in seven parallel parts took 8 minutes. Half of `kernel/tests/contract` was the slowest part, at 7 min 43 s; the other half took 1 min 43 s.
+- CI's Python job took 30 to 32 minutes. One `gh pr checks <n> --watch` in the background was enough to land each PR as it went green.
+
+**Promotion candidates:**
+1. "Before a shared client's words change, list the lines they'd replace and look for each on the boards", for `verify-real-pass`.
+2. "A check script's last command is its exit code: a search that finds no failures exits 1", for `windows-shell-and-tool-traps`.
