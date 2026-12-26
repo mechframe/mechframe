@@ -30,7 +30,7 @@ Every theme defines these; the kit styles itself with them. `tools/themes.py`'s 
 | `color.text` | Secondary text: an accordion's body, a stat's line, the current breadcrumb |
 | `color.text-strong` | The highest contrast: titles and the admin's body text |
 | `color.text-muted` | Labels, hints, table heads, inactive nav |
-| `color.text-subtle` | Placeholders, the quietest text that's still text (AA on every ground) |
+| `color.text-subtle` | Placeholders (but for the search box's hint, which is `color.text-muted`), the quietest text that's still text (AA on every ground) |
 | `color.border` | The edges of cards, dividers, table rows, the sidebar and the top bar |
 | `color.border-strong` | The edges of controls named by their words: buttons, badges, chips, the save bar |
 | `color.border-control` | The edge of a field, a select and a switch's track, which nothing else outlines: at least 3:1 on every ground (WCAG 1.4.11) |
