@@ -14,6 +14,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { ApiProblem, TextArea } from "@/kernel";
 
 import { MOST, PAGE, PEOPLE, api, keys, type Author, type ChannelCard, type Community, type MessageView } from "./api";
+import { siteWords } from "./failure";
 import { Mark } from "./icons";
 import { apply } from "./live";
 import { Act, Badge } from "./Message";
@@ -182,10 +183,8 @@ export function Composer({ channel, thread, replyTo, onCancelReply, onTyping, ar
         setFailed(error.errors["body.body"].join(" "));
       } else if (error instanceof ApiProblem && error.status === 429) {
         setFailed("Too many messages in a short time. Wait a minute and try again.");
-      } else if (error instanceof ApiProblem && error.detail) {
-        setFailed(error.detail);
       } else {
-        setFailed("Your message didn't send. Try again in a moment.");
+        setFailed(siteWords(error) || "Your message didn't send. Try again in a moment.");
       }
     } finally {
       setBusy(false);

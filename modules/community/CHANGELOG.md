@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4
+
+- Fixed: **a failure the site put no words to still says what didn't happen**: "Your message didn't send. Try again in a moment." in a channel and a conversation, and the same for an edit, opening a conversation, and a pin or an unpin. The kernel's client words those failures itself now (the connection dropped, or a host's page came back instead of the site's answer), and its words, "Check your connection, then try again.", don't say that what's in the box wasn't sent (VM Website's KS17, the owner's pick, 2026-12-25). A refusal the site words itself shows as it did.
+- **To upgrade:** copy the module's files again, with the kernel's. On an older kernel nothing changes. There's no migration, and no answer changes.
+- Tests: each of the five, failing three ways (a dropped connection, a host's 502, a proxy's 413), seen failing first but for a pin on a 502, which kept its line already.
+
 ## 0.4.3
 
 - Fixed: **a Fire count of 10 to 99 no longer moves a message's actions and the messages under it** as it comes. The place held while the counts are on their way is two figures wide, and a count, once come, holds two figures' room (tabular figures), so one figure or two sit in the same place (the owner's pick, 2026-12-19). A count of 100 or more is still a figure wider when it comes.

@@ -746,6 +746,64 @@ describe("a conversation", () => {
   });
 });
 
+/** Each way a call fails with nothing the site worded: the client words those itself (KS16). */
+const UNWORDED: [string, () => Answer][] = [
+  [
+    "the connection drops",
+    () => {
+      throw new TypeError("Failed to fetch");
+    },
+  ],
+  ["a host answers for the site (502)", () => ({ status: 502 })],
+  ["a proxy refuses it (413)", () => ({ status: 413 })],
+];
+
+// The box keeps what was typed, so its note says what didn't happen (VM Website's KS17, the
+// owner, 2026-12-25); what the site words itself still shows as it's worded.
+describe("a failure the site put no words to", () => {
+  it.each(UNWORDED)("says a message didn't send, and keeps it, when %s", async (_, fails) => {
+    let answer = fails;
+    routed({
+      [OVERVIEW]: overview(),
+      [INBOX]: inbox([conversation(C1)]),
+      [cardOf(C1)]: { status: 200, body: conversation(C1) },
+      [dmsOf(C1)]: page([]),
+      "GET /api/community/blocks": { status: 200, body: { items: [] } },
+      "POST /api/community/live/ticket": TICKET,
+      [`POST /api/community/dms/${C1}/messages`]: () => answer(),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    const box = await screen.findByRole("textbox", { name: "Message Ana" });
+    await user.type(box, "Hello{Enter}");
+    expect(await screen.findByText("Your message didn't send. Try again in a moment.")).toBeInTheDocument();
+    expect(box).toHaveValue("Hello");
+    answer = () => problem(403, "community.dms_off", "Direct messages are off.");
+    await user.type(box, "{Enter}");
+    expect(await screen.findByText("Direct messages are off.")).toBeInTheDocument();
+  });
+
+  it.each(UNWORDED)("says a conversation didn't open, on the card it was asked from, when %s", async (_, fails) => {
+    let answer = fails;
+    routed({
+      [OVERVIEW]: overview(),
+      "GET /api/community/channels/general/messages": page([message("m1")]),
+      "GET /api/community/dms/unread": { status: 200, body: { unread: false } },
+      "POST /api/community/live/ticket": TICKET,
+      "POST /api/community/dms": () => answer(),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community", modules: [community], session: member });
+    await user.click(await screen.findByRole("button", { name: "Ana" }));
+    const open = within(screen.getByRole("group", { name: "Ana" })).getByRole("button", { name: "Message" });
+    await user.click(open);
+    expect(await screen.findByText("That didn't open. Try again in a moment.")).toBeInTheDocument();
+    answer = () => problem(403, "community.dm_blocked", "You can't message this member.");
+    await user.click(open);
+    expect(await screen.findByText("You can't message this member.")).toBeInTheDocument();
+  });
+});
+
 describe("Community's ways in", () => {
   const community_ = (given: Answers = {}) =>
     routed({

@@ -22,6 +22,7 @@ import { Link } from "react-router";
 import { ApiProblem, Button, Dialog, ReactionParts, TextArea, TimeAgo, useSlot, useToast } from "@/kernel";
 
 import { DIRECT, DM_MESSAGE, MESSAGE, MOST, ONE, api, editable, type Author, type Card, type MessageView } from "./api";
+import { siteWords } from "./failure";
 import { Mark, type MarkName } from "./icons";
 import { apply, applyDm } from "./live";
 import { Badge, MentionName, PersonCard, PersonName } from "./Person";
@@ -205,10 +206,8 @@ export function Message({ message, slug, canPost, signedIn, canPin = false, foun
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "community.too_late") {
         setFailed("It's too late to edit this message: 15 minutes have passed.");
-      } else if (error instanceof ApiProblem && error.detail) {
-        setFailed(error.detail);
       } else {
-        setFailed("Your edit didn't save. Try again in a moment.");
+        setFailed(siteWords(error) || "Your edit didn't save. Try again in a moment.");
       }
     } finally {
       setBusy(false);

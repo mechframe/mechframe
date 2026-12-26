@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- Fixed: a comment that fails with nothing the site worded still says "Your comment didn't post. Try again in a moment." The kernel's client words those failures itself now (the connection dropped, or a host's page came back instead of the site's answer), and its words don't say that the comment, still in its box, didn't post (VM Website's KS17, the owner's pick, 2026-12-25). A refusal the site words itself shows as it did. Copy the module's files again, with the kernel's; on an older kernel nothing changes, and there's no migration.
+- Tests: a dropped connection, a host's 502 and a proxy's 413, each seen failing first.
+
 ## 0.1.5
 
 - Changed (decision 0105, `dev plans/contracts/kernel-people.md`): members' names and badges are read through the kernel's public `kernel.people`, not the kernel's own account and role tables, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.

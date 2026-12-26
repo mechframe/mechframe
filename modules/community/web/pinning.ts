@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { ApiProblem, useToast } from "@/kernel";
 
 import { PIN, api, keys, type MessageView } from "./api";
+import { siteWords } from "./failure";
 import { apply, unpinned } from "./live";
 import { readPinsAgain } from "./reads";
 
@@ -39,7 +40,7 @@ export function usePinning(slug: string): (message: MessageView, pinned: boolean
         void client.invalidateQueries({ queryKey: keys.page(slug) });
         done = true;
       } else {
-        const why = error instanceof ApiProblem && error.status < 500 ? error.detail : "";
+        const why = error instanceof ApiProblem && error.status < 500 ? siteWords(error) : "";
         toast({ tone: "danger", text: why || `That message wasn't ${pinned ? "pinned" : "unpinned"}. Try again in a moment.` });
       }
     } finally {

@@ -27,6 +27,18 @@ type Errors = Partial<Record<"body" | "name" | "email" | "form", string>>;
 const EMPTY: Values = { body: "", name: "", email: "", email_replies: false };
 const FIELDS = ["body", "name", "email"] as const;
 
+/** The kernel client's own two problems: the site didn't answer, or something else answered for it. */
+const NOT_THE_SITE = new Set(["kernel.unreachable", "kernel.unexpected_answer"]);
+
+/**
+ * The site's own words for a refusal, or "" when it gave none. The kernel's client words the two
+ * above itself, but not that the comment, still in its box, didn't post (VM Website's KS17, the
+ * owner, 2026-12-25).
+ */
+function siteWords(error: unknown): string {
+  return error instanceof ApiProblem && !NOT_THE_SITE.has(error.code) ? error.detail : "";
+}
+
 const GUEST_NOTE = "Comments from guests, and anyone's first comment, show once a moderator approves them.";
 const FIRST_NOTE = "Your first comment shows once a moderator approves it.";
 export const WAITING = "Thanks. Your comment shows once a moderator approves it.";
@@ -116,10 +128,8 @@ export function CommentForm({ type, id, thread, parentId, onDone }: Props) {
         setErrors(Object.keys(next).length ? next : { form: error.detail });
       } else if (error instanceof ApiProblem && error.status === 429) {
         setErrors({ form: "Too many comments in a short time. Please wait a few minutes and try again." });
-      } else if (error instanceof ApiProblem && error.detail) {
-        setErrors({ form: error.detail });
       } else {
-        setErrors({ form: "Your comment didn't post. Try again in a moment." });
+        setErrors({ form: siteWords(error) || "Your comment didn't post. Try again in a moment." });
       }
     } finally {
       setBusy(false);
