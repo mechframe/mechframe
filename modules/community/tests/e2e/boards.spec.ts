@@ -1520,7 +1520,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
             await held;
             await route.fulfill({ json: said });
           });
+          // Who's reading is asked first, and the Messages button waits for it: read before the line comes, or
+          // it lands between the chat and the measure, and pushes the chat down on its own account (#313's CI).
+          const read = page.waitForResponse((answered) => new URL(answered.url()).pathname === "/api/auth/session");
           await page.goto(path);
+          await (await read).finished();
           await theme(page, name, canvas);
           const title = page.getByRole("heading", { level: 1, name: heading });
           // Its place and height: the box is as wide as the line under it, the words in it are not.
@@ -1531,6 +1535,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
           answer();
           await expect(page.getByText(words, { exact: true })).toBeVisible();
           await expect(page.locator(".mf-community-chat")).toBeVisible();
+          if (path === "/community") await expect(page.getByRole("link", { name: member ? /^Messages/ : "Sign in" }).first()).toBeVisible();
           await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
           expect.soft({ ...(await boxOf(title, "the heading")), width: 0 }, at).toEqual(before);
           const moved = await page.evaluate(() => (window as unknown as { shifts: { value: number; what: string[] }[] }).shifts);
