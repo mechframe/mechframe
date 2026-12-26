@@ -1,5 +1,10 @@
 # Changelog: featured
 
+## 0.2.8
+
+- Fixed (the owner's upload test on staging): Add track (Add video, Add album) said "Added" on a thing's row, and nothing in the window said the list still had to be saved, so it was closed with the player left empty on the site. It says now, over Done and from the start: "What you add isn't in the site's player until you press Done, then Save and go live."
+- Tests: a song uploaded from the picker, saved before its stream file is made, is in the player's live list once it is.
+
 ## 0.2.7
 
 - Fixed: Players' question about a file still going up turned into the one about unsaved changes as the file landed, with "Leave without saving" where "Stay" had been: a press meant for Stay left the page and lost the list's changes (VM Website's UP5). Its two buttons stay where they are until it's answered, and only its words change, to "No file is going up" and what leaving would still lose, which a screen reader says. A file that fails meanwhile is no longer called an unsaved change there.

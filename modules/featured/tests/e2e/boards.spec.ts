@@ -193,7 +193,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // Its list first: the dialog grows and moves up as that comes, between one place read and the next.
       await expect(picker.getByText("[Track title]")).toBeVisible();
       await titleOverLine(picker.getByRole("listitem").filter({ hasText: "[Track title]" }), `[Track title] ${at}`);
-      expect.soft(await gapsIn(picker), `Add track ${at}`).toEqual([16, 16, 16]);
+      expect.soft(await gapsIn(picker), `Add track ${at}`).toEqual([16, 16, 16, 16]);
+      expect.soft(await styleOf(picker.getByText("What you add isn't in the site's player", { exact: false })), `its foot's words ${at}`).toEqual({ size: "14px", line: "normal" });
       expect.soft((await boxOf(upload, "Upload a track")).height, `Upload a track ${at}`).toBeCloseTo(38, 0);
       expect.soft((await boxOf(upload, "Upload a track")).y, at).toBeLessThan((await boxOf(picker.getByRole("searchbox"), "the search")).y);
       await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: "[file name 2].wav", mimeType: "audio/wav", buffer: Buffer.alloc(2048) });
@@ -242,11 +243,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const at = `${String(size.width)}px`;
       const tall = async (dialog: Locator, button: string) => (await boxOf(dialog.getByRole("button", { name: button, exact: true }), button)).height;
 
-      // Over the search, over the list and over Done.
+      // Over the search, over the list, over the words on saving and over Done.
       await page.getByRole("button", { name: "Add video" }).click();
       const picker = page.getByRole("dialog", { name: "Add video" });
       await expect(picker.getByText(VIDEO_TITLE)).toBeVisible();
-      expect.soft(await gapsIn(picker), `Add video ${at}`).toEqual([16, 16, 16]);
+      expect.soft(await gapsIn(picker), `Add video ${at}`).toEqual([16, 16, 16, 16]);
       for (const [button, height] of [
         ["Upload a video", 38],
         ["Search", 38],

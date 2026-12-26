@@ -32,7 +32,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | media | 0.2.14 |
   | pages, blog, contact | 0.1.3, 0.1.12, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.11 |
-  | audio-player, featured, social | 0.1.2, 0.2.7, 0.1.2 |
+  | audio-player, featured, social | 0.1.2, 0.2.8, 0.1.2 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.5, 0.1.5 |
   | payments, shop, downloads | 0.1.7, 0.1.9, 0.1.9 |
   | community | 0.4.3 |

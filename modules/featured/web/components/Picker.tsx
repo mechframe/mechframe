@@ -159,6 +159,8 @@ export function Picker({ slotKey, types, first, taken, onAdd, onClose, offers, u
             })}
           </ul>
         ) : null}
+        {/* Here from the start, so nothing moves as a thing is added: "Added" alone read as done (the owner's upload test). */}
+        <p className="mf-featured-hint">What you add isn't in the site's player until you press Done, then Save and go live.</p>
         <div className="mf-dialog-actions">
           {pages.hasNextPage ? (
             <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
