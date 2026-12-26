@@ -19,10 +19,11 @@ import KeyPage from "../../web/pages/KeyPage";
 import AdminDownloads from "../../web/pages/AdminDownloads";
 import ResendLinks from "../../web/ResendLinks";
 
-/** The bucket behind the browser's XMLHttpRequest: a PUT lands at once, after `drops` that are cut off. */
+/** The bucket behind the browser's XMLHttpRequest: a PUT lands at once, or once `until` does, after `drops` that are cut off. */
 class Bucket {
   static puts: string[] = [];
   static drops = 0;
+  static until: Promise<void> | null = null;
   upload: { onprogress: (() => void) | null } = { onprogress: null };
   status = 0;
   onload: (() => void) | null = null;
@@ -37,7 +38,7 @@ class Bucket {
   }
   send() {
     Bucket.puts.push(this.url);
-    queueMicrotask(() => {
+    void (Bucket.until ?? Promise.resolve()).then(() => {
       if (Bucket.drops > 0) {
         Bucket.drops -= 1;
         this.onerror?.();
@@ -55,6 +56,7 @@ class Bucket {
 beforeEach(() => {
   Bucket.puts = [];
   Bucket.drops = 0;
+  Bucket.until = null;
   vi.stubGlobal("XMLHttpRequest", Bucket);
 });
 
@@ -609,5 +611,126 @@ describe("Marketplace › Downloads", () => {
     keep();
     expect(await screen.findByText("track is in the private files.")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Add a file" })).toBe(dialog);
+  });
+
+  // Closing or reloading the tab while a file goes up loses it, so the browser asks first, as it
+  // does for Media's uploads and Music's (the owner, 2026-12-24 and 2026-12-25).
+  describe("closing the tab while Add a file sends one", () => {
+    const id = "55555555-5555-4555-8555-555555555555";
+    const uploads = "POST /api/downloads/admin/files/uploads";
+    const make = "POST /api/downloads/admin/files";
+    const whole = { status: 201, body: { id, url: "https://bucket.test/put", headers: {}, expires_at: BOUGHT, parts: null } };
+    const inParts = { status: 201, body: { id, url: null, headers: {}, expires_at: BOUGHT, parts: { size: 3, count: 2 } } };
+
+    /** Whether a closed tab or a reload gets the browser's own question. */
+    function asksBeforeClosing(): boolean {
+      const closing = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(closing);
+      return closing.defaultPrevented;
+    }
+
+    /** A wait the test ends. */
+    function gate() {
+      let open: () => void = () => undefined;
+      const wait = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      return { wait, open };
+    }
+
+    /** Marketplace › Downloads with a file picked in Add a file, not sent yet. */
+    async function picked(routes: Record<string, Answer | Answer[]>, held: Record<string, Promise<void>> = {}) {
+      const asked = serve(
+        {
+          "GET /api/downloads/admin/rules": { status: 200, body: rules },
+          "GET /api/downloads/admin/grants": { status: 200, body: { items: [], next_cursor: null } },
+          "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+          [`DELETE /api/downloads/admin/files/uploads/${id}`]: { status: 200, body: {} },
+          ...routes,
+        },
+        held,
+      );
+      const page = renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+      await userEvent.click(await screen.findByRole("button", { name: "Add a file" }));
+      const dialog = screen.getByRole("dialog", { name: "Add a file" });
+      await userEvent.upload(within(dialog).getByLabelText("File"), new File(["bytes"], "track.wav", { type: "audio/wav" }));
+      const add = () => userEvent.click(within(dialog).getByRole("button", { name: "Add the file" }));
+      /** Add a file dismissed, which cancels what it was sending. */
+      const dismiss = async () => {
+        await userEvent.click(within(dialog).getByLabelText("Title"));
+        await userEvent.keyboard("{Escape}");
+      };
+      return { asked, page, dialog, add, dismiss };
+    }
+
+    it("asks until the bucket has the file, on another page too, and not while the site keeps it", async () => {
+      const [landing, keeping] = [gate(), gate()];
+      Bucket.until = landing.wait;
+      const { asked, page, add } = await picked({ [uploads]: whole, [make]: { status: 201, body: file(1) } }, { [make]: keeping.wait });
+      expect(asksBeforeClosing()).toBe(false);
+      await add();
+      await waitFor(() => {
+        expect(Bucket.puts).toHaveLength(1);
+      });
+      expect(asksBeforeClosing()).toBe(true);
+
+      page.unmount();
+      expect(asksBeforeClosing()).toBe(true);
+
+      landing.open();
+      await waitFor(() => {
+        expect(asked.filter((each) => each.method === "POST" && each.path === "/api/downloads/admin/files")).toHaveLength(1);
+      });
+      expect(asksBeforeClosing()).toBe(false);
+      keeping.open();
+    });
+
+    it("asks again while parts that never came are sent again, and lets go at once when Add a file is dismissed", async () => {
+      const missing = problem(409, "kernel.upload_missing", "Part of the file didn't arrive.");
+      const links = { status: 200, body: { links: [1, 2].map((number) => ({ number, url: `https://bucket.test/part${String(number)}` })) } };
+      const again = gate();
+      const { add, dismiss } = await picked(
+        { [uploads]: inParts, [`${uploads}/${id}/parts`]: links, [make]: { ...missing, body: { ...missing.body, missing: [2] } } },
+        {
+          // The finish that says so: what's sent after it waits.
+          get [make]() {
+            Bucket.until = again.wait;
+            return Promise.resolve();
+          },
+        },
+      );
+      await add();
+      await waitFor(() => {
+        expect(Bucket.puts).toHaveLength(3);
+      });
+      expect(asksBeforeClosing()).toBe(true);
+      await dismiss();
+      expect(asksBeforeClosing()).toBe(false);
+      again.open();
+    });
+
+    it("lets go when it's dismissed before its ticket comes, and doesn't ask again once it does", async () => {
+      const ticket = gate();
+      const { asked, add, dismiss } = await picked({ [uploads]: whole }, { [uploads]: ticket.wait });
+      await add();
+      await waitFor(() => {
+        expect(asksBeforeClosing()).toBe(true);
+      });
+      await dismiss();
+      expect(asksBeforeClosing()).toBe(false);
+      ticket.open();
+      await waitFor(() => {
+        expect(asked.map((each) => each.method)).toContain("DELETE");
+      });
+      expect(asksBeforeClosing()).toBe(false);
+      expect(Bucket.puts).toEqual([]);
+    });
+
+    it("lets go when the file is refused", async () => {
+      const { dialog, add } = await picked({ [uploads]: problem(413, "downloads.too_large", "That file is too large.") });
+      await add();
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent("That file is too large.");
+      expect(asksBeforeClosing()).toBe(false);
+    });
   });
 });

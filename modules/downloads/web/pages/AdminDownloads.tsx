@@ -48,6 +48,7 @@ import {
   type AdminGrant,
   type Rules,
 } from "../api";
+import { tabHold } from "../tab";
 import "../downloads.css";
 
 function day(at: string): string {
@@ -362,9 +363,18 @@ function AddFile({ onClose }: { onClose: () => void }) {
     }
     setProblem(null);
     const controller = new AbortController();
+    const { signal } = controller;
     cancel.current = controller;
+    // The tab is held until the bucket has the file: from there it's kept whether anyone stays
+    // or not. A cancel lets go at once, though the ticket may still be on its way.
+    const hold = tabHold();
+    const letGo = () => {
+      hold(false);
+    };
+    signal.addEventListener("abort", letGo, { once: true });
     let upload: string | null = null;
     try {
+      hold(true);
       setSent(0);
       const ticket = await api.POST(UPLOADS, {
         body: { filename: file.name, content_type: file.type || "application/octet-stream", size: file.size },
@@ -380,14 +390,23 @@ function AddFile({ onClose }: { onClose: () => void }) {
         },
         sent: setSent,
         waiting: setWaiting,
-        signal: controller.signal,
-        finish: () => api.POST(FILES, { body: { upload_id: id, title: title.trim() || file.name } }),
+        signal,
+        finish: async () => {
+          letGo();
+          try {
+            return await api.POST(FILES, { body: { upload_id: id, title: title.trim() || file.name } });
+          } catch (error) {
+            // Parts that never came are sent again, unless it was cancelled meanwhile.
+            if (ticket.data.parts && error instanceof ApiProblem && error.code === "kernel.upload_missing") hold(!signal.aborted);
+            throw error;
+          }
+        },
       });
       toast({ tone: "success", text: `${title.trim() || file.name} is in the private files.` });
       void queryClient.invalidateQueries({ queryKey: ["get", FILES] });
       // Dismissed while the file was being kept: it's in the list, and the dialog
       // open now is another's to close (CodeRabbit on #221).
-      if (!controller.signal.aborted) onClose();
+      if (!signal.aborted) onClose();
     } catch (error) {
       if (upload) void api.DELETE(UPLOAD, { params: { path: { upload_id: upload } } }).catch(() => undefined);
       if (!(error instanceof DOMException && error.name === "AbortError")) {
@@ -395,6 +414,9 @@ function AddFile({ onClose }: { onClose: () => void }) {
       }
       setSent(null);
       setWaiting(false);
+    } finally {
+      signal.removeEventListener("abort", letGo);
+      letGo();
     }
   };
 
