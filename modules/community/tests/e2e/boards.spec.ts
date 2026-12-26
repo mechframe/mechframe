@@ -10,7 +10,7 @@
 import { randomBytes } from "node:crypto";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request, type WebSocketRoute } from "@playwright/test";
 
 import { PASSWORD, THEMES, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
@@ -1484,6 +1484,13 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     const scene: Scene = { member: false, directMessages: true, pages: true, dms: {} };
     await standIns(page, () => scene);
     const asks = (url: URL) => url.pathname === "/api/community";
+    const waiting = new Set<Request>();
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.startsWith("/api/") && !asks(url)) waiting.add(request);
+    });
+    page.on("requestfinished", (request) => waiting.delete(request));
+    page.on("requestfailed", (request) => waiting.delete(request));
     await page.addInitScript(() => {
       const seen: { value: number; what: string[] }[] = [];
       Object.assign(window, { shifts: seen });
@@ -1520,22 +1527,27 @@ for (const [name, canvas] of Object.entries(THEMES)) {
             await held;
             await route.fulfill({ json: said });
           });
-          // Who's reading is asked first, and the Messages button waits for it: read before the line comes, or
-          // it lands between the chat and the measure, and pushes the chat down on its own account (#313's CI).
-          const read = page.waitForResponse((answered) => new URL(answered.url()).pathname === "/api/auth/session");
+          waiting.clear();
           await page.goto(path);
-          await (await read).finished();
+          // All else the page asks has answered before the line comes: who's reading, which its buttons wait for
+          // too, and what fills the site's header. One that came between the chat and the measure would move
+          // the page on its own account (#313's CI).
+          const account = page.getByRole("navigation", { name: "Account" });
+          await expect(account.getByRole("link", { name: member ? "Your account" : "Sign in", exact: true })).toBeVisible();
+          await expect.poll(() => [...waiting].map((each) => each.url())).toEqual([]);
           await theme(page, name, canvas);
           const title = page.getByRole("heading", { level: 1, name: heading });
           // Its place and height: the box is as wide as the line under it, the words in it are not.
           const before = { ...(await boxOf(title, "the heading")), width: 0 };
-          await page.evaluate(() => {
+          await page.evaluate(async () => {
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
             (window as unknown as { shifts: unknown[] }).shifts.length = 0;
           });
           answer();
           await expect(page.getByText(words, { exact: true })).toBeVisible();
           await expect(page.locator(".mf-community-chat")).toBeVisible();
-          if (path === "/community") await expect(page.getByRole("link", { name: member ? /^Messages/ : "Sign in" }).first()).toBeVisible();
+          const hero = page.locator(".mf-community-hero");
+          if (path === "/community") await expect(hero.getByRole("link", { name: member ? /^Messages/ : "Sign in" })).toBeVisible();
           await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
           expect.soft({ ...(await boxOf(title, "the heading")), width: 0 }, at).toEqual(before);
           const moved = await page.evaluate(() => (window as unknown as { shifts: { value: number; what: string[] }[] }).shifts);
