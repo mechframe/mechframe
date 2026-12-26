@@ -16,6 +16,7 @@ from payments import stripe_api
 from harness.stripe_fake import (
     LIMITED_KEY,
     LIVE_KEY,
+    NO_REFUNDS_KEY,
     REFUSED_KEY,
     TEST_KEY,
     FakeStripe,
@@ -121,6 +122,49 @@ async def test_a_refused_or_limited_key_is_its_kind_and_never_stripes_words(
         "/v1/checkout/sessions",
         "test",
     )
+
+
+async def test_a_key_that_cant_refund_is_limited_though_it_sells(fake: FakeStripe) -> None:
+    await stripe_api.check_key(NO_REFUNDS_KEY)
+    with pytest.raises(stripe_api.Failed) as limited:
+        await stripe_api.check_refunds(NO_REFUNDS_KEY)
+    assert limited.value.kind == "limited"
+    assert NO_REFUNDS_KEY not in str(limited.value)
+
+
+async def test_the_refund_check_names_no_real_payment_and_refunds_nothing(
+    fake: FakeStripe,
+) -> None:
+    await stripe_api.check_refunds(TEST_KEY)
+    (asked,) = fake.asked
+    assert (asked.method, asked.path) == ("POST", "/v1/refunds")
+    # Stripe's ids are letters and digits after `pi_`: this one can't be a payment's.
+    assert asked.sent == {"payment_intent": stripe_api.NO_PAYMENT}
+    assert not stripe_api.NO_PAYMENT.removeprefix("pi_").isalnum()
+    assert fake.refunds == {}
+
+
+async def test_the_refund_check_says_when_the_key_is_refused_or_stripe_is_down(
+    fake: FakeStripe,
+) -> None:
+    with pytest.raises(stripe_api.Failed) as refused:
+        await stripe_api.check_refunds(REFUSED_KEY)
+    assert refused.value.kind == "refused"
+    fake.trouble.extend(["down", "down", "down"])
+    with pytest.raises(stripe_api.Failed) as down:
+        await stripe_api.check_refunds(TEST_KEY)
+    assert down.value.kind == "down"
+
+
+async def test_the_refund_check_takes_only_the_missing_payment_for_a_yes(
+    fake: FakeStripe,
+) -> None:
+    """Any other refusal says nothing of the permission, so it isn't a pass (cubic on #310)."""
+    fake.trouble.append("refuse")
+    with pytest.raises(stripe_api.Failed) as other:
+        await stripe_api.check_refunds(TEST_KEY)
+    assert (other.value.kind, other.value.code) == ("invalid", None)
+    assert "can't make refunds yet" in str(other.value)
 
 
 async def test_stripes_retries_ride_out_one_bad_answer_but_not_three(fake: FakeStripe) -> None:

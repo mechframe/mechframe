@@ -12,7 +12,13 @@ from typing import Any
 
 import pytest
 
-from harness.stripe_fake import LIMITED_KEY, REFUSED_KEY, TEST_KEY, WEBHOOK_SECRET
+from harness.stripe_fake import (
+    LIMITED_KEY,
+    NO_REFUNDS_KEY,
+    REFUSED_KEY,
+    TEST_KEY,
+    WEBHOOK_SECRET,
+)
 
 from .conftest import CHECK, CHECKOUTS, MONEY, PAGE, SITE, STRIPE, WEBHOOK, Browser, unique
 
@@ -85,6 +91,40 @@ async def test_a_key_stripe_refuses_is_not_kept(browser: Browser) -> None:
     page = await browser.page()
     assert page["connected"] is False
     assert page["steps"][0] == {"key": "connect", "done": False}
+
+
+async def test_a_key_that_cant_refund_is_not_kept_and_says_so(browser: Browser) -> None:
+    """PY15: it would sell, and the first refund would fail."""
+    await browser.as_new("owner")
+    assert (await browser.http.delete(STRIPE)).status_code == 204
+    refused = await browser.connect(NO_REFUNDS_KEY)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "payments.key_refused"
+    assert "can't make refunds" in refused.json()["detail"]
+    assert "Charges and refunds" in refused.json()["detail"]
+    assert NO_REFUNDS_KEY not in refused.text
+    assert (await browser.page())["connected"] is False
+
+    # Replacing a good key with one leaves the good one as it was.
+    assert (await browser.connect()).status_code == 200
+    assert (await browser.connect(NO_REFUNDS_KEY)).status_code == 422
+    page = await browser.page()
+    assert page["connected"] is True
+    assert page["key_hint"] == TEST_KEY[-4:]
+    assert (await browser.made())["refunds"] == []
+
+
+async def test_a_key_whose_refund_check_is_unclear_is_not_kept(browser: Browser) -> None:
+    """Stripe refused the check for a reason of its own: its words, and no key kept."""
+    await browser.as_new("owner")
+    assert (await browser.http.delete(STRIPE)).status_code == 204
+    await browser.stripe(trouble=["refuse"])
+    unclear = await browser.connect()
+    assert unclear.status_code == 502, unclear.text
+    assert unclear.json()["code"] == "payments.stripe_failed"
+    assert "can't make refunds yet" in unclear.json()["detail"]
+    assert (await browser.page())["connected"] is False
+    assert (await browser.connect()).status_code == 200
 
 
 async def test_connecting_keeps_the_keys_and_never_shows_them(browser: Browser) -> None:

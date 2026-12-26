@@ -1,5 +1,11 @@
 # Changelog: payments
 
+## 0.1.7
+
+- Fixed (VM Website's PY14, the owner's word): Connect Stripe says to choose Snapshot, not Thin, for what the webhook sends. Stripe recommends Thin now, and a thin notice doesn't carry its object, so payments answers it 400 `payments.bad_event` and no order would show as paid.
+- Fixed (PY15, the owner's word): a key Stripe says can't make refunds is refused as it's connected, 422 `payments.key_refused` saying which permission to set, rather than failing at the first refund. The check asks Stripe to refund a payment that can't exist (`pi_mechframe_key_check`), so nothing is refunded; the attempt shows in the account's request logs in Stripe. Only Stripe's `resource_missing` passes it: any other refusal is 502 `payments.stripe_failed` in Stripe's words, and no key is kept. Not proven against Stripe yet: its docs don't say it looks at the permission before the payment, and if it doesn't, such a key still connects as before (`MODULE.md`, known limits). The key's permissions list Charges and refunds: Write on one line, where it had Refunds: Write and Charges: Read: Stripe's docs give making a refund to `charge_write`. A key connected already is kept as it was.
+- Tests: each seen failing first; the harness's Stripe fake gains `NO_REFUNDS_KEY`, a key that sells and can't refund.
+
 ## 0.1.6
 
 - Added (VM Website's SP13, `dev plans/contracts/shop-stock-hold.md`): `payments.public.end(db, checkout_id)` ends an open checkout early. Stripe expires its session first (`POST /v1/checkout/sessions/{id}/expire`), so its page can't be paid from then on; then the row is `expired` and `payments.checkout.expired` is emitted once, as Stripe's own notice would. It answers False and changes nothing when the row isn't open, or when Stripe won't end it (paid meanwhile, or unreachable), so a seller gives back what it held only for a page that can't be paid. A session Stripe has ended already (its deadline passed, or an earlier end whose transaction rolled back), its notice not here yet, is read back from Stripe and the row follows it. Stripe's notice for an ended session finds the row not open.
