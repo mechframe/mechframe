@@ -62,7 +62,7 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
 
 ## Result
 
-**State, 2026-12-26, 12:15 AM Eastern.** `main` is 5bed2f64. Landed, in this order, each by fast-forward on green CI with no review thread open:
+**State, 2026-12-26, 2:45 AM Eastern.** `main` is 11f2d271. Landed, in this order, each by fast-forward on green CI with no review thread open:
 
 - **#311** (5f949acf), downloads 0.1.10, the owner's pick: the browser asks before a tab closes while Add a file sends one, as in Media and Music.
   - `modules/downloads/web/tab.ts` is Media's `tabHold`, the same lines. The tab is held from Add the file until the bucket has the file, again while missing parts are sent, and let go when it ends, fails or is stopped.
@@ -73,21 +73,22 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
   - **KS17, VM Website's find in its measure:** that sentence took the place of six lines modules had of their own, such as "Your message didn't send. Try again in a moment.", which two boards draw. The owner's answer, given there: "Keep the old lines". Five in community (`web/failure.ts`) and one in comments show their own again; a refusal the site words still shows the site's.
   - VM Website measured both as right: 35 of 35 empty notes have words, 98 of 98 other shots are the same, and 48 of 48 cases of the six lines read word for word.
 
-- **#313, not landed yet: V8,** the search box's hint, the owner's pick over my advice to leave it.
+- **#313** (11f2d271), V8, the search box's hint, the owner's pick over my advice to leave it.
   - The hint in the kit's `SearchBox` goes from `color.text-subtle` to `color.text-muted`, the magnifier's colour (`kernel/web/src/ui/kit.css`). It shows on Media › Files and Video, Blog, a post's related posts, Music › Tracks and Orders.
   - My advice rested on a wrong reading: I said VM Website's Orders and People boards draw the dimmer grey. Only Orders does, set to match the kit on 2026-12-06; Media, Blog, Tracks, People and Activity draw the brighter one.
   - Its test was seen failing first, in both themes. No version, no contract change and no generated file.
-  - It waits for VM Website's measure. Orders' board then goes back to `#A3ACC4`, in VM Website's repo.
+  - VM Website measured it as right at 11f2d271: the hint is its boards' on Media, Blog and Tracks, and nothing else on 49 pages moves. Orders' board goes back to `#A3ACC4`, in VM Website's repo, on the owner's word.
+  - **A community test that failed by chance** is fixed in it, test only: `boards.spec.ts`, "nothing moves when the page's line comes". It measured before the session, or what fills the site's header, had been drawn, so a late button could push the chat down 76 px. It now waits for every other request first. The page still does that when the session is slow: #260's choice, so a stalled session can't hide an open channel.
 
 **The owner's picks:** "In the client" (KS16); "Yes please" to Downloads' warning, then "Land it"; "Keep the old lines" (KS17, by way of VM Website); "Brighten it" (V8). PY14 and PY15 went to the main lane (#310).
 
 **IDs used:** none. Decisions 0109 and 0110 and section 7's four migrations are still free.
 
 **For the main lane:**
-- The state files don't have #309 and #311 yet: downloads 0.1.10, community 0.4.4, comments 0.1.6.
-- `docs/progress.json` has neither.
+- `CLAUDE.md`'s module table has #309's and #311's versions (ec7f9f05). #313 has none.
+- `docs/progress.json` has none of #309, #311 and #313.
 
-**For VM Website, taking `main`:** #309 to #312 together, once #312 is in.
+**For VM Website, taking `main`:** #313, the kernel's `web/src/ui/kit.css`; it has #309 to #312.
 
 **Left:**
 - **Pillow 13.1:** 13.0.0 was still the newest on PyPI on 2026-12-26. It's planned for 2027-01-02, and the allowlist's entry ends 2027-01-15 (decision 0116).
