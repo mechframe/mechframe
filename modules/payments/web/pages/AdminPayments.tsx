@@ -146,14 +146,16 @@ function ConnectDialog({ page, onClose, onDone }: { page: PaymentsPage; onClose:
             </ul>
           </li>
           <li>
-            Under Developers › Webhooks, add an endpoint at <code className="mf-payments-code">{page.webhook_url}</code> sending{" "}
+            Under Developers › Webhooks, add an endpoint. Choose <strong>Snapshot</strong>, not Thin: Stripe recommends Thin, but this site
+            can't read it, so no order would show as paid. Give it the address{" "}
+            <code className="mf-payments-code">{page.webhook_url}</code> and the events{" "}
             {page.events.map((name, index) => (
               <span key={name}>
                 {index === 0 ? "" : index === page.events.length - 1 ? " and " : ", "}
                 <code className="mf-payments-code">{name}</code>
               </span>
             ))}
-            , and copy its signing secret here.
+            , then copy its signing secret here.
           </li>
         </ol>
         <Field label="Restricted key" hint="Starts rk_test_ or rk_live_. It's kept sealed and never shown again." error={errors.secret_key}>

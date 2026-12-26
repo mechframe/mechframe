@@ -21,7 +21,7 @@ Stripe doesn't promise its notices' order. A refund's notice that comes before t
 
 **The buyer.** `details` reads the buyer's email, name, address, chosen rate and card's last four from Stripe when asked: payments keeps no one's address.
 
-**Payments, the page.** Marketplace › Payments, for the owner, drawn to VM Website's AdminPayments board: a banner while the Marketplace can't take payments, the five steps before it opens (connect Stripe, a test order, the notices confirmed, the business details, open it) counted as they're done, the provider with its mode (test or live, from the key's own words), the key's last four characters and the last notice, and the money settings (currency, Stripe Tax). "Connect Stripe" opens a dialog for a restricted key and the webhook's signing secret, listing the permissions the key needs and the address and events the webhook sends; the key is checked with Stripe before it's kept, and saving or removing it needs a recent sign-in. "Check" asks Stripe for its webhook endpoints and says whether one at this site's address is on and sends the five events.
+**Payments, the page.** Marketplace › Payments, for the owner, drawn to VM Website's AdminPayments board: a banner while the Marketplace can't take payments, the five steps before it opens (connect Stripe, a test order, the notices confirmed, the business details, open it) counted as they're done, the provider with its mode (test or live, from the key's own words), the key's last four characters and the last notice, and the money settings (currency, Stripe Tax). "Connect Stripe" opens a dialog for a restricted key and the webhook's signing secret, listing the permissions the key needs and the address and events the webhook sends; the key is checked with Stripe before it's kept, for checkouts and for refunds, and saving or removing it needs a recent sign-in. "Check" asks Stripe for its webhook endpoints and says whether one at this site's address is on and sends the five events.
 
 ## Use when / avoid when
 
@@ -35,7 +35,7 @@ Stripe doesn't promise its notices' order. A refund's notice that comes before t
 
 - **Routes**, under `/api/payments`:
   - public: `POST /webhooks/stripe` (exempt from the cross-site check, checked by its signature instead): `{outcome: handled | ignored | repeat}`; 400 `payments.bad_signature` or `payments.bad_event`;
-  - `payments.settings.manage`: `GET /admin/payments` (the page: never a key), `PUT /admin/payments/stripe` `{secret_key, webhook_secret}` and `DELETE /admin/payments/stripe` (both need a recent sign-in, 403 `auth.step_up_required`; the save 422 `payments.key_refused` when Stripe won't take the key), `POST /admin/payments/check`, and `PUT /admin/payments/settings` `{version, changes}` (the money settings and the Open switch: 409 `payments.currency_fixed` once a checkout exists, 409 `payments.not_ready` opening before steps 1 to 4); the key's save and the check spend a budget of 20 calls to Stripe every 10 minutes a person;
+  - `payments.settings.manage`: `GET /admin/payments` (the page: never a key), `PUT /admin/payments/stripe` `{secret_key, webhook_secret}` and `DELETE /admin/payments/stripe` (both need a recent sign-in, 403 `auth.step_up_required`; the save 422 `payments.key_refused` when Stripe won't take the key, or the key can't make checkouts or refunds), `POST /admin/payments/check`, and `PUT /admin/payments/settings` `{version, changes}` (the money settings and the Open switch: 409 `payments.currency_fixed` once a checkout exists, 409 `payments.not_ready` opening before steps 1 to 4); the key's save and the check spend a budget of 20 calls to Stripe every 10 minutes a person;
   - refusals from `payments.public`: 503 `payments.not_connected` and `payments.closed`, 502 `payments.stripe_failed`, 404 `payments.not_found`, 409 `payments.not_paid` and `payments.already_refunded`.
 - **Tables:** `payments_checkout`, `payments_refund` and `payments_event` (migration `payments_0001`, branch `payments`).
 - **Web:** `/admin/payments` (Payments, under the sidebar's Marketplace).
@@ -59,8 +59,8 @@ Every field is in `schemas.OWN_ROUTE`: the kernel's Settings form can't change a
 
 `mechframe add payments`. Then, as the owner, on Payments:
 
-1. In Stripe, under Developers › API keys, create a restricted key with Checkout Sessions: Write, Refunds: Write, PaymentIntents: Read, Charges: Read, Shipping Rates: Read and Webhook Endpoints: Read.
-2. Under Developers › Webhooks, add an endpoint at `<SITE_URL>/api/payments/webhooks/stripe` sending `checkout.session.completed`, `checkout.session.expired`, `charge.refunded`, `refund.updated` and `refund.failed`, and copy its signing secret.
+1. In Stripe, under Developers › API keys, create a restricted key with Checkout Sessions: Write, Charges and refunds: Write (both, where Stripe lists them apart), PaymentIntents: Read, Shipping Rates: Read and Webhook Endpoints: Read.
+2. Under Developers › Webhooks, add an endpoint at `<SITE_URL>/api/payments/webhooks/stripe` sending `checkout.session.completed`, `checkout.session.expired`, `charge.refunded`, `refund.updated` and `refund.failed`, and copy its signing secret. Choose Snapshot, not the Thin that Stripe recommends: payments can't read a thin notice.
 3. Connect Stripe with both, test keys first; make a test order through the selling module, check the notices, add the business details, and open it. Live keys replace the test ones the same way.
 
 A site's CSP needs nothing more: the buyer leaves for Stripe's page and comes back.
@@ -72,6 +72,7 @@ A site's CSP needs nothing more: the buyer leaves for Stripe's page and comes ba
 ## Known limits
 
 - One card payment a checkout; refunds are of the whole payment.
+- The refund check trusts Stripe to refuse a key for its permission before it looks for the payment, which its docs don't say. Were it the other way round, such a key would connect, as it did before 0.1.7, and its first refund fail. A test order refunded in test mode proves it either way.
 - No PayPal yet (the board's "Later"), and no splits between artists: payouts are the owner's.
 - "Run a test order" opens the site: payments has no shop of its own, so the test order is the selling module's.
 

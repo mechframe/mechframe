@@ -29,6 +29,9 @@ import stripe
 #: Seconds a call waits for Stripe.
 TIMEOUT_SECONDS = 20
 RETRIES = 2
+#: No payment's id: Stripe's are letters and digits after `pi_`. The key's check
+#: asks to refund it, so nothing is ever refunded.
+NO_PAYMENT = "pi_mechframe_key_check"
 
 Kind = Literal["refused", "limited", "invalid", "down", "unreachable"]
 
@@ -190,6 +193,21 @@ async def check_key(key: str) -> None:
         await client.v1.checkout.sessions.list_async(params={"limit": 1})
 
 
+async def check_refunds(key: str) -> None:
+    """Whether the key may make refunds. Raises `Failed`, `limited` when it may not.
+
+    Stripe lists no way to read a key's permissions, and reading refunds needs
+    less than making one, so this asks for a refund of a payment that can't
+    exist: a key without the permission is refused for that, any other for the
+    payment."""
+    try:
+        async with _client(key) as client:
+            await client.v1.refunds.create_async(params={"payment_intent": NO_PAYMENT})
+    except Failed as error:
+        if error.kind != "invalid":
+            raise
+
+
 async def endpoints(key: str) -> list[dict[str, Any]]:
     """The webhook endpoints in the key's mode: url, status and events."""
     async with _client(key) as client:
@@ -235,10 +253,12 @@ def verified(
 
 
 __all__ = [
+    "NO_PAYMENT",
     "Failed",
     "MadeRefund",
     "Session",
     "check_key",
+    "check_refunds",
     "create_session",
     "endpoints",
     "id_of",

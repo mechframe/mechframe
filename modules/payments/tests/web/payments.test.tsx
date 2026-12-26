@@ -128,6 +128,33 @@ describe("the Payments page", () => {
     expect(await first?.json()).toEqual({ secret_key: KEY, webhook_secret: SECRET });
   });
 
+  it("says to choose Snapshot, and lists the one permission refunds need (PY14 and PY15)", async () => {
+    routed({
+      [`GET ${PAGE}`]: { status: 200, body: view() },
+      [`PUT ${STRIPE}`]: problem(422, "payments.key_refused", "Stripe accepts this key, but it can't make refunds."),
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments?connect" });
+    const dialog = await screen.findByRole("dialog", { name: "Connect Stripe" });
+    expect(within(dialog).getByText("Snapshot")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Choose Snapshot, not Thin");
+    const rows = within(within(dialog).getByRole("list", { name: "The key's permissions" }))
+      .getAllByRole("listitem")
+      .map((row) => Array.from(row.children, (part) => part.textContent));
+    expect(rows).toEqual([
+      ["Checkout Sessions", "Write"],
+      ["Charges and refunds", "Write"],
+      ["PaymentIntents", "Read"],
+      ["Shipping Rates", "Read"],
+      ["Webhook Endpoints", "Read"],
+    ]);
+    await user.type(within(dialog).getByLabelText("Restricted key"), KEY);
+    await user.type(within(dialog).getByLabelText("Signing secret"), SECRET);
+    await user.click(within(dialog).getByRole("button", { name: "Connect Stripe" }));
+    expect(await within(dialog).findByText(/it can't make refunds/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Restricted key")).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("opens Connect Stripe from the banner's address", async () => {
     routed({ [`GET ${PAGE}`]: { status: 200, body: view() } });
     renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments?connect" });
