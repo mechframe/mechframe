@@ -884,12 +884,12 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await expect(over).toBeVisible();
       expect.soft(await styleOf(over, ["color"]), at).toEqual({ color: tokens.danger });
 
-      // Didn't send: the alert 15px in the danger colour.
+      // Didn't send, the host answering for the site: the client's words (KS16), 15px in the danger colour.
       scene = { member: true, sendFails: true };
       await box.fill("Hello");
       await send.click();
       const failed = form.getByRole("alert");
-      await expect(failed).toHaveText("Your message didn't send. Try again in a moment.");
+      await expect(failed).toHaveText("Something went wrong on our side. Try again in a moment.");
       expect.soft(await styleOf(failed, ["font-size", "color"]), at).toEqual({ "font-size": "15px", color: tokens.danger });
       scene = { member: true };
       await box.fill("");

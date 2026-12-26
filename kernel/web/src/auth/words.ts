@@ -3,7 +3,7 @@
  * reason any of them can meet: no connection, too many tries, a busy or
  * broken server. Each screen says its own refusals itself.
  */
-import type { ApiProblem } from "../api/problem";
+import { CHECK_CONNECTION, DID_NOT_WORK, OUR_SIDE, type ApiProblem } from "../api/problem";
 
 /** "2 minutes", "a minute", "30 seconds": how long a 429 asks to wait. */
 export function waitFor(problem: ApiProblem): string {
@@ -16,14 +16,14 @@ export function waitFor(problem: ApiProblem): string {
 
 /** The words for a refusal every screen meets the same way, or null for one the screen says itself. */
 export function commonProblem(problem: ApiProblem): string | null {
-  if (problem.status === 0) return "Check your connection, then try again.";
+  if (problem.status === 0) return CHECK_CONNECTION;
   if (problem.code === "kernel.rate_limited") return `Too many tries. Wait ${waitFor(problem)}, then try again.`;
   if (problem.code === "kernel.busy") return "The site is busy. Try again in a moment.";
-  if (problem.status >= 500) return "Something went wrong on our side. Try again in a moment.";
+  if (problem.status >= 500) return OUR_SIDE;
   return null;
 }
 
 /** A refusal's words: the screen's own for its codes, else the common ones, else the server's. */
 export function said(problem: ApiProblem, own: Readonly<Record<string, string>> = {}): string {
-  return own[problem.code] ?? commonProblem(problem) ?? (problem.detail || "That didn't work. Try again.");
+  return own[problem.code] ?? commonProblem(problem) ?? (problem.detail || DID_NOT_WORK);
 }
