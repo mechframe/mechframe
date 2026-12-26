@@ -834,8 +834,19 @@ def _invalid(errors: dict[str, list[str]]) -> Problem:
     )
 
 
+def _key_refused(error: stripe_api.Failed, lacks: str) -> Problem:
+    """Why the key isn't kept: Stripe refuses it, or it can't do what `lacks` says."""
+    if error.kind == "refused":
+        why = "Stripe doesn't accept this key. Copy it again from Stripe's Developers page."
+    elif error.kind == "limited":
+        why = f"Stripe accepts this key, but it can't {lacks}"
+    else:
+        return _stripe_failed(error)
+    return Problem("payments.key_refused", 422, why)
+
+
 async def connect(db: AsyncSession, *, secret_key: str, webhook_secret: str, by: uuid.UUID) -> None:
-    """The key, once Stripe takes it for checkouts, and the signing secret, sealed."""
+    """The key, once Stripe takes it for checkouts and refunds, and the signing secret, sealed."""
     errors: dict[str, list[str]] = {}
     if (problem := key_problem(secret_key.strip())) is not None:
         errors["secret_key"] = [problem]
@@ -846,19 +857,15 @@ async def connect(db: AsyncSession, *, secret_key: str, webhook_secret: str, by:
     try:
         await stripe_api.check_key(secret_key.strip())
     except stripe_api.Failed as error:
-        if error.kind == "refused":
-            raise Problem(
-                "payments.key_refused",
-                422,
-                "Stripe doesn't accept this key. Copy it again from Stripe's Developers page.",
-            ) from None
-        if error.kind == "limited":
-            raise Problem(
-                "payments.key_refused",
-                422,
-                "Stripe accepts this key, but it can't make checkouts. Give it the permissions listed here.",
-            ) from None
-        raise _stripe_failed(error) from None
+        raise _key_refused(error, "make checkouts. Give it the permissions listed here.") from None
+    # Said now rather than at the first refund, long after the sales (PY15).
+    try:
+        await stripe_api.check_refunds(secret_key.strip())
+    except stripe_api.Failed as error:
+        raise _key_refused(
+            error,
+            "make refunds. In Stripe, set its Charges and refunds permission to Write.",
+        ) from None
     found = await state(db)
     await module_settings.save(
         db,

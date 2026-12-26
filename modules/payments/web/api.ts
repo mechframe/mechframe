@@ -24,12 +24,12 @@ export const CURRENCIES: Record<string, string> = {
   aud: "Australian dollars (AUD)",
 };
 
-/** What a restricted key needs, as Stripe's dashboard names each permission. */
+/** What a restricted key needs, as Stripe's dashboard names each permission. Making a
+ * refund is a write to charges in Stripe, so the two are one line here (PY15). */
 export const KEY_PERMISSIONS: readonly [string, string][] = [
   ["Checkout Sessions", "Write"],
-  ["Refunds", "Write"],
+  ["Charges and refunds", "Write"],
   ["PaymentIntents", "Read"],
-  ["Charges", "Read"],
   ["Shipping Rates", "Read"],
   ["Webhook Endpoints", "Read"],
 ];

@@ -11,7 +11,9 @@ refunds listed; and the webhook
 endpoints listed (`GET /v1/webhook_endpoints`, the notices' check). Any key
 `sk_` or `rk_`, then `test_` or `live_`, is accepted in that mode, but
 `REFUSED_KEY` (401, as Stripe refuses a key it doesn't know) and
-`LIMITED_KEY` (403, a restricted key without the permissions).
+`LIMITED_KEY` (403, a restricted key without the permissions); `NO_REFUNDS_KEY`
+reads and sells but can't make a refund (403 there, a key whose Charges and
+refunds are Read).
 
 What Stripe does on its own side, a test does through the fake: `pay` (the
 buyer pays on Stripe's page: the session complete, a payment and its charge),
@@ -20,8 +22,8 @@ or failed), each answering the signed event Stripe would send. `signed(event)` s
 unless a test changes it) at the kernel's clock, so a test that moves the clock
 moves Stripe's too; the harness's test routes (`harness.testing`) post it to
 the site's webhook. `trouble` makes the next requests go wrong, one way a call:
-`down` (a 500, which the SDK retries), `refuse` (a 400 for the next checkout
-or expire, as Stripe refuses a parameter) or `pending_refund` (the next refund pending, as
+`down` (a 500, which the SDK retries), `refuse` (a 400 for the next checkout,
+expire or refund, as Stripe refuses a parameter) or `pending_refund` (the next refund pending, as
 when the balance is short). `endpoints` is what the endpoints list answers.
 
 `page(id)` is Stripe's hosted page for the end-to-end tests: the lines, the
@@ -53,6 +55,8 @@ WEBHOOK_SECRET = "whsec_" + "fakeStripeSigningSecretForTheTests0001"
 #: A key Stripe doesn't know (401), and a restricted one missing permissions (403).
 REFUSED_KEY = "rk_test_" + "refusedStripeKeyForTheTests01"
 LIMITED_KEY = "rk_test_" + "limitedStripeKeyForTheTests01"
+#: A restricted key that takes payments but can't refund one: Charges and refunds at Read.
+NO_REFUNDS_KEY = "rk_test_" + "noRefundsStripeKeyForTheTests1"
 #: The card every fake payment is made with.
 CARD_LAST4 = "4242"
 #: The tax the fake adds when a session asks Stripe Tax: 5 % of the subtotal.
@@ -180,7 +184,10 @@ class FakeStripe:
         self.asked.append(Asked(request.method, url.path, found.group(1) if found else "", sent))
         if found is None or key == REFUSED_KEY:
             return _error(401, "invalid_request_error", "Invalid API Key provided.")
-        if key == LIMITED_KEY:
+        cant_refund = (
+            key == NO_REFUNDS_KEY and request.method == "POST" and url.path == "/v1/refunds"
+        )
+        if key == LIMITED_KEY or cant_refund:
             return _error(
                 403,
                 "invalid_request_error",
@@ -376,9 +383,14 @@ class FakeStripe:
         return shown
 
     def _make_refund(self, sent: dict[str, Any], live: bool) -> httpx2.Response:
+        if self.trouble and self.trouble[0] == "refuse":
+            self.trouble.popleft()
+            return _error(400, "invalid_request_error", "This account can't make refunds yet.")
         payment = self.payments.get(sent.get("payment_intent", ""))
         if payment is None or payment["livemode"] != live:
-            return _error(404, "invalid_request_error", "No such payment_intent.")
+            return _error(
+                404, "invalid_request_error", "No such payment_intent.", "resource_missing"
+            )
         charge = self.charges[payment["latest_charge"]]
         left = charge["amount"] - charge["amount_refunded"]
         amount = int(sent.get("amount", left))

@@ -218,6 +218,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await page.getByRole("link", { name: "Connect Stripe" }).click();
     const dialog = page.getByRole("dialog", { name: "Connect Stripe" });
     await expect(dialog.getByRole("list", { name: "The key's permissions" })).toContainText("Checkout Sessions");
+    await expect(dialog).toContainText("Choose Snapshot, not Thin");
     expect(await axe(page)).toEqual([]);
     await dialog.getByLabel("Restricted key").fill(KEY);
     await dialog.getByLabel("Signing secret").fill(SECRET);
