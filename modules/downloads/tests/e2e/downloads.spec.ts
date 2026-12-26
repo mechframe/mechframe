@@ -155,3 +155,36 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await memberContext.close();
   });
 }
+
+// Closing the tab while a file goes up loses it, so the browser asks first (the owner, 2026-12-25), on another
+// page too: leaving by Back, as Add a file covers the page's links, lets the file finish.
+test("a file still going up goes on when Downloads is left, and closing its tab asks first", async ({ page }) => {
+  test.setTimeout(120_000);
+  const staff = await makeUser(page.request, "downloads-tab", { totp: true, roles: ["member", "admin"] });
+  await signInTo(page, staff, "/admin/shop/products");
+  const title = `Going up ${randomBytes(4).toString("hex")}`;
+  const waiting: (() => void)[] = [];
+  await page.route(/\/e2e-private\/downloads\//, async (route) => {
+    if (route.request().method() === "PUT") await new Promise<void>((go) => waiting.push(go));
+    await route.continue();
+  });
+
+  await page.locator('a[href="/admin/downloads"]').first().dispatchEvent("click"); // in the phone's closed menu too
+  await page.getByRole("button", { name: "Add a file" }).click();
+  const adding = page.getByRole("dialog", { name: "Add a file" });
+  await adding.getByLabel("File").setInputFiles({ name: "going-up.wav", mimeType: "audio/wav", buffer: randomBytes(4096) });
+  await adding.getByLabel("Title").fill(title);
+  await adding.getByRole("button", { name: "Add the file" }).click();
+  await expect.poll(() => waiting.length, { timeout: 60_000 }).toBe(1);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/admin\/shop\/products$/);
+  await expect(adding).toHaveCount(0);
+  const closing = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const browsers = await closing;
+  expect(browsers.type()).toBe("beforeunload");
+  await browsers.dismiss();
+  waiting.shift()?.();
+  await expect(page.getByText(`${title} is in the private files.`)).toBeVisible({ timeout: 60_000 });
+});

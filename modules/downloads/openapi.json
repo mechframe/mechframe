@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Downloads",
-    "version": "0.1.9"
+    "version": "0.1.10"
   },
   "paths": {
     "/api/downloads/mine": {
