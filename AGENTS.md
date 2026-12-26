@@ -32,10 +32,10 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | media | 0.2.14 |
   | pages, blog, contact | 0.1.3, 0.1.12, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.11 |
-  | audio-player, featured, social | 0.1.2, 0.2.7, 0.1.2 |
-  | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.5, 0.1.5 |
-  | payments, shop, downloads | 0.1.7, 0.1.9, 0.1.9 |
-  | community | 0.4.3 |
+  | audio-player, featured, social | 0.1.2, 0.2.8, 0.1.2 |
+  | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.6, 0.1.5 |
+  | payments, shop, downloads | 0.1.7, 0.1.9, 0.1.10 |
+  | community | 0.4.4 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):

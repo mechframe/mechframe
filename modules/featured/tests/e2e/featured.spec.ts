@@ -305,10 +305,13 @@ test("Add track: a big track whose connection drops is a single in Music, is add
   await bar.getByRole("button", { name: "Save and go live" }).click();
   await expect(bar).toBeHidden();
 
-  // It's a single in Music's own list, named for its file, and live once its stream file is made.
+  // It's a single in Music's own list, named for its file, and live once its stream file is made, in the player too.
+  const player = new URL(page.url()).searchParams.get("slot") ?? "";
   await page.goto("/admin/music");
   await expect(page.getByText(title).first()).toBeVisible();
   expect((await page.request.post("/api/_test/jobs/run")).status()).toBe(204);
+  const live = (await (await page.request.get(`/api/featured/slots/${player}`)).json()) as { items: { ref: { title: string } | null }[] };
+  expect(live.items.map((each) => each.ref?.title)).toEqual([title]);
   const visitor = await browser.newContext();
   const listener = await visitor.newPage();
   await listener.goto("/music");
