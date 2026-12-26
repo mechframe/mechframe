@@ -61,6 +61,7 @@ A site that draws its own account Downloads page from `useMyDownloads` leaves do
 
 ## Known limits
 
+- An upload stops when its tab is closed or reloaded while the file is being sent, which the browser asks about first; the file then has to be added again. Going to another of the site's pages, by the browser's Back, lets it finish, and a note there says it's in the private files; one that fails after its page is left says nothing. Dismissing Add a file stops it.
 - A file's delete waits for shop's save of a variant that delivers it only with shop 0.1.4 or later, which pins what it stores (decision 0092). With an older shop, the file can be deleted all the same as the variant is saved; a paid order then delivers nothing of it, and the admin's Activity says so. Upgrade shop with downloads. A manifest's `conflicts` names modules, not versions, so nothing stops the older pair.
 - "Resend download links" on shop's order needs shop 0.1.1 or later, which draws the slot. downloads declares no range for shop, since it runs without shop (hook 9's grants), so with shop 0.1.0 the part is registered and never drawn; Purchases' Resend links does each purchase there.
 - It's on an order with nothing to ship only: an order that also ships offers Mark as shipped instead, and Purchases' Resend links does its downloads.

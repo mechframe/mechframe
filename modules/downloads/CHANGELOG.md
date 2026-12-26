@@ -1,5 +1,10 @@
 # Changelog: downloads
 
+## 0.1.10
+
+- Added: closing or reloading the tab while Add a file is sending one gets the browser's own question, on any of the site's pages, as an upload in Media and Music does (the owner, 2026-12-25). Until now the tab closed without a word, and up to 2 GiB on its way was lost. A file the bucket already has isn't asked about, as it's kept either way.
+- Tests: four Vitest: the question is asked until the bucket has the file, asked again while parts are sent again, and dropped at once when Add a file is dismissed or refused (the first three seen failing first); and one in a browser, which closes the tab.
+
 ## 0.1.9
 
 - Changed (decision 0115, `dev plans/contracts/uploads-in-parts.md`): a file over 16 MiB goes to the private bucket in parts, three at once, by the kernel's `sendFile`. A part that drops or goes quiet is sent again, and Add a file says "Connection dropped. Trying again." meanwhile. Until now a file of up to 2 GiB went in one PUT, which lost it all when the line dropped.
