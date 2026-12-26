@@ -62,4 +62,47 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
 
 ## Result
 
-*(To fill in.)*
+**State, 2026-12-26, 2:45 AM Eastern.** `main` is 11f2d271. Landed, in this order, each by fast-forward on green CI with no review thread open:
+
+- **#311** (5f949acf), downloads 0.1.10, the owner's pick: the browser asks before a tab closes while Add a file sends one, as in Media and Music.
+  - `modules/downloads/web/tab.ts` is Media's `tabHold`, the same lines. The tab is held from Add the file until the bucket has the file, again while missing parts are sent, and let go when it ends, fails or is stopped.
+  - Its tests were seen failing first, and its browser test fails with the old page. Web only: no migration.
+  - A known limit, in its `MODULE.md`: an upload that fails after its page is left says nothing.
+- **#309** (5bed2f64), KS16 and KS17: community 0.4.4, comments 0.1.6. The kernel stays `0.1.0-dev.11`.
+  - **KS16:** the client gives its own two problems a sentence (`kernel/web/src/api/problem.ts`), the sign-in pages' words, which `auth/words.ts` now reads from there. 20 reads in 6 modules could show an empty note. The owner chose "In the client" over a shared helper.
+  - **KS17, VM Website's find in its measure:** that sentence took the place of six lines modules had of their own, such as "Your message didn't send. Try again in a moment.", which two boards draw. The owner's answer, given there: "Keep the old lines". Five in community (`web/failure.ts`) and one in comments show their own again; a refusal the site words still shows the site's.
+  - VM Website measured both as right: 35 of 35 empty notes have words, 98 of 98 other shots are the same, and 48 of 48 cases of the six lines read word for word.
+
+- **#313** (11f2d271), V8, the search box's hint, the owner's pick over my advice to leave it.
+  - The hint in the kit's `SearchBox` goes from `color.text-subtle` to `color.text-muted`, the magnifier's colour (`kernel/web/src/ui/kit.css`). It shows on Media › Files and Video, Blog, a post's related posts, Music › Tracks and Orders.
+  - My advice rested on a wrong reading: I said VM Website's Orders and People boards draw the dimmer grey. Only Orders does, set to match the kit on 2026-12-06; Media, Blog, Tracks, People and Activity draw the brighter one.
+  - Its test was seen failing first, in both themes. No version, no contract change and no generated file.
+  - VM Website measured it as right at 11f2d271: the hint is its boards' on Media, Blog and Tracks, and nothing else on 49 pages moves. Orders' board goes back to `#A3ACC4`, in VM Website's repo, on the owner's word.
+  - **A community test that failed by chance** is fixed in it, test only: `boards.spec.ts`, "nothing moves when the page's line comes". It measured before the session, or what fills the site's header, had been drawn, so a late button could push the chat down 76 px. It now waits for every other request first. The page still does that when the session is slow: #260's choice, so a stalled session can't hide an open channel.
+
+**The owner's picks:** "In the client" (KS16); "Yes please" to Downloads' warning, then "Land it"; "Keep the old lines" (KS17, by way of VM Website); "Brighten it" (V8). PY14 and PY15 went to the main lane (#310).
+
+**IDs used:** none. Decisions 0109 and 0110 and section 7's four migrations are still free.
+
+**For the main lane:**
+- `CLAUDE.md`'s module table has #309's and #311's versions (ec7f9f05). #313 has none.
+- `docs/progress.json` has none of #309, #311 and #313.
+
+**For VM Website, taking `main`:** #313, the kernel's `web/src/ui/kit.css`; it has #309 to #312.
+
+**Left:**
+- **Pillow 13.1:** 13.0.0 was still the newest on PyPI on 2026-12-26. It's planned for 2027-01-02, and the allowlist's entry ends 2027-01-15 (decision 0116).
+- **`tabHold` is in three modules now,** and the kernel's `ui/unsaved.ts` asks the same way. One copy in the kit would step the build. cubic noted on #311 that Chrome and Edge before 119 (October 2023) may not ask, since none of the four sets `returnValue`; left, so that all four stay alike.
+- **A 404 or 405 from the API itself** still has an empty `detail`. No page was seen to show one.
+- The worktree `discography-single-from-file-2fee24` is clean, for the next side lane.
+
+**Traps met:**
+- The Downloads link is in the admin's menu only while Marketplace is open: a browser test starts at `/admin/shop/products`.
+- A script whose last line searches logs for failures exits 1 when there are none, and the run is reported as failed. End it with `|| echo "none"`.
+- The targeted set in seven parallel parts took 8 minutes. Half of `kernel/tests/contract` was the slowest part, at 7 min 43 s; the other half took 1 min 43 s.
+- CI's Python job took 30 to 32 minutes. One `gh pr checks <n> --watch` in the background was enough to land each PR as it went green.
+
+**Promotion candidates:**
+1. "Before a shared client's words change, list the lines they'd replace and look for each on the boards", for `verify-real-pass`.
+2. "Before advising from another project's boards, read each board's value; don't carry one board's to the rest", for `verify-real-pass`.
+3. "A check script's last command is its exit code: a search that finds no failures exits 1", for `windows-shell-and-tool-traps`.
