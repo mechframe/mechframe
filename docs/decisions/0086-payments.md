@@ -1,7 +1,7 @@
 # 0086: payments 0.1.0, Stripe's hosted Checkout for any module, and a module's own-route settings
 
 - **Date:** 2026-12-03
-- **Status:** Decided. The owner approved `dev plans/contracts/marketplace.md` on 2026-12-02 as recommended, whose §2 A is this module; on 2026-12-03 they chose the small kernel addition below ("Small kernel addition", over keeping the key's guard in payments alone). Applied with payments 0.1.0.
+- **Status:** Decided. The owner approved `dev plans/contracts/marketplace.md` on 2026-12-02 as recommended, whose §2 A is this module; on 2026-12-03 they chose the small kernel addition below ("Small kernel addition", over keeping the key's guard in payments alone). Applied with payments 0.1.0. Amended 2026-12-25 (item 5: a key that can't make refunds is refused too, payments 0.1.7, VM Website's PY15).
 - **Context:**
   - The Marketplace (step 5) sells CDs, vinyl, books, one-of-one paintings, shirts and downloads, on VM Website's boards AdminProducts, AdminOrders, AdminDownloads and AdminPayments. A buyer pays on Stripe's own page, signed in or as a guest; card details never touch the site.
   - payments takes money for any module (shop now, licensing and bookings later), so it knows nothing of what's sold: a seller hands it lines and a purpose, and hears back by events.

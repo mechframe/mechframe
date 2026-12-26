@@ -114,6 +114,19 @@ async def test_a_key_that_cant_refund_is_not_kept_and_says_so(browser: Browser) 
     assert (await browser.made())["refunds"] == []
 
 
+async def test_a_key_whose_refund_check_is_unclear_is_not_kept(browser: Browser) -> None:
+    """Stripe refused the check for a reason of its own: its words, and no key kept."""
+    await browser.as_new("owner")
+    assert (await browser.http.delete(STRIPE)).status_code == 204
+    await browser.stripe(trouble=["refuse"])
+    unclear = await browser.connect()
+    assert unclear.status_code == 502, unclear.text
+    assert unclear.json()["code"] == "payments.stripe_failed"
+    assert "can't make refunds yet" in unclear.json()["detail"]
+    assert (await browser.page())["connected"] is False
+    assert (await browser.connect()).status_code == 200
+
+
 async def test_connecting_keeps_the_keys_and_never_shows_them(browser: Browser) -> None:
     await browser.as_new("owner")
     connected = await browser.connect()

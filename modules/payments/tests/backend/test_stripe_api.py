@@ -156,6 +156,17 @@ async def test_the_refund_check_says_when_the_key_is_refused_or_stripe_is_down(
     assert down.value.kind == "down"
 
 
+async def test_the_refund_check_takes_only_the_missing_payment_for_a_yes(
+    fake: FakeStripe,
+) -> None:
+    """Any other refusal says nothing of the permission, so it isn't a pass (cubic on #310)."""
+    fake.trouble.append("refuse")
+    with pytest.raises(stripe_api.Failed) as other:
+        await stripe_api.check_refunds(TEST_KEY)
+    assert (other.value.kind, other.value.code) == ("invalid", None)
+    assert "can't make refunds yet" in str(other.value)
+
+
 async def test_stripes_retries_ride_out_one_bad_answer_but_not_three(fake: FakeStripe) -> None:
     fake.trouble.extend(["down"])
     await stripe_api.check_key(TEST_KEY)

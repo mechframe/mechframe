@@ -199,12 +199,13 @@ async def check_refunds(key: str) -> None:
     Stripe lists no way to read a key's permissions, and reading refunds needs
     less than making one, so this asks for a refund of a payment that can't
     exist: a key without the permission is refused for that, any other for the
-    payment."""
+    payment, `resource_missing`. No other refusal answers the question, so each
+    is raised rather than taken for a yes."""
     try:
         async with _client(key) as client:
             await client.v1.refunds.create_async(params={"payment_intent": NO_PAYMENT})
     except Failed as error:
-        if error.kind != "invalid":
+        if error.kind != "invalid" or error.code != "resource_missing":
             raise
 
 

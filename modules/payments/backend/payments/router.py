@@ -23,7 +23,8 @@ from payments.schemas import Connect, MoneySave, NoticesChecked, PaymentsPage
 router = APIRouter()
 
 MANAGE = require_permission(service.PERMISSION)
-#: Calls to Stripe from the admin page: 20 every 10 minutes a person.
+#: Saves of the key and checks of the notices: 20 between them every 10 minutes a
+#: person, each a call or two to Stripe.
 STRIPE_CALLS = "20/10m"
 
 

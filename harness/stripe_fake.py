@@ -22,8 +22,8 @@ or failed), each answering the signed event Stripe would send. `signed(event)` s
 unless a test changes it) at the kernel's clock, so a test that moves the clock
 moves Stripe's too; the harness's test routes (`harness.testing`) post it to
 the site's webhook. `trouble` makes the next requests go wrong, one way a call:
-`down` (a 500, which the SDK retries), `refuse` (a 400 for the next checkout
-or expire, as Stripe refuses a parameter) or `pending_refund` (the next refund pending, as
+`down` (a 500, which the SDK retries), `refuse` (a 400 for the next checkout,
+expire or refund, as Stripe refuses a parameter) or `pending_refund` (the next refund pending, as
 when the balance is short). `endpoints` is what the endpoints list answers.
 
 `page(id)` is Stripe's hosted page for the end-to-end tests: the lines, the
@@ -185,9 +185,7 @@ class FakeStripe:
         if found is None or key == REFUSED_KEY:
             return _error(401, "invalid_request_error", "Invalid API Key provided.")
         cant_refund = (
-            key == NO_REFUNDS_KEY
-            and request.method == "POST"
-            and url.path.startswith("/v1/refunds")
+            key == NO_REFUNDS_KEY and request.method == "POST" and url.path == "/v1/refunds"
         )
         if key == LIMITED_KEY or cant_refund:
             return _error(
@@ -385,6 +383,9 @@ class FakeStripe:
         return shown
 
     def _make_refund(self, sent: dict[str, Any], live: bool) -> httpx2.Response:
+        if self.trouble and self.trouble[0] == "refuse":
+            self.trouble.popleft()
+            return _error(400, "invalid_request_error", "This account can't make refunds yet.")
         payment = self.payments.get(sent.get("payment_intent", ""))
         if payment is None or payment["livemode"] != live:
             return _error(
