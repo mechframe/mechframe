@@ -709,8 +709,9 @@
     font: var(--mf-type-small);
   }
 
+  /* The boards draw the hint in the magnifier's colour, not a field's dimmer one (V8). */
   .mf-search-input::placeholder {
-    color: var(--mf-color-text-subtle);
+    color: var(--mf-color-text-muted);
   }
 
   .mf-search-fields {

@@ -293,6 +293,23 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
       expect(search).toEqual({ fill: "rgba(0, 0, 0, 0)", size: "14px" });
     });
 
+    test("the search box's hint is as bright as its magnifier, as the boards draw it (V8)", async ({ page }) => {
+      await open(page, theme, canvas);
+      const drawn = await page.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--mf-color-text-muted)";
+        document.body.append(probe);
+        const muted = getComputedStyle(probe).color;
+        probe.remove();
+        const box = document.querySelector(".mf-admin-look .mf-search");
+        const input = box?.querySelector(".mf-search-input");
+        const magnifier = box?.querySelector("svg");
+        if (!input || !magnifier) throw new Error("no search box in the admin look");
+        return { muted, hint: getComputedStyle(input, "::placeholder").color, magnifier: getComputedStyle(magnifier).color };
+      });
+      expect(drawn).toEqual({ muted: drawn.muted, hint: drawn.muted, magnifier: drawn.muted });
+    });
+
     test("the Markdown editor's buttons type their change, so Ctrl Z takes it back, and Preview draws the words", async ({ page }) => {
       await open(page, theme, canvas);
       const writing = page.locator('[data-kit="writing"]');
