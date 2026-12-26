@@ -29,6 +29,7 @@ import {
   type Earlier,
   type MessageView,
 } from "./api";
+import { siteWords } from "./failure";
 import { Mark } from "./icons";
 import { FORMER, OtherMark } from "./Inbox";
 import { applyDm, typingWords, type DmTyping, type LiveStatus } from "./live";
@@ -417,10 +418,8 @@ function DmComposer({ card, replyTo, onCancelReply, onTyping }: ComposerProps) {
         setFailed(error.errors["body.body"].join(" "));
       } else if (error instanceof ApiProblem && error.status === 429) {
         setFailed("Too many messages in a short time. Wait a minute and try again.");
-      } else if (error instanceof ApiProblem && error.detail) {
-        setFailed(error.detail);
       } else {
-        setFailed("Your message didn't send. Try again in a moment.");
+        setFailed(siteWords(error) || "Your message didn't send. Try again in a moment.");
       }
     } finally {
       setBusy(false);

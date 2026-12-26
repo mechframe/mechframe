@@ -3022,6 +3022,75 @@ describe("a channel's pinned messages", () => {
   });
 });
 
+/** Each way a call fails with nothing the site worded: the client words those itself (KS16). */
+const UNWORDED: [string, () => Answer][] = [
+  [
+    "the connection drops",
+    () => {
+      throw new TypeError("Failed to fetch");
+    },
+  ],
+  ["a host answers for the site (502)", () => ({ status: 502 })],
+  ["a proxy refuses it (413)", () => ({ status: 413 })],
+];
+
+// The box keeps what was typed, so its note says what didn't happen (VM Website's KS17, the
+// owner, 2026-12-25); what the site words itself still shows as it's worded.
+describe("a failure the site put no words to", () => {
+  const mine = message("m1", { author: { id: ME, name: "Me", badge: "Fan", page: null }, source: "Hello", mine: true });
+  const pin = "/api/community/messages/m1/pin";
+
+  async function opened(answers: Answers, shown = mine) {
+    routed({
+      [OVERVIEW]: overview([card("general", { can_post: true, can_pin: true })]),
+      [messagesOf("general")]: page([shown]),
+      "POST /api/community/live/ticket": TICKET,
+      ...answers,
+    });
+    renderApp({ path: "/community/general", modules: [community], session: member });
+    await screen.findByText("Words of m1");
+    return userEvent.setup();
+  }
+
+  it.each(UNWORDED)("says a message didn't send, and keeps it, when %s", async (_, fails) => {
+    let answer = fails;
+    const user = await opened({ "POST /api/community/channels/general/messages": () => answer() });
+    const box = screen.getByRole("textbox", { name: "Message #general" });
+    await user.type(box, "Hello{Enter}");
+    expect(await screen.findByText("Your message didn't send. Try again in a moment.")).toBeInTheDocument();
+    expect(box).toHaveValue("Hello");
+    answer = () => problem(403, "community.locked", { detail: "This channel is for buyers." });
+    await user.type(box, "{Enter}");
+    expect(await screen.findByText("This channel is for buyers.")).toBeInTheDocument();
+  });
+
+  it.each(UNWORDED)("says an edit didn't save, and keeps it, when %s", async (_, fails) => {
+    let answer = fails;
+    const user = await opened({ "PATCH /api/community/messages/m1": () => answer() });
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const box = screen.getByRole("textbox", { name: "Edit your message" });
+    await user.type(box, " again");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Your edit didn't save. Try again in a moment.")).toBeInTheDocument();
+    expect(box).toHaveValue("Hello again");
+    answer = () => problem(403, "community.locked", { detail: "This channel is for buyers." });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("This channel is for buyers.")).toBeInTheDocument();
+  });
+
+  it.each(UNWORDED)("says a message wasn't pinned when %s", async (_, fails) => {
+    const user = await opened({ [`PUT ${pin}`]: fails });
+    await user.click(screen.getByRole("button", { name: "Pin" }));
+    expect(await screen.findByText("That message wasn't pinned. Try again in a moment.")).toBeInTheDocument();
+  });
+
+  it.each(UNWORDED)("says a message wasn't unpinned when %s", async (_, fails) => {
+    const user = await opened({ [`DELETE ${pin}`]: fails }, { ...mine, pinned: true });
+    await user.click(screen.getByRole("button", { name: "Unpin" }));
+    expect(await screen.findByText("That message wasn't unpinned. Try again in a moment.")).toBeInTheDocument();
+  });
+});
+
 describe("the Channels screen", () => {
   function channel(slug: string, given: Partial<AdminChannel> = {}): AdminChannel {
     return {

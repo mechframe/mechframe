@@ -201,6 +201,26 @@ describe("the admin page", () => {
     expect(await screen.findByText(/That file is over 15 MB/)).toBeInTheDocument();
     expect(sent.some((request) => request.method === "POST")).toBe(false);
   });
+
+  // The client makes these problems itself, so no server gave them a sentence (VM Website's KS16).
+  it.each([
+    ["the connection drops", undefined, "Check your connection, then try again."],
+    ["the host answers for the site, as during a deploy", { status: 502, body: "<html>Bad gateway</html>" }, "Something went wrong on our side. Try again in a moment."],
+    ["a proxy refuses the file", { status: 413, body: "<html>Too large</html>" }, "That didn't work. Try again."],
+  ])("says why an image didn't go up when %s", async (_when, answer, words) => {
+    // With no answer, `routed` fails the call as a dropped connection does.
+    routed({
+      [LIST]: { status: 200, body: { items: [], next_cursor: null, missing_alt: 0 } },
+      ...(answer ? { "POST /api/media/admin/images": answer } : {}),
+    });
+    renderWithKernel(<AdminMedia />, { path: "/admin/media", session: staff });
+    await screen.findByText("No images yet");
+
+    await userEvent.upload(screen.getByLabelText("Upload an image"), new File([new Uint8Array(64)], "new.png", { type: "image/png" }));
+
+    const close = await screen.findByRole("button", { name: /^Close/ });
+    expect(close.closest(".mf-toast")?.querySelector(".mf-toast-text")).toHaveTextContent(words);
+  });
 });
 
 describe("the library's pages", () => {

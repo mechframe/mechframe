@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
+import { said } from "../auth/words";
 import {
   ApiProblem,
   KEPT_COPIES,
@@ -110,6 +111,21 @@ describe("ApiProblem", () => {
     expect(found.code).toBe("kernel.unexpected_answer");
     expect(found.status).toBe(502);
     expect(found.errors).toEqual({});
+  });
+
+  // A page shows a problem's `detail`, and no server gave these one (VM Website's KS16).
+  it("gives the problems it makes itself a sentence, the one the sign-in pages say", async () => {
+    const made = [
+      ApiProblem.unreachable(),
+      await ApiProblem.from(new Response("<html>Bad gateway</html>", { status: 502, statusText: "Bad Gateway" })),
+      await ApiProblem.from(new Response("<html>Too large</html>", { status: 413 })),
+    ];
+    expect(made.map((problem) => problem.detail)).toEqual([
+      "Check your connection, then try again.",
+      "Something went wrong on our side. Try again in a moment.",
+      "That didn't work. Try again.",
+    ]);
+    expect(made.map((problem) => said(problem))).toEqual(made.map((problem) => problem.detail));
   });
 });
 

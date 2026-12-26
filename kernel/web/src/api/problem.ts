@@ -14,6 +14,15 @@ export type ProblemBody = {
   [member: string]: unknown;
 };
 
+/**
+ * What a person reads of a failure no server put into words. The client's own
+ * two problems carry them as their `detail`, so a note that shows it has words
+ * (VM Website's KS16), and the sign-in pages (`auth/words.ts`) say the same.
+ */
+export const CHECK_CONNECTION = "Check your connection, then try again.";
+export const OUR_SIDE = "Something went wrong on our side. Try again in a moment.";
+export const DID_NOT_WORK = "That didn't work. Try again.";
+
 const MEMBERS = new Set(["type", "title", "status", "detail", "code", "errors"]);
 const TYPE_PREFIX = "urn:mechframe:problem:";
 
@@ -86,20 +95,25 @@ export class ApiProblem extends Error {
         errors: fieldErrors(body.errors),
       });
     }
-    return ApiProblem.made("kernel.unexpected_answer", response.status, response.statusText);
+    return ApiProblem.made(
+      "kernel.unexpected_answer",
+      response.status,
+      response.statusText,
+      response.status >= 500 ? OUR_SIDE : DID_NOT_WORK,
+    );
   }
 
   /** The site couldn't be reached at all: status 0. */
   static unreachable(): ApiProblem {
-    return ApiProblem.made("kernel.unreachable", 0, "The site couldn't be reached");
+    return ApiProblem.made("kernel.unreachable", 0, "The site couldn't be reached", CHECK_CONNECTION);
   }
 
-  private static made(code: string, status: number, title: string): ApiProblem {
+  private static made(code: string, status: number, title: string, detail: string): ApiProblem {
     return new ApiProblem({
       type: TYPE_PREFIX + code,
       title: title || "Unexpected answer",
       status,
-      detail: "",
+      detail,
       code,
     });
   }

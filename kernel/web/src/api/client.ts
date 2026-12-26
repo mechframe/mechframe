@@ -8,7 +8,9 @@
  *
  * - An answer that isn't a success throws an `ApiProblem` (a failed network,
  *   status 0 and `kernel.unreachable`), so a screen reads `problem.code`. The
- *   hooks' types say so: their error is an `ApiProblem`.
+ *   hooks' types say so: their error is an `ApiProblem`. The two problems made
+ *   here, that one and `kernel.unexpected_answer` (an answer that isn't a
+ *   problem, such as a host's 502), carry a sentence as their `detail`.
  * - An HTTP 401 `kernel.not_signed_in` tells the session (`setApiHandlers`),
  *   which then shows the person signed out.
  * - A write refused with 403 `auth.step_up_required` asks the person to

@@ -241,6 +241,35 @@ describe("the comments section", () => {
     expect(await posted?.json()).toMatchObject({ type: "blog.post", id: POST, body: "Loved it", name: "Ama", email: "ama@example.test", email_replies: true });
   });
 
+  // The box keeps what was typed, so its note says what didn't happen (VM Website's KS17, the
+  // owner, 2026-12-25); what the site words itself still shows as it's worded.
+  it.each<[string, () => Answer]>([
+    [
+      "the connection drops",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ],
+    ["a host answers for the site (502)", () => ({ status: 502 })],
+    ["a proxy refuses it (413)", () => ({ status: 413 })],
+  ])("says a comment didn't post, and keeps it, when %s", async (_, fails) => {
+    const user = userEvent.setup();
+    let answer = fails;
+    draw({ "GET /api/comments": thread([]), "POST /api/comments": () => answer() }, testUser());
+    const form = await screen.findByRole("form", { name: "Add a comment" });
+    const box = within(form).getByLabelText("Your comment");
+    await user.type(box, "Loved it");
+    await user.click(within(form).getByRole("button", { name: "Post comment" }));
+    expect(await within(form).findByText("Your comment didn't post. Try again in a moment.")).toBeInTheDocument();
+    expect(box).toHaveValue("Loved it");
+    answer = () => ({
+      status: 409,
+      body: { type: "urn:mechframe:problem:comments.closed", title: "Closed", status: 409, detail: "Comments are closed here.", code: "comments.closed" },
+    });
+    await user.click(within(form).getByRole("button", { name: "Post comment" }));
+    expect(await within(form).findByText("Comments are closed here.")).toBeInTheDocument();
+  });
+
   it("reports a comment with a reason to the kernel's queue", async () => {
     const user = userEvent.setup();
     const sent = draw(

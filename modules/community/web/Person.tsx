@@ -9,9 +9,10 @@
 import { createContext, useContext, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { ApiProblem, Button, useToast } from "@/kernel";
+import { Button, useToast } from "@/kernel";
 
 import { MESSAGES_PATH, startDm, type Author } from "./api";
+import { siteWords } from "./failure";
 import { Mark } from "./icons";
 import { initials } from "./words";
 
@@ -130,10 +131,7 @@ export function PersonCard({ person, place }: { person: Author; place: string })
       close();
       void navigate(`${MESSAGES_PATH}/${card.id}`);
     } catch (error) {
-      toast({
-        tone: "danger",
-        text: error instanceof ApiProblem && error.detail ? error.detail : "That didn't open. Try again in a moment.",
-      });
+      toast({ tone: "danger", text: siteWords(error) || "That didn't open. Try again in a moment." });
     } finally {
       setBusy(false);
     }
