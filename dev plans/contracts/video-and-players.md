@@ -135,7 +135,7 @@ PRs 1 to 3 touch the kernel files the side lane may also touch: it's told before
 
 ## Changes after approval
 
-- **2026-12-25, the picker says the list still has to be saved (§2 G, the main lane; the owner's upload test on staging):** a song was uploaded from Players, its row said "Added" and "it's on the site once that's done", and the window was closed with the list unsaved, so the homepage had no Spotlight. featured 0.2.8 (#312) says over Done, from the start: "What you add isn't in the site's player until you press Done, then Save and go live." The row's own words stay the board's. The rest of the owner's test passed.
+- **2026-12-25, the picker says the list still has to be saved (§2 G, the main lane; the owner's upload test on staging):** a song was uploaded from Players, its row said "Added" and "it's on the site once that's done", and the window was closed with the list unsaved, so the homepage had no Spotlight. featured 0.2.8 (#312) says at the window's top, under its Upload: "What you add isn't in the site's player until you press Done, then Save and go live." (VM Website's UP9: over Done, a long list put it out of view.) The row's own words stay the board's. The rest of the owner's test passed.
 
 - **2026-12-24, a song of up to 500 MB (§2 F and §6, the main lane; the owner: "the audio has a 60mb limit"):** `POST /admin/singles` takes `{upload_id}`, not a file, and "Upload a track"'s hint says 500 MB. Its uploader tells the picker's row when the connection drops. A song over an hour is a single kept as a draft that says why. discography 0.1.9, `masters-in-parts.md`, decision 0117.
 

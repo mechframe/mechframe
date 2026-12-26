@@ -2,7 +2,7 @@
 
 ## 0.2.8
 
-- Fixed (the owner's upload test on staging): Add track (Add video, Add album) said "Added" on a thing's row, and nothing in the window said the list still had to be saved, so it was closed with the player left empty on the site. It says now, over Done and from the start: "What you add isn't in the site's player until you press Done, then Save and go live."
+- Fixed (the owner's upload test on staging): Add track (Add video, Add album) said "Added" on a thing's row, and nothing in the window said the list still had to be saved, so it was closed with the player left empty on the site. It says now, from the start: "What you add isn't in the site's player until you press Done, then Save and go live." The words are at the window's top, under its Upload, as a long list or a phone puts its foot out of view (VM Website's UP9).
 - Tests: a song uploaded from the picker, saved before its stream file is made, is in the player's live list once it is.
 
 ## 0.2.7

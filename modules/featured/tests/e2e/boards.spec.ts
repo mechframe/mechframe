@@ -194,7 +194,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await expect(picker.getByText("[Track title]")).toBeVisible();
       await titleOverLine(picker.getByRole("listitem").filter({ hasText: "[Track title]" }), `[Track title] ${at}`);
       expect.soft(await gapsIn(picker), `Add track ${at}`).toEqual([16, 16, 16, 16]);
-      expect.soft(await styleOf(picker.getByText("What you add isn't in the site's player", { exact: false })), `its foot's words ${at}`).toEqual({ size: "14px", line: "normal" });
+      expect.soft(await styleOf(picker.getByText("What you add isn't in the site's player", { exact: false })), `its words on saving ${at}`).toEqual({ size: "14px", line: "normal" });
       expect.soft((await boxOf(upload, "Upload a track")).height, `Upload a track ${at}`).toBeCloseTo(38, 0);
       expect.soft((await boxOf(upload, "Upload a track")).y, at).toBeLessThan((await boxOf(picker.getByRole("searchbox"), "the search")).y);
       await picker.getByLabel("Upload a track: choose files").setInputFiles({ name: "[file name 2].wav", mimeType: "audio/wav", buffer: Buffer.alloc(2048) });
@@ -243,7 +243,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       const at = `${String(size.width)}px`;
       const tall = async (dialog: Locator, button: string) => (await boxOf(dialog.getByRole("button", { name: button, exact: true }), button)).height;
 
-      // Over the search, over the list, over the words on saving and over Done.
+      // Over the words on saving, over the search, over the list and over Done.
       await page.getByRole("button", { name: "Add video" }).click();
       const picker = page.getByRole("dialog", { name: "Add video" });
       await expect(picker.getByText(VIDEO_TITLE)).toBeVisible();
@@ -296,6 +296,36 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     }
   });
 }
+
+// featured 0.2.8's UP9: the window scrolls once its list is long, so what it says about saving is at its top.
+test("Add track says the list has to be saved in view as it opens, however long its list", async ({ page }) => {
+  const admin = await makeUser(page.request, "players-saying", { totp: true, roles: ["member", "admin"] });
+  const LAST = "[Track 24]";
+  await page.route(
+    (url) => url.pathname.startsWith("/api/featured/admin/slots"),
+    async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (route.request().method() !== "GET") await route.fallback();
+      else if (path.endsWith("/pick")) await route.fulfill({ json: { items: Array.from({ length: 24 }, (_, at) => ref(40 + at, `[Track ${String(at + 1)}]`, "Unified Vibration")), next_cursor: null } });
+      else if (path.endsWith("/spotlight")) await route.fulfill({ json: { ...SPOTLIGHT, items: SPOT } });
+      else await route.fulfill({ json: { items: [SPOTLIGHT], types: [{ type: TRACK, label: "Tracks" }], site_names: true } });
+    },
+  );
+  await signInTo(page, admin, "/admin/featured");
+  for (const size of [...WIDTHS, { width: 768, height: 1024 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(size);
+    await page.goto("/admin/featured");
+    const at = `${String(size.width)}px`;
+    await page.getByRole("button", { name: "Add track" }).click();
+    const picker = page.getByRole("dialog", { name: "Add track" });
+    await expect(picker.getByText(LAST, { exact: true })).toBeAttached();
+    // It does scroll, or this proves nothing.
+    await expect(picker.getByRole("button", { name: "Done" }), `Done ${at}`).not.toBeInViewport();
+    await expect.soft(picker.getByText("What you add isn't in the site's player", { exact: false }), `what it says ${at}`).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+  }
+});
 
 // featured 0.2.6's F8: a line kept on one line is cut short, and never widens what it's in. A tablet's
 // width, a phone's, and 320, the narrowest a page has to fit (WCAG 1.4.10).

@@ -323,7 +323,9 @@ describe("Players", () => {
     const picker = await screen.findByRole("dialog", { name: "Add track" });
     const words = "What you add isn't in the site's player until you press Done, then Save and go live.";
     const add = await within(picker).findByRole("button", { name: "Add Hook It Up" });
-    expect(within(picker).getByText(words)).toBeInTheDocument();
+    // Over the search, so a long list never puts it out of view (VM Website's UP9).
+    const said = within(picker).getByText(words);
+    expect(said.compareDocumentPosition(within(picker).getByRole("search")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(add);
     expect(within(picker).getByRole("button", { name: "Added: Hook It Up is in the list" })).toBeDisabled();
     expect(within(picker).getByText(words)).toBeInTheDocument();
