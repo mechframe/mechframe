@@ -313,6 +313,27 @@ describe("Players", () => {
     expect(await screen.findByText("Saved. It's live on the site.")).toBeInTheDocument();
   });
 
+  // The owner's upload test on staging: "Added" read as done, so the list was left unsaved and the player empty.
+  it("says in the picker, before and after a thing is added, that the site's player waits for the save", async () => {
+    routed({
+      "GET /api/featured/admin/slots/spotlight/pick": { status: 200, body: { items: [ref(ids.hook, "Hook It Up")], next_cursor: null } },
+    });
+    await players();
+    await userEvent.click(screen.getByRole("button", { name: "Add track" }));
+    const picker = await screen.findByRole("dialog", { name: "Add track" });
+    const words = "What you add isn't in the site's player until you press Done, then Save and go live.";
+    const add = await within(picker).findByRole("button", { name: "Add Hook It Up" });
+    // Over the search, so a long list never puts it out of view (VM Website's UP9).
+    const said = within(picker).getByText(words);
+    expect(said.compareDocumentPosition(within(picker).getByRole("search")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(add);
+    expect(within(picker).getByRole("button", { name: "Added: Hook It Up is in the list" })).toBeDisabled();
+    expect(within(picker).getByText(words)).toBeInTheDocument();
+    await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
+    // What it names is there to press.
+    expect(within(screen.getByRole("region", { name: "Changes not saved" })).getByRole("button", { name: "Save and go live" })).toBeEnabled();
+  });
+
   it("holds the list still while its save is on its way, so no edit is lost (Codex on #157)", async () => {
     let answer: (value: Answer) => void = () => undefined;
     routed({

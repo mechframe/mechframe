@@ -69,6 +69,8 @@ export function Picker({ slotKey, types, first, taken, onAdd, onClose, offers, u
               }}
             />
           ))}
+        {/* "Added" alone read as done (the owner's upload test). At the top, as a long list puts the foot out of view (VM Website's UP9). */}
+        <p className="mf-featured-hint">What you add isn't in the site's player until you press Done, then Save and go live.</p>
         <form
           role="search"
           className="mf-featured-search"
