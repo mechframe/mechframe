@@ -73,7 +73,13 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
   - **KS17, VM Website's find in its measure:** that sentence took the place of six lines modules had of their own, such as "Your message didn't send. Try again in a moment.", which two boards draw. The owner's answer, given there: "Keep the old lines". Five in community (`web/failure.ts`) and one in comments show their own again; a refusal the site words still shows the site's.
   - VM Website measured both as right: 35 of 35 empty notes have words, 98 of 98 other shots are the same, and 48 of 48 cases of the six lines read word for word.
 
-**The owner's picks:** "In the client" (KS16); "Yes please" to Downloads' warning, then "Land it"; "Keep the old lines" (KS17, by way of VM Website). PY14 and PY15 went to the main lane (#310).
+- **#313, not landed yet: V8,** the search box's hint, the owner's pick over my advice to leave it.
+  - The hint in the kit's `SearchBox` goes from `color.text-subtle` to `color.text-muted`, the magnifier's colour (`kernel/web/src/ui/kit.css`). It shows on Media › Files and Video, Blog, a post's related posts, Music › Tracks and Orders.
+  - My advice rested on a wrong reading: I said VM Website's Orders and People boards draw the dimmer grey. Only Orders does, set to match the kit on 2026-12-06; Media, Blog, Tracks, People and Activity draw the brighter one.
+  - Its test was seen failing first, in both themes. No version, no contract change and no generated file.
+  - It waits for VM Website's measure. Orders' board then goes back to `#A3ACC4`, in VM Website's repo.
+
+**The owner's picks:** "In the client" (KS16); "Yes please" to Downloads' warning, then "Land it"; "Keep the old lines" (KS17, by way of VM Website); "Brighten it" (V8). PY14 and PY15 went to the main lane (#310).
 
 **IDs used:** none. Decisions 0109 and 0110 and section 7's four migrations are still free.
 
@@ -85,7 +91,6 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
 
 **Left:**
 - **Pillow 13.1:** 13.0.0 was still the newest on PyPI on 2026-12-26. It's planned for 2027-01-02, and the allowlist's entry ends 2027-01-15 (decision 0116).
-- **V8,** the search hint in Media › Video. I advised leaving it, and the owner hasn't picked. The hint is the kit's one search box, and VM Website's Orders and People boards draw the same dimmer grey, which passes 4.5:1. If it should match, the Media board is the one to correct.
 - **`tabHold` is in three modules now,** and the kernel's `ui/unsaved.ts` asks the same way. One copy in the kit would step the build. cubic noted on #311 that Chrome and Edge before 119 (October 2023) may not ask, since none of the four sets `returnValue`; left, so that all four stay alike.
 - **A 404 or 405 from the API itself** still has an empty `detail`. No page was seen to show one.
 - The worktree `discography-single-from-file-2fee24` is clean, for the next side lane.
@@ -98,4 +103,5 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
 
 **Promotion candidates:**
 1. "Before a shared client's words change, list the lines they'd replace and look for each on the boards", for `verify-real-pass`.
-2. "A check script's last command is its exit code: a search that finds no failures exits 1", for `windows-shell-and-tool-traps`.
+2. "Before advising from another project's boards, read each board's value; don't carry one board's to the rest", for `verify-real-pass`.
+3. "A check script's last command is its exit code: a search that finds no failures exits 1", for `windows-shell-and-tool-traps`.
