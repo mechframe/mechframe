@@ -585,7 +585,7 @@ The kernel, each module and this spec carry their own semver. Because copies don
 - An event payload that changes incompatibly; a new payload version is minor.
 - A change to this spec that breaks what a site or a module was built on. One that only adds is minor.
 
-**The spec from v1.0 on** (decision 0091). A PR that changes the contract steps the spec's own number, `1.0` to `1.1` or `2.0`, in this file's title and version line and in `kernel.json`'s `spec`, which the catalog and a site's lock take; a test holds them equal. Clearer words alone step nothing.
+**The spec from v1.0 on** (decision 0091). A PR that changes the contract steps the spec's own number, `1.0` to `1.1` or `2.0`, in this file's title and version line and in `kernel.json`'s `spec`, which the catalog takes; a test holds the three equal. A site's lock keeps the number it has until the site next takes the kernel. Clearer words alone step nothing.
 
 **The lock file**
 
