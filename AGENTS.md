@@ -30,12 +30,12 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | Modules | Versions |
   | --- | --- |
   | media | 0.2.14 |
-  | pages, blog, contact | 0.1.3, 0.1.12, 0.1.2 |
+  | pages, blog, contact | 0.1.3, 0.1.13, 0.1.2 |
   | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.11 |
   | audio-player, featured, social | 0.1.2, 0.2.8, 0.1.2 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.6, 0.1.5 |
-  | payments, shop, downloads | 0.1.7, 0.1.9, 0.1.10 |
-  | community | 0.4.4 |
+  | payments, shop, downloads | 0.1.8, 0.1.9, 0.1.10 |
+  | community | 0.4.5 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -50,7 +50,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232); 0.1.3 with shop 0.1.4, featured 0.2.3 and media 0.2.5 (#240, 35753a16, decision 0092), the side lane's: a delete can't race a new reference (`refs.find(pin=True)`, `refs.uses(deleting=True)`).
   - shop 0.1.6 (#273), the side lane's: VM Website's SP10 to SP12, shop's public reads (`dev plans/contracts/shop-public-reads.md`); shop 0.1.7 with payments 0.1.6 (#274), SP13: Stripe's Back link ends the checkout and gives its stock back (`dev plans/contracts/shop-stock-hold.md`); shop 0.1.8 (#282), prices in US format; shop 0.1.9 (#298), SP14: a guest's mails open their own order (`dev plans/contracts/shop-guest-link.md`); and discography 0.1.10 (#299), SP15: a release's id on its public card and page; downloads 0.1.10 (#311), the browser asks before a tab closes on an upload.
   - **Stripe on staging is live, real money** (the owner's choice): connected 2026-12-26, with no order placed yet (the owner, 2026-12-27), so checkout and refunds there are unproven. The owner places and refunds one before the launch, and again on the launch's own Stripe account. An agent never places either, and never opens the shop.
-- **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
+- **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). **Frozen 2026-12-27, on the owner's word** (decision 0091): SPEC is v1.0, and blog, community and payments are `stable`. A breaking change to SPEC is a new major version from here, one that adds a new minor. The kernel stays `0.1.0-dev.N` until the site's launch, then 1.0.0 with every module on `^1.0`.
 - **Next, main lane** (`dev plans/2026-12-26-next-session-m5k-freeze.md`): the freeze, on the owner's word, then what VM Website sends. Staging has `main` at 11f2d271 (#313). No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
 - **Side lane** (M38 next, `dev plans/2026-12-26-side-lane-m38-live-words-pillow.md`): "test order" on a site that takes real cards, then Pillow 13.1 when it ships, and the owner's pick.
   - M37 (2026-12-26, its Result: `dev plans/done/2026-12-25-side-lane-m37-empty-note.md`): a note has words when the site can't be reached or answers with something that isn't its own (#309, KS16 and KS17), Downloads' warning (#311) and a brighter search hint (#313, V8).
@@ -132,7 +132,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form. Eve
 
 | Path | What |
 | --- | --- |
-| `SPEC.md` | The contract (v0.1) |
+| `SPEC.md` | The contract (v1.0) |
 | `AGENT-GUIDE.md` | Front door for an agent building a site with MechFrame |
 | `kernel/` | The always-installed core: `backend/kernel/` (Python), `migrations/`, `tests/`, `web/` (the kit is `web/src/ui/`) |
 | `modules/` | One folder per module; `modules/_template/` is the starting point |

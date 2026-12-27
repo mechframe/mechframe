@@ -6,7 +6,7 @@ Moved from CLAUDE.md on 2026-11-26, word for word, when it was leaned. CLAUDE.md
 
 | Path | What |
 | --- | --- |
-| `SPEC.md` | The contract (v0.1) |
+| `SPEC.md` | The contract (v1.0) |
 | `KICKOFF.md` | The first build sessions' prompt: phases K0 to K5 |
 | `AGENT-GUIDE.md` | Front door for an agent building a site with MechFrame |
 | `schema/` | JSON Schemas: module manifest, recipe, lock file; event payload schemas land in `schema/events/` |

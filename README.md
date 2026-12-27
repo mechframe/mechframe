@@ -20,7 +20,7 @@ FastAPI, Pydantic v2, async SQLAlchemy and Postgres on the backend; React 19, Vi
 
 ## Status
 
-Spec v0.1. The kernel is being built (`KICKOFF.md`): K0 to K3 are done (K2's steps 9 to 11 wait until the site needs them), and K4, the web kernel, is next. The first site built on MechFrame is the new Vibrant Mindz site. Decisions are in `docs/decisions/`.
+The spec is v1.0 (decision 0091), and the kernel and its first 18 modules are built; blog, community and payments are `stable`, the rest `experimental`. The first site built on MechFrame is the new Vibrant Mindz site, on its way to launch. Progress is in `docs/PROGRESS.md`, and decisions are in `docs/decisions/`.
 
 ## License
 

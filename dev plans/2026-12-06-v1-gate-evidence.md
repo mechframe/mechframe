@@ -79,3 +79,39 @@ The check in 2 fails CI until every module has its sections, so the PR lands aft
 - **#233 is in** and CI is green on `main` (11f2d271): the freeze waits only for the owner's word.
 - **The order on staging:** still to do. The owner connected Stripe on 2026-12-26 and has placed no order yet (the owner, 2026-12-27). The site's key is a live one, so it will be a real order, not the test-mode one asked for above. The launch uses another Stripe account, which needs the same check again.
 
+## Run again (2026-12-27, session M5k)
+
+**Result: every row passes, in CI.** The owner said "Yes, freeze now" on it (decision 0091).
+
+Read from CI's own full runs on `11f2d271` (#313), `main`'s last code: `deb50ccc`, today's `main`, adds documents only. Nothing was run again locally. The versions then: blog 0.1.12, community 0.4.4, payments 0.1.7. The freeze's PR changes only their status and version.
+
+| Check | Result |
+| --- | --- |
+| CI (run 51917083504, the push to `main`) | Python 3.12 and 3.13: **5,464 passed, 6 skipped, 3 xfailed**; coverage 95.77 %, the modules' backends included. Web: Vitest **2,021 passed** in 108 files, lines 90.37 %. Ruff, Black, mypy strict (388 files), ESLint, tsc, the build and gitleaks clean; `tools.validate_schemas` 50 files, 0 problems |
+| pip-audit | Clean but for Pillow's CVE-2026-137940, allowed until 2027-01-15 (decision 0116) |
+| E2E on the PR's head, the same commit (run 51913014577) | Playwright **316 passed**, 1 skipped (`auth-boards.spec.ts`'s SI22 at 390, the kernel's) |
+| Each module's backend (`tools.module_coverage`; the floor is 85 %) | **blog 97.53 %** (1,107 of 1,135), **community 95.61 %** (2,504 of 2,619; 95.57 % on 3.13), **payments 95.15 %** (882 of 927) |
+| Each module's web, lines | blog 92.94 %, its components 96.18 % and its pages 84.04 %; community 91.9 % and its pages 91.72 %; payments 87.5 %, its one page 80.83 %. SPEC 16 sets no floor per module here: its bar is a component test for every page and widget |
+
+The 6 skips are the live R2 tests. The 3 expected failures are K2's API keys, down from 19: sign-in with outside accounts, invites, deletion and export are built.
+
+**The seven gaps of 2026-12-06:**
+
+| Gap | Now |
+| --- | --- |
+| 1. Coverage of the modules | In CI since #227: `tools.module_coverage` holds each to 85 % |
+| 2. `MODULE.md`'s sections | In CI since #227: `tools.validate_schemas`; the three have all eight |
+| 3. community's JSON-LD | `test_crawlers_read_json_ld_on_the_page_and_each_open_channel` (#233) |
+| 4. A member's 403 on each admin write | `test_a_member_is_refused_every_admin_write`, the five of them |
+| 5. axe on `/community`'s first view | `dms.spec.ts`, a visitor's and a member's, in both themes |
+| 6. 401 and 403 on `PUT /admin/payments/settings` | `test_only_the_owner_reaches_payments`, all five admin routes |
+| 7. payments' "Source and license" | There since 0.1.5 |
+
+**What's new since then, against the rows:**
+
+- **community 0.2.0 to 0.4.4** (direct messages, unread counts, pins): 16 more routes. Each new part has contract tests over HTTP; the migrations `community_0002` to `0004` go up, down and up, empty and seeded, each revision on its own too; Messages, a conversation, Pins and the member's card are drawn by component tests; and `/community/messages` and a conversation are in Playwright, with axe in both themes.
+- **blog 0.1.11 and 0.1.12:** accounts read through `kernel.people`, and US dates. No route is new.
+- **payments 0.1.5 to 0.1.7:** `payments.public.end`, and Connect Stripe's refund check. No route is new, and every Stripe call is against the harness's fake.
+- **No contract test imports its module** (searched).
+
+**Not a row, and still unproven:** no real order or refund has been placed on staging (the owner, 2026-12-27). It comes before the site's launch.

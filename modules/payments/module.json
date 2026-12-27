@@ -1,8 +1,8 @@
 {
   "id": "payments",
   "name": "Payments",
-  "version": "0.1.7",
-  "status": "experimental",
+  "version": "0.1.8",
+  "status": "stable",
   "category": "commerce",
   "summary": "Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.",
   "use_when": [
