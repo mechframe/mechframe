@@ -77,5 +77,5 @@ The check in 2 fails CI until every module has its sections, so the PR lands aft
 ### Since then (2026-12-26, session M5j)
 
 - **#233 is in** and CI is green on `main` (11f2d271): the freeze waits only for the owner's word.
-- **The order on staging:** the owner connected Stripe and says an order and its refund both worked. The site's key is a live one, so this wasn't the test-mode order asked for above. An agent saw neither. The launch uses another Stripe account, which needs the same check again.
+- **The order on staging:** still to do. The owner connected Stripe and said an order and its refund both worked, but VM Website's session found neither in the site's records at 11:38 pm Eastern (corrected 2026-12-27). The site's key is a live one, so it will be a real order, not the test-mode one asked for above. The launch uses another Stripe account, which needs the same check again.
 
