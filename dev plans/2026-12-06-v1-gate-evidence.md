@@ -74,3 +74,8 @@ The check in 2 fails CI until every module has its sections, so the PR lands aft
 - **The Docs row** is reworded to name CI's `tools.validate_schemas` (decision 0094); `mechframe check` stays as it is.
 - **The freeze** (decision 0091) is still on the owner's word, once #233 is in and CI is green on it.
 
+### Since then (2026-12-26, session M5j)
+
+- **#233 is in** and CI is green on `main` (11f2d271): the freeze waits only for the owner's word.
+- **The order on staging:** the owner connected Stripe and says an order and its refund both worked. The site's key is a live one, so this wasn't the test-mode order asked for above. An agent saw neither. The launch uses another Stripe account, which needs the same check again.
+
