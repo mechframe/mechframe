@@ -1,7 +1,8 @@
 // Payments in a browser (`dev plans/contracts/marketplace.md` §7): the owner finds the
 // Marketplace unable to take payments, connects Stripe in the dialog, makes a test
 // order on Stripe's page, adds the business details and opens the Marketplace, each
-// step counted on the page. Stripe is the e2e server's fake (harness.stripe_fake), its
+// step counted on the page; then a live key, which asks for a real order of its own.
+// Stripe is the e2e server's fake (harness.stripe_fake), its
 // keys made-up strings, so nothing leaves; the seller is the harness's probe-buyer.
 // The page and the dialog have nothing serious for axe, in both themes.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -14,6 +15,7 @@ test.describe.configure({ mode: "serial" });
 const PAGE = "/api/payments/admin/payments";
 // The fake Stripe's own made-up key and signing secret (harness/stripe_fake.py).
 const KEY = "rk_test_" + "fakeStripeKeyForTheTests0001";
+const LIVE_KEY = "rk_live_" + "fakeStripeKeyForTheTests0001";
 const SECRET = "whsec_" + "fakeStripeSigningSecretForTheTests0001";
 
 function sameSite(page: Page) {
@@ -276,5 +278,30 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 
     await page.getByRole("button", { name: "Close it" }).click();
     await expect(page.getByText(`The Marketplace is closed: it shows "Opening soon".`)).toBeVisible();
+
+    // A live key: the test order and its notice don't count for it, and the page says an
+    // order charges a real card (the owner, 2026-12-27). No live order is ever paid here,
+    // so the second theme's run finds the same.
+    await page.getByRole("button", { name: "Replace the key" }).click();
+    const replace = page.getByRole("dialog", { name: "Replace the Stripe key" });
+    await replace.getByLabel("Restricted key").fill(LIVE_KEY);
+    await replace.getByLabel("Signing secret").fill(SECRET);
+    await replace.getByRole("button", { name: "Connect Stripe" }).click();
+    await expect(page.getByText("Stripe is connected in live mode.")).toBeVisible();
+    await expect(replace).toBeHidden();
+    for (const size of WIDTHS) {
+      await page.setViewportSize(size);
+      await expect(page.getByText("2 of 5 done")).toBeVisible();
+      await expect(page.getByText("Your Stripe key is live, so an order charges a real card.")).toBeVisible();
+      await expect(page.getByText("Check that real payments work")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Place a real order" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Open it" })).toBeDisabled();
+      const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(spill, `sideways scroll at ${String(size.width)} (${name})`).toBe(0);
+      expect(await axe(page)).toEqual([]);
+    }
+    // The test key back, as the specs after this one find it.
+    const back = await page.request.put(`${PAGE}/stripe`, { headers: sameSite(page), data: { secret_key: KEY, webhook_secret: SECRET } });
+    expect(back.status(), await back.text()).toBe(200);
   });
 }

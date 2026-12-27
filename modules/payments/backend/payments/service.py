@@ -782,8 +782,12 @@ async def _refund_changed(db: AsyncSession, refund: dict[str, Any], keys: Keys) 
 
 
 async def _steps(db: AsyncSession, found: State) -> list[dict[str, Any]]:
+    # An order and a notice each count in the key's own mode: a test order proves
+    # nothing of a live key (the owner, 2026-12-27).
     mode = found.keys.mode if found.keys is not None else None
-    tested = await db.scalar(select(exists().where(Checkout.status == "paid")))
+    tested = mode is not None and await db.scalar(
+        select(exists().where(Checkout.status == "paid", Checkout.live.is_(mode == "live")))
+    )
     heard = mode is not None and await db.scalar(
         select(exists().where(Event.live.is_(mode == "live")))
     )

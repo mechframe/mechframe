@@ -34,8 +34,10 @@ export const KEY_PERMISSIONS: readonly [string, string][] = [
   ["Webhook Endpoints", "Read"],
 ];
 
+type Words = { title: string; why: string };
+
 /** Each step's words, from the board. */
-export const STEP_WORDS: Record<StepKey, { title: string; why: string }> = {
+const STEP_WORDS: Record<StepKey, Words> = {
   connect: {
     title: "Connect your Stripe account",
     why: "Stripe takes the payments; card details never touch this site.",
@@ -57,6 +59,17 @@ export const STEP_WORDS: Record<StepKey, { title: string; why: string }> = {
     why: "Until then, the site says it's opening soon.",
   },
 };
+
+/** The order before opening with a live key, which charges a real card (the owner's words, 2026-12-27). */
+const REAL_ORDER: Words = {
+  title: "Check that real payments work",
+  why: "Buy something with a real card, end to end, and see the order and the email arrive. Then refund it: Stripe keeps its processing fee. Until the Marketplace opens, only you can check out.",
+};
+
+/** A step's words, for the key in use: with a test key, or none yet, the order is a test. */
+export function stepWords(key: StepKey, mode: PaymentsPage["mode"]): Words {
+  return key === "test_order" && mode === "live" ? REAL_ORDER : STEP_WORDS[key];
+}
 
 /** "3 of 5 done". */
 export function doneWords(steps: readonly Step[]): string {

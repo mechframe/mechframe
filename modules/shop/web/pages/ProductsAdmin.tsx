@@ -93,7 +93,7 @@ export default function ProductsAdmin() {
     ? `Everything the Marketplace sells, across its ${terms.length === 1 ? "1 category" : `${String(terms.length)} categories`}.`
     : "Everything the Marketplace sells.";
   const closedWhy = hasLive
-    ? "Visitors see it's opening soon until it's open on Payments: connect Stripe, place a test order, then open it."
+    ? "Visitors see it's opening soon until it's open on Payments: connect Stripe, place an order to check it, then open it."
     : "Visitors see it's opening soon. Publish a product, then open the Marketplace on Payments once Stripe is connected.";
 
   function filter(slug: string) {

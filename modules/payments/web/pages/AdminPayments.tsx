@@ -33,9 +33,9 @@ import {
   CURRENCIES,
   KEY_PERMISSIONS,
   PAGE,
-  STEP_WORDS,
   api,
   doneWords,
+  stepWords,
   useApiQuery,
   type NoticesChecked,
   type PaymentsPage,
@@ -84,7 +84,11 @@ function Banner({ page }: { page: PaymentsPage }) {
       <Attention
         tone="info"
         what="The Marketplace isn't open yet"
-        why={`It shows "Opening soon", and only you can check out: a test order. Open it once every step is done.`}
+        why={
+          page.mode === "live"
+            ? `It shows "Opening soon", and only you can check out. Your Stripe key is live, so an order charges a real card. Open it once every step is done.`
+            : `It shows "Opening soon", and only you can check out: a test order. Open it once every step is done.`
+        }
       />
     );
   }
@@ -370,7 +374,13 @@ function StepAction({ step, page, busy, onConnect, onCheck, onDetails, onOpen }:
     case "connect":
       return step.done ? <Pill tone="success">Done</Pill> : <Button variant="primary" onClick={onConnect}>Connect Stripe</Button>;
     case "test_order":
-      return step.done ? <Pill tone="success">Done</Pill> : <LinkButton to="/" reloadDocument>Run a test order</LinkButton>;
+      return step.done ? (
+        <Pill tone="success">Done</Pill>
+      ) : (
+        <LinkButton to="/" reloadDocument>
+          {page.mode === "live" ? "Place a real order" : "Run a test order"}
+        </LinkButton>
+      );
     case "notices":
       return (
         <Button disabled={busy || !page.connected} onClick={onCheck}>
@@ -410,7 +420,7 @@ function Steps(props: StepsProps) {
       </div>
       <ol className="mf-payments-steps">
         {page.steps.map((step, index) => {
-          const words = STEP_WORDS[step.key];
+          const words = stepWords(step.key, page.mode);
           return (
             <li key={step.key} className={step.done ? "mf-payments-step is-done" : "mf-payments-step"}>
               <span className="mf-payments-step-mark" aria-hidden="true">

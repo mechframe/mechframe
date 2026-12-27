@@ -21,7 +21,7 @@ Stripe doesn't promise its notices' order. A refund's notice that comes before t
 
 **The buyer.** `details` reads the buyer's email, name, address, chosen rate and card's last four from Stripe when asked: payments keeps no one's address.
 
-**Payments, the page.** Marketplace › Payments, for the owner, drawn to VM Website's AdminPayments board: a banner while the Marketplace can't take payments, the five steps before it opens (connect Stripe, a test order, the notices confirmed, the business details, open it) counted as they're done, the provider with its mode (test or live, from the key's own words), the key's last four characters and the last notice, and the money settings (currency, Stripe Tax). "Connect Stripe" opens a dialog for a restricted key and the webhook's signing secret, listing the permissions the key needs and the address and events the webhook sends; the key is checked with Stripe before it's kept, for checkouts and for refunds, and saving or removing it needs a recent sign-in. "Check" asks Stripe for its webhook endpoints and says whether one at this site's address is on and sends the five events.
+**Payments, the page.** Marketplace › Payments, for the owner, drawn to VM Website's AdminPayments board: a banner while the Marketplace can't take payments, the five steps before it opens (connect Stripe, a test order, the notices confirmed, the business details, open it) counted as they're done, the order and the notices only in the mode of the key in use, with a live key's words saying the order charges a real card, the provider with its mode (test or live, from the key's own words), the key's last four characters and the last notice, and the money settings (currency, Stripe Tax). "Connect Stripe" opens a dialog for a restricted key and the webhook's signing secret, listing the permissions the key needs and the address and events the webhook sends; the key is checked with Stripe before it's kept, for checkouts and for refunds, and saving or removing it needs a recent sign-in. "Check" asks Stripe for its webhook endpoints and says whether one at this site's address is on and sends the five events.
 
 ## Use when / avoid when
 
@@ -50,7 +50,7 @@ Stripe doesn't promise its notices' order. A refund's notice that comes before t
 - `stripe_secret_key` and `stripe_webhook_secret` (sealed): saved only by Connect Stripe on Payments, never answered or kept in a version.
 - `currency` (string, default `usd`): every price's currency, fixed once a checkout exists. A checkout being started holds payments' currency lock shared to its seller's commit, and a change of currency holds it alone, so none is made in a currency that's changing.
 - `collect_tax` (bool, default false): Stripe Tax adds sales tax on Stripe's page; set it up in Stripe first.
-- `open` (bool, default false): anyone can check out; until then only the owner can, for a test order.
+- `open` (bool, default false): anyone can check out; until then only the owner can, for the order that checks it (a test order; with a live key, a real one).
 - `seller_name`, `seller_address`, `policies_url` (strings, default empty): who sells, on receipts and Stripe's page; the policies a page of the site (`/policies`) or an https address.
 
 Every field is in `schemas.OWN_ROUTE`: the kernel's Settings form can't change any of them, so a `kernel.settings.manage` holder can't swap where the payouts go or open the Marketplace past its steps. No env vars: the key is the owner's, typed on Payments.
@@ -61,7 +61,7 @@ Every field is in `schemas.OWN_ROUTE`: the kernel's Settings form can't change a
 
 1. In Stripe, under Developers › API keys, create a restricted key with Checkout Sessions: Write, Charges and refunds: Write (both, where Stripe lists them apart), PaymentIntents: Read, Shipping Rates: Read and Webhook Endpoints: Read.
 2. Under Developers › Webhooks, add an endpoint at `<SITE_URL>/api/payments/webhooks/stripe` sending `checkout.session.completed`, `checkout.session.expired`, `charge.refunded`, `refund.updated` and `refund.failed`, and copy its signing secret. Choose Snapshot, not the Thin that Stripe recommends: payments can't read a thin notice.
-3. Connect Stripe with both, test keys first; make a test order through the selling module, check the notices, add the business details, and open it. Live keys replace the test ones the same way.
+3. Connect Stripe with both, test keys first; make a test order through the selling module, check the notices, add the business details, and open it. Live keys replace the test ones the same way, and the Marketplace opens on them after an order of their own: a real card is charged, and Stripe keeps its processing fee when it's refunded.
 
 A site's CSP needs nothing more: the buyer leaves for Stripe's page and comes back.
 
@@ -74,7 +74,7 @@ A site's CSP needs nothing more: the buyer leaves for Stripe's page and comes ba
 - One card payment a checkout; refunds are of the whole payment.
 - The refund check trusts Stripe to refuse a key for its permission before it looks for the payment, which its docs don't say. Were it the other way round, such a key would connect, as it did before 0.1.7, and its first refund fail. A test order refunded in test mode proves it either way.
 - No PayPal yet (the board's "Later"), and no splits between artists: payouts are the owner's.
-- "Run a test order" opens the site: payments has no shop of its own, so the test order is the selling module's.
+- "Run a test order" ("Place a real order" with a live key) opens the site: payments has no shop of its own, so the order is the selling module's.
 
 ## Source and license
 

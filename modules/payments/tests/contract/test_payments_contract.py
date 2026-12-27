@@ -14,6 +14,7 @@ import pytest
 
 from harness.stripe_fake import (
     LIMITED_KEY,
+    LIVE_KEY,
     NO_REFUNDS_KEY,
     REFUSED_KEY,
     TEST_KEY,
@@ -601,6 +602,43 @@ async def test_opening_needs_the_steps(browser: Browser) -> None:
     closed = await browser.money(open=False)
     assert closed.json()["open"] is False
     assert (await browser.stranger().start_raw()).status_code == 503
+
+
+async def test_a_test_order_doesnt_count_once_the_key_is_live(browser: Browser) -> None:
+    """The owner's call, 2026-12-27: the step's tick follows the key in use, as the
+    notices' does, so no shop opens on a live key with no real payment proven."""
+
+    async def done() -> dict[str, bool]:
+        return {step["key"]: step["done"] for step in (await browser.page())["steps"]}
+
+    await browser.ready()
+    tried = await browser.start()
+    await browser.pay(tried["id"])
+    assert (await done())["test_order"] is True
+
+    assert (await browser.connect(LIVE_KEY)).status_code == 200
+    assert (await browser.page())["mode"] == "live"
+    assert (await done())["test_order"] is False
+    refused = await browser.money(open=True)
+    assert refused.status_code == 409, refused.text
+    assert "test_order" in refused.json()["errors"]["open"][0]
+
+    real = await browser.start()
+    await browser.pay(real["id"])
+    assert (await done())["test_order"] is True
+    # The owner refunds it after: a payment that was taken stays proven.
+    back = await browser.http.post(f"{CHECKOUTS}/{real['id']}/refund")
+    assert back.status_code == 200, back.text
+    assert (await done())["test_order"] is True
+    opened = await browser.money(open=True)
+    assert opened.status_code == 200, opened.text
+    assert (await browser.money(open=False)).status_code == 200
+
+    # No key in use, nothing proven for it; the test key again, its own order counts.
+    assert (await browser.http.delete(STRIPE)).status_code == 204
+    assert (await done())["test_order"] is False
+    assert (await browser.connect()).status_code == 200
+    assert (await done())["test_order"] is True
 
 
 async def test_the_currency_is_fixed_once_a_checkout_exists(browser: Browser) -> None:
