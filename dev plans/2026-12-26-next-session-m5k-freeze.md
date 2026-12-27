@@ -16,9 +16,9 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 ## 3. The state (verified 2026-12-26)
 
-- **`main`:** 11f2d271 (#313), then documents only: #314 and a correction to it. Kernel `0.1.0-dev.11`. v1.0 at 93% (58 of 62). No other PR was open.
+- **`main`:** 11f2d271 (#313), then documents only: #314 and two corrections to it. Kernel `0.1.0-dev.11`. v1.0 at 93% (58 of 62). No other PR was open.
 - **Step 2b is done:** the owner's uploads passed on a computer and an iPhone, and VM Website measured the live states.
-- **Stripe on staging:** connected; **checkout and refunds are unproven.** The owner said an order and its refund both worked, but VM Website's session found neither in the site's records (11:38 pm Eastern). It comes before the launch, not the freeze.
+- **Stripe on staging:** connected, with **no order placed yet** (the owner, 2026-12-27), so checkout and refunds are unproven. The owner places and refunds one before the launch; the freeze doesn't wait for it.
 - **Staging** runs `main` at 11f2d271, #313 included: health ok, by its public address and VM Website's handoff.
 
 ## 4. The job, in order
@@ -34,7 +34,6 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 ## 5. Ask the owner, don't decide
 
 - The freeze, and the version numbers with it.
-- The order on staging: where it was placed, if they haven't said (`docs/HANDOFF.md`).
 - The silent video ("Unmute site"?), the public bucket's address, leaning `CLAUDE.md` (172 lines): each in `docs/HANDOFF.md` with its pros and cons.
 
 ## 6. Environment and traps

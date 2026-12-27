@@ -49,7 +49,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - shop 0.1.0 (#219, decision 0087), products held through checkout, orders and rates; 0.1.1 (#222, fbeba62, decision 0089), Marketplace › Products, its editor and Orders to VM Website's boards; 0.1.3 (#228, b7157bd), VM Website's board check of 0.1.1;
   - downloads 0.1.0 (#221, 99c0388, decision 0088), the side lane's: private files granted through hook 9, by signed links; 0.1.1 (#225, 6899d1b), Resend download links on Orders; 0.1.2 (#231, d639173), VM Website's board check of 0.1.1 (DA1 to DA8 and DA14; DA9 is the kernel's #232); 0.1.3 with shop 0.1.4, featured 0.2.3 and media 0.2.5 (#240, 35753a16, decision 0092), the side lane's: a delete can't race a new reference (`refs.find(pin=True)`, `refs.uses(deleting=True)`).
   - shop 0.1.6 (#273), the side lane's: VM Website's SP10 to SP12, shop's public reads (`dev plans/contracts/shop-public-reads.md`); shop 0.1.7 with payments 0.1.6 (#274), SP13: Stripe's Back link ends the checkout and gives its stock back (`dev plans/contracts/shop-stock-hold.md`); shop 0.1.8 (#282), prices in US format; shop 0.1.9 (#298), SP14: a guest's mails open their own order (`dev plans/contracts/shop-guest-link.md`); and discography 0.1.10 (#299), SP15: a release's id on its public card and page; downloads 0.1.10 (#311), the browser asks before a tab closes on an upload.
-  - **Stripe on staging is live, real money** (the owner's choice): the owner says an order and its refund both worked (2026-12-26). An agent never places either, and never opens the shop. The launch's own Stripe account needs its own order and refund.
+  - **Stripe on staging is live, real money** (the owner's choice): connected 2026-12-26, with no order placed yet (the owner, 2026-12-27), so checkout and refunds there are unproven. The owner places and refunds one before the launch, and again on the launch's own Stripe account. An agent never places either, and never opens the shop.
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). Left: the freeze, only on the owner's word (decision 0091).
 - **Next, main lane** (`dev plans/2026-12-26-next-session-m5k-freeze.md`): the freeze, on the owner's word, then what VM Website sends. Staging has `main` at 11f2d271 (#313). No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
 - **Side lane** (M38 next, `dev plans/2026-12-26-side-lane-m38-live-words-pillow.md`): "test order" on a site that takes real cards, then Pillow 13.1 when it ships, and the owner's pick.
@@ -62,9 +62,9 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Last Completed Task
 
-2026-12-26, Eastern (Claude Code, the owner's machine): M5j closed step 2b and checked Stripe on staging with the owner, and M37 landed its three.
+2026-12-26, Eastern (Claude Code, the owner's machine): M5j closed step 2b, the owner connected Stripe on staging, and M37 landed its three.
 
-- **Main lane, M5j** (2026-12-25 to 2026-12-26): #310 (payments 0.1.7) and #312 (featured 0.2.8) landed on VM Website's measure; the owner's uploads, order and refund on staging. No decision and no migration.
+- **Main lane, M5j** (2026-12-25 to 2026-12-26): #310 (payments 0.1.7) and #312 (featured 0.2.8) landed on VM Website's measure; the owner's uploads passed on staging. No decision and no migration.
 - **Side lane:** M37 (2026-12-26) landed #311, #309 and #313, `main` at 11f2d271. M36 (2026-12-25) landed #303 (KS14), #306 and #305 (KS15).
 - **VM Website** took `main` at 11f2d271 (#303 to #313) by 2026-12-26 and deployed it to staging.
 
