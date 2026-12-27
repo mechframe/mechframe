@@ -86,7 +86,7 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
 
 **For the main lane:**
 - `CLAUDE.md`'s module table has #309's and #311's versions (ec7f9f05). #313 has none.
-- `docs/progress.json` has none of #309, #311 and #313.
+- `docs/progress.json` has all three since the main lane's close (#314): #309 and #313 in step 4, community; #311 in step 5.
 
 **For VM Website, taking `main`:** #313, the kernel's `web/src/ui/kit.css`; it has #309 to #312.
 

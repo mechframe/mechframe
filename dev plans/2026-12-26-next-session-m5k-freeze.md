@@ -23,10 +23,10 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). Nothing of
 
 ## 4. The job, in order
 
-1. **The freeze** (decision 0091), once the owner says yes. If they haven't, ask first, with the pros and cons in `docs/HANDOFF.md`. Everything else the gate asked for is in: `dev plans/2026-12-06-v1-gate-evidence.md`. In one PR:
+1. **The freeze** (decision 0091), once the owner says yes. If they haven't, ask first, with the pros and cons in `docs/HANDOFF.md`. The gaps the gate found are closed (`dev plans/2026-12-06-v1-gate-evidence.md`). In one PR:
    - run the gate's rows again for blog, community and payments on today's `main` (the evidence is from 2026-12-06, and all three have changed since), and add what you find to that file;
    - the decision record 0091, and SPEC's title, version line and change log ("v1.0");
-   - `status` from `experimental` to `stable` in those three modules' `module.json`, then the generated files (`docs/COMMANDS.md`), `catalog.json` among them;
+   - `status` from `experimental` to `stable` in those three modules' `module.json`, then `mechframe catalog` and `python -m tools.host_variables`; `docs/COMMANDS.md` lists what else to make again if a version changes;
    - ask before you change a version number: whether the kernel leaves `0.1.0-dev.11`, and whether the three modules go to 1.0.0. The evidence names only their status.
 2. **What VM Website sends,** a failing test first.
 3. **Then ask the owner** what comes next: the site's launch is VM Website's, and `docs/plans/module-roadmap.md` is after v1.0.

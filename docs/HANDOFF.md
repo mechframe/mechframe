@@ -13,7 +13,7 @@ Overwritten every session. This one: 2026-12-26, Claude Code on the owner's mach
   - The refund shows that this key can make one. It doesn't show that Connect Stripe's own check would catch a key that can't: payments' `MODULE.md`, Known limits.
   - The launch uses another Stripe account, which needs its own order and refund: `C:\DEV\VM Website\dev plans\2026-12-24-owner-steps-stripe.md`, section 3.
 - **Connect Stripe's window** (#310, PY14 and PY15) names Snapshot, not the Thin that Stripe recommends, and tests that the key can refund.
-- **The side lane's M37:** a failure's note always has words (#309); the browser asks before a tab closes on Downloads' upload (#311); the search hint is as bright as its magnifier (#313). Its Result: `dev plans/done/2026-12-25-side-lane-m37-empty-note.md`.
+- **The side lane's M37:** a note has words when the site can't be reached or answers with something that isn't its own (#309; a 404 or 405 from the API itself still has none); the browser asks before a tab closes on Downloads' upload (#311); the search hint is as bright as its magnifier (#313). Its Result: `dev plans/done/2026-12-25-side-lane-m37-empty-note.md`.
 - **VM Website:** staging (https://vybesite.com) runs `main` at 11f2d271, #313 included, by its handoff; its health read ok with kernel `dev.11` at 11:28 pm Eastern. The owner switched the site's mail on at 11:15 pm; no message had proven it yet.
 
 ## Next
@@ -25,8 +25,8 @@ Overwritten every session. This one: 2026-12-26, Claude Code on the owner's mach
 ## Open questions for the owner
 
 - **The freeze** (decision 0091): SPEC becomes v1.0, and blog, community and payments become `stable`.
-  - For: every gate item is in, and a site can count on the contract. Against: a breaking change to it then needs a new major version, and the launch may still turn one up.
-  - Pick: freeze now. Staging has run all three, and what the launch finds has been faults, not contract changes.
+  - For: every gap the gate found is closed, and a site can count on the contract. Against: a breaking change to it then needs a new major version, and the launch may still turn one up.
+  - Pick: say yes now, and the freeze lands once the gate's rows pass again on today's `main`. The last run is from 2026-12-06, and all three modules have changed since. What staging has found so far was faults, not contract changes.
 - **The silent video:** its file has sound. Right-click the site's tab: if it says "Unmute site", Chrome muted the site and nothing needs building.
 - **The public bucket's address,** before launch. r2.dev: nothing to do, but Cloudflare limits its rate and says it isn't for production. A custom domain: cached and yours, a DNS step at launch. Pick: the custom domain.
 - **`CLAUDE.md`** is 172 lines, over the workspace's 150. Lean it: every session starts cheaper, one session's care to lose nothing. Not now: no risk before the freeze. Pick: right after the freeze.

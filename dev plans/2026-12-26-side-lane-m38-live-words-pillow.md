@@ -10,7 +10,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 
 - **Never touch** `docs/HANDOFF.md`, `CLAUDE.md`'s "Current state" or "Last Completed Task", `docs/progress.json` or the ledger. Report in your PR and in this file's Result.
 - **The main lane's freeze** touches `SPEC.md`, and the `module.json` of blog, community and payments: tell it before you open a PR in payments.
-- **Staging's Stripe takes real money:** never place an order or a refund there.
+- **Staging's Stripe takes real money:** never place an order or a refund there, and never open the shop. The owner alone does all three.
 - **A fault's test is seen failing before its fix.** What changes how a page looks, or its words, lands only after VM Website measures it.
 - **A kernel contract change steps the build** (decision 0102; `0.1.0-dev.12` is next): agree it with the main lane first.
 - **One end-to-end run at a time:** tell the main lane before and after, and before you land.
@@ -24,7 +24,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 
 1. **"Test order" on a site that takes real cards.** Before the Marketplace opens, its owner checks it with an order. If the site's key is live, that order charges a real card, but the pages still call it a test:
    - `modules/payments/web/api.ts`, `STEP_WORDS.test_order`: "Check that test payments work", "Buy something in test mode, end to end…";
-   - `modules/payments/web/pages/AdminPayments.tsx`, the closed banner: "only you can check out: a test order";
+   - `modules/payments/web/pages/AdminPayments.tsx`, the closed banner: "only you can check out: a test order", and the step's button, "Run a test order", which `STEP_WORDS` doesn't reach;
    - `modules/shop/web/pages/ProductsAdmin.tsx`, `closedWhy`: "place a test order";
    - VM Website's own cart, `site/cart/CartView.tsx`: "this will be a test order". That one is theirs to change.
    - The page already knows its `mode`. **Put the wording to the owner first,** with pros and cons and your pick: words that change with the mode (exact, more to draw and test), or one wording true in both (smaller, vaguer). AdminPayments is a VM Website board, so its words move there too.
@@ -40,7 +40,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 - The worktree uses the main checkout's `.venv` python and a junction to its `node_modules`; `cmd /c rmdir` the junction before `git worktree remove`.
 - `MECHFRAME_REQUIRE_DB=1` for every local pytest; never give pytest a path list that may be empty (it runs everything).
 - Vitest with `--pool=threads --maxWorkers=2`. Browser tests from a throwaway config in `test-results/e2e-config/`, its `outputDir` in the scratchpad, its `webServer` timeout 300 s; delete it before lint. Never beside pytest.
-- After merging `main`: `npm.cmd run api:check`, `mechframe catalog --check` (`PYTHONPATH=cli`, `python -m mechframe`), and `--check` on `python -m tools.openapi`, `tools.themes`, `tools.event_schemas`, `tools.host_variables` and `tools.site_template`.
+- After merging `main`: `npm.cmd run api:check`, `$env:PYTHONPATH = "cli"; python -m mechframe catalog --check` (in Git Bash, `PYTHONPATH=cli python -m mechframe catalog --check`), and `--check` on `python -m tools.openapi`, `tools.themes`, `tools.event_schemas`, `tools.host_variables` and `tools.site_template`.
 - A message to a VM Website session waits until the owner lets it through: tell the owner in the same turn.
 - Nobody wakes you when CI passes (25 to 37 minutes): one `gh pr checks <n> --watch` in the background.
 
