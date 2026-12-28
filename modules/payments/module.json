@@ -61,7 +61,7 @@
       "type": "bool",
       "default": false,
       "secret": false,
-      "description": "Anyone can check out; until then only those who hold payments.settings.manage can, for a test order"
+      "description": "Anyone can check out; until then only those who hold payments.settings.manage can, for the order that checks it (a test order; with a live key, a real one)"
     },
     {
       "key": "seller_name",
