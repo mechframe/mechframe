@@ -4,6 +4,7 @@
 
 - Fixed (the owner's words, 2026-12-27): **with a live Stripe key, Payments no longer calls the order before opening a test.** The banner says an order charges a real card, and the step reads "Check that real payments work", with "Place a real order" and that Stripe keeps its processing fee on a refund. With a test key, or none, the words are as they were.
 - Fixed (the owner's pick): the step counts a paid order only in the mode of the key in use, as the notices' step does. A test order no longer ticks it once a live key is in, so a Marketplace opens on a live key only after one live order; refunding that order keeps the tick.
+- Fixed: a Stripe key or business details changed at the very moment the owner opens the Marketplace can't get past the steps. A key's change and a save of the money settings now wait for each other.
 - **To upgrade:** copy the module's files again over the site's; no migration. A Marketplace that's already open stays open.
 - Tests: each seen failing first.
 

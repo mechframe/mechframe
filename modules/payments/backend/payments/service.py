@@ -109,6 +109,11 @@ FAILED_SHOWN = timedelta(days=30)
 #: shared, from reading the currency to its caller's commit; a currency change
 #: holds it alone, from its check for a checkout to its save (CodeRabbit on #211).
 CURRENCY_LOCK = {"class": 84712086, "id": 1}
+#: payments' advisory lock on its settings: a key's change and a save of the
+#: money settings each hold it from their read to their caller's commit, so the
+#: Marketplace opens only on the key and details its steps were read with
+#: (CodeRabbit on #318). Taken after CURRENCY_LOCK where both are.
+SETTINGS_LOCK = {"class": 84712086, "id": 2}
 
 NOT_CONNECTED = "The Marketplace can't take payments yet: Stripe isn't connected."
 CLOSED = "The Marketplace is opening soon: it isn't taking orders yet."
@@ -168,6 +173,10 @@ async def state(db: AsyncSession) -> State:
                     opened.stripe_webhook_secret.get_secret_value(),
                 )
     return State(form["version"], plain, kept, keys, unreadable)
+
+
+async def _alone(db: AsyncSession) -> None:
+    await db.execute(text("SELECT pg_advisory_xact_lock(:class, :id)"), SETTINGS_LOCK)
 
 
 async def _keys(db: AsyncSession) -> Keys:
@@ -870,6 +879,7 @@ async def connect(db: AsyncSession, *, secret_key: str, webhook_secret: str, by:
             error,
             "make refunds. In Stripe, set its Charges and refunds permission to Write.",
         ) from None
+    await _alone(db)  # after Stripe answers: nobody waits on Stripe
     found = await state(db)
     await module_settings.save(
         db,
@@ -886,6 +896,7 @@ async def connect(db: AsyncSession, *, secret_key: str, webhook_secret: str, by:
 
 
 async def disconnect(db: AsyncSession, *, by: uuid.UUID) -> None:
+    await _alone(db)
     found = await state(db)
     await module_settings.save(
         db,
@@ -946,6 +957,7 @@ async def save_money(
     if "currency" in changes:
         # Alone, to the save: no checkout can be in the middle of being made in the old one.
         await db.execute(text("SELECT pg_advisory_xact_lock(:class, :id)"), CURRENCY_LOCK)
+    await _alone(db)
     found = await state(db)
     cfg = found.settings
     if (
