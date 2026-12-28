@@ -1,5 +1,9 @@
 # Changelog: payments
 
+## 0.1.8
+
+- **Stable** (decision 0091): it passes every row of SPEC 16's quality gate in CI, and SPEC is v1.0. Only its status and version change: no code, no answer and no migration.
+
 ## 0.1.7
 
 - Fixed (VM Website's PY14, the owner's word): Connect Stripe says to choose Snapshot, not Thin, for what the webhook sends. Stripe recommends Thin now, and a thin notice doesn't carry its object, so payments answers it 400 `payments.bad_event` and no order would show as paid.

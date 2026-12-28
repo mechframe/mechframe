@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- **Stable** (decision 0091): it passes every row of SPEC 16's quality gate in CI, and SPEC is v1.0. Only its status and version change: no code, no answer and no migration.
+
 ## 0.4.4
 
 - Fixed: **a failure the site put no words to still says what didn't happen**: "Your message didn't send. Try again in a moment." in a channel and a conversation, and the same for an edit, opening a conversation, and a pin or an unpin. The kernel's client words those failures itself now (the connection dropped, or a host's page came back instead of the site's answer), and its words, "Check your connection, then try again.", don't say that what's in the box wasn't sent (VM Website's KS17, the owner's pick, 2026-12-25). A refusal the site words itself shows as it did.

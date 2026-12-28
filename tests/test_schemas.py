@@ -435,3 +435,16 @@ def test_grants_breaking_the_schema_are_named(repo: Path, grants: object, where:
     _edit(repo, grants=grants)
     (problem,) = check(repo).problems
     assert problem.startswith(f"modules/print-on-demand/module.json: {where}:")
+
+
+def test_the_spec_says_one_version_wherever_it_is_written() -> None:
+    """SPEC.md's title and its version line, `kernel.json`'s `spec`, which `mechframe new` and
+    `upgrade` write into a site's lock, and the catalog's (decision 0091)."""
+    lines = (ROOT / "SPEC.md").read_text("utf-8").splitlines()
+    title = re.fullmatch(r"# MechFrame Spec v(\d+\.\d+)", lines[0])
+    assert title, lines[0]
+    version = title[1]
+    assert lines[2].startswith(f"Version {version} · "), lines[2][:40]
+    kernel = json.loads((ROOT / "kernel" / "kernel.json").read_text("utf-8"))
+    catalog = json.loads((ROOT / "catalog.json").read_text("utf-8"))
+    assert (kernel["spec"], catalog["spec"]) == (version, version)

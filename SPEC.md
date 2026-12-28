@@ -1,6 +1,6 @@
-# MechFrame Spec v0.1
+# MechFrame Spec v1.0
 
-Version 0.1 · 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
+Version 1.0 · 2026-12-27, frozen (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
 
 ## 1. Purpose and scope
 
@@ -576,20 +576,23 @@ The CLI runs from a MechFrame checkout, with MechFrame's Python, and copies from
 
 The kernel, each module and this spec carry their own semver. Because copies don't update themselves, security fixes travel as advisories that `mechframe check` flags in every site.
 
-**The kernel before 1.0.0** is `0.1.0-dev.N` (decision 0102). Each change to the kernel's contract steps N in its own PR (`kernel.json`, `version.py` and `version.ts`, held equal by tests). A module that calls what a build added MUST require it, as `^0.1.0-dev.N`: a range's bound may be a whole version with a pre-release, compared by precedence, so `^0.1.0-dev.1` is `>=0.1.0-dev.1 <0.2.0` and `^0.1` still takes every build. `mechframe add` then refuses the module on an older kernel, and `mechframe check` fails a site that holds one. `tests/test_kernel_requires.py` lists each build's additions and holds every module to them. At 1.0.0 the kernel becomes `1.0.0` and modules require `^1.0`.
+**The kernel before 1.0.0** is `0.1.0-dev.N` (decision 0102). Each change to the kernel's contract steps N in its own PR (`kernel.json`, `version.py` and `version.ts`, held equal by tests). A module that calls what a build added MUST require it, as `^0.1.0-dev.N`: a range's bound may be a whole version with a pre-release, compared by precedence, so `^0.1.0-dev.1` is `>=0.1.0-dev.1 <0.2.0` and `^0.1` still takes every build. `mechframe add` then refuses the module on an older kernel, and `mechframe check` fails a site that holds one. `tests/test_kernel_requires.py` lists each build's additions and holds every module to them. At the first site's launch the kernel becomes `1.0.0` and modules require `^1.0` (decision 0091).
 
 **What counts as a major version**
 
 - A breaking change to the kernel's public surface or a module's `public.py`.
 - A migration that needs a manual step.
 - An event payload that changes incompatibly; a new payload version is minor.
+- A change to this spec that breaks what a site or a module was built on. One that only adds is minor.
+
+**The spec from v1.0 on** (decision 0091). A PR that changes the contract steps the spec's own number, `1.0` to `1.1` or `2.0`, in this file's title and version line and in `kernel.json`'s `spec`, which the catalog takes; a test holds the three equal. A site's lock keeps the number it has until the site next takes the kernel. Clearer words alone step nothing.
 
 **The lock file**
 
 ```json
 {
   "mechframe": "0.1.0",
-  "spec": "0.1",
+  "spec": "1.0",
   "kernel": {"version": "0.1.0", "files": {"backend/kernel/auth/sessions.py": "sha256:..."}, "commit": "4afc27f..."},
   "modules": {
     "blog": {"version": "0.1.0", "added": "2026-11-20", "files": {"backend/modules/blog/service.py": "sha256:..."}}
@@ -907,13 +910,13 @@ A module's capability (data, services, API) is shared by every platform; only it
 
 ## 19. Validation plan, roadmap and the TypeScript port path
 
-v1.0 is frozen only after blog, chat and payments are extracted against this spec and pass the quality gate. Those three differ the most: content with admin and SEO, realtime, and outside webhooks.
+v1.0 was frozen on 2026-12-27 (decision 0091), once blog, chat (`community`) and payments had been extracted against this spec and passed the quality gate (`dev plans/2026-12-06-v1-gate-evidence.md`). Those three differ the most: content with admin and SEO, realtime, and outside webhooks.
 
 ```mermaid
 flowchart TB
-  p1["1. Spec v0.1 (now): this draft plus the owner's answers"] --> p2["2. Kernel: lifted from VybeSite, auth built to section 14"]
+  p1["1. Spec v0.1: the draft plus the owner's answers"] --> p2["2. Kernel: lifted from VybeSite, auth built to section 14"]
   p2 --> p3["3. Validate the spec: blog, chat and payments extracted against it"]
-  p3 --> g1{"Gate: v1.0 frozen when all three pass the quality gate"}
+  p3 --> g1{"Gate, passed 2026-12-27: all three pass the quality gate, v1.0 frozen"}
   g1 --> p4["4. Module waves: VybeSite parts first, then VybeMindz, Basefra.me, Brewr"]
   p4 --> p5["5. Picker: recipes, the mechframe CLI, AGENT-GUIDE"]
   p5 --> g2{"Gate: first real site (the new Vibrant Mindz site) built from a brief"}
@@ -964,6 +967,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **v1.0** (decision 0091): the spec is frozen, blog, community and payments having passed the quality gate. A change that breaks it is a new major version from here, and one that adds a new minor; the kernel stays `0.1.0-dev.N` until the first site's launch, then becomes `1.0.0` (title, 13, 19) |
 | 2026-12-23 | A picker's row can say the connection dropped (decision 0115, amended): section 8's `refs.upload`, a `RefUploader`'s `upload` takes a last, optional `waiting`. The kernel is `0.1.0-dev.11` |
 | 2026-12-22 | pip-audit may pass an advisory that no release fixes, in a part of the package nothing here uses, with the owner's yes, while it's on the expiring allowlist `tools/pip_audit_allow.json`, for 90 days at most (decision 0116; sections 15 and 16). The first is Pillow's CVE-2026-137940, until 2027-01-15 |
 | 2026-12-22 | A big file goes to the bucket in parts (decision 0115, amending 0080; `dev plans/contracts/uploads-in-parts.md`): section 6's storage row gains `begin_parts`, `signed_part`, `list_parts`, `join_parts` and `drop_parts`, and its uploads row `begin`'s `parts`, `part_links` and the web's `sendFile`; `kernel_upload` gains `parts_id` and `part_size` (`kernel_0023`, 14.11). The kernel is `0.1.0-dev.10` |

@@ -1,5 +1,9 @@
 # Changelog: blog
 
+## 0.1.13
+
+- **Stable** (decision 0091): it passes every row of SPEC 16's quality gate in CI, and SPEC is v1.0. Only its status and version change: no code, no answer and no migration.
+
 ## 0.1.12
 
 - Changed: every date is in US order, "November 28, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick): a post's day on the site, in its server copy and in the admin, and the line other modules show under its title ("News, November 28, 2026").

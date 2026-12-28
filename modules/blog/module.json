@@ -1,8 +1,8 @@
 {
   "id": "blog",
   "name": "Blog",
-  "version": "0.1.12",
-  "status": "experimental",
+  "version": "0.1.13",
+  "status": "stable",
   "category": "content",
   "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
   "use_when": [

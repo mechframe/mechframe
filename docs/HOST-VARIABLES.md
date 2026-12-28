@@ -222,7 +222,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `autoplay_next` | bool | `true` | Play the next track in the queue when one ends |
 | `count_after_seconds` | int | `30` | Seconds really heard before a play counts, from 5 to 120 (or the whole of a shorter track) |
 
-### `blog` 0.1.12 (experimental)
+### `blog` 0.1.13 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -269,7 +269,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.4 (experimental)
+### `community` 0.4.5 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -368,7 +368,7 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `payments` 0.1.7 (experimental)
+### `payments` 0.1.8 (stable)
 
 Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.
 
