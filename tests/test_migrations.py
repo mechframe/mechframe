@@ -310,6 +310,17 @@ _SEED = [
     "'00000000-0000-0000-0000-00000000000c')",
     "INSERT INTO roster_slug_move (slug, profile_id, created_at) VALUES "
     "('jtone', '00000000-0000-0000-0000-0000000000d1', now())",
+    "INSERT INTO dishes_dish (id, version, name, slug, tagline, summary, allergens, image_id, "
+    "blink_image_id, color, home, position, signed_off_by, signed_off_at, created_at, updated_at, "
+    "status, published_at) VALUES ('00000000-0000-0000-0000-0000000000d5', 1, 'Tomato tart', "
+    "'tomato-tart', 'Late summer, on a plate.', 'A crisp open tart.', 'Contains wheat and milk.', "
+    "'00000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000006', 'mint', "
+    "'wide', 0, :user, now(), now(), now(), 'published', now())",
+    "INSERT INTO dishes_part (dish_id, position, name, job, render) VALUES "
+    "('00000000-0000-0000-0000-0000000000d5', 0, 'Rye crust', 'Stays crisp', 'crust')",
+    "INSERT INTO dishes_version (id, dish_id, position, name, change) VALUES "
+    "('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000d5', 0, "
+    "'Dairy-free', 'Almond cheese instead')",
     "INSERT INTO community_channel (id, slug, topic, position, read, post, read_roles, "
     "post_roles, slow_seconds, announces) VALUES ('00000000-0000-0000-0000-0000000000e1', "
     "'general', 'Talk about anything', 0, 'roles', 'roles', '{artist}', '{artist}', 30, "
