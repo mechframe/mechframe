@@ -63,6 +63,32 @@
   box-sizing: border-box;
 }
 
+/* The site's own picture behind the facade's words, which sit on the surface
+   so they read over any picture. */
+.mf-embed-facade--poster {
+  position: relative;
+  overflow: hidden;
+  justify-content: flex-end;
+}
+
+.mf-embed-facade--poster > :not(.mf-embed-poster) {
+  position: relative;
+}
+
+.mf-embed-facade--poster > p {
+  padding: var(--mf-space-1) var(--mf-space-2);
+  border-radius: var(--mf-radius-sm);
+  background: var(--mf-color-surface);
+}
+
+.mf-embed-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .mf-embed-from {
   margin: 0;
   font: var(--mf-type-meta);

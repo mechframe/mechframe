@@ -334,7 +334,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `email_guests` | bool | `true` | Guests get their download links by email |
 | `in_account` | bool | `true` | Members also find their downloads in their account |
 
-### `embeds` 0.1.2 (experimental)
+### `embeds` 0.1.3 (experimental)
 
 YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded only once a visitor plays.
 
