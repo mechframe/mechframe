@@ -1,0 +1,277 @@
+// The beat editor's form and what a save sends (`dev plans/contracts/licensing.md`
+// §2): the beat as its fields hold it, the changes from what's saved, and the
+// three-way merge a save someone else got to first asks for (shop's pattern).
+// The makers and the prices are a field each: a save sends either whole.
+import type { FieldConflict, SettingsConflict } from "@/kernel";
+
+import { amountFrom, amountText, money, type Beat, type BeatChange, type NewBeat, type Picture, type StoreTier } from "./admin";
+
+export const MAX_TITLE = 200;
+export const MAX_SLUG = 120;
+export const MAX_KEY = 20;
+export const MAX_NAME = 200;
+export const MAX_MOODS = 20;
+export const MIN_BPM = 20;
+export const MAX_BPM = 400;
+export const MAX_AMOUNT = 99_999_999;
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** The store's own pages stand at these. */
+const RESERVED = ["thanks", "files"];
+
+export type Term = { slug: string; label: string };
+export type Cover = { id: string; picture: Picture | null };
+/** Someone who made it, and their share as typed. */
+export type Maker = { key: string; name: string; share: string };
+
+export type Form = {
+  title: string;
+  slug: string;
+  /** As typed: "92". */
+  bpm: string;
+  key: string;
+  /** A genre's slug; "" for none. */
+  genre: string;
+  moods: Term[];
+  cover: Cover | null;
+  splits: Maker[];
+  /** By the license's key, as typed: "600.00"; blank for the license's own. */
+  prices: Record<string, string>;
+};
+
+export type FormField = keyof Form;
+/** The licenses on sale, as the price fields need them. */
+export type Sells = readonly Pick<StoreTier, "key" | "name" | "price" | "per_work">[];
+
+export const LABELS: Record<FormField, string> = {
+  title: "Title",
+  slug: "Address",
+  bpm: "Tempo",
+  key: "Key",
+  genre: "Genre",
+  moods: "Moods",
+  cover: "Cover",
+  splits: "Who made it",
+  prices: "Prices",
+};
+
+let made = 0;
+/** The next maker's row: the first starts with the whole of it. */
+export function newMaker(share = ""): Maker {
+  made += 1;
+  return { key: `maker-${String(made)}`, name: "", share };
+}
+
+export function blank(): Form {
+  return { title: "", slug: "", bpm: "", key: "", genre: "", moods: [], cover: null, splits: [], prices: {} };
+}
+
+export function formOf(beat: Beat): Form {
+  return {
+    title: beat.title,
+    slug: beat.slug,
+    bpm: beat.bpm === null ? "" : String(beat.bpm),
+    key: beat.key ?? "",
+    genre: beat.genre?.slug ?? "",
+    moods: beat.moods.map((each) => ({ slug: each.slug, label: each.label })),
+    cover: beat.cover_id ? { id: beat.cover_id, picture: beat.cover } : null,
+    splits: beat.splits.map((each, at) => ({ key: `saved-${String(at)}`, name: each.name, share: String(each.share) })),
+    prices: Object.fromEntries(Object.entries(beat.prices).map(([key, amount]) => [key, amountText(amount)])),
+  };
+}
+
+function typed(prices: Form["prices"]): [string, string][] {
+  return Object.entries(prices)
+    .filter(([, text]) => text.trim() !== "")
+    .sort(([a], [b]) => a.localeCompare(b));
+}
+
+function keyOf(field: FormField, value: Form[FormField]): string {
+  switch (field) {
+    case "moods":
+      return (value as Term[]).map((each) => each.slug).join(",");
+    case "cover":
+      return (value as Cover | null)?.id ?? "";
+    case "splits":
+      return JSON.stringify((value as Maker[]).map((each) => [each.name.trim(), each.share.trim()]));
+    case "prices":
+      return JSON.stringify(typed(value as Form["prices"]).map(([key, text]) => [key, amountFrom(text) ?? text.trim()]));
+    default:
+      return (value as string).trim();
+  }
+}
+
+export function same(field: FormField, a: Form[FormField], b: Form[FormField]): boolean {
+  return keyOf(field, a) === keyOf(field, b);
+}
+
+/** The fields the person changed from `base`. */
+export function changed(form: Form, base: Form): FormField[] {
+  return (Object.keys(form) as FormField[]).filter((field) => !same(field, form[field], base[field]));
+}
+
+/** What a save sends for `fields` of `form`. A price for a license no longer on sale is left out: the server knows none. */
+export function body(form: Form, fields: readonly FormField[], sells: Sells): BeatChange {
+  const sent: BeatChange = {};
+  for (const field of fields) {
+    switch (field) {
+      case "title":
+        sent.title = form.title.trim();
+        break;
+      case "slug":
+        if (form.slug.trim()) sent.slug = form.slug.trim(); // empty, a new beat's comes from its title
+        break;
+      case "bpm":
+        sent.bpm = form.bpm.trim() === "" ? null : Number(form.bpm);
+        break;
+      case "key":
+        sent.key = form.key.trim() || null;
+        break;
+      case "genre":
+        sent.genre = form.genre || null;
+        break;
+      case "moods":
+        sent.moods = form.moods.map((each) => each.slug);
+        break;
+      case "cover":
+        sent.cover = form.cover?.id ?? null;
+        break;
+      case "splits":
+        sent.splits = form.splits.map((each) => ({ name: each.name.trim(), share: Number(each.share) }));
+        break;
+      case "prices":
+        sent.prices = Object.fromEntries(
+          typed(form.prices)
+            .filter(([key]) => sells.some((each) => each.key === key))
+            .map(([key, text]) => [key, amountFrom(text) ?? 0]),
+        );
+        break;
+    }
+  }
+  return sent;
+}
+
+/** What a new beat sends: what's filled in, its address only when typed. */
+export function created(form: Form, slugTyped: boolean, sells: Sells): NewBeat {
+  const fields = changed(form, blank()).filter((field) => field !== "slug" || slugTyped);
+  return { ...body(form, fields, sells), title: form.title.trim() };
+}
+
+/** The slug words spell, as the server makes it: "Don't stop" is dont-stop. */
+export function slugFor(words: string): string {
+  return words
+    .replace(/['’]/g, "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, MAX_SLUG)
+    .replace(/-+$/, "");
+}
+
+/** The makers' shares as they stand, for the line under them. */
+export function total(splits: readonly Maker[]): number {
+  return splits.reduce((sum, each) => sum + (/^\d{1,3}$/.test(each.share.trim()) ? Number(each.share) : 0), 0);
+}
+
+export type Problems = Partial<Record<FormField, string>> & {
+  maker?: Record<string, Partial<Record<"name" | "share", string>>>;
+  price?: Record<string, string>;
+};
+
+/** What the person's own client checks before a save; `saved` is the beat as it stands, null for a new one. */
+export function problems(form: Form, saved: Beat | null, sells: Sells, currency: string): Problems {
+  const found: Problems = {};
+  if (!form.title.trim()) found.title = "A beat needs a title.";
+  const slug = form.slug.trim();
+  if (!(saved === null && slug === "")) {
+    if (!SLUG.test(slug) || slug.length > MAX_SLUG) found.slug = "An address is lowercase letters, digits and single hyphens, such as night-drive.";
+    else if (RESERVED.includes(slug)) found.slug = "The store uses that address itself. Pick another.";
+  }
+  const bpm = form.bpm.trim();
+  if (bpm !== "" && !(/^\d{1,3}$/.test(bpm) && Number(bpm) >= MIN_BPM && Number(bpm) <= MAX_BPM)) {
+    found.bpm = `A whole number from ${String(MIN_BPM)} to ${String(MAX_BPM)}.`;
+  }
+  const maker: NonNullable<Problems["maker"]> = {};
+  for (const each of form.splits) {
+    const said: Partial<Record<"name" | "share", string>> = {};
+    if (!each.name.trim()) said.name = "Whose share is it?";
+    if (!/^\d{1,3}$/.test(each.share.trim()) || Number(each.share) < 1 || Number(each.share) > 100) said.share = "A whole number from 1 to 100.";
+    if (Object.keys(said).length > 0) maker[each.key] = said;
+  }
+  if (Object.keys(maker).length > 0) {
+    found.maker = maker;
+    found.splits = "Some shares need fixing: they're marked.";
+  } else if (form.splits.length > 0 && total(form.splits) !== 100) {
+    found.splits = `The shares add up to ${String(total(form.splits))}%. They have to make 100%.`;
+  } else if (form.splits.length === 0 && saved !== null && (saved.state === "for_sale" || saved.state === "scheduled")) {
+    found.splits = "A beat on sale names who made it.";
+  }
+  const price: NonNullable<Problems["price"]> = {};
+  for (const tier of sells) {
+    const text = (form.prices[tier.key] ?? "").trim();
+    if (text === "") continue;
+    const amount = amountFrom(text);
+    if (amount === null || amount < 1 || amount > MAX_AMOUNT) price[tier.key] = "A price such as 50 or 49.99.";
+    else if (tier.per_work && amount < tier.price) price[tier.key] = `${tier.name} starts at ${money(tier.price, currency)}.`;
+  }
+  if (Object.keys(price).length > 0) {
+    found.price = price;
+    found.prices = "Some prices need fixing: they're marked.";
+  }
+  return found;
+}
+
+/** A save someone else got to first, as the kit's SaveConflict reads it: each field both changed since `base`, to different values. */
+export function conflictOf(detail: string, base: Form, mine: Form, theirs: Beat, fields: readonly FormField[]): SettingsConflict {
+  const now = formOf(theirs);
+  const conflicts: FieldConflict[] = fields
+    .filter((field) => !same(field, now[field], base[field]) && !same(field, now[field], mine[field]))
+    .map((field) => ({ field, yours: mine[field], theirs: now[field] }));
+  return { detail, version: theirs.version, conflicts, at: theirs.updated_at };
+}
+
+/** The form to save again: theirs, with each of `fields` kept as yours unless it's in `keepTheirs`. */
+export function merged(mine: Form, theirs: Beat, keepTheirs: ReadonlySet<string>, fields: readonly FormField[]): Form {
+  const next: Form = { ...formOf(theirs) };
+  for (const field of fields) {
+    if (!keepTheirs.has(field)) (next as Record<FormField, unknown>)[field] = mine[field];
+  }
+  return next;
+}
+
+/** A value of a field as the conflict panel says it. */
+export function said(field: FormField, value: unknown, genres: ReadonlyMap<string, string>, sells: Sells): string {
+  switch (field) {
+    case "moods":
+      return (value as Term[]).map((each) => each.label).join(", ") || "None";
+    case "cover":
+      return value === null ? "No cover" : (value as Cover).picture?.alt?.trim() || "A cover";
+    case "splits":
+      return (value as Maker[]).map((each) => `${each.name.trim() || "Someone"} ${each.share.trim() || "0"}%`).join(", ") || "Nobody";
+    case "prices":
+      return (
+        typed(value as Form["prices"])
+          .map(([key, text]) => `${sells.find((each) => each.key === key)?.name ?? key} at ${text.trim()}`)
+          .join(", ") || "The licenses' own"
+      );
+    case "genre": {
+      const slug = typeof value === "string" ? value : "";
+      return genres.get(slug) ?? (slug || "None");
+    }
+    default:
+      return (typeof value === "string" ? value.trim() : "") || "None";
+  }
+}
+
+/** Mood words as typed, "Dark, Late night", as terms: each one's slug, the first of each kept. */
+export function moodsFrom(words: string, known: readonly Term[]): Term[] {
+  const found: Term[] = [];
+  for (const piece of words.split(",")) {
+    const label = piece.trim();
+    const slug = slugFor(label);
+    if (!slug || found.some((each) => each.slug === slug)) continue;
+    found.push(known.find((each) => each.slug === slug) ?? { slug, label });
+  }
+  return found.slice(0, MAX_MOODS);
+}

@@ -82,7 +82,17 @@
     "api": "/api/licensing",
     "public": [],
     "member": [],
-    "admin": []
+    "admin": [
+      "/admin/licensing/beats",
+      "/admin/licensing/beats/:id",
+      "/admin/licensing/tiers",
+      "/admin/licensing/agreements",
+      "/admin/licensing/agreements/:key",
+      "/admin/licensing/licenses",
+      "/admin/licensing/licenses/:id",
+      "/admin/licensing/requests",
+      "/admin/licensing/requests/:id"
+    ]
   },
   "tables": [
     "licensing_work",

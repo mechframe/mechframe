@@ -352,7 +352,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
-### `licensing` 0.1.0 (experimental)
+### `licensing` 0.1.1 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 

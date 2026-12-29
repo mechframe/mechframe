@@ -75,6 +75,7 @@ router = APIRouter()
 
 _MANAGER = require_owner_or(service.MANAGE)
 _ADDER = require_owner_or(service.ADD)
+_PRICER = require_owner_or(service.MANAGE_TIERS)
 TIERS = require_permission(service.MANAGE_TIERS)
 READ = require_permission(sales.READ)
 MANAGE = require_permission(sales.MANAGE)
@@ -122,6 +123,16 @@ async def who(manager: OwnerOr = Depends(_MANAGER), adder: OwnerOr = Depends(_AD
     if not (manages or await _holds(adder)):
         raise _forbidden()
     return Who(manager.user.id, manages)
+
+
+async def seller(
+    manager: OwnerOr = Depends(_MANAGER),
+    adder: OwnerOr = Depends(_ADDER),
+    pricer: OwnerOr = Depends(_PRICER),
+) -> None:
+    """403 unless the person edits beats or the licenses they sell under."""
+    if not (await _holds(manager) or await _holds(adder) or await _holds(pricer)):
+        raise _forbidden()
 
 
 async def _theirs(db: AsyncSession, work_id: uuid.UUID, person: Who, *, lock: bool = True) -> Work:
@@ -294,7 +305,7 @@ async def key_link(key: Key, format: Held, db: AsyncSession = Depends(get_db)) -
 # --- beats, the admin's ------------------------------------------------------------------------
 
 
-@router.get("/admin/store", response_model=Store, dependencies=[Depends(who)])
+@router.get("/admin/store", response_model=Store, dependencies=[Depends(seller)])
 async def read_store(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """What stops a beat from selling, if anything does, and the licenses on sale."""
     return await service.store(db)

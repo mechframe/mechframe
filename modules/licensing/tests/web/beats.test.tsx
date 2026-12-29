@@ -1,0 +1,477 @@
+/**
+ * licensing 0.1.1's Beats (`dev plans/contracts/licensing.md` §2): the list, with
+ * what's in the way of a sale; the editor's save, its 409 (which holds no copy of
+ * the beat, so the page reads it again), its files, which go up by themselves, and
+ * putting a beat on sale. Every answer comes from a fetch that answers by path.
+ */
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { renderApp } from "@/kernel/testing";
+
+import { agreementName, amountFrom, filesOf, keyFrom, lawyerMarks, priceOf, sizeOf } from "../../web/admin";
+import { needs } from "../../web/components/PricesField";
+import { notesFor } from "../../web/components/StoreNotes";
+import { blank, body, created, formOf, moodsFrom, problems, type Form } from "../../web/editing";
+import licensing from "../../web/module.web";
+import { stopUploads } from "../../web/uploads";
+import { B, U, artist, beat, calls, json, owner, problem, routed, store, type Answer } from "./support";
+
+const WORKS = "/api/licensing/admin/works";
+const ONE = `${WORKS}/${B}`;
+const ALL = { tiers: true, payments: true };
+
+function open(path: string, session = owner) {
+  return renderApp({ path, modules: [licensing], session });
+}
+
+afterEach(() => {
+  act(() => {
+    stopUploads();
+  });
+  vi.unstubAllGlobals();
+});
+
+// --- the words ---------------------------------------------------------------------------------
+
+describe("the words", () => {
+  it("reads prices, files, sizes and names as people write them", () => {
+    expect([amountFrom("49.99"), amountFrom("$1,200"), amountFrom("50"), amountFrom("free"), amountFrom("1.999")]).toEqual([4999, 120000, 5000, null, null]);
+    expect(filesOf(["wav", "stems", "mp3"])).toBe("WAV, stems and MP3");
+    expect([sizeOf(900), sizeOf(48 * 1024 ** 2), sizeOf(1.5 * 1024 ** 3)]).toEqual(["1 KB", "48 MB", "1.5 GB"]);
+    expect(priceOf({ price: 49900, per_work: true }, "usd")).toBe("Set per beat, from $499.00");
+    expect(agreementName("film_and-tv")).toBe("Film and tv");
+    expect([keyFrom("Premium Plus"), keyFrom("2 Tracks"), keyFrom("Édition"), keyFrom("99")]).toEqual(["premium-plus", "tracks", "edition", ""]);
+    expect(lawyerMarks("One [LAWYER: the term.] two [ lawyer : ] three")).toEqual(["the term.", "Words to write"]);
+  });
+
+  it("says each thing in the way of a sale, and sends only someone who may to its page", () => {
+    expect(notesFor(store(), ALL)).toEqual([]);
+    const all = notesFor(store({ unfinished: ["exclusive", "lease"], seller: "", open: false }), ALL);
+    expect(all.map((each) => each.what)).toEqual(["The Exclusive and Lease agreements aren't in use yet", "The seller has no name", "The Marketplace isn't open"]);
+    expect(all.map((each) => each.action?.to)).toEqual(["/admin/licensing/agreements", "/admin/payments", "/admin/payments"]);
+    expect(notesFor(store({ unfinished: ["lease"], seller: "Mindz 夢", unprintable: "夢", connected: false, open: false }), { tiers: false, payments: false })).toEqual([
+      { key: "agreements", what: "The Lease agreement isn't in use yet", why: "No license that uses it can be sold until a lawyer's words are in and it's put in use." },
+      { key: "seller", what: "Agreements can't print 夢", why: "It's in the seller's name on Payments. No beat can be sold until the name is written without it." },
+      { key: "payments", what: "Stripe isn't connected", why: "Beats are paid for on Stripe's page. Connect it on Payments." },
+    ]);
+    expect(notesFor(store({ tiers: [] }), ALL)[0]?.what).toBe("There's no license on offer");
+  });
+
+  it("says what a beat still needs for each license", () => {
+    const [basic, exclusive] = store().tiers;
+    if (!basic || !exclusive) throw new Error("The store has two licenses.");
+    expect(needs(basic, beat())).toBe("");
+    expect(needs(exclusive, beat())).toBe("Not offered yet: it needs its stems and MP3 and a price.");
+    expect(needs(exclusive, null)).toBe("");
+  });
+});
+
+// --- the form ----------------------------------------------------------------------------------
+
+describe("the beat's form", () => {
+  const sells = store().tiers;
+  const filled = (overrides: Partial<Form>): Form => ({ ...blank(), title: "Night Drive", slug: "night-drive", ...overrides });
+
+  it("sends only what's filled in for a new beat", () => {
+    expect(created(filled({}), false, sells)).toEqual({ title: "Night Drive" });
+    expect(created(filled({ bpm: "92", splits: [{ key: "a", name: " Ada ", share: "100" }], prices: { basic: "", exclusive: "$600" } }), true, sells)).toEqual({
+      title: "Night Drive",
+      slug: "night-drive",
+      bpm: 92,
+      splits: [{ name: "Ada", share: 100 }],
+      prices: { exclusive: 60000 },
+    });
+  });
+
+  it("clears what's emptied, and leaves out a price for a license that's gone", () => {
+    const form = { ...formOf(beat({ prices: { gone: 100, basic: 5000 } })), bpm: "", key: "", genre: "", moods: [] };
+    expect(body(form, ["bpm", "key", "genre", "moods", "cover", "prices"], sells)).toEqual({ bpm: null, key: null, genre: null, moods: [], cover: null, prices: { basic: 5000 } });
+  });
+
+  it("marks what's wrong before anything is sent", () => {
+    const said = (overrides: Partial<Form>, saved = beat()) => problems(filled(overrides), saved, sells, "usd");
+    expect(said({ splits: [{ key: "a", name: "Ada", share: "100" }] })).toEqual({});
+    expect(said({ title: " " }).title).toBe("A beat needs a title.");
+    expect(said({ slug: "Night Drive" }).slug).toMatch(/lowercase letters/);
+    expect(said({ slug: "files" }).slug).toBe("The store uses that address itself. Pick another.");
+    expect(said({ bpm: "9000" }).bpm).toBe("A whole number from 20 to 400.");
+    expect(said({ splits: [{ key: "a", name: "Ada", share: "60" }] }).splits).toBe("The shares add up to 60%. They have to make 100%.");
+    expect(said({ splits: [{ key: "a", name: "", share: "0" }] }).maker).toEqual({ a: { name: "Whose share is it?", share: "A whole number from 1 to 100." } });
+    expect(said({}, beat({ state: "for_sale" })).splits).toBe("A beat on sale names who made it.");
+    expect(said({ prices: { exclusive: "100", basic: "free" } }).price).toEqual({ exclusive: "Exclusive starts at $499.00.", basic: "A price such as 50 or 49.99." });
+    expect(problems(filled({ slug: "" }), null, sells, "usd")).toEqual({});
+  });
+
+  it("reads moods from words, keeping the ones the site knows", () => {
+    expect(moodsFrom("dark, Late night, DARK,", [{ slug: "dark", label: "Dark" }])).toEqual([
+      { slug: "dark", label: "Dark" },
+      { slug: "late-night", label: "Late night" },
+    ]);
+  });
+});
+
+// --- the list ----------------------------------------------------------------------------------
+
+describe("the Beats list", () => {
+  it("lists each beat with its sound, its licenses, its sales and its state", async () => {
+    routed({ [`GET ${WORKS}`]: { status: 200, body: { items: [beat({ state: "for_sale", sold: 4 })], next_cursor: null } } });
+    open("/admin/licensing/beats");
+    const row = await screen.findByRole("row", { name: /Night Drive/ });
+    expect(within(row).getByRole("link", { name: "Night Drive" })).toHaveAttribute("href", `/admin/licensing/beats/${B}`);
+    for (const words of ["92 BPM, A minor", "1 of 2", "4", "On sale"]) expect(within(row).getByText(words)).toBeInTheDocument();
+    expect(screen.queryByText(/aren't in use yet|isn't open/)).not.toBeInTheDocument();
+  });
+
+  it("searches, and loads the next page", async () => {
+    const sent = routed({
+      [`GET ${WORKS}`]: (request) => {
+        const query = new URL(request.url).searchParams;
+        if (query.get("cursor") === "next") return { status: 200, body: { items: [beat({ id: U, title: "Second Page" })], next_cursor: null } };
+        return { status: 200, body: { items: [beat()], next_cursor: query.get("q") ? "next" : null } };
+      },
+    });
+    open("/admin/licensing/beats");
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search beats" }), "night{Enter}");
+    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByRole("link", { name: "Second Page" })).toBeInTheDocument();
+    expect(calls(sent, "GET", WORKS).map((each) => new URL(each.url).search)).toEqual(["", "?q=night", "?q=night&cursor=next"]);
+  });
+
+  it("tells an artist these are theirs, and that a lawyer's words are missing, with no way to a page they can't open", async () => {
+    routed({
+      "GET /api/licensing/admin/store": { status: 200, body: store({ unfinished: ["lease"] }) },
+      [`GET ${WORKS}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    open("/admin/licensing/beats", artist);
+    expect(await screen.findByText("The beats you've added.")).toBeInTheDocument();
+    expect(await screen.findByText("The Lease agreement isn't in use yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Go to Agreements" })).not.toBeInTheDocument();
+    expect(await screen.findByText("No beats yet")).toBeInTheDocument();
+  });
+});
+
+// --- the editor --------------------------------------------------------------------------------
+
+describe("the beat editor", () => {
+  it("makes a beat from what's typed and moves to its own address", async () => {
+    const made = beat({ title: "Low Tide", slug: "low-tide", files: [], missing: ["preview"] });
+    const sent = routed({ [`POST ${WORKS}`]: { status: 201, body: made }, [`GET ${ONE}`]: { status: 200, body: made } });
+    const { router } = open("/admin/licensing/beats/new");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Low Tide");
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("low-tide");
+    expect(screen.getByText("Save the beat first, then add its files.")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "Tempo" }), "92");
+    await userEvent.click(screen.getByRole("button", { name: "Add a maker" }));
+    expect(screen.getByRole("textbox", { name: "Share, %" })).toHaveValue("100");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Ada Keys");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Exclusive price" }), "600");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/admin/licensing/beats/${B}`);
+    });
+    expect(await json(calls(sent, "POST", WORKS)[0])).toEqual({ title: "Low Tide", bpm: 92, splits: [{ name: "Ada Keys", share: 100 }], prices: { exclusive: 60000 } });
+    expect(await screen.findByRole("button", { name: "Add the Tagged preview" })).toBeInTheDocument();
+  });
+
+  it("sends nothing while a field needs fixing", async () => {
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: beat() } });
+    open(`/admin/licensing/beats/${B}`);
+    const share = await screen.findByRole("textbox", { name: "Share, %" });
+    await userEvent.clear(share);
+    await userEvent.type(share, "60");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("The shares add up to 60%. They have to make 100%.")).toBeInTheDocument();
+    expect(calls(sent, "PATCH", ONE)).toHaveLength(0);
+  });
+
+  it("reads the beat again when someone saved first, and asks about the field both changed", async () => {
+    const theirs = beat({ version: 4, title: "Night Drive (theirs)", bpm: 100 });
+    let reads = 0;
+    let saves = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: (reads += 1) === 1 ? beat() : theirs }),
+      [`PATCH ${ONE}`]: () => ((saves += 1) === 1 ? problem(409, "licensing.changed", "Someone saved this beat since you opened it.") : { status: 200, body: beat({ version: 5, title: "Night Drive (mine)", bpm: 100 }) }),
+    });
+    open(`/admin/licensing/beats/${B}`);
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.type(title, " (mine)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    const field = within(asked).getByRole("group", { name: "Title" });
+    expect(field).toHaveTextContent("Night Drive (theirs)");
+    await userEvent.click(within(field).getByRole("radio", { name: /mine/i }));
+    await userEvent.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(saves).toBe(2);
+    });
+    expect(await json(calls(sent, "PATCH", ONE)[1])).toEqual({ version: 4, title: "Night Drive (mine)" });
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Tempo" })).toHaveValue("100");
+    });
+  });
+
+  it("keeps their change and yours when they're to different fields, without asking", async () => {
+    let reads = 0;
+    let saves = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: (reads += 1) === 1 ? beat() : beat({ version: 4, key: "C minor" }) }),
+      [`PATCH ${ONE}`]: () => ((saves += 1) === 1 ? problem(409, "licensing.changed", "Someone saved this beat.") : { status: 200, body: beat({ version: 5, key: "C minor", bpm: 93 }) }),
+    });
+    open(`/admin/licensing/beats/${B}`);
+    const tempo = await screen.findByRole("textbox", { name: "Tempo" });
+    await userEvent.clear(tempo);
+    await userEvent.type(tempo, "93");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(await json(calls(sent, "PATCH", ONE)[1])).toEqual({ version: 4, bpm: 93 });
+    expect(screen.getByRole("textbox", { name: "Key" })).toHaveValue("C minor");
+  });
+
+  it("stops when a refused save finds nothing newer to put it on", async () => {
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: beat() }, [`PATCH ${ONE}`]: problem(409, "licensing.changed", "Someone saved this beat.") });
+    open(`/admin/licensing/beats/${B}`);
+    const tempo = await screen.findByRole("textbox", { name: "Tempo" });
+    await userEvent.clear(tempo);
+    await userEvent.type(tempo, "93");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Someone saved this beat.")).toBeInTheDocument();
+    expect(calls(sent, "PATCH", ONE)).toHaveLength(1);
+    expect(tempo).toHaveValue("93");
+  });
+
+  it("puts a beat on sale, saving first, and takes it off again", async () => {
+    const ready = beat({ missing: [] });
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: ready },
+      [`PATCH ${ONE}`]: { status: 200, body: { ...ready, version: 4, bpm: 93 } },
+      [`POST ${ONE}/publish`]: { status: 200, body: { ...ready, version: 4, bpm: 93, state: "for_sale" } },
+      [`POST ${ONE}/withdraw`]: { status: 200, body: { ...ready, version: 4, bpm: 93, state: "withdrawn" } },
+    });
+    open(`/admin/licensing/beats/${B}`);
+    const tempo = await screen.findByRole("textbox", { name: "Tempo" });
+    await userEvent.clear(tempo);
+    await userEvent.type(tempo, "93");
+    await userEvent.click(screen.getByRole("button", { name: "Put on sale" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Take off sale" }));
+    expect(await screen.findByText("Off sale")).toBeInTheDocument();
+    expect(sent.filter((each) => each.method !== "GET").map((each) => `${each.method} ${new URL(each.url).pathname}`)).toEqual([`PATCH ${ONE}`, `POST ${ONE}/publish`, `POST ${ONE}/withdraw`]);
+  });
+
+  it("schedules a beat for a time, sent as UTC", async () => {
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: beat({ missing: [] }) },
+      [`POST ${ONE}/publish`]: { status: 200, body: beat({ missing: [], state: "scheduled", publish_at: "2027-01-05T17:00:00+00:00" }) },
+    });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Schedule" }));
+    fireEvent.change(screen.getByLabelText("Goes on sale at"), { target: { value: "2027-01-05T12:00" } });
+    await userEvent.click(screen.getByRole("button", { name: "Schedule it" }));
+    expect(await screen.findByRole("button", { name: "Cancel the date" })).toBeInTheDocument();
+    expect(await json(calls(sent, "POST", `${ONE}/publish`)[0])).toEqual({ at: new Date("2027-01-05T12:00").toISOString() });
+  });
+
+  it("offers no sale for a beat whose exclusive is sold, and says why a sold beat stays", async () => {
+    routed({ [`GET ${ONE}`]: { status: 200, body: beat({ state: "sold_exclusive", missing: [], sold: 1 }) } });
+    open(`/admin/licensing/beats/${B}`);
+    expect(await screen.findByText("Its exclusive license is sold, so nobody else can buy it.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Put on sale|Schedule|Take off sale/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/^1 license is sold, so it can.t be deleted/)).toBeInTheDocument();
+  });
+
+  it("asks before it deletes a beat", async () => {
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: beat() },
+      [`DELETE ${ONE}`]: { status: 204 },
+      [`GET ${WORKS}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const { router } = open(`/admin/licensing/beats/${B}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(calls(sent, "DELETE", ONE)).toHaveLength(0);
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Delete Night Drive?" })).getByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin/licensing/beats");
+    });
+    expect(calls(sent, "DELETE", ONE)).toHaveLength(1);
+  });
+});
+
+// --- the files ---------------------------------------------------------------------------------
+
+/** XMLHttpRequest, as the kernel's sender uses it: a PUT that answers 200 once `land` is called. */
+function bucket() {
+  const puts: { url: string; land: () => void }[] = [];
+  class FakeXhr {
+    upload: { onprogress: ((event: { loaded: number }) => void) | null } = { onprogress: null };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    onabort: (() => void) | null = null;
+    status = 0;
+    private url = "";
+    open(_method: string, url: string) {
+      this.url = url;
+    }
+    setRequestHeader() {
+      // The bucket's own headers aren't looked at here.
+    }
+    abort() {
+      this.onabort?.();
+    }
+    send(sent: Blob) {
+      puts.push({
+        url: this.url,
+        land: () => {
+          this.upload.onprogress?.({ loaded: sent.size });
+          this.status = 200;
+          this.onload?.();
+        },
+      });
+    }
+  }
+  vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  return puts;
+}
+
+const TICKET: Answer = { status: 201, body: { id: U, url: "https://bucket.test/put", headers: {}, expires_at: "2026-12-29T00:00:00+00:00", parts: null } };
+
+describe("a beat's files", () => {
+  const preview = () => new File([new Uint8Array(1024)], "tagged.mp3", { type: "audio/mpeg" });
+  const kept = beat({ version: 4, missing: [], files: [...beat().files, { format: "preview", filename: "tagged.mp3", bytes: 1024, added_at: "2026-12-28T13:00:00+00:00" }] });
+
+  it("goes up by itself and is kept, with what's typed meanwhile still there and still to save", async () => {
+    const puts = bucket();
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: beat() },
+      [`POST ${ONE}/uploads`]: TICKET,
+      [`POST ${ONE}/files`]: { status: 201, body: kept },
+      [`PATCH ${ONE}`]: { status: 200, body: { ...kept, version: 5, bpm: 93 } },
+    });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.upload(await screen.findByLabelText("Tagged preview file"), preview());
+    await waitFor(() => {
+      expect(puts).toHaveLength(1);
+    });
+    expect(await json(calls(sent, "POST", `${ONE}/uploads`)[0])).toEqual({ format: "preview", filename: "tagged.mp3", size: 1024 });
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    const tempo = screen.getByRole("textbox", { name: "Tempo" });
+    await userEvent.clear(tempo);
+    await userEvent.type(tempo, "93");
+
+    act(() => {
+      puts[0]?.land();
+    });
+    expect(await screen.findByRole("button", { name: "Replace the Tagged preview" })).toBeInTheDocument();
+    expect(await json(calls(sent, "POST", `${ONE}/files`)[0])).toEqual({ format: "preview", upload_id: U });
+    expect(screen.queryByText("Before it can go on sale it needs:")).not.toBeInTheDocument();
+    expect(tempo).toHaveValue("93");
+    // The file raised the beat's version: the save goes at the new one, and meets no refusal.
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls(sent, "PATCH", ONE)).toHaveLength(1);
+    });
+    expect(await json(calls(sent, "PATCH", ONE)[0])).toEqual({ version: 4, bpm: 93 });
+  });
+
+  it("goes on while another admin page is open, its row there again on the way back", async () => {
+    const puts = bucket();
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: beat() },
+      [`GET ${WORKS}`]: { status: 200, body: { items: [beat()], next_cursor: null } },
+      [`POST ${ONE}/uploads`]: TICKET,
+      [`POST ${ONE}/files`]: { status: 201, body: kept },
+    });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.upload(await screen.findByLabelText("Tagged preview file"), preview());
+    await waitFor(() => {
+      expect(puts).toHaveLength(1);
+    });
+    await userEvent.click(screen.getByRole("link", { name: "All beats" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Night Drive" }));
+    expect(await screen.findByRole("progressbar", { name: "Uploading tagged.mp3" })).toBeInTheDocument();
+    act(() => {
+      puts[0]?.land();
+    });
+    expect(await screen.findByRole("button", { name: "Replace the Tagged preview" })).toBeInTheDocument();
+    // It's in, and nothing's typed: closing the tab asks nothing now.
+    const after = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+  });
+
+  it("leaves what they changed too for the save to ask about, when a file brings the beat's new version", async () => {
+    const puts = bucket();
+    // Someone else saved the tempo while the file was on its way.
+    const theirs = { ...kept, version: 5, bpm: 120 };
+    let landed = false;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: landed ? theirs : beat() }),
+      [`POST ${ONE}/uploads`]: TICKET,
+      [`POST ${ONE}/files`]: () => {
+        landed = true;
+        return { status: 201, body: theirs };
+      },
+      [`PATCH ${ONE}`]: problem(409, "licensing.changed", "Someone saved this beat."),
+    });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.upload(await screen.findByLabelText("Tagged preview file"), preview());
+    await waitFor(() => {
+      expect(puts).toHaveLength(1);
+    });
+    const tempo = screen.getByRole("textbox", { name: "Tempo" });
+    await userEvent.clear(tempo);
+    await userEvent.type(tempo, "93");
+    act(() => {
+      puts[0]?.land();
+    });
+    expect(await screen.findByRole("button", { name: "Replace the Tagged preview" })).toBeInTheDocument();
+    expect(tempo).toHaveValue("93");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    expect(within(asked).getByRole("group", { name: "Tempo" })).toHaveTextContent("120");
+    expect(await json(calls(sent, "PATCH", ONE)[0])).toEqual({ version: 3, bpm: 93 });
+  });
+
+  it("stops at a cancel, giving the ticket up, and says why one was refused", async () => {
+    const puts = bucket();
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: beat() },
+      [`POST ${ONE}/uploads`]: TICKET,
+      [`DELETE /api/licensing/admin/uploads/${U}`]: { status: 204 },
+      [`POST ${ONE}/files`]: problem(422, "licensing.wrong_kind", "That isn't an MP3."),
+    });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.upload(await screen.findByLabelText("Tagged preview file"), preview());
+    await waitFor(() => {
+      expect(puts).toHaveLength(1);
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Cancel tagged.mp3" }));
+    expect(await screen.findByRole("button", { name: "Add the Tagged preview" })).toHaveFocus();
+    await waitFor(() => {
+      expect(calls(sent, "DELETE", `/api/licensing/admin/uploads/${U}`)).toHaveLength(1);
+    });
+    expect(calls(sent, "POST", `${ONE}/files`)).toHaveLength(0);
+
+    await userEvent.upload(screen.getByLabelText("Tagged preview file"), preview());
+    await waitFor(() => {
+      expect(puts).toHaveLength(2);
+    });
+    act(() => {
+      puts[1]?.land();
+    });
+    expect(await screen.findByText("tagged.mp3 wasn't kept. That isn't an MP3.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Add the Tagged preview" })).toBeInTheDocument();
+  });
+
+  it("refuses a file that's too large before it asks for a ticket", async () => {
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: beat() } });
+    open(`/admin/licensing/beats/${B}`);
+    const big = preview();
+    Object.defineProperty(big, "size", { value: 51 * 1024 ** 2 });
+    await userEvent.upload(await screen.findByLabelText("Tagged preview file"), big);
+    expect(await screen.findByText(/tagged\.mp3 is too large\. An MP3 with your tag on it, up to 50 MB/)).toBeInTheDocument();
+    expect(calls(sent, "POST", `${ONE}/uploads`)).toHaveLength(0);
+  });
+});

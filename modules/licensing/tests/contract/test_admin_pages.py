@@ -82,6 +82,20 @@ async def test_an_artist_reads_the_store_and_a_member_doesnt(browser: Browser) -
     assert (await browser.stranger().http.get(f"{ADMIN}/store")).status_code == 401
 
 
+async def test_someone_who_only_sets_the_licenses_reads_the_store(browser: Browser) -> None:
+    await browser.ready()
+    key = unique("pricer")
+    made = await browser.http.post(
+        "/api/auth/admin/roles",
+        json={"id": key, "name": "Pricer", "permissions": ["licensing.tier.manage"]},
+    )
+    assert made.status_code == 201, made.text
+    pricer = browser.stranger()
+    await pricer.as_new(key)
+    assert (await store(pricer))["currency"] == "usd"
+    assert code(await pricer.http.get(f"{ADMIN}/works")) == (403, "kernel.forbidden")
+
+
 # --- one license, one request ------------------------------------------------------------------
 
 
