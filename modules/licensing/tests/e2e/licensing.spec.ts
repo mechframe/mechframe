@@ -237,6 +237,15 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await theme(page, name, canvas);
     await expect(page.getByText("Pick a license to see it here.")).toBeVisible();
     await clean(page, "Licenses sold");
+    // On a phone each license is a block, so an address isn't broken every few letters.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const lines = await page.getByText(live.email ?? "").first().evaluate((element) => {
+      const words = document.createRange();
+      words.selectNodeContents(element);
+      return new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size;
+    });
+    expect(lines, "the buyer's address, in lines").toBeLessThanOrEqual(2);
+    await page.setViewportSize(WIDE);
 
     await page.getByRole("button", { name: "Night Drive, Exclusive" }).click();
     const panel = page.getByRole("region", { name: "Night Drive, Exclusive" });

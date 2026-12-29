@@ -50,6 +50,7 @@ describe("the words", () => {
     expect(notesFor(store(), ALL)).toEqual([]);
     const all = notesFor(store({ unfinished: ["exclusive", "lease"], seller: "", open: false }), ALL);
     expect(all.map((each) => each.what)).toEqual(["The Exclusive and Lease agreements aren't in use yet", "The seller has no name", "The Marketplace isn't open"]);
+    expect(all[0]?.why).toBe("No license that uses them can be sold until a lawyer's words are in and they're put in use.");
     expect(all.map((each) => each.action?.to)).toEqual(["/admin/licensing/agreements", "/admin/payments", "/admin/payments"]);
     expect(notesFor(store({ unfinished: ["lease"], seller: "Mindz 夢", unprintable: "夢", connected: false, open: false }), { tiers: false, payments: false })).toEqual([
       { key: "agreements", what: "The Lease agreement isn't in use yet", why: "No license that uses it can be sold until a lawyer's words are in and it's put in use." },

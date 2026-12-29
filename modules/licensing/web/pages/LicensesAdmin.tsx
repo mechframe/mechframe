@@ -55,6 +55,7 @@ export default function LicensesAdmin() {
             {row.beat}, {row.tier}
           </button>
           <span className="mf-licensing-quiet mf-licensing-id">{row.license_id}</span>
+          <span className="mf-licensing-quiet">{when(row.issued_at)}</span>
         </span>
       ),
     },
@@ -69,7 +70,6 @@ export default function LicensesAdmin() {
       ),
     },
     { key: "price", header: "Paid", cell: (row) => money(row.price, row.currency) },
-    { key: "sold", header: "Sold", cell: (row) => when(row.issued_at) },
     {
       key: "state",
       header: "Status",
@@ -112,6 +112,7 @@ export default function LicensesAdmin() {
                   rows={rows}
                   rowKey={(row) => row.id}
                   rowHeader="license"
+                  stacks
                   empty={<EmptyState title={q ? "No licenses match" : "No licenses yet"}>{q ? `Nothing matches “${q}”.` : "Each one shows here once someone buys a beat."}</EmptyState>}
                 />
               </Card>

@@ -68,12 +68,12 @@ export default function RequestsAdmin() {
             {row.name}
             {row.company ? `, ${row.company}` : ""}
           </span>
+          <span className="mf-licensing-quiet">{when(row.created_at)}</span>
         </span>
       ),
     },
     { key: "beat", header: "Beat", cell: (row) => row.beat },
     { key: "use", header: "For", cell: (row) => USE_WORDS[row.use] },
-    { key: "sent", header: "Sent", cell: (row) => when(row.created_at) },
     {
       key: "state",
       header: "Status",
@@ -122,6 +122,7 @@ export default function RequestsAdmin() {
                   rows={rows}
                   rowKey={(row) => row.id}
                   rowHeader="request"
+                  stacks
                   empty={
                     <EmptyState title={status ? "No requests here" : "No requests yet"}>
                       {status ? "Pick All to see every request." : "Each one shows here once someone asks for a license."}

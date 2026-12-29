@@ -21,7 +21,7 @@ export function notesFor(store: Store, may: { tiers: boolean; payments: boolean 
     found.push({
       key: "agreements",
       what: one ? `The ${names} agreement isn't in use yet` : `The ${names} agreements aren't in use yet`,
-      why: `No license that uses ${one ? "it" : "them"} can be sold until a lawyer's words are in and it's put in use.`,
+      why: `No license that uses ${one ? "it" : "them"} can be sold until a lawyer's words are in and ${one ? "it's" : "they're"} put in use.`,
       ...toAgreements,
     });
   }

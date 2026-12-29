@@ -7,6 +7,7 @@ import { AdminPage, Button, Card, EmptyState, LoadError, Pill, Table, and, when,
 
 import { AGREEMENTS_PAGE, NEW, TEMPLATES, TIERS, agreementName, lawyerMarks, type Agreement, type Said } from "../admin";
 import { useApiQuery } from "../api";
+import { PhoneLabel } from "../components/PhoneLabel";
 import "../licensing.css";
 
 export type AgreementRow = { key: string; active: Agreement | null; newest: Agreement };
@@ -58,11 +59,27 @@ export default function AgreementsAdmin() {
       header: "Used by",
       cell: (row) => {
         const names = (tiers.data?.items ?? []).filter((each) => each.active && each.template === row.key).map((each) => each.name);
-        return names.length > 0 ? and(names) : "No license on offer";
+        return names.length > 0 ? (
+          <>
+            <PhoneLabel>Used by</PhoneLabel>
+            {and(names)}
+          </>
+        ) : (
+          "No license on offer"
+        );
       },
     },
     { key: "newest", header: "Newest", cell: (row) => newestOf(row) },
-    { key: "saved", header: "Saved", cell: (row) => when(row.newest.created_at) },
+    {
+      key: "saved",
+      header: "Saved",
+      cell: (row) => (
+        <>
+          <PhoneLabel>Saved</PhoneLabel>
+          {when(row.newest.created_at)}
+        </>
+      ),
+    },
     {
       key: "state",
       header: "Status",
@@ -103,6 +120,7 @@ export default function AgreementsAdmin() {
               rows={agreementRows(listed.data.items)}
               rowKey={(row) => row.key}
               rowHeader="agreement"
+              stacks
               empty={<EmptyState title="No agreements yet">Add agreement starts the first.</EmptyState>}
             />
           </Card>

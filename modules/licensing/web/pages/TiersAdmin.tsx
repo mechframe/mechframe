@@ -10,6 +10,7 @@ import { AdminPage, ApiProblem, Button, Card, Dialog, EmptyState, Field, Input, 
 
 import { AGREEMENTS_PAGE, STORE, TEMPLATES, TIER, TIERS, agreementName, amountFrom, amountText, fileWord, filesOf, keyFrom, priceOf, type LicenseFormat, type Tier } from "../admin";
 import { api, useApiQuery } from "../api";
+import { PhoneLabel } from "../components/PhoneLabel";
 import { StoreNotes } from "../components/StoreNotes";
 import { MAX_AMOUNT } from "../editing";
 import "../licensing.css";
@@ -267,15 +268,27 @@ export default function TiersAdmin() {
       ),
     },
     { key: "price", header: "Price", cell: (row) => priceOf(row, currency) },
-    { key: "files", header: "Files", cell: (row) => filesOf(row.files) },
+    {
+      key: "files",
+      header: "Files",
+      cell: (row) => (
+        <>
+          <PhoneLabel>Files</PhoneLabel>
+          {filesOf(row.files)}
+        </>
+      ),
+    },
     {
       key: "agreement",
       header: "Agreement",
       cell: (row) => (
         <span className="mf-licensing-words">
-          <Link className="mf-licensing-link" to={`${AGREEMENTS_PAGE}/${row.template}`}>
-            {agreementName(row.template)}
-          </Link>
+          <span>
+            <PhoneLabel>Agreement</PhoneLabel>
+            <Link className="mf-licensing-link" to={`${AGREEMENTS_PAGE}/${row.template}`}>
+              {agreementName(row.template)}
+            </Link>
+          </span>
           {agreements.data && !inUse.has(row.template) ? <span className="mf-licensing-quiet">Not in use yet</span> : null}
         </span>
       ),
@@ -351,6 +364,7 @@ export default function TiersAdmin() {
               rows={rows}
               rowKey={(row) => row.key}
               rowHeader="license"
+              stacks
               empty={<EmptyState title="No licenses yet">Add license starts the first: its name, its price and its files.</EmptyState>}
             />
           </Card>

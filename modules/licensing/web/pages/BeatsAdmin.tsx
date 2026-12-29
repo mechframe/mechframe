@@ -11,6 +11,7 @@ import { Picture } from "@/modules/media/public";
 
 import { BEATS_PAGE, MANAGE_BEATS, NEW, STATE_WORDS, STORE, WORKS, type Beat } from "../admin";
 import { api, useApiQuery } from "../api";
+import { PhoneLabel } from "../components/PhoneLabel";
 import { StoreNotes } from "../components/StoreNotes";
 import "../licensing.css";
 
@@ -70,8 +71,26 @@ export default function BeatsAdmin() {
       ),
     },
     { key: "sound", header: "Tempo and key", cell: (row) => soundOf(row) },
-    { key: "licenses", header: "Licenses offered", cell: (row) => offeredOf(row) },
-    { key: "sold", header: "Sold", cell: (row) => String(row.sold) },
+    {
+      key: "licenses",
+      header: "Licenses offered",
+      cell: (row) => (
+        <>
+          <PhoneLabel>Licenses offered</PhoneLabel>
+          {offeredOf(row)}
+        </>
+      ),
+    },
+    {
+      key: "sold",
+      header: "Sold",
+      cell: (row) => (
+        <>
+          <PhoneLabel>Sold</PhoneLabel>
+          {String(row.sold)}
+        </>
+      ),
+    },
     {
       key: "state",
       header: "Status",
@@ -128,6 +147,7 @@ export default function BeatsAdmin() {
               rows={rows}
               rowKey={(row) => row.id}
               rowHeader="beat"
+              stacks
               empty={
                 <EmptyState title={q ? "No beats match" : "No beats yet"}>
                   {q ? `Nothing matches “${q}”.` : "Add beat starts the first: its title, who made it, its files and its prices."}

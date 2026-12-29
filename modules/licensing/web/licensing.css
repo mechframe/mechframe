@@ -361,6 +361,18 @@
   overflow-wrap: anywhere;
 }
 
+/* A cell's label where the kit's table stacks (`stacks`, at the same width) and draws no headings. */
+.mf-licensing-phone-label {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .mf-licensing-phone-label {
+    display: inline;
+    color: var(--mf-color-text-muted);
+  }
+}
+
 .mf-licensing-close {
   gap: var(--mf-space-2);
 }
