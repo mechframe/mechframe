@@ -1,5 +1,11 @@
 # Changelog: shop
 
+## 0.1.10
+
+- Changed (the owner's words, 2026-12-27): Products, before the Marketplace opens, says to "place an order to check it", where it said a test order: with a live Stripe key that order charges a real card.
+- **To upgrade:** copy the module's files again over the site's; no migration.
+- Tests: seen failing first.
+
 ## 0.1.9
 
 VM Website's SP14, a guest's own link to their order (`dev plans/contracts/shop-guest-link.md`, the owner's answer of 2026-12-24).

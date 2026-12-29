@@ -319,6 +319,20 @@ describe("Marketplace › Products", () => {
     expect(await screen.findByText("The marketplace isn't live")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Go to Payments" })).not.toBeInTheDocument();
   });
+
+  it("asks for an order to check it before opening, a word true with a test key or a live one", async () => {
+    routed({
+      "GET /api/shop/status": { status: 200, body: { ...STATUS, open: false } },
+      "GET /api/shop/products": { status: 200, body: { items: [{ slug: "catalyst" }], next_cursor: null } },
+      "GET /api/shop/admin/products": { status: 200, body: { items: [], next_cursor: null } },
+    });
+    renderApp({ path: "/admin/shop/products", modules: [shop], session: owner });
+    expect(
+      await screen.findByText(
+        "Visitors see it's opening soon until it's open on Payments: connect Stripe, place an order to check it, then open it.",
+      ),
+    ).toBeInTheDocument();
+  });
 });
 
 // --- the editor --------------------------------------------------------------------------------

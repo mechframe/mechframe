@@ -380,7 +380,7 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `payments` 0.1.8 (stable)
+### `payments` 0.1.9 (stable)
 
 Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.
 
@@ -394,7 +394,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `stripe_webhook_secret` | string | blank | The signing secret of the Stripe webhook endpoint that sends this site its notices, sealed |
 | `currency` | string | `usd` | Every price's currency, ISO 4217 in lower case; fixed once a checkout exists |
 | `collect_tax` | bool | `false` | Stripe Tax adds sales tax on Stripe's page (it must be set up in Stripe first) |
-| `open` | bool | `false` | Anyone can check out; until then only those who hold payments.settings.manage can, for a test order |
+| `open` | bool | `false` | Anyone can check out; until then only those who hold payments.settings.manage can, for the order that checks it (a test order; with a live key, a real one) |
 | `seller_name` | string | blank | Who sells: the name on receipts and on Stripe's page |
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
@@ -442,7 +442,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.9 (experimental)
+### `shop` 0.1.10 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

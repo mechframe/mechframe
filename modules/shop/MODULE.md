@@ -54,7 +54,7 @@ None. The money settings (currency, Stripe Tax, the seller's details, the Open s
 
 ## Install notes
 
-`mechframe add shop` (it adds payments and media). Connect Stripe on Payments first. Then set the shipping rates, add a product and publish it, make the owner's test order, and open the Marketplace on Payments. The site draws its own shop, product, cart and thank-you pages from `@/modules/shop/public`.
+`mechframe add shop` (it adds payments and media). Connect Stripe on Payments first. Then set the shipping rates, add a product and publish it, make the owner's order that checks it (a test order; with a live key, a real one), and open the Marketplace on Payments. The site draws its own shop, product, cart and thank-you pages from `@/modules/shop/public`.
 
 The rates are under Marketplace › Orders, Shipping rates; Add product on Marketplace › Products makes the first product, and Publish puts it in the shop.
 

@@ -178,6 +178,36 @@ describe("the Payments page", () => {
     expect(await put?.json()).toEqual({ version: 4, changes: { open: true } });
   });
 
+  it("says a live key's order charges a real card, in the banner, the step and its button", async () => {
+    routed({ [`GET ${PAGE}`]: { status: 200, body: view({ ...CONNECTED, mode: "live" }) } });
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments" });
+    expect(
+      await screen.findByText(
+        `It shows "Opening soon", and only you can check out. Your Stripe key is live, so an order charges a real card. Open it once every step is done.`,
+      ),
+    ).toBeInTheDocument();
+    const step = screen.getByText("Check that real payments work").closest("li");
+    if (!step) throw new Error("No step 2.");
+    expect(step).toHaveTextContent(
+      "Buy something with a real card, end to end, and see the order and the email arrive. Then refund it: Stripe keeps its processing fee. Until the Marketplace opens, only you can check out.",
+    );
+    expect(within(step).getByRole("link", { name: "Place a real order" })).toHaveAttribute("href", "/");
+    expect(document.body).not.toHaveTextContent(/test order|test payments|test mode/i);
+  });
+
+  it.each([
+    ["a test key", CONNECTED],
+    ["no key yet", view()],
+  ])("keeps the test order's words with %s", async (_with, body) => {
+    routed({ [`GET ${PAGE}`]: { status: 200, body } });
+    renderWithKernel(<AdminPayments />, { session: owner, path: "/admin/payments" });
+    const step = (await screen.findByText("Check that test payments work")).closest("li");
+    if (!step) throw new Error("No step 2.");
+    expect(step).toHaveTextContent("Buy something in test mode, end to end, and see the order and the email arrive.");
+    expect(within(step).getByRole("link", { name: "Run a test order" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/real card|real order|real payments/i);
+  });
+
   it("says what the notices' check found, with this site's address", async () => {
     routed({
       [`GET ${PAGE}`]: { status: 200, body: CONNECTED },
