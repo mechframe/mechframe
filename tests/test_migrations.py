@@ -228,6 +228,14 @@ _SEED = [
     "2025, 'Oil on canvas', '00000000-0000-0000-0000-000000000006', "
     "'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ', now(), now(), 'published', "
     "now())",
+    "INSERT INTO swap_picker_picker (id, place, version, title, lead, created_at, updated_at, "
+    "status, published_at) VALUES ('00000000-0000-0000-0000-000000000022', 'base', 1, "
+    "'Pick your base', '', now(), now(), 'published', now())",
+    "INSERT INTO swap_picker_choice (id, picker_id, position, name, image_id, notes, "
+    "allergens_heading, allergens) VALUES (gen_random_uuid(), "
+    "'00000000-0000-0000-0000-000000000022', 0, 'Oat base', "
+    "'00000000-0000-0000-0000-000000000006', "
+    '\'[{"heading": "", "text": "Chewier."}]\', \'Allergens\', \'Contains oats.\')',
     "INSERT INTO contact_message (id, received_at, name, email, email_normal, topic, topic_label, "
     "message, wants_news, status, held_reason, status_at, notified_at, user_id) VALUES "
     "(gen_random_uuid(), now(), 'Rae', 'Rae@example.com', 'rae@example.com', 'work', "

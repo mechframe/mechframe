@@ -229,13 +229,14 @@ def main(root: Path = ROOT) -> int:
 
     upgrade(database_url)
     os.environ.update(environment(dist))
-    from harness.options import DISHES
+    from harness.options import DISHES, SWAP_PICKER
     from harness.testing import build_test_app
 
     store, address = start_bucket()
     try:
-        # Registers the settings sections; only dishes' options, as Players' specs make their own.
-        app = build_test_app(database_url, env_file=False, options={"dishes": DISHES})
+        # Registers the settings sections; no options for featured, whose specs make their own players.
+        given = {"dishes": DISHES, "swap-picker": SWAP_PICKER}
+        app = build_test_app(database_url, env_file=False, options=given)
         asyncio.run(describe(database_url))
         serve(BucketDoor(app, address))
     finally:

@@ -202,7 +202,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await theme(page, name, canvas);
 
     const content = page.getByRole("list", { name: "Content" });
-    await expect.soft(content.getByRole("link")).toHaveText(["Pages", "Blog", "Newsletter", "Inbox", "Media", "Dishes"]);
+    await expect.soft(content.getByRole("link")).toHaveText(["Pages", "Blog", "Newsletter", "Inbox", "Media", "Dishes", "Swap picker"]);
     expect.soft(await content.getByRole("link").first().evaluate((link) => getComputedStyle(link).lineHeight)).toBe("normal");
 
     // The bell's icon, not its 32px box, sits a gap from View site; View site's icon ends at the card's edge.

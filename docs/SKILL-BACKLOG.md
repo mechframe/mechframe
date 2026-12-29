@@ -61,6 +61,7 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `allergen-line-check` | Reads a dish's parts and versions beside its allergen line and lists what the line leaves out (the nine major US allergens, the named nut, shared kitchens), for the person who signs it off to answer; it never writes the line or calls a dish safe | 2026-12-29 | No. Pairs with `dishes` |
 | `render-pack-to-options` | Turns a folder of see-through renders, with their second frames, into a site's `Options(renders=...)`: reads each file's size, pairs `x` with `x-blink`, refuses a pair of two sizes, and asks for each alt text | 2026-12-29 | No. Pairs with `dishes` |
 | `site-drawn-module-pages` | Draws a module's pages in the site's own look when the module brings only reads: the routes, the draft's mark and noindex, the server copy started from the module's own page, and the sitemap line that's easy to miss | 2026-12-29 | No. For `dishes`, `shop` and `downloads` |
+| `radio-group-by-props` | Turns any design's buttons and panel into a radio group a keyboard and a screen reader can use, from a hook that draws nothing: one Tab stop, arrows round the ends, Home and End, a polite live panel that stays while its insides change, with the tests that prove it | 2026-12-29 | No. Done by hand for swap-picker's `useSwapPicker` |
 
 ## Dropped
 

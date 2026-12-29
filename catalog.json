@@ -455,6 +455,31 @@
         "modules": {}
       },
       "conflicts": []
+    },
+    {
+      "id": "swap-picker",
+      "name": "Swap picker",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "content",
+      "summary": "A section where a visitor picks a base or a swap; its picture, color, words and allergen line change with it.",
+      "use_when": [
+        "A page lets visitors pick one of 2 to 6 choices, such as a base or a swap, and see each one's picture and words",
+        "Each choice has its own allergens, which must be written by a person and never go live blank",
+        "Staff should change the choices from a phone, with no deploy"
+      ],
+      "avoid_when": [
+        "Visitors pick two things at once and something is worked out from the pair: a picker takes one choice",
+        "The choice is bought: use shop, whose products have kinds of their own",
+        "It's a dish's own versions, on that dish's page: use dishes"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.12",
+        "modules": {
+          "media": ">=0.1.4 <0.3"
+        }
+      },
+      "conflicts": []
     }
   ]
 }
