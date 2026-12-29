@@ -41,5 +41,6 @@ You are an AI agent asked to build a website with MechFrame. This page is your f
 | Visual work by discipline | `portfolio` | `blog` |
 | A page for each video the site puts out on YouTube | `episodes` | `featured` |
 | A profile per member or artist | `roster` | `pages` |
+| The dishes a site makes, with their allergens and versions, the recipe kept secret | `dishes` | `portfolio` |
 
 Accounts are a cost: add member sign-up only when a picked module needs it.

@@ -159,6 +159,14 @@ describe('Embed, waiting for a press every time (facade="always", 0.1.3)', () =>
           >
             Next
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLink(VIDEO);
+            }}
+          >
+            Back
+          </button>
         </>
       );
     }
@@ -168,6 +176,9 @@ describe('Embed, waiting for a press every time (facade="always", 0.1.3)', () =>
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(document.querySelector("iframe")).toBeNull();
     expect(screen.getByRole("button", { name: "Play: An episode" })).toBeInTheDocument();
+    // Back to the one that was played: that Play was for then.
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(document.querySelector("iframe")).toBeNull();
   });
 
   it("goes on loading with its page once media is granted when it isn't asked to wait", () => {

@@ -2,15 +2,15 @@
 
 Generated from `docs/progress.json` by `python -m tools.progress`: edit the JSON, then run the tool. `tests/test_progress.py` fails when this page is stale. The same data feeds the [visual progress ledger](https://claude.ai/artifact/48auLkb7Ajmyn2SNAni9rm).
 
-Updated 2026-12-27, `main` at `deb50ccc`. Progress counts steps, not effort: each row below is one step, whatever its size.
+Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: each row below is one step, whatever its size.
 
 ## Overall
 
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 0 | 0 | 0 | 87 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 90) |
-| Everything | 58 | 0 | 1 | 88 | 0 | 5 | ███░░░░░░░ 38% (58 of 152) |
+| After v1.0 | 0 | 0 | 1 | 86 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 90) |
+| Everything | 58 | 0 | 2 | 87 | 0 | 5 | ███░░░░░░░ 38% (58 of 152) |
 
 ## MechFrame v1.0
 
@@ -168,7 +168,7 @@ The beat store and the apparel designer.
 
 | Step | Status | PRs | Decisions | Note |
 | --- | --- | --- | --- | --- |
-| Step 6: licensing, the beat store | To do |  |  |  |
+| Step 6: licensing, the beat store | Next | [#319](https://github.com/mechframe/mechframe/pull/319) | [0118](decisions/0118-licensing.md) | The owner, 2026-12-28: three licenses with no limits on use. 0.1.0 is the backend; the admin's pages (0.1.1) and the public's (0.1.2) follow, and nothing sells until a lawyer's agreements are in |
 | Step 7: print on demand, the apparel designer | To do |  |  |  |
 | pages: VybeSite's builder, its sections, designs and layout | To do |  |  | the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md) |
 

@@ -88,6 +88,16 @@ def _tells_a_picker_of_drops(code: str) -> bool:
     return False
 
 
+def _says_when_a_ref_changed(code: str) -> bool:
+    """Whether the code gives a `refs.Ref` its `changed`, or reads one's (decision
+    0125): the word alone is in many a module's event names and columns."""
+    for call in re.finditer(r"\brefs\.Ref\(", code):
+        given, _ = _arguments(code, call.end())
+        if any(re.match(r"\s*changed\s*=", each) for each in given):
+            return True
+    return bool(re.search(r"\b(?:\w+_)?ref\.changed\b", code))
+
+
 #: `uploads.begin` given `parts`, among arguments that may call something themselves.
 _BEGINS_IN_PARTS = r"\.begin\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?(?<!\w)parts="  # two calls deep
 #: `sendFile` imported from the web kernel, not a module's own of that name.
@@ -135,6 +145,10 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     "0.1.0-dev.11": {
         "decision 0115, an uploader's `waiting`": _tells_a_picker_of_drops,
     },
+    "0.1.0-dev.12": {
+        "decision 0125, a Ref's caution": r"\bcaution=|\b(?:\w+_)?ref\.caution\b",
+        "decision 0125, when a Ref changed": _says_when_a_ref_changed,
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -146,6 +160,7 @@ BEFORE = {
     "0.1.0-dev.9": "0.1.0-dev.8",
     "0.1.0-dev.10": "0.1.0-dev.9",
     "0.1.0-dev.11": "0.1.0-dev.10",
+    "0.1.0-dev.12": "0.1.0-dev.11",
 }
 
 
@@ -277,6 +292,21 @@ def test_only_the_web_kernels_own_send_file_is_found(code: str, takes: bool) -> 
 )
 def test_an_uploader_told_of_drops_is_found_by_its_fourth_argument(code: str, tells: bool) -> None:
     assert _tells_a_picker_of_drops(code) is tells
+
+
+@pytest.mark.parametrize(
+    ("code", "says"),
+    [
+        ("refs.Ref(\n    dish.id,\n    name(dish, 1),\n    live,\n    changed=dish.at,\n)", True),
+        ("if ref.changed != choice.about_seen:", True),
+        ("seen = dish_ref.changed", True),
+        ("refs.Ref(post.id, post.title, line, None, path, True)\nsave(changed=now)", False),
+        ("refs.Ref(post.id, says(post, changed=now), line, None, path, True)", False),
+        ('events.emit(db, "portfolio.changed", {})', False),
+    ],
+)
+def test_a_ref_told_or_asked_when_it_changed_is_found(code: str, says: bool) -> None:
+    assert _says_when_a_ref_changed(code) is says
 
 
 def test_the_newest_build_named_is_this_kernel_or_older() -> None:

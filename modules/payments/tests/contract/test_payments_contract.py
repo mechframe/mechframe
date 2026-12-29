@@ -11,6 +11,8 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from harness.stripe_fake import (
     LIMITED_KEY,
@@ -732,7 +734,12 @@ async def test_disconnecting_stops_checkouts_and_notices(browser: Browser) -> No
     assert (await browser.shown(made["id"]))["checkout"]["status"] == "open"
 
 
-async def test_old_notices_are_pruned_but_the_newest_kept(browser: Browser) -> None:
+async def test_old_notices_are_pruned_but_the_newest_kept(
+    browser: Browser, db: AsyncSession
+) -> None:
+    # The database is every suite's, and a test that moved the clock on leaves a newer notice.
+    await db.execute(text("DELETE FROM payments_event"))
+    await db.commit()
     await browser.ready()
     older, newer = await browser.start(), await browser.start()
     first = await browser.pay(older["id"])
