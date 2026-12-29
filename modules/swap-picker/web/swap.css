@@ -1,0 +1,436 @@
+/* swap-picker's plain section and its admin screens (`dev plans/contracts/
+   swap-picker.md` §2), on the theme's tokens only. The admin is made for a phone
+   first: one column at 390px, and every control at least 44px each way there. */
+
+/* --- the site: a plain picker ---------------------------------------------------- */
+
+.mf-swap {
+  display: grid;
+  gap: var(--mf-space-4);
+  min-width: 0;
+  color: var(--mf-color-text);
+}
+
+.mf-swap-title,
+.mf-swap-name {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-swap-title {
+  font: var(--mf-type-page-title);
+}
+
+.mf-swap-name {
+  font: var(--mf-type-section-title);
+}
+
+.mf-swap-lead,
+.mf-swap-note,
+.mf-swap-allergens {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-swap-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-swap-choice {
+  min-height: 44px;
+  padding: var(--mf-space-2) var(--mf-space-5);
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-full);
+  background: var(--mf-color-surface);
+  color: var(--mf-color-text-strong);
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.mf-swap-choice:hover {
+  border-color: var(--mf-color-text-strong);
+}
+
+/* Picked says so by its edge's weight and its words', not by colour alone. */
+.mf-swap-choice[aria-checked="true"] {
+  border-color: var(--mf-color-accent);
+  box-shadow: inset 0 0 0 2px var(--mf-color-accent);
+  font-weight: 600;
+}
+
+.mf-swap-panel {
+  padding: var(--mf-space-5);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-lg);
+  background: var(--mf-color-surface);
+}
+
+.mf-swap-shown {
+  display: grid;
+  gap: var(--mf-space-5);
+  align-items: center;
+}
+
+.mf-swap-picture {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+}
+
+.mf-swap-words {
+  display: grid;
+  gap: var(--mf-space-3);
+  min-width: 0;
+}
+
+.mf-swap-words strong {
+  color: var(--mf-color-text-strong);
+}
+
+.mf-swap-allergens {
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-left: 3px solid var(--mf-color-accent);
+  background: var(--mf-color-well);
+  color: var(--mf-color-text-strong);
+  white-space: pre-line;
+}
+
+.mf-swap-words a {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mf-color-text-strong);
+}
+
+@media (min-width: 48rem) {
+  .mf-swap-shown:has(.mf-swap-picture) {
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mf-swap-shown {
+    animation: mf-swap-in 200ms ease-out;
+  }
+}
+
+@keyframes mf-swap-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- the admin ------------------------------------------------------------------- */
+
+.mf-swap-admin,
+.mf-swap-editor,
+.mf-swap-form,
+.mf-swap-stack,
+.mf-swap-rows,
+.mf-swap-parts,
+.mf-swap-note-fields,
+.mf-swap-about,
+.mf-swap-beside {
+  display: grid;
+  gap: var(--mf-space-4);
+  min-width: 0;
+}
+
+.mf-swap-editor {
+  max-width: 48rem;
+}
+
+.mf-swap-editor,
+.mf-swap-form {
+  gap: var(--mf-space-5);
+}
+
+.mf-swap-about,
+.mf-swap-beside {
+  gap: var(--mf-space-2);
+}
+
+.mf-swap-form,
+.mf-swap-rows,
+.mf-swap-colors,
+.mf-swap-note-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A legend is laid out on its own, outside its fieldset's gap. */
+.mf-swap-rows > legend {
+  padding: 0 0 var(--mf-space-2);
+  font: var(--mf-type-section-title);
+  line-height: normal;
+}
+
+.mf-swap-colors legend,
+.mf-swap-note-fields legend {
+  padding: 0 0 var(--mf-space-1);
+}
+
+.mf-swap-hint,
+.mf-swap-plain {
+  margin: 0;
+}
+
+.mf-swap-hint {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.mf-swap-strong {
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.mf-swap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-swap-up svg {
+  transform: rotate(180deg);
+}
+
+.mf-swap-rows > ol,
+.mf-swap-things,
+.mf-swap-read {
+  display: grid;
+  gap: var(--mf-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-swap-rows > button,
+.mf-swap-delete {
+  justify-self: start;
+}
+
+.mf-swap-item {
+  display: grid;
+  gap: var(--mf-space-4);
+  padding: var(--mf-space-3);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-md);
+}
+
+/* The parts of a shut choice take no room of the row's gap. */
+.mf-swap-item > [hidden] {
+  display: none;
+}
+
+.mf-swap-row,
+.mf-swap-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-swap-row > .mf-swap-actions,
+.mf-swap-field > .mf-field-error {
+  grid-column: 1 / -1;
+}
+
+.mf-swap-row > .mf-swap-actions {
+  justify-content: flex-end;
+}
+
+.mf-swap-row-words,
+.mf-swap-field-words {
+  display: grid;
+  gap: var(--mf-space-1);
+  min-width: 0;
+}
+
+.mf-swap-field-words {
+  gap: var(--mf-space-2);
+}
+
+@media (min-width: 40rem) {
+  .mf-swap-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .mf-swap-row > .mf-swap-actions {
+    grid-column: auto;
+  }
+}
+
+/* A picture, whole, on squares that show what's see-through in it. */
+.mf-swap-image {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-sm);
+  background: repeating-conic-gradient(var(--mf-color-well) 0 25%, var(--mf-color-surface) 0 50%) 0 0 / 16px 16px;
+}
+
+.mf-swap-image--large {
+  width: 128px;
+  height: 128px;
+  border-radius: var(--mf-radius-md);
+}
+
+.mf-swap-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.mf-swap-renders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: var(--mf-space-3);
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--mf-space-1);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mf-swap-render {
+  display: grid;
+  justify-items: center;
+  gap: var(--mf-space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--mf-space-2);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-surface);
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-small);
+  text-align: center;
+  cursor: pointer;
+}
+
+.mf-swap-render:hover {
+  border-color: var(--mf-color-text-strong);
+}
+
+.mf-swap-render[aria-pressed="true"] {
+  border-color: var(--mf-color-accent);
+  box-shadow: inset 0 0 0 1px var(--mf-color-accent);
+}
+
+/* A color's choice: its words beside the color itself, a radio by any other look. */
+.mf-swap-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-swap-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: 44px;
+  padding: 0 var(--mf-space-4) 0 var(--mf-space-3);
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-full);
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-strong);
+  cursor: pointer;
+}
+
+.mf-swap-swatch:has(input:checked) {
+  border-color: var(--mf-color-accent);
+  box-shadow: inset 0 0 0 1px var(--mf-color-accent);
+}
+
+.mf-swap-swatch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--mf-color-accent);
+}
+
+.mf-swap-swatch-dot {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-full);
+}
+
+.mf-swap-form:disabled .mf-swap-swatch {
+  cursor: default;
+}
+
+/* A dish's own allergen line, and a choice's read once more. */
+.mf-swap-quote {
+  margin: 0;
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-left: 3px solid var(--mf-color-accent);
+  background: var(--mf-color-well);
+  color: var(--mf-color-text-strong);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.mf-swap-read > li {
+  display: grid;
+  gap: var(--mf-space-2);
+}
+
+.mf-swap-lacks {
+  margin: 0;
+  padding-left: var(--mf-space-5);
+  font: var(--mf-type-small);
+}
+
+.mf-swap-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--mf-space-3);
+}
+
+.mf-swap-search > .mf-field {
+  flex: 1 1 12rem;
+}
+
+.mf-swap-things {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.mf-swap-thing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-2) var(--mf-space-1);
+}
+
+/* A thumb's room on a phone: the kit's small buttons are 34px. */
+@media (max-width: 48rem) {
+  .mf-swap-admin .mf-button,
+  .mf-swap-admin .mf-input {
+    min-height: 44px;
+  }
+
+  .mf-swap-admin .mf-button {
+    min-width: 44px;
+  }
+}

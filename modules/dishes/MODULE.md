@@ -33,7 +33,7 @@ Content › Dishes lists every dish in order, moved with Move up and Move down o
   - refusals: 403 `kernel.forbidden` and `dishes.signed_off`; 409 `dishes.changed` (with the dish now), `slug_taken`, `slug_fixed` and `published`; 422 `dishes.not_ready`, `image_not_found`, `blink_size`, `unknown_render`, `unknown_color`, `unknown_home`, `unknown_version`, `order_mismatch` and `too_many`.
 - **Tables:** `dishes_dish`, `dishes_part` and `dishes_version` (migration `dishes_0001`, branch `dishes`).
 - **Web:** `/admin/dishes` and `/admin/dishes/:id`, under the sidebar's Content. No public page and no header link: the site draws `/dishes` and `/dishes/:slug`.
-- **Hooks:** lifecycle and search (`dishes.dish`), item references (`refs.py`: `dishes.dish`, "Dishes", and `dishes.version`, "Dish versions"), server copy (a `CollectionPage` for the list, a `MenuItem` for a dish, never a `Recipe`; the sitemap), export and erase (the sign-offs a person gave; erase keeps the dish and its date and drops the name), and the seed.
+- **Hooks:** lifecycle and search (`dishes.dish`), item references (`refs.py`: `dishes.dish`, "Dishes", and `dishes.version`, "Dish versions", each with the dish's allergen line and when it was last signed off), server copy (a `CollectionPage` for the list, a `MenuItem` for a dish, never a `Recipe`; the sitemap), export and erase (the sign-offs a person gave; erase keeps the dish and its date and drops the name), and the seed.
 - **Events:** emits `dishes.dish.deleted` and `dishes.version.deleted` (v1 `{id}` each); listens to nothing.
 - **Permissions:** `dishes.dish.manage` (admins and editors) and `dishes.dish.sign_off` (no role until an owner gives it to one; owners hold every permission).
 

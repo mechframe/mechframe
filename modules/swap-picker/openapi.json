@@ -1,0 +1,1588 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Swap picker",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/swap-picker/pickers/{place}": {
+      "get": {
+        "summary": "Read Picker",
+        "description": "The place's picker with every choice, each with its own allergen line;\n404 for a draft, and for a place the site's code doesn't name.",
+        "operationId": "read_picker_api_swap_picker_pickers__place__get",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Place"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivePicker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/swap-picker/admin/pickers": {
+      "get": {
+        "summary": "List Admin Pickers",
+        "description": "Every place a picker goes, with its picker or none, and what a choice may have.",
+        "operationId": "list_admin_pickers_api_swap_picker_admin_pickers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPickers"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/swap-picker/admin/about": {
+      "get": {
+        "summary": "List Things",
+        "description": "The types a choice may be and, with `type`, a page of its things, drafts\ntoo, matching `q`, each with what to keep in sight: a dish's allergen line.",
+        "operationId": "list_things_api_swap_picker_admin_about_get",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9_]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapThings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/swap-picker/admin/pickers/{place}": {
+      "put": {
+        "summary": "Save Picker",
+        "description": "Saves the whole picker, made at its first save (`version` 0). A live one\nchanges at once, for someone who may put one live (else 403\n`swap-picker.needs_publish`); 409 `swap-picker.changed` on a stale\n`version`, with the picker now.",
+        "operationId": "save_picker_api_swap_picker_admin_pickers__place__put",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Place"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickerSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPicker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Picker",
+        "description": "A draft deleted, its place empty again; 409 `swap-picker.live` for one on the site.",
+        "operationId": "delete_picker_api_swap_picker_admin_pickers__place__delete",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Place"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/swap-picker/admin/pickers/{place}/publish": {
+      "post": {
+        "summary": "Publish Picker",
+        "description": "Live now, as its approver read it; 422 `swap-picker.not_ready` names\nwhat it still needs.",
+        "operationId": "publish_picker_api_swap_picker_admin_pickers__place__publish_post",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Place"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickerSeen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPicker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/swap-picker/admin/pickers/{place}/still-right": {
+      "post": {
+        "summary": "Picker Still Right",
+        "description": "Its choices are right for what they are as `seen`: the flag is cleared.",
+        "operationId": "picker_still_right_api_swap_picker_admin_pickers__place__still_right_post",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Place"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickerSeen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPicker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/swap-picker/admin/pickers/{place}/unpublish": {
+      "post": {
+        "summary": "Unpublish Picker",
+        "description": "Off the site, a draft again, for either permission.",
+        "operationId": "unpublish_picker_api_swap_picker_admin_pickers__place__unpublish_post",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Place"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPicker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwapPicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwapPictureHeld"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/SwapNote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "allergens": {
+            "$ref": "#/components/schemas/SwapNote"
+          },
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChoiceAbout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "picture",
+          "held",
+          "color",
+          "notes",
+          "allergens",
+          "about"
+        ],
+        "title": "AdminChoice"
+      },
+      "AdminPicker": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "lead": {
+            "type": "string",
+            "title": "Lead"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/AdminChoice"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "title": "Status"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/PickerLack"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "needs_look": {
+            "type": "boolean",
+            "title": "Needs Look"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "title",
+          "lead",
+          "choices",
+          "status",
+          "missing",
+          "needs_look",
+          "version",
+          "updated_at"
+        ],
+        "title": "AdminPicker",
+        "description": "A picker as its editor shows it."
+      },
+      "AdminPickers": {
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PickerPlace"
+            },
+            "type": "array",
+            "title": "Places"
+          },
+          "renders": {
+            "items": {
+              "$ref": "#/components/schemas/SwapRenderChoice"
+            },
+            "type": "array",
+            "title": "Renders"
+          },
+          "colors": {
+            "items": {
+              "$ref": "#/components/schemas/SwapColorChoice"
+            },
+            "type": "array",
+            "title": "Colors"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "places",
+          "renders",
+          "colors"
+        ],
+        "title": "AdminPickers",
+        "description": "Every place the site's code names, in its order, then any picker whose\nplace it no longer names; and the renders and colours a choice may have."
+      },
+      "AllergensIn": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Heading",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Text",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AllergensIn",
+        "description": "A choice's allergen line. An empty one isn't \"none\": the picker can't go live with it."
+      },
+      "ChoiceAbout": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "live",
+              "hidden",
+              "gone"
+            ],
+            "title": "State"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "caution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caution"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed"
+          },
+          "changed_since": {
+            "type": "boolean",
+            "title": "Changed Since"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "title",
+          "line",
+          "state",
+          "path",
+          "caution",
+          "changed",
+          "changed_since"
+        ],
+        "title": "ChoiceAbout",
+        "description": "What a choice is, for whoever edits or approves the picker."
+      },
+      "ChoiceAboutIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9_]*$",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "ChoiceAboutIn",
+        "description": "What the choice is, and its `changed` as it stood on this person's screen."
+      },
+      "ChoiceIn": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Name"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwapPictureIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/SwapNoteIn"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Notes"
+          },
+          "allergens": {
+            "$ref": "#/components/schemas/AllergensIn"
+          },
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChoiceAboutIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ChoiceIn",
+        "description": "A choice: with its `id`, the one the picker has, changed in place; without, a new one."
+      },
+      "LiveChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwapPicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/SwapNote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "allergens": {
+            "$ref": "#/components/schemas/SwapNote"
+          },
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveChoiceAbout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "picture",
+          "color",
+          "notes",
+          "allergens",
+          "about"
+        ],
+        "title": "LiveChoice"
+      },
+      "LiveChoiceAbout": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "title",
+          "path"
+        ],
+        "title": "LiveChoiceAbout",
+        "description": "What a choice is, while the site shows it."
+      },
+      "LivePicker": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "lead": {
+            "type": "string",
+            "title": "Lead"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/LiveChoice"
+            },
+            "type": "array",
+            "title": "Choices"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "title",
+          "lead",
+          "choices"
+        ],
+        "title": "LivePicker",
+        "description": "A picker on the site. The first choice is the one picked as the page opens."
+      },
+      "PickerLack": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "what": {
+            "type": "string",
+            "enum": [
+              "title",
+              "choices",
+              "picture",
+              "allergens"
+            ],
+            "title": "What"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "choice",
+          "what"
+        ],
+        "title": "PickerLack",
+        "description": "One thing the picker needs before it can go live."
+      },
+      "PickerPlace": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          },
+          "picker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminPicker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "name",
+          "where",
+          "picker"
+        ],
+        "title": "PickerPlace",
+        "description": "One place a picker goes, and the picker in it."
+      },
+      "PickerSave": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Title"
+          },
+          "lead": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Lead",
+            "default": ""
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceIn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Choices"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "title",
+          "choices"
+        ],
+        "title": "PickerSave",
+        "description": "The whole picker, as its editor holds it. `version` is the one it read, 0 for a first save."
+      },
+      "PickerSeen": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "seen": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 6,
+            "title": "Seen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "PickerSeen",
+        "description": "What its approver read: the `version`, and each choice's thing by the\nchoice's id, its `changed` as it stood on their screen."
+      },
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      },
+      "SwapColorChoice": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "swatch": {
+            "type": "string",
+            "title": "Swatch"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "swatch"
+        ],
+        "title": "SwapColorChoice"
+      },
+      "SwapFrame": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "srcset": {
+            "type": "string",
+            "title": "Srcset"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "srcset",
+          "width",
+          "height"
+        ],
+        "title": "SwapFrame",
+        "description": "A picture's second frame, the same size, for a page to show for a moment."
+      },
+      "SwapNote": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "heading",
+          "text"
+        ],
+        "title": "SwapNote"
+      },
+      "SwapNoteIn": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Heading",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SwapNoteIn"
+      },
+      "SwapPicture": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "srcset": {
+            "type": "string",
+            "title": "Srcset"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "render",
+              "photo"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt"
+          },
+          "decorative": {
+            "type": "boolean",
+            "title": "Decorative"
+          },
+          "blink": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwapFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "srcset",
+          "width",
+          "height",
+          "kind",
+          "id",
+          "alt",
+          "decorative",
+          "blink"
+        ],
+        "title": "SwapPicture",
+        "description": "A picture as a page draws it, a render and a photo alike: `dishes`' shape,\nso one component of the site's draws both."
+      },
+      "SwapPictureHeld": {
+        "properties": {
+          "render": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Render"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "blink_image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blink Image Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "render",
+          "image_id",
+          "blink_image_id"
+        ],
+        "title": "SwapPictureHeld",
+        "description": "The picture a choice keeps, as a save sends it back: one whose render or\nimage is gone is still named here."
+      },
+      "SwapPictureIn": {
+        "properties": {
+          "render": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Render"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "blink_image_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blink Image Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SwapPictureIn",
+        "description": "A render by its key, or a photo by its id with a second frame or none."
+      },
+      "SwapRenderChoice": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "picture": {
+            "$ref": "#/components/schemas/SwapPicture"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "picture"
+        ],
+        "title": "SwapRenderChoice"
+      },
+      "SwapThing": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live"
+          },
+          "caution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caution"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "title",
+          "line",
+          "live",
+          "caution",
+          "changed"
+        ],
+        "title": "SwapThing",
+        "description": "Something a choice may be."
+      },
+      "SwapThingType": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "label"
+        ],
+        "title": "SwapThingType"
+      },
+      "SwapThings": {
+        "properties": {
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/SwapThingType"
+            },
+            "type": "array",
+            "title": "Types"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SwapThing"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "types",
+          "items",
+          "next_cursor"
+        ],
+        "title": "SwapThings"
+      }
+    }
+  }
+}

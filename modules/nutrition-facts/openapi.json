@@ -1,0 +1,1529 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Nutrition facts",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/nutrition-facts/panels": {
+      "get": {
+        "summary": "List Panels",
+        "description": "The live panels for some things of one type, in the order asked: a\ndish's page asks once for all its versions. Rounded amounts only.",
+        "operationId": "list_panels_api_nutrition_facts_panels_get",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9_]*$",
+              "title": "Type"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 20,
+              "title": "Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivePanels"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nutrition-facts/admin/nutrients": {
+      "get": {
+        "summary": "List Nutrients",
+        "description": "Every nutrient a panel may hold, in the label's order, each with its unit.",
+        "operationId": "list_nutrients_api_nutrition_facts_admin_nutrients_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NutrientList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nutrition-facts/admin/panels": {
+      "get": {
+        "summary": "List Admin Panels",
+        "description": "Every panel, drafts too, by the name of what it's for.",
+        "operationId": "list_admin_panels_api_nutrition_facts_admin_panels_get",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9_]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelSummaries"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "New Panel",
+        "description": "An empty draft; 409 `nutrition-facts.exists` when the thing has one.",
+        "operationId": "new_panel_api_nutrition_facts_admin_panels_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPanel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPanel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nutrition-facts/admin/about": {
+      "get": {
+        "summary": "List About",
+        "description": "The types a panel may be for and, with `type`, a page of its things,\ndrafts too, matching `q`, each with the panel it has.",
+        "operationId": "list_about_api_nutrition_facts_admin_about_get",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9_]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelChoices"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nutrition-facts/admin/panels/{panel_id}": {
+      "get": {
+        "summary": "Read Panel",
+        "description": "One panel, its amounts as typed, and its rows as visitors would see them.",
+        "operationId": "read_panel_api_nutrition_facts_admin_panels__panel_id__get",
+        "parameters": [
+          {
+            "name": "panel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Panel Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPanel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Save Panel",
+        "description": "Saves it. A live one changes at once, for someone who may put one live\n(else 403 `nutrition-facts.needs_publish`); 409 `nutrition-facts.changed`\non a stale `version`, with the panel now.",
+        "operationId": "save_panel_api_nutrition_facts_admin_panels__panel_id__patch",
+        "parameters": [
+          {
+            "name": "panel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Panel Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanelChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPanel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Panel",
+        "description": "A draft gone; 409 `nutrition-facts.live` for one that's on the site.",
+        "operationId": "delete_panel_api_nutrition_facts_admin_panels__panel_id__delete",
+        "parameters": [
+          {
+            "name": "panel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Panel Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nutrition-facts/admin/panels/{panel_id}/publish": {
+      "post": {
+        "summary": "Publish Panel",
+        "description": "Live now, as its publisher read it; 422 `nutrition-facts.not_ready`\nnames what it still needs.",
+        "operationId": "publish_panel_api_nutrition_facts_admin_panels__panel_id__publish_post",
+        "parameters": [
+          {
+            "name": "panel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Panel Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanelSeen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPanel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nutrition-facts/admin/panels/{panel_id}/still-right": {
+      "post": {
+        "summary": "Panel Still Right",
+        "description": "Its numbers are right for the thing as `seen`: the flag is cleared.",
+        "operationId": "panel_still_right_api_nutrition_facts_admin_panels__panel_id__still_right_post",
+        "parameters": [
+          {
+            "name": "panel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Panel Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanelSeen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPanel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nutrition-facts/admin/panels/{panel_id}/unpublish": {
+      "post": {
+        "summary": "Unpublish Panel",
+        "description": "Off the site, a draft again, for either permission.",
+        "operationId": "unpublish_panel_api_nutrition_facts_admin_panels__panel_id__unpublish_post",
+        "parameters": [
+          {
+            "name": "panel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Panel Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPanel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminPanel": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "about": {
+            "$ref": "#/components/schemas/PanelAbout"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "title": "Status"
+          },
+          "missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "about",
+                "serving",
+                "source",
+                "calories"
+              ]
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "needs_look": {
+            "type": "boolean",
+            "title": "Needs Look"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "serving": {
+            "type": "string",
+            "title": "Serving"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/PanelSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PanelValue"
+            },
+            "type": "object",
+            "title": "Values"
+          },
+          "all_estimated": {
+            "type": "boolean",
+            "title": "All Estimated"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PanelRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "about",
+          "status",
+          "missing",
+          "needs_look",
+          "version",
+          "updated_at",
+          "serving",
+          "sources",
+          "values",
+          "all_estimated",
+          "rows"
+        ],
+        "title": "AdminPanel",
+        "description": "A panel as its editor shows it."
+      },
+      "LivePanel": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/PanelThing"
+          },
+          "serving": {
+            "type": "string",
+            "title": "Serving"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/PanelSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PanelRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "any_estimated": {
+            "type": "boolean",
+            "title": "Any Estimated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "about",
+          "serving",
+          "sources",
+          "rows",
+          "any_estimated"
+        ],
+        "title": "LivePanel",
+        "description": "A live panel, as a page draws it."
+      },
+      "LivePanels": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LivePanel"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "LivePanels",
+        "description": "The live panels among the things asked for, in the order asked."
+      },
+      "NewPanel": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/PanelAboutBody"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "about"
+        ],
+        "title": "NewPanel"
+      },
+      "Nutrient": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "main",
+              "vitamins",
+              "below"
+            ],
+            "title": "Section"
+          },
+          "within": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within"
+          },
+          "usual": {
+            "type": "boolean",
+            "title": "Usual"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "unit",
+          "level",
+          "section",
+          "within",
+          "usual"
+        ],
+        "title": "Nutrient",
+        "description": "A nutrient a panel may hold."
+      },
+      "NutrientList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Nutrient"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "NutrientList",
+        "description": "Every nutrient a panel may hold, in the label's order."
+      },
+      "PanelAbout": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "live",
+              "hidden",
+              "gone"
+            ],
+            "title": "State"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "title",
+          "line",
+          "state",
+          "path",
+          "changed"
+        ],
+        "title": "PanelAbout",
+        "description": "What a panel is for, and whether the site shows it."
+      },
+      "PanelAboutBody": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9_]*$",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "PanelAboutBody",
+        "description": "The thing a panel is for, as `kernel.refs` names it."
+      },
+      "PanelChange": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "serving": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serving"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PanelSourceBody"
+                },
+                "type": "array",
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/PanelValueBody"
+                },
+                "type": "object",
+                "maxProperties": 44
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "PanelChange",
+        "description": "What a save changes: only the fields it sends, with the `version` it\nread. `sources` and `values` are sent whole. A live panel's save also sends\n`seen`, the thing's `changed` as the editor showed it."
+      },
+      "PanelChoice": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live"
+          },
+          "panel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panel"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "title",
+          "line",
+          "live",
+          "panel"
+        ],
+        "title": "PanelChoice",
+        "description": "A thing to add a panel for, drafts too."
+      },
+      "PanelChoices": {
+        "properties": {
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/PanelType"
+            },
+            "type": "array",
+            "title": "Types"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PanelChoice"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "types",
+          "items",
+          "next_cursor"
+        ],
+        "title": "PanelChoices",
+        "description": "The types a panel may be for, and a page of the things of one of them;\nno things while no type is asked for."
+      },
+      "PanelRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "main",
+              "vitamins",
+              "below"
+            ],
+            "title": "Section"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "amount",
+          "percent",
+          "estimated",
+          "level",
+          "section"
+        ],
+        "title": "PanelRow",
+        "description": "A nutrient as the panel prints it, rounded by the US label's rules."
+      },
+      "PanelSeen": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "PanelSeen",
+        "description": "What the person read before saying the numbers are right: the panel's\n`version`, and the thing's `changed` (null when its module doesn't say)."
+      },
+      "PanelSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lab",
+              "label",
+              "database"
+            ],
+            "title": "Kind"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "words",
+          "name",
+          "url",
+          "date"
+        ],
+        "title": "PanelSource",
+        "description": "Where a panel's numbers came from."
+      },
+      "PanelSourceBody": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lab",
+              "label",
+              "database"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name",
+            "default": ""
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "PanelSourceBody"
+      },
+      "PanelSummaries": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PanelSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PanelSummaries",
+        "description": "Every panel, by what it's for."
+      },
+      "PanelSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "about": {
+            "$ref": "#/components/schemas/PanelAbout"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "title": "Status"
+          },
+          "missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "about",
+                "serving",
+                "source",
+                "calories"
+              ]
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "needs_look": {
+            "type": "boolean",
+            "title": "Needs Look"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "about",
+          "status",
+          "missing",
+          "needs_look",
+          "version",
+          "updated_at"
+        ],
+        "title": "PanelSummary",
+        "description": "A panel as the admin's list shows it."
+      },
+      "PanelThing": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "PanelThing",
+        "description": "What a panel is for, as `kernel.refs` names it."
+      },
+      "PanelType": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "label"
+        ],
+        "title": "PanelType",
+        "description": "A type of thing a panel may be for: `dishes.version`, \"Dish versions\"."
+      },
+      "PanelValue": {
+        "properties": {
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount",
+          "estimated"
+        ],
+        "title": "PanelValue",
+        "description": "An amount exactly as typed: staff's alone."
+      },
+      "PanelValueBody": {
+        "properties": {
+          "amount": {
+            "type": "number",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Amount"
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount"
+        ],
+        "title": "PanelValueBody"
+      },
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

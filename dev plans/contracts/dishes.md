@@ -121,6 +121,7 @@ Refusals: 403 `kernel.forbidden` and `dishes.signed_off` (a published dish chang
 - `dishes.dish` ("Dishes"): its title is its name, its line its tagline.
 - `dishes.version` ("Dish versions"): its title is "Banana bread: Dairy-free", its line what it changes, its picture and `path` its dish's.
 - Both are `live`, with a `path`, only while the dish is published. The path is `/dishes/<slug>` in 0.1.0: read it from the `Ref`, never build it.
+- From 0.1.1, both carry the dish's allergen line (`caution`) and when it was last signed off (`changed`, None for a draft), so a module that offers one can show the line with it and ask for another look after a new sign-off (decision 0125; the kernel's `0.1.0-dev.12`).
 - The dish page's server copy names its `thing`, `("dishes.dish", id)`, so another module's words can join it (decision 0069).
 
 **Admin screens**, both one column at 390 px with 44 px targets, under the sidebar's Content:

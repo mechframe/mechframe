@@ -14,6 +14,10 @@ And what a dish may have (dishes 0.1.0): two renders, drawn for the harness in
 `harness/web/public/renders/`, three colors and two places on a home page. The
 end-to-end server gives these too, so its specs choose a render the way a
 person does (`modules/dishes/tests/e2e/dishes.spec.ts`).
+
+And where a picker goes (swap-picker 0.1.0): two places, both drawn at
+`/swap.html?place=<key>`, whose choices may have the same renders and colors,
+listed once and made into each module's own.
 """
 
 from __future__ import annotations
@@ -21,6 +25,10 @@ from __future__ import annotations
 from dishes.public import Color, Place, Render
 from dishes.public import Options as Dishes
 from featured.public import Player, Players
+from swap_picker.public import Color as SwapColor
+from swap_picker.public import Options as SwapPicker
+from swap_picker.public import Place as SwapPlace
+from swap_picker.public import Render as SwapRender
 
 #: What a dish may have, for the harness's app and the end-to-end server's.
 DISHES = Dishes(
@@ -44,6 +52,21 @@ DISHES = Dishes(
     home=(Place("wide", "Wide tile"), Place("small", "Small tile")),
 )
 
+#: Where a picker goes, and what its choices may have, for the same two.
+SWAP_PICKER = SwapPicker(
+    places=(
+        SwapPlace("base", "the harness's /swap.html?place=base"),
+        SwapPlace("topping", "the harness's /swap.html?place=topping"),
+    ),
+    colors=tuple(SwapColor(each.key, each.label, each.swatch) for each in DISHES.colors),
+    renders=tuple(
+        SwapRender(
+            each.key, each.label, each.src, each.width, each.height, alt=each.alt, blink=each.blink
+        )
+        for each in DISHES.renders
+    ),
+)
+
 OPTIONS: dict[str, object] = {
     "dishes": DISHES,
     "featured": Players(
@@ -58,4 +81,5 @@ OPTIONS: dict[str, object] = {
             ),
         )
     ),
+    "swap-picker": SWAP_PICKER,
 }

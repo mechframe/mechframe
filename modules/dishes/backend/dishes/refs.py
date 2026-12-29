@@ -7,6 +7,10 @@ nutrition panel can belong to one without importing dishes.
 - **A version** is live while its dish is. Its title reads alone in a picker,
   "Banana bread: Dairy-free"; its line is what it changes, and its picture
   and page are its dish's.
+- **Both carry the dish's own allergen line** (`caution`) and when it was last
+  signed off (`changed`, None for a draft), so a module that offers one can show
+  the line with it, and ask for another look once the dish is signed off anew
+  (decision 0125).
 - **The pickers** find by name (a version by its dish's too), newest edit
   first, a page at a time from a cursor of their own (`<updated_at>~<id>`);
   a cursor that isn't one is a ValueError, which `kernel.refs`' callers
@@ -85,6 +89,8 @@ class Dishes(refs.Source):
                     image=_thumb(card),
                     path=service.path(dish) if live else None,
                     live=live,
+                    caution=dish.allergens or None,
+                    changed=dish.signed_off_at,
                 )
             )
         return found
@@ -128,6 +134,8 @@ class Versions(refs.Source):
                     image=_thumb(cards[dish.id]),
                     path=service.path(dish) if live else None,
                     live=live,
+                    caution=dish.allergens or None,
+                    changed=dish.signed_off_at,
                 )
             )
         return found
