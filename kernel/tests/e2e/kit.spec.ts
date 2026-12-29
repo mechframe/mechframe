@@ -14,7 +14,7 @@ const THEMES = {
   "vibrant-mindz": "rgb(7, 10, 22)",
 } as const;
 
-/** Each theme's own small text (`type.small`): the boards' 14px in the first two, New Release's 15px. */
+/** Each theme's own small text (`type.small`): the boards' 14px, but New Release's 15px. */
 const SMALL: Record<keyof typeof THEMES, string> = {
   "machined-light": "14px",
   "new-release": "15px",
@@ -215,7 +215,8 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
     });
 
     // The boards' alert (VM Website's AdminMedia, canvas version 82; media's round 3): its "what"
-    // 16px in 600 and its "why" 14px (the theme's small text), both at the browser's normal line height, 3px apart, inside
+    // 16px in 600 and its "why" 14px, the theme's small text, both at the browser's normal line
+    // height, 3px apart, inside
     // 16px by 18px, so the box is those two lines and nothing more.
     test("the attention alert's words are the boards': 16px over the small text at normal, 3px apart (media's round 3)", async ({ page }) => {
       await open(page, theme, canvas);
