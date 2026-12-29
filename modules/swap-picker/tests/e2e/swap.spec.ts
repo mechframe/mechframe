@@ -142,13 +142,19 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByRole("button", { name: "Put it live" })).toHaveCount(0);
     await cleanAtEachWidth(page);
 
-    // Nothing of a draft's reaches a visitor, not even its title.
+    // Nothing of a draft's reaches a visitor, not even its title, and a page whose place has no
+    // picker on the site yet logs no error for it.
+    const logged: string[] = [];
+    reader.on("console", (message) => {
+      if (message.type() === "error") logged.push(message.text());
+    });
     await reader.goto(`/swap.html?place=${place}`);
     await expect(reader.getByRole("heading", { level: 1, name: "The home page" })).toBeVisible();
-    const refused = await reader.request.get(`/api/swap-picker/pickers/${place}`);
-    expect(refused.status()).toBe(404);
-    expect(await refused.text()).not.toContain(tag);
+    const none = await reader.request.get(`/api/swap-picker/pickers/${place}`);
+    expect(none.status()).toBe(200);
+    expect(await none.json()).toEqual({ empty: true });
     await expect(reader.getByRole("radiogroup")).toHaveCount(0);
+    expect(logged).toEqual([]);
 
     // The owner reads each allergen line once more, then it's on the site.
     await theirPage.goto(`/admin/swap-picker/${place}`);

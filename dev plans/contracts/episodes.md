@@ -1,6 +1,7 @@
 ---
 feature: The episodes module, a page for each video a site puts out: its title, YouTube link, date and summary, and optionally the thing it's about (a dish, a product, a release), linked both ways. Nothing loads from YouTube until a visitor presses Play, every time
-status: draft, waiting for the owner's approval; built meanwhile on the recommended answers in §8
+status: approved
+approved: 2026-12-29, the owner, with its merge ("Yes, merge when checks pass"), on the recommended answers in §8
 plan: asked for by the owner for a food site built on MechFrame (2026-12-29); not on `docs/plans/module-roadmap.md` before this
 pr: two, embeds 0.1.3 (the facade every time) then episodes 0.1.0, their numbers read from GitHub after each push; decision 0121; migration `episodes_0001`
 ---

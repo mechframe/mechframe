@@ -23,7 +23,7 @@ The site's code names each **place** a picker goes, since one of its pages draws
 ## What it adds
 
 - **Routes**, under `/api/swap-picker`:
-  - public: `GET /pickers/{place}`, the live picker, or 404 `swap-picker.picker_not_found`; `picture` has `dishes`' shape, so one component draws both. Cached for a minute;
+  - public: `GET /pickers/{place}`, the live picker, or `{empty: true}` while the place has none on the site (a draft included), so a page that asks logs no error in the browser; 404 `swap-picker.picker_not_found` for a place the code doesn't name. `picture` has `dishes`' shape, so one component draws both. A live picker is cached for a minute, an empty place not at all;
   - either permission: `GET /admin/pickers` (every place the code names with its picker or none, any picker whose place the code has dropped, and the site's renders and colors) and `POST /admin/pickers/{place}/unpublish`;
   - `swap-picker.picker.manage`: `GET /admin/about?type=&q=&cursor=` (what a choice may be), `PUT /admin/pickers/{place}` (the whole picker, with `version`, 0 at its first save) and `DELETE /admin/pickers/{place}` (a draft);
   - `swap-picker.picker.publish`: `POST /admin/pickers/{place}/publish` and `/still-right` (`{version, seen}`, `seen` being each linked choice's thing's `changed` as it was read);

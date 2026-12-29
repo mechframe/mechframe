@@ -78,6 +78,14 @@ async def _visitor(browser: Browser, place: str) -> Any:
     return await browser.stranger().http.get(f"{PUBLIC}/{place}")
 
 
+async def _empty(browser: Browser, place: str) -> None:
+    """A place the site names answers `{empty}` while no picker is on the site: a 404 would be
+    an error in the browser's console at every visit. Not kept, so one put live shows at once."""
+    shown = await _visitor(browser, place)
+    assert (shown.status_code, shown.json()) == (200, {"empty": True})
+    assert shown.headers["cache-control"] == "no-store"
+
+
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
@@ -112,7 +120,7 @@ async def test_an_owner_puts_a_picker_live_and_a_visitor_gets_every_choice(
         1,
         [],
     )
-    assert (await _visitor(browser, place)).status_code == 404
+    await _empty(browser, place)
     live = await _publish(browser, place, 1)
     assert live.status_code == 200, live.text
     shown = await _visitor(browser, place)
@@ -127,7 +135,7 @@ async def test_an_owner_puts_a_picker_live_and_a_visitor_gets_every_choice(
     assert (held.status_code, held.json()["code"]) == (409, "swap-picker.live")
     down = await browser.http.post(f"{ADMIN}/{place}/unpublish")
     assert down.json()["status"] == "draft"
-    assert (await _visitor(browser, place)).status_code == 404
+    await _empty(browser, place)
     assert (await browser.http.delete(f"{ADMIN}/{place}")).status_code == 204
     listed = (await browser.http.get(ADMIN)).json()
     (mine,) = [each for each in listed["places"] if each["place"] == place]
@@ -195,7 +203,8 @@ async def test_refusals_say_what_to_put_right(browser: Browser, place: str) -> N
         assert (await _save(browser, place, 1, {**OAT, **wrong}, RYE)).status_code == 422
     nowhere = await _save(browser, "nowhere")
     assert (nowhere.status_code, nowhere.json()["code"]) == (422, "swap-picker.unknown_place")
-    assert (await _visitor(browser, "nowhere")).status_code == 404
+    gone = await _visitor(browser, "nowhere")
+    assert (gone.status_code, gone.json()["code"]) == (404, "swap-picker.picker_not_found")
     assert (await _visitor(browser, "Not A Place")).status_code == 422
 
 
