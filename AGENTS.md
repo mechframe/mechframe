@@ -36,6 +36,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.6, 0.1.5 |
   | payments, shop, downloads | 0.1.9, 0.1.10, 0.1.10 |
   | community | 0.4.5 |
+  | licensing (the backend alone) | 0.1.0 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -51,8 +52,9 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - shop 0.1.6 (#273), the side lane's: VM Website's SP10 to SP12, shop's public reads (`dev plans/contracts/shop-public-reads.md`); shop 0.1.7 with payments 0.1.6 (#274), SP13: Stripe's Back link ends the checkout and gives its stock back (`dev plans/contracts/shop-stock-hold.md`); shop 0.1.8 (#282), prices in US format; shop 0.1.9 (#298), SP14: a guest's mails open their own order (`dev plans/contracts/shop-guest-link.md`); and discography 0.1.10 (#299), SP15: a release's id on its public card and page; downloads 0.1.10 (#311), the browser asks before a tab closes on an upload.
   - **Stripe on staging is live, real money** (the owner's choice): connected 2026-12-26, with no order placed yet (the owner, 2026-12-27), so checkout and refunds there are unproven. The owner places and refunds one before the launch, and again on the launch's own Stripe account. An agent never places either, and never opens the shop.
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). **Frozen 2026-12-27, on the owner's word** (decision 0091): SPEC is v1.0, and blog, community and payments are `stable`. A breaking change to SPEC is a new major version from here, one that adds a new minor. The kernel stays `0.1.0-dev.N` until the site's launch, then 1.0.0 with every module on `^1.0`.
-- **Next, main lane** (`dev plans/2026-12-26-next-session-m5k-freeze.md`, its freeze done): what VM Website sends, then the owner's pick. Licensing, the beat store (step 6), is being built now without holding the launch (the owner, 2026-12-27); its contract, `dev plans/contracts/licensing.md`, is approved (the owner, 2026-12-28): three tiers with no usage limits, one beat at a time apart from the shop's cart, and a "request a license" form in the first version. Staging has `main` at 11f2d271 (#313). No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
-- **Side lane** (M38 next, `dev plans/2026-12-26-side-lane-m38-live-words-pillow.md`): "test order" on a site that takes real cards, then Pillow 13.1 when it ships, and the owner's pick.
+- **Next, main lane** (`dev plans/2026-12-29-next-session-m5l-licensing-admin.md`): licensing, the beat store (step 6), built now without holding the launch (the owner, 2026-12-27) to its approved contract, `dev plans/contracts/licensing.md` (2026-12-28): three licenses with no usage limits, one beat at a time apart from the shop's cart, and a "request a license" form. **0.1.0, the backend, is #319** (decision 0118); its staff pages are 0.1.1 and the public's 0.1.2, and nothing sells until a lawyer's agreements are in. Staging has `main` at 11f2d271 (#313). No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
+- **Side lane** (M39 next, `dev plans/2026-12-29-side-lane-m39-pillow.md`): Pillow 13.1 when it ships (the allowlist's entry ends 2027-01-15), then the owner's pick.
+  - M38 (2026-12-29, its Result: `dev plans/2026-12-26-side-lane-m38-live-words-pillow.md`): the Marketplace's words before opening follow the Stripe key, and opening on a live key needs a paid live order (#318); the same words on Roles are #320.
   - M37 (2026-12-26, its Result: `dev plans/done/2026-12-25-side-lane-m37-empty-note.md`): a note has words when the site can't be reached or answers with something that isn't its own (#309, KS16 and KS17), Downloads' warning (#311) and a brighter search hint (#313, V8).
   - M36 (2026-12-25): the date field's icon in dark themes (#303, KS14), the worker test that counted other tests' jobs (#306) and the kit's note with a long word (#305, KS15); the template's keep-alive was read and left as it is. M35 (its Result: `dev plans/done/2026-12-21-side-lane-m35-land-and-pick.md`): #283, #289 (KS13) and #284 (community 0.4.3). M34: #279, #281 and #282.
   - Before: M33's #267 to #269, #273 and #274 (its Result: `dev plans/done/2026-12-17-side-lane-m33-small-faults.md`); community 0.3.0 and 0.4.0, unread counts and pins (#259, #261, decisions 0106 and 0108), on 0.1.0's channels (#214, decision 0085) and 0.2.0's direct messages (#233); words that fit any site and US dates (#260, decision 0107, SPEC 8); CI's database by `python -m tools.ci_postgres` (#261); `kernel.people` (decision 0105); the kernel's asks #245 to #250 (decisions 0079, 0100 to 0102); #240, #242 and #229 (decisions 0092, 0097 and 0090).
@@ -62,11 +64,11 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Last Completed Task
 
-2026-12-26, Eastern (Claude Code, the owner's machine): M5j closed step 2b, the owner connected Stripe on staging, and M37 landed its three.
+2026-12-29, Eastern (Claude Code, the owner's machine): M5k froze v1.0 and built the beat store's backend, and M38 made the Marketplace's words follow the Stripe key.
 
-- **Main lane, M5j** (2026-12-25 to 2026-12-26): #310 (payments 0.1.7) and #312 (featured 0.2.8) landed on VM Website's measure; the owner's uploads passed on staging. No decision and no migration.
-- **Side lane:** M37 (2026-12-26) landed #311, #309 and #313, `main` at 11f2d271. M36 (2026-12-25) landed #303 (KS14), #306 and #305 (KS15).
-- **VM Website** took `main` at 11f2d271 (#303 to #313) by 2026-12-26 and deployed it to staging.
+- **Main lane, M5k** (2026-12-26 to 2026-12-29): #317, the freeze (decision 0091), landed; #319, licensing 0.1.0 (decision 0118, `licensing_0001`), carries this handoff.
+- **Side lane:** M38 landed #318 (payments 0.1.9, shop 0.1.10), `main` at 13bfc460; its #320 (payments 0.1.10) was open at the close.
+- **VM Website** has `main` at 11f2d271 on staging, and measured #318 and #320 right.
 
 ## Read order
 
