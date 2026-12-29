@@ -183,6 +183,17 @@
       ]
     },
     {
+      "id": "care",
+      "milestone": "after",
+      "name": "Care: keep live sites safe",
+      "goal": "docs/plans/module-roadmap.md",
+      "items": [
+        {"name": "backups", "status": "todo"},
+        {"name": "mail-log", "status": "todo"},
+        {"name": "revisions", "status": "todo"}
+      ]
+    },
+    {
       "id": "wave-1",
       "milestone": "after",
       "name": "Wave 1: foundations every site uses",
@@ -203,7 +214,20 @@
         {"name": "command-palette", "status": "todo"},
         {"name": "setup-wizard", "status": "todo"},
         {"name": "image-pipeline", "status": "todo"},
-        {"name": "ai-gateway", "status": "todo"}
+        {"name": "ai-gateway", "status": "todo"},
+        {"name": "seo", "status": "todo"},
+        {"name": "link-check", "status": "todo"},
+        {"name": "site-remote", "status": "todo"}
+      ]
+    },
+    {
+      "id": "food",
+      "milestone": "after",
+      "name": "Food: beside wave 1",
+      "goal": "docs/plans/module-roadmap.md",
+      "items": [
+        {"name": "allergy-filter", "status": "todo"},
+        {"name": "pantry", "status": "todo"}
       ]
     },
     {
@@ -219,7 +243,12 @@
         {"name": "tips", "status": "todo"},
         {"name": "shipping", "status": "todo"},
         {"name": "pricing-table", "status": "todo"},
-        {"name": "waitlist", "status": "todo"}
+        {"name": "waitlist", "status": "todo"},
+        {"name": "bundles", "status": "todo"},
+        {"name": "returns", "status": "todo"},
+        {"name": "gift-cards", "status": "todo"},
+        {"name": "loyalty", "status": "todo"},
+        {"name": "product-feeds", "status": "todo"}
       ]
     },
     {
@@ -236,6 +265,8 @@
         {"name": "bookmarks", "status": "todo"},
         {"name": "reviews", "status": "todo"},
         {"name": "submissions", "status": "todo"},
+        {"name": "open-calls", "status": "todo"},
+        {"name": "galleries", "status": "todo"},
         {"name": "contests", "status": "todo"},
         {"name": "live", "status": "todo"},
         {"name": "rooms", "status": "todo"}
@@ -254,7 +285,11 @@
         {"name": "press-kit", "status": "todo"},
         {"name": "short-links", "status": "todo"},
         {"name": "social-feeds", "status": "todo"},
-        {"name": "transfer", "status": "todo"}
+        {"name": "transfer", "status": "todo"},
+        {"name": "listening-party", "status": "todo"},
+        {"name": "stem-player", "status": "todo"},
+        {"name": "visualizer", "status": "todo"},
+        {"name": "splits", "status": "todo"}
       ]
     },
     {
@@ -289,7 +324,10 @@
         {"name": "directory", "status": "todo"},
         {"name": "recipes", "status": "todo"},
         {"name": "google-business", "status": "todo"},
-        {"name": "sms", "status": "todo", "note": "Provider chosen at this wave"}
+        {"name": "sms", "status": "todo", "note": "Provider chosen at this wave"},
+        {"name": "estimator", "status": "todo"},
+        {"name": "review-requests", "status": "todo"},
+        {"name": "cook-mode", "status": "todo"}
       ]
     },
     {
@@ -310,7 +348,8 @@
         {"name": "helpdesk", "status": "todo"},
         {"name": "public-api", "status": "todo"},
         {"name": "orgs", "status": "todo"},
-        {"name": "enterprise-sso", "status": "todo"}
+        {"name": "enterprise-sso", "status": "todo"},
+        {"name": "status-page", "status": "todo"}
       ]
     },
     {
