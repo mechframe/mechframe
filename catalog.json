@@ -240,6 +240,33 @@
       "conflicts": []
     },
     {
+      "id": "licensing",
+      "name": "Licensing",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "commerce",
+      "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",
+      "use_when": [
+        "The site sells beats or compositions under license tiers, some of them exclusive",
+        "Each sale needs an agreement the buyer accepts and anyone can check",
+        "Film, TV, ad and game makers ask for a license through a form"
+      ],
+      "avoid_when": [
+        "The files are sold outright with no usage terms: use shop with downloads",
+        "The seller has no agreement written by a lawyer: nothing sells until one is active",
+        "Sales have to pay several people out: shares are printed, never paid"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.11",
+        "modules": {
+          "payments": "^0.1.8",
+          "media": "^0.2",
+          "audio-player": "^0.1.2"
+        }
+      },
+      "conflicts": []
+    },
+    {
       "id": "media",
       "name": "Media library",
       "version": "0.2.14",

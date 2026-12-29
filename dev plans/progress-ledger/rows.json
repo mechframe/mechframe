@@ -876,11 +876,11 @@
    "gate": "",
    "step_order": 1,
    "step": "Step 6: licensing, the beat store",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "next",
+   "status_label": "Next",
+   "prs": "#319",
+   "decisions": "0118",
+   "note": "The owner, 2026-12-28: three licenses with no limits on use. 0.1.0 is the backend; the admin's pages (0.1.1) and the public's (0.1.2) follow, and nothing sells until a lawyer's agreements are in"
   },
   {
    "milestone": "After v1.0",

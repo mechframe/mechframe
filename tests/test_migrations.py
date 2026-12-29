@@ -383,6 +383,31 @@ _SEED = [
     "('shop.order:00000000-0000-0000-0000-0000000000f4', now())",
     "INSERT INTO downloads_forgotten (id, user_id, digest, erased_at) VALUES "
     "('00000000-0000-0000-0000-0000000000d5', :user, repeat('c', 64), now())",
+    "INSERT INTO licensing_work (id, version, slug, title, bpm, key, owner_id, created_at, "
+    "updated_at, status) VALUES ('00000000-0000-0000-0000-0000000000c1', 1, "
+    "'night-drive', 'Night Drive', 92, 'A minor', :user, now(), now(), 'draft')",
+    "INSERT INTO licensing_file (id, work_id, format, storage_key, filename, content_type, bytes, "
+    "created_at) VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000c1', 'wav', "
+    "'licensing/night-drive/wav', 'night-drive.wav', 'audio/wav', 1024, now())",
+    "INSERT INTO licensing_price (work_id, tier_key, amount) VALUES "
+    "('00000000-0000-0000-0000-0000000000c1', 'exclusive', 60000)",
+    "INSERT INTO licensing_split (work_id, position, name, share) VALUES "
+    "('00000000-0000-0000-0000-0000000000c1', 0, 'Ada Keys', 100)",
+    "INSERT INTO licensing_sale (id, status, checkout_id, back_hash, work_id, tier_id, "
+    "template_id, user_id, email, legal_name, artist_name, amount, currency, live, body, "
+    "body_hash, terms, accepted_at) SELECT '00000000-0000-0000-0000-0000000000c2', 'issued', "
+    "gen_random_uuid(), repeat('d', 64), '00000000-0000-0000-0000-0000000000c1', tier.id, "
+    "template.id, :user, 'ana@site.test', 'Ana', 'Ana', 4999, 'usd', false, 'Words', "
+    "repeat('e', 64), '{}', now() FROM licensing_tier tier, licensing_template template "
+    "WHERE tier.key = 'basic' AND template.key = 'lease'",
+    "INSERT INTO licensing_license (id, public_id, sale_id, work_id, work_title, user_id, email, "
+    "terms, files, exclusive, body, body_hash, key_hash, status, issued_at) VALUES "
+    "(gen_random_uuid(), 'LIC-AAAA-BBBB-CCCC-DDDD', '00000000-0000-0000-0000-0000000000c2', "
+    "'00000000-0000-0000-0000-0000000000c1', 'Night Drive', :user, 'ana@site.test', '{}', "
+    "ARRAY['wav'], false, 'Words', repeat('e', 64), repeat('f', 64), 'active', now())",
+    "INSERT INTO licensing_request (id, work_id, work_title, name, email, use, created_at, "
+    "updated_at) VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000c1', "
+    "'Night Drive', 'Ana', 'ana@site.test', 'film', now(), now())",
 ]
 
 

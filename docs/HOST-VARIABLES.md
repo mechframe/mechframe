@@ -352,6 +352,18 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
+### `licensing` 0.1.0 (experimental)
+
+Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
+
+No host variables of its own.
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
+
 ### `media` 0.2.14 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
@@ -450,19 +462,6 @@ Set in the site's admin (Admin → Settings), not on the host:
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |
 | `buffer_token` | string | blank | A Buffer access token saved in Settings, sealed; it wins over the host's BUFFER_ACCESS_TOKEN |
-
-### `licensing` 0.1.0 (planned, not built yet)
-
-Sells usage rights to digital files, such as beat leases, with tiers, agreements and license checks.
-
-No host variables of its own.
-
-Set in the site's admin (Admin → Settings), not on the host:
-
-| Setting | Type | Default | What it's for |
-| --- | --- | --- | --- |
-| `free_download_for_email` | bool | `false` | Offer a tagged free download in exchange for an email |
-| `credit_line` | string | `prod. by Vibrant Mindz` | Credit printed on every agreement |
 
 ## Never on a live host
 

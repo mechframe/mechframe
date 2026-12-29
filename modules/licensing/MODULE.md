@@ -1,0 +1,77 @@
+# licensing
+
+Sells beats under license tiers. The contract is `dev plans/contracts/licensing.md`; decision 0118 records the module and what differs from the contract. **0.1.0 is the backend alone:** a site has nothing to show a buyer until 0.1.2, and nothing sells until an agreement written by a lawyer is made active.
+
+## What it does
+
+**Beats.** Staff add a beat with its tempo, key, cover, genre, moods and its makers' shares, which add up to 100. Its files go straight to the bucket through `kernel.uploads`: the tagged preview (an MP3, up to 50 MB) in the public half, the WAV, stems (a ZIP) and MP3 (up to 2 GB each) only ever in the private half. It's published, scheduled or withdrawn through the kernel's lifecycle once it has its preview and its shares. An artist holding `licensing.work.add` alone sees and edits only their own.
+
+**Licenses on offer.** Three to start with: Basic ($49.99, WAV), Premium ($99.99, WAV and stems) and Exclusive (from $499, each beat its own price, every file). None limits streams, copies, videos or shows, and there's no field for a limit. A save makes a license's next version; what the last one sold keeps its terms. A beat may set its own price.
+
+**The agreement.** A template is words with `{{ field }}` for a sale's facts, filled by name and never run. An unknown field, a missing one or a character the PDF's font can't print is refused when it's saved. A template with a `[LAWYER: …]` mark left can't be made active, and a license without an active agreement can't be bought.
+
+**Buying.** The buyer gives their legal and artist names, reads the whole agreement, accepts it and pays on Stripe's page, one beat at a time. The checkout names the hash of the words they read: other words are 409 `licensing.terms_changed`. The words are kept with the sale, with when and from where they were accepted, and the license copies them. A job makes the PDF once.
+
+**An exclusive** holds its beat for the 31 minutes its payment has, and no checkout of that beat starts meanwhile. Stripe's Back link gives it up early. A lease begun before the hold is honoured. Should two exclusives be paid, the first payment heard has it; the other is refunded in full and told by email. An exclusive sold takes the beat off sale.
+
+**After it.** `licensing.ready` mails the buyer a link to their files and agreement. An account sees its licenses, and one bought as a guest joins the account that confirms its address. A download is a signed link of 5 minutes. A refund, or staff ending a license, closes the files. An exclusive ended leaves its beat `withdrawn`, for staff to list again. Anyone can check a license by its number, and learns the beat, the tier, the artist name, the day and whether it stands: never the legal name, address or price. One paid with a test card says `test`.
+
+**Requests.** A form asks for a license for a film, a show, an ad or a game. Staff are told and answer by email; it sells and holds nothing. One that looks like spam is kept with its reason, and nobody is told.
+
+## Use when / avoid when
+
+- Use when: a site sells beats or compositions under license tiers, some of them exclusive.
+- Use when: each sale needs an agreement the buyer accepts and anyone can check.
+- Avoid when: the files are sold outright with no usage terms: use shop with downloads.
+- Avoid when: the seller has no agreement written by a lawyer: nothing sells until one is active.
+- Avoid when: sales have to pay several people: the shares are printed on the agreement, never paid out.
+
+## What it adds
+
+- **Routes**, under `/api/licensing`:
+  - public: `GET /works` (24 a page, by `genre`, `mood`, `key`, `bpm_min`, `bpm_max`), `GET /works/{slug}`, `POST /works/{slug}/agreement`, `POST /works/{slug}/checkout`, `POST /checkout/end`, `POST /requests`, `GET /licenses/{number}`, `GET /keys/{key}` and `POST /keys/{key}/files/{format}/link`;
+  - signed in: `GET /mine`, and `POST /licenses/{license_id}/files/{format}/link` behind hook 9;
+  - staff: `/admin/works` with its files, `/admin/tiers`, `/admin/templates`, `/admin/licenses` and `/admin/requests`. `openapi.json` has each one's body and answer.
+- **Tables:** `licensing_work`, `_file`, `_price`, `_split`, `_tier`, `_template`, `_sale`, `_license` and `_request` (migration `licensing_0001`, branch `licensing`).
+- **Events:** emits `licensing.license.issued`, `licensing.work.sold_exclusive` and `licensing.request.received`; listens to `payments.checkout.completed`, `payments.checkout.expired`, `payments.refund.issued` and `auth.user.verified`.
+- **Email:** `licensing.ready`, `licensing.sold_already`. **Notifications:** `licensing.license_issued`, `licensing.request_received`.
+- **Jobs:** `licensing.agreement` (the PDF) and `licensing.delete_files`.
+- **Hooks:** lifecycle and taxonomy (`licensing_genre`, `licensing_mood`), entitlements (`licensing.license`), privacy, and the site's options.
+- **Permissions:** `licensing.work.add` (nobody by default: give it to artists), `licensing.work.manage` and `licensing.request.manage` (admin, editor), `licensing.tier.manage`, `licensing.license.read` and `licensing.license.manage` (admin).
+- **Slots and pages:** none yet.
+- **Export and erase:** a person's licenses, checkouts and requests. Erasing deletes the requests and takes the names, address, agreement and PDF off what they bought. The beat, price, day and the agreement's hash stay, so an exclusive stays sold and a buyer's own copy can still be checked.
+
+## Settings and env vars
+
+`credit_line` (empty): the credit every agreement prints; empty prints "Produced by" and the beat's makers. The seller's name on an agreement is the one on payments' settings, and without it nothing can be bought. No env vars of its own: the files need the kernel's storage, both buckets.
+
+The site's option is `Options(path="/beats")` in `app/site/options.py` (hook 12). Stripe returns to `<path>/thanks` and `<path>/<slug>?back=<key>`, and the mailed link is `<path>/files/<key>`. A license's check page is always `/license/<number>`, since it's printed on agreements.
+
+## Install notes
+
+`mechframe add licensing`, with payments, media and audio-player. Before the first sale:
+
+1. A lawyer writes both agreements, `lease` and `exclusive`, over the skeletons the migration adds, and staff make them active.
+2. payments is connected and open, with the seller's name filled in.
+3. Both buckets have the CORS rule uploads need: PUT from the site's address, with `content-type` and `content-disposition`.
+
+## Extension points
+
+- The events above, and `licensing.license` through hook 9: another module's `GRANTS` can open a license's files.
+- `options.Options`. `public.py` and `public.ts` offer nothing yet.
+
+## Known limits
+
+- No pages in 0.1.0: the links it mails and prints lead nowhere until 0.1.2, so don't make an agreement active on a public site before then.
+- One beat a checkout, apart from the shop's cart.
+- Every payment is refunded whole. A part refunded in Stripe's dashboard leaves the license standing.
+- The shares are printed, never paid out.
+- Replacing a file replaces it for everyone who holds a license to it.
+- A request is answered by email: the module takes no payment for one.
+- `GET /mine` answers all of an account's licenses at once, without SPEC 7's cursor: one person's are few.
+- Beats aren't in the site's search until their pages are, in 0.1.2.
+- The agreement's font covers Latin, Greek and Cyrillic. A name in another script is refused before it's paid for, not printed blank.
+
+## Source and license
+
+New code for MechFrame, written to `dev plans/contracts/licensing.md`. The owner's code, proprietary (decision 0008). The PDF is made by ReportLab (BSD), set in Inter (SIL Open Font License 1.1, `backend/licensing/fonts/LICENSE.txt`).
