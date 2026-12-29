@@ -4,6 +4,8 @@ The owner picked the modules on 2026-11-13 from a backlog of about 140 ideas (Mu
 
 **The count:** 78 Must (76 picked, plus `maps` and `invoices` promoted on 2026-11-13), 17 Want, 39 Later, 4 Nah, plus `sms` marked "yes, but not via Twilio". All 7 framework tools are Must. The 12 contract hooks were settled separately (below).
 
+**The second round (2026-12-29):** the owner rated 32 new ideas: 23 Must, 6 Want, 3 Later, none Nah. Their Musts are marked **new** in the waves below, which gain two: **Care**, before wave 1, and **Food**, beside it. With the first round's, that makes 101 Must plus `sms`.
+
 Everything below runs after the Vibrant Mindz build in the module plan (kernel → content → community → payments/shop/downloads → v1.0 gate and launch → licensing and audio-player → print-on-demand). Each wave ends by running on a real site.
 
 ---
@@ -47,6 +49,16 @@ Gate: each hook in SPEC.md with a passing contract test. Each one lands with the
 
 ---
 
+## Care: keep live sites safe
+
+First, because sites are live now and what's in them can't be made again. Proves it on: the first site with real content.
+
+| Module | Effort | Needs | What it does |
+|---|---|---|---|
+| `backups` **new** | M | kernel storage and jobs | Copies the database and the buckets' files to a second place on a schedule, and proves a copy restores |
+| `mail-log` **new** | S | kernel email | Whether each email went out, bounced or failed. The kernel never logs an address or a body, so its contract first says what may be kept, for how long, and who sees it |
+| `revisions` **new** | M | a contract hook | Older versions of any content, and a 30-day trash. Each module fills the hook, so every module built before it is one more to retrofit |
+
 ## Wave 1: foundations every site uses
 
 Small, mostly S/M, and they unblock everything after. Proves it on: Vibrant Mindz right after launch.
@@ -69,8 +81,30 @@ Small, mostly S/M, and they unblock everything after. Proves it on: Vibrant Mind
 | `setup-wizard` | M | dashboard cards hook |
 | `image-pipeline` | M | media library |
 | `ai-gateway` | M | none |
+| `seo` **new** | M | kernel server copy |
+| `link-check` **new** | S | kernel jobs |
+| `site-remote` **new** | M | API keys (K2 step 10, part B), which it's the first to need |
 
-Wants that fit here: `maintenance`, `jobs-dashboard`, `impersonation`, `a11y`.
+Build `forms`, `consent`, `analytics-adapters` and `site-search` first: every site needs them. The kernel already holds groundwork for `consent`, `site-search`, `bot-shield`, `privacy-center`, `security-center`, `account-center` and `setup-wizard`.
+
+- `seo`: how each public page looks in search and when it's shared, what's missing, and its share picture.
+- `link-check`: dead links, missing pictures and embeds that stopped playing.
+- `site-remote`: an AI agent the owner trusts works the site's admin under its own key and permissions. `agent-ready` (wave 5) is for visitors' agents.
+
+Wants that fit here: `maintenance`, `jobs-dashboard`, `impersonation`, `a11y`, `cost-watch` (what a site spends on AI, storage and email, with a limit).
+
+## Food: beside wave 1
+
+Small and self-contained, so the side lane can take it while wave 1 runs. Proves it on: a food site.
+
+| Module | Effort | Needs |
+|---|---|---|
+| `allergy-filter` **new** | M | dishes, with its allergens as a list too |
+| `pantry` **new** | S | dishes |
+
+- `allergy-filter`: a visitor sets what they avoid once, and every dish with it is flagged. It never calls a dish safe, and a dish with nothing signed off says so. A dish's allergen line is free text today, which can't be matched safely, so `dishes` gains a list the sign-off covers first.
+- `pantry`: pick what's in the kitchen, see which dishes use it.
+- `cook-mode` needs steps and amounts, which `dishes` never holds, so it waits for `recipes` (wave 3b).
 
 ## Wave 2a: sell more
 
@@ -86,8 +120,16 @@ Proves it on: the Vibrant Mindz store and fan memberships.
 | `shipping` | M | shop |
 | `pricing-table` | S | payments |
 | `waitlist` | S | invites |
+| `bundles` **new** | M | shop |
+| `returns` **new** | M | shop, and part refunds in payments (only whole ones today) |
+| `gift-cards` **new** | M | shop, payments |
+| `loyalty` **new** | M | shop |
+| `product-feeds` **new** | M | shop |
 
-Wants that fit here: `courses` (after memberships).
+- `gift-cards`, `loyalty` and `credits` each keep a balance that must never drift: settle one ledger for the three before building the first.
+- `product-feeds`: the shop's products in outside catalogs and AI shopping assistants. Check each catalog's rules when it's built.
+
+Wants that fit here: `courses` (after memberships), `restock-alerts` (with a wishlist), `merch-table` (selling at shows from the same stock).
 
 ## Wave 2b: fans and community
 
@@ -103,9 +145,13 @@ Proves it on: the Vibrant Mindz community, with beat and rap battles.
 | `bookmarks` | S | none |
 | `reviews` | M | kernel moderation |
 | `submissions` | M | forms, moderation |
+| `open-calls` **new** | M | submissions |
+| `galleries` **new** | S | media |
 | `contests` | L | submissions |
 | `live` | M | community chat |
 | `rooms` | L | port of an existing voice and video stack (`docs/private/inventory.md`) |
+
+`open-calls`: an artist posts what they need and people answer with a clip. `galleries`: photo albums by event, uploaded in bulk.
 
 Wants that fit here: `web-push`.
 
@@ -123,6 +169,16 @@ Proves it on: the Vibrant Mindz music side.
 | `short-links` | S | analytics |
 | `social-feeds` | S | consent |
 | `transfer` | S | port of existing burn links (`docs/private/inventory.md`) |
+| `listening-party` **new** | M | audio-player, community |
+| `stem-player` **new** | M | audio-player |
+| `visualizer` **new** | M | audio-player |
+| `splits` **new** | L | licensing, payments |
+
+- `listening-party`: everyone hears a release at the same moment, with live chat.
+- `stem-player`: fans mute and solo a song's parts; `contests` can use it for remixes.
+- `splits`: who owns what share of a song or a product, and paying each their cut. It moves money to other people, so its contract starts with the payout provider's rules.
+
+Wants that fit here: `ab-player` (two versions of a sound, one button, the same place).
 
 ## Wave 3a: agency handoff
 
@@ -157,8 +213,13 @@ Proves it on: a booking site (tattoo or studio).
 | `recipes` | M | taxonomy hook |
 | `google-business` | S | none |
 | `sms` | S | kernel notifications; provider TBD (decision 2) |
+| `estimator` **new** | M | forms, contact |
+| `review-requests` **new** | S | google-business |
+| `cook-mode` **new** | S | recipes |
 
-Wants that fit here: `calendar-sync`, `classes`, `age-gate`.
+`estimator`: a visitor chooses options, gets a price range, and the lead lands in the Inbox.
+
+Wants that fit here: `calendar-sync`, `classes`, `age-gate`, `walk-ins` (a live line, with sms), `rentals` (L, with booking).
 
 ## Wave 4: software products
 
@@ -179,6 +240,7 @@ Proves it on: the CarbonDSP storefront.
 | `public-api` | M | none |
 | `orgs` | M | port of Basefra.me tenants |
 | `enterprise-sso` | L | orgs |
+| `status-page` **new** | S | none |
 
 Wants that fit here: `ideas`, `feedback`.
 
@@ -200,11 +262,11 @@ Wants that fit here: `ai-enrich`, `ai-moderation`, `ai-forms`.
 
 ## Size check
 
-78 Musts is a lot, but 64 of them are S or M, and the extraction pipeline (`mechframe-module-extractor`, `module-contract-lint`) makes those quick. The time goes into the 14 L's: `migrate`, `client-portal`, `crm`, `booking`, `directory`, `feed`, `groups`, `contests`, `rooms`, `wiki`, `helpdesk`, `license-keys`, `enterprise-sso`, `ai-studio`.
+The first round's 78 Musts are a lot, but 64 of them are S or M, and the extraction pipeline (`mechframe-module-extractor`, `module-contract-lint`) makes those quick. The time goes into the 14 L's: `migrate`, `client-portal`, `crm`, `booking`, `directory`, `feed`, `groups`, `contests`, `rooms`, `wiki`, `helpdesk`, `license-keys`, `enterprise-sso`, `ai-studio`. The second round's 23 add one L, `splits`.
 
 ## Parked
 
-**Later (39):** badges, referrals, jobs, link-in-bio, testimonials, collections, qa, commissions, affiliates, crowdfunding, abandoned-cart, marketplace, tickets, waivers, reservations, proofing, before-after, surveys, popups, experiments, takedowns, identity-check, proposals, smart-links, tour-dates, lyrics, fan-requests, flash, aftercare, prints, city-alerts, clips, meal-plans, coaching, menu, locations, discord-sync, esign, accounting.
+**Later (42):** badges, referrals, jobs, link-in-bio, testimonials, collections, qa, commissions, affiliates, crowdfunding, abandoned-cart, marketplace, tickets, waivers, reservations, proofing, before-after, surveys, popups, experiments, takedowns, identity-check, proposals, smart-links, tour-dates, lyrics, fan-requests, flash, aftercare, prints, city-alerts, clips, meal-plans, coaching, menu, locations, discord-sync, esign, accounting; from the second round, quizzes, reader and job-tracker.
 
 **Nah (4):** fan-wall, voice, 3d-viewer, email-sync.
 

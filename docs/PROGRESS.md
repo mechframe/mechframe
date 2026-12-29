@@ -9,8 +9,8 @@ Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 0 | 0 | 1 | 86 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 90) |
-| Everything | 58 | 0 | 2 | 87 | 0 | 5 | ███░░░░░░░ 38% (58 of 152) |
+| After v1.0 | 0 | 0 | 1 | 109 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 113) |
+| Everything | 58 | 0 | 2 | 110 | 0 | 5 | ███░░░░░░░ 33% (58 of 175) |
 
 ## MechFrame v1.0
 
@@ -172,29 +172,41 @@ The beat store and the apparel designer.
 | Step 7: print on demand, the apparel designer | To do |  |  |  |
 | pages: VybeSite's builder, its sections, designs and layout | To do |  |  | the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md) |
 
-### Wave 1: foundations every site uses · 0 of 16 done
+### Care: keep live sites safe · 0 of 3 done
 
 docs/plans/module-roadmap.md
 
-To do: `forms`, `bot-shield`, `consent`, `analytics-adapters`, `privacy-center`, `legal`, `security-center`, `account-center`, `site-search`, `redirects`, `data-grid`, `import-export`, `command-palette`, `setup-wizard`, `image-pipeline`, `ai-gateway`.
+To do: `backups`, `mail-log`, `revisions`.
 
-### Wave 2a: sell more · 0 of 8 done
-
-docs/plans/module-roadmap.md
-
-To do: `memberships`, `credits`, `discounts`, `drops`, `tips`, `shipping`, `pricing-table`, `waitlist`.
-
-### Wave 2b: fans and community · 0 of 11 done
+### Wave 1: foundations every site uses · 0 of 19 done
 
 docs/plans/module-roadmap.md
 
-To do: `profiles`, `follows`, `feed`, `groups`, `polls`, `bookmarks`, `reviews`, `submissions`, `contests`, `live`, `rooms`.
+To do: `forms`, `bot-shield`, `consent`, `analytics-adapters`, `privacy-center`, `legal`, `security-center`, `account-center`, `site-search`, `redirects`, `data-grid`, `import-export`, `command-palette`, `setup-wizard`, `image-pipeline`, `ai-gateway`, `seo`, `link-check`, `site-remote`.
 
-### Wave 2c: music and media · 0 of 8 done
+### Food: beside wave 1 · 0 of 2 done
 
 docs/plans/module-roadmap.md
 
-To do: `video`, `radio`, `podcast`, `music-import`, `press-kit`, `short-links`, `social-feeds`, `transfer`.
+To do: `allergy-filter`, `pantry`.
+
+### Wave 2a: sell more · 0 of 13 done
+
+docs/plans/module-roadmap.md
+
+To do: `memberships`, `credits`, `discounts`, `drops`, `tips`, `shipping`, `pricing-table`, `waitlist`, `bundles`, `returns`, `gift-cards`, `loyalty`, `product-feeds`.
+
+### Wave 2b: fans and community · 0 of 13 done
+
+docs/plans/module-roadmap.md
+
+To do: `profiles`, `follows`, `feed`, `groups`, `polls`, `bookmarks`, `reviews`, `submissions`, `open-calls`, `galleries`, `contests`, `live`, `rooms`.
+
+### Wave 2c: music and media · 0 of 12 done
+
+docs/plans/module-roadmap.md
+
+To do: `video`, `radio`, `podcast`, `music-import`, `press-kit`, `short-links`, `social-feeds`, `transfer`, `listening-party`, `stem-player`, `visualizer`, `splits`.
 
 ### Wave 3a: agency handoff · 0 of 12 done
 
@@ -215,7 +227,7 @@ docs/plans/module-roadmap.md
 | API keys (K2 step 10, part B) | To do | [#251](https://github.com/mechframe/mechframe/pull/251) |  | Wait for the first thing that needs one, the roadmap's zapier, public-api or agent-ready (the owner, 2026-12-12). Their design is the contract's part B; the contract suite keeps its 3 API-key cases as expected failures at v1.0 |
 | zapier | To do |  |  |  |
 
-### Wave 3b: service businesses · 0 of 7 done
+### Wave 3b: service businesses · 0 of 10 done
 
 docs/plans/module-roadmap.md
 
@@ -228,12 +240,15 @@ docs/plans/module-roadmap.md
 | recipes | To do |  |  |  |
 | google-business | To do |  |  |  |
 | sms | To do |  |  | Provider chosen at this wave |
+| estimator | To do |  |  |  |
+| review-requests | To do |  |  |  |
+| cook-mode | To do |  |  |  |
 
-### Wave 4: software products · 0 of 13 done
+### Wave 4: software products · 0 of 14 done
 
 docs/plans/module-roadmap.md
 
-To do: `license-keys`, `release-channels`, `beta-program`, `crash-reports`, `preset-exchange`, `docs`, `faq`, `changelog`, `wiki`, `helpdesk`, `public-api`, `orgs`, `enterprise-sso`.
+To do: `license-keys`, `release-channels`, `beta-program`, `crash-reports`, `preset-exchange`, `docs`, `faq`, `changelog`, `wiki`, `helpdesk`, `public-api`, `orgs`, `enterprise-sso`, `status-page`.
 
 ### Wave 5: AI layer · 0 of 5 done
 
