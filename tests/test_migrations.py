@@ -228,6 +228,11 @@ _SEED = [
     "2025, 'Oil on canvas', '00000000-0000-0000-0000-000000000006', "
     "'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ', now(), now(), 'published', "
     "now())",
+    "INSERT INTO episodes_episode (id, version, title, slug, video_id, date, summary, about_type, "
+    "about_id, image_id, created_at, updated_at, status, published_at) VALUES "
+    "('00000000-0000-0000-0000-000000000011', 1, 'Banana bread', 'banana-bread', 'dQw4w9WgXcQ', "
+    "'2026-12-14', 'One bowl', 'blog.post', '00000000-0000-0000-0000-000000000008', "
+    "'00000000-0000-0000-0000-000000000006', now(), now(), 'published', now())",
     "INSERT INTO nutrition_facts_panel (id, version, about_type, about_id, serving, sources, "
     "amounts, created_at, updated_at, status, published_at) VALUES "
     "('00000000-0000-0000-0000-000000000012', 1, 'blog.post', "
@@ -316,6 +321,17 @@ _SEED = [
     "'00000000-0000-0000-0000-00000000000c')",
     "INSERT INTO roster_slug_move (slug, profile_id, created_at) VALUES "
     "('jtone', '00000000-0000-0000-0000-0000000000d1', now())",
+    "INSERT INTO dishes_dish (id, version, name, slug, tagline, summary, allergens, image_id, "
+    "blink_image_id, color, home, position, signed_off_by, signed_off_at, created_at, updated_at, "
+    "status, published_at) VALUES ('00000000-0000-0000-0000-0000000000d5', 1, 'Tomato tart', "
+    "'tomato-tart', 'Late summer, on a plate.', 'A crisp open tart.', 'Contains wheat and milk.', "
+    "'00000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000006', 'mint', "
+    "'wide', 0, :user, now(), now(), now(), 'published', now())",
+    "INSERT INTO dishes_part (dish_id, position, name, job, render) VALUES "
+    "('00000000-0000-0000-0000-0000000000d5', 0, 'Rye crust', 'Stays crisp', 'crust')",
+    "INSERT INTO dishes_version (id, dish_id, position, name, change) VALUES "
+    "('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000d5', 0, "
+    "'Dairy-free', 'Almond cheese instead')",
     "INSERT INTO community_channel (id, slug, topic, position, read, post, read_roles, "
     "post_roles, slow_seconds, announces) VALUES ('00000000-0000-0000-0000-0000000000e1', "
     "'general', 'Talk about anything', 0, 'roles', 'roles', '{artist}', '{artist}', 30, "
@@ -389,6 +405,31 @@ _SEED = [
     "('shop.order:00000000-0000-0000-0000-0000000000f4', now())",
     "INSERT INTO downloads_forgotten (id, user_id, digest, erased_at) VALUES "
     "('00000000-0000-0000-0000-0000000000d5', :user, repeat('c', 64), now())",
+    "INSERT INTO licensing_work (id, version, slug, title, bpm, key, owner_id, created_at, "
+    "updated_at, status) VALUES ('00000000-0000-0000-0000-0000000000c1', 1, "
+    "'night-drive', 'Night Drive', 92, 'A minor', :user, now(), now(), 'draft')",
+    "INSERT INTO licensing_file (id, work_id, format, storage_key, filename, content_type, bytes, "
+    "created_at) VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000c1', 'wav', "
+    "'licensing/night-drive/wav', 'night-drive.wav', 'audio/wav', 1024, now())",
+    "INSERT INTO licensing_price (work_id, tier_key, amount) VALUES "
+    "('00000000-0000-0000-0000-0000000000c1', 'exclusive', 60000)",
+    "INSERT INTO licensing_split (work_id, position, name, share) VALUES "
+    "('00000000-0000-0000-0000-0000000000c1', 0, 'Ada Keys', 100)",
+    "INSERT INTO licensing_sale (id, status, checkout_id, back_hash, work_id, tier_id, "
+    "template_id, user_id, email, legal_name, artist_name, amount, currency, live, body, "
+    "body_hash, terms, accepted_at) SELECT '00000000-0000-0000-0000-0000000000c2', 'issued', "
+    "gen_random_uuid(), repeat('d', 64), '00000000-0000-0000-0000-0000000000c1', tier.id, "
+    "template.id, :user, 'ana@site.test', 'Ana', 'Ana', 4999, 'usd', false, 'Words', "
+    "repeat('e', 64), '{}', now() FROM licensing_tier tier, licensing_template template "
+    "WHERE tier.key = 'basic' AND template.key = 'lease'",
+    "INSERT INTO licensing_license (id, public_id, sale_id, work_id, work_title, user_id, email, "
+    "terms, files, exclusive, body, body_hash, key_hash, status, issued_at) VALUES "
+    "(gen_random_uuid(), 'LIC-AAAA-BBBB-CCCC-DDDD', '00000000-0000-0000-0000-0000000000c2', "
+    "'00000000-0000-0000-0000-0000000000c1', 'Night Drive', :user, 'ana@site.test', '{}', "
+    "ARRAY['wav'], false, 'Words', repeat('e', 64), repeat('f', 64), 'active', now())",
+    "INSERT INTO licensing_request (id, work_id, work_title, name, email, use, created_at, "
+    "updated_at) VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000c1', "
+    "'Night Drive', 'Ana', 'ana@site.test', 'film', now(), now())",
 ]
 
 

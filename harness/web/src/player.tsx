@@ -5,6 +5,7 @@
 // answers itself (modules/audio-player/tests/e2e/audio-player.spec.ts); YouTube's
 // API is its fake too. Sample words only.
 import "../../../themes/machined-light/tokens.css";
+import "../../../themes/new-release/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";
 import "./frame.css";
 
