@@ -95,6 +95,8 @@ PAIRS = (
     + [("color.focus", bg, 3.0) for bg in [*GROUNDS, "color.well", "color.field"]]
     + [("color.border-control", bg, 3.0) for bg in GROUNDS]
     + [("color.accent", bg, 3.0) for bg in GROUNDS]
+    # An off switch's knob on its track, as the kit draws them (kernel/tests/e2e/kit.spec.ts).
+    + [("color.text-strong", "color.border-control", 3.0)]
     + [("color.provider.google-words", "color.provider.google-fill", 4.5)]
     + [("color.provider.discord-words", "color.provider.discord-fill", 4.5)]
 )
