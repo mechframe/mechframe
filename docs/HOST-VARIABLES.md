@@ -340,6 +340,12 @@ YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded onl
 
 No host variables of its own.
 
+### `episodes` 0.1.0 (experimental)
+
+A page for each video a site puts out: its YouTube player, date, summary and what it's about.
+
+No host variables of its own.
+
 ### `featured` 0.2.8 (experimental)
 
 Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.

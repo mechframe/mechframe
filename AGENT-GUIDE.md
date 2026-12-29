@@ -39,6 +39,7 @@ You are an AI agent asked to build a website with MechFrame. This page is your f
 | Customers designing their own printed products | `print-on-demand` | `shop` alone |
 | Any money at all | `payments` | |
 | Visual work by discipline | `portfolio` | `blog` |
+| A page for each video the site puts out on YouTube | `episodes` | `featured` |
 | A profile per member or artist | `roster` | `pages` |
 
 Accounts are a cost: add member sign-up only when a picked module needs it.

@@ -216,6 +216,32 @@
       "conflicts": []
     },
     {
+      "id": "episodes",
+      "name": "Episodes",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "content",
+      "summary": "A page for each video a site puts out: its YouTube player, date, summary and what it's about.",
+      "use_when": [
+        "The site puts out videos on YouTube and wants a page and an address for each",
+        "A video is about something the site shows, such as a dish, a product or a release, and each should link to the other",
+        "Nothing may load from YouTube until a visitor presses Play"
+      ],
+      "avoid_when": [
+        "One player on the homepage lists the videos and none needs a page; use featured",
+        "The video is the work itself, credited to its artist; use portfolio",
+        "The site hosts its own video files; use media"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.3",
+        "modules": {
+          "media": ">=0.1.4 <0.3",
+          "embeds": "^0.1.3"
+        }
+      },
+      "conflicts": []
+    },
+    {
       "id": "featured",
       "name": "Featured",
       "version": "0.2.8",
