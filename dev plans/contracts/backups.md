@@ -129,3 +129,19 @@ Made while building it (decision 0126, the kernel's part):
 - **A module's `settle` may answer sentences,** what's left for a person to do, which `restore` prints with the kernel's own.
 - **An account on its way out at the copy gets its 14 days again,** and one whose address wasn't confirmed its 7: its person may have signed in, or confirmed, since. Without this the first hour after a restore would delete them.
 - **Go on** is on the Newsletter page and a "Needs you" item on the Dashboard, for whoever may send.
+
+Made while building the module's backend (decision 0127 has each one's why):
+
+- **Nothing in the store is ever written over,** so a store that locks what it holds takes every write. `erased.json` became one small sealed object for each account, and each version of a file has a name of its own.
+- **The site's image has the Postgres tools of 16, 17 and 18,** not one version to choose: Railway gives new databases 18 now, and a number nobody set would have been the first night's failure.
+- **More is written down:** each copy's name and how its files went, where each file's copy is and its hash, and whether staff were told (`backups_health`). A test that couldn't be run is a state of its own.
+- **`backups.watch`,** hourly, notices a night when nothing ran at all.
+- **A failed copy is tried again twice,** half an hour apart.
+- **`files --to-storage --copy <copy>`** puts back the files of another day. `python -m backups key` makes the key.
+- **`restore` runs the migrations the copy hadn't,** refuses a copy from newer code or a newer Postgres, and empties the database again if any step fails.
+- **Two more answers:** 409 `backups.no_copy`, for a test of a copy that failed, and 404 `backups.copy_not_found`.
+- **Every copy stays two days,** beside the 7, 4 and 3. With one kept a day, Back up now pressed after a mistake would have cleared that morning's copy, the last good one.
+- **CI builds a new site's image,** with this module in it, on `main`'s pushes, weekly and by hand (`e2e.yml`'s `site-image`): nothing built it before a host did.
+- **The admin's page is 0.1.1,** in the third PR, as licensing's was.
+
+Tried by hand on a new site made with `mechframe new`, 2026-12-29, against an S3 server of its own (versitygw) and Postgres 16: 302 files, one of 2 GiB, copied and the copy tested in 24 seconds, the worker's memory 129 MB over its start at its highest (the limit in §7 is 200 MB). The database was then dropped and every file deleted. `restore` took 3 seconds and `files --to-storage` 17, every file's bytes were the same, the site started, and it made and tested its next copy.

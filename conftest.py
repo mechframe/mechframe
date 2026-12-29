@@ -37,15 +37,16 @@ os.environ["CORS_ORIGINS"] = ""
 os.environ.setdefault("LOG_FORMAT", "text")
 # Storage is off unless a test turns it on (kernel/tests/test_storage.py), so a
 # local .env's real bucket and keys are never used. The tests' fake S3 (moto)
-# answers for this endpoint; it reads the variable once, on first import, and
-# .test is reserved, so a request that escaped it would reach no server.
+# answers for these endpoints, the site's storage and backups' second store; it
+# reads the variable once, on first import, and .test is reserved, so a request
+# that escaped it would reach no server.
 os.environ["STORAGE_ENDPOINT_URL"] = ""
 os.environ["STORAGE_ACCESS_KEY_ID"] = ""
 os.environ["STORAGE_SECRET_ACCESS_KEY"] = ""
 os.environ["STORAGE_BUCKET"] = ""
 os.environ["STORAGE_PUBLIC_BUCKET"] = ""
 os.environ["STORAGE_PUBLIC_URL"] = ""
-os.environ["MOTO_S3_CUSTOM_ENDPOINTS"] = "https://r2.mechframe.test"
+os.environ["MOTO_S3_CUSTOM_ENDPOINTS"] = "https://r2.mechframe.test,https://second.mechframe.test"
 # No app a test builds runs a worker of its own (JOBS_IN_WEB): the tests run
 # due jobs themselves (`Worker.run_due`, which kernel/tests/conftest.py's
 # client does after every request), so what a job did is there to check.
@@ -165,3 +166,21 @@ async def empty_database_url(server_url: str) -> AsyncIterator[str]:
     await _create(name)
     yield _with_database(server_url, name)
     await _drop(name)
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def postgres_tools(server_url: str) -> None:
+    """`pg_dump` and `pg_restore` of the test server's own version, which backups runs.
+    CI has them; a machine without them skips what needs them."""
+    from backups import dump
+    from backups.testing import connected
+
+    async with connected(server_url) as server:
+        major = await dump.major_version(server)
+    try:
+        for name in ("pg_dump", "pg_restore"):
+            await dump.tool(name, major)
+    except dump.WrongTools:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"Postgres {major}'s pg_dump and pg_restore aren't on this machine")

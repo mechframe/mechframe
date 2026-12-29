@@ -178,7 +178,7 @@ docs/plans/module-roadmap.md
 
 | Step | Status | PRs | Decisions | Note |
 | --- | --- | --- | --- | --- |
-| backups | In review | [#335](https://github.com/mechframe/mechframe/pull/335) | [0126](decisions/0126-recovery-hook.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on; the module's backend and its admin page follow |
+| backups | In review | [#335](https://github.com/mechframe/mechframe/pull/335) | [0126](decisions/0126-recovery-hook.md), [0127](decisions/0127-backups.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0, the module's backend and the command that brings a site back, and 0.1.1, its admin page |
 | mail-log | To do |  |  |  |
 | revisions | To do |  |  |  |
 

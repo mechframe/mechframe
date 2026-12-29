@@ -439,6 +439,12 @@ _SEED = [
     "INSERT INTO licensing_request (id, work_id, work_title, name, email, use, created_at, "
     "updated_at) VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000c1', "
     "'Night Drive', 'Ana', 'ana@site.test', 'film', now(), now())",
+    "INSERT INTO backups_copy (id, name, started_at, state) VALUES (gen_random_uuid(), "
+    "'20291229T081500000000Z-0a1b2c3d', now(), 'done')",
+    "INSERT INTO backups_file (bucket, key, etag, size, copied_at, stored_as, sha256) VALUES "
+    "('private', 'media/ana.png', 'e1', 1024, now(), 'files/private/0a1b/x', repeat('a', 64))",
+    "INSERT INTO backups_erased (user_id, erased_at) VALUES (gen_random_uuid(), now())",
+    "INSERT INTO backups_health (id, failing_since) VALUES (1, NULL)",
 ]
 
 
