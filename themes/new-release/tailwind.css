@@ -60,6 +60,7 @@
   --shadow-nav-current-focus: var(--mf-shadow-nav-current-focus);
   --shadow-tab-current-focus: var(--mf-shadow-tab-current-focus);
   --ease-out: var(--mf-motion-easing-out);
+  --ease-in-out: var(--mf-motion-easing-in-out);
   --ease-bounce: var(--mf-motion-easing-bounce);
   --spacing: var(--mf-space-1);
   --container-page: var(--mf-layout-container);
