@@ -1,5 +1,15 @@
 # Changelog: licensing
 
+## 0.1.1
+
+The staff's pages. The public's come in 0.1.2, so don't put an agreement in use on a public site before then.
+
+- Beats: the list, and an editor with the files, the makers' shares, the prices, a genre and moods of its own, a cover, and Put on sale, Schedule and Take off sale.
+- License types, Agreements with what a lawyer still has to write, Licenses sold with Resend, Refund and End license, and Requests.
+- Beats and License types say why nothing sells, each with the page that fixes it. `GET /admin/store` answers it.
+- The credit line in Settings, and Dashboard cards for requests waiting and for a buyer still owed a refund after a day.
+- One license and one request have an address of their own: `GET /admin/licenses/{id}` and `GET /admin/requests/{id}`.
+
 ## 0.1.0
 
 The backend (decision 0118, `dev plans/contracts/licensing.md`). The admin's pages come in 0.1.1 and the public's in 0.1.2.

@@ -65,7 +65,7 @@ export function LicensePanel({ license }: { license: License }) {
       </div>
       <div className="mf-licensing-row">
         <Pill tone={active ? "success" : "neutral"}>{active ? "Active" : "Ended"}</Pill>
-        {license.exclusive ? <Pill tone="accent">Exclusive</Pill> : null}
+        {license.exclusive ? <Pill tone="info">Exclusive</Pill> : null}
         {license.test ? <Pill tone="warning">Test mode</Pill> : null}
       </div>
       <dl className="mf-licensing-facts">

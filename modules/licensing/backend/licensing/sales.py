@@ -74,6 +74,8 @@ REFUND_WAITS = (
     *(timedelta(minutes=minutes) for minutes in (5, 20, 80, 320)),
     *(timedelta(days=1),) * 10,
 )
+#: A lost sale's refund has this long to go through before staff are told.
+OWED_AFTER = timedelta(days=1)
 LINK_SECONDS = 300
 LOCK_WAIT = "5s"
 _LOCK_NOT_AVAILABLE = "55P03"
@@ -924,6 +926,33 @@ async def requests_item(db: AsyncSession) -> attention.Item | None:
         "Read them",
         f"{service.ADMIN_REQUESTS}?status=new",
         permission=MANAGE_REQUESTS,
+    )
+
+
+async def owed_item(db: AsyncSession) -> attention.Item | None:
+    """The Dashboard's card while a lost sale's money isn't back a day after it was paid."""
+    owed = await db.scalar(
+        select(func.count())
+        .select_from(Sale)
+        .where(Sale.status == "lost", Sale.accepted_at < clock.now() - OWED_AFTER)
+    )
+    if not owed:
+        return None
+    return attention.Item(
+        "licensing.owed",
+        "danger",
+        (
+            "A buyer is still owed a refund"
+            if owed == 1
+            else f"{owed} buyers are still owed a refund"
+        ),
+        (
+            "They paid for an exclusive someone else had first, and Stripe hasn't sent their "
+            "money back. Refund it in Stripe: the site emails them once it's done."
+        ),
+        "Open Payments",
+        "/admin/payments",
+        permission="payments.settings.manage",
     )
 
 

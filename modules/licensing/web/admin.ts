@@ -66,7 +66,7 @@ export const STATE_WORDS: Record<Beat["state"], Said> = {
   draft: { tone: "neutral", words: "Draft" },
   scheduled: { tone: "info", words: "Scheduled" },
   for_sale: { tone: "success", words: "On sale" },
-  sold_exclusive: { tone: "accent", words: "Sold exclusively" },
+  sold_exclusive: { tone: "info", words: "Sold exclusively" },
   withdrawn: { tone: "neutral", words: "Off sale" },
 };
 

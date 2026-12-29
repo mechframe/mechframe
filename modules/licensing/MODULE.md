@@ -1,6 +1,6 @@
 # licensing
 
-Sells beats under license tiers. The contract is `dev plans/contracts/licensing.md`; decision 0118 records the module and what differs from the contract. **0.1.0 is the backend alone:** a site has nothing to show a buyer until 0.1.2, and nothing sells until an agreement written by a lawyer is made active.
+Sells beats under license tiers. The contract is `dev plans/contracts/licensing.md`; decision 0118 records the module and what differs from the contract. **0.1.1 is the backend and the staff's pages:** a site has nothing to show a buyer until 0.1.2, and nothing sells until an agreement written by a lawyer is put in use.
 
 ## What it does
 
@@ -18,6 +18,8 @@ Sells beats under license tiers. The contract is `dev plans/contracts/licensing.
 
 **Requests.** A form asks for a license for a film, a show, an ad or a game. Staff are told and answer by email; it sells and holds nothing. One that looks like spam is kept with its reason, and nobody is told.
 
+**The staff's pages,** under Beats in the admin's menu: the beats, each with an editor whose files go up by themselves and go on while other admin pages are used in the same tab; License types; Agreements, which list what a lawyer still has to write; Licenses sold, with their files, Resend, Refund and End license; and Requests. While nothing can be sold, Beats and License types say each thing in the way and link to the page that fixes it. Two people saving one beat at once are asked which words to keep.
+
 ## Use when / avoid when
 
 - Use when: a site sells beats or compositions under license tiers, some of them exclusive.
@@ -31,14 +33,15 @@ Sells beats under license tiers. The contract is `dev plans/contracts/licensing.
 - **Routes**, under `/api/licensing`:
   - public: `GET /works` (24 a page, by `genre`, `mood`, `key`, `bpm_min`, `bpm_max`), `GET /works/{slug}`, `POST /works/{slug}/agreement`, `POST /works/{slug}/checkout`, `POST /checkout/end`, `POST /requests`, `GET /licenses/{number}`, `GET /keys/{key}` and `POST /keys/{key}/files/{format}/link`;
   - signed in: `GET /mine`, and `POST /licenses/{license_id}/files/{format}/link` behind hook 9;
-  - staff: `/admin/works` with its files, `/admin/tiers`, `/admin/templates`, `/admin/licenses` and `/admin/requests`. `openapi.json` has each one's body and answer.
+  - staff: `/admin/store` (what's on offer, and why nothing sells), `/admin/works` with its files, `/admin/tiers`, `/admin/templates`, `/admin/licenses` and `/admin/requests`, each with one by id. `openapi.json` has each one's body and answer.
 - **Tables:** `licensing_work`, `_file`, `_price`, `_split`, `_tier`, `_template`, `_sale`, `_license` and `_request` (migration `licensing_0001`, branch `licensing`).
 - **Events:** emits `licensing.license.issued`, `licensing.work.sold_exclusive` and `licensing.request.received`; listens to `payments.checkout.completed`, `payments.checkout.expired`, `payments.refund.issued` and `auth.user.verified`.
 - **Email:** `licensing.ready`, `licensing.sold_already`. **Notifications:** `licensing.license_issued`, `licensing.request_received`.
-- **Jobs:** `licensing.agreement` (the PDF) and `licensing.delete_files`.
+- **Jobs:** `licensing.agreement` (the PDF), `licensing.refund` (a lost exclusive's payment, asked for again until it's back) and `licensing.delete_files`.
 - **Hooks:** lifecycle and taxonomy (`licensing_genre`, `licensing_mood`), entitlements (`licensing.license`), privacy, and the site's options.
 - **Permissions:** `licensing.work.add` (nobody by default: give it to artists), `licensing.work.manage` and `licensing.request.manage` (admin, editor), `licensing.tier.manage`, `licensing.license.read` and `licensing.license.manage` (admin).
-- **Slots and pages:** none yet.
+- **Pages:** `/admin/licensing/beats`, `/tiers`, `/agreements`, `/licenses` and `/requests`, each with one by id (or `/new`), on phones too. None for the public yet.
+- **Slots:** `nav.admin` (the Beats section) and `admin.settings.section` (the credit line). On the Dashboard: requests waiting, a buyer still owed a refund after a day, and two setup steps, the agreements in use and a beat on sale.
 - **Export and erase:** a person's licenses, checkouts and requests. Erasing deletes the requests and takes the names, address, agreement and PDF off what they bought. The beat, price, day and the agreement's hash stay, so an exclusive stays sold and a buyer's own copy can still be checked.
 
 ## Settings and env vars
@@ -51,7 +54,7 @@ The site's option is `Options(path="/beats")` in `app/site/options.py` (hook 12)
 
 `mechframe add licensing`, with payments, media and audio-player. Before the first sale:
 
-1. A lawyer writes both agreements, `lease` and `exclusive`, over the skeletons the migration adds, and staff make them active.
+1. A lawyer writes both agreements, `lease` and `exclusive`, over the skeletons the migration adds, and staff put them in use on Agreements.
 2. payments is connected and open, with the seller's name filled in.
 3. Both buckets have the CORS rule uploads need: PUT from the site's address, with `content-type` and `content-disposition`.
 
@@ -62,7 +65,7 @@ The site's option is `Options(path="/beats")` in `app/site/options.py` (hook 12)
 
 ## Known limits
 
-- No pages in 0.1.0: the links it mails and prints lead nowhere until 0.1.2, so don't make an agreement active on a public site before then.
+- No public pages yet: the links it mails and prints lead nowhere until 0.1.2, so don't put an agreement in use on a public site before then.
 - One beat a checkout, apart from the shop's cart.
 - Every payment is refunded whole. A part refunded in Stripe's dashboard leaves the license standing.
 - The shares are printed, never paid out.

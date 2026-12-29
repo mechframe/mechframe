@@ -4,10 +4,14 @@ request at its own address, and the Dashboard's cards."""
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from licensing import terms
+from licensing.models import Sale
+
+from kernel import Database, clock
 
 from .conftest import ADMIN, API, Browser, unique
 from .test_licensing_contract import a_role, code, request_for
@@ -169,3 +173,30 @@ async def test_the_dashboard_says_what_waits_and_what_to_set_up(browser: Browser
         assert {each["key"]: each["done"] for each in steps}["licensing.agreements"] is False
     finally:
         await browser.http.delete(f"{ADMIN}/tiers/{key}")
+
+
+async def test_the_dashboard_says_when_a_buyer_is_still_owed_a_refund(
+    browser: Browser, database: Database
+) -> None:
+    await browser.ready()
+    beat = await browser.beat()
+    begun = await browser.start(beat["slug"], "exclusive")
+
+    async def owed(since: timedelta) -> dict[str, Any] | None:
+        async with database.sessions() as db:
+            sale = await db.get_one(Sale, uuid.UUID(begun.purpose.partition(":")[2]))
+            sale.status, sale.accepted_at = "lost", clock.now() - since
+            await db.commit()
+        listed = (await browser.http.get("/api/kernel/admin/attention")).json()["items"]
+        return next((each for each in listed if each["key"] == "licensing.owed"), None)
+
+    # A refund has a day to go through by itself.
+    assert await owed(timedelta(hours=1)) is None
+    found = await owed(timedelta(hours=25))
+    assert found is not None
+    assert (found["what"], found["tone"]) == ("A buyer is still owed a refund", "danger")
+    assert found["action"]["to"] == "/admin/payments"
+    async with database.sessions() as db:
+        sale = await db.get_one(Sale, uuid.UUID(begun.purpose.partition(":")[2]))
+        sale.status = "refunded"
+        await db.commit()

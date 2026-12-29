@@ -299,7 +299,7 @@ export default function TiersAdmin() {
           {row.active ? (
             <Button
               size="small"
-              aria-label={`Take ${row.name} off offer`}
+              aria-label={`Take off offer: ${row.name}`}
               onClick={() => {
                 setRetiring(row);
               }}

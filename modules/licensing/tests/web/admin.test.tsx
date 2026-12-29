@@ -140,7 +140,7 @@ describe("License types", () => {
   it("asks before it takes one off offer", async () => {
     const sent = routed({ [`GET ${TIERS}`]: listed(), [`GET ${TEMPLATES}`]: templates(), [`DELETE ${TIERS}/basic`]: { status: 204 } });
     open("/admin/licensing/tiers");
-    await userEvent.click(await screen.findByRole("button", { name: "Take Basic off offer" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Take off offer: Basic" }));
     expect(calls(sent, "DELETE", `${TIERS}/basic`)).toHaveLength(0);
     await userEvent.click(within(await screen.findByRole("dialog", { name: "Take Basic off offer?" })).getByRole("button", { name: "Take off offer" }));
     expect(await screen.findByText("Basic is off offer.")).toBeInTheDocument();
