@@ -36,7 +36,7 @@ Use it when writers put videos and tracks from those four providers in pages and
 | CSP, all in `media` | `frame-src` `https://www.youtube-nocookie.com`, `https://w.soundcloud.com`, `https://open.spotify.com`, `https://bandcamp.com`; `script-src` `https://www.youtube.com` (the IFrame API); `img-src` `https://i.ytimg.com` (thumbnails) |
 
 **For a site's own pages** (`@/modules/embeds/public`, decision 0057):
-- `Embed` (`{link, words?}`): the player above;
+- `Embed` (`{link, words?, facade?, poster?}`): the player above. `facade="always"` (0.1.3) draws the facade until a press on every page, whatever the visitor allowed before and whatever CONSENT_MODE says, for a page that promises nothing loads until Play; `poster` is the address of the site's own picture behind the facade's words;
 - `EmbedFrame` (`{link, words?}`, 0.1.2): the provider's iframe alone, the same sandbox and title, sized by the same shapes, for a page that draws its own facade (a site's Listen in place of its player's controls). It draws nothing until `media` is granted, so the page's facade grants it, and nothing for a link that isn't a player. It never plays by itself, and unmounting it stops it, which is how a page takes turns with `audio-player` (`useExclusive`);
 - `VideoPlaylist` (`{items, autoplay?, onPlay?, ref?, label?}`), each item `{url, title, poster?}`, any YouTube link or a bare id;
 - `recognise(link)`, `wordsFor(embed, words)` and `youtubeId(link)`.

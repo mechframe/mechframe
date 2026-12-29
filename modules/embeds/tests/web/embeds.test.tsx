@@ -119,6 +119,91 @@ describe("Embed", () => {
   });
 });
 
+describe('Embed, waiting for a press every time (facade="always", 0.1.3)', () => {
+  const allowed = () => {
+    document.cookie = `${CONSENT_COOKIE}=media; Path=/; Max-Age=60; SameSite=Lax; Secure`;
+  };
+
+  it("draws the facade though media was granted before, then plays once pressed", async () => {
+    allowed();
+    renderWithKernel(<Embed link={VIDEO} words="Episode one" facade="always" />);
+    expect(document.querySelector("iframe")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Play: Episode one" }));
+    expect(screen.getByTitle("YouTube player: Episode one")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/aBcDeFgHiJk?autoplay=1",
+    );
+  });
+
+  it("draws the facade though the site asks no consent", async () => {
+    renderWithKernel(<Embed link={VIDEO} words="Episode one" facade="always" />, {
+      site: { consent: { mode: "off", categories: [] } },
+    });
+    expect(document.querySelector("iframe")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Play: Episode one" }));
+    expect(screen.getByTitle("YouTube player: Episode one")).toBeInTheDocument();
+  });
+
+  it("waits again for a link put in the played one's place", async () => {
+    allowed();
+    function Next() {
+      const [link, setLink] = useState(VIDEO);
+      return (
+        <>
+          <Embed link={link} words="An episode" facade="always" />
+          <button
+            type="button"
+            onClick={() => {
+              setLink("https://youtu.be/zYxWvUtSrQp");
+            }}
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLink(VIDEO);
+            }}
+          >
+            Back
+          </button>
+        </>
+      );
+    }
+    renderWithKernel(<Next />);
+    await userEvent.click(screen.getByRole("button", { name: "Play: An episode" }));
+    expect(screen.getByTitle("YouTube player: An episode")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(screen.getByRole("button", { name: "Play: An episode" })).toBeInTheDocument();
+    // Back to the one that was played: that Play was for then.
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("goes on loading with its page once media is granted when it isn't asked to wait", () => {
+    allowed();
+    renderWithKernel(<Embed link={VIDEO} words="Episode one" />);
+    expect(screen.getByTitle("YouTube player: Episode one")).toBeInTheDocument();
+  });
+});
+
+describe("Embed's poster (0.1.3)", () => {
+  it("draws the site's own picture behind the facade's words, only until the player", async () => {
+    renderWithKernel(<Embed link={VIDEO} words="Episode one" poster="https://files.example/one.webp" />);
+    const poster = document.querySelector(".mf-embed-facade img");
+    expect(poster).toHaveAttribute("src", "https://files.example/one.webp");
+    expect(poster).toHaveAttribute("alt", "");
+    await userEvent.click(screen.getByRole("button", { name: "Play: Episode one" }));
+    expect(document.querySelector(".mf-embed img")).toBeNull();
+  });
+
+  it("draws no picture without one", () => {
+    renderWithKernel(<Embed link={VIDEO} words="Episode one" />);
+    expect(document.querySelector(".mf-embed img")).toBeNull();
+  });
+});
+
 describe("EmbedFrame", () => {
   const TRACK = "https://exampleband.bandcamp.com/track/one-more-time#bandcamp-track=987654321";
 

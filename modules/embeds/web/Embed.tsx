@@ -8,7 +8,10 @@
  * The facade is the site's own: nothing loads from the provider until its
  * Play is clicked, which grants `media` for the site. The iframe never plays
  * by itself (WCAG 1.4.2), except a YouTube player just after that click.
- * Its shape is a class, never a style, for the CSP.
+ * Its shape is a class, never a style, for the CSP. With `facade="always"`
+ * (0.1.3) the facade waits for a press on every page, whatever was granted
+ * before, for a page that promises nothing loads until Play; `poster` is a
+ * picture of the site's own behind its words.
  *
  * `EmbedFrame` (0.1.2, `dev plans/contracts/bandcamp-player.md`) is the same
  * iframe alone, for a page that draws its own facade, such as a site's Listen
@@ -31,6 +34,11 @@ export type EmbedProps = {
   link: string;
   /** The writer's words; the kind's own ("A video on YouTube") when blank or the address. */
   words?: string;
+  /** `"once"`: the facade until `media` is granted, then the player with its
+   * page. `"always"`: the facade until a press here, on every page. */
+  facade?: "once" | "always";
+  /** The address of the site's own picture for the facade, never the provider's. */
+  poster?: string;
 };
 
 /** The player's address, playing at once when the visitor has just asked. */
@@ -39,10 +47,13 @@ function playing(found: Found, now: boolean): string {
   return `${found.player}${found.player.includes("?") ? "&" : "?"}autoplay=1`;
 }
 
-function Facade({ found, words, onPlay }: { found: Found; words: string; onPlay: () => void }) {
+type FacadeProps = { found: Found; words: string; poster?: string | undefined; onPlay: () => void };
+
+function Facade({ found, words, poster, onPlay }: FacadeProps) {
   const play = found.verb === "Listen" ? "Listen" : "Play";
   return (
-    <div className="mf-embed-facade">
+    <div className={poster ? "mf-embed-facade mf-embed-facade--poster" : "mf-embed-facade"}>
+      {poster ? <img className="mf-embed-poster" src={poster} alt="" /> : null}
       <p className="mf-embed-from">{found.name}</p>
       <p className="mf-embed-words">{words}</p>
       <Button variant="primary" icon="play" aria-label={`${play}: ${words}`} onClick={onPlay}>
@@ -96,15 +107,21 @@ export function EmbedFrame({ link, words = "" }: EmbedFrameProps) {
   );
 }
 
-export function Embed({ link, words = "" }: EmbedProps) {
-  // The link the visitor played: a link put in its place doesn't play by itself (CodeRabbit on #127).
-  const [asked, setAsked] = useState<string | null>(null);
+export function Embed({ link, words = "", facade = "once", poster }: EmbedProps) {
+  const [asked, setAsked] = useState(false);
+  // A link put in the played one's place doesn't play by itself (CodeRabbit on #127), and neither
+  // does the played one put back (Codex on #321): each waits for a Play of its own.
+  const [current, setCurrent] = useState(link);
+  if (link !== current) {
+    setCurrent(link);
+    setAsked(false);
+  }
   // A withdrawn grant forgets the Play, so a later grant doesn't start it (CodeRabbit on #127).
-  const { granted } = useConsent("media");
+  const { granted, grant } = useConsent("media");
   const [wasGranted, setWasGranted] = useState(granted);
   if (granted !== wasGranted) {
     setWasGranted(granted);
-    if (!granted) setAsked(null);
+    if (!granted) setAsked(false);
   }
   const found = recognise(link);
   if (!found) {
@@ -115,22 +132,25 @@ export function Embed({ link, words = "" }: EmbedProps) {
     );
   }
   const said = wordsFor(found, words);
+  const waiting = (
+    <Facade
+      found={found}
+      words={said}
+      poster={poster}
+      onPlay={() => {
+        setAsked(true);
+        grant();
+      }}
+    />
+  );
   return (
     <figure className={`mf-embed mf-embed--${found.shape}`}>
-      <ConsentGate
-        category="media"
-        fallback={(grant) => (
-          <Facade
-            found={found}
-            words={said}
-            onPlay={() => {
-              setAsked(link);
-              grant();
-            }}
-          />
+      <ConsentGate category="media" fallback={waiting}>
+        {facade === "always" && !asked ? (
+          waiting
+        ) : (
+          <Frame className="mf-embed-player" found={found} words={said} src={playing(found, asked)} />
         )}
-      >
-        <Frame className="mf-embed-player" found={found} words={said} src={playing(found, asked === link)} />
       </ConsentGate>
       <figcaption className="mf-embed-caption">
         <a href={link}>{said}</a>
