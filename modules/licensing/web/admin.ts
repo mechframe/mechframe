@@ -125,7 +125,7 @@ export function amountText(amount: number): string {
 
 /** A price field's words as minor units: "50", "49.99" and "$1,200" are read; anything else is null, "49,99" with it. */
 export function amountFrom(text: string): number | null {
-  const found = /^\$?(\d{1,7}|\d{1,3}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/.exec(text.trim());
+  const found = /^\$?(\d{1,7}|[1-9]\d{0,2}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/.exec(text.trim());
   if (!found) return null;
   const [, whole = "0", cents = ""] = found;
   return Number(whole.replace(/,/g, "")) * 100 + Number(cents.padEnd(2, "0"));

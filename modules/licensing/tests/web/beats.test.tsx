@@ -39,7 +39,7 @@ describe("the words", () => {
   it("reads prices, files, sizes and names as people write them", () => {
     expect([amountFrom("49.99"), amountFrom("$1,200"), amountFrom("50"), amountFrom("free"), amountFrom("1.999")]).toEqual([4999, 120000, 5000, null, null]);
     // A comma is read only where one marks thousands: 49,99 is no $4,999.
-    expect(["1,200.50", "$1,234,567", "49,99", "1,,2", "12,34,567", "1,2000", ",500"].map(amountFrom)).toEqual([120050, 123456700, null, null, null, null, null]);
+    expect(["1,200.50", "$1,234,567", "49,99", "1,,2", "12,34,567", "1,2000", ",500", "0,500"].map(amountFrom)).toEqual([120050, 123456700, null, null, null, null, null, null]);
     expect(filesOf(["wav", "stems", "mp3"])).toBe("WAV, stems and MP3");
     expect([sizeOf(900), sizeOf(48 * 1024 ** 2), sizeOf(1.5 * 1024 ** 3)]).toEqual(["1 KB", "48 MB", "1.5 GB"]);
     expect(priceOf({ price: 49900, per_work: true }, "usd")).toBe("Set per beat, from $499.00");
