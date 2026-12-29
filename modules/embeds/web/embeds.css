@@ -64,10 +64,11 @@
 }
 
 /* The site's own picture behind the facade's words, which sit on the surface
-   so they read over any picture. */
+   so they read over any picture. The picture rounds its own corners: with
+   `overflow: hidden` the shape would stay 16:9 and cut a long title's top
+   off on a phone, where the tile must grow with its words. */
 .mf-embed-facade--poster {
   position: relative;
-  overflow: hidden;
   justify-content: flex-end;
 }
 
@@ -87,6 +88,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: inherit;
 }
 
 .mf-embed-from {
