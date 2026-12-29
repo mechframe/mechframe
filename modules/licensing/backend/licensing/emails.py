@@ -31,13 +31,13 @@ EMAILS: dict[str, email.Template] = {
     "licensing.sold_already": email.Template(
         subject="Your payment for $beat is being refunded",
         text=(
-            "Someone else bought the exclusive license for $beat just before your payment "
-            "arrived, so we can't sell it to you. We've refunded your payment of $price in "
+            "Someone else's payment for the exclusive license for $beat reached us before "
+            "yours, so we can't sell it to you. We've refunded your payment of $price in "
             "full. Your bank may take a few days to show it.\n"
         ),
         html=(
-            "<p>Someone else bought the exclusive license for <strong>$beat</strong> just before "
-            "your payment arrived, so we can't sell it to you.</p>"
+            "<p>Someone else's payment for the exclusive license for <strong>$beat</strong> "
+            "reached us before yours, so we can't sell it to you.</p>"
             "<p>We've refunded your payment of $price in full. Your bank may take a few days to "
             "show it.</p>"
         ),

@@ -326,7 +326,7 @@ class Browser:
 
     async def upload(self, work_id: str, name: str, data: bytes | None = None) -> httpx.Response:
         """A file put in the bucket and kept as the beat's `name`: the answer to the last step."""
-        sent = data or FILES[name]
+        sent = FILES[name] if data is None else data
         given = await self.http.post(
             f"{ADMIN}/works/{work_id}/uploads",
             json={"format": name, "filename": f"night drive.{name}", "size": len(sent)},

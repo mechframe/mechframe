@@ -19,6 +19,7 @@ whose template isn't active sells nothing.
 
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
@@ -50,6 +51,8 @@ from licensing.models import (
     Work,
 )
 from licensing.schemas import Settings
+
+log = logging.getLogger(__name__)
 
 MODULE = "licensing"
 CONTENT_TYPE = "licensing.work"
@@ -192,7 +195,10 @@ class Shelf:
     #: The active, finished template of each key.
     templates: dict[str, Template]
     currency: str
+    #: The seller agreements name: empty when there's none, or none they can print.
     seller: str
+    #: Whether payments is connected and open to buyers.
+    open: bool
 
 
 async def shelf(db: AsyncSession) -> Shelf:
@@ -205,7 +211,11 @@ async def shelf(db: AsyncSession) -> Shelf:
         if not terms.unfinished(each.body)
     }
     seller = (await payments.seller(db)).name.strip()
-    return Shelf(tiers, templates, await payments.currency(db), seller)
+    if not terms.one_line(seller) or terms.undrawable(seller):
+        log.warning("licensing: agreements can't print payments' seller name, so nothing sells")
+        seller = ""
+    open_ = await payments.connected(db) and await payments.is_open(db)
+    return Shelf(tiers, templates, await payments.currency(db), seller, open_)
 
 
 def price_of(tier: Tier, parts: Parts) -> int | None:
@@ -226,7 +236,9 @@ def for_sale(work: Work) -> bool:
 
 
 def can_sell(work: Work, parts: Parts, tier: Tier, on: Shelf) -> bool:
-    """Whether `tier` of this beat can be bought now."""
+    """Whether `tier` of this beat can be sold now. Whether payments is open is
+    asked apart (`Shelf.open`): staff may place a test order while it's closed,
+    and `payments.start` is what refuses anyone else."""
     return (
         for_sale(work)
         and not is_held(work)
@@ -246,7 +258,7 @@ def _offers(work: Work, parts: Parts, on: Shelf) -> list[dict[str, Any]]:
             "price": price_of(tier, parts),
             "files": list(tier.files),
             "exclusive": tier.exclusive,
-            "available": can_sell(work, parts, tier, on),
+            "available": on.open and can_sell(work, parts, tier, on),
         }
         for tier in on.tiers
     ]
@@ -753,16 +765,19 @@ async def add_file(
 ) -> None:
     """The upload kept as the beat's file of its format, in place of the last
     one: whoever holds a license downloads the new one from then on."""
+    ticket = uuid_of(upload_id, "upload_id")
+    # Asked before it lands: a file finished for something else would be nobody's.
+    key = await uploads.key_of(db, ticket, module=MODULE, by=by)
+    matched = _KEY.fullmatch(key) if key else None
+    if key and (matched is None or (matched[1], matched[2]) != (str(work.id), name)):
+        raise Problem("kernel.upload_mismatch", 422, "That upload was for something else.")
     landed = await uploads.finish(
         db,
-        uuid_of(upload_id, "upload_id"),
+        ticket,
         module=MODULE,
         by=by,
         looks_like=lambda start: looks_like(name, start),
     )
-    matched = _KEY.fullmatch(landed.key)
-    if matched is None or (matched[1], matched[2]) != (str(work.id), name):
-        raise Problem("kernel.upload_mismatch", 422, "That upload was for something else.")
     old = await db.scalar(select(File).where(File.work_id == work.id, File.format == name))
     if old is not None:
         await drop(db, [old])

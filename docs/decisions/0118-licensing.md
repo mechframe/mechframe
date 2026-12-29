@@ -4,7 +4,7 @@
 - **Status:** Decided; applied with its PR. The owner approved `dev plans/contracts/licensing.md` with changes: three licenses only, no limits on use, one beat a checkout, and a "request a license" form in the first version. What differs from the contract is below.
 - **Context:** The site sells beats. Each sale is a contract, so what a buyer accepted has to be provable years later, whatever staff edit since, and an exclusive can be sold once. payments' events come at least once and in any order (decision 0036).
 - **Decision:**
-  1. **What's accepted is what's sold.** The agreement is rendered for the buyer and answered with its SHA-256. The checkout renders it again and refuses another hash, then keeps the words. The license copies them; nothing is rendered after the payment, and the PDF is made once.
+  1. **What's accepted is what's sold.** The agreement is rendered for the buyer and answered with its SHA-256. The checkout renders it again and refuses another hash, then keeps the words. The license copies them, with the beat's title as it was. Nothing is filled in again after the payment: a job makes the PDF once, from the words kept.
   2. **A template is filled, never run:** `{{ field }}` by name, in one pass, each value on one line. No template language. A `[LAWYER: …]` mark keeps it from being made active.
   3. **Tiers and templates are versioned rows.** A save adds a version, and a partial unique index keeps one active for each key. There's no column for a limit on use.
   4. **An exclusive locks its beat** (`FOR UPDATE`, a lease `FOR SHARE`) and holds it for payments' 31 minutes. The first payment heard wins; a partial unique index is the last guard; the loser's sale is `lost`, refunded in full.

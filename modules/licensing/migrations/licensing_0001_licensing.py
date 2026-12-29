@@ -207,6 +207,9 @@ def upgrade() -> None:
         sa.UniqueConstraint("key", "version", name=op.f("uq_licensing_template_key")),
     )
     op.create_index(
+        "ix_licensing_template_created_by", "licensing_template", ["created_by"], unique=False
+    )
+    op.create_index(
         "uq_licensing_template_active",
         "licensing_template",
         ["key"],
@@ -246,6 +249,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_licensing_tier")),
         sa.UniqueConstraint("key", "version", name=op.f("uq_licensing_tier_key")),
     )
+    op.create_index("ix_licensing_tier_created_by", "licensing_tier", ["created_by"], unique=False)
     op.create_index(
         "uq_licensing_tier_active",
         "licensing_tier",
@@ -386,6 +390,7 @@ def upgrade() -> None:
     op.create_index(
         "ix_licensing_request_status", "licensing_request", ["status", "created_at"], unique=False
     )
+    op.create_index("ix_licensing_request_work_id", "licensing_request", ["work_id"], unique=False)
     op.create_table(
         "licensing_sale",
         sa.Column("id", sa.UUID(), nullable=False),
@@ -442,6 +447,10 @@ def upgrade() -> None:
         sa.UniqueConstraint("checkout_id", name=op.f("uq_licensing_sale_checkout_id")),
     )
     op.create_index("ix_licensing_sale_email", "licensing_sale", ["email"], unique=False)
+    op.create_index(
+        "ix_licensing_sale_template_id", "licensing_sale", ["template_id"], unique=False
+    )
+    op.create_index("ix_licensing_sale_tier_id", "licensing_sale", ["tier_id"], unique=False)
     op.create_index("ix_licensing_sale_user_id", "licensing_sale", ["user_id"], unique=False)
     op.create_index("ix_licensing_sale_work_id", "licensing_sale", ["work_id"], unique=False)
     op.create_table(
@@ -578,8 +587,11 @@ def downgrade() -> None:
     op.drop_table("licensing_split")
     op.drop_index("ix_licensing_sale_work_id", table_name="licensing_sale")
     op.drop_index("ix_licensing_sale_user_id", table_name="licensing_sale")
+    op.drop_index("ix_licensing_sale_tier_id", table_name="licensing_sale")
+    op.drop_index("ix_licensing_sale_template_id", table_name="licensing_sale")
     op.drop_index("ix_licensing_sale_email", table_name="licensing_sale")
     op.drop_table("licensing_sale")
+    op.drop_index("ix_licensing_request_work_id", table_name="licensing_request")
     op.drop_index("ix_licensing_request_status", table_name="licensing_request")
     op.drop_index("ix_licensing_request_email", table_name="licensing_request")
     op.drop_table("licensing_request")
@@ -596,10 +608,12 @@ def downgrade() -> None:
     op.drop_index(
         "uq_licensing_tier_active", table_name="licensing_tier", postgresql_where=sa.text("active")
     )
+    op.drop_index("ix_licensing_tier_created_by", table_name="licensing_tier")
     op.drop_table("licensing_tier")
     op.drop_index(
         "uq_licensing_template_active",
         table_name="licensing_template",
         postgresql_where=sa.text("active"),
     )
+    op.drop_index("ix_licensing_template_created_by", table_name="licensing_template")
     op.drop_table("licensing_template")

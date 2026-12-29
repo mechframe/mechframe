@@ -99,7 +99,8 @@ export interface paths {
         /**
          * End Checkout
          * @description Back from Stripe's page: that checkout ended, and the beat it held free
-         *     again. Any other key: 204 and nothing.
+         *     again once Stripe has ended it. 204 also when Stripe wouldn't, or can't be
+         *     reached (the hold then runs out by itself), and for a key nobody has.
          */
         post: operations["end_checkout_api_licensing_checkout_end_post"];
         delete?: never;

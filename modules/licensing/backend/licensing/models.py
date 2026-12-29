@@ -136,6 +136,7 @@ class Template(Base):
         UniqueConstraint("key", "version"),
         CheckConstraint("version >= 1", name="version_positive"),
         CheckConstraint(f"char_length(body) <= {MAX_TEXT}", name="body_length"),
+        Index("ix_licensing_template_created_by", "created_by"),
         Index("uq_licensing_template_active", "key", unique=True, postgresql_where=text("active")),
     )
 
@@ -157,6 +158,7 @@ class Tier(Base):
         CheckConstraint(f"price BETWEEN 1 AND {MAX_AMOUNT}", name="price_range"),
         CheckConstraint("cardinality(files) >= 1", name="has_files"),
         CheckConstraint("buyer_share BETWEEN 0 AND 100", name="buyer_share_range"),
+        Index("ix_licensing_tier_created_by", "created_by"),
         Index("uq_licensing_tier_active", "key", unique=True, postgresql_where=text("active")),
     )
 
@@ -211,6 +213,8 @@ class Sale(Base):
     __table_args__ = (
         CheckConstraint(_one_of("status", SALE_STATUSES), name="status_known"),
         Index("ix_licensing_sale_work_id", "work_id"),
+        Index("ix_licensing_sale_tier_id", "tier_id"),
+        Index("ix_licensing_sale_template_id", "template_id"),
         Index("ix_licensing_sale_user_id", "user_id"),
         Index("ix_licensing_sale_email", "email"),
     )
@@ -240,7 +244,7 @@ class Sale(Base):
     #: The words accepted and their hash: the license is issued with these, never rendered again.
     body: Mapped[str | None] = mapped_column(Text)
     body_hash: Mapped[str] = mapped_column(String(64))
-    #: The tier and the shares as they were accepted.
+    #: The beat's title, the tier and the shares as they were accepted.
     terms: Mapped[dict[str, Any]] = mapped_column(JSONB)
     accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     accepted_ip: Mapped[str | None] = mapped_column(String(64))
@@ -299,6 +303,7 @@ class Request(Base):
         CheckConstraint(_one_of("status", REQUEST_STATUSES), name="status_known"),
         CheckConstraint(f"char_length(message) <= {MAX_MESSAGE}", name="message_length"),
         Index("ix_licensing_request_status", "status", "created_at"),
+        Index("ix_licensing_request_work_id", "work_id"),
         Index("ix_licensing_request_email", "email"),
     )
 

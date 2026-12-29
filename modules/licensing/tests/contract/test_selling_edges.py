@@ -14,7 +14,7 @@ from licensing.entitlements import Licenses
 from licensing.models import Sale, Work
 from sqlalchemy import select
 
-from kernel import Database, clock
+from kernel import Database, Problem, clock
 from kernel import privacy as kernel_privacy
 from kernel.entitlements import Subject
 
@@ -217,8 +217,9 @@ async def test_lists_page_without_losing_or_repeating_one(
     ):
         found = await _walk(browser, path, name)
         assert wanted <= set(found)
-    ids = await _walk(browser, f"{ADMIN}/licenses", "id")
-    assert len(ids) == len(set(ids))
+        # Other tests' rows are here too, so it's each row's id that shows a repeat.
+        ids = await _walk(browser, path, "id")
+        assert len(ids) == len(set(ids)) == len(found)
     bad = await browser.http.get(f"{API}/works", params={"cursor": "nonsense"})
     assert bad.status_code == 422
 
@@ -306,7 +307,7 @@ async def test_a_big_file_goes_in_parts_and_an_upload_can_be_given_up(browser: B
 
 
 async def test_a_file_sent_for_one_beat_cant_land_on_another(browser: Browser) -> None:
-    from .conftest import FILES, put
+    from .conftest import FILES, STORAGE, put, stored
 
     await browser.ready()
     first, second = await browser.beat(publish=False), await browser.beat(publish=False)
@@ -316,10 +317,17 @@ async def test_a_file_sent_for_one_beat_cant_land_on_another(browser: Browser) -
             await browser.http.post(f"{ADMIN}/works/{first['id']}/uploads", json=start)
         ).json()
         await put(ticket, FILES["mp3"])
+        before = stored(STORAGE["STORAGE_BUCKET"], f"licensing/{first['id']}/")
         landed = await browser.http.post(
             f"{ADMIN}/works/{work['id']}/files", json={"upload_id": ticket["id"], "format": name}
         )
         assert code(landed) == (422, "kernel.upload_mismatch")
+        # Nothing landed that no row names, and the ticket still works where it belongs.
+        assert stored(STORAGE["STORAGE_BUCKET"], f"licensing/{first['id']}/") == before
+        right = await browser.http.post(
+            f"{ADMIN}/works/{first['id']}/files", json={"upload_id": ticket["id"], "format": "mp3"}
+        )
+        assert right.status_code == 201, right.text
 
 
 async def test_an_old_or_impossible_license_or_agreement_isnt_saved(browser: Browser) -> None:
@@ -366,3 +374,110 @@ async def test_two_refunds_at_once_send_the_money_back_once(browser: Browser) ->
     await browser.run_jobs()
     assert [each["amount"] for each in (await browser._made())["refunds"]] == [4999]
     assert (await browser.licenses(beat["title"]))[0]["status"] == "revoked"
+
+
+# --- the review of #319 --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("tier", ["basic", "exclusive"])
+async def test_a_beat_renamed_before_the_payment_is_sold_under_the_name_accepted(
+    browser: Browser, tier: str
+) -> None:
+    await browser.ready()
+    beat = await browser.beat()
+    begun = await browser.start(beat["slug"], tier)
+    renamed = await browser.http.patch(
+        f"{ADMIN}/works/{beat['id']}",
+        json={"version": beat["version"], "title": f"Renamed {unique()}"},
+    )
+    assert renamed.status_code == 200, renamed.text
+    await browser.pay(begun)
+    assert [each["beat"] for each in await browser.licenses(beat["title"])] == [beat["title"]]
+    subjects = [each["subject"] for each in await browser.mail(begun.email)]
+    assert f"Your license for {beat['title']}" in subjects
+
+
+async def test_a_seller_name_no_agreement_can_print_sells_nothing(browser: Browser) -> None:
+    await browser.ready()
+    beat = await browser.beat()
+    await browser._money(seller_name="山田 Music")
+    shown = (await browser.http.get(f"{API}/works/{beat['slug']}")).json()
+    assert not any(each["available"] for each in shown["tiers"])
+    assert code(await browser.read(beat["slug"], "basic")) == (409, "licensing.unavailable")
+    await browser._money(seller_name="Vibrant Mindz")
+
+
+async def test_while_payments_are_closed_no_license_is_offered(browser: Browser) -> None:
+    await browser.ready()
+    beat = await browser.beat()
+    where = f"{API}/works/{beat['slug']}"
+    await browser._money(open=False)
+    shown = (await browser.http.get(where)).json()
+    assert not any(each["available"] for each in shown["tiers"])
+    # Staff who may place a test order still can: that's payments' own rule.
+    await browser.start(beat["slug"])
+    await browser._money(open=True)
+    assert all(each["available"] for each in (await browser.http.get(where)).json()["tiers"])
+
+
+async def test_a_malformed_checkout_key_is_refused_and_an_unknown_one_is_not(
+    browser: Browser,
+) -> None:
+    for key, wanted in (("not a key, but long enough", 422), ("x" * 32, 204)):
+        ended = await browser.http.post(f"{API}/checkout/end", json={"key": key})
+        assert ended.status_code == wanted, ended.text
+
+
+async def test_an_agreement_whose_job_failed_leaves_no_second_file(
+    browser: Browser, database: Database
+) -> None:
+    from licensing.models import License
+
+    from .conftest import STORAGE, stored
+
+    await browser.ready()
+    beat = await browser.beat()
+    sold = await browser.stranger().buy(beat["slug"])
+    ident = uuid.UUID((await browser.licenses(beat["title"]))[0]["id"])
+    async with database.sessions() as db:
+        found = await db.get(License, ident)
+        assert found is not None
+        found.pdf_key = None
+        await db.flush()
+        await sales.agreement_key(db, ident)
+        await db.rollback()  # the file was put, and the row never kept
+    assert len(stored(STORAGE["STORAGE_BUCKET"], f"licensing/agreements/{ident}")) == 1
+    # Erased while no row names it: the file goes all the same.
+    async with database.sessions() as db:
+        found = await db.get(License, ident)
+        assert found is not None
+        found.pdf_key = None
+        await db.flush()
+        person = kernel_privacy.Subject(user_id=uuid.uuid4(), email=sold.email)
+        await privacy.delete_user_data(db, person)
+        await db.commit()
+    await browser.run_jobs()
+    assert stored(STORAGE["STORAGE_BUCKET"], f"licensing/agreements/{ident}") == []
+
+
+async def test_a_license_ended_since_it_was_read_gives_no_link(
+    browser: Browser, database: Database
+) -> None:
+    await browser.ready()
+    beat = await browser.beat()
+    await browser.buy(beat["slug"])
+    ident = (await browser.licenses(beat["title"]))[0]["id"]
+    async with database.sessions() as db:
+        held = await sales.get(db, uuid.UUID(ident))
+        ended = await browser.http.post(f"{ADMIN}/licenses/{ident}/revoke")
+        assert ended.status_code in (200, 204), ended.text
+        with pytest.raises(Problem) as refused:
+            await sales.link(db, held, "wav")
+    assert refused.value.code == "licensing.revoked"
+
+
+async def test_the_site_can_give_the_stores_path() -> None:
+    import licensing
+    from licensing.options import Options
+
+    assert licensing.SITE_OPTIONS is Options

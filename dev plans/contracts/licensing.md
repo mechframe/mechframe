@@ -2,7 +2,7 @@
 feature: The licensing module, the beat store: beats sold under license tiers, each sale with its own agreement, private files and a public check page
 status: approved
 approved: 2026-12-28, the owner, with the answers in §8
-plan: `docs/plans/vibrant-mindz-module-plan.md` §6; `skills/beat-license-generator/SKILL.md`; the scaffold `modules/_licensing/`
+plan: `docs/plans/vibrant-mindz-module-plan.md` §6; `skills/beat-license-generator/SKILL.md`; built in `modules/licensing/`
 pr: —
 ---
 
@@ -27,6 +27,7 @@ A visitor hears a tagged beat, picks a license, reads the exact agreement, pays,
 | `GET /works`, `GET /works/{slug}` | public | Beats for sale, filtered by genre, mood, key and BPM range; one beat with its tiers |
 | `POST /works/{slug}/agreement` | public, rate-limited | `{tier, legal_name, artist_name}` → `{text, hash}`, the agreement as it would be sold |
 | `POST /works/{slug}/checkout` | public, rate-limited | The same and `{email, hash, accepted: true}` → `{url}`. 409 `licensing.unavailable`; 409 `licensing.terms_changed` when the hash isn't today's |
+| `POST /checkout/end` | public, rate-limited | `{key}`, from Stripe's Back link → 204: that checkout ended early and its hold given back, once Stripe has ended it |
 | `POST /requests` | public, rate-limited | `{work, name, email, company, use, project, budget, message}` → 202: a license asked for. `use` is `film`, `tv`, `ad`, `game` or `other` |
 | `GET /licenses/{license_id}` | public, rate-limited | Beat, tier, artist name, date and status only; one 404 for unknown and malformed |
 | `GET /mine` | signed in | The person's licenses |
@@ -53,11 +54,11 @@ A visitor hears a tagged beat, picks a license, reads the exact agreement, pays,
 
 ## 3. Data
 
-Branch `licensing`, `licensing_0001`. Every id is a UUID; times are UTC.
+Branch `licensing`, `licensing_0001`. Every row's id is a UUID (a license also has a public number, below); times are UTC.
 
 | Table | Holds |
 | --- | --- |
-| `licensing_work` | slug, title, BPM, key, owner, cover, `status` (`draft`, `for_sale`, `sold_exclusive`, `withdrawn`), `held_until`, `held_by` |
+| `licensing_work` | slug, title, BPM, key, owner, cover, the kernel's lifecycle columns, `sold_exclusive_at`, `held_until`, `held_by`; the state staff see (`draft`, `scheduled`, `for_sale`, `sold_exclusive`, `withdrawn`) is worked out from them |
 | `licensing_file` | work, format (`preview`, `mp3`, `wav`, `stems`), storage key, size; unique by work and format |
 | `licensing_tier`, `licensing_template` | key and version (unique together), the terms or the text, active |
 | `licensing_price` | work, tier key, price: a beat's own price, when it isn't the tier's |

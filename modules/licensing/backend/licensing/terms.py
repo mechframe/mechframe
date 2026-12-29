@@ -135,6 +135,8 @@ def render(text: str, values: Mapping[str, str]) -> str:
             raise TemplateProblem(f"The agreement needs {name}, and there's none.")
         if not one_line(value):
             raise TemplateProblem(f"{name} has to stay on one line.")
+        if missing := undrawable(value):
+            raise TemplateProblem(f"{name} has characters the PDF can't print: {missing}")
         return unicodedata.normalize("NFC", value)
 
     return FIELD.sub(fill, _lines(text))

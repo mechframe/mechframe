@@ -6,10 +6,11 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from kernel import Answer, Id, When
 from kernel.bot import BotProof
+from licensing import terms
 from licensing.models import (
     MAX_AMOUNT,
     MAX_BPM,
@@ -31,6 +32,7 @@ Use = Literal["film", "tv", "ad", "game", "other"]
 RequestStatus = Literal["new", "answered", "closed"]
 WorkState = Literal["draft", "scheduled", "for_sale", "sold_exclusive", "withdrawn"]
 
+CHECKOUT_KEY = r"^[A-Za-z0-9_-]{20,64}$"
 KEY_NAME = r"^[a-z][a-z0-9_-]{0,39}$"
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=MAX_SLUG)]
 Term = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=80)]
@@ -45,6 +47,16 @@ class Settings(BaseModel):
 
     #: The credit every agreement prints. Empty: "Produced by" and the beat's makers.
     credit_line: str = Field(default="", max_length=MAX_NAME)
+
+    @field_validator("credit_line")
+    @classmethod
+    def _printable(cls, value: str) -> str:
+        value = value.strip()
+        if not terms.one_line(value):
+            raise ValueError("Keep it on one line.")
+        if missing := terms.undrawable(value):
+            raise ValueError(f"The agreement can't print {missing}. Write it another way.")
+        return value
 
 
 class _Body(BaseModel):
@@ -68,7 +80,7 @@ class BeatCheckoutIn(AgreementIn):
 
 
 class BeatCheckoutEnd(_Body):
-    key: str = Field(min_length=20, max_length=64)
+    key: str = Field(pattern=CHECKOUT_KEY)
 
 
 class RequestIn(_Body):

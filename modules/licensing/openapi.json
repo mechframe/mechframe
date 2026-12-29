@@ -325,7 +325,7 @@
     "/api/licensing/checkout/end": {
       "post": {
         "summary": "End Checkout",
-        "description": "Back from Stripe's page: that checkout ended, and the beat it held free\nagain. Any other key: 204 and nothing.",
+        "description": "Back from Stripe's page: that checkout ended, and the beat it held free\nagain once Stripe has ended it. 204 also when Stripe wouldn't, or can't be\nreached (the hold then runs out by itself), and for a key nobody has.",
         "operationId": "end_checkout_api_licensing_checkout_end_post",
         "requestBody": {
           "content": {
@@ -2776,8 +2776,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "maxLength": 64,
-            "minLength": 20,
+            "pattern": "^[A-Za-z0-9_-]{20,64}$",
             "title": "Key"
           }
         },

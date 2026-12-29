@@ -28,6 +28,7 @@ from kernel import (
 from licensing import sales, service
 from licensing.models import MAX_BPM, MIN_BPM, Work
 from licensing.schemas import (
+    CHECKOUT_KEY,
     KEY_NAME,
     AdminBeat,
     AdminBeats,
@@ -79,7 +80,7 @@ MANAGE = require_permission(sales.MANAGE)
 REQUESTS = require_permission(sales.MANAGE_REQUESTS)
 
 _SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
-Key = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{20,64}$")]
+Key = Annotated[str, Path(pattern=CHECKOUT_KEY)]
 KeyName = Annotated[str, Path(pattern=KEY_NAME)]
 Cursor = Annotated[str | None, Query(max_length=120)]
 KEY_LIMIT = "20/10m"
@@ -207,7 +208,8 @@ async def checkout(
 )
 async def end_checkout(body: BeatCheckoutEnd, db: AsyncSession = Depends(get_db)) -> Response:
     """Back from Stripe's page: that checkout ended, and the beat it held free
-    again. Any other key: 204 and nothing."""
+    again once Stripe has ended it. 204 also when Stripe wouldn't, or can't be
+    reached (the hold then runs out by itself), and for a key nobody has."""
     await sales.end_checkout(db, body.key)
     await db.commit()
     return Response(status_code=204)

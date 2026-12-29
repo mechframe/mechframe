@@ -166,6 +166,7 @@ async def _drawn(
         log.error("licensing: %s's agreement can't be written: %s", tier.key, problem)
         raise _unavailable() from None
     frozen = {
+        "title": work.title,
         "tier": tier.key,
         "tier_version": tier.version,
         "name": tier.name,
@@ -388,7 +389,7 @@ async def _lose(db: AsyncSession, sale: Sale, work: Work) -> None:
             db,
             "licensing.sold_already",
             sale.email,
-            {"beat": work.title, "price": service.money(sale.amount, sale.currency)},
+            {"beat": sale.terms["title"], "price": service.money(sale.amount, sale.currency)},
         )
 
 
@@ -400,7 +401,7 @@ async def _issue(db: AsyncSession, sale: Sale, work: Work) -> License:
         public_id=terms.new_license_id(),
         sale_id=sale.id,
         work_id=work.id,
-        work_title=work.title,
+        work_title=sale.terms["title"],
         user_id=sale.user_id,
         email=sale.email,
         legal_name=sale.legal_name,
@@ -532,6 +533,12 @@ def _storage_off() -> Problem:
     return Problem("kernel.storage_off", 503, "This site's files can't be reached right now.")
 
 
+def _pdf_key(found: License) -> str:
+    """Always the same for a license, so a try whose row was never kept leaves
+    a file the next try, or an erasure, finds."""
+    return f"licensing/agreements/{found.id}/agreement.pdf"
+
+
 async def agreement_key(db: AsyncSession, license_id: uuid.UUID) -> str | None:
     """Where the license's PDF is, made and kept the first time it's asked for
     and never again. None for an erased buyer's."""
@@ -550,7 +557,7 @@ async def agreement_key(db: AsyncSession, license_id: uuid.UUID) -> str | None:
             issued=_day(found.issued_at),
             check_url=_check_url(found),
         )
-        key = f"licensing/agreements/{found.id}/{secrets.token_hex(16)}"
+        key = _pdf_key(found)
         await storage.put(
             key, made, content_type="application/pdf", filename=f"{found.public_id}.pdf"
         )
@@ -565,7 +572,9 @@ def held_files(found: License) -> list[str]:
 
 async def link(db: AsyncSession, found: License, name: str) -> dict[str, str]:
     """A signed link to one of the license's files: 410 `licensing.revoked` once
-    it's ended, 404 for a file it doesn't come with."""
+    it's ended, 404 for a file it doesn't come with. The license is locked and
+    read again first: one a refund has ended since gives no link."""
+    await db.refresh(found, with_for_update=True)
     if found.status != "active":
         raise Problem(
             "licensing.revoked", 410, "This license was refunded or ended, so its files are closed."
@@ -958,7 +967,7 @@ async def forget(db: AsyncSession, user_id: uuid.UUID, address: str) -> None:
             select(License).where(_theirs(License, user_id, address)).with_for_update()
         )
     )
-    gone = [each.pdf_key for each in held if each.pdf_key]
+    gone = [_pdf_key(each) for each in held if each.body is not None]
     for each in held:
         each.user_id = each.email = each.legal_name = each.artist_name = None
         each.body = each.pdf_key = None

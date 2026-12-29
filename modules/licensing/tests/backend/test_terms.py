@@ -9,6 +9,8 @@ import re
 
 import pytest
 from licensing import terms
+from licensing.schemas import Settings
+from pydantic import ValidationError
 from pypdf import PdfReader
 
 VALUES = {
@@ -121,6 +123,11 @@ def test_the_pdf_says_what_was_sold() -> None:
         "December 28, 2026",
     ):
         assert wanted in words
+    # Every word of the agreement, whatever lines it's broken into.
+    for block in text.split("\n\n"):
+        for line in block.splitlines():
+            said = re.sub(r"\s+", " ", line.removeprefix("## ")).strip()
+            assert said in words
     # The long hash may wrap: compare it without the line's break.
     assert terms.digest(text) in words.replace(" ", "")
 
@@ -136,6 +143,18 @@ def test_the_pdf_prints_markup_as_words_and_fetches_nothing() -> None:
 def test_letters_the_pdf_cant_draw_are_named() -> None:
     assert terms.undrawable("Zoë Łukasz, Дмитрий, Ωmega") == ""
     assert terms.undrawable("Ada 山田 山") == "山田"
+
+
+def test_a_fact_the_pdf_cant_print_makes_no_agreement() -> None:
+    with pytest.raises(terms.TemplateProblem, match="licensor"):
+        terms.render("From {{ licensor }}", VALUES | {"licensor": "山田 Music"})
+
+
+@pytest.mark.parametrize("line", ["Prod. by\nAda", "Prod.\u2028Ada", "Prod.\tAda", "山田"])
+def test_a_credit_line_no_agreement_can_print_isnt_saved(line: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(credit_line=line)
+    assert Settings(credit_line=" Prod. by Zoë ").credit_line == "Prod. by Zoë"
 
 
 def test_a_long_agreement_takes_as_many_pages_as_it_needs() -> None:
