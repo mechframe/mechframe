@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/events/licensing.work.sold_exclusive.v1.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "work_id": {
+      "format": "uuid",
+      "title": "Work Id",
+      "type": "string"
+    },
+    "license_id": {
+      "format": "uuid",
+      "title": "License Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "work_id",
+    "license_id"
+  ],
+  "title": "licensing.work.sold_exclusive (v1)",
+  "type": "object"
+}

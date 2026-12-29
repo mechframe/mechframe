@@ -58,6 +58,9 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `module-idea-scorer` | Scores a new module idea for reuse and effort against `catalog.json` and the list of sites | 2026-11-13 | No |
 | `picks-to-build-plan` | Turns a Must / Want / Later picks table into dependency-ordered waves, each proven on a real site: flags a Must that needs a Later, hooks the Musts imply, and the large modules where the time goes. Done by hand on 2026-11-13 for the module roadmap | 2026-11-13 | No |
 | `claude-project-handoff` | Exports a claude.ai project (its docs, picks, account skills and decisions) into a local repo's `docs/private/`, scrubs drafts for a public repo, and writes the Claude Code prompt that lands them. Done by hand on 2026-11-13 for this session | 2026-11-13 | No |
+| `allergen-line-check` | Reads a dish's parts and versions beside its allergen line and lists what the line leaves out (the nine major US allergens, the named nut, shared kitchens), for the person who signs it off to answer; it never writes the line or calls a dish safe | 2026-12-29 | No. Pairs with `dishes` |
+| `render-pack-to-options` | Turns a folder of see-through renders, with their second frames, into a site's `Options(renders=...)`: reads each file's size, pairs `x` with `x-blink`, refuses a pair of two sizes, and asks for each alt text | 2026-12-29 | No. Pairs with `dishes` |
+| `site-drawn-module-pages` | Draws a module's pages in the site's own look when the module brings only reads: the routes, the draft's mark and noindex, the server copy started from the module's own page, and the sitemap line that's easy to miss | 2026-12-29 | No. For `dishes`, `shop` and `downloads` |
 
 ## Dropped
 

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/events/licensing.license.issued.v1.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "license_id": {
+      "format": "uuid",
+      "title": "License Id",
+      "type": "string"
+    },
+    "work_id": {
+      "format": "uuid",
+      "title": "Work Id",
+      "type": "string"
+    },
+    "tier": {
+      "title": "Tier",
+      "type": "string"
+    },
+    "exclusive": {
+      "title": "Exclusive",
+      "type": "boolean"
+    },
+    "user_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "User Id"
+    }
+  },
+  "required": [
+    "license_id",
+    "work_id",
+    "tier",
+    "exclusive",
+    "user_id"
+  ],
+  "title": "licensing.license.issued (v1)",
+  "type": "object"
+}
