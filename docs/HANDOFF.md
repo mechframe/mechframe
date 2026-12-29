@@ -2,23 +2,23 @@
 
 Overwritten every session. This one: 2026-12-26 to 2026-12-29, Claude Code on the owner's machine, the main lane, M5k: the v1.0 freeze landed and the beat store's backend built, with the side lane's M38 beside it. The owner asked both lanes to finish and hand off.
 
-- **Landed:** #317 (the freeze: SPEC is v1.0; blog, community and payments are `stable`; decision 0091) and the side lane's #318 (payments 0.1.9, shop 0.1.10).
-- **Open when this was written:** #319 (licensing 0.1.0, decision 0118, with this file) and the side lane's #320 (payments 0.1.10). Each waited for CI and reviews.
-- **`main`** was 13bfc460 (#318). The kernel is `0.1.0-dev.11`. Progress: 58 of 62 steps to v1.0 (93%); licensing is step 6, after v1.0.
+- **Landed:** #317 (the freeze: SPEC is v1.0; blog, community and payments are `stable`; decision 0091) and the side lane's #318 (shop 0.1.10) and #320 (payments 0.1.10).
+- **Open when this was written:** #319 (licensing 0.1.0, decision 0118, with this file). It waited for CI.
+- **`main`** was f7f1fa54 (#320). The kernel is `0.1.0-dev.11`. Progress: 58 of 62 steps to v1.0 (93%); licensing is step 6, after v1.0.
 
 ## State
 
 - **Licensing, the beat store,** is being built now without holding the launch (the owner, 2026-12-27), to `dev plans/contracts/licensing.md` (approved 2026-12-28): Basic $49.99 (WAV), Premium $99.99 (WAV and stems), Exclusive from $499 (every file), with no limit on use.
   - **0.1.0 is the backend alone.** 92 tests, 97% of its lines. The first review found real faults (a renamed beat, a download as a refund lands, names the PDF can't print): each fixed, with a test.
   - **Nothing can sell yet:** both agreements hold `[LAWYER: …]` marks, and the system won't use them. Even finished, don't make one active on a public site before 0.1.2: the links it mails have no pages.
-- **The side lane's M38:** the words on Payments and Products follow the Stripe key, so a live one says an order charges a real card (#318). #320 is the same for Roles, and VM Website measured it right.
+- **The side lane's M38:** the words on Payments and Products follow the Stripe key, so a live one says an order charges a real card (#318), and so does the line on Roles (#320). VM Website measured both right.
 - **VM Website:** staging (https://vybesite.com) runs `main` at 11f2d271, none of #318 to #320; its health read ok on 2026-12-29. Its mail works, and Stripe is live there. **No order has been placed.**
 
 ## Next
 
 **Main lane** (`dev plans/2026-12-29-next-session-m5l-licensing-admin.md`): land #319, then licensing's staff pages (0.1.1), then the public ones (0.1.2).
 
-**Side lane** (`dev plans/2026-12-29-side-lane-m39-pillow.md`): land #320, Pillow 13.1 once it's out, then the owner's pick.
+**Side lane** (`dev plans/2026-12-29-side-lane-m39-pillow.md`): Pillow 13.1 once it's out, then the owner's pick.
 
 **The owner:**
 - a lawyer to write the two agreements;

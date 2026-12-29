@@ -34,7 +34,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.11 |
   | audio-player, featured, social | 0.1.2, 0.2.8, 0.1.2 |
   | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.6, 0.1.5 |
-  | payments, shop, downloads | 0.1.9, 0.1.10, 0.1.10 |
+  | payments, shop, downloads | 0.1.10, 0.1.10, 0.1.10 |
   | community | 0.4.5 |
   | licensing (the backend alone) | 0.1.0 |
 
@@ -54,7 +54,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). **Frozen 2026-12-27, on the owner's word** (decision 0091): SPEC is v1.0, and blog, community and payments are `stable`. A breaking change to SPEC is a new major version from here, one that adds a new minor. The kernel stays `0.1.0-dev.N` until the site's launch, then 1.0.0 with every module on `^1.0`.
 - **Next, main lane** (`dev plans/2026-12-29-next-session-m5l-licensing-admin.md`): licensing, the beat store (step 6), built now without holding the launch (the owner, 2026-12-27) to its approved contract, `dev plans/contracts/licensing.md` (2026-12-28): three licenses with no usage limits, one beat at a time apart from the shop's cart, and a "request a license" form. **0.1.0, the backend, is #319** (decision 0118); its staff pages are 0.1.1 and the public's 0.1.2, and nothing sells until a lawyer's agreements are in. Staging has `main` at 11f2d271 (#313). No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
 - **Side lane** (M39 next, `dev plans/2026-12-29-side-lane-m39-pillow.md`): Pillow 13.1 when it ships (the allowlist's entry ends 2027-01-15), then the owner's pick.
-  - M38 (2026-12-29, its Result: `dev plans/2026-12-26-side-lane-m38-live-words-pillow.md`): the Marketplace's words before opening follow the Stripe key, and opening on a live key needs a paid live order (#318); the same words on Roles are #320.
+  - M38 (2026-12-29, its Result: `dev plans/done/2026-12-26-side-lane-m38-live-words-pillow.md`): the Marketplace's words before opening follow the Stripe key, and opening on a live key needs a paid live order (#318); the same words on Roles (#320).
   - M37 (2026-12-26, its Result: `dev plans/done/2026-12-25-side-lane-m37-empty-note.md`): a note has words when the site can't be reached or answers with something that isn't its own (#309, KS16 and KS17), Downloads' warning (#311) and a brighter search hint (#313, V8).
   - M36 (2026-12-25): the date field's icon in dark themes (#303, KS14), the worker test that counted other tests' jobs (#306) and the kit's note with a long word (#305, KS15); the template's keep-alive was read and left as it is. M35 (its Result: `dev plans/done/2026-12-21-side-lane-m35-land-and-pick.md`): #283, #289 (KS13) and #284 (community 0.4.3). M34: #279, #281 and #282.
   - Before: M33's #267 to #269, #273 and #274 (its Result: `dev plans/done/2026-12-17-side-lane-m33-small-faults.md`); community 0.3.0 and 0.4.0, unread counts and pins (#259, #261, decisions 0106 and 0108), on 0.1.0's channels (#214, decision 0085) and 0.2.0's direct messages (#233); words that fit any site and US dates (#260, decision 0107, SPEC 8); CI's database by `python -m tools.ci_postgres` (#261); `kernel.people` (decision 0105); the kernel's asks #245 to #250 (decisions 0079, 0100 to 0102); #240, #242 and #229 (decisions 0092, 0097 and 0090).
@@ -67,7 +67,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 2026-12-29, Eastern (Claude Code, the owner's machine): M5k froze v1.0 and built the beat store's backend, and M38 made the Marketplace's words follow the Stripe key.
 
 - **Main lane, M5k** (2026-12-26 to 2026-12-29): #317, the freeze (decision 0091), landed; #319, licensing 0.1.0 (decision 0118, `licensing_0001`), carries this handoff.
-- **Side lane:** M38 landed #318 (payments 0.1.9, shop 0.1.10), `main` at 13bfc460; its #320 (payments 0.1.10) was open at the close.
+- **Side lane:** M38 landed #318 (shop 0.1.10) and #320 (payments 0.1.10), `main` at f7f1fa54.
 - **VM Website** has `main` at 11f2d271 on staging, and measured #318 and #320 right.
 
 ## Read order

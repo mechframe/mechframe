@@ -15,14 +15,13 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 
 ## 3. The state (2026-12-29, about noon Eastern: check it first)
 
-- **`main`:** 13bfc460 (#318). Kernel `0.1.0-dev.11`. v1.0 at 93% (58 of 62).
-- **#319, open when this was written:** branch `feat/licensing`, licensing 0.1.0 (the backend) and this handoff. Its code passed the local suites at f8953bc0, and all 26 review threads were answered and resolved. It waited for CI, end to end, and any new review.
-- **#320, open:** the side lane's (payments 0.1.10), measured right by VM Website at f7f1fa54. It waited for CI and reviews.
+- **`main`:** f7f1fa54 (#320). Kernel `0.1.0-dev.11`. v1.0 at 93% (58 of 62).
+- **#319, open when this was written:** branch `feat/licensing`, licensing 0.1.0 (the backend) and this handoff. It has `main` at f7f1fa54 merged in, and all 26 review threads were answered and resolved. It waited for CI.
 - **Staging** runs `main` at 11f2d271. It has neither #318, #319 nor #320.
 
 ## 4. The job, in order
 
-1. **Land #319** if it's still open: fix what CI or a review found, then fast-forward (`CLAUDE.md`, Rules). If #320 landed first, merge `main` and make the generated files again. Everything after builds on it.
+1. **Land #319** if it's still open: fix what CI or a review found, then fast-forward (`CLAUDE.md`, Rules). If `main` has moved, merge it and make the generated files again. Then republish the progress ledger (`dev plans/progress-ledger/README.md`). Everything after builds on it.
 2. **Licensing 0.1.1, the staff pages:** Beats, Tiers, Agreements, Licenses and Requests, to `dev plans/contracts/licensing.md` (approved) and its board, "Admin: Marketplace products". The backend and its routes are in: read `modules/licensing/MODULE.md`, then copy how shop's admin is built (`modules/shop/web/pages/`). Tests first, and its end-to-end spec.
    - Staff should be told why nothing sells: no finished agreement, no seller name, or a seller name the PDF can't print (today only a log line).
    - `credit_line` needs its field.

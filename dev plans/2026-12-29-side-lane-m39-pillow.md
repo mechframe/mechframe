@@ -1,6 +1,6 @@
 # Side lane (M39): Pillow 13.1, then the owner's pick
 
-Written 2026-12-29 by the main lane, from the side lane's report. **Start it in a worktree** under `.claude/worktrees/` (`CLAUDE.md`, "Two lanes"): `discography-single-from-file-2fee24` can be used again once #320 has landed and it's clean (`git fetch`, then `git switch -c <branch> origin/main` in it).
+Written 2026-12-29 by the main lane, from the side lane's report. **Start it in a worktree** under `.claude/worktrees/` (`CLAUDE.md`, "Two lanes"): `discography-single-from-file-2fee24` can be used if no other session is in it and it's clean: one switched it to `claude/quizzical-chebyshev-0a57b8` on 2026-12-29 (`git fetch`, then `git switch -c <branch> origin/main` in it).
 
 ## 1. The project
 
@@ -17,14 +17,13 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 
 ## 3. The state (2026-12-29, about noon Eastern: check it first)
 
-- `main` is 13bfc460 (#318). Open: #319 (the main lane's licensing and the handoff) and **#320** (yours: payments 0.1.10, branch `fix/roles-order-words`, f7f1fa54), measured right by VM Website and waiting for CI and reviews.
-- M38's Result is in `dev plans/2026-12-26-side-lane-m38-live-words-pillow.md` once #320 is in.
+- `main` is f7f1fa54: your #320 (payments 0.1.10) landed on 2026-12-29. Open: #319, the main lane's (licensing and the handoff). VM Website has taken neither #318 nor #320 yet.
+- M38's Result is in `dev plans/done/2026-12-26-side-lane-m38-live-words-pillow.md`.
 
 ## 4. The job, in order, one PR each
 
-1. **Land #320** if it's still open, by fast-forward on green CI with no thread open. If #319 landed first, merge `main` and make `catalog.json` and `docs/HOST-VARIABLES.md` again. Then move M38's file to `dev plans/done/`, in your next PR.
-2. **Pillow 13.1, once it's out** (planned for 2027-01-02; 13.0.0 was the newest on 2026-12-29): raise the floor in `requirements.in`, compile the pins again, and remove CVE-2026-137940 from `tools/pip_audit_allow.json` (decision 0116). **The entry ends 2027-01-15, and CI fails on every PR after that:** if 13.1 is late, ask the owner before then.
-3. **Then the owner's pick,** each with pros and cons and yours: one copy of `tabHold` in the kit; an answer for a 404 or 405 from the API itself; the discography web test that failed once beside other suites ("asks before the tab closes between two songs…", cause not proven); anything VM Website sends.
+1. **Pillow 13.1, once it's out** (planned for 2027-01-02; 13.0.0 was the newest on 2026-12-29): raise the floor in `requirements.in`, compile the pins again, and remove CVE-2026-137940 from `tools/pip_audit_allow.json` (decision 0116). **The entry ends 2027-01-15, and CI fails on every PR after that:** if 13.1 is late, ask the owner before then.
+2. **Then the owner's pick,** each with pros and cons and yours: one copy of `tabHold` in the kit; an answer for a 404 or 405 from the API itself; the discography web test that failed once beside other suites ("asks before the tab closes between two songs…", cause not proven); anything VM Website sends.
 
 ## 5. Ask the owner, don't decide
 

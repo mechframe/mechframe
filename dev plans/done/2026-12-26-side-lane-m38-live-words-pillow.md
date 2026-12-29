@@ -63,7 +63,7 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
   - **The step's tick follows the key too,** the owner's pick: opening on a live key needs one paid live order, and refunding it keeps the tick. A Marketplace that's already open stays open when its keys change.
   - **A race CodeRabbit found:** a key changed as the owner opened could be merged into the save after the steps were checked. A key's change and a save of the money settings now hold `service.SETTINGS_LOCK` from their read to their commit; `test_opening_lock.py` fails with the lock off.
   - VM Website measured it right at 4dec9d93, on a stand-in Stripe, at 1440, 768, 390 and 320. No web file changed after that.
-- **Open: payments 0.1.10,** branch `fix/roles-order-words`, this file's PR. On Roles, the Payments permission's line ends "place an order to check it while it's closed" (the owner's words, 2026-12-28). One line in `module.json`; no code and no migration. **It lands only after VM Website measures the Roles page.**
+- **Landed: #320** (f7f1fa54, 2026-12-29), payments 0.1.10. On Roles, the Payments permission's line ends "place an order to check it while it's closed" (the owner's words, 2026-12-28). One line in `module.json`; no code and no migration. VM Website measured it right at that commit.
 
 **The owner's picks:** "Words follow the key"; "The tick follows the key"; the line for VM Website's own cart and product pages, "The Marketplace isn't open yet: only you can check out, to try it before it opens." (built there, live separately); "yes" to the Roles line.
 
