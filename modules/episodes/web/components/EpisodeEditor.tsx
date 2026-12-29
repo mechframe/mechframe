@@ -121,7 +121,10 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
       return made;
     }
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      setConflict(null); // theirs kept for every field: nothing to send, and the question is answered
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(ONE, { params: { path: { episode_id: onto.id } }, body: { version: onto.version, ...body(from, sent) } });
       const now = answered(data);

@@ -428,6 +428,30 @@ describe("the email editor", () => {
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
 
+  it("puts the question away when theirs is kept and there's nothing left to save", async () => {
+    let saves = 0;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`PATCH ${ONE}`]: () => {
+        saves += 1;
+        return problem(409, "campaigns.changed", { email: full({ version: 3, subject: "Their subject" }) });
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/admin/campaigns/${ID}`, modules: [campaigns], session: sender });
+    const subject = await screen.findByRole("textbox", { name: "Subject" });
+    await user.clear(subject);
+    await user.type(subject, "My subject");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(await screen.findByRole("radio", { name: /Use theirs/ }));
+    await user.click(screen.getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("group", { name: "Saved by someone else since you opened it" })).toBeNull();
+    });
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("Their subject");
+    expect(saves).toBe(1);
+  });
+
   it("reads a sent email back, with whom it went to", async () => {
     routed({
       [`GET ${ONE}`]: { status: 200, body: full({ status: "sent", sent_to: 3, started_at: "2026-11-21T09:00:00+00:00", sent_at: "2026-11-21T09:01:00+00:00" }) },

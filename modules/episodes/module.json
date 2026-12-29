@@ -1,7 +1,7 @@
 {
   "id": "episodes",
   "name": "Episodes",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "content",
   "summary": "A page for each video a site puts out: its YouTube player, date, summary and what it's about.",

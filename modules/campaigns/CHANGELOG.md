@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 (2026-12-29)
+
+- Fixed: in an email's editor, when someone else had saved first and "Use theirs" was picked for every field, the question stayed up until "Back to the form". It goes away now, with theirs in the fields.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.4 (2026-12-19)
 
 - Fixed: an address set aside while its sign-up was being written still got a row. Removed from the list meanwhile, it came back as pending with a confirmation queued; set aside by a bounce or a complaint meanwhile, it was sent the confirmation again. The address is looked at again once its row is held, as "Creating an account"'s yes is (0.1.3): a row the sign-up made is deleted again, one already there stays as it is, and no confirmation is queued.
