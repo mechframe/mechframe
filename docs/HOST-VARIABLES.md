@@ -360,6 +360,12 @@ No host variables of its own.
 
 **From the kernel:** Uploads need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and `STORAGE_PUBLIC_URL`; until they're set, uploads answer 503 `media.storage_off`.
 
+### `nutrition-facts` 0.1.0 (experimental)
+
+What's in one serving, in the US label's format: typed in, rounded for visitors, each source and estimate marked.
+
+No host variables of its own.
+
 ### `pages` 0.1.3 (experimental)
 
 The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.

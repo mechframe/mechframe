@@ -8,11 +8,12 @@ const kernel = fileURLToPath(new URL("../../kernel/web/index.ts", import.meta.ur
 const modules = fileURLToPath(new URL("../../modules/", import.meta.url));
 
 // The harness's web app. `npm run dev` serves it on 5173 and sends /api to the
-// harness's FastAPI app on 8000 (`python -m uvicorn harness.main:app`). Five
+// harness's FastAPI app on 8000 (`python -m uvicorn harness.main:app`). Six
 // pages: the app (index.html), the UI kit's (kit.html, at /kit.html), the site
 // frame with a site's own header and footer (frame.html, at /frame.html),
-// audio-player's parts (player.html, at /player.html), and a player featured
-// holds, read through useFeatured (featured.html, at /featured.html?slot=<key>).
+// audio-player's parts (player.html, at /player.html), a player featured holds,
+// read through useFeatured (featured.html, at /featured.html?slot=<key>), and
+// nutrition-facts' panels (nutrition.html, at /nutrition.html?type=<type>&ids=<ids>).
 export default defineConfig({
   plugins: [react()],
   build: {
@@ -23,6 +24,7 @@ export default defineConfig({
         frame: fileURLToPath(new URL("./frame.html", import.meta.url)),
         player: fileURLToPath(new URL("./player.html", import.meta.url)),
         featured: fileURLToPath(new URL("./featured.html", import.meta.url)),
+        nutrition: fileURLToPath(new URL("./nutrition.html", import.meta.url)),
       },
     },
   },
