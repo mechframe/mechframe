@@ -1,7 +1,7 @@
 {
   "id": "payments",
   "name": "Payments",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "status": "stable",
   "category": "commerce",
   "summary": "Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.",
@@ -23,7 +23,7 @@
   "permissions": [
     {
       "key": "payments.settings.manage",
-      "description": "Connect or disconnect Stripe, change the money settings, open the Marketplace and make a test order while it's closed",
+      "description": "Connect or disconnect Stripe, change the money settings, open the Marketplace and place an order to check it while it's closed",
       "default_roles": []
     }
   ],

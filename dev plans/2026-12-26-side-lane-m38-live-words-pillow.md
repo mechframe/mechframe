@@ -56,3 +56,32 @@ Fill in the Result below (what landed, the versions, what's left, IDs used, up t
 
 ## Result
 
+**State, 2026-12-29.** The owner asked both lanes to finish what they were on and hand off, so jobs 2 and 3 weren't started.
+
+- **Landed: #318** (13bfc460, 2026-12-29), payments 0.1.9 and shop 0.1.10, by fast-forward on green CI with no review thread open.
+  - **The words follow the key,** the owner's pick over one wording for both modes. With a live key the banner says an order charges a real card, step 2 reads "Check that real payments work", and its button "Place a real order". With a test key or none, nothing moves. Products says "place an order to check it" for either.
+  - **The step's tick follows the key too,** the owner's pick: opening on a live key needs one paid live order, and refunding it keeps the tick. A Marketplace that's already open stays open when its keys change.
+  - **A race CodeRabbit found:** a key changed as the owner opened could be merged into the save after the steps were checked. A key's change and a save of the money settings now hold `service.SETTINGS_LOCK` from their read to their commit; `test_opening_lock.py` fails with the lock off.
+  - VM Website measured it right at 4dec9d93, on a stand-in Stripe, at 1440, 768, 390 and 320. No web file changed after that.
+- **Open: payments 0.1.10,** branch `fix/roles-order-words`, this file's PR. On Roles, the Payments permission's line ends "place an order to check it while it's closed" (the owner's words, 2026-12-28). One line in `module.json`; no code and no migration. **It lands only after VM Website measures the Roles page.**
+
+**The owner's picks:** "Words follow the key"; "The tick follows the key"; the line for VM Website's own cart and product pages, "The Marketplace isn't open yet: only you can check out, to try it before it opens." (built there, live separately); "yes" to the Roles line.
+
+**IDs used:** none. Decision 0086 was amended. Decisions 0109 and 0110 and section 7's four migrations are still free.
+
+**For VM Website, taking `main`:** #318, web and backend of payments and shop.
+
+**Left:**
+- **Pillow 13.1, the next side lane's first job:** 13.0.0 was still the newest on PyPI on 2026-12-29. It's planned for 2027-01-02. The allowlist's entry ends 2027-01-15, and CI fails on every PR after that: if 13.1 is late, ask the owner before then.
+- **Then the owner's pick,** section 4's job 3.
+- **A discography web test failed once** in a full Vitest run beside other suites: "asks before the tab closes between two songs, while the first one's track is being made" (`Bucket.puts` 2, not 1). Alone, its file passes, and CI passed. An upload left over from an earlier test is the likely cause, not proven.
+
+**Traps met:**
+- A test that sleeps and then trusts that another session is waiting on a lock can pass without the lock. Ask `pg_locks` for the queued request, and always end the waiting task, or a failure hangs the teardown.
+- A review fix pushed while CI runs starts it and the bots again: #318 took five pushes. Batch what's known first.
+- Auto-fix can't be turned on until the owner counts the PR as the session's ("Linked by Claude" on its row).
+- The local suites are slower beside other sessions' work: `tests` and `cli/tests` took 14 minutes in one part.
+
+**Promotion candidates:**
+1. "Prove a lock test by running it with the lock taken out, and wait on `pg_locks`, never a sleep", for `verify-real-pass`.
+2. "A check made before the save's own lock can be passed by a change between them: hold one lock from the read to the commit", for a backend skill.
