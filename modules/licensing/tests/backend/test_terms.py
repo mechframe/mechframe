@@ -162,3 +162,22 @@ def test_a_long_agreement_takes_as_many_pages_as_it_needs() -> None:
     made = terms.pdf(text, license_id="LIC-A", issued="today", check_url="https://site.test/x")
     assert len(PdfReader(io.BytesIO(made)).pages) > 3
     assert "Clause 29" in _words(made)
+
+
+@pytest.mark.parametrize("text", ["{{ licensee_name }} agrees.", "Terms\n\n  {{ licensee_name }}"])
+@pytest.mark.parametrize("name", ["## Ada", " ## Ada"])
+def test_only_the_templates_own_marks_make_a_heading(text: str, name: str) -> None:
+    with pytest.raises(terms.TemplateProblem, match="heading"):
+        terms.render(text, {**VALUES, "licensee_name": name})
+
+
+def test_a_heading_may_still_hold_a_fact() -> None:
+    made = terms.render("## {{ work_title }}\n\nWords.", {**VALUES, "work_title": "#1"})
+    assert made == "## #1\n\nWords."
+
+
+def test_the_words_are_kept_composed_the_templates_own_too() -> None:
+    # The font has the letter, not the loose accent, so what's stored is what's drawn.
+    loose = "Cafe" + chr(0x301)
+    made = terms.render(loose + " and {{ licensee_name }}", {**VALUES, "licensee_name": loose})
+    assert made == "Caf" + chr(0xE9) + " and Caf" + chr(0xE9)

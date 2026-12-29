@@ -62,6 +62,7 @@ MANAGE_TIERS = "licensing.tier.manage"
 GENRE = "licensing_genre"
 MOOD = "licensing_mood"
 AGREEMENT_JOB = "licensing.agreement"
+REFUND_JOB = "licensing.refund"
 DELETE_FILES = "licensing.delete_files"
 ADMIN_WORKS = "/admin/licensing/beats"
 PER_PAGE = 24
@@ -515,9 +516,12 @@ def _title(sent: str) -> str:
 
 
 def printable(field: str, value: str) -> None:
-    """422 unless an agreement can print `value`: on one line, in letters its font has."""
+    """422 unless an agreement can print `value`: on one line, in letters its font
+    has, and never as a heading."""
     if not terms.one_line(value):
         raise invalid(field, "Keep it on one line.")
+    if value.strip().startswith("##"):
+        raise invalid(field, "Start it with something other than ##.")
     missing = terms.undrawable(value)
     if missing:
         raise invalid(field, f"The agreement can't print {missing}. Write it another way.")
@@ -630,6 +634,9 @@ async def change(
     """The fields sent, on a beat the caller locked. What's sold keeps its terms."""
     if version != work.version:
         raise changed("beat")
+    # Looked up before anything changes: a query sends what has changed, and an
+    # address already taken has to fail in `_save`, which says so.
+    cover = await _cover(db, fields.get("cover"))
     if fields.get("title") is not None:
         work.title = _title(fields["title"])
     if fields.get("slug") is not None:
@@ -639,7 +646,7 @@ async def change(
     if "key" in fields:
         work.key = fields["key"] or None
     if "cover" in fields:
-        work.cover_id = await _cover(db, fields["cover"])
+        work.cover_id = cover
     if fields.get("splits") == [] and work.status != lifecycle.DRAFT:
         raise invalid("splits", "A beat for sale names who made it.")
     work.version += 1

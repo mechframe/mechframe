@@ -32,6 +32,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import Request as HttpRequest
+from fastapi.concurrency import run_in_threadpool
 from payments import public as payments
 from sqlalchemy import delete, exists, func, or_, select, text, update
 from sqlalchemy.exc import DBAPIError
@@ -67,6 +68,11 @@ MANAGE_REQUESTS = "licensing.request.manage"
 PURPOSE = "licensing.sale:"
 #: How long an exclusive's checkout holds its beat: payments' own (decision 0086).
 HOLD = timedelta(minutes=31)
+#: How long after each try a lost sale's refund is asked for again: ten days in all.
+REFUND_WAITS = (
+    *(timedelta(minutes=minutes) for minutes in (5, 20, 80, 320)),
+    *(timedelta(days=1),) * 10,
+)
 LINK_SECONDS = 300
 LOCK_WAIT = "5s"
 _LOCK_NOT_AVAILABLE = "55P03"
@@ -356,7 +362,7 @@ async def paid(db: AsyncSession, purpose: str) -> None:
     work = await _release(db, sale)
     sale.live = found.live
     if sale.terms["exclusive"] and await _taken(db, work):
-        await _lose(db, sale, work)
+        await _lose(db, sale)
     else:
         await _issue(db, sale, work)
 
@@ -375,22 +381,41 @@ async def _taken(db: AsyncSession, work: Work) -> bool:
     )
 
 
-async def _lose(db: AsyncSession, sale: Sale, work: Work) -> None:
-    try:
-        await payments.refund(db, str(sale.checkout_id), by=None)
-    except Problem as problem:
-        if problem.code != "payments.already_refunded":
-            raise  # the job runs again, and refunds under the same key
+async def _lose(db: AsyncSession, sale: Sale) -> None:
     sale.status = "lost"
     await db.flush()
     audit.record(db, "licensing.sale.lost", actor=None, target=("licensing.sale", sale.id))
-    if sale.email:
-        await email.queue(
-            db,
-            "licensing.sold_already",
-            sale.email,
-            {"beat": sale.terms["title"], "price": service.money(sale.amount, sale.currency)},
-        )
+    await _give_back(db, sale, tried=0)
+
+
+async def _give_back(db: AsyncSession, sale: Sale, *, tried: int) -> None:
+    """A lost sale's payment sent back, and asked for again until it is. A refund
+    can be refused, or made and then fail: a failed one is kept by payments, so
+    the next goes under a key of its own. `refunded` tells the buyer, once
+    Stripe says it's back."""
+    try:
+        made = await payments.refund(db, str(sale.checkout_id), by=None)
+        if made.status == "succeeded":
+            return
+    except Problem as problem:
+        if problem.code == "payments.already_refunded":
+            return
+        log.warning("licensing: sale %s isn't refunded yet: %s", sale.id, problem.code)
+    if tried == len(REFUND_WAITS):
+        log.error("licensing: sale %s was never refunded: refund it in Stripe", sale.id)
+        return
+    await jobs.enqueue(
+        db,
+        service.REFUND_JOB,
+        {"sale_id": str(sale.id), "tried": tried + 1},
+        run_at=clock.now() + REFUND_WAITS[tried],
+    )
+
+
+async def give_back_again(db: AsyncSession, sale_id: uuid.UUID, tried: int) -> None:
+    sale = await _locked(db, sale_id)
+    if sale is not None and sale.status == "lost":
+        await _give_back(db, sale, tried=tried)
 
 
 async def _issue(db: AsyncSession, sale: Sale, work: Work) -> License:
@@ -457,8 +482,9 @@ async def _issue(db: AsyncSession, sale: Sale, work: Work) -> License:
 
 
 async def refunded(db: AsyncSession, purpose: str, *, full: bool) -> None:
-    """The whole payment back: the license revoked. Heard before the payment,
-    none is ever issued. A part refunded in Stripe changes nothing."""
+    """The whole payment back: the license revoked, or the buyer who lost the
+    beat told. Heard before the payment, none is ever issued. A part refunded in
+    Stripe changes nothing."""
     if not full:
         return
     sale = await _locked(db, _sale_id(purpose))
@@ -470,6 +496,13 @@ async def refunded(db: AsyncSession, purpose: str, *, full: bool) -> None:
             await _revoke(db, found, by=None)
     else:
         await _release(db, sale)
+    if sale.status == "lost" and sale.email:
+        await email.queue(
+            db,
+            "licensing.sold_already",
+            sale.email,
+            {"beat": sale.terms["title"], "price": service.money(sale.amount, sale.currency)},
+        )
     sale.status = "refunded"
     await db.flush()
 
@@ -551,7 +584,9 @@ async def agreement_key(db: AsyncSession, license_id: uuid.UUID) -> str | None:
     if found is None or found.body is None:
         return None
     if found.pdf_key is None:
-        made = terms.pdf(
+        # Off the event loop: a long agreement takes a while to draw.
+        made = await run_in_threadpool(
+            terms.pdf,
             found.body,
             license_id=found.public_id,
             issued=_day(found.issued_at),

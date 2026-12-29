@@ -21,7 +21,7 @@ from sqlalchemy import select
 
 from kernel import Database, clock
 
-from .conftest import ADMIN, API, STORAGE, TIERS, Browser, stored, unique
+from .conftest import ADMIN, API, STORAGE, TIERS, Browser, Started, stored, unique
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -171,6 +171,77 @@ async def test_two_exclusives_paid_make_one_license_and_one_refund(
     assert admin["state"] == "sold_exclusive"
     again = await browser.http.post(f"{ADMIN}/works/{beat['id']}/publish")
     assert code(again) == (409, "licensing.sold_exclusive")
+
+
+async def _lose(browser: Browser, database: Database, trouble: str) -> tuple[str, Started]:
+    """An exclusive paid second, its refund met by Stripe's `trouble`: the subject
+    its buyer is told with, and the sale."""
+    await browser.ready()
+    beat = await browser.beat()
+    first = await browser.start(beat["slug"], "exclusive")
+    await _let_go(database, beat["id"])
+    second = await browser.start(beat["slug"], "exclusive")
+    await browser.pay(first)
+    sent = await browser.http.post("/api/_test/stripe", json={"trouble": [trouble]})
+    assert sent.status_code == 204, sent.text
+    await browser.pay(second)
+    return f"Your payment for {beat['title']} is being refunded", second
+
+
+async def _status(database: Database, sale: Started) -> str:
+    async with database.sessions() as db:
+        found = await db.get_one(Sale, uuid.UUID(sale.purpose.partition(":")[2]))
+        return found.status
+
+
+async def test_a_refund_that_fails_is_tried_again_before_the_buyer_is_told(
+    browser: Browser, database: Database
+) -> None:
+    # CodeRabbit on #319: a refund Stripe rejects is answered `failed`, not raised.
+    subject, sale = await _lose(browser, database, "failed_refund")
+    assert await _status(database, sale) == "lost"
+    assert subject not in [each["subject"] for each in await browser.mail(sale.email)]
+    await browser.http.post("/api/_test/clock", json={"advance": 301})
+    await browser.run_jobs()
+    assert (await browser._made())["refunds"][-1]["status"] == "succeeded"
+    assert await _status(database, sale) == "refunded"
+    told = [each["subject"] for each in await browser.mail(sale.email)]
+    assert told.count(subject) == 1
+
+
+async def test_a_refund_stripe_refuses_waits_for_a_day_or_for_staff(
+    browser: Browser, database: Database
+) -> None:
+    # Stripe answers a key the same for 24 hours, so the early tries are refused too.
+    subject, sale = await _lose(browser, database, "refuse")
+    await browser.http.post("/api/_test/clock", json={"advance": 301})
+    await browser.run_jobs()
+    assert await _status(database, sale) == "lost"
+    assert subject not in [each["subject"] for each in await browser.mail(sale.email)]
+    by_hand = await browser.http.post(f"/api/_test/stripe/sessions/{sale.session['id']}/refund")
+    assert by_hand.status_code == 200, by_hand.text
+    await browser.run_jobs()
+    told = [each["subject"] for each in await browser.mail(sale.email)]
+    assert told.count(subject) == 1
+    # The next try finds it refunded, and nobody's told twice.
+    await browser.http.post("/api/_test/clock", json={"advance": 1201})
+    await browser.run_jobs()
+    assert len(await browser.mail(sale.email)) == len(told)
+    assert await _status(database, sale) == "refunded"
+
+
+async def test_a_pending_refund_is_told_once_it_succeeds(
+    browser: Browser, database: Database
+) -> None:
+    subject, sale = await _lose(browser, database, "pending_refund")
+    assert subject not in [each["subject"] for each in await browser.mail(sale.email)]
+    [refund] = (await browser._made())["refunds"]
+    settled = await browser.http.post(f"/api/_test/stripe/refunds/{refund['id']}/succeeded")
+    assert settled.status_code == 200, settled.text
+    await browser.run_jobs()
+    told = [each["subject"] for each in await browser.mail(sale.email)]
+    assert told.count(subject) == 1
+    assert await _status(database, sale) == "refunded"
 
 
 async def test_a_lease_begun_before_the_exclusive_is_still_issued(browser: Browser) -> None:
@@ -494,6 +565,12 @@ async def test_an_old_version_and_a_taken_address_are_refused(browser: Browser) 
     for slug in (first["slug"], "thanks"):
         taken = await browser.http.patch(where, json={"version": second["version"], "slug": slug})
         assert code(taken) == (409, "licensing.slug_taken")
+    # The picture is looked up before the address changes (CodeRabbit on #319).
+    both = await browser.http.patch(
+        where,
+        json={"version": second["version"], "slug": first["slug"], "cover": str(uuid.uuid4())},
+    )
+    assert code(both) == (422, "kernel.invalid_request")
 
 
 async def test_a_beat_someone_began_buying_stays_and_another_goes(browser: Browser) -> None:
@@ -536,12 +613,16 @@ async def test_an_erased_buyers_license_stands_without_their_name(
 ) -> None:
     await browser.ready()
     beat = await browser.beat()
-    sold = await browser.buy(beat["slug"], "exclusive")
+    # Asked first: an exclusive sold takes the beat, and its request form, away.
+    asker = f"{unique('ada')}@example.test"
+    asked = await browser.http.post(f"{API}/requests", json=request_for(beat["slug"], email=asker))
+    assert asked.status_code == 202, asked.text
+    sold = await browser.buy(beat["slug"], "exclusive", email=asker)
     key = await browser.key(sold.email)
-    await browser.http.post(f"{API}/requests", json=request_for(beat["slug"], email=sold.email))
     async with database.sessions() as db:
         held = await sales.export(db, uuid.uuid4(), sold.email.upper())
         assert [each["legal_name"] for each in held["licenses"]] == ["Ada Lovelace"]
+        assert len(held["license_requests"]) == 1
         await sales.forget(db, uuid.uuid4(), sold.email.upper())
         await db.commit()
         sale = await db.scalar(select(Sale).where(Sale.body_hash == sold.hash))
