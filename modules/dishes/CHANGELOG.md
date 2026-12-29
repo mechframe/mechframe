@@ -1,5 +1,9 @@
 # Changelog: dishes
 
+## 0.1.1
+
+- A dish and each of its versions, as other modules point at them (`dishes.dish`, `dishes.version`), carry the dish's own allergen line and when it was last signed off (the kernel's `Ref.caution` and `Ref.changed`, decision 0125). swap-picker and nutrition-facts show the line beside their own words and ask for another look once the dish is signed off anew. It needs the kernel's `0.1.0-dev.12`; nothing else changes.
+
 ## 0.1.0
 
 - The first build (`dev plans/contracts/dishes.md`, decision 0124):
