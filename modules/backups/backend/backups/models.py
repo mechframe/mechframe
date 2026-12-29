@@ -28,6 +28,8 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    and_,
+    or_,
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -68,13 +70,28 @@ class Copy(Base):
     reason: Mapped[str | None] = mapped_column(String(MAX_REASON))
     #: The size of the database's copy, as the store holds it.
     bytes: Mapped[int | None] = mapped_column(BigInteger)
+    #: When the test ended; while one is `running`, when it was asked for.
     tested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     test_state: Mapped[str | None] = mapped_column(String(10))
+    #: Why it failed or couldn't be run; while one is `running`, why the one before failed.
     test_reason: Mapped[str | None] = mapped_column(String(MAX_REASON))
     #: When every file the site had was in the store too; None until then.
     files_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Why some aren't.
     files_reason: Mapped[str | None] = mapped_column(String(MAX_REASON))
+
+    @property
+    def doubted(self) -> bool:
+        """Its last test failed, though it may be being tested again (`DOUBTED`)."""
+        again = self.test_state == "running" and self.test_reason is not None
+        return self.test_state == "failed" or again
+
+
+#: `Copy.doubted`, for a query.
+DOUBTED = or_(
+    Copy.test_state == "failed",
+    and_(Copy.test_state == "running", Copy.test_reason.is_not(None)),
+)
 
 
 class CopiedFile(Base):

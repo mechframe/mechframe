@@ -172,7 +172,8 @@ async def test(ctx: jobs.Context, payload: dict[str, Any]) -> None:
         if row is None or row.state != "done" or place is None:
             return
         name = row.name
-        row.test_state, row.test_reason = "running", None
+        service.begin_test(row)
+        failed = row.test_reason
         cfg = await service.settings(db)
         await db.commit()
     try:
@@ -190,6 +191,8 @@ async def test(ctx: jobs.Context, payload: dict[str, Any]) -> None:
     except Exception as error:
         log.error("A test of a copy stopped.", extra={"error": type(error).__name__})
         state, reason = "unable", f"The test stopped on the site's side ({type(error).__name__})."
+    if state == "unable" and failed is not None:
+        state, reason = "failed", failed  # what the test before this one said still stands
     async with ctx.sessions() as db:
         await db.execute(
             update(Copy)

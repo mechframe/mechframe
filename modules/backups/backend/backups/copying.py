@@ -113,7 +113,7 @@ async def match(db: AsyncSession, store: Store) -> None:
 def stays(rows: list[Copy], cfg: Settings) -> dict[uuid.UUID, tuple[str, ...]]:
     """Each copy that stays and as what. One whose test failed holds no other's
     place, and stays only while there's no newer one."""
-    good = [row for row in rows if row.state == "done" and row.test_state != "failed"]
+    good = [row for row in rows if row.state == "done" and not row.doubted]
     found = keep.kept(
         [(row.id, row.started_at) for row in good],
         now=clock.now(),
@@ -123,8 +123,7 @@ def stays(rows: list[Copy], cfg: Settings) -> dict[uuid.UUID, tuple[str, ...]]:
     )
     newest = max((row.started_at for row in good), default=None)
     for row in rows:
-        doubted = row.state == "done" and row.test_state == "failed"
-        if doubted and (newest is None or row.started_at > newest):
+        if row.state == "done" and row.doubted and (newest is None or row.started_at > newest):
             found[row.id] = ()
     return found
 

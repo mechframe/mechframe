@@ -225,6 +225,27 @@ async def test_a_worker_that_died_with_a_copy_doesn_t_hold_up_the_next(
     assert (row.state, row.reason) == ("failed", service.STOPPED)
 
 
+async def test_a_worker_that_died_with_a_test_doesn_t_leave_it_running(
+    site: Any, database: Database
+) -> None:
+    """The page would say a copy is being tested for good, and offer no other test."""
+    long_ago = clock.now() - service.STALE - timedelta(minutes=1)
+    async with database.sessions() as db:
+        gone = Copy(name="gone", started_at=long_ago, state="done", tested_at=long_ago)
+        now = Copy(name="now", started_at=clock.now(), state="done", tested_at=clock.now())
+        again = Copy(name="again", started_at=long_ago, state="done", tested_at=long_ago)
+        again.test_reason = "Too few rows came back."  # it failed, and was tested again
+        gone.test_state = now.test_state = again.test_state = "running"
+        db.add_all([gone, now, again])
+        await db.commit()
+    await jobs.watch.run(_context(database, "backups.watch"), {})
+    found = {row.name: row for row in await _copies(database)}
+    ended, going, still = found["gone"], found["now"], found["again"]
+    assert (still.test_state, still.test_reason) == ("failed", "Too few rows came back.")
+    assert (ended.test_state, ended.test_reason) == ("unable", service.TEST_STOPPED)
+    assert (going.test_state, going.test_reason) == ("running", None)
+
+
 async def test_an_error_that_isn_t_ours_is_named_and_never_quoted(
     site: Any,
     database: Database,
@@ -368,6 +389,40 @@ async def test_a_test_that_fails_is_an_alarm_and_one_that_can_t_be_run_isn_t(
         assert copying.stays(await _copies(database), await service.settings(db)) == {row.id: ()}
 
 
+async def test_a_copy_that_failed_its_test_isn_t_cleared_by_testing_it_again(
+    site: Any, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While it's tested again nobody hears that backups work again, and a second
+    test that can't be run takes nothing back."""
+    told = await _told(database, monkeypatch)
+    said: list[Any] = ["Too few rows came back.", weekly.Unable("No room."), None]
+
+    async def result(*args: Any, **kwargs: Any) -> str | None:
+        this = said.pop(0)
+        if isinstance(this, Exception):
+            raise this
+        return this if this is None else str(this)
+
+    monkeypatch.setattr(weekly, "test", result)
+    await _night(database)
+    await _copy(database)
+    states = []
+    for _ in range(3):
+        async with database.sessions() as db:
+            (row,) = await db.scalars(select(Copy))
+            await db.execute(delete(Job).where(Job.name == service.TEST_JOB))
+            assert await service.queue_test(db, row)
+            await db.commit()
+        await jobs.watch.run(_context(database, "backups.watch"), {})
+        *_, job = await _queued(database, service.TEST_JOB)
+        await jobs.test.run(_context(database, service.TEST_JOB), _said(job))
+        (row,) = await _copies(database)
+        states.append((row.test_state, row.test_reason))
+    failed = ("failed", "Too few rows came back.")
+    assert states == [failed, failed, ("passed", None)]
+    assert told == [("backups.failing", "Too few rows came back."), ("backups.working", "")]
+
+
 async def test_a_test_is_due_on_sundays_and_when_a_week_has_gone_by(
     site: Any, database: Database
 ) -> None:
@@ -468,13 +523,17 @@ async def test_after_a_restore_nothing_is_being_made_and_every_file_is_copied_ag
     async with database.sessions() as db:
         row = await service.begin(db)
         assert row is not None
-        db.add(Copy(name="t", started_at=clock.now(), state="done", test_state="running"))
+        tested = Copy(name="t", started_at=clock.now(), state="done", test_state="running")
+        tested.tested_at = clock.now()
+        db.add(tested)
         db.add(Health(id=1, failing_since=clock.now()))
         await db.flush()
         (left,) = await recovery.settle(db, clock.now()) or []
         assert "copies every file again" in left
         await db.refresh(row)
         assert (row.state, row.reason) == ("failed", recovery.RESTORED)
+        await db.refresh(tested)
+        assert (tested.test_state, tested.tested_at) == (None, None)
         assert await db.scalar(select(func.count()).where(Copy.test_state == "running")) == 0
         assert await db.scalar(select(func.count()).select_from(CopiedFile)) == 0
         assert await db.scalar(select(func.count()).select_from(Health)) == 0

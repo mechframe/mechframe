@@ -12,12 +12,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import and_, func, or_, select, text, update
+from sqlalchemy import and_, case, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backups import copying, store
-from backups.models import MAX_REASON, CopiedFile, Copy, Health
+from backups.models import DOUBTED, MAX_REASON, CopiedFile, Copy, Health
 from backups.schemas import Settings
 from kernel import Problem, attention, audit, clock, jobs, notifications
 from kernel import settings as kernel_settings
@@ -45,6 +45,7 @@ TEST_EVERY = timedelta(days=7)
 SUNDAY = 6
 
 STOPPED = "The site stopped while this copy was being made."
+TEST_STOPPED = "The site stopped while this copy was being tested."
 
 
 def cut(words: str) -> str:
@@ -68,12 +69,21 @@ def set_up() -> store.Place | None:
 
 
 async def end_stale(db: AsyncSession) -> None:
-    """A copy still `running` past any time one may take isn't."""
+    """A copy still `running` past any time one may take isn't, nor a test."""
     now = clock.now()
     await db.execute(
         update(Copy)
         .where(Copy.state == "running", Copy.started_at < now - STALE)
         .values(state="failed", finished_at=now, reason=STOPPED)
+    )
+    await db.execute(
+        update(Copy)
+        .where(Copy.test_state == "running", Copy.tested_at < now - STALE)
+        .values(
+            test_state=case((Copy.test_reason.is_(None), "unable"), else_="failed"),
+            test_reason=func.coalesce(Copy.test_reason, TEST_STOPPED),
+            tested_at=now,
+        )
     )
 
 
@@ -137,8 +147,19 @@ def _must_be_set_up() -> None:
 
 
 async def queue_test(db: AsyncSession, row: Copy) -> bool:
-    """False while another test is waiting or running: one at a time."""
-    return await jobs.enqueue(db, TEST_JOB, {"copy_id": str(row.id)}, key="test") is not None
+    """False while another test is waiting or running: one at a time. The copy
+    reads as being tested from now on, whenever a worker gets to it."""
+    if await jobs.enqueue(db, TEST_JOB, {"copy_id": str(row.id)}, key="test") is None:
+        return False
+    begin_test(row)
+    return True
+
+
+def begin_test(row: Copy) -> None:
+    """The copy is being tested. One that failed its last test keeps why, so it's
+    still failing until a test says otherwise (`Copy.doubted`)."""
+    row.test_reason = row.test_reason if row.doubted else None
+    row.test_state, row.tested_at = "running", clock.now()
 
 
 async def test_due(db: AsyncSession, row: Copy) -> bool:
@@ -174,7 +195,7 @@ async def look(db: AsyncSession) -> Look:
     tried = await _newest(db, Copy.state != "running")
     # What a test said of a copy the store has since lost says nothing now.
     tested = await _newest(
-        db, Copy.state == "done", Copy.test_state.in_(("passed", "failed")), by=Copy.tested_at
+        db, Copy.state == "done", or_(Copy.test_state == "passed", DOUBTED), by=Copy.tested_at
     )
     last = await _newest(
         db,
@@ -195,7 +216,7 @@ async def look(db: AsyncSession) -> Look:
     if good is not None and now - good.started_at > TOO_LONG:
         why = failed or "No copy has been made since: the site's worker may not be running."
         return said("failing", good.finished_at or good.started_at, why)
-    if tested is not None and tested.test_state == "failed":
+    if tested is not None and tested.doubted:
         return said("failing", tested.tested_at, tested.test_reason)
     if good is not None and good.files_reason is not None:
         files_at = await db.scalar(select(func.max(Copy.files_at)).where(Copy.state == "done"))

@@ -339,5 +339,7 @@ def test_a_copy_that_failed_its_test_holds_no_other_s_place() -> None:
     bad, good, older = _row(11, test_state="failed"), _row(12, test_state="passed"), _row(13)
     staying = copying.stays([older, bad, good], cfg)
     assert staying == {good.id: ("daily",), bad.id: ()}  # kept while it's the newest there is
+    bad.test_state, bad.test_reason = "running", "Too few rows came back."
+    assert copying.stays([older, bad, good], cfg) == staying  # nor while it's tested again
     newest = _row(10)
     assert copying.stays([older, bad, good, newest], cfg) == {newest.id: ("daily",)}

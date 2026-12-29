@@ -74,6 +74,9 @@ async def test_a_copy_asked_for_is_made_and_tested_and_the_page_says_so(browser:
 
     again = await browser.http.post(f"{API}/copies/{row['id']}/test")
     assert (again.status_code, again.json()) == (202, {"id": row["id"]})
+    # It shows at once, whenever a worker gets to it.
+    assert (await browser.status())["testing"] is True
+    assert (await browser.copies())[0]["test_state"] == "running"
     _refused(await browser.http.post(f"{API}/copies/{row['id']}/test"), 409, "backups.busy")
     await browser.run_jobs()
     (after,) = await browser.copies()

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backups.models import CopiedFile, Copy, Health
@@ -28,7 +28,14 @@ async def settle(db: AsyncSession, copied_at: datetime) -> list[str] | None:
         .where(Copy.state == "running")
         .values(state="failed", finished_at=clock.now(), reason=RESTORED)
     )
-    await db.execute(update(Copy).where(Copy.test_state == "running").values(test_state=None))
+    await db.execute(
+        update(Copy)
+        .where(Copy.test_state == "running")
+        .values(
+            test_state=case((Copy.test_reason.is_(None), None), else_="failed"),
+            tested_at=case((Copy.test_reason.is_(None), None), else_=Copy.tested_at),
+        )
+    )
     await db.execute(delete(Health))
     known = await db.scalar(select(func.count()).select_from(CopiedFile))
     await db.execute(delete(CopiedFile))
