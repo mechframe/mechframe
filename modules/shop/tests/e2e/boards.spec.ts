@@ -136,6 +136,9 @@ async function standIns(page: Page): Promise<void> {
   await page.route(/\/api\/shop\/admin\/products(\?.*)?$/, (route) =>
     route.fulfill({ json: { items: [product(1, "Unified Vibration (CD)", ["shop"]), product(2, "Night Drive (video)", ["downloads"])], next_cursor: null } }),
   );
+  // What the site has live, which picks the note's words on Products: another spec may have
+  // published something, and an answer that came mid-measure moved all that's under the note.
+  await page.route(/\/api\/shop\/products(\?.*)?$/, (route) => route.fulfill({ json: { items: [], next_cursor: null } }));
   await page.route(/\/api\/shop\/admin\/orders(\?.*)?$/, (route) =>
     route.fulfill({
       json: {
