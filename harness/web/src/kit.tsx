@@ -1,9 +1,10 @@
 // The UI kit's page (harness/web/kit.html): every part of the kit in its
 // states, in the admin's look and the site's, on whichever theme
 // <html data-theme> names. Playwright checks it (kernel/tests/e2e/kit.spec.ts):
-// axe in both themes, each control's boundary, the focus rings with real Tab
+// axe in every theme, each control's boundary, the focus rings with real Tab
 // presses, the table's scroller and the save bar's room. Sample words only.
 import "../../../themes/machined-light/tokens.css";
+import "../../../themes/new-release/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";
 import "../../../kernel/web/src/app/frames.css";
 import "./kit.css";

@@ -7,6 +7,7 @@
 // the site's own (decision 0103). Playwright checks it (frame.spec.ts and
 // auth-boards.spec.ts in kernel/tests/e2e). Sample words only.
 import "../../../themes/machined-light/tokens.css";
+import "../../../themes/new-release/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";
 import "./frame.css";
 

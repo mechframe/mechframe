@@ -394,16 +394,15 @@ async def _lose(db: AsyncSession, sale: Sale) -> None:
 async def _give_back(db: AsyncSession, sale: Sale, *, tried: int) -> None:
     """A lost sale's payment sent back, and asked for again until it is. A refund
     can be refused, or made and then fail: a failed one is kept by payments, so
-    the next goes under a key of its own. `refunded` tells the buyer, once
-    Stripe says it's back."""
+    the next goes under a key of its own. One Stripe holds and payments hasn't
+    heard of yet can fail too, so it's asked after like the rest. `refunded`
+    tells the buyer, once Stripe says it's back."""
     try:
         made = await payments.refund(db, str(sale.checkout_id), by=None)
         if made.status == "succeeded":
             return
     except Problem as problem:
-        if problem.code == "payments.already_refunded":
-            return
-        log.warning("licensing: sale %s isn't refunded yet: %s", sale.id, problem.code)
+        log.warning("licensing: sale %s isn't known refunded: %s", sale.id, problem.code)
     if tried == len(REFUND_WAITS):
         log.error("licensing: sale %s was never refunded: refund it in Stripe", sale.id)
         return
@@ -412,6 +411,8 @@ async def _give_back(db: AsyncSession, sale: Sale, *, tried: int) -> None:
         service.REFUND_JOB,
         {"sale_id": str(sale.id), "tried": tried + 1},
         run_at=clock.now() + REFUND_WAITS[tried],
+        # A job can run twice: its next try is queued once.
+        key=f"{sale.id}:{tried + 1}",
     )
 
 
