@@ -73,6 +73,49 @@ async def test_a_dish_and_its_versions_are_live_while_its_published(db: AsyncSes
     assert (versions[ids[1]].live, versions[ids[1]].path) == (False, None)
 
 
+async def test_each_carries_the_dishs_allergen_line_and_when_it_was_signed_off(
+    db: AsyncSession,
+) -> None:
+    dish = await new_dish(db)
+    draft = await new_dish(db, live=False, allergens="")
+    version = uuid.UUID((await service.one(db, dish))["versions"][0]["id"])
+    hidden = uuid.UUID((await service.one(db, draft))["versions"][0]["id"])
+    signed = dish.signed_off_at
+    assert signed is not None
+    shown = (await DISHES.find(db, [dish.id]))[dish.id]
+    assert (shown.caution, shown.changed) == (dish.allergens, signed)
+    one = (await VERSIONS.find(db, [version]))[version]
+    assert (one.caution, one.changed) == (dish.allergens, signed)
+    picked = (await VERSIONS.pick(db, dish.name, cursor=None, limit=5))["items"]
+    assert {(each.caution, each.changed) for each in picked if each.id == version} == {
+        (dish.allergens, signed)
+    }
+    # A draft nobody has signed off says no time, and an empty line isn't one.
+    for found in (
+        (await DISHES.find(db, [draft.id]))[draft.id],
+        (await VERSIONS.find(db, [hidden]))[hidden],
+    ):
+        assert (found.caution, found.changed) == (None, None)
+
+
+async def test_only_a_change_to_what_a_dish_says_moves_its_time(db: AsyncSession) -> None:
+    dish = await new_dish(db)
+    signer = await make_person(db)
+    before = (await DISHES.find(db, [dish.id]))[dish.id].changed
+    # Its place on the home page is where it goes, not what it is; and a save that changes nothing.
+    await service.change(db, dish.id, dish.version, {"home": "wide"}, by=signer, signs=True)
+    await service.change(
+        db, dish.id, dish.version, {"allergens": dish.allergens}, by=signer, signs=True
+    )
+    assert (await DISHES.find(db, [dish.id]))[dish.id].changed == before
+    said = "Contains wheat, milk and egg."
+    await service.change(db, dish.id, dish.version, {"allergens": said}, by=signer, signs=True)
+    after = (await DISHES.find(db, [dish.id]))[dish.id]
+    assert after.caution == said
+    assert after.changed is not None
+    assert after.changed != before
+
+
 async def test_the_pickers_find_by_name_a_page_at_a_time(db: AsyncSession) -> None:
     word = f"Tart{uuid.uuid4().hex[:8]}"
     first = await new_dish(db, live=False, name=f"{word} 100%")

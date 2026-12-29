@@ -1,5 +1,9 @@
 # Changelog: embeds
 
+## 0.1.3
+
+- `Embed` takes two more props, both optional (`dev plans/contracts/episodes.md` §2). `facade="always"` waits for a press on every page: without it, a visitor who has once allowed YouTube on the site gets the player, and YouTube's requests, with every later page. `poster` is the address of a picture of the site's own, drawn behind the facade's words. Nothing changes for a page that gives neither.
+
 ## 0.1.2
 
 - `EmbedFrame` in `public.ts`: a provider's iframe alone, the sandbox, title and shape `Embed` gives it, for a page that draws its own facade, such as a site's Listen for Bandcamp's own player. It draws nothing until `media` is granted, and nothing for a link that isn't a player (`dev plans/contracts/bandcamp-player.md`, decision 0075).

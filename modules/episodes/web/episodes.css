@@ -1,0 +1,228 @@
+/* episodes' screens (`dev plans/contracts/episodes.md`), on the theme's tokens
+   only. Every control is at least 24px each way (WCAG 2.2's target size). */
+
+/* --- the site: the list, a card and an episode's page ----------------------- */
+
+.mf-episodes {
+  display: grid;
+  gap: var(--mf-space-6);
+  justify-items: start;
+}
+
+.mf-episodes h1,
+.mf-episodes-one h1 {
+  margin: 0;
+}
+
+.mf-episodes-cards {
+  display: grid;
+  gap: var(--mf-space-6);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .mf-episodes-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 60rem) {
+  .mf-episodes-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.mf-episodes-card {
+  min-width: 0;
+}
+
+.mf-episodes-card-link {
+  display: grid;
+  gap: var(--mf-space-2);
+  border-radius: var(--mf-radius-md);
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-episodes-card-picture,
+.mf-episodes-card-plain {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--mf-radius-md);
+}
+
+.mf-episodes-card-plain {
+  box-sizing: border-box;
+  border: 1px solid var(--mf-color-border);
+  background: var(--mf-color-well);
+}
+
+.mf-episodes-card-title {
+  margin: 0;
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.mf-episodes-card-link:hover .mf-episodes-card-title {
+  text-decoration: underline;
+}
+
+.mf-episodes-day {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-episodes-empty {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-episodes-one {
+  display: grid;
+  gap: var(--mf-space-5);
+  max-width: 50rem;
+}
+
+/* embeds' figure has a margin for prose; here the grid's gap is its room. */
+.mf-episodes-one > * {
+  margin: 0;
+  min-width: 0;
+}
+
+.mf-episodes-head {
+  display: grid;
+  gap: var(--mf-space-2);
+}
+
+.mf-episodes-summary {
+  white-space: pre-line;
+}
+
+/* --- the admin: Content › Episodes ------------------------------------------ */
+
+.mf-episodes-admin,
+.mf-episodes-stack {
+  display: grid;
+  gap: var(--mf-space-4);
+  justify-items: start;
+  min-width: 0;
+}
+
+.mf-episodes-admin > *,
+.mf-episodes-stack > * {
+  max-width: 100%;
+}
+
+.mf-episodes-admin > .mf-table-scroll,
+.mf-episodes-admin > .mf-table-empty,
+.mf-episodes-stack > ul,
+.mf-episodes-stack > .mf-dialog-actions {
+  width: 100%;
+}
+
+.mf-episodes-search,
+.mf-episodes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--mf-space-2);
+}
+
+.mf-episodes-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-episodes-row-picture {
+  flex: none;
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: var(--mf-radius-sm);
+}
+
+.mf-episodes-row-plain {
+  box-sizing: border-box;
+  border: 1px dashed var(--mf-color-border-strong);
+}
+
+.mf-episodes-row-title {
+  color: var(--mf-color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.mf-episodes-hint {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-episodes-editor,
+.mf-episodes-fields {
+  display: grid;
+  gap: var(--mf-space-5);
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.mf-episodes-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mf-episodes-part {
+  display: grid;
+  gap: var(--mf-space-2);
+  justify-items: start;
+}
+
+.mf-episodes-part p {
+  margin: 0;
+}
+
+.mf-episodes-part-label {
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-episodes-picture {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--mf-radius-md);
+}
+
+.mf-episodes-choices {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-episodes-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-3) 0;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-episodes-choice-words {
+  display: grid;
+  gap: var(--mf-space-1);
+  min-width: 0;
+}

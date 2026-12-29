@@ -39,6 +39,9 @@ You are an AI agent asked to build a website with MechFrame. This page is your f
 | Customers designing their own printed products | `print-on-demand` | `shop` alone |
 | Any money at all | `payments` | |
 | Visual work by discipline | `portfolio` | `blog` |
+| A page for each video the site puts out on YouTube | `episodes` | `featured` |
+| What's in one serving of a dish or product, in the US label's format | `nutrition-facts` | |
+| Pick a base or a swap, and the picture, words and allergen line change with it | `swap-picker` | |
 | A profile per member or artist | `roster` | `pages` |
 | The dishes a site makes, with their allergens and versions, the recipe kept secret | `dishes` | `portfolio` |
 

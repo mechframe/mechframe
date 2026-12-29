@@ -11,6 +11,7 @@ import sys
 import textwrap
 import uuid
 from collections.abc import AsyncIterator, Iterator, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -86,6 +87,31 @@ def tracks() -> Iterator[Tracks]:
     refs.install(refs.build([_module("music", source), _module("blog")]), Switches("music"))
     yield source
     refs.install({}, None)
+
+
+# --- what a Ref says -----------------------------------------------------------------------
+
+
+async def test_a_ref_carries_its_caution_and_when_it_last_changed(tracks: Tracks) -> None:
+    at = datetime(2026, 12, 14, 9, 30, tzinfo=UTC)
+    tracks.rows[ALBUM] = refs.Ref(
+        ALBUM, "Tart", "", None, "/tart", True, caution="Contains milk and wheat.", changed=at
+    )
+    found = await refs.find(None, "music.track", [ALBUM])  # type: ignore[arg-type]
+    assert (found[ALBUM].caution, found[ALBUM].changed) == ("Contains milk and wheat.", at)
+    page = await refs.pick(None, "music.track", None, cursor=None)  # type: ignore[arg-type]
+    assert (page["items"][0].caution, page["items"][0].changed) == ("Contains milk and wheat.", at)
+
+
+def test_a_ref_says_neither_unless_its_module_does() -> None:
+    plain = refs.Ref(ALBUM, "Gather Around", "", None, None, False)
+    assert plain.caution is None
+    assert plain.changed is None
+
+
+def test_when_a_ref_changed_names_its_zone() -> None:
+    with pytest.raises(ValueError, match="time zone"):
+        refs.Ref(ALBUM, "Tart", "", None, None, True, changed=datetime(2026, 12, 14))
 
 
 # --- the start's checks ------------------------------------------------------------------
