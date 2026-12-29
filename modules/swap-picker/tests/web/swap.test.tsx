@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp, renderWithKernel, testUser } from "@/kernel/testing";
 
 import type { AdminChoice, AdminPicker, AdminPickers, LiveChoice, LivePicker, SwapPicture } from "../../web/api";
-import { body, changed, formOf, lackWords, moved, newChoice, problems, problemsIn, said, settled } from "../../web/editing";
+import { body, changed, formOf, lackWords, merged, moved, newChoice, problems, problemsIn, said, settled } from "../../web/editing";
 import swap from "../../web/module.web";
 import { SwapPicker, useSwapPicker } from "../../web/public";
 
@@ -522,6 +522,16 @@ describe("the form", () => {
     // What a dish says of itself isn't an edit of the picker's.
     const elsewhere = choice({ about: { ...TARTS, changed: LATER } });
     expect(changed(formOf(picker({ choices: [elsewhere, rye()] })), formOf(picker()))).toEqual([]);
+  });
+
+  it("doesn't answer for a dish that moved on, on choices it takes from someone else's save", () => {
+    const mine = { ...formOf(picker()), title: "Pick yours" };
+    const seen = (theirs: AdminPicker, fields: Parameters<typeof merged>[3]) => body(merged(mine, theirs, new Set(), fields), theirs).choices[0]?.about?.seen;
+    const flagged = picker({ version: 4, status: "published", choices: [choice({ about: { ...TARTS, changed: LATER, changed_since: true } }), rye()] });
+    expect(seen(flagged, ["title"])).toBeNull();
+    // One they put right stays right, and your own choices answer for what you read.
+    expect(seen(picker({ version: 4, status: "published", choices: [choice({ about: { ...TARTS, changed: LATER } }), rye()] }), ["title"])).toBe(LATER);
+    expect(seen(flagged, ["title", "choices"])).toBe(SIGNED);
   });
 
   it("sends a choice someone removed meanwhile as a new one", () => {

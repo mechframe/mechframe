@@ -223,6 +223,8 @@ export function conflictOf(detail: string, base: Form, mine: Form, theirs: Admin
 /** The form to save again: theirs, with each field the person changed, but where they chose to keep theirs. */
 export function merged(mine: Form, theirs: AdminPicker | null, keepTheirs: ReadonlySet<string>, fields: readonly FormField[]): Form {
   const now = formOf(theirs);
+  // Their choice of a dish that moved on since goes as not seen, so the save doesn't answer its flag for someone who never read it.
+  now.choices = now.choices.map((each) => (each.about?.changed_since ? { ...each, about: { ...each.about, changed: null } } : each));
   const own = (field: FormField) => fields.includes(field) && !keepTheirs.has(field);
   return { title: own("title") ? mine.title : now.title, lead: own("lead") ? mine.lead : now.lead, choices: own("choices") ? mine.choices : now.choices };
 }
