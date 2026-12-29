@@ -39,6 +39,8 @@ kernel/backend/kernel/fonts/Inter-Regular.ttf, Inter-SemiBold.ttf, Inter-Bold.tt
   Inter-4.1.zip, the v4.1 release of https://github.com/rsms/inter
   (2024-11-16), unchanged. SIL Open Font License 1.1, Copyright (c) 2016
   The Inter Project Authors; its text travels with the fonts, in
-  kernel/backend/kernel/fonts/LICENSE.txt.
+  kernel/backend/kernel/fonts/LICENSE.txt. The licensing module ships the Regular
+  and SemiBold files too, for its agreements' PDFs, with the same text beside
+  them (modules/licensing/backend/licensing/fonts/, decision 0118).
 
   The full license texts are in licenses/ beside this file.
