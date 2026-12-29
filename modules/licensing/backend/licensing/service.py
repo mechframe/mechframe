@@ -520,7 +520,8 @@ def printable(field: str, value: str) -> None:
     has, and never as a heading."""
     if not terms.one_line(value):
         raise invalid(field, "Keep it on one line.")
-    if value.strip().startswith("##"):
+    # A template may put a space after it, so `##` alone would start one too.
+    if f"{value.strip()} ".startswith(terms.HEADING):
         raise invalid(field, "Start it with something other than ##.")
     missing = terms.undrawable(value)
     if missing:

@@ -13,7 +13,7 @@ import pytest
 from licensing import privacy, sales, terms
 from licensing.entitlements import Licenses
 from licensing.models import Sale, Work
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from kernel import Database, Problem, clock
 from kernel import privacy as kernel_privacy
@@ -508,3 +508,69 @@ async def test_a_name_never_reads_as_a_heading(browser: Browser) -> None:
     beat = await browser.beat()
     asked = await browser.read(beat["slug"], "basic", legal_name="## Ada Lovelace")
     assert code(asked) == (422, "kernel.invalid_request")
+
+
+@pytest.mark.parametrize(("title", "status"), [("##Nights", 201), ("##", 422), ("## Nights", 422)])
+async def test_a_title_is_refused_only_when_it_would_read_as_a_heading(
+    browser: Browser, title: str, status: int
+) -> None:
+    # cubic on #319: a heading is `## `, so `##Nights` is a title like any other.
+    await browser.ready()
+    made = await browser.http.post(f"{ADMIN}/works", json={"title": title, "slug": unique("t")})
+    assert made.status_code == status, made.text
+
+
+async def _queued(database: Database, sale: Sale) -> list[int]:
+    async with database.sessions() as db:
+        found = await db.scalars(
+            text(
+                "SELECT (payload::jsonb->>'tried')::int FROM kernel_job WHERE name = 'licensing.refund' "
+                "AND state = 'queued' AND payload::jsonb->>'sale_id' = :sale ORDER BY 1"
+            ),
+            {"sale": str(sale.id)},
+        )
+        return list(found)
+
+
+async def _lost(browser: Browser, database: Database) -> Sale:
+    await browser.ready()
+    beat = await browser.beat()
+    begun = await browser.start(beat["slug"], "exclusive")
+    async with database.sessions() as db:
+        sale = await db.get_one(Sale, uuid.UUID(begun.purpose.partition(":")[2]))
+        sale.status = "lost"
+        await db.commit()
+    return await _sale(database, begun.purpose)
+
+
+async def test_a_refund_stripe_already_holds_is_still_followed_up(
+    browser: Browser, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # CodeRabbit on #319: that refund can still fail, and nothing asked for another.
+    sale = await _lost(browser, database)
+
+    async def refund(*args: Any, **kwargs: Any) -> None:
+        raise Problem("payments.already_refunded", 409, "Stripe says it's already refunded.")
+
+    monkeypatch.setattr(sales.payments, "refund", refund)
+    async with database.sessions() as db:
+        await sales.give_back_again(db, sale.id, 1)
+        await db.commit()
+    assert await _queued(database, sale) == [2]
+
+
+async def test_a_refund_job_run_twice_queues_its_next_try_once(
+    browser: Browser, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # cubic on #319: a job runs at least once, and each run began a chain of its own.
+    sale = await _lost(browser, database)
+
+    async def refund(*args: Any, **kwargs: Any) -> None:
+        raise Problem("payments.stripe_failed", 502, "Stripe refused.")
+
+    monkeypatch.setattr(sales.payments, "refund", refund)
+    for _ in range(2):
+        async with database.sessions() as db:
+            await sales.give_back_again(db, sale.id, 1)
+            await db.commit()
+    assert await _queued(database, sale) == [2]

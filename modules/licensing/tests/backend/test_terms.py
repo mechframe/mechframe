@@ -181,3 +181,10 @@ def test_the_words_are_kept_composed_the_templates_own_too() -> None:
     loose = "Cafe" + chr(0x301)
     made = terms.render(loose + " and {{ licensee_name }}", {**VALUES, "licensee_name": loose})
     assert made == "Caf" + chr(0xE9) + " and Caf" + chr(0xE9)
+
+
+@pytest.mark.parametrize("mark", ["{{\nlicensee_name\n}}", "{{ licensee_name\r\n}}"])
+def test_a_field_split_over_lines_is_refused_when_its_saved(mark: str) -> None:
+    # CodeRabbit on #319: it was saved, and every agreement made from it was a 500.
+    with pytest.raises(terms.TemplateProblem, match="only for a field"):
+        terms.check(f"Sold to {mark}.")

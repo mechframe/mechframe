@@ -53,7 +53,8 @@ FIELDS: dict[str, str] = {
     "splits": "Who has which share of the writing",
     "credit_line": "How the beat is credited",
 }
-FIELD = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
+#: On one line, so filling it never joins two.
+FIELD = re.compile(r"\{\{[^\S\r\n]*([a-z_]+)[^\S\r\n]*\}\}")
 #: A mark for the lawyer, however it's spaced or cased.
 MARK = re.compile(r"\[\s*LAWYER\s*:", re.IGNORECASE)
 LICENSE_ID = re.compile(r"LIC(-[A-Z2-7]{4}){4}")
