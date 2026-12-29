@@ -33,12 +33,13 @@ def ratio(first: str, second: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
-#: (words, block): what the README lets a page write on a block, each 4.5:1 (WCAG 2.2, 1.4.3).
+#: (words, block, minimum): what the README lets a page write on a block. Navy keeps the README's
+#: own 8.2:1 on the light blocks; the rest 4.5:1 (WCAG 2.2, 1.4.3).
 WORDS = (
-    [("color.brand.navy", f"color.brand.{block}") for block in LIGHT_BLOCKS]
-    + [("color.palette.white", f"color.brand.{block}") for block in DARK_BLOCKS]
+    [("color.brand.navy", f"color.brand.{block}", 8.2) for block in LIGHT_BLOCKS]
+    + [("color.palette.white", f"color.brand.{block}", 4.5) for block in DARK_BLOCKS]
     + [
-        (f"color.brand.{words}", ground)
+        (f"color.brand.{words}", ground, 4.5)
         for words in ["tomato", "magenta"]
         for ground in ["color.palette.white", "color.brand.blush"]
     ]
@@ -50,13 +51,15 @@ def test_every_block_is_checked() -> None:
     assert blocks == {*LIGHT_BLOCKS, *DARK_BLOCKS}
 
 
-@pytest.mark.parametrize(("words", "block"), WORDS)
-def test_words_read_on_the_blocks(words: str, block: str) -> None:
+@pytest.mark.parametrize(("words", "block", "minimum"), WORDS)
+def test_words_read_on_the_blocks(words: str, block: str, minimum: float) -> None:
     got = ratio(hex_of(words), hex_of(block))
-    assert got >= 4.5, f"{words} on {block} is {got:.2f}:1, needs 4.5:1"
+    assert got >= minimum, f"{words} on {block} is {got:.2f}:1, needs {minimum}:1"
 
 
 def test_it_is_flat() -> None:
     shadows = {token.path[1] for token in THEME.tokens if token.path[0] == "shadow"}
     assert shadows == {name.split(".")[1] for name in themes.REQUIRED if name.startswith("shadow.")}
-    assert "gradient" not in themes.render_css(THEME)
+    css = themes.render_css(THEME).lower()  # a CSS function's name is the same in any case
+    assert "gradient(" not in css
+    assert "drop-shadow(" not in css
