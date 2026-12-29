@@ -24,7 +24,7 @@ from kernel import (
     require_owner_or,
     require_permission,
 )
-from swap_picker import service
+from swap_picker import options, service
 from swap_picker.models import MAX_KEY
 from swap_picker.options import KEY
 from swap_picker.schemas import (
@@ -32,6 +32,7 @@ from swap_picker.schemas import (
     AdminPicker,
     AdminPickers,
     LivePicker,
+    NoPicker,
     PickerSave,
     PickerSeen,
     SwapThings,
@@ -81,13 +82,19 @@ async def who(
 # --- the public's ----------------------------------------------------------------------------
 
 
-@router.get("/pickers/{place}", response_model=LivePicker, dependencies=[Depends(public)])
+@router.get(
+    "/pickers/{place}", response_model=LivePicker | NoPicker, dependencies=[Depends(public)]
+)
 async def read_picker(place: Place, db: AsyncSession = Depends(get_db)) -> Response:
     """The place's picker with every choice, each with its own allergen line;
-    404 for a draft, and for a place the site's code doesn't name."""
+    `{empty}` while none is on the site, a draft included; 404 for a place the
+    site's code doesn't name."""
+    if options.given().place(place) is None:
+        raise Problem("swap-picker.picker_not_found", 404, "There's no such picker.")
     found = await service.live(db, place)
     if found is None:
-        raise Problem("swap-picker.picker_not_found", 404, "There's no such picker.")
+        # Not kept, so a picker shows from the moment it's put live.
+        return answer(NoPicker, {"empty": True}, headers={"Cache-Control": "no-store"})
     return answer(LivePicker, found, headers={"Cache-Control": CACHE})
 
 
