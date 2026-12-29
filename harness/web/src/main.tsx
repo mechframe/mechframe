@@ -2,9 +2,10 @@
 // repo (modules/<id>/web/module.web.ts). The scaffolds still waiting to be
 // built (modules/_<id>) and the template are left out. dishes brings no page
 // of its own, so the harness draws them as a site does (dishes.tsx).
-// Both themes, so a page can be checked in each (<html data-theme="...">); a
+// Every theme, so a page can be checked in each (<html data-theme="...">); a
 // site imports its own one.
 import "../../../themes/machined-light/tokens.css";
+import "../../../themes/new-release/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";
 
 import { defineSite, mountApp, type ModuleDefinition } from "@/kernel";

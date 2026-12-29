@@ -3,7 +3,7 @@
 // page. Every visible h1 to h3 and p React draws on `/` is in the server's
 // copy. The copy is hidden while the app loads, shown at once without
 // scripts, and shown after 3 s when the app never arrives. And axe finds no
-// serious or critical problem on the pages the shell has so far, in both themes.
+// serious or critical problem on the pages the shell has so far, in every theme.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -72,6 +72,7 @@ test("a signed-out person asking for their account is sent to sign in, and back 
 /** Each theme, and its canvas as the browser computes it, to check it applied. */
 const THEMES = {
   "machined-light": "rgb(236, 236, 234)",
+  "new-release": "rgb(255, 255, 255)",
   "vibrant-mindz": "rgb(7, 10, 22)",
 } as const;
 
