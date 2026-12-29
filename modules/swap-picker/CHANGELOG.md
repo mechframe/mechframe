@@ -1,5 +1,10 @@
 # Changelog: swap-picker
 
+## 0.1.1
+
+- Fixed: a page whose place has no picker on the site yet logged a 404 in the browser's console at every visit. `GET /pickers/{place}` now answers 200 with `{empty: true}` for a place the site's code names with no picker live, a draft's included; a place it doesn't name is still 404. `useSwapPicker` gives `picker: null` as before, with `error` null too, and `SwapPicker` still draws nothing.
+- **To upgrade:** copy the module's files again over the site's. No migration. Code of your own that calls the address itself gets `{empty: true}` where it had a 404.
+
 ## 0.1.0
 
 - The first build (`dev plans/contracts/swap-picker.md`, decision 0122):

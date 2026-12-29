@@ -117,6 +117,13 @@ class LivePicker(Answer):
     choices: list[LiveChoice]
 
 
+class NoPicker(Answer):
+    """A place the site's code names, with no picker on the site yet: an answer
+    of its own, since a 404 is an error in the browser's console at every visit."""
+
+    empty: Literal[True]
+
+
 # --- the admin -------------------------------------------------------------------------------
 
 

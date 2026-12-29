@@ -2,13 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Swap picker",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "paths": {
     "/api/swap-picker/pickers/{place}": {
       "get": {
         "summary": "Read Picker",
-        "description": "The place's picker with every choice, each with its own allergen line;\n404 for a draft, and for a place the site's code doesn't name.",
+        "description": "The place's picker with every choice, each with its own allergen line;\n`{empty}` while none is on the site, a draft included; 404 for a place the\nsite's code doesn't name.",
         "operationId": "read_picker_api_swap_picker_pickers__place__get",
         "parameters": [
           {
@@ -29,7 +29,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LivePicker"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LivePicker"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoPicker"
+                    }
+                  ],
+                  "title": "Response Read Picker Api Swap Picker Pickers  Place  Get"
                 }
               }
             }
@@ -997,6 +1005,22 @@
         ],
         "title": "LivePicker",
         "description": "A picker on the site. The first choice is the one picked as the page opens."
+      },
+      "NoPicker": {
+        "properties": {
+          "empty": {
+            "type": "boolean",
+            "const": true,
+            "title": "Empty"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "empty"
+        ],
+        "title": "NoPicker",
+        "description": "A place the site's code names, with no picker on the site yet: an answer\nof its own, since a 404 is an error in the browser's console at every visit."
       },
       "PickerLack": {
         "properties": {
