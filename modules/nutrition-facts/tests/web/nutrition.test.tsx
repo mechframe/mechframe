@@ -400,6 +400,43 @@ describe("the editor", () => {
     expect(await screen.findByRole("button", { name: "Put it on the site" })).toBeInTheDocument();
   });
 
+  it("answers for the dish as it was read, though the save before it hears that it moved on", async () => {
+    const LATER = "2026-12-20T09:00:00+00:00";
+    const moved = { ...panel().about, changed: LATER };
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: panel() },
+      [`PATCH ${ONE}`]: { status: 200, body: panel({ version: 4, serving: "1 cup", about: moved }) },
+      [`POST ${ONE}/publish`]: { status: 200, body: panel({ version: 5, status: "published", serving: "1 cup", about: moved, needs_look: true }) },
+    });
+    edit();
+    const serving = await screen.findByRole("textbox", { name: "Serving size" });
+    await userEvent.clear(serving);
+    await userEvent.type(serving, "1 cup");
+    await userEvent.click(screen.getByRole("button", { name: "Put it on the site" }));
+    expect(await screen.findByText("Chocolate tart has changed since someone last said these numbers are right")).toBeInTheDocument();
+    expect(await json(called(sent, "POST", `${ONE}/publish`)[0])).toEqual({ version: 4, seen: SIGNED });
+  });
+
+  it("saves a live panel on top of someone else's for the dish as it was read, not as it is by then", async () => {
+    const LATER = "2026-12-20T09:00:00+00:00";
+    const theirs = panel({ status: "published", version: 4, serving: "Theirs", about: { ...panel().about, changed: LATER } });
+    let calls = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: panel({ status: "published" }) },
+      [`PATCH ${ONE}`]: () => {
+        calls += 1;
+        return calls === 1 ? problem(409, "nutrition-facts.changed", { panel: theirs }) : { status: 200, body: { ...theirs, version: 5, needs_look: true } };
+      },
+    });
+    edit();
+    await userEvent.type(await screen.findByRole("textbox", { name: "Saturated Fat (g)" }), "7");
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    await waitFor(() => {
+      expect(called(sent, "PATCH", ONE)).toHaveLength(2);
+    });
+    expect(await json(called(sent, "PATCH", ONE)[1])).toMatchObject({ version: 4, seen: SIGNED });
+  });
+
   it("gives each permission its own part", async () => {
     routed({ [`GET ${ONE}`]: { status: 200, body: panel() } });
     const checker = edit(staff(PUBLISH));

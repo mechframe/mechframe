@@ -89,9 +89,10 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
 
   /**
    * Saves `next` onto the panel as it is now, `theirs`. Numbers typed on a draft someone put
-   * live meanwhile stop here first: saving them now would put them on the site.
+   * live meanwhile stop here first: saving them now would put them on the site. `seen` stays the
+   * thing as it was on the screen they were typed at: `theirs` may tell of a later one.
    */
-  async function saveOnto(next: Form, theirs: AdminPanel, fields: readonly FormField[], onto: AdminPanel): Promise<AdminPanel> {
+  async function saveOnto(next: Form, theirs: AdminPanel, fields: readonly FormField[], onto: AdminPanel, seen: string | null): Promise<AdminPanel> {
     setSaved(theirs);
     setForm(next);
     formNow.current = next;
@@ -99,10 +100,10 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
       setConflict(null);
       throw new Error(`This panel went on the site while you were editing. Your changes are still here, and not on the site: ${publishes ? "Update puts them there." : "take it down to save them, or ask someone who may put one live."}`);
     }
-    return save(next, theirs, fields);
+    return save(next, theirs, fields, seen);
   }
 
-  async function save(from: Form = form, onto: AdminPanel = saved, carried: readonly FormField[] = []): Promise<AdminPanel> {
+  async function save(from: Form = form, onto: AdminPanel = saved, carried: readonly FormField[] = [], seen: string | null = onto.about.changed): Promise<AdminPanel> {
     const found = problems(from);
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some numbers need fixing first: they're marked.");
@@ -116,7 +117,7 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
       const { data } = await api.PATCH(ONE, {
         params: { path: { panel_id: onto.id } },
         // A live panel's save says its numbers are right for the thing as it's shown here.
-        body: { version: onto.version, ...body(from, sent), ...(onto.status === "published" ? { seen: onto.about.changed } : {}) },
+        body: { version: onto.version, ...body(from, sent), ...(onto.status === "published" ? { seen } : {}) },
       });
       const now = answered(data);
       took(now, from);
@@ -130,7 +131,7 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
         const conflicting = conflictOf(error.detail, formOf(onto), latest, theirs, fields, nutrients);
         if (conflicting.conflicts.length === 0) {
           // They changed only what you didn't: theirs, with yours on top, saved again.
-          return saveOnto(merged(latest, theirs, new Set(), fields), theirs, fields, onto);
+          return saveOnto(merged(latest, theirs, new Set(), fields), theirs, fields, onto, seen);
         }
         setConflict({ said: conflicting, theirs, mine: latest, fields });
       }
@@ -163,11 +164,15 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
     void act(what, done);
   }
 
-  /** Says the panel as it reads here is right: puts it on the site, or answers its flag. */
+  /**
+   * Says the panel as it reads here is right: puts it on the site, or answers its flag. Right for
+   * the thing as it was on the screen when it was pressed, whatever the save before it answers.
+   */
   async function vouch(path: typeof GO_LIVE | typeof STILL_RIGHT) {
+    const seen = saved.about.changed;
     const current = dirty ? await save() : saved;
     try {
-      const { data } = await api.POST(path, { params: { path: { panel_id: current.id } }, body: { version: current.version, seen: current.about.changed } });
+      const { data } = await api.POST(path, { params: { path: { panel_id: current.id } }, body: { version: current.version, seen } });
       took(answered(data), formOf(current));
     } catch (error) {
       const theirs = theirsIn(error);
@@ -260,7 +265,7 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
               const keep = new Set(Object.entries(picked).filter(([, choice]) => choice === "theirs").map(([field]) => field));
               const next = merged(conflict.mine, conflict.theirs, keep, conflict.fields);
               const carried = conflict.fields.filter((field) => !keep.has(field));
-              void act(() => saveOnto(next, conflict.theirs, carried, saved), savedWords);
+              void act(() => saveOnto(next, conflict.theirs, carried, saved, saved.about.changed), savedWords);
             }}
             onCancel={() => {
               setConflict(null);
