@@ -275,7 +275,7 @@ class StripeSide(BaseModel):
     trouble, a webhook endpoint it lists, and the signing secret it signs with.
     The whole body is checked before any of it is kept."""
 
-    trouble: list[Literal["down", "refuse", "pending_refund"]] = Field(
+    trouble: list[Literal["down", "refuse", "pending_refund", "failed_refund"]] = Field(
         default_factory=list, max_length=20
     )
     endpoint: StripeEndpoint | None = None

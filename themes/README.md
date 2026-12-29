@@ -11,6 +11,7 @@ The kernel and the modules style themselves only with these tokens. A colour wri
 | Theme | Source | Notes |
 | --- | --- | --- |
 | `machined-light` | `C:\DEV\machined-light-design-system` | Light, warm graphite, Ember accent; the kernel's default. Its README says where a role takes another shade than the system's own |
+| `new-release` | A site's approved design (2026-12-29) | Light and flat: blocks of bright color, navy type, no drop shadows. Its README says which values are the design's and which were derived |
 | `vibrant-mindz` | VM Website `design/theme/vibrant-mindz` | The Vibrant Mindz site's dark theme: every value its boards draw, plus the kernel's names as aliases |
 
 Depth waits until a site wants it (the owner, 2026-11-18).
@@ -80,13 +81,14 @@ Every theme defines these; the kit styles itself with them. `tools/themes.py`'s 
 - Links are 4.5:1 on the canvas and surface, and so is the on-accent colour on the accent and its hover.
 - The signals are 4.5:1 on the canvas, surface and raised surface.
 - The focus colour and the accent are at least 3:1 on what they sit on.
+- An off switch's knob (`color.text-strong`) is at least 3:1 on its track (`color.border-control`).
 
-Rendered contrast is checked by axe, in Playwright (`kernel/tests/e2e/parity.spec.ts`), in both themes. It checks the default rendering of every page a visitor reaches signed out: the home page, a 404 and each of the kernel's public pages. The member and admin pages join once sign-in and their screens are built (K4.5, K4.6). Text over photos or glows, and the hover and focus states, are checked by eye beside the boards as each screen is built (contract §7).
+Rendered contrast is checked by axe, in Playwright (`kernel/tests/e2e/parity.spec.ts`), in every theme. It checks the default rendering of every page a visitor reaches signed out: the home page, a 404 and each of the kernel's public pages. The member and admin pages join once sign-in and their screens are built (K4.5, K4.6). Text over photos or glows, and the hover and focus states, are checked by eye beside the boards as each screen is built (contract §7).
 
 - The control edge (`color.border-control`) is at least 3:1 on the canvas, surface, raised surface and rail.
 - A pill's words are 4.5:1 on its tint, laid over the canvas, surface, raised surface and rail: each theme tints its own way (Vibrant Mindz mixes the tone at 12%, Machined Light has a light tint per signal).
 
-`color.border-strong` isn't held to 3:1: it outlines controls whose words name them (a button, a chip), which WCAG 1.4.11 doesn't ask to be outlined. A field, a select and a switch's track have no words of their own, so their edge is `color.border-control`. Playwright measures each kit control as drawn, in both themes, on the kit page (`kernel/tests/e2e/kit.spec.ts`): a field's or a switch's boundary, and a pressed chip's or a filled button's, reach 3:1 against what's behind them.
+`color.border-strong` isn't held to 3:1: it outlines controls whose words name them (a button, a chip), which WCAG 1.4.11 doesn't ask to be outlined. A field, a select and a switch's track have no words of their own, so their edge is `color.border-control`. Playwright measures each kit control as drawn, in every theme, on the kit page (`kernel/tests/e2e/kit.spec.ts`): a field's or a switch's boundary, and a pressed chip's or a filled button's, reach 3:1 against what's behind them.
 
 ## Optional tokens
 
@@ -104,5 +106,6 @@ A theme names these when it wants its own; the kernel, or the module that reads 
 1. Make `themes/<name>/tokens.json`, with every required token.
 2. Run `python -m tools.themes`.
 3. Run `python -m pytest tests/test_themes.py`.
+4. Import its `tokens.css` in the harness's pages (`harness/web/src/*.tsx`) and name it, with its canvas, in the `THEMES` of `kernel/tests/e2e/`'s `parity`, `kit`, `frame` and `sign-in` specs, so it's checked as drawn. `support.ts`'s `THEMES` stays the two whose sizes the modules' specs measure.
 
 Copy tokens in, never whole component libraries: modules use the kernel's UI kit.

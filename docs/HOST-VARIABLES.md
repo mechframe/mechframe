@@ -319,6 +319,12 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `show_explicit_badge` | bool | `true` | The Parental Advisory label on explicit releases and tracks |
 | `show_lyrics` | bool | `true` | Lyrics on a track's page, for tracks that have them |
 
+### `dishes` 0.1.0 (experimental)
+
+Dishes with their parts, versions and allergens, private until signed off; no amounts, ever.
+
+No host variables of its own.
+
 ### `downloads` 0.1.10 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
@@ -334,7 +340,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `email_guests` | bool | `true` | Guests get their download links by email |
 | `in_account` | bool | `true` | Members also find their downloads in their account |
 
-### `embeds` 0.1.2 (experimental)
+### `embeds` 0.1.3 (experimental)
 
 YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded only once a visitor plays.
 
@@ -351,6 +357,18 @@ Set in the site's admin (Admin → Settings), not on the host:
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
+
+### `licensing` 0.1.0 (experimental)
+
+Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
+
+No host variables of its own.
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
 
 ### `media` 0.2.14 (experimental)
 
@@ -387,7 +405,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.3 (experimental)
+### `portfolio` 0.1.4 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -450,19 +468,6 @@ Set in the site's admin (Admin → Settings), not on the host:
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |
 | `buffer_token` | string | blank | A Buffer access token saved in Settings, sealed; it wins over the host's BUFFER_ACCESS_TOKEN |
-
-### `licensing` 0.1.0 (planned, not built yet)
-
-Sells usage rights to digital files, such as beat leases, with tiers, agreements and license checks.
-
-No host variables of its own.
-
-Set in the site's admin (Admin → Settings), not on the host:
-
-| Setting | Type | Default | What it's for |
-| --- | --- | --- | --- |
-| `free_download_for_email` | bool | `false` | Offer a tagged free download in exchange for an email |
-| `credit_line` | string | `prod. by Vibrant Mindz` | Credit printed on every agreement |
 
 ## Never on a live host
 

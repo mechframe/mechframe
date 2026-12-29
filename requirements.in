@@ -31,6 +31,7 @@ soundfile>=0.14.0  # discography: reads uploaded masters and writes the MP3 stre
 stripe>=17.0.0  # payments: Stripe's own SDK, hosted Checkout, refunds and the webhook's signature check, called from the server only (decision 0086)
 authlib>=1.9.11  # kernel.auth.oauth: outside sign-in, the authorization code with PKCE and the ID token's checks through joserfc (SPEC.md 14.2, decision 0095); 1.9.0 stopped a token's own claim skipping the nonce
 numpy>=2.5.0  # discography: the waveform peaks; soundfile reads into it
+reportlab>=5.2.0  # licensing: a sold license's agreement as a PDF, in the kernel's Inter; pure Python, BSD (decision 0118)
 
 # Installed through the packages above. Listed to hold their floors past known
 # vulnerabilities; the kernel also imports Starlette directly.
