@@ -97,5 +97,6 @@ Step 2b (`contracts/video-and-players.md`) is done: the owner's upload test pass
 | `contracts/uploads-in-parts.md` | Big files sent to the bucket in 16 MB parts, each tried again when the line drops or stalls (kernel `0.1.0-dev.10`, media 0.2.9, downloads 0.1.9; decision 0115, amending 0080). Approved by the owner, 2026-12-22 |
 | `contracts/masters-in-parts.md` | A song's file of up to 500 MB, sent to the bucket in parts (discography 0.1.9; decision 0117, amending 0070). Approved by the owner, 2026-12-24 |
 | `contracts/licensing.md` | The licensing module, the beat store: tiers, agreements, exclusives and the check page (approved 2026-12-28) |
+| `contracts/dishes.md` | The dishes module: what a food site shows about each dish (its parts and their jobs, versions, allergen line, pictures), never an amount; private until someone holding the sign-off permission marks it perfected; the site draws the pages (dishes 0.1.0; decision 0124); approved 2026-12-29 with its merge (#324) |
 
 `npm-audit-allowlist/`: the proposal for `npm audit` with an expiring allowlist, adopted 2026-11-17 (#75, decision 0015). The tool, its list and its tests now live in `tools/` and `tests/`; the README stays as the record of why.

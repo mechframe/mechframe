@@ -1,0 +1,93 @@
+{
+  "id": "dishes",
+  "name": "Dishes",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "content",
+  "summary": "Dishes with their parts, versions and allergens, private until signed off; no amounts, ever.",
+  "use_when": [
+    "The site shows the dishes it makes: what each one is, what's in it and what each part does",
+    "A dish must stay private until one trusted person signs it off",
+    "Visitors need each dish's allergen line and versions, but the recipe is a secret"
+  ],
+  "avoid_when": [
+    "Visitors should cook it: amounts, steps and times are a recipe, which this never holds",
+    "Dishes are ordered and paid for; use shop",
+    "The work is art, design or video; use portfolio"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.2",
+    "modules": {
+      "media": ">=0.1.4 <0.3"
+    }
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "dishes.dish.manage",
+      "description": "Add dishes, edit drafts, set the order and the home page, and take a dish down",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "dishes.dish.sign_off",
+      "description": "Mark a dish perfected, which publishes it, and approve changes to a published one",
+      "default_roles": []
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/dishes",
+    "public": [
+      "/dishes",
+      "/dishes/:slug"
+    ],
+    "member": [],
+    "admin": [
+      "/admin/dishes",
+      "/admin/dishes/:id"
+    ]
+  },
+  "tables": [
+    "dishes_dish",
+    "dishes_part",
+    "dishes_version"
+  ],
+  "events": {
+    "emits": [
+      "dishes.dish.deleted",
+      "dishes.version.deleted"
+    ],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [
+    {
+      "key": "dishes.dish",
+      "label": "Dish",
+      "lifecycle": true,
+      "search": true,
+      "taxonomy": []
+    }
+  ],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new, on portfolio's and roster's patterns",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}
