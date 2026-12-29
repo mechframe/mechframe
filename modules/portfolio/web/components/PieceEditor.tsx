@@ -104,6 +104,11 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
   const [refused, setRefused] = useState<unknown>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [busy, setBusy] = useState(false);
+  // While a new piece is being made the fields hold still: its page is drawn afresh from the
+  // answer, which wouldn't have what was typed meanwhile. So do they while SaveConflict asks
+  // about what they say.
+  const [making, setMaking] = useState(false);
+  const held = making || conflict !== null;
   const [picking, setPicking] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [at, setAt] = useState("");
@@ -198,6 +203,7 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
 
   async function act(what: () => Promise<unknown>, done?: string) {
     setBusy(true);
+    setMaking(saved === null);
     try {
       await what();
       if (done) toast({ tone: "success", text: done });
@@ -208,6 +214,7 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
       }
     } finally {
       setBusy(false);
+      setMaking(false);
     }
   }
 
@@ -305,107 +312,110 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
             }}
           />
         ) : null}
-        <div className="mf-portfolio-editor-picture">
-          {form.picture ? <Shown image={form.picture} sizes="320px" /> : <span className="mf-portfolio-no-photo">No picture yet</span>}
-          <Button
-            size="small"
-            icon="upload"
-            onClick={() => {
-              setPicking(true);
-            }}
-          >
-            Change picture
-          </Button>
-          {errorOf("picture") ? <p className="mf-field-error">{errorOf("picture")}</p> : null}
-        </div>
-        <Field label="Title" error={errorOf("title")}>
-          <Input
-            value={form.title}
-            maxLength={MAX_TITLE}
-            onChange={(event) => {
-              set("title", event.target.value);
-            }}
-          />
-        </Field>
-        <Field label="Discipline" error={errorOf("discipline")}>
-          <Select
-            value={form.discipline}
-            onChange={(event) => {
-              set("discipline", event.target.value);
-            }}
-          >
-            <option value="">Choose a discipline</option>
-            {disciplines.map((each) => (
-              <option key={each.id} value={each.slug}>
-                {each.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {manages ? (
-          <Field label="By" hint="They may edit the piece too." error={errorOf("artist_id")}>
-            <Select
-              value={form.artist_id}
-              onChange={(event) => {
-                set("artist_id", event.target.value);
+        <fieldset className="mf-portfolio-editor-fields" disabled={held}>
+          <legend className="mf-visually-hidden">The piece</legend>
+          <div className="mf-portfolio-editor-picture">
+            {form.picture ? <Shown image={form.picture} sizes="320px" /> : <span className="mf-portfolio-no-photo">No picture yet</span>}
+            <Button
+              size="small"
+              icon="upload"
+              onClick={() => {
+                setPicking(true);
               }}
             >
-              <option value="">No one</option>
-              {artistChoices.map((each) => (
-                <option key={each.id} value={each.id}>
-                  {each.name}
+              Change picture
+            </Button>
+            {errorOf("picture") ? <p className="mf-field-error">{errorOf("picture")}</p> : null}
+          </div>
+          <Field label="Title" error={errorOf("title")}>
+            <Input
+              value={form.title}
+              maxLength={MAX_TITLE}
+              onChange={(event) => {
+                set("title", event.target.value);
+              }}
+            />
+          </Field>
+          <Field label="Discipline" error={errorOf("discipline")}>
+            <Select
+              value={form.discipline}
+              onChange={(event) => {
+                set("discipline", event.target.value);
+              }}
+            >
+              <option value="">Choose a discipline</option>
+              {disciplines.map((each) => (
+                <option key={each.id} value={each.slug}>
+                  {each.label}
                 </option>
               ))}
-              {form.artist_id && !artistChoices.some((each) => each.id === form.artist_id) ? (
-                <option value={form.artist_id}>{saved?.artist?.name ?? names.get(form.artist_id) ?? "Someone"}</option>
-              ) : null}
             </Select>
           </Field>
-        ) : (
-          <Field label="By" hint="Your pieces are credited to you.">
-            <Input value={saved?.artist?.name ?? me.name} readOnly />
+          {manages ? (
+            <Field label="By" hint="They may edit the piece too." error={errorOf("artist_id")}>
+              <Select
+                value={form.artist_id}
+                onChange={(event) => {
+                  set("artist_id", event.target.value);
+                }}
+              >
+                <option value="">No one</option>
+                {artistChoices.map((each) => (
+                  <option key={each.id} value={each.id}>
+                    {each.name}
+                  </option>
+                ))}
+                {form.artist_id && !artistChoices.some((each) => each.id === form.artist_id) ? (
+                  <option value={form.artist_id}>{saved?.artist?.name ?? names.get(form.artist_id) ?? "Someone"}</option>
+                ) : null}
+              </Select>
+            </Field>
+          ) : (
+            <Field label="By" hint="Your pieces are credited to you.">
+              <Input value={saved?.artist?.name ?? me.name} readOnly />
+            </Field>
+          )}
+          <Field label="Year" error={errorOf("year")}>
+            <Input
+              value={form.year}
+              inputMode="numeric"
+              maxLength={4}
+              onChange={(event) => {
+                set("year", event.target.value);
+              }}
+            />
           </Field>
-        )}
-        <Field label="Year" error={errorOf("year")}>
-          <Input
-            value={form.year}
-            inputMode="numeric"
-            maxLength={4}
-            onChange={(event) => {
-              set("year", event.target.value);
-            }}
-          />
-        </Field>
-        <Field label="About the piece" hint="A few words about it." error={errorOf("about")}>
-          <TextArea
-            value={form.about}
-            rows={4}
-            maxLength={MAX_ABOUT}
-            onChange={(event) => {
-              set("about", event.target.value);
-            }}
-          />
-        </Field>
-        <Field label="Video" hint="A YouTube video's address. Its page plays it, once a visitor allows YouTube." error={errorOf("video_url")}>
-          <Input
-            type="url"
-            value={form.video_url}
-            maxLength={500}
-            onChange={(event) => {
-              set("video_url", event.target.value);
-            }}
-          />
-        </Field>
-        <Field label="Address" hint={form.slug ? pathOf(form.slug) : "Made from the title."} error={errorOf("slug")}>
-          <Input
-            value={form.slug}
-            maxLength={MAX_SLUG}
-            onChange={(event) => {
-              setSlugTyped(true);
-              set("slug", event.target.value);
-            }}
-          />
-        </Field>
+          <Field label="About the piece" hint="A few words about it." error={errorOf("about")}>
+            <TextArea
+              value={form.about}
+              rows={4}
+              maxLength={MAX_ABOUT}
+              onChange={(event) => {
+                set("about", event.target.value);
+              }}
+            />
+          </Field>
+          <Field label="Video" hint="A YouTube video's address. Its page plays it, once a visitor allows YouTube." error={errorOf("video_url")}>
+            <Input
+              type="url"
+              value={form.video_url}
+              maxLength={500}
+              onChange={(event) => {
+                set("video_url", event.target.value);
+              }}
+            />
+          </Field>
+          <Field label="Address" hint={form.slug ? pathOf(form.slug) : "Made from the title."} error={errorOf("slug")}>
+            <Input
+              value={form.slug}
+              maxLength={MAX_SLUG}
+              onChange={(event) => {
+                setSlugTyped(true);
+                set("slug", event.target.value);
+              }}
+            />
+          </Field>
+        </fieldset>
         <div className="mf-portfolio-editor-actions">
           <Button ref={saveButton} type="submit" variant="primary" disabled={busy || !dirty}>
             {live ? "Update" : "Save"}
