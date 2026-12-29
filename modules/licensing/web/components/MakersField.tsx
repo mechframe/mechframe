@@ -2,7 +2,7 @@
 // §3): the agreement prints them, and they have to make 100. Printed, never paid.
 import { Button, Field, Input } from "@/kernel";
 
-import { MAX_NAME, newMaker, total, type Maker, type Problems } from "../editing";
+import { MAX_MAKERS, MAX_NAME, TOO_MANY_MAKERS, newMaker, total, type Maker, type Problems } from "../editing";
 
 export function MakersField({ makers, onChange, checked, error }: { makers: readonly Maker[]; onChange: (makers: Maker[]) => void; checked: Problems; error?: string | undefined }) {
   function set(key: string, now: Partial<Maker>) {
@@ -49,6 +49,7 @@ export function MakersField({ makers, onChange, checked, error }: { makers: read
         <Button
           size="small"
           icon="plus"
+          disabled={makers.length >= MAX_MAKERS}
           onClick={() => {
             const left = 100 - total(makers);
             onChange([...makers, newMaker(left > 0 ? String(left) : "")]);
@@ -57,6 +58,7 @@ export function MakersField({ makers, onChange, checked, error }: { makers: read
           Add a maker
         </Button>
         {makers.length > 0 ? <span className="mf-licensing-hint">{total(makers)}% of 100%</span> : null}
+        {makers.length >= MAX_MAKERS ? <span className="mf-licensing-hint">{TOO_MANY_MAKERS}</span> : null}
       </div>
     </fieldset>
   );

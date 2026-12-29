@@ -4,9 +4,9 @@
 // many it has sold, and its state. An artist who only adds beats sees their own.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
-import { AdminPage, Button, Card, EmptyState, LoadError, Pill, SearchBox, Table, useSession, type Column } from "@/kernel";
+import { AdminPage, Button, Card, EmptyState, LinkButton, LoadError, Pill, SearchBox, Table, useSession, type Column } from "@/kernel";
 import { Picture } from "@/modules/media/public";
 
 import { BEATS_PAGE, MANAGE_BEATS, NEW, STATE_WORDS, STORE, WORKS, type Beat } from "../admin";
@@ -29,7 +29,6 @@ export function offeredOf(beat: Pick<Beat, "tiers">): string {
 export default function BeatsAdmin() {
   const session = useSession();
   const everyones = session.status === "signed-in" && session.can(MANAGE_BEATS);
-  const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const q = search.get("q") ?? "";
   const [typed, setTyped] = useState(q);
@@ -109,15 +108,9 @@ export default function BeatsAdmin() {
       title="Beats"
       lead={everyones ? "Every beat the site sells licenses for." : "The beats you've added."}
       actions={
-        <Button
-          variant="primary"
-          icon="plus"
-          onClick={() => {
-            void navigate(`${BEATS_PAGE}/${NEW}`);
-          }}
-        >
+        <LinkButton variant="primary" icon="plus" to={`${BEATS_PAGE}/${NEW}`}>
           Add beat
-        </Button>
+        </LinkButton>
       }
     >
       <StoreNotes store={store.data} />

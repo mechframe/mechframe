@@ -62,6 +62,22 @@ export function routed(answers: Answers): Request[] {
   return sent;
 }
 
+/** An answer that waits until it's let go, for what happens while a request is on its way. */
+export function held(answer: Answer): { when: () => Promise<Answer>; go: () => void } {
+  let open: () => void = () => undefined;
+  const answered = new Promise<Answer>((resolve) => {
+    open = () => {
+      resolve(answer);
+    };
+  });
+  return {
+    when: () => answered,
+    go: () => {
+      open();
+    },
+  };
+}
+
 export function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}): Answer {
   return { status, body: { type: `urn:mechframe:problem:${code}`, title: "Refused", status, detail, code, ...extra } };
 }

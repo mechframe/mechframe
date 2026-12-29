@@ -10,7 +10,10 @@ export const MAX_TITLE = 200;
 export const MAX_SLUG = 120;
 export const MAX_KEY = 20;
 export const MAX_NAME = 200;
-export const MAX_MOODS = 20;
+export const MAX_MOODS = 10;
+/** People a beat names, and characters in a mood: the server's own limits. */
+export const MAX_MAKERS = 20;
+export const MAX_TERM = 80;
 export const MIN_BPM = 20;
 export const MAX_BPM = 400;
 export const MAX_AMOUNT = 99_999_999;
@@ -179,6 +182,8 @@ export type Problems = Partial<Record<FormField, string>> & {
   price?: Record<string, string>;
 };
 
+export const TOO_MANY_MAKERS = `A beat names ${String(MAX_MAKERS)} people at most.`;
+
 /** What the person's own client checks before a save; `saved` is the beat as it stands, null for a new one. */
 export function problems(form: Form, saved: Beat | null, sells: Sells, currency: string): Problems {
   const found: Problems = {};
@@ -202,13 +207,19 @@ export function problems(form: Form, saved: Beat | null, sells: Sells, currency:
   if (Object.keys(maker).length > 0) {
     found.maker = maker;
     found.splits = "Some shares need fixing: they're marked.";
+  } else if (form.splits.length > MAX_MAKERS) {
+    found.splits = TOO_MANY_MAKERS;
   } else if (form.splits.length > 0 && total(form.splits) !== 100) {
     found.splits = `The shares add up to ${String(total(form.splits))}%. They have to make 100%.`;
   } else if (form.splits.length === 0 && saved !== null && (saved.state === "for_sale" || saved.state === "scheduled")) {
     found.splits = "A beat on sale names who made it.";
   }
+  if (form.moods.length > MAX_MOODS) found.moods = `A beat has ${String(MAX_MOODS)} moods at most.`;
+  else if (form.moods.some((each) => each.label.length > MAX_TERM || each.slug.length > MAX_TERM)) found.moods = `A mood is ${String(MAX_TERM)} characters at most.`;
+  // Prices no save sends aren't in its way: a license's lowest may have gone up since they were set.
+  const sends = saved === null || !same("prices", form.prices, formOf(saved).prices);
   const price: NonNullable<Problems["price"]> = {};
-  for (const tier of sells) {
+  for (const tier of sends ? sells : []) {
     const text = (form.prices[tier.key] ?? "").trim();
     if (text === "") continue;
     const amount = amountFrom(text);
@@ -264,7 +275,7 @@ export function said(field: FormField, value: unknown, genres: ReadonlyMap<strin
   }
 }
 
-/** Mood words as typed, "Dark, Late night", as terms: each one's slug, the first of each kept. */
+/** Mood words as typed, "Dark, Late night", as terms: each one's slug, the first of each kept. Too many are left for `problems` to say. */
 export function moodsFrom(words: string, known: readonly Term[]): Term[] {
   const found: Term[] = [];
   for (const piece of words.split(",")) {
@@ -273,5 +284,5 @@ export function moodsFrom(words: string, known: readonly Term[]): Term[] {
     if (!slug || found.some((each) => each.slug === slug)) continue;
     found.push(known.find((each) => each.slug === slug) ?? { slug, label });
   }
-  return found.slice(0, MAX_MOODS);
+  return found;
 }

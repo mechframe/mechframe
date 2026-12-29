@@ -52,7 +52,11 @@ export function RequestPanel({ request }: { request: LicenseRequest }) {
     setBusy(true);
     try {
       const { data } = await api.POST("/api/licensing/admin/requests/{request_id}/status", { ...path, body: { status } });
-      if (data) queryClient.setQueryData(["get", REQUEST, path], data);
+      if (data) {
+        // A read that began before this would put the old status back.
+        await queryClient.cancelQueries({ queryKey: ["get", REQUEST, path] });
+        queryClient.setQueryData(["get", REQUEST, path], data);
+      }
       await queryClient.invalidateQueries({ queryKey: ["get", REQUESTS] });
       toast({ tone: "success", text: done });
     } catch (error) {

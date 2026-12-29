@@ -13,10 +13,10 @@ import { renderApp } from "@/kernel/testing";
 import { agreementName, amountFrom, filesOf, keyFrom, lawyerMarks, priceOf, sizeOf } from "../../web/admin";
 import { needs } from "../../web/components/PricesField";
 import { reasonsFor, titleFor } from "../../web/components/StoreNotes";
-import { blank, body, created, formOf, moodsFrom, problems, type Form } from "../../web/editing";
+import { MAX_MAKERS, MAX_MOODS, blank, body, created, formOf, moodsFrom, problems, type Form } from "../../web/editing";
 import licensing from "../../web/module.web";
 import { stopUploads } from "../../web/uploads";
-import { B, U, artist, beat, calls, json, owner, problem, routed, store, type Answer } from "./support";
+import { B, U, artist, beat, calls, held, json, owner, problem, routed, store, type Answer } from "./support";
 
 const WORKS = "/api/licensing/admin/works";
 const ONE = `${WORKS}/${B}`;
@@ -38,6 +38,8 @@ afterEach(() => {
 describe("the words", () => {
   it("reads prices, files, sizes and names as people write them", () => {
     expect([amountFrom("49.99"), amountFrom("$1,200"), amountFrom("50"), amountFrom("free"), amountFrom("1.999")]).toEqual([4999, 120000, 5000, null, null]);
+    // A comma is read only where one marks thousands: 49,99 is no $4,999.
+    expect(["1,200.50", "$1,234,567", "49,99", "1,,2", "12,34,567", "1,2000", ",500"].map(amountFrom)).toEqual([120050, 123456700, null, null, null, null, null]);
     expect(filesOf(["wav", "stems", "mp3"])).toBe("WAV, stems and MP3");
     expect([sizeOf(900), sizeOf(48 * 1024 ** 2), sizeOf(1.5 * 1024 ** 3)]).toEqual(["1 KB", "48 MB", "1.5 GB"]);
     expect(priceOf({ price: 49900, per_work: true }, "usd")).toBe("Set per beat, from $499.00");
@@ -112,6 +114,26 @@ describe("the beat's form", () => {
     expect(problems(filled({ slug: "" }), null, sells, "usd")).toEqual({});
   });
 
+  it("checks the prices only when a save sends them", () => {
+    // The license's lowest price went up after this beat's was set: its title still saves.
+    const old = beat({ prices: { exclusive: 10000 } });
+    const form = { ...formOf(old), title: "Low Tide" };
+    expect(problems(form, old, sells, "usd")).toEqual({});
+    expect(problems({ ...form, prices: { ...form.prices, basic: "50" } }, old, sells, "usd").price).toEqual({ exclusive: "Exclusive starts at $499.00." });
+  });
+
+  it("says what's too many, or too long, for the server to take", () => {
+    const makers = (count: number) => Array.from({ length: count }, (_, at) => ({ key: String(at), name: `Maker ${String(at)}`, share: at < 80 ? "5" : "0" }));
+    expect(problems(filled({ splits: makers(MAX_MAKERS) }), beat(), sells, "usd")).toEqual({});
+    expect(problems(filled({ splits: makers(MAX_MAKERS + 1) }), beat(), sells, "usd").splits).toBe("A beat names 20 people at most.");
+    const words = Array.from({ length: MAX_MOODS + 1 }, (_, at) => `Mood ${String(at)}`);
+    expect(moodsFrom(words.join(","), [])).toHaveLength(MAX_MOODS + 1);
+    expect(problems(filled({ moods: moodsFrom(words.slice(1).join(","), []) }), beat(), sells, "usd")).toEqual({});
+    expect(problems(filled({ moods: moodsFrom(words.join(","), []) }), beat(), sells, "usd").moods).toBe("A beat has 10 moods at most.");
+    expect(problems(filled({ moods: moodsFrom("a".repeat(80), []) }), beat(), sells, "usd")).toEqual({});
+    expect(problems(filled({ moods: moodsFrom("a".repeat(81), []) }), beat(), sells, "usd").moods).toBe("A mood is 80 characters at most.");
+  });
+
   it("reads moods from words, keeping the ones the site knows", () => {
     expect(moodsFrom("dark, Late night, DARK,", [{ slug: "dark", label: "Dark" }])).toEqual([
       { slug: "dark", label: "Dark" },
@@ -182,6 +204,63 @@ describe("the beat editor", () => {
     });
     expect(await json(calls(sent, "POST", WORKS)[0])).toEqual({ title: "Low Tide", bpm: 92, splits: [{ name: "Ada Keys", share: 100 }], prices: { exclusive: 60000 } });
     expect(await screen.findByRole("button", { name: "Add the Tagged preview" })).toBeInTheDocument();
+  });
+
+  it("saves a new beat and goes where the person was going", async () => {
+    const made = beat({ title: "Low Tide", slug: "low-tide", files: [] });
+    const sent = routed({
+      [`POST ${WORKS}`]: { status: 201, body: made },
+      [`GET ${WORKS}`]: { status: 200, body: { items: [made], next_cursor: null } },
+      [`GET ${ONE}`]: { status: 200, body: made },
+    });
+    const { router } = open("/admin/licensing/beats/new");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Low Tide");
+    await userEvent.click(screen.getByRole("link", { name: "All beats" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save and leave" }));
+    expect(await screen.findByRole("link", { name: "Low Tide" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/licensing/beats");
+    expect(calls(sent, "POST", WORKS)).toHaveLength(1);
+  });
+
+  it("puts a new beat on sale in one go, at the address it's given", async () => {
+    const made = beat({ missing: [] });
+    const sent = routed({
+      [`POST ${WORKS}`]: { status: 201, body: made },
+      [`GET ${ONE}`]: { status: 200, body: made },
+      [`POST ${ONE}/publish`]: { status: 200, body: { ...made, state: "for_sale" } },
+    });
+    const { router } = open("/admin/licensing/beats/new");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Night Drive");
+    await userEvent.click(screen.getByRole("button", { name: "Put on sale" }));
+    expect(await screen.findByRole("button", { name: "Take off sale" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/admin/licensing/beats/${B}`);
+    expect(calls(sent, "POST", WORKS)).toHaveLength(1);
+  });
+
+  it("asks before it loses a new beat that has no title yet", async () => {
+    routed({ [`GET ${WORKS}`]: { status: 200, body: { items: [], next_cursor: null } } });
+    const { router } = open("/admin/licensing/beats/new");
+    const leave = await screen.findByRole("link", { name: "All beats" });
+    await userEvent.type(screen.getByRole("textbox", { name: "Tempo" }), "92");
+    await userEvent.click(leave);
+    const asked = await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+    await userEvent.click(within(asked).getByRole("button", { name: "Stay" }));
+    // With nothing typed there's nothing to ask about.
+    await userEvent.clear(screen.getByRole("textbox", { name: "Tempo" }));
+    await userEvent.click(leave);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin/licensing/beats");
+    });
+  });
+
+  it("adds no more makers than a beat can name", async () => {
+    const splits = Array.from({ length: MAX_MAKERS }, (_, at) => ({ name: `Maker ${String(at)}`, share: 5 }));
+    routed({ [`GET ${ONE}`]: { status: 200, body: beat({ splits }) } });
+    open(`/admin/licensing/beats/${B}`);
+    expect(await screen.findByRole("button", { name: "Add a maker" })).toBeDisabled();
+    expect(screen.getByText("A beat names 20 people at most.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Maker 3" }));
+    expect(screen.getByRole("button", { name: "Add a maker" })).toBeEnabled();
   });
 
   it("sends nothing while a field needs fixing", async () => {
@@ -284,6 +363,29 @@ describe("the beat editor", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Take off sale" }));
     expect(await screen.findByText("Off sale")).toBeInTheDocument();
     expect(sent.filter((each) => each.method !== "GET").map((each) => `${each.method} ${new URL(each.url).pathname}`)).toEqual([`PATCH ${ONE}`, `POST ${ONE}/publish`, `POST ${ONE}/withdraw`]);
+  });
+
+  it("still asks about what someone else changed when a beat comes off sale with changes typed", async () => {
+    const theirs = beat({ version: 4, title: "Night Drive (theirs)", missing: [], state: "withdrawn" });
+    let off = false;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: off ? theirs : beat({ missing: [], state: "for_sale" }) }),
+      [`POST ${ONE}/withdraw`]: () => {
+        off = true;
+        return { status: 200, body: theirs };
+      },
+      [`PATCH ${ONE}`]: problem(409, "licensing.changed", "Someone saved this beat."),
+    });
+    open(`/admin/licensing/beats/${B}`);
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.type(title, " (mine)");
+    await userEvent.click(screen.getByRole("button", { name: "Take off sale" }));
+    expect(await screen.findByText("Off sale")).toBeInTheDocument();
+    expect(title).toHaveValue("Night Drive (mine)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    expect(within(asked).getByRole("group", { name: "Title" })).toHaveTextContent("Night Drive (theirs)");
+    expect(await json(calls(sent, "PATCH", ONE)[0])).toEqual({ version: 3, title: "Night Drive (mine)" });
   });
 
   it("schedules a beat for a time, sent as UTC", async () => {
@@ -411,7 +513,7 @@ describe("a beat's files", () => {
       [`POST ${ONE}/uploads`]: TICKET,
       [`POST ${ONE}/files`]: { status: 201, body: kept },
     });
-    open(`/admin/licensing/beats/${B}`);
+    const { queryClient } = open(`/admin/licensing/beats/${B}`);
     await userEvent.upload(await screen.findByLabelText("Tagged preview file"), preview());
     await waitFor(() => {
       expect(puts).toHaveLength(1);
@@ -427,6 +529,52 @@ describe("a beat's files", () => {
     const after = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
+    // The list says what a beat still needs, so it's read again when it's next opened.
+    const lists = queryClient.getQueryCache().findAll({ queryKey: ["get", WORKS] });
+    expect(lists.map((each) => each.state.isInvalidated)).toEqual([true]);
+  });
+
+  it("stays when a save that began before it is answered after it", async () => {
+    const puts = bucket();
+    const both = { ...kept, version: 5, bpm: 93 };
+    const saving = held({ status: 200, body: beat({ version: 4, bpm: 93 }) });
+    let saves = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: beat() },
+      [`POST ${ONE}/uploads`]: TICKET,
+      [`POST ${ONE}/files`]: { status: 201, body: both },
+      [`PATCH ${ONE}`]: () => ((saves += 1) === 1 ? saving.when() : { status: 200, body: { ...both, version: 6, key: "C minor" } }),
+    });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.upload(await screen.findByLabelText("Tagged preview file"), preview());
+    await waitFor(() => {
+      expect(puts).toHaveLength(1);
+    });
+    const tempo = screen.getByRole("textbox", { name: "Tempo" });
+    await userEvent.clear(tempo);
+    await userEvent.type(tempo, "93");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves).toBe(1);
+    });
+    act(() => {
+      puts[0]?.land();
+    });
+    expect(await screen.findByRole("button", { name: "Replace the Tagged preview" })).toBeInTheDocument();
+    act(() => {
+      saving.go();
+    });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Replace the Tagged preview" })).toBeInTheDocument();
+    // The next save goes at the newest version, and meets no refusal.
+    const key = screen.getByRole("textbox", { name: "Key" });
+    await userEvent.clear(key);
+    await userEvent.type(key, "C minor");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves).toBe(2);
+    });
+    expect(await json(calls(sent, "PATCH", ONE)[1])).toEqual({ version: 5, key: "C minor" });
   });
 
   it("leaves what they changed too for the save to ask about, when a file brings the beat's new version", async () => {

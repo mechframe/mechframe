@@ -73,7 +73,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await clean(page, "Beats");
 
     // The editor: a beat, its maker with the whole share, a genre of its own, a price.
-    await page.getByRole("button", { name: "Add beat" }).click();
+    await page.getByRole("link", { name: "Add beat" }).click();
     await expect(page).toHaveURL(/\/beats\/new$/);
     await expect(page.getByText("Save the beat first, then add its files.")).toBeVisible();
     await page.getByLabel("Title").fill(title);
@@ -178,7 +178,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 
     // One of its own, saved, then put in use: nothing else's sales use it.
     await page.getByRole("link", { name: "All agreements" }).click();
-    await page.getByRole("button", { name: "Add agreement" }).click();
+    await page.getByRole("link", { name: "Add agreement" }).click();
     await page.getByLabel("Name", { exact: true }).fill(`Test ${mark}`);
     await page.getByLabel("The agreement's words").fill("## Parties\n{{ licensor }} and {{ licensee_name }}.\n\n## Price\n{{ price }}.");
     await clean(page, "a new agreement");

@@ -54,6 +54,7 @@ import {
   moodsFrom,
   problems,
   said,
+  same,
   slugFor,
   type Form,
   type FormField,
@@ -133,14 +134,17 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   const toast = useToast();
   const session = useSession();
   const mayTerms = session.status === "signed-in" && session.can(TAXONOMY);
+  const here = useParams().id ?? NEW;
   const store = useApiQuery("get", STORE, {});
   const genres = useKernelQuery("get", TERMS, { params: { query: { vocabulary: GENRE } } });
   const knownMoods = useKernelQuery("get", TERMS, { params: { query: { vocabulary: MOOD } } });
   const [saved, setSaved] = useState<Beat | null>(beat);
   const [form, setForm] = useState<Form>(() => (beat ? formOf(beat) : blank()));
   const formNow = useRef(form);
+  const savedNow = useRef(saved);
   useLayoutEffect(() => {
     formNow.current = form;
+    savedNow.current = saved;
   });
   const [slugTyped, setSlugTyped] = useState(false);
   const [moodWords, setMoodWords] = useState(() => form.moods.map((each) => each.label).join(", "));
@@ -167,7 +171,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   const [seenBeat, setSeenBeat] = useState(beat);
   if (beat !== seenBeat) {
     setSeenBeat(beat);
-    if (beat && saved && beat.version > saved.version) absorb(beat, saved);
+    if (beat && saved && beat.version > saved.version) absorb(beat, saved, form);
   }
   // Moods changed by something other than the box are written back into it; words that
   // still read as the same moods stay as typed (shop's tags, Codex on #222).
@@ -180,16 +184,19 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   const dirty = saved === null || changed(form, formOf(saved)).length > 0;
   const live = saved?.state === "for_sale";
 
-  function absorb(now: Beat, base: Beat) {
-    const before = formOf(base);
-    const mine = changed(form, before);
-    const theirs = changed(formOf(now), before);
-    if (theirs.some((field) => mine.includes(field))) {
-      setSaved({ ...base, files: now.files, preview: now.preview, missing: now.missing, state: now.state, publish_at: now.publish_at, sold: now.sold });
-      return;
-    }
-    setSaved(now);
-    setForm(merged(form, now, new Set(), mine));
+  /**
+   * Takes in `now`, a later read of `base`, under what's been typed since `before`, and
+   * answers with the fields typed. A field both changed to different values keeps the beat
+   * at `base`'s version, so the save asks which to keep.
+   */
+  function absorb(now: Beat, base: Beat, typed: Form, before: Form = formOf(base)): readonly FormField[] {
+    const theirs = formOf(now);
+    const mine = changed(typed, before);
+    const both = changed(theirs, formOf(base)).some((field) => mine.includes(field) && !same(field, typed[field], theirs[field]));
+    const stands = both ? { ...base, files: now.files, preview: now.preview, missing: now.missing, state: now.state, publish_at: now.publish_at, sold: now.sold } : now;
+    setSaved(stands);
+    setForm(merged(typed, stands, new Set(), mine));
+    return mine;
   }
 
   function set<K extends FormField>(field: K, value: Form[K]) {
@@ -207,9 +214,15 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     ]);
   }
 
-  /** The newest read of a beat stays in the cache: two files' answers may come out of order. */
-  function keep(data: Beat) {
-    queryClient.setQueryData<Beat>(keyOf(data.id), (now) => (now && now.version > data.version ? now : data));
+  /** Two answers may come out of order: the newest read stays in the cache, and is what's given back. */
+  function keep(data: Beat): Beat {
+    return queryClient.setQueryData<Beat>(keyOf(data.id), (now) => (now && now.version > data.version ? now : data)) ?? data;
+  }
+
+  /** A file's answer: the list says what a beat still needs, so it's read again too. */
+  function fileKept(data: Beat) {
+    keep(data);
+    void queryClient.invalidateQueries({ queryKey: ["get", WORKS] });
   }
 
   /** New genres and moods made first with the words as typed, for someone who may: else the server makes them from their slugs. */
@@ -230,12 +243,17 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     }
   }
 
+  /** A save's answer. A file kept while it was on its way may have brought a newer read, which stays. */
   function took(data: Beat, sent: Form) {
-    keep(data);
-    setSaved(data);
-    setForm((now) => merged(now, data, new Set(), changed(now, sent)));
-    setNewGenre(null);
+    const typed = absorb(keep(data), data, formNow.current, sent);
+    if (!typed.includes("genre")) setNewGenre(null);
     setConflict(null);
+    void refresh();
+  }
+
+  /** On sale or off it: no field was sent, so what someone else changed meanwhile is still the save's to ask about. */
+  function moved(data: Beat, from: Beat) {
+    absorb(keep(data), savedNow.current ?? from, formNow.current);
     void refresh();
   }
 
@@ -248,10 +266,8 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     if (onto === null) {
       const { data } = await api.POST(WORKS, { body: created(from, slugTyped, sells) });
       if (!data) throw new Error("The site answered without the beat.");
-      guard.release();
       took(data, from);
       onMade?.(data.id);
-      void navigate(`${BEATS_PAGE}/${data.id}`, { replace: true });
       return data;
     }
     const sent = changed(from, formOf(onto));
@@ -287,6 +303,16 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     }
   }
 
+  /** A save that stays on the page: a beat just made moves to its own address. A leave's save goes where the person was going. */
+  async function saveHere(): Promise<Beat> {
+    const now = await save();
+    if (here === NEW) {
+      guard.release();
+      void navigate(`${BEATS_PAGE}/${now.id}`, { replace: true });
+    }
+    return now;
+  }
+
   async function act(what: () => Promise<unknown>, done?: string) {
     setBusy(true);
     try {
@@ -302,22 +328,21 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   }
 
   async function publish(when_: string | null) {
-    const current = dirty ? await save() : saved;
+    const current = dirty ? await saveHere() : saved;
     const { data } = await api.POST("/api/licensing/admin/works/{work_id}/publish", {
       params: { path: { work_id: current.id } },
       body: when_ === null ? {} : { at: new Date(when_).toISOString() },
     });
     if (!data) throw new Error("The site answered without the beat.");
-    took(data, formOf(current));
+    moved(data, current);
     setScheduling(false);
   }
 
   async function withdraw() {
     if (!saved) return;
-    const before = formOf(saved);
     const { data } = await api.POST("/api/licensing/admin/works/{work_id}/withdraw", { params: { path: { work_id: saved.id } } });
     if (!data) throw new Error("The site answered without the beat.");
-    took(data, before);
+    moved(data, saved);
   }
 
   async function remove() {
@@ -335,7 +360,8 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     void navigate(BEATS_PAGE);
   }
 
-  const guard = useUnsavedGuard(dirty && !(saved === null && form.title.trim() === ""), async () => {
+  // A new beat has something to lose once anything is filled in, with a title or not.
+  const guard = useUnsavedGuard(saved === null ? changed(form, blank()).length > 0 : dirty, async () => {
     try {
       await save();
       return null;
@@ -356,7 +382,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
       actions={
         <>
           <LinkButton to={BEATS_PAGE}>All beats</LinkButton>
-          <Button ref={saveButton} variant="primary" disabled={busy || !dirty} onClick={() => void act(() => save(), "Saved.")}>
+          <Button ref={saveButton} variant="primary" disabled={busy || !dirty} onClick={() => void act(saveHere, "Saved.")}>
             Save
           </Button>
         </>
@@ -379,6 +405,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
             setSaved(conflict.theirs);
             setForm(next);
             formNow.current = next;
+            if (theirs.has("genre")) setNewGenre(null);
             void act(() => save(next, conflict.theirs, fields.filter((field) => !theirs.has(field))), "Saved.");
           }}
           onCancel={() => {
@@ -426,7 +453,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
             checked={checked}
             error={errorOf("splits")}
           />
-          <FilesCard beat={saved} onKept={keep} />
+          <FilesCard beat={saved} onKept={fileKept} />
           <Card title="Prices" level={2}>
             {store.error ? (
               <LoadError what="The licenses on offer" error={store.error} onRetry={() => void store.refetch()} inline />

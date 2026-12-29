@@ -1,9 +1,9 @@
 // Agreements, /admin/licensing/agreements (`dev plans/contracts/licensing.md` §4):
 // each one's words are a lawyer's, and nothing sells under one until it's in use.
 // The list says which version every sale uses, and what the newest still needs.
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 
-import { AdminPage, Button, Card, EmptyState, LoadError, Pill, Table, and, when, type Column } from "@/kernel";
+import { AdminPage, Card, EmptyState, LinkButton, LoadError, Pill, Table, and, when, type Column } from "@/kernel";
 
 import { AGREEMENTS_PAGE, NEW, TEMPLATES, TIERS, agreementName, lawyerMarks, type Agreement, type Said } from "../admin";
 import { useApiQuery } from "../api";
@@ -40,7 +40,6 @@ export function newestOf(row: AgreementRow): string {
 }
 
 export default function AgreementsAdmin() {
-  const navigate = useNavigate();
   const listed = useApiQuery("get", TEMPLATES, {});
   const tiers = useApiQuery("get", TIERS, {});
 
@@ -58,11 +57,12 @@ export default function AgreementsAdmin() {
       key: "used",
       header: "Used by",
       cell: (row) => {
-        const names = (tiers.data?.items ?? []).filter((each) => each.active && each.template === row.key).map((each) => each.name);
+        // "No license on offer" is said only once they've been read.
+        const names = tiers.data?.items.filter((each) => each.active && each.template === row.key).map((each) => each.name);
         return (
           <span className="mf-licensing-cell">
             <PhoneLabel>Used by</PhoneLabel>
-            {names.length > 0 ? and(names) : "No license on offer"}
+            {names ? (names.length > 0 ? and(names) : "No license on offer") : tiers.error ? "Not known" : "Loading…"}
           </span>
         );
       },
@@ -108,17 +108,12 @@ export default function AgreementsAdmin() {
       title="Agreements"
       lead="The words every license is sold with. A lawyer writes them; nothing sells under one until it's in use."
       actions={
-        <Button
-          variant="primary"
-          icon="plus"
-          onClick={() => {
-            void navigate(`${AGREEMENTS_PAGE}/${NEW}`);
-          }}
-        >
+        <LinkButton variant="primary" icon="plus" to={`${AGREEMENTS_PAGE}/${NEW}`}>
           Add agreement
-        </Button>
+        </LinkButton>
       }
     >
+      {listed.data && tiers.error && !tiers.data ? <LoadError what="The licenses that use them" error={tiers.error} onRetry={() => void tiers.refetch()} inline /> : null}
       <div className="mf-licensing-list mf-licensing-rows">
         {listed.error ? (
           <LoadError what="The agreements" error={listed.error} onRetry={() => void listed.refetch()} />

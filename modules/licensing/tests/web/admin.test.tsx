@@ -3,19 +3,20 @@
  * the license types and their agreements, the licenses sold, the requests, and the
  * line in Settings. Every answer comes from a fetch that answers by path.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp } from "@/kernel/testing";
 
 import { browser } from "../../web/api";
+import { REQUEST } from "../../web/admin";
 import { heldWords, replyTo } from "../../web/components/RequestPanel";
 import licensing from "../../web/module.web";
 import { agreementRows, newestOf } from "../../web/pages/AgreementsAdmin";
 import { waitingWords } from "../../web/pages/RequestsAdmin";
 import { tierForm, tierProblems } from "../../web/pages/TiersAdmin";
-import { L, R, agreement, artist, calls, json, license, owner, problem, request, routed, tier } from "./support";
+import { L, R, agreement, artist, calls, held, json, license, owner, problem, request, routed, tier } from "./support";
 
 const TIERS = "/api/licensing/admin/tiers";
 const TEMPLATES = "/api/licensing/admin/templates";
@@ -146,6 +147,65 @@ describe("License types", () => {
     expect(await screen.findByText("Basic is off offer.")).toBeInTheDocument();
   });
 
+  it("keeps what's typed while a save is on its way, for the next one", async () => {
+    const saving = held({ status: 200, body: tier({ version: 3, price: 5999 }) });
+    let saves = 0;
+    const sent = routed({
+      [`GET ${TIERS}`]: listed(),
+      [`GET ${TEMPLATES}`]: templates(),
+      [`PUT ${TIERS}/basic`]: () => ((saves += 1) === 1 ? saving.when() : { status: 200, body: tier({ version: 4 }) }),
+    });
+    open("/admin/licensing/tiers");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Basic" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Basic" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    const name = within(dialog).getByRole("textbox", { name: "Name" });
+    await userEvent.type(name, " Plus");
+    act(() => {
+      saving.go();
+    });
+    expect(await screen.findByText("Basic is on offer. Save again to keep what you've changed since.")).toBeInTheDocument();
+    expect(name).toHaveValue("Basic Plus");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(await json(calls(sent, "PUT", `${TIERS}/basic`)[1])).toMatchObject({ version: 3, name: "Basic Plus" });
+  });
+
+  it("leaves the dialog opened since alone when an older one's answer comes", async () => {
+    const saving = held({ status: 200, body: tier({ version: 3 }) });
+    const retiring = held({ status: 204 });
+    routed({
+      [`GET ${TIERS}`]: listed(),
+      [`GET ${TEMPLATES}`]: templates(),
+      [`PUT ${TIERS}/basic`]: saving.when,
+      [`DELETE ${TIERS}/basic`]: retiring.when,
+    });
+    open("/admin/licensing/tiers");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Basic" }));
+    const first = await screen.findByRole("dialog", { name: "Edit Basic" });
+    await userEvent.click(within(first).getByRole("button", { name: "Save" }));
+    await userEvent.click(within(first).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit Exclusive" }));
+    act(() => {
+      saving.go();
+    });
+    expect(await screen.findByText("Basic is on offer.")).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Edit Exclusive" })).getByRole("button", { name: "Cancel" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Take off offer: Basic" }));
+    const second = await screen.findByRole("dialog", { name: "Take Basic off offer?" });
+    await userEvent.click(within(second).getByRole("button", { name: "Take off offer" }));
+    await userEvent.click(within(second).getByRole("button", { name: "Keep it" }));
+    await userEvent.click(screen.getByRole("button", { name: "Take off offer: Exclusive" }));
+    act(() => {
+      retiring.go();
+    });
+    expect(await screen.findByText("Basic is off offer.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Take Exclusive off offer?" })).toBeInTheDocument();
+  });
+
   it("checks a license before it's sent", () => {
     const form = tierForm(tier(), 0);
     expect(tierProblems(form, false, new Set(["basic"]))).toEqual({});
@@ -179,6 +239,43 @@ describe("Agreements", () => {
     const row = await screen.findByRole("row", { name: /Lease/ });
     expect(await within(row).findByText("Basic and Premium")).toBeInTheDocument();
     expect(within(row).getByText("Version 1 in use")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add agreement" })).toHaveAttribute("href", "/admin/licensing/agreements/new");
+  });
+
+  it("calls no agreement unused while the licenses can't be read", async () => {
+    let down = true;
+    routed({
+      [`GET ${TEMPLATES}`]: templates(),
+      [`GET ${TIERS}`]: () => (down ? problem(503, "kernel.unavailable", "The site is busy.") : { status: 200, body: { items: [tier()] } }),
+    });
+    open("/admin/licensing/agreements");
+    const row = await screen.findByRole("row", { name: /Lease/ });
+    expect(await within(row).findByText("Not known")).toBeInTheDocument();
+    expect(screen.queryByText("No license on offer")).not.toBeInTheDocument();
+    down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await within(row).findByText("Basic")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("puts in use the version that was read, whatever is saved while it asks", async () => {
+    let items = [agreement({ version: 2, body: "Read.", active: false })];
+    const sent = routed({
+      [`GET ${TEMPLATES}`]: () => templates(items),
+      [`POST ${TEMPLATES}/lease/2/activate`]: { status: 200, body: agreement({ version: 2, body: "Read." }) },
+      [`POST ${TEMPLATES}/lease/3/activate`]: { status: 200, body: agreement({ version: 3, body: "Not read." }) },
+    });
+    const { queryClient } = open("/admin/licensing/agreements/lease");
+    await userEvent.click(await screen.findByRole("button", { name: "Put version 2 in use" }));
+    const asked = await screen.findByRole("dialog", { name: "Put version 2 in use?" });
+    items = [agreement({ version: 3, body: "Not read.", active: false }), ...items];
+    await act(() => queryClient.invalidateQueries({ queryKey: ["get", TEMPLATES] }));
+    expect(await screen.findByDisplayValue("Not read.")).toBeInTheDocument();
+    expect(asked).toHaveAccessibleName("Put version 2 in use?");
+    await userEvent.click(within(asked).getByRole("button", { name: "Put it in use" }));
+    expect(await screen.findByText("Version 2 is in use.")).toBeInTheDocument();
+    expect(calls(sent, "POST", `${TEMPLATES}/lease/2/activate`)).toHaveLength(1);
+    expect(calls(sent, "POST", `${TEMPLATES}/lease/3/activate`)).toHaveLength(0);
   });
 
   it("keeps an agreement out of use while a lawyer has words to write, then puts it in use when asked", async () => {
@@ -382,6 +479,29 @@ describe("Requests", () => {
     expect(await within(panel).findByRole("button", { name: "Mark new" })).toBeInTheDocument();
   });
 
+  it("keeps an answer over a read that began before it", async () => {
+    const old = held({ status: 200, body: request() });
+    let reads = 0;
+    routed({
+      [`GET ${REQUESTS}`]: { status: 200, body: { items: [request()], next_cursor: null, waiting: 1 } },
+      [`GET ${REQUESTS}/${R}`]: () => ((reads += 1) === 1 ? { status: 200, body: request() } : old.when()),
+      [`POST ${REQUESTS}/${R}/status`]: { status: 200, body: request({ status: "answered" }) },
+    });
+    const { queryClient } = open(`/admin/licensing/requests/${R}`);
+    const panel = await screen.findByRole("region", { name: "Low Tide" });
+    void queryClient.refetchQueries({ queryKey: ["get", REQUEST] });
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    await userEvent.click(within(panel).getByRole("button", { name: "Mark answered" }));
+    expect(await within(panel).findByRole("button", { name: "Mark new" })).toBeInTheDocument();
+    old.go();
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    expect(within(panel).getByRole("button", { name: "Mark new" })).toBeInTheDocument();
+  });
+
   it("says why one may be spam, and keeps a deleted beat's name without a link", async () => {
     const held = request({ held: "too_fast", work_id: null, company: "", budget: "", status: "closed" });
     routed({ [`GET ${REQUESTS}`]: { status: 200, body: { items: [held], next_cursor: null, waiting: 0 } }, [`GET ${REQUESTS}/${R}`]: { status: 200, body: held } });
@@ -397,5 +517,42 @@ describe("Requests", () => {
     expect(heldWords("other")).toBe("Held by the bot check (other)");
     // An address can't add a header of its own to the mail.
     expect(replyTo({ email: "a@b.test?bcc=x@y.test", beat: "A & B" })).toBe("mailto:a%40b.test%3Fbcc%3Dx%40y.test?subject=Your%20request%20for%20A%20%26%20B");
+  });
+});
+
+// --- the line in Settings ----------------------------------------------------------------------
+
+describe("the credit line in Settings", () => {
+  const SETTINGS = "/api/kernel/admin/settings";
+  const none = { status: 200, body: { items: [], next_cursor: null, people: {} } };
+
+  it("asks which to keep when someone else saved it meanwhile", async () => {
+    let saves = 0;
+    const sent = routed({
+      [`GET ${SETTINGS}/kernel.site`]: { status: 200, body: { version: 1, values: { description: "", kind: "Organization", logo: "", card_image: "", same_as: [], llms_summary: "", ai_crawlers: "allow" } } },
+      [`GET ${SETTINGS}/kernel.auth`]: { status: 200, body: { version: 0, values: { sign_up_mode: "open" } } },
+      [`GET ${SETTINGS}/kernel.site/history`]: none,
+      [`GET ${SETTINGS}/kernel.auth/history`]: none,
+      [`GET ${SETTINGS}/licensing`]: { status: 200, body: { version: 1, values: { credit_line: "" } } },
+      [`PUT ${SETTINGS}/licensing`]: () =>
+        (saves += 1) === 1
+          ? problem(409, "kernel.settings_conflict", "These settings changed since you opened them.", {
+              version: 2,
+              conflicts: [{ field: "credit_line", yours: "Prod. by me", theirs: "Produced by them" }],
+              by: null,
+              at: null,
+            })
+          : { status: 200, body: { version: 3, changed: ["credit_line"], merged: [] } },
+    });
+    open("/admin/settings", { ...owner, permissions: [...owner.permissions, "kernel.settings.manage", "kernel.module.manage"] });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Credit line" }), "Prod. by me");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const field = await screen.findByRole("group", { name: "Credit line" });
+    expect(field).toHaveTextContent("Produced by them");
+    await userEvent.click(within(field).getByRole("radio", { name: "Keep mine" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save with these choices" }));
+    expect(await screen.findByText("The credit line is saved.")).toBeInTheDocument();
+    expect(await json(calls(sent, "PUT", `${SETTINGS}/licensing`)[1])).toEqual({ version: 2, changes: { credit_line: "Prod. by me" } });
+    expect(screen.queryByRole("button", { name: "Save with these choices" })).not.toBeInTheDocument();
   });
 });

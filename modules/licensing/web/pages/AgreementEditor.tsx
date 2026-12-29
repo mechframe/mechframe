@@ -82,7 +82,8 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
   const [theirs, setTheirs] = useState<Agreement | null>(null);
   const [wrong, setWrong] = useState<{ name?: string; body?: string }>({});
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
+  // The version asked about is the one that was read: a newer one read meanwhile isn't put in its place.
+  const [asking, setAsking] = useState<Agreement | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const dirty = base === null ? name.trim() !== "" || body.trim() !== "" : body !== base.body;
   // Nothing typed: a newer read is simply shown.
@@ -143,7 +144,7 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
       const { data } = await api.POST("/api/licensing/admin/templates/{key}/{version}/activate", { params: { path: { key: version.key, version: version.version } } });
       if (data) setBase((now) => (now && now.version === data.version ? data : now));
     } finally {
-      setAsking(false);
+      setAsking((now) => (now === version ? null : now));
       await refresh();
     }
   }
@@ -259,7 +260,7 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
                     <Button
                       disabled={busy || dirty || base.unfinished}
                       onClick={() => {
-                        setAsking(true);
+                        setAsking(base);
                       }}
                     >
                       Put version {base.version} in use
@@ -286,11 +287,11 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
           </Card>
         </div>
       </div>
-      {asking && base ? (
+      {asking ? (
         <Dialog
-          title={`Put version ${String(base.version)} in use?`}
+          title={`Put version ${String(asking.version)} in use?`}
           onClose={() => {
-            setAsking(false);
+            setAsking(null);
           }}
         >
           <p className="mf-dialog-lead">
@@ -300,12 +301,12 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
           <div className="mf-dialog-actions">
             <Button
               onClick={() => {
-                setAsking(false);
+                setAsking(null);
               }}
             >
               Not yet
             </Button>
-            <Button variant="primary" disabled={busy} onClick={() => void act(() => activate(base), `Version ${String(base.version)} is in use.`)}>
+            <Button variant="primary" disabled={busy} onClick={() => void act(() => activate(asking), `Version ${String(asking.version)} is in use.`)}>
               Put it in use
             </Button>
           </div>

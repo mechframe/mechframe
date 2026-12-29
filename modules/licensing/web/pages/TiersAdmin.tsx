@@ -3,7 +3,7 @@
 // offer. Each opens in a dialog; a save is its next version, and what the last one
 // sold keeps its terms. Taking one off offer asks first.
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { AdminPage, ApiProblem, Button, Card, Dialog, EmptyState, Field, Input, LoadError, Pill, Select, Switch, Table, failureWords, useToast, type Column } from "@/kernel";
@@ -58,6 +58,11 @@ function TierDialog({ tier, tiers, agreements, currency, onClose }: { tier: Tier
   const toast = useToast();
   const [base, setBase] = useState(tier);
   const [form, setForm] = useState<Form>(() => tierForm(tier, tiers.length));
+  const formNow = useRef(form);
+  useLayoutEffect(() => {
+    formNow.current = form;
+  });
+  const box = useRef<HTMLFormElement>(null);
   const [wrong, setWrong] = useState<Wrong>({});
   const [refused, setRefused] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,10 +76,11 @@ function TierDialog({ tier, tiers, agreements, currency, onClose }: { tier: Tier
     setWrong(found);
     if (Object.keys(found).length > 0) return;
     const key = base?.key ?? keyFrom(form.name);
+    const offered = `${form.name.trim()} is on offer.`;
     setBusy(true);
     setRefused("");
     try {
-      await api.PUT(TIER, {
+      const { data } = await api.PUT(TIER, {
         params: { path: { key } },
         body: {
           version: base?.version ?? 0,
@@ -89,7 +95,13 @@ function TierDialog({ tier, tiers, agreements, currency, onClose }: { tier: Tier
         },
       });
       await Promise.all([queryClient.invalidateQueries({ queryKey: ["get", TIERS] }), queryClient.invalidateQueries({ queryKey: ["get", STORE] })]);
-      toast({ tone: "success", text: `${form.name.trim()} is on offer.` });
+      // Changed while the save was on its way, and still open: what's typed stays, for the next version.
+      if (data && box.current && formNow.current !== form) {
+        setBase(data);
+        toast({ tone: "success", text: `${offered} Save again to keep what you've changed since.` });
+        return;
+      }
+      toast({ tone: "success", text: offered });
       onClose();
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "licensing.changed") {
@@ -115,6 +127,7 @@ function TierDialog({ tier, tiers, agreements, currency, onClose }: { tier: Tier
   return (
     <Dialog title={tier ? `Edit ${tier.name}` : "Add a license"} onClose={onClose}>
       <form
+        ref={box}
         className="mf-licensing-stack"
         noValidate
         onSubmit={(event) => {
@@ -251,7 +264,7 @@ export default function TiersAdmin() {
       toast({ tone: "danger", text: error instanceof Error ? failureWords(error) : "That didn't go through. Try again." });
     } finally {
       setBusy(false);
-      setRetiring(null);
+      setRetiring((now) => (now === tier ? null : now));
       await Promise.all([queryClient.invalidateQueries({ queryKey: ["get", TIERS] }), queryClient.invalidateQueries({ queryKey: ["get", STORE] })]);
     }
   }
@@ -389,7 +402,8 @@ export default function TiersAdmin() {
           agreements={keys}
           currency={currency}
           onClose={() => {
-            setOpen(null);
+            // An older dialog's save may be answered once another is open.
+            setOpen((now) => (now === open ? null : now));
           }}
         />
       ) : null}

@@ -40,7 +40,7 @@ Sells beats under license tiers. The contract is `dev plans/contracts/licensing.
 - **Jobs:** `licensing.agreement` (the PDF), `licensing.refund` (a lost exclusive's payment, asked for again until it's back) and `licensing.delete_files`.
 - **Hooks:** lifecycle and taxonomy (`licensing_genre`, `licensing_mood`), entitlements (`licensing.license`), privacy, and the site's options.
 - **Permissions:** `licensing.work.add` (nobody by default: give it to artists), `licensing.work.manage` and `licensing.request.manage` (admin, editor), `licensing.tier.manage`, `licensing.license.read` and `licensing.license.manage` (admin).
-- **Pages:** `/admin/licensing/beats`, `/tiers`, `/agreements`, `/licenses` and `/requests`, each with one by id (or `/new`). On a phone each list's rows are blocks, a cell that needs one with its own label. None for the public yet.
+- **Pages:** `/admin/licensing/beats` (one at `/:id`, or `/new`), `/tiers` (each opens in a dialog), `/agreements` (one at `/:key`, or `/new`), `/licenses` and `/requests` (one at `/:id`). On a phone each list's rows are blocks, a cell that needs one with its own label. None for the public yet.
 - **Slots:** `nav.admin` (the Beats section) and `admin.settings.section` (the credit line). On the Dashboard: requests waiting, a buyer still owed a refund after a day, and two setup steps, the agreements in use and a beat on sale.
 - **Export and erase:** a person's licenses, checkouts and requests. Erasing deletes the requests and takes the names, address, agreement and PDF off what they bought. The beat, price, day and the agreement's hash stay, so an exclusive stays sold and a buyer's own copy can still be checked.
 

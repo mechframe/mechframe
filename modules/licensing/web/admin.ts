@@ -123,12 +123,12 @@ export function amountText(amount: number): string {
   return (amount / 100).toFixed(2);
 }
 
-/** A price field's words as minor units: "50", "49.99" and "$1,200" are read; anything else is null. */
+/** A price field's words as minor units: "50", "49.99" and "$1,200" are read; anything else is null, "49,99" with it. */
 export function amountFrom(text: string): number | null {
-  const cleaned = text.trim().replace(/^\$/, "").replace(/,/g, "");
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(cleaned)) return null;
-  const [whole = "0", cents = ""] = cleaned.split(".");
-  return Number(whole) * 100 + Number(cents.padEnd(2, "0"));
+  const found = /^\$?(\d{1,7}|\d{1,3}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/.exec(text.trim());
+  if (!found) return null;
+  const [, whole = "0", cents = ""] = found;
+  return Number(whole.replace(/,/g, "")) * 100 + Number(cents.padEnd(2, "0"));
 }
 
 /** A license's price where no beat is named: one each beat sets says where it starts. */
