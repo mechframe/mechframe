@@ -228,6 +228,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/licensing/admin/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Store
+         * @description What stops a beat from selling, if anything does, and the licenses on sale.
+         */
+        get: operations["read_store_api_licensing_admin_store_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/licensing/admin/works": {
         parameters: {
             query?: never;
@@ -509,6 +529,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/licensing/admin/licenses/{license_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read License */
+        get: operations["read_license_api_licensing_admin_licenses__license_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/licensing/admin/licenses/{license_id}/resend": {
         parameters: {
             query?: never;
@@ -578,6 +615,23 @@ export interface paths {
         };
         /** List Requests */
         get: operations["list_requests_api_licensing_admin_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/licensing/admin/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Request */
+        get: operations["read_request_api_licensing_admin_requests__request_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -705,6 +759,8 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "revoked";
+            /** Files */
+            files: ("wav" | "stems" | "mp3" | "agreement")[];
             /** Test */
             test: boolean;
             /** Hash */
@@ -771,6 +827,8 @@ export interface components {
             items: components["schemas"]["AdminRequest"][];
             /** Next Cursor */
             next_cursor: string | null;
+            /** Waiting */
+            waiting: number;
         };
         /** AdminTemplate */
         AdminTemplate: {
@@ -1221,6 +1279,46 @@ export interface components {
             name: string;
             /** Share */
             share: number;
+        };
+        /**
+         * Store
+         * @description What's in the way of a sale, for whoever adds beats.
+         */
+        Store: {
+            /** Path */
+            path: string;
+            /** Connected */
+            connected: boolean;
+            /** Open */
+            open: boolean;
+            /** Currency */
+            currency: string;
+            /** Seller */
+            seller: string;
+            /** Unprintable */
+            unprintable: string;
+            /** Unfinished */
+            unfinished: string[];
+            /** Tiers */
+            tiers: components["schemas"]["StoreTier"][];
+        };
+        /**
+         * StoreTier
+         * @description A license every beat is sold under now.
+         */
+        StoreTier: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: number;
+            /** Per Work */
+            per_work: boolean;
+            /** Exclusive */
+            exclusive: boolean;
+            /** Files */
+            files: ("wav" | "stems" | "mp3")[];
         };
         /** TemplateField */
         TemplateField: {
@@ -1742,6 +1840,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_store_api_licensing_admin_store_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -2480,6 +2607,46 @@ export interface operations {
             };
         };
     };
+    read_license_api_licensing_admin_licenses__license_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                license_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLicense"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     resend_license_api_licensing_admin_licenses__license_id__resend_post: {
         parameters: {
             query?: never;
@@ -2619,6 +2786,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminRequests"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_request_api_licensing_admin_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRequest"];
                 };
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */

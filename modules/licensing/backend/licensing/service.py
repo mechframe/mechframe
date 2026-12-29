@@ -33,9 +33,9 @@ from sqlalchemy import delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, clock, jobs, lifecycle, storage, taxonomy, uploads
+from kernel import Problem, audit, clock, jobs, lifecycle, setup, storage, taxonomy, uploads
 from kernel import settings as module_settings
-from licensing import terms
+from licensing import options, terms
 from licensing.models import (
     FORMATS,
     MAX_BYTES,
@@ -64,6 +64,8 @@ MOOD = "licensing_mood"
 AGREEMENT_JOB = "licensing.agreement"
 DELETE_FILES = "licensing.delete_files"
 ADMIN_WORKS = "/admin/licensing/beats"
+ADMIN_AGREEMENTS = "/admin/licensing/agreements"
+ADMIN_REQUESTS = "/admin/licensing/requests"
 PER_PAGE = 24
 ADMIN_PER_PAGE = 50
 #: Paths under the store's own that a beat's slug can't take.
@@ -201,6 +203,12 @@ class Shelf:
     open: bool
 
 
+async def _seller(db: AsyncSession) -> tuple[str, str]:
+    """Payments' seller name, and what in it an agreement can't print."""
+    name = (await payments.seller(db)).name.strip()
+    return name, terms.undrawable(name) or ("" if terms.one_line(name) else "a line break")
+
+
 async def shelf(db: AsyncSession) -> Shelf:
     tiers = list(
         await db.scalars(select(Tier).where(Tier.active).order_by(Tier.position, Tier.key))
@@ -210,12 +218,39 @@ async def shelf(db: AsyncSession) -> Shelf:
         for each in await db.scalars(select(Template).where(Template.active))
         if not terms.unfinished(each.body)
     }
-    seller = (await payments.seller(db)).name.strip()
-    if not terms.one_line(seller) or terms.undrawable(seller):
+    seller, unprintable = await _seller(db)
+    if unprintable:
         log.warning("licensing: agreements can't print payments' seller name, so nothing sells")
         seller = ""
     open_ = await payments.connected(db) and await payments.is_open(db)
     return Shelf(tiers, templates, await payments.currency(db), seller, open_)
+
+
+async def store(db: AsyncSession) -> dict[str, Any]:
+    """What staff need to know before a beat can sell: what's in the way, and
+    the licenses each beat is sold under."""
+    on = await shelf(db)
+    seller, unprintable = await _seller(db)
+    return {
+        "path": options.base(),
+        "connected": await payments.connected(db),
+        "open": await payments.is_open(db),
+        "currency": on.currency,
+        "seller": seller,
+        "unprintable": unprintable,
+        "unfinished": sorted({each.template_key for each in on.tiers} - set(on.templates)),
+        "tiers": [
+            {
+                "key": each.key,
+                "name": each.name,
+                "price": each.price,
+                "per_work": each.per_work,
+                "exclusive": each.exclusive,
+                "files": list(each.files),
+            }
+            for each in on.tiers
+        ],
+    }
 
 
 def price_of(tier: Tier, parts: Parts) -> int | None:
@@ -984,3 +1019,33 @@ async def activate_template(db: AsyncSession, key: str, version: int, *, by: uui
             details={"key": key, "version": version},
         )
     return template
+
+
+# --- the Dashboard's setup steps ---------------------------------------------------------------
+
+
+async def _agreements_in_use(db: AsyncSession) -> bool:
+    on = await shelf(db)
+    return bool(on.tiers) and all(each.template_key in on.templates for each in on.tiers)
+
+
+async def _has_live_beat(db: AsyncSession) -> bool:
+    return bool(await db.scalar(select(exists().where(*_live()))))
+
+
+USE_AGREEMENTS = setup.Step(
+    "licensing.agreements",
+    "Put your license agreements in use",
+    "No beat sells until a lawyer's words are in every agreement its licenses use.",
+    ADMIN_AGREEMENTS,
+    MANAGE_TIERS,
+    done=_agreements_in_use,
+)
+SELL_BEAT = setup.Step(
+    "licensing.beat",
+    "Put a beat on sale",
+    "It needs a tagged preview and each maker's share.",
+    ADMIN_WORKS,
+    MANAGE,
+    done=_has_live_beat,
+)

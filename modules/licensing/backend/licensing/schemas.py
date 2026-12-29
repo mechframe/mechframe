@@ -332,6 +332,34 @@ class BeatUploadLinks(Answer):
     links: list[BeatUploadLink]
 
 
+class StoreTier(Answer):
+    """A license every beat is sold under now."""
+
+    key: str
+    name: str
+    price: int
+    per_work: bool
+    exclusive: bool
+    files: list[Format]
+
+
+class Store(Answer):
+    """What's in the way of a sale, for whoever adds beats."""
+
+    #: The beats' public address.
+    path: str
+    connected: bool
+    open: bool
+    currency: str
+    #: The name agreements print for the seller; empty when payments has none.
+    seller: str
+    #: What in that name an agreement can't print; empty when it all prints.
+    unprintable: str
+    #: The agreements a license on sale needs that aren't in use yet.
+    unfinished: list[str]
+    tiers: list[StoreTier]
+
+
 class AdminTier(Answer):
     key: str
     version: int
@@ -383,6 +411,8 @@ class AdminLicense(Answer):
     artist_name: str | None
     email: str | None
     status: Literal["active", "revoked"]
+    #: What it opens; nothing once it's ended.
+    files: list[Held]
     test: bool
     hash: str
     issued_at: When
@@ -421,3 +451,5 @@ class AdminRequest(Answer):
 class AdminRequests(Answer):
     items: list[AdminRequest]
     next_cursor: str | None
+    #: How many are new, in any view, those held as spam aside.
+    waiting: int
