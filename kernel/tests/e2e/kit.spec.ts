@@ -1,5 +1,5 @@
 // The UI kit as Chromium draws it (K4.4; harness/web/kit.html): axe finds no
-// serious or critical problem in either theme; every control's boundary as a
+// serious or critical problem in any theme; every control's boundary as a
 // whole reaches 3:1 against what's behind it (WCAG 1.4.11, contract change
 // 14), which axe doesn't check; the admin's focus rings and the site's
 // outline, reached with real Tab presses; the table's scroller bringing a
@@ -10,8 +10,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = {
   "machined-light": "rgb(236, 236, 234)",
+  "new-release": "rgb(255, 255, 255)",
   "vibrant-mindz": "rgb(7, 10, 22)",
 } as const;
+
+/** Each theme's own small text (`type.small`): the boards' 14px in the first two, New Release's 15px. */
+const SMALL: Record<keyof typeof THEMES, string> = {
+  "machined-light": "14px",
+  "new-release": "15px",
+  "vibrant-mindz": "14px",
+};
 
 async function open(page: Page, theme: string, canvas: string): Promise<void> {
   await page.goto("/kit.html");
@@ -52,6 +60,7 @@ async function focusedShadow(page: Page): Promise<{ shadow: string; outline: str
 }
 
 for (const [theme, canvas] of Object.entries(THEMES)) {
+  const small = SMALL[theme as keyof typeof THEMES];
   test.describe(`the kit in ${theme}`, () => {
     test("axe finds no serious or critical problem, the dialog open or shut", async ({ page }) => {
       await open(page, theme, canvas);
@@ -206,9 +215,9 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
     });
 
     // The boards' alert (VM Website's AdminMedia, canvas version 82; media's round 3): its "what"
-    // 16px in 600 and its "why" 14px, both at the browser's normal line height, 3px apart, inside
+    // 16px in 600 and its "why" 14px (the theme's small text), both at the browser's normal line height, 3px apart, inside
     // 16px by 18px, so the box is those two lines and nothing more.
-    test("the attention alert's words are the boards': 16px over 14px at normal, 3px apart (media's round 3)", async ({ page }) => {
+    test("the attention alert's words are the boards': 16px over the small text at normal, 3px apart (media's round 3)", async ({ page }) => {
       await open(page, theme, canvas);
       const alert = await page.evaluate(() => {
         const box = document.querySelector(".mf-admin-look .mf-attention");
@@ -234,7 +243,7 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
         };
       });
       expect(alert.what).toEqual({ size: "16px", weight: "600", line: "normal" });
-      expect(alert.why).toEqual({ size: "14px", line: "normal" });
+      expect(alert.why).toEqual({ size: small, line: "normal" });
       expect(alert.gap).toBe("3px");
       expect(alert.padding).toBe("16px 18px");
       expect(Math.abs(alert.extra)).toBeLessThanOrEqual(0.5);
@@ -282,7 +291,7 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
       expect(lines.prose).toBe(lines.theirs);
     });
 
-    test("the search box has no fill, its words the boards' 14px (media's round 2)", async ({ page }) => {
+    test("the search box has no fill, its words the theme's small text (media's round 2)", async ({ page }) => {
       await open(page, theme, canvas);
       const search = await page.evaluate(() => {
         const box = document.querySelector(".mf-admin-look .mf-search");
@@ -290,7 +299,7 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
         if (!box || !input) throw new Error("no search box in the admin look");
         return { fill: getComputedStyle(box).backgroundColor, size: getComputedStyle(input).fontSize };
       });
-      expect(search).toEqual({ fill: "rgba(0, 0, 0, 0)", size: "14px" });
+      expect(search).toEqual({ fill: "rgba(0, 0, 0, 0)", size: small });
     });
 
     test("the search box's hint is as bright as its magnifier, as the boards draw it (V8)", async ({ page }) => {
