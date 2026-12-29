@@ -149,7 +149,11 @@ def render(text: str, values: Mapping[str, str]) -> str:
     for before, after in zip(template.split("\n"), made.split("\n"), strict=True):
         if _heading(after) and not _heading(before):
             raise TemplateProblem("A field's words would read as a heading.")
-    return unicodedata.normalize("NFC", made)
+    whole = unicodedata.normalize("NFC", made)
+    # A value's first mark can join the template's letter before it into another.
+    if missing := undrawable(whole):
+        raise TemplateProblem(f"The agreement has characters the PDF can't print: {missing}")
+    return whole
 
 
 def _heading(line: str) -> bool:

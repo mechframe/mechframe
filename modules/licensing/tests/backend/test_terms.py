@@ -8,7 +8,7 @@ import io
 import re
 
 import pytest
-from licensing import terms
+from licensing import service, terms
 from licensing.schemas import Settings
 from pydantic import ValidationError
 from pypdf import PdfReader
@@ -188,3 +188,27 @@ def test_a_field_split_over_lines_is_refused_when_its_saved(mark: str) -> None:
     # CodeRabbit on #319: it was saved, and every agreement made from it was a 500.
     with pytest.raises(terms.TemplateProblem, match="only for a field"):
         terms.check(f"Sold to {mark}.")
+
+
+def test_a_name_that_joins_the_templates_words_is_still_printable() -> None:
+    # CodeRabbit on #319: each part had its letters, and the two together made one the font lacks.
+    stroke = chr(0x338)
+    assert terms.undrawable(stroke + "Ada") == ""
+    with pytest.raises(terms.TemplateProblem, match="can't print"):
+        terms.render("For <{{ licensee_name }}>", VALUES | {"licensee_name": stroke + "Ada"})
+
+
+@pytest.mark.parametrize(
+    ("amount", "currency", "said"),
+    [
+        (4999, "usd", "$49.99"),
+        (4999, "eur", "49.99 EUR"),
+        (4999, "jpy", "4,999 JPY"),
+        # Stripe still takes these two in hundredths, though neither has any.
+        (500000, "ugx", "5,000.00 UGX"),
+        (500000, "isk", "5,000.00 ISK"),
+    ],
+)
+def test_a_price_is_said_in_its_currencys_own_units(amount: int, currency: str, said: str) -> None:
+    # CodeRabbit on #319: an agreement for 4,999 yen said 49.99 JPY.
+    assert service.money(amount, currency) == said

@@ -467,6 +467,25 @@
       "get": {
         "summary": "My Licenses",
         "operationId": "my_licenses_api_licensing_mine_get",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -474,6 +493,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MyLicenses"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1752,7 +1781,7 @@
     "/api/licensing/admin/licenses/{license_id}/refund": {
       "post": {
         "summary": "Refund License",
-        "description": "The whole payment sent back; the license ends once Stripe confirms it.",
+        "description": "The whole payment sent back; the license ends once Stripe confirms it. 502\n`licensing.refund_failed` when Stripe turns it down at once: ask again.",
         "operationId": "refund_license_api_licensing_admin_licenses__license_id__refund_post",
         "parameters": [
           {
@@ -3379,12 +3408,24 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "next_cursor"
         ],
         "title": "MyLicenses"
       },

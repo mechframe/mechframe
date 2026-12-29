@@ -30,7 +30,7 @@ Sells beats under license tiers. The contract is `dev plans/contracts/licensing.
 
 - **Routes**, under `/api/licensing`:
   - public: `GET /works` (24 a page, by `genre`, `mood`, `key`, `bpm_min`, `bpm_max`), `GET /works/{slug}`, `POST /works/{slug}/agreement`, `POST /works/{slug}/checkout`, `POST /checkout/end`, `POST /requests`, `GET /licenses/{number}`, `GET /keys/{key}` and `POST /keys/{key}/files/{format}/link`;
-  - signed in: `GET /mine`, and `POST /licenses/{license_id}/files/{format}/link` behind hook 9;
+  - signed in: `GET /mine`, newest first and paged, and `POST /licenses/{license_id}/files/{format}/link` behind hook 9;
   - staff: `/admin/works` with its files, `/admin/tiers`, `/admin/templates`, `/admin/licenses` and `/admin/requests`. `openapi.json` has each one's body and answer.
 - **Tables:** `licensing_work`, `_file`, `_price`, `_split`, `_tier`, `_template`, `_sale`, `_license` and `_request` (migration `licensing_0001`, branch `licensing`).
 - **Events:** emits `licensing.license.issued`, `licensing.work.sold_exclusive` and `licensing.request.received`; listens to `payments.checkout.completed`, `payments.checkout.expired`, `payments.refund.issued` and `auth.user.verified`.
@@ -68,7 +68,6 @@ The site's option is `Options(path="/beats")` in `app/site/options.py` (hook 12)
 - The shares are printed, never paid out.
 - Replacing a file replaces it for everyone who holds a license to it.
 - A request is answered by email: the module takes no payment for one.
-- `GET /mine` answers all of an account's licenses at once, without SPEC 7's cursor: one person's are few.
 - Beats aren't in the site's search until their pages are, in 0.1.2.
 - The agreement's font covers Latin, Greek and Cyrillic. A name in another script is refused before it's paid for, not printed blank.
 

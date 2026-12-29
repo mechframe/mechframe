@@ -560,7 +560,8 @@ export interface paths {
         put?: never;
         /**
          * Refund License
-         * @description The whole payment sent back; the license ends once Stripe confirms it.
+         * @description The whole payment sent back; the license ends once Stripe confirms it. 502
+         *     `licensing.refund_failed` when Stripe turns it down at once: ask again.
          */
         post: operations["refund_license_api_licensing_admin_licenses__license_id__refund_post"];
         delete?: never;
@@ -1097,6 +1098,8 @@ export interface components {
         MyLicenses: {
             /** Items */
             items: components["schemas"]["MyLicense"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** NewWork */
         NewWork: {
@@ -1606,7 +1609,9 @@ export interface operations {
     };
     my_licenses_api_licensing_mine_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1620,6 +1625,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyLicenses"];
+                };
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description A problem (RFC 9457) */

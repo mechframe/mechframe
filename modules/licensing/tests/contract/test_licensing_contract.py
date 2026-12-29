@@ -305,7 +305,7 @@ async def test_files_open_for_the_buyer_alone_and_never_after_a_refund(browser: 
     buyer = browser.stranger()
     person = await buyer.as_new()
     begun = await buyer.start(beat["slug"], "premium", email=person.email)
-    assert (await buyer.http.get(f"{API}/mine")).json() == {"items": []}
+    assert (await buyer.http.get(f"{API}/mine")).json() == {"items": [], "next_cursor": None}
     await browser.pay(begun)
 
     mine = (await buyer.http.get(f"{API}/mine")).json()["items"]
@@ -320,7 +320,7 @@ async def test_files_open_for_the_buyer_alone_and_never_after_a_refund(browser: 
     assert (await other.http.post(f"{links}/wav/link")).status_code in (401, 403)
     await other.as_new()
     assert (await other.http.post(f"{links}/wav/link")).status_code in (403, 404)
-    assert (await other.http.get(f"{API}/mine")).json() == {"items": []}
+    assert (await other.http.get(f"{API}/mine")).json() == {"items": [], "next_cursor": None}
 
     key = await browser.key(person.email)
     back = await browser.http.post(f"{ADMIN}/licenses/{mine[0]['id']}/refund")

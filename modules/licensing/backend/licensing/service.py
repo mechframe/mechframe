@@ -119,10 +119,40 @@ def like(words: str) -> str:
     return f"%{escaped}%"
 
 
+#: Stripe takes these whole, with no hundredths (docs.stripe.com/currencies). UGX
+#: and ISK have none either, but it still takes those in hundredths.
+WHOLE_CURRENCIES = frozenset(
+    [
+        "bif",
+        "clp",
+        "djf",
+        "gnf",
+        "jpy",
+        "kmf",
+        "krw",
+        "mga",
+        "pyg",
+        "rwf",
+        "vnd",
+        "vuv",
+        "xaf",
+        "xof",
+        "xpf",
+    ]
+)
+
+
 def money(amount: int, currency: str) -> str:
-    """An amount as an agreement says it: $49.99, or 49.99 EUR."""
+    """An amount as an agreement says it: $49.99, 49.99 EUR, or 4,999 JPY."""
+    if currency.lower() in WHOLE_CURRENCIES:
+        return f"{amount:,} {currency.upper()}"
     whole = f"{amount / 100:,.2f}"
     return f"${whole}" if currency.lower() == "usd" else f"{whole} {currency.upper()}"
+
+
+def short(words: str, most: int) -> str:
+    """`words` in at most `most` characters, for a mail's subject, which holds 255."""
+    return words if len(words) <= most else words[: most - 1].rstrip() + "…"
 
 
 def changed(what: str) -> Problem:
