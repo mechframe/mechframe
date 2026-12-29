@@ -307,7 +307,10 @@ async def test_an_empty_id_is_refused_rather_than_read_as_none(browser: Browser)
         {"picture": {"image_id": photo, "blink_image_id": ""}},
     ):
         refused = await _save(browser, dish, **fields)
-        assert (refused.status_code, refused.json()["code"]) == (422, "kernel.invalid_request"), fields
+        assert (refused.status_code, refused.json()["code"]) == (
+            422,
+            "kernel.invalid_request",
+        ), fields
     now = (await browser.http.get(f"{ADMIN}/{dish['id']}")).json()
     assert (now["versions"], now["choice"]) == (dish["versions"], dish["choice"])
 
