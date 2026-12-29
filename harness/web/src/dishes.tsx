@@ -35,7 +35,14 @@ export function DishPage() {
   const { data, error, isPending, refetch } = useDish(slug);
   if (isPending) return <p role="status">Reading the dish…</p>;
   if (!data) {
-    if (error?.status === 404) return <h1>There&rsquo;s no such dish</h1>;
+    if (error?.status === 404) {
+      return (
+        <>
+          <Seo title="No such dish" noindex />
+          <h1>There&rsquo;s no such dish</h1>
+        </>
+      );
+    }
     return <LoadError what="The dish" error={error} onRetry={refetch} />;
   }
   return (
@@ -55,8 +62,8 @@ export function DishPage() {
         <>
           <h2>What&rsquo;s in it</h2>
           <ul>
-            {data.parts.map((part) => (
-              <li key={part.name}>{part.job ? `${part.name}: ${part.job}` : part.name}</li>
+            {data.parts.map((part, index) => (
+              <li key={index}>{part.job ? `${part.name}: ${part.job}` : part.name}</li>
             ))}
           </ul>
         </>

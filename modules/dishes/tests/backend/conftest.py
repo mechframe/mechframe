@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, events, refs, search, server_copy, storage
+from kernel import audit, events, lifecycle, refs, search, server_copy, storage
 from kernel.settings import settings
 
 from ..conftest import make_image, make_person, slug
@@ -36,6 +36,7 @@ def said(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any]]:
 @pytest.fixture(autouse=True)
 def dishes_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     from dishes import options
+    from dishes.lifecycle import PUBLISHABLE
     from dishes.options import Color, Options, Place, Render
     from dishes.refs import REFS
     from dishes.search import SEARCH
@@ -58,6 +59,7 @@ def dishes_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(options, "site_options", lambda module_id: given)
     monkeypatch.setattr(audit, "_owners", audit._owners | {"dishes", "media"})
+    monkeypatch.setattr(lifecycle, "_publishable", {"dishes.dish": PUBLISHABLE[0]})
     monkeypatch.setattr(search, "_sources", {"dishes.dish": SEARCH[0]})
     monkeypatch.setattr(refs, "_sources", {each.type: each for each in REFS})
     monkeypatch.setattr(refs, "_switches", None)

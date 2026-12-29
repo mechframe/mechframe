@@ -1349,7 +1349,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 80
+                "maxLength": 80,
+                "minLength": 1
               },
               {
                 "type": "null"
@@ -1361,7 +1362,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 36
+                "maxLength": 36,
+                "minLength": 1
               },
               {
                 "type": "null"
@@ -1373,7 +1375,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 36
+                "maxLength": 36,
+                "minLength": 1
               },
               {
                 "type": "null"
@@ -1605,7 +1608,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 36
+                "maxLength": 36,
+                "minLength": 1
               },
               {
                 "type": "null"

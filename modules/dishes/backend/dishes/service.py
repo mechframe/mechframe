@@ -25,7 +25,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -516,11 +516,11 @@ async def _one_at_a_time(db: AsyncSession) -> None:
 
 async def create(db: AsyncSession, name: str, slug: str | None, *, by: uuid.UUID) -> Dish:
     """A new dish, a draft, last in the order. Its slug, left out, is made from its name."""
+    await _one_at_a_time(db)  # before a slug is made, so two at once don't make the same one
     if slug:
         await _free(db, slug, None)
     else:
         slug = await unique_slug(db, slug_for(name))
-    await _one_at_a_time(db)
     if (await db.scalar(select(func.count()).select_from(Dish)) or 0) >= MAX_DISHES:
         raise _invalid("name", "dishes.too_many", f"A site holds {MAX_DISHES} dishes at most.")
     last = await db.scalar(select(func.max(Dish.position)))
@@ -566,8 +566,11 @@ def _not_ready(missing: Sequence[str]) -> Problem:
     )
 
 
-async def _still_ready(db: AsyncSession, dish: Dish) -> None:
+async def _still_ready(db: AsyncSession, dish: Dish, among: Container[str] | None = None) -> None:
+    """422 while it lacks what a dish on the site needs; with `among`, only for those fields."""
     missing = _missing(dish, await media.pictures(db, _images([_held(dish)])))
+    if among is not None:
+        missing = [each for each in missing if each in among]
     if missing:
         raise _not_ready(missing)
 
@@ -715,7 +718,9 @@ async def change(
     if "picture" in wanted:
         _hold(dish, wanted["picture"])
     if live_now and content:
-        await _still_ready(db, dish)
+        # Only what this save changes: a picture the site has dropped since doesn't
+        # hold up a corrected allergen line.
+        await _still_ready(db, dish, wanted)
         dish.signed_off_by, dish.signed_off_at = by, clock.now()
     dish.version += 1
     dish.updated_at = clock.now()

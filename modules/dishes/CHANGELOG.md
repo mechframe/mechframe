@@ -3,8 +3,8 @@
 ## 0.1.0
 
 - The first build (`dev plans/contracts/dishes.md`, decision 0124):
-  - dishes with a name, an address, a tagline, a summary, parts with the job each does, versions with ids of their own, an allergen line, a picture, a color, an order and a home page place; no amounts anywhere;
-  - two permissions: `dishes.dish.manage` (add, edit drafts, order, take down) and `dishes.dish.sign_off` (mark as perfected, which publishes, and change what's published), with who signed off and when on the record;
+  - dishes with a name, an address, a tagline, a summary, parts with the job each does, versions with ids of their own, an allergen line, a picture, a color, an order and a home page place; no field for an amount, a ratio, a temperature, a time or a method;
+  - two permissions: `dishes.dish.manage` (add, edit drafts, order, take down) and `dishes.dish.sign_off` (mark as perfected, which publishes, take down and, with `manage`, change what's published), with who signed off and when on the record;
   - pictures from the site's own renders or the media library, each with an optional second frame of the same size;
   - Content › Dishes and a dish's editor, made for a phone first;
   - the public reads, `useDishes`, `useDish` (a draft too, for people who work on dishes) and `DraftNote`, for the pages the site draws itself;

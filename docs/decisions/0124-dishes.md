@@ -1,12 +1,12 @@
 # 0124: dishes says what a dish is, never how much is in it, and only a sign-off publishes one
 
 - **Date:** 2026-12-29
-- **Status:** Applied with its PR; the contract, `dev plans/contracts/dishes.md`, waits for the owner's approval, which its merge needs.
+- **Status:** Applied with its PR (#324), which the owner approved on 2026-12-29 with its contract, `dev plans/contracts/dishes.md`.
 - **Context:** the owner asked for a small module a food site can show its dishes with (2026-12-29). The recipes behind them are secret, an allergen line is something people rely on, and one person decides when a dish is ready. The roadmap has `recipes` (wave 3b), which is for the opposite: a dish visitors cook.
 - **Decision:**
   1. **`dishes` is a module of its own, and never holds an amount.** No column, body or answer is one, nor a ratio, a temperature, a time or a method; its JSON-LD is a `MenuItem`, never a `Recipe`. `recipes` may point at a dish later through `kernel.refs`. A test reads the API's schemas and the tables for one.
-  2. **Publishing is a sign-off, a permission of its own,** `dishes.dish.sign_off`, granted to no role: an owner gives it to one. It's given to the dish as its signer read it (a stale version is refused), and kept with who and when. The table refuses a published dish without one, whatever code writes it.
-  3. **Only a signer changes what's showing,** and each such save is a sign-off too. The order and the home page place aren't content and move no date. Taking a dish down needs either permission.
+  2. **Publishing is a sign-off, a permission of its own,** `dishes.dish.sign_off`, granted to no role: an owner gives it to one. It's given to the dish as its signer read it (a stale version is refused, and signing off and taking down each move it), and kept with who and when. The table refuses a published dish without one, whatever code writes it.
+  3. **Only a signer who also edits dishes changes what's showing** (both permissions), and each such save is a sign-off too. The order and the home page place aren't content and move no date. Taking a dish down needs either permission.
   4. **The site draws the pages.** The module brings the reads, `DraftNote` and the server copy, no page and no header link, as a food site's look is its own. A draft opens on the site's own page for people who work on dishes, through a read of their own; the server answers everyone 404, with no word of it.
   5. **Renders, colors and home page places come from the site's code** (hook 12), and photos from media. Both pictures answer in one shape, with an optional second frame of the same size.
   6. **A version has an id of its own** that every save keeps, and is an item reference beside the dish (hook 11), so a video, a swap or a nutrition panel can belong to one version without importing dishes.

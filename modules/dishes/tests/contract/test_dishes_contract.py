@@ -294,6 +294,24 @@ async def test_refusals_say_what_is_wrong(browser: Browser) -> None:
     assert (await browser.http.get(f"{ADMIN}/{bare['id']}")).status_code == 404
 
 
+async def test_an_empty_id_is_refused_rather_than_read_as_none(browser: Browser) -> None:
+    """A version's empty id would make a new one and delete the one it meant,
+    and a picture's would clear it (cubic on #324)."""
+    await browser.as_new("editor")
+    dish = await _dish(browser)
+    photo = "00000000-0000-4000-8000-000000000000"
+    for fields in (
+        {"versions": [{"id": "", "name": "Dairy-free", "change": ""}]},
+        {"picture": {"image_id": ""}},
+        {"picture": {"render": ""}},
+        {"picture": {"image_id": photo, "blink_image_id": ""}},
+    ):
+        refused = await _save(browser, dish, **fields)
+        assert (refused.status_code, refused.json()["code"]) == (422, "kernel.invalid_request"), fields
+    now = (await browser.http.get(f"{ADMIN}/{dish['id']}")).json()
+    assert (now["versions"], now["choice"]) == (dish["versions"], dish["choice"])
+
+
 async def test_what_the_site_offers(browser: Browser) -> None:
     await browser.as_new("editor")
     offered = (await browser.http.get(CHOICES)).json()

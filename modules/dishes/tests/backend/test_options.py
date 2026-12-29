@@ -59,6 +59,8 @@ def test_a_site_that_gives_none_has_none(monkeypatch: pytest.MonkeyPatch) -> Non
         ({"src": "https://elsewhere.test/tart.webp"}, "a file on the site"),
         ({"src": "//elsewhere.test/tart.webp"}, "a file on the site"),
         ({"src": "/renders/../secret"}, "a file on the site"),
+        ({"src": "/"}, "a file on the site"),
+        ({"blink": "/renders/"}, "a file on the site"),
         ({"blink": "tart-blink.webp"}, "a file on the site"),
         ({"width": 0}, "whole pixels"),
         ({"height": 1.5}, "whole pixels"),

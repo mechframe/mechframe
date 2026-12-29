@@ -1,8 +1,9 @@
 ---
 feature: The dishes module, what a site shows about each dish it makes: its name, tagline and summary, its parts with the job each one does, its versions, its allergen line, its picture, colour and place in the order. A dish stays a private draft until someone holding the sign-off permission marks it perfected, which publishes it and records who and when. The module holds no amounts, so a recipe can't leak through it. The site's own code draws the pages
-status: draft, waiting for the owner's approval; built meanwhile on the recommended answers in §8
+status: approved
+approved: 2026-12-29, the owner, with its merge ("Yes, merge when checks pass")
 plan: asked for by the owner for a food site built on MechFrame (2026-12-29); not on `docs/plans/module-roadmap.md` before this
-pr: one, dishes 0.1.0, its number read from GitHub after the push; decision 0124; migration `dishes_0001`
+pr: #324, dishes 0.1.0; decision 0124; migration `dishes_0001`
 ---
 
 # Contract: `dishes`
@@ -69,7 +70,7 @@ OPTIONS: dict[str, object] = {
 - A draft is signed off as its signer read it: the body carries its `version`, and a stale one is 409 `dishes.changed` with the dish now. Signing off and taking down each move `version`, so an old sign-off sent again can't put back a dish that was taken down, and words written on a draft someone signed off meanwhile are never saved onto the site unseen: the editor keeps them and says so.
 - It needs a summary, a picture that's there and an allergen line; otherwise 422 `dishes.not_ready`, naming each one missing.
 - It publishes the dish through the kernel's lifecycle, and keeps `signed_off_by` and `signed_off_at`. The table refuses a published dish without a sign-off, and any scheduled one.
-- **A published dish** is changed only by someone holding both permissions, and each such save is their sign-off too: the record always names who approved what's showing now. It's held to the same three things. Its home page place and its order aren't its content, so `manage` alone changes those.
+- **A published dish** is changed only by someone holding both permissions, and each such save is their sign-off too: the record always names who approved what's showing now. A save can't take away one of the same three things; a picture the site's code or the library has dropped since doesn't hold up a save to another field, such as a corrected allergen line. Its home page place and its order aren't its content, so `manage` alone changes those.
 - **Taking it down** makes it a draft again and ends the sign-off. Either permission does it, so anyone who finds a wrong allergen line can pull the page at once.
 - Every sign-off, change and taking down is in the audit log, by dish id and field names, never the words.
 
@@ -84,7 +85,7 @@ Public reads, published dishes only:
 
 Admin (`manage` or `sign_off` reads; the rest as each says):
 - `GET /admin/dishes` → `{items: [AdminDish]}`, every dish in order.
-- `GET /admin/dishes/{id}` → `AdminDish`: every field, `choice` beside each picture (what a save sends back), `status` (`draft` or `published`), `signed_off: {by: {id, name} | null, at} | null`, `missing` (what a sign-off still needs), `slug_fixed`, `version`, `updated_at` and `path` (null while it's a draft).
+- `GET /admin/dishes/{id}` → `AdminDish`: every field but its place, which is the list's own order, `choice` beside each picture (what a save sends back), `status` (`draft` or `published`), `signed_off: {by: {id, name} | null, at} | null`, `missing` (what a sign-off still needs), `slug_fixed`, `version`, `updated_at` and `path` (null while it's a draft).
 - `GET /admin/preview/{slug}` → `DishPreview`, the dish at that address as `LiveDish` gives it, a draft too, plus `draft`. A draft may still lack its summary, picture or allergen line.
 - `GET /admin/choices` → `{renders, colors, home}`, what the site's code names.
 - `POST /admin/dishes` (`manage`) `{name, slug?}` → 201 `AdminDish`, a draft, last in the order.
@@ -141,7 +142,7 @@ Branch `dishes`, migration `dishes_0001`.
 ## 5. Out of scope
 
 - `episodes`, a swap picker and nutrition panels: modules of their own, asked for separately. They point at a dish or a version through `kernel.refs`.
-- Amounts, methods, nutrition, prices and ordering.
+- Amounts, methods, nutrition, prices and buying a dish.
 - A second draft beside a published dish, moves for a changed address, categories and dietary filters.
 
 ## 6. Limits to know

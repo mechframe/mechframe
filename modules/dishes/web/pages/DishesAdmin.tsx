@@ -118,8 +118,12 @@ function AddDish({ onClose }: { onClose: () => void }) {
     })();
   }
 
+  // Open until the site answers: closing it wouldn't stop the add, whose dish opens once it's there.
+  const close = () => {
+    if (!busy) onClose();
+  };
   return (
-    <Dialog title="Add a dish" onClose={onClose}>
+    <Dialog title="Add a dish" onClose={close}>
       <form onSubmit={add}>
         <p className="mf-dialog-lead">It starts as a draft nobody else sees. Fill it in, then it&rsquo;s marked as perfected.</p>
         <Field label="Name" error={problem}>
@@ -132,7 +136,9 @@ function AddDish({ onClose }: { onClose: () => void }) {
           />
         </Field>
         <div className="mf-dialog-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={close}>
+            Cancel
+          </Button>
           <Button type="submit" variant="primary" disabled={busy}>
             Add
           </Button>
@@ -204,6 +210,7 @@ export default function DishesAdmin() {
   return (
     <AdminPage page="Dishes" title="Dishes" lead="A dish is a draft until it's marked as perfected. The site shows them in this order." actions={addButton}>
       <div className="mf-dishes">
+        {choices.error ? <LoadError what="Where dishes stand on the home page" error={choices.error} onRetry={() => void choices.refetch()} /> : null}
         {shown.length ? (
           <Card flush>
             <ol className="mf-dishes-list" aria-label="Dishes, in order">

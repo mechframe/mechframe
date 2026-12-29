@@ -237,9 +237,10 @@ class DishPictureIn(BaseModel):
 
     model_config = ConfigDict(strict=True, extra="forbid")
 
-    render: str | None = Field(default=None, max_length=MAX_KEY)
-    image_id: str | None = Field(default=None, max_length=36)
-    blink_image_id: str | None = Field(default=None, max_length=36)
+    # An empty one isn't "none": it would clear the picture (cubic on #324).
+    render: str | None = Field(default=None, min_length=1, max_length=MAX_KEY)
+    image_id: str | None = Field(default=None, min_length=1, max_length=36)
+    blink_image_id: str | None = Field(default=None, min_length=1, max_length=36)
 
     @model_validator(mode="after")
     def _one(self) -> DishPictureIn:
@@ -276,7 +277,7 @@ class DishVersionIn(BaseModel):
 
     model_config = ConfigDict(strict=True, extra="forbid")
 
-    id: str | None = Field(default=None, max_length=36)
+    id: str | None = Field(default=None, min_length=1, max_length=36)
     name: str = Field(max_length=MAX_NAME)
     change: str = Field(default="", max_length=MAX_CHANGE)
 

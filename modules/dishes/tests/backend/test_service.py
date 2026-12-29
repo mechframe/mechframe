@@ -4,6 +4,7 @@ that keep their ids, pictures of both kinds, and the order."""
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Any
 
@@ -14,7 +15,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem
+from kernel import Database, Problem
 from kernel.models import SearchDocument
 
 from .conftest import FILES, READY, make_image, make_person, new_dish, slug
@@ -65,6 +66,22 @@ async def test_a_name_with_no_letters_still_has_an_address(db: AsyncSession) -> 
     dish = await service.create(db, "🍅", None, by=await make_person(db))
     assert dish.slug.startswith("dish")
     await db.rollback()
+
+
+async def test_two_dishes_added_at_once_by_one_name_each_get_an_address(
+    database: Database, db: AsyncSession
+) -> None:
+    by = await make_person(db)
+    name = f"Tart {uuid.uuid4().hex[:8]}"
+    async with database.sessions() as other:
+        first = await service.create(db, name, None, by=by)
+        waiting = asyncio.create_task(service.create(other, name, None, by=by))
+        await asyncio.sleep(0.2)  # it queues behind the first, which hasn't committed
+        await db.commit()
+        second = await waiting
+        await other.commit()
+    assert second.slug == f"{first.slug}-2"
+    assert second.position == first.position + 1
 
 
 async def test_a_slug_another_dish_has_is_refused(db: AsyncSession) -> None:
@@ -173,6 +190,21 @@ async def test_a_published_dish_never_loses_what_the_site_needs(db: AsyncSession
         assert (await _refused(_save(db, dish, **fields))).code == "dishes.not_ready"
         await db.rollback()
         await db.refresh(dish)
+
+
+async def test_a_dropped_picture_doesnt_hold_up_a_published_dishs_allergen_line(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The site's code dropped the render since: the save doesn't touch the
+    picture, and people rely on the line it corrects (cubic on #324)."""
+    from dishes import options
+
+    dish = await new_dish(db)
+    monkeypatch.setattr(options, "site_options", lambda module_id: None)
+    assert (await service.one(db, dish))["missing"] == ["picture"]
+    await _save(db, dish, allergens="Contains wheat, milk and nuts.")
+    assert (dish.status, dish.allergens) == ("published", "Contains wheat, milk and nuts.")
+    assert (await _refused(_save(db, dish, picture=None))).code == "dishes.not_ready"
 
 
 async def test_its_order_and_home_page_place_leave_the_sign_off_alone(db: AsyncSession) -> None:

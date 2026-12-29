@@ -63,6 +63,7 @@ def _path(value: object, what: str) -> str:
         or ".." in value.split("/")
         or not value.startswith("/")
         or value.startswith("//")
+        or value.endswith("/")
         or any(each in value for each in "\\?#")
         or any(ord(each) <= 32 or ord(each) == 127 for each in value)
     ):

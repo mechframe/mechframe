@@ -81,8 +81,10 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
   const [refused, setRefused] = useState<unknown>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [busy, setBusy] = useState(false);
-  // While a sign-off or a take-down is on its way the fields hold still: its answer is the dish they show.
-  const [held, setHeld] = useState(false);
+  // While a sign-off or a take-down is on its way the fields hold still: its answer is the dish they
+  // show. So do they while SaveConflict asks which of two to keep, as it asks about what they say.
+  const [moving, setMoving] = useState(false);
+  const held = moving || conflict !== null;
   const [deleting, setDeleting] = useState(false);
   const words = useRef<HTMLDivElement>(null);
 
@@ -176,7 +178,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
       }
     } finally {
       setBusy(false);
-      setHeld(false);
+      setMoving(false);
     }
   }
 
@@ -413,11 +415,11 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
           dirty={dirty}
           busy={busy}
           onSign={() => {
-            setHeld(true);
+            setMoving(true);
             void act(signOff, `${saved.name} is perfected, and on the site.`);
           }}
           onTakeDown={() => {
-            setHeld(true);
+            setMoving(true);
             void act(takeDown, `${saved.name} is a draft again.`);
           }}
         />

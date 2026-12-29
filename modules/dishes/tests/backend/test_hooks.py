@@ -259,6 +259,7 @@ async def test_public_answers_published_dishes_only(db: AsyncSession) -> None:
 async def test_a_signers_sign_offs_are_exported_and_their_name_erased(db: AsyncSession) -> None:
     signer = await make_person(db, "Ana Ruiz")
     dish = await new_dish(db, by=signer)
+    signed_at = dish.signed_off_at
     subject = privacy.Subject(user_id=signer, email="ana@example.test")
     kept = await dishes_privacy.export_user_data(db, subject)
     assert isinstance(kept, dict)
@@ -268,7 +269,8 @@ async def test_a_signers_sign_offs_are_exported_and_their_name_erased(db: AsyncS
     await db.commit()
     await db.refresh(dish)
     assert (dish.status, dish.signed_off_by) == ("published", None)
-    assert dish.signed_off_at is not None
+    assert signed_at is not None
+    assert dish.signed_off_at == signed_at
     assert (await service.one(db, dish))["signed_off"]["by"] is None
 
 

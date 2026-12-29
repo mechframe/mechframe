@@ -37,11 +37,13 @@ export function useDish(slug: string): DishRead {
   const may = session.status === "signed-in" && holds(session.can, EITHER);
   const draft = useApiQuery("get", PREVIEW, at, { enabled: slug !== "" && missing && may });
   const published = missing ? undefined : live.data;
-  const seen = missing && may ? draft.data : undefined;
+  // A read that only failed keeps the draft; one that says it's gone, or not theirs, puts it away.
+  const refused = [401, 403, 404].includes(draft.error?.status ?? 0);
+  const seen = missing && may && !refused ? draft.data : undefined;
   const data = useMemo<DishPreview | undefined>(() => (published ? { ...published, draft: false } : seen), [published, seen]);
   // Not yet known who's asking, or their draft is on its way: no "not found" flashes first.
   const waiting = missing && (session.status === "loading" || (may && draft.isPending));
-  const error = data || waiting ? null : ((may ? draft.error : null) ?? live.error);
+  const error = data || waiting ? null : ((missing && may ? draft.error : null) ?? live.error);
   return {
     data,
     error,

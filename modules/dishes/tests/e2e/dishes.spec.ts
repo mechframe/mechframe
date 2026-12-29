@@ -1,9 +1,9 @@
 // dishes in a browser (`dev plans/contracts/dishes.md` §7): the owner, on a phone, adds a dish by its
 // name, gives it one of the site's renders, its words, a part with a photo and a version, looks at the
 // draft on the site's own page, and marks it as perfected; a visitor finds it only then. Then a photo
-// with its blink, an editor who can't sign off, and a dish taken down again. Each page has nothing
-// serious for axe, in both themes, at a phone's 390 and at 1440, and each control on a phone is at
-// least 44px each way. The site's pages are the harness's own (harness/web/src/dishes.tsx), and what a
+// with its blink, on the site too, an editor who can't sign off, and a dish taken down again. The
+// first flow has nothing serious for axe on any page, in both themes, at a phone's 390 and at 1440,
+// and each control on a phone is at least 44px each way; the second runs in the default theme. The site's pages are the harness's own (harness/web/src/dishes.tsx), and what a
 // dish may have is the end-to-end server's (harness/options.py).
 import { randomBytes } from "node:crypto";
 
@@ -182,6 +182,18 @@ test("a photo takes a blink of its own size alone, and an editor who can't sign 
   await page.getByRole("dialog").getByRole("button", { name: "Mark as perfected" }).click();
   await expect(page.getByRole("link", { name: "View on the site" })).toBeVisible();
   const address = page.url();
+
+  // The photo and its blink are on the page a visitor opens, each the size it was uploaded at.
+  const visitor = await browser.newContext();
+  const site = await visitor.newPage();
+  await site.goto(`/dishes/mushroom-broth-${tag}`);
+  const photo = site.getByRole("img", { name: "A bowl of broth", exact: true });
+  await expect(photo).toBeVisible();
+  for (const frame of [photo, site.locator("img.dishes-blink")]) {
+    await expect(frame).toHaveCount(1);
+    await expect.poll(() => frame.evaluate((image: HTMLImageElement) => [image.complete && image.naturalWidth > 0, image.width / image.height])).toEqual([true, 1]);
+  }
+  await visitor.close();
 
   // The signed-off words are a signer's to change; the editor reads them, and may take the dish down.
   const other = await browser.newContext({ viewport: PHONE });

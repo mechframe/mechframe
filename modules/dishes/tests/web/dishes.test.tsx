@@ -259,6 +259,34 @@ describe("Content › Dishes", () => {
     expect(made).toEqual([{ name: "Tomato tart" }]);
   });
 
+  it("stays open while a dish is being added, so nobody's taken to one they cancelled", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    routed({
+      [`GET ${LIST}`]: { status: 200, body: { items: [] } },
+      [`POST ${LIST}`]: () =>
+        new Promise<Answer>((resolve) => {
+          answer = resolve;
+        }),
+      [`GET ${ONE}`]: { status: 200, body: dish() },
+    });
+    open(owner, "/admin/dishes");
+    await userEvent.click(await screen.findByRole("button", { name: "Add a dish" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Tomato tart");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Add a dish" })).toBeInTheDocument();
+    answer({ status: 201, body: dish() });
+    expect(await screen.findByRole("heading", { level: 1, name: "Tomato tart" })).toBeInTheDocument();
+  });
+
+  it("says when the home page's places couldn't be read, and still lists the dishes", async () => {
+    routed({ [`GET ${LIST}`]: { status: 200, body: { items } }, "GET /api/dishes/admin/choices": problem(500, "kernel.internal") });
+    open(owner, "/admin/dishes");
+    expect(await screen.findByRole("button", { name: /try again/i })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Dishes, in order" })).toBeInTheDocument();
+  });
+
   it("lets someone who only signs off open a dish, not move or add one", async () => {
     routed({ [`GET ${LIST}`]: { status: 200, body: { items } } });
     open(signer, "/admin/dishes");
@@ -470,13 +498,42 @@ describe("a dish's editor", () => {
   });
 
   it("lets someone who only signs off read it and sign it, and change nothing", async () => {
-    routed({ [`GET ${ONE}`]: { status: 200, body: dish() } });
+    const signed: unknown[] = [];
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: dish({ version: 4 }) },
+      [`POST ${ONE}/sign-off`]: async (request) => {
+        signed.push(await json(request));
+        return { status: 200, body: dish({ ...perfected, version: 5 }) };
+      },
+    });
     open(signer);
     expect(await screen.findByText("You can sign this dish off, not edit it")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Name" })).toBeDisabled();
     expect(screen.getByRole("combobox", { name: "Its place" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Mark as perfected" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Delete this dish" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mark as perfected" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mark as perfected" }));
+    expect(await screen.findByText("Perfected by Ana Ruiz, December 14, 2026.")).toBeInTheDocument();
+    expect(signed).toEqual([{ version: 4 }]);
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeDisabled();
+  });
+
+  it("corrects a published dish's allergen line though the site has dropped its picture", async () => {
+    const saves: unknown[] = [];
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: dish({ ...perfected, picture: null, missing: ["picture"] }) },
+      [`PATCH ${ONE}`]: async (request) => {
+        saves.push(await json(request));
+        return { status: 200, body: dish({ ...perfected, picture: null, missing: ["picture"], allergens: "Contains nuts.", version: 2 }) };
+      },
+    });
+    open();
+    const line = await screen.findByRole("textbox", { name: "Allergen line" });
+    await userEvent.clear(line);
+    await userEvent.type(line, "Contains nuts.");
+    await userEvent.click(screen.getByRole("button", { name: "Save and sign off" }));
+    expect(await screen.findByText("Saved: the site shows it now.")).toBeInTheDocument();
+    expect(saves).toEqual([{ version: 1, allergens: "Contains nuts." }]);
   });
 
   it("asks which to keep when someone saved the same field first, and saves the rest on top", async () => {
@@ -497,6 +554,8 @@ describe("a dish's editor", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Mint" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Theirs")).toBeInTheDocument();
+    // What it asks about holds still until it's answered, so nothing typed meanwhile is lost.
+    expect(tagline).toBeDisabled();
     await userEvent.click(screen.getByRole("radio", { name: /keep mine/i }));
     await userEvent.click(screen.getByRole("button", { name: /save with these choices/i }));
     await waitFor(() => {
@@ -587,11 +646,13 @@ describe("what a site draws its own pages with", () => {
   };
 
   function Page() {
-    const { data, error, isPending } = useDish("tomato-tart");
+    const { data, error, isPending, refetch } = useDish("tomato-tart");
     if (isPending) return <p>Reading</p>;
     if (!data) return <p>{error?.status === 404 ? "Not found" : "Broken"}</p>;
     return (
       <>
+        <button onClick={refetch}>Read again</button>
+        <p>{`Draft: ${String(data.draft)}`}</p>
         <DraftNote dish={data} />
         <h1>{data.name}</h1>
         <p>{data.allergens}</p>
@@ -608,6 +669,7 @@ describe("what a site draws its own pages with", () => {
     renderWithKernel(<Page />, { session: owner });
     expect(await screen.findByRole("heading", { name: "Tomato tart" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Draft" })).not.toBeInTheDocument();
+    expect(screen.getByText("Draft: false")).toBeInTheDocument();
     expect(sent.some((each) => each.url.includes("/admin/"))).toBe(false);
   });
 
@@ -631,6 +693,28 @@ describe("what a site draws its own pages with", () => {
     renderWithKernel(<Page />, { session });
     expect(await screen.findByText("Not found")).toBeInTheDocument();
     expect(sent.some((each) => each.url.includes("/admin/"))).toBe(false);
+  });
+
+  it("puts a draft away once its reader may no longer see it, and keeps it through a read that only failed", async () => {
+    const answers: Answer[] = [{ status: 200, body: { ...live, draft: true } }, problem(500, "kernel.internal"), problem(403, "kernel.forbidden")];
+    let reads = 0;
+    routed({
+      [`GET ${PUBLIC}/tomato-tart`]: problem(404, "dishes.dish_not_found"),
+      [`GET ${PREVIEW}`]: () => {
+        reads += 1;
+        return answers.shift() ?? problem(403, "kernel.forbidden");
+      },
+    });
+    renderWithKernel(<Page />, { session: editor });
+    expect(await screen.findByText(ALLERGENS)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Read again" }));
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+    expect(screen.getByText(ALLERGENS)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Read again" }));
+    expect(await screen.findByText("Broken")).toBeInTheDocument();
+    expect(screen.queryByText(ALLERGENS)).not.toBeInTheDocument();
   });
 
   it("tells an editor too when there's no dish there at all", async () => {

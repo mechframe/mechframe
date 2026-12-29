@@ -166,7 +166,8 @@ export function problems(form: Form, published: boolean): Partial<Record<FormFie
   if (form.versions.some((each) => !each.name.trim())) found.versions = "Each version needs a name.";
   if (published) {
     if (!form.summary.trim()) found.summary = NEEDS.summary;
-    if (!form.picture?.shown) found.picture = NEEDS.picture;
+    // One the site has dropped since is still its picture: it doesn't hold up another field's save.
+    if (!form.picture) found.picture = NEEDS.picture;
     if (!form.allergens.trim()) found.allergens = NEEDS.allergens;
   }
   return found;
