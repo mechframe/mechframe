@@ -50,6 +50,20 @@ async def _money(db: AsyncSession, **changes: object) -> None:
     await service.save_money(db, version=version, changes=changes, by=NOBODY)
 
 
+async def _queued(database: Database, pid: int) -> None:
+    """Until Postgres has that session waiting for the settings lock, ten seconds at most."""
+    waiting = text(
+        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+        " AND pid = :pid AND classid = :class AND objid = :id)"
+    )
+    async with database.sessions() as db:
+        for _ in range(200):
+            if await db.scalar(waiting, {"pid": pid, **service.SETTINGS_LOCK}):
+                return
+            await asyncio.sleep(0.05)
+    pytest.fail("The opening never waited for the settings lock.")
+
+
 async def _connect(db: AsyncSession, key: str) -> None:
     await service.connect(db, secret_key=key, webhook_secret=WEBHOOK_SECRET, by=NOBODY)
 
@@ -97,14 +111,18 @@ async def test_an_opening_sees_the_key_changed_beside_it(database: Database, rea
     rather than a live one, which another test's live order could prove."""
     async with database.sessions() as key, database.sessions() as owner:
         await service.disconnect(key, by=NOBODY)
+        pid = await owner.scalar(text("SELECT pg_backend_pid()"))
+        assert pid is not None
         opening = asyncio.create_task(_money(owner, open=True))
-        await asyncio.sleep(0.5)
-        assert not opening.done()
-        await key.commit()
-        with pytest.raises(Problem) as refused:
-            await opening
-        await owner.rollback()
-    assert refused.value.code == "payments.not_ready"
+        try:
+            await _queued(database, pid)
+        finally:
+            # Ended whether it was queued or not, so a failure here leaves no lock held.
+            await key.commit()
+            [answer] = await asyncio.gather(opening, return_exceptions=True)
+            await owner.rollback()
+    assert isinstance(answer, Problem), answer
+    assert answer.code == "payments.not_ready"
     async with database.sessions() as db:
         assert (await service.state(db)).settings.open is False
 
