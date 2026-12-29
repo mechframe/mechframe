@@ -171,6 +171,31 @@
       "conflicts": []
     },
     {
+      "id": "dishes",
+      "name": "Dishes",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "content",
+      "summary": "Dishes with their parts, versions and allergens, private until signed off; no amounts, ever.",
+      "use_when": [
+        "The site shows the dishes it makes: what each one is, what's in it and what each part does",
+        "A dish must stay private until one trusted person signs it off",
+        "Visitors need each dish's allergen line and versions, but the recipe is a secret"
+      ],
+      "avoid_when": [
+        "Visitors should cook it: amounts, steps and times are a recipe, which this never holds",
+        "Dishes are ordered and paid for; use shop",
+        "The work is art, design or video; use portfolio"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.2",
+        "modules": {
+          "media": ">=0.1.4 <0.3"
+        }
+      },
+      "conflicts": []
+    },
+    {
       "id": "downloads",
       "name": "Downloads",
       "version": "0.1.10",
