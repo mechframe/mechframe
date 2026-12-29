@@ -57,6 +57,10 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // While a move on or off the site is on its way the fields hold still: its answer is the panel
+  // they show. So do they while SaveConflict asks about what they say (dishes', #324).
+  const [moving, setMoving] = useState(false);
+  const held = moving || conflict !== null;
   const saveButton = useRef<HTMLButtonElement>(null);
 
   const live = saved.status === "published";
@@ -83,13 +87,31 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
     void refresh();
   }
 
+  /**
+   * Saves `next` onto the panel as it is now, `theirs`. Numbers typed on a draft someone put
+   * live meanwhile stop here first: saving them now would put them on the site.
+   */
+  async function saveOnto(next: Form, theirs: AdminPanel, fields: readonly FormField[], onto: AdminPanel): Promise<AdminPanel> {
+    setSaved(theirs);
+    setForm(next);
+    formNow.current = next;
+    if (onto.status !== "published" && theirs.status === "published" && changed(next, formOf(theirs)).length > 0) {
+      setConflict(null);
+      throw new Error(`This panel went on the site while you were editing. Your changes are still here, and not on the site: ${publishes ? "Update puts them there." : "take it down to save them, or ask someone who may put one live."}`);
+    }
+    return save(next, theirs, fields);
+  }
+
   async function save(from: Form = form, onto: AdminPanel = saved, carried: readonly FormField[] = []): Promise<AdminPanel> {
     const found = problems(from);
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some numbers need fixing first: they're marked.");
     setRefused(null);
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      setConflict(null); // theirs kept for every field: nothing to send, and the question is answered
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(ONE, {
         params: { path: { panel_id: onto.id } },
@@ -108,11 +130,7 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
         const conflicting = conflictOf(error.detail, formOf(onto), latest, theirs, fields, nutrients);
         if (conflicting.conflicts.length === 0) {
           // They changed only what you didn't: theirs, with yours on top, saved again.
-          const next = merged(latest, theirs, new Set(), fields);
-          setSaved(theirs);
-          setForm(next);
-          formNow.current = next;
-          return save(next, theirs, fields);
+          return saveOnto(merged(latest, theirs, new Set(), fields), theirs, fields, onto);
         }
         setConflict({ said: conflicting, theirs, mine: latest, fields });
       }
@@ -120,17 +138,29 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
     }
   }
 
-  async function act(what: () => Promise<unknown>, done?: string) {
+  async function act<T>(what: () => Promise<T>, done?: string | ((answer: T) => string)) {
     setBusy(true);
     try {
-      await what();
-      if (done) toast({ tone: "success", text: done });
+      const answer = await what();
+      if (done) toast({ tone: "success", text: typeof done === "string" ? done : done(answer) });
     } catch (error) {
       setRefused(error);
       toast({ tone: "danger", text: error instanceof Error ? failureWords(error) : "That didn't go through. Try again." });
     } finally {
       setBusy(false);
+      setMoving(false);
     }
+  }
+
+  /** Where a save landed, which someone else may have moved meanwhile. */
+  function savedWords(now: AdminPanel): string {
+    if (now.status === "published") return "The panel is updated on the site.";
+    return live ? "Saved. It's a draft: someone took it down." : "Saved.";
+  }
+
+  function move(what: () => Promise<unknown>, done: string) {
+    setMoving(true);
+    void act(what, done);
   }
 
   /** Says the panel as it reads here is right: puts it on the site, or answers its flag. */
@@ -190,7 +220,7 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
         aria-label={`Nutrition facts for ${name}`}
         onSubmit={(event) => {
           event.preventDefault();
-          void act(() => save(), live ? "The panel is updated on the site." : "Saved.");
+          void act(() => save(), savedWords);
         }}
       >
         <p className="mf-nutrition-state">
@@ -210,7 +240,9 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
           <div className="mf-nutrition-part">
             <Attention tone="warning" what={`${name} has changed since someone last said these numbers are right`} why="Visitors still see the panel. Check each number, then save what's different, or say they're still right." />
             {publishes ? (
-              <Button size="small" icon="check" disabled={busy} onClick={() => void act(() => vouch(STILL_RIGHT), "Noted: the numbers are right.")}>
+              <Button size="small" icon="check" disabled={busy} onClick={() => {
+                move(() => vouch(STILL_RIGHT), "Noted: the numbers are right.");
+              }}>
                 {dirty ? "Save, and the numbers are right" : "The numbers are still right"}
               </Button>
             ) : null}
@@ -228,17 +260,14 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
               const keep = new Set(Object.entries(picked).filter(([, choice]) => choice === "theirs").map(([field]) => field));
               const next = merged(conflict.mine, conflict.theirs, keep, conflict.fields);
               const carried = conflict.fields.filter((field) => !keep.has(field));
-              setSaved(conflict.theirs);
-              setForm(next);
-              formNow.current = next;
-              void act(() => save(next, conflict.theirs, carried), "Saved.");
+              void act(() => saveOnto(next, conflict.theirs, carried, saved), savedWords);
             }}
             onCancel={() => {
               setConflict(null);
             }}
           />
         ) : null}
-        <fieldset className="mf-nutrition-fields" disabled={!edits}>
+        <fieldset className="mf-nutrition-fields" disabled={!edits || held}>
           <legend className="mf-visually-hidden">The panel</legend>
           <Field label="Serving size" hint="What the amounts are for, such as 1 slice (55 g)." error={errors.serving}>
             <Input
@@ -277,11 +306,15 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
             </Button>
           ) : null}
           {live ? (
-            <Button disabled={busy} onClick={() => void act(takeDown, "It's a draft again: it's gone from the site.")}>
+            <Button disabled={busy} onClick={() => {
+                move(takeDown, "It's a draft again: it's gone from the site.");
+              }}>
               Take it down
             </Button>
           ) : publishes ? (
-            <Button variant={edits ? "secondary" : "primary"} disabled={busy} onClick={() => void act(() => vouch(GO_LIVE), "It's on the site.")}>
+            <Button variant={edits ? "secondary" : "primary"} disabled={busy} onClick={() => {
+                move(() => vouch(GO_LIVE), "It's on the site.");
+              }}>
               Put it on the site
             </Button>
           ) : null}

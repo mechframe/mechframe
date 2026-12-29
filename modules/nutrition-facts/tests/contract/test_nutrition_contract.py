@@ -175,7 +175,7 @@ async def test_each_permission_does_its_own_part(browser: Browser) -> None:
     kept = await _save(cook, live.json(), serving="x")
     assert (kept.status_code, kept.json()["code"]) == (403, "nutrition-facts.needs_publish")
     right = await checker.http.post(
-        f"{ADMIN}/{panel['id']}/still-right", json={"version": panel["version"], "seen": None}
+        f"{ADMIN}/{panel['id']}/still-right", json={"version": live.json()["version"], "seen": None}
     )
     assert right.status_code == 200, right.text
     assert (await checker.http.delete(f"{ADMIN}/{panel['id']}")).status_code == 403

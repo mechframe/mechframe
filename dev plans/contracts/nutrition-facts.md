@@ -53,7 +53,7 @@ A page shows what's in one serving, laid out the way people know from US packagi
 - `GET /admin/panels?type=&q=` → every panel, by what it's for: its name and `state` (`live`, `hidden` or `gone`), `status`, `missing`, `needs_look` (it changed since someone last said the numbers are right) and `version`. No pages: a site holds 1,000 at most.
 - `GET /admin/panels/{id}` → `AdminPanel`: the same, with every field exactly as typed, and `rows`, as visitors would see them.
 - `POST /admin/panels` (`manage`) `{about}` → 201, a draft; 409 `nutrition-facts.exists` when the thing has one.
-- `PATCH /admin/panels/{id}` (`manage`; and `publish` for a live one) `{version, serving?, sources?, values?, seen?}`, `sources` and `values` (`{total_fat: {amount, estimated}}`) sent whole; `POST …/publish` and `POST …/still-right` (`publish`) `{version, seen}`; `POST …/unpublish` (either); `DELETE …` (`manage`), for a draft.
+- `PATCH /admin/panels/{id}` (`manage`; and `publish` for a live one) `{version, serving?, sources?, values?, seen?}`, `sources` and `values` (`{total_fat: {amount, estimated}}`) sent whole; `POST …/publish` and `POST …/still-right` (`publish`) `{version, seen}`; `POST …/unpublish` (either); `DELETE …` (`manage`), for a draft. Going live and being taken down each move `version`, so an old publish can't put back a panel that was taken down, and numbers typed on a draft someone put live meanwhile are never saved onto the site unseen.
 - `GET /admin/about?type=&q=&cursor=` → things to add a panel for, each saying whether it has one.
 
 **What the site's code gives it** (hook 12), optional: `Options(about=("dishes.version",))`, the types a panel may be for.

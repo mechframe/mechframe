@@ -26,7 +26,7 @@ permission takes one down.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -454,6 +454,10 @@ def _checked_values(sent: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str
     }
 
 
+#: What `missing` calls each field a save changes.
+_NEEDED = {"serving": "serving", "sources": "source", "values": "calories"}
+
+
 def _not_ready(lacks: Sequence[str]) -> Problem:
     said = {
         "about": "What this panel is for was deleted.",
@@ -469,8 +473,11 @@ def _not_ready(lacks: Sequence[str]) -> Problem:
     )
 
 
-async def _still_ready(db: AsyncSession, panel: Panel) -> None:
+async def _still_ready(db: AsyncSession, panel: Panel, among: Container[str] | None = None) -> None:
+    """422 while it lacks what a panel on the site needs; with `among`, only for those."""
     lacks = missing(panel, (await things_of(db, [_thing(panel)]))[_thing(panel)])
+    if among is not None:
+        lacks = [each for each in lacks if each in among]
     if lacks:
         raise _not_ready(lacks)
 
@@ -525,7 +532,8 @@ async def change(
         panel.amounts = amounts
         changed.append("values")
     if is_live:
-        await _still_ready(db, panel)
+        # Only what this save changes: a thing that's gone doesn't hold up a corrected number.
+        await _still_ready(db, panel, {_NEEDED[each] for each in changed})
         if "seen" in fields:
             panel.about_seen = _seen(fields["seen"])
     panel.version += 1
@@ -544,18 +552,21 @@ async def change(
 async def publish(
     db: AsyncSession, panel_id: uuid.UUID, version: int, seen: str | None, *, by: uuid.UUID
 ) -> Panel:
-    """The panel as its publisher read it, on the site from now. 409 when it
-    was saved since, 422 `nutrition-facts.not_ready` while it lacks something."""
+    """The panel as its publisher read it, on the site from now. One that's
+    live already is left as it is, so a second tap changes nothing. 409 when a
+    draft was saved, or taken down, since it was read, and 422
+    `nutrition-facts.not_ready` while it lacks something. It moves `version`,
+    so whoever read the draft hears that their save would now show on the site
+    (dishes', #324)."""
     panel = await get(db, panel_id, lock=True)
+    if panel.status == lifecycle.PUBLISHED:
+        return panel
     await _stale(db, panel, version)
     await _still_ready(db, panel)
     panel.about_seen = _seen(seen)
-    if panel.status != lifecycle.PUBLISHED:
-        await lifecycle.publish(db, panel)
-        audit.record(
-            db, "nutrition-facts.panel.published", actor=by, target=(CONTENT_TYPE, panel.id)
-        )
-    await db.flush()
+    panel.version += 1
+    await lifecycle.publish(db, panel)
+    audit.record(db, "nutrition-facts.panel.published", actor=by, target=(CONTENT_TYPE, panel.id))
     return panel
 
 
@@ -574,9 +585,11 @@ async def still_right(
 
 
 async def unpublish(db: AsyncSession, panel_id: uuid.UUID, *, by: uuid.UUID) -> Panel:
-    """Off the site, a draft again."""
+    """Off the site, a draft again. It moves `version`, so the publish it ends
+    can't be sent again and put it back."""
     panel = await get(db, panel_id, lock=True)
     if panel.status == lifecycle.PUBLISHED:
+        panel.version += 1
         await lifecycle.unpublish(db, panel)
         audit.record(
             db, "nutrition-facts.panel.unpublished", actor=by, target=(CONTENT_TYPE, panel.id)

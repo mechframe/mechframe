@@ -395,6 +395,37 @@ async def test_a_live_panel_is_changed_only_by_someone_who_may_put_one_live(
     assert panel.serving == "1 cup"
 
 
+async def test_an_old_publish_cant_put_back_a_panel_that_was_taken_down(
+    db: AsyncSession, pantry: Pantry
+) -> None:
+    panel, by = await draft(db, pantry)
+    read = panel.version
+    live = await service.publish(db, panel.id, read, None, by=by)
+    assert live.version == read + 1
+    # A second tap changes nothing.
+    assert (await service.publish(db, panel.id, read, None, by=by)).version == read + 1
+    # Whoever read the draft can't save onto the site unseen.
+    late = service.change(db, panel.id, read, {"serving": "x"}, by=by, publishes=True)
+    assert (await refused(late)).code == "nutrition-facts.changed"
+    await service.unpublish(db, panel.id, by=by)
+    again = await refused(service.publish(db, panel.id, read, None, by=by))
+    assert again.code == "nutrition-facts.changed"
+    assert panel.status == "draft"
+
+
+async def test_a_live_save_is_held_only_to_what_it_changes(
+    db: AsyncSession, pantry: Pantry
+) -> None:
+    panel, by = await on_the_site(db, pantry)
+    del pantry.dishes.rows[panel.about_id]
+    await service.change(db, panel.id, panel.version, {"serving": "1 cup"}, by=by, publishes=True)
+    assert panel.serving == "1 cup"
+    empty = service.change(db, panel.id, panel.version, {"values": {}}, by=by, publishes=True)
+    refusal = await refused(empty)
+    assert refusal.errors is not None
+    assert set(refusal.errors) == {"calories"}
+
+
 async def test_a_live_panel_is_taken_down_before_it_can_go(
     db: AsyncSession, pantry: Pantry
 ) -> None:

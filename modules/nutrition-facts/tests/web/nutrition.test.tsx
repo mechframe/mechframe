@@ -471,6 +471,31 @@ describe("the editor", () => {
     expect(Object.keys(await json(called(sent, "PATCH", ONE)[1])).sort()).toEqual(["values", "version"]);
   });
 
+  it("keeps numbers typed on a draft off the site when someone put it live meanwhile", async () => {
+    let calls = 0;
+    const theirs = panel({ version: 4, status: "published" });
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: panel() },
+      [`PATCH ${ONE}`]: () => {
+        calls += 1;
+        return calls === 1 ? problem(409, "nutrition-facts.changed", { panel: theirs }) : { status: 200, body: panel({ version: 5, status: "published", serving: "1 cup" }) };
+      },
+    });
+    edit();
+    const serving = await screen.findByRole("textbox", { name: "Serving size" });
+    await userEvent.clear(serving);
+    await userEvent.type(serving, "1 cup");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/went on the site while you were editing\. Your changes are still here, and not on the site: Update puts them there/)).toBeInTheDocument();
+    expect(called(sent, "PATCH", ONE)).toHaveLength(1);
+    expect(serving).toHaveValue("1 cup");
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    await waitFor(() => {
+      expect(called(sent, "PATCH", ONE)).toHaveLength(2);
+    });
+    expect(await json(called(sent, "PATCH", ONE)[1])).toEqual({ version: 4, serving: "1 cup", seen: SIGNED });
+  });
+
   it("shows what someone saved meanwhile rather than putting it on the site unread", async () => {
     routed({
       [`GET ${ONE}`]: { status: 200, body: panel() },
