@@ -245,6 +245,12 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       return new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size;
     });
     expect(lines, "the buyer's address, in lines").toBeLessThanOrEqual(2);
+    // Its status is level with its name, at the other side of the block.
+    const row = page.getByRole("row", { name: /Night Drive, Exclusive/ });
+    const [named, status] = [await row.getByRole("button").boundingBox(), await row.getByText("Active", { exact: true }).boundingBox()];
+    if (!named || !status) throw new Error("The license's row isn't drawn.");
+    expect(Math.abs(named.y + named.height / 2 - (status.y + status.height / 2)), "from the name's middle to its status's").toBeLessThanOrEqual(3);
+    expect(status.x).toBeGreaterThan(named.x + named.width);
     await page.setViewportSize(WIDE);
 
     await page.getByRole("button", { name: "Night Drive, Exclusive" }).click();

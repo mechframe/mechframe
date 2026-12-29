@@ -1,59 +1,75 @@
-// Why nothing sells (0.1.1): each thing in the way, what it means and the page
-// that fixes it, for someone who may open that page. The server only logs these,
-// so without them a beat just says it can't be bought.
-import { and, Attention, useSession, type AttentionProps } from "@/kernel";
+// Why nothing sells (0.1.1), in one note: a line for each thing in the way, and the
+// page that fixes it for someone who may open that page. The server only logs these,
+// so without them a beat just says it can't be bought. One note, not one each: on a
+// phone three of them filled the screen before the first beat.
+import { Link } from "react-router";
+
+import { and, Attention, useSession } from "@/kernel";
 
 import { AGREEMENTS_PAGE, MANAGE_TIERS, PAYMENTS_MANAGE, PAYMENTS_PAGE, TIERS_PAGE, agreementName, type Store } from "../admin";
 
-type Note = Pick<AttentionProps, "what" | "why" | "action"> & { key: string };
+type Reason = { key: string; words: string; action?: { label: string; to: string } };
 
-export function notesFor(store: Store, may: { tiers: boolean; payments: boolean }): Note[] {
-  const found: Note[] = [];
+export function reasonsFor(store: Store, may: { tiers: boolean; payments: boolean }): Reason[] {
+  const found: Reason[] = [];
   const toTiers = may.tiers ? { action: { label: "Go to License types", to: TIERS_PAGE } } : {};
   const toAgreements = may.tiers ? { action: { label: "Go to Agreements", to: AGREEMENTS_PAGE } } : {};
   const toPayments = may.payments ? { action: { label: "Go to Payments", to: PAYMENTS_PAGE } } : {};
   if (store.tiers.length === 0) {
-    found.push({ key: "tiers", what: "There's no license on offer", why: "A beat sells under a license: its price, its files and its agreement.", ...toTiers });
+    found.push({ key: "tiers", words: "There's no license on offer.", ...toTiers });
   }
   if (store.unfinished.length > 0) {
-    const one = store.unfinished.length === 1;
     const names = and(store.unfinished.map(agreementName));
-    found.push({
-      key: "agreements",
-      what: one ? `The ${names} agreement isn't in use yet` : `The ${names} agreements aren't in use yet`,
-      why: `No license that uses ${one ? "it" : "them"} can be sold until a lawyer's words are in and ${one ? "it's" : "they're"} put in use.`,
-      ...toAgreements,
-    });
+    const words =
+      store.unfinished.length === 1
+        ? `The ${names} agreement isn't in use yet: it needs a lawyer's words first.`
+        : `The ${names} agreements aren't in use yet: they need a lawyer's words first.`;
+    found.push({ key: "agreements", words, ...toAgreements });
   }
   if (store.seller === "") {
-    found.push({ key: "seller", what: "The seller has no name", why: "Every agreement names who's selling, so no beat can be sold until it's written on Payments.", ...toPayments });
+    found.push({ key: "seller", words: "The seller has no name, and every agreement prints it.", ...toPayments });
   } else if (store.unprintable !== "") {
-    found.push({
-      key: "seller",
-      what: `Agreements can't print ${store.unprintable}`,
-      why: "It's in the seller's name on Payments. No beat can be sold until the name is written without it.",
-      ...toPayments,
-    });
+    found.push({ key: "seller", words: `Agreements can't print ${store.unprintable}, which is in the seller's name.`, ...toPayments });
   }
   if (!store.connected) {
-    found.push({ key: "payments", what: "Stripe isn't connected", why: "Beats are paid for on Stripe's page. Connect it on Payments.", ...toPayments });
+    found.push({ key: "payments", words: "Stripe isn't connected, so nobody can pay.", ...toPayments });
   } else if (!store.open) {
-    found.push({ key: "payments", what: "The Marketplace isn't open", why: "Nobody can buy a beat until it's opened on Payments.", ...toPayments });
+    found.push({ key: "payments", words: "The Marketplace isn't open.", ...toPayments });
   }
   return found;
+}
+
+/** An agreement holds back the licenses that use it; anything else holds back every beat. */
+export function titleFor(reasons: readonly Reason[]): string {
+  return reasons.every((each) => each.key === "agreements") ? "Some licenses can't be sold yet" : "No beat can be sold yet";
 }
 
 export function StoreNotes({ store }: { store: Store | undefined }) {
   const session = useSession();
   if (!store) return null;
   const may = (permission: string) => session.status === "signed-in" && session.can(permission);
-  const notes = notesFor(store, { tiers: may(MANAGE_TIERS), payments: may(PAYMENTS_MANAGE) });
-  if (notes.length === 0) return null;
+  const reasons = reasonsFor(store, { tiers: may(MANAGE_TIERS), payments: may(PAYMENTS_MANAGE) });
+  if (reasons.length === 0) return null;
   return (
-    <div className="mf-licensing-notes">
-      {notes.map(({ key, ...note }) => (
-        <Attention key={key} tone="warning" {...note} />
-      ))}
-    </div>
+    <Attention
+      tone="warning"
+      what={titleFor(reasons)}
+      why={
+        // The note's words are spans, which hold no `ul`.
+        <span role="list" className="mf-licensing-reasons">
+          {reasons.map((each) => (
+            <span role="listitem" key={each.key}>
+              {each.words}
+              {each.action ? (
+                <>
+                  {" "}
+                  <Link to={each.action.to}>{each.action.label}</Link>
+                </>
+              ) : null}
+            </span>
+          ))}
+        </span>
+      }
+    />
   );
 }

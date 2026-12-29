@@ -12,7 +12,7 @@ import { renderApp } from "@/kernel/testing";
 
 import { agreementName, amountFrom, filesOf, keyFrom, lawyerMarks, priceOf, sizeOf } from "../../web/admin";
 import { needs } from "../../web/components/PricesField";
-import { notesFor } from "../../web/components/StoreNotes";
+import { reasonsFor, titleFor } from "../../web/components/StoreNotes";
 import { blank, body, created, formOf, moodsFrom, problems, type Form } from "../../web/editing";
 import licensing from "../../web/module.web";
 import { stopUploads } from "../../web/uploads";
@@ -47,17 +47,24 @@ describe("the words", () => {
   });
 
   it("says each thing in the way of a sale, and sends only someone who may to its page", () => {
-    expect(notesFor(store(), ALL)).toEqual([]);
-    const all = notesFor(store({ unfinished: ["exclusive", "lease"], seller: "", open: false }), ALL);
-    expect(all.map((each) => each.what)).toEqual(["The Exclusive and Lease agreements aren't in use yet", "The seller has no name", "The Marketplace isn't open"]);
-    expect(all[0]?.why).toBe("No license that uses them can be sold until a lawyer's words are in and they're put in use.");
-    expect(all.map((each) => each.action?.to)).toEqual(["/admin/licensing/agreements", "/admin/payments", "/admin/payments"]);
-    expect(notesFor(store({ unfinished: ["lease"], seller: "Mindz 夢", unprintable: "夢", connected: false, open: false }), { tiers: false, payments: false })).toEqual([
-      { key: "agreements", what: "The Lease agreement isn't in use yet", why: "No license that uses it can be sold until a lawyer's words are in and it's put in use." },
-      { key: "seller", what: "Agreements can't print 夢", why: "It's in the seller's name on Payments. No beat can be sold until the name is written without it." },
-      { key: "payments", what: "Stripe isn't connected", why: "Beats are paid for on Stripe's page. Connect it on Payments." },
+    expect(reasonsFor(store(), ALL)).toEqual([]);
+    const all = reasonsFor(store({ unfinished: ["exclusive", "lease"], seller: "", open: false }), ALL);
+    expect(all.map((each) => each.words)).toEqual([
+      "The Exclusive and Lease agreements aren't in use yet: they need a lawyer's words first.",
+      "The seller has no name, and every agreement prints it.",
+      "The Marketplace isn't open.",
     ]);
-    expect(notesFor(store({ tiers: [] }), ALL)[0]?.what).toBe("There's no license on offer");
+    expect(all.map((each) => each.action?.to)).toEqual(["/admin/licensing/agreements", "/admin/payments", "/admin/payments"]);
+    expect(reasonsFor(store({ unfinished: ["lease"], seller: "Mindz 夢", unprintable: "夢", connected: false, open: false }), { tiers: false, payments: false })).toEqual([
+      { key: "agreements", words: "The Lease agreement isn't in use yet: it needs a lawyer's words first." },
+      { key: "seller", words: "Agreements can't print 夢, which is in the seller's name." },
+      { key: "payments", words: "Stripe isn't connected, so nobody can pay." },
+    ]);
+    const none = reasonsFor(store({ tiers: [] }), ALL);
+    expect(none[0]?.words).toBe("There's no license on offer.");
+    // An agreement holds back its own licenses; the rest hold back every beat.
+    expect(titleFor(reasonsFor(store({ unfinished: ["lease"] }), ALL))).toBe("Some licenses can't be sold yet");
+    expect([titleFor(all), titleFor(none)]).toEqual(["No beat can be sold yet", "No beat can be sold yet"]);
   });
 
   it("says what a beat still needs for each license", () => {
@@ -147,7 +154,8 @@ describe("the Beats list", () => {
     });
     open("/admin/licensing/beats", artist);
     expect(await screen.findByText("The beats you've added.")).toBeInTheDocument();
-    expect(await screen.findByText("The Lease agreement isn't in use yet")).toBeInTheDocument();
+    expect(await screen.findByText("Some licenses can't be sold yet")).toBeInTheDocument();
+    expect(screen.getByText("The Lease agreement isn't in use yet: it needs a lawyer's words first.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Go to Agreements" })).not.toBeInTheDocument();
     expect(await screen.findByText("No beats yet")).toBeInTheDocument();
   });
@@ -279,6 +287,7 @@ describe("the beat editor", () => {
     expect(await screen.findByText("Its exclusive license is sold, so nobody else can buy it.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Put on sale|Schedule|Take off sale/ })).not.toBeInTheDocument();
     expect(screen.getByText(/^1 license is sold, so it can.t be deleted/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
   it("asks before it deletes a beat", async () => {

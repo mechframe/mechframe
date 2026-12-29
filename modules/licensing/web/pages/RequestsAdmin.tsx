@@ -8,6 +8,7 @@ import { AdminPage, Button, Card, Chip, EmptyState, LoadError, Pill, Table, when
 
 import { REQUEST, REQUESTS, REQUESTS_PAGE, REQUEST_WORDS, USE_WORDS, type LicenseRequest, type RequestStatus } from "../admin";
 import { api, useApiQuery } from "../api";
+import { PhoneLabel } from "../components/PhoneLabel";
 import { RequestPanel } from "../components/RequestPanel";
 import "../licensing.css";
 
@@ -72,14 +73,23 @@ export default function RequestsAdmin() {
         </span>
       ),
     },
-    { key: "beat", header: "Beat", cell: (row) => row.beat },
-    { key: "use", header: "For", cell: (row) => USE_WORDS[row.use] },
+    { key: "beat", header: "Beat", cell: (row) => <span className="mf-licensing-cell">{row.beat}</span> },
+    {
+      key: "use",
+      header: "For",
+      cell: (row) => (
+        <span className="mf-licensing-cell">
+          <PhoneLabel>For</PhoneLabel>
+          {USE_WORDS[row.use]}
+        </span>
+      ),
+    },
     {
       key: "state",
       header: "Status",
       align: "end",
       cell: (row) => (
-        <span className="mf-licensing-row mf-licensing-end">
+        <span className="mf-licensing-status">
           {row.held ? <Pill tone="danger">Maybe spam</Pill> : null}
           <Pill tone={REQUEST_WORDS[row.status].tone}>{REQUEST_WORDS[row.status].words}</Pill>
         </span>
@@ -109,7 +119,7 @@ export default function RequestsAdmin() {
         </div>
       </div>
       <div className="mf-licensing-beside">
-        <div className="mf-licensing-stack">
+        <div className="mf-licensing-stack mf-licensing-picks">
           {listed.error ? (
             <LoadError what="The requests" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
@@ -144,7 +154,7 @@ export default function RequestsAdmin() {
             </p>
           )}
         </div>
-        <div>
+        <div className="mf-licensing-side">
           {chosen && one.data ? (
             <Card>
               <RequestPanel key={one.data.id} request={one.data} />

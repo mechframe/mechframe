@@ -64,17 +64,21 @@ export default function LicensesAdmin() {
       header: "Buyer",
       cell: (row) => (
         <span className="mf-licensing-words">
-          <span>{row.artist_name ?? row.legal_name ?? "Erased"}</span>
+          <span className="mf-licensing-strong">{row.artist_name ?? row.legal_name ?? "Erased"}</span>
           {row.email ? <span className="mf-licensing-quiet mf-licensing-id">{row.email}</span> : null}
         </span>
       ),
     },
-    { key: "price", header: "Paid", cell: (row) => money(row.price, row.currency) },
+    { key: "price", header: "Paid", cell: (row) => <span className="mf-licensing-strong">{money(row.price, row.currency)}</span> },
     {
       key: "state",
       header: "Status",
       align: "end",
-      cell: (row) => <Pill tone={row.status === "active" ? "success" : "neutral"}>{row.status === "active" ? "Active" : "Ended"}</Pill>,
+      cell: (row) => (
+        <span className="mf-licensing-status">
+          <Pill tone={row.status === "active" ? "success" : "neutral"}>{row.status === "active" ? "Active" : "Ended"}</Pill>
+        </span>
+      ),
     },
   ];
 
@@ -99,7 +103,7 @@ export default function LicensesAdmin() {
         />
       </form>
       <div className="mf-licensing-beside">
-        <div className="mf-licensing-stack">
+        <div className="mf-licensing-stack mf-licensing-picks">
           {listed.error ? (
             <LoadError what="The licenses" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
@@ -130,7 +134,7 @@ export default function LicensesAdmin() {
             </p>
           )}
         </div>
-        <div>
+        <div className="mf-licensing-side">
           {chosen && one.data ? (
             <Card>
               <LicensePanel key={one.data.id} license={one.data} />

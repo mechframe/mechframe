@@ -59,25 +59,32 @@ export default function AgreementsAdmin() {
       header: "Used by",
       cell: (row) => {
         const names = (tiers.data?.items ?? []).filter((each) => each.active && each.template === row.key).map((each) => each.name);
-        return names.length > 0 ? (
-          <>
+        return (
+          <span className="mf-licensing-cell">
             <PhoneLabel>Used by</PhoneLabel>
-            {and(names)}
-          </>
-        ) : (
-          "No license on offer"
+            {names.length > 0 ? and(names) : "No license on offer"}
+          </span>
         );
       },
     },
-    { key: "newest", header: "Newest", cell: (row) => newestOf(row) },
+    {
+      key: "newest",
+      header: "Newest",
+      cell: (row) => (
+        <span className="mf-licensing-cell">
+          <PhoneLabel>Newest</PhoneLabel>
+          {newestOf(row)}
+        </span>
+      ),
+    },
     {
       key: "saved",
       header: "Saved",
       cell: (row) => (
-        <>
+        <span className="mf-licensing-cell">
           <PhoneLabel>Saved</PhoneLabel>
           {when(row.newest.created_at)}
-        </>
+        </span>
       ),
     },
     {
@@ -86,7 +93,11 @@ export default function AgreementsAdmin() {
       align: "end",
       cell: (row) => {
         const said = inUseOf(row);
-        return <Pill tone={said.tone}>{said.words}</Pill>;
+        return (
+          <span className="mf-licensing-status">
+            <Pill tone={said.tone}>{said.words}</Pill>
+          </span>
+        );
       },
     },
   ];
@@ -108,7 +119,7 @@ export default function AgreementsAdmin() {
         </Button>
       }
     >
-      <div className="mf-licensing-list">
+      <div className="mf-licensing-list mf-licensing-rows">
         {listed.error ? (
           <LoadError what="The agreements" error={listed.error} onRetry={() => void listed.refetch()} />
         ) : listed.data ? (

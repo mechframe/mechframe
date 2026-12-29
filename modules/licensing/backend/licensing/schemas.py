@@ -4,7 +4,7 @@ licenses have none, so there's no field for one."""
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -61,6 +61,15 @@ class Settings(BaseModel):
 
 class _Body(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
+
+    @field_validator("*")
+    @classmethod
+    def _no_nul(cls, value: Any) -> Any:
+        """Postgres can't hold a NUL; refused here, it's a 422, not a 500."""
+        for each in value if isinstance(value, list) else [value]:
+            if isinstance(each, str) and chr(0) in each:
+                raise ValueError("Text can't hold a NUL character.")
+        return value
 
 
 # --- what's sent ---------------------------------------------------------------------------

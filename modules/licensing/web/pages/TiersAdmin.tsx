@@ -156,9 +156,9 @@ function TierDialog({ tier, tiers, agreements, currency, onClose }: { tier: Tier
           />
         </Field>
         <fieldset className="mf-licensing-set">
-          <legend className="mf-licensing-strong">Files it comes with</legend>
+          <legend className="mf-licensing-strong mf-licensing-set-name">Files it comes with</legend>
           {wrong.files ? <p className="mf-field-error">{wrong.files}</p> : null}
-          <div className="mf-licensing-row">
+          <div className="mf-licensing-checks">
             {FORMATS.map((format) => (
               <label key={format} className="mf-licensing-check">
                 <input
@@ -267,15 +267,15 @@ export default function TiersAdmin() {
         </span>
       ),
     },
-    { key: "price", header: "Price", cell: (row) => priceOf(row, currency) },
+    { key: "price", header: "Price", cell: (row) => <span className="mf-licensing-cell">{priceOf(row, currency)}</span> },
     {
       key: "files",
       header: "Files",
       cell: (row) => (
-        <>
+        <span className="mf-licensing-cell">
           <PhoneLabel>Files</PhoneLabel>
           {filesOf(row.files)}
-        </>
+        </span>
       ),
     },
     {
@@ -293,13 +293,21 @@ export default function TiersAdmin() {
         </span>
       ),
     },
-    { key: "state", header: "Status", cell: (row) => <Pill tone={row.active ? "success" : "neutral"}>{row.active ? "On offer" : "Off offer"}</Pill> },
+    {
+      key: "state",
+      header: "Status",
+      cell: (row) => (
+        <span className="mf-licensing-status">
+          <Pill tone={row.active ? "success" : "neutral"}>{row.active ? "On offer" : "Off offer"}</Pill>
+        </span>
+      ),
+    },
     {
       key: "actions",
       header: "Actions",
       align: "end",
       cell: (row) => (
-        <span className="mf-licensing-row mf-licensing-end">
+        <span className="mf-licensing-buttons">
           <Button
             size="small"
             aria-label={`Edit ${row.name}`}
@@ -317,7 +325,7 @@ export default function TiersAdmin() {
                 setRetiring(row);
               }}
             >
-              Take off offer
+              Take off
             </Button>
           ) : null}
         </span>
@@ -345,7 +353,7 @@ export default function TiersAdmin() {
       }
     >
       <StoreNotes store={store.data} />
-      <div className="mf-licensing-list">
+      <div className="mf-licensing-list mf-licensing-rows">
         {failed ? (
           <LoadError
             what="The licenses"

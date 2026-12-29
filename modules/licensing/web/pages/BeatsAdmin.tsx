@@ -17,7 +17,7 @@ import "../licensing.css";
 
 /** "92 BPM, A minor", or whichever it has. */
 export function soundOf(beat: Pick<Beat, "bpm" | "key">): string {
-  return [beat.bpm === null ? "" : `${String(beat.bpm)} BPM`, beat.key ?? ""].filter(Boolean).join(", ") || "Not set";
+  return [beat.bpm === null ? "" : `${String(beat.bpm)} BPM`, beat.key ?? ""].filter(Boolean).join(", ") || "No tempo or key";
 }
 
 /** What it can be bought under: "2 of 3", or none. A beat off sale says so by its state. */
@@ -70,32 +70,36 @@ export default function BeatsAdmin() {
         </span>
       ),
     },
-    { key: "sound", header: "Tempo and key", cell: (row) => soundOf(row) },
+    { key: "sound", header: "Tempo and key", cell: (row) => <span className="mf-licensing-cell">{soundOf(row)}</span> },
     {
       key: "licenses",
       header: "Licenses offered",
       cell: (row) => (
-        <>
+        <span className="mf-licensing-cell">
           <PhoneLabel>Licenses offered</PhoneLabel>
           {offeredOf(row)}
-        </>
+        </span>
       ),
     },
     {
       key: "sold",
       header: "Sold",
       cell: (row) => (
-        <>
+        <span className="mf-licensing-cell">
           <PhoneLabel>Sold</PhoneLabel>
           {String(row.sold)}
-        </>
+        </span>
       ),
     },
     {
       key: "state",
       header: "Status",
       align: "end",
-      cell: (row) => <Pill tone={STATE_WORDS[row.state].tone}>{STATE_WORDS[row.state].words}</Pill>,
+      cell: (row) => (
+        <span className="mf-licensing-status">
+          <Pill tone={STATE_WORDS[row.state].tone}>{STATE_WORDS[row.state].words}</Pill>
+        </span>
+      ),
     },
   ];
 
@@ -138,7 +142,7 @@ export default function BeatsAdmin() {
       {listed.error ? (
         <LoadError what="The beats" error={listed.error} onRetry={() => void listed.refetch()} />
       ) : listed.data ? (
-        <div className="mf-licensing-stack">
+        <div className="mf-licensing-stack mf-licensing-rows">
           <Card flush>
             <Table
               caption="Beats"

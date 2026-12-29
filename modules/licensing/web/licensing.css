@@ -1,18 +1,22 @@
 /* licensing's staff pages (`dev plans/contracts/licensing.md` §2), on the theme's
    tokens only, laid out as shop's Products, its editor and Orders are. Every
-   control is at least 24px each way (WCAG 2.2's target size). */
+   control is at least 24px each way (WCAG 2.2's target size), save a link in a
+   sentence. */
 
 /* --- shared ------------------------------------------------------------------ */
 
-.mf-licensing-stack,
-.mf-licensing-notes {
+.mf-licensing-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--mf-space-4);
 }
 
-.mf-licensing-notes {
-  gap: var(--mf-space-3);
+/* Why nothing sells: a line for each reason. */
+.mf-licensing-reasons {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+  overflow-wrap: anywhere;
 }
 
 .mf-licensing-hint {
@@ -35,6 +39,10 @@
   color: var(--mf-color-text-strong);
 }
 
+.mf-licensing-cell {
+  color: var(--mf-color-text);
+}
+
 .mf-licensing-words {
   display: flex;
   flex-direction: column;
@@ -49,6 +57,29 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mf-space-2);
+}
+
+/* A side card's buttons in pairs, so none is left alone on a line: an odd one out comes
+   first, across both. */
+.mf-licensing-pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+  gap: var(--mf-space-2);
+  max-width: 21rem;
+}
+
+.mf-licensing-pairs > :first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.mf-licensing-pairs:empty {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .mf-licensing-pairs {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .mf-licensing-search {
@@ -105,7 +136,13 @@
   object-fit: cover;
 }
 
+/* 24px tall to a finger, and no taller in its row. */
 .mf-licensing-link {
+  box-sizing: border-box;
+  display: inline-block;
+  min-height: 24px;
+  margin-block: -3px;
+  padding-block: 3px;
   font-weight: 600;
   color: var(--mf-color-text-strong);
   text-decoration: none;
@@ -113,6 +150,80 @@
 
 .mf-licensing-link:hover {
   text-decoration: underline;
+}
+
+/* --- the lists' spacing: Products', and Orders' for the two beside a panel ------ */
+
+.mf-licensing-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mf-space-2);
+}
+
+.mf-licensing-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mf-space-2);
+}
+
+@media (min-width: 601px) {
+  .mf-licensing-rows .mf-table thead th {
+    padding: 12px 8px;
+  }
+
+  .mf-licensing-rows .mf-table td,
+  .mf-licensing-rows .mf-table tbody th {
+    padding: 10px 8px;
+  }
+
+  .mf-licensing-rows .mf-table tr > :first-child {
+    padding-left: 18px;
+  }
+
+  .mf-licensing-rows .mf-table tr > :last-child {
+    padding-right: 18px;
+  }
+
+  .mf-licensing-picks .mf-table td,
+  .mf-licensing-picks .mf-table tbody th {
+    padding: 10px;
+  }
+}
+
+/* The kit's blocks (`stacks`), with the status beside the row's name, as People > Invites
+   has it, and every other cell on a line of its own. */
+@media (max-width: 600px) {
+  .mf-licensing-rows .mf-table tbody tr > :nth-child(2),
+  .mf-licensing-picks .mf-table tbody tr > :nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .mf-licensing-rows .mf-table tbody tr > :has(> .mf-licensing-status),
+  .mf-licensing-picks .mf-table tbody tr > :has(> .mf-licensing-status) {
+    grid-area: 1 / 2;
+  }
+
+  /* Level with the name: the cover's middle, the pick button's own 6px, or a line as tall as the pill. */
+  .mf-licensing-rows .mf-table tbody tr > :has(> .mf-licensing-beat) ~ :has(> .mf-licensing-status) {
+    align-self: center;
+  }
+
+  .mf-licensing-picks .mf-table tbody tr > :has(> .mf-licensing-status) {
+    padding-top: 3px;
+  }
+
+  .mf-licensing-rows .mf-licensing-words > .mf-licensing-strong {
+    line-height: 24px;
+  }
+
+  .mf-licensing-rows .mf-table-name > .mf-licensing-link {
+    margin-block: 0;
+  }
+
+  .mf-licensing-buttons {
+    justify-content: flex-start;
+  }
 }
 
 /* --- the beat editor --------------------------------------------------------- */
@@ -172,6 +283,15 @@
 /* A refusal under one field leaves the others where they were. */
 .mf-licensing-maker:has(.mf-field-error) {
   align-items: start;
+}
+
+/* A 34px button beside a 40px field; from the top, past its 16px label and their 6px gap too. */
+.mf-licensing-maker > .mf-button {
+  margin-bottom: 3px;
+}
+
+.mf-licensing-maker:has(.mf-field-error) > .mf-button {
+  margin-top: 25px;
 }
 
 .mf-licensing-price {
@@ -255,8 +375,10 @@
     grid-template-columns: minmax(0, 1fr) 6rem;
   }
 
-  .mf-licensing-maker > .mf-button {
+  .mf-licensing-maker > .mf-button,
+  .mf-licensing-maker:has(.mf-field-error) > .mf-button {
     justify-self: start;
+    margin-block: 0;
   }
 }
 
@@ -266,8 +388,17 @@
   margin-top: 1.125rem;
 }
 
-.mf-licensing-end {
-  justify-content: flex-end;
+/* A legend's own 2px edges off, and the gap its fieldset's grid doesn't give it. */
+.mf-licensing-set-name {
+  margin-bottom: var(--mf-space-2);
+  padding: 0;
+}
+
+/* Further from the next box than from its own word. */
+.mf-licensing-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2) var(--mf-space-4);
 }
 
 .mf-licensing-check {
@@ -345,7 +476,16 @@
 .mf-licensing-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--mf-space-4);
+  gap: 0.875rem;
+}
+
+.mf-licensing-part {
+  font-size: 13px;
+}
+
+.mf-licensing-act {
+  padding-top: 6px;
+  border-top: 1px solid var(--mf-color-border);
 }
 
 .mf-licensing-title {
@@ -388,6 +528,8 @@
   justify-content: space-between;
   gap: 0.75rem;
   font: var(--mf-type-small);
+  /* The boards' 18px line, not the small type's 21px (shop's SO2). */
+  line-height: normal;
 }
 
 .mf-licensing-fact dt {
@@ -405,6 +547,7 @@
 
 .mf-licensing-message {
   margin: 0;
+  font: var(--mf-type-small);
   color: var(--mf-color-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

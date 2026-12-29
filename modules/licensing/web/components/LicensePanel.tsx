@@ -78,7 +78,7 @@ export function LicensePanel({ license }: { license: License }) {
       </dl>
       {license.files.length > 0 ? (
         <div className="mf-licensing-stack mf-licensing-close">
-          <h3 className="mf-licensing-strong">Files</h3>
+          <h3 className="mf-licensing-strong mf-licensing-part">Files</h3>
           <div className="mf-licensing-actions">
             {license.files.map((format) => (
               <Button key={format} size="small" disabled={busy} aria-label={`Download the ${fileWord(format)}`} onClick={() => void act(() => open(format))}>
@@ -91,7 +91,7 @@ export function LicensePanel({ license }: { license: License }) {
         <p className="mf-licensing-hint">It opens nothing now that it&rsquo;s ended.</p>
       )}
       {may && active ? (
-        <div className="mf-licensing-actions">
+        <div className="mf-licensing-pairs mf-licensing-act">
           <Button
             disabled={busy || !license.email}
             onClick={() => void act(() => api.POST("/api/licensing/admin/licenses/{license_id}/resend", path), "Its link is on its way again. The old one has stopped working.")}

@@ -93,7 +93,7 @@ export function RequestPanel({ request }: { request: LicenseRequest }) {
         <Fact label="Sent">{when(request.created_at)}</Fact>
       </dl>
       <p className="mf-licensing-message">{request.message}</p>
-      <div className="mf-licensing-actions">
+      <div className="mf-licensing-pairs mf-licensing-act">
         <a className={buttonClass({ variant: "primary" })} href={replyTo(request)}>
           Reply by email
         </a>

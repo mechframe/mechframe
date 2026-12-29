@@ -462,7 +462,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
                   </ul>
                 </div>
               ) : null}
-              <div className="mf-licensing-actions">
+              <div className="mf-licensing-pairs">
                 {live || saved?.state === "scheduled" ? (
                   <Button disabled={busy} onClick={() => void act(withdraw, live ? "It's off sale." : "It won't go on sale by itself now.")}>
                     {live ? "Take off sale" : "Cancel the date"}
@@ -484,7 +484,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
                     {saved.state === "scheduled" ? "Change the date" : "Schedule"}
                   </Button>
                 ) : null}
-                {saved ? (
+                {saved?.sold === 0 ? (
                   <Button
                     disabled={busy}
                     onClick={() => {
@@ -515,7 +515,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
               ) : null}
               {saved && saved.sold > 0 ? (
                 <p className="mf-licensing-hint">
-                  {saved.sold === 1 ? "1 license is sold" : `${String(saved.sold)} licenses are sold`}, so it can&rsquo;t be deleted: take it off sale instead.
+                  {saved.sold === 1 ? "1 license is sold" : `${String(saved.sold)} licenses are sold`}, so it can&rsquo;t be deleted{live ? ": take it off sale instead" : ""}.
                 </p>
               ) : null}
             </div>
