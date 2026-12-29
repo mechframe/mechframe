@@ -90,6 +90,9 @@ Writing shares: {{ splits }}.
 [LAWYER: the governing law and where disputes are heard.]
 """
 
+#: What a template starts a heading's line with.
+HEADING = "## "
+
 _FONTS = Path(__file__).parent / "fonts"
 _REGULAR, _BOLD = "Licensing-Inter", "Licensing-Inter-SemiBold"
 _INK, _MUTED = HexColor("#111111"), HexColor("#555555")
@@ -137,9 +140,19 @@ def render(text: str, values: Mapping[str, str]) -> str:
             raise TemplateProblem(f"{name} has to stay on one line.")
         if missing := undrawable(value):
             raise TemplateProblem(f"{name} has characters the PDF can't print: {missing}")
-        return unicodedata.normalize("NFC", value)
+        return value
 
-    return FIELD.sub(fill, _lines(text))
+    template = _lines(text)
+    made = FIELD.sub(fill, template)
+    # Every value is one line, so the two have the same lines.
+    for before, after in zip(template.split("\n"), made.split("\n"), strict=True):
+        if _heading(after) and not _heading(before):
+            raise TemplateProblem("A field's words would read as a heading.")
+    return unicodedata.normalize("NFC", made)
+
+
+def _heading(line: str) -> bool:
+    return line.lstrip().startswith(HEADING)
 
 
 def digest(text: str) -> str:
@@ -212,9 +225,9 @@ def pdf(text: str, *, license_id: str, issued: str, check_url: str) -> bytes:
         Spacer(1, 12),
     ]
     for block in re.split(r"\n{2,}", text.strip()):
-        if block.startswith("## "):
+        if block.startswith(HEADING):
             first, _, block = block.partition("\n")
-            story.append(Paragraph(escape(first[3:]), heading))
+            story.append(Paragraph(escape(first.removeprefix(HEADING)), heading))
         if block.strip():
             story.append(Paragraph(escape(block).replace("\n", "<br/>"), body))
     story += [

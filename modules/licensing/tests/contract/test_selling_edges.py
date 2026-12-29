@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import uuid
 from datetime import timedelta
 from typing import Any
 
 import httpx
 import pytest
-from licensing import privacy, sales
+from licensing import privacy, sales, terms
 from licensing.entitlements import Licenses
 from licensing.models import Sale, Work
 from sqlalchemy import select
@@ -481,3 +482,29 @@ async def test_the_site_can_give_the_stores_path() -> None:
     from licensing.options import Options
 
     assert licensing.SITE_OPTIONS is Options
+
+
+async def test_the_agreement_is_drawn_off_the_event_loop(
+    browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A long PDF would hold up every other request (CodeRabbit on #319).
+    on_the_loop: list[bool] = []
+    draw = terms.pdf
+
+    def pdf(*args: Any, **kwargs: Any) -> bytes:
+        on_the_loop.append(threading.current_thread() is threading.main_thread())
+        return draw(*args, **kwargs)
+
+    monkeypatch.setattr(terms, "pdf", pdf)
+    await browser.ready()
+    beat = await browser.beat()
+    await browser.buy(beat["slug"])
+    assert on_the_loop
+    assert not any(on_the_loop)
+
+
+async def test_a_name_never_reads_as_a_heading(browser: Browser) -> None:
+    await browser.ready()
+    beat = await browser.beat()
+    asked = await browser.read(beat["slug"], "basic", legal_name="## Ada Lovelace")
+    assert code(asked) == (422, "kernel.invalid_request")

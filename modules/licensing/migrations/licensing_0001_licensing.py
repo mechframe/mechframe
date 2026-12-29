@@ -18,6 +18,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from kernel import lifecycle
+
 revision: str = "licensing_0001"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = ("licensing",)
@@ -272,16 +274,11 @@ def upgrade() -> None:
         sa.Column("held_by", sa.UUID(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("status", sa.String(length=16), server_default="draft", nullable=False),
-        sa.Column("publish_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("published_at", sa.DateTime(timezone=True), nullable=True),
+        *lifecycle.columns(),
+        *lifecycle.table_args("licensing_work"),
         sa.CheckConstraint("btrim(title) <> ''", name=op.f("ck_licensing_work_titled")),
         sa.CheckConstraint(
             "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name=op.f("ck_licensing_work_slug_rule")
-        ),
-        sa.CheckConstraint(
-            "status IN ('draft', 'scheduled', 'published') AND (status <> 'scheduled' OR publish_at IS NOT NULL) AND (status <> 'published' OR published_at IS NOT NULL)",
-            name=op.f("ck_licensing_work_lifecycle"),
         ),
         sa.CheckConstraint(
             "(held_until IS NULL) = (held_by IS NULL)", name=op.f("ck_licensing_work_hold_whole")
@@ -296,13 +293,6 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_licensing_work")),
         sa.UniqueConstraint("slug", name=op.f("uq_licensing_work_slug")),
-    )
-    op.create_index(
-        "ix_licensing_work_due",
-        "licensing_work",
-        ["publish_at"],
-        unique=False,
-        postgresql_where=sa.text("status = 'scheduled'"),
     )
     op.create_index(
         "ix_licensing_work_live", "licensing_work", ["status", "published_at"], unique=False
