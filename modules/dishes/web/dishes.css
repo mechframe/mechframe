@@ -1,0 +1,327 @@
+/* dishes' screens (`dev plans/contracts/dishes.md` §2), on the theme's tokens only.
+   The admin's two pages are made for a phone first: one column at 390px, and every
+   control at least 44px each way there. */
+
+/* --- the site: a draft's mark ---------------------------------------------------- */
+
+.mf-dishes-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2) var(--mf-space-4);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-surface-raised);
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-small);
+}
+
+.mf-dishes-draft a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: inherit;
+}
+
+/* --- the admin ------------------------------------------------------------------- */
+
+.mf-dishes {
+  min-width: 0;
+}
+
+.mf-dishes-hint,
+.mf-dishes-plain {
+  margin: 0;
+}
+
+.mf-dishes-hint {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-dishes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-dishes-up svg {
+  transform: rotate(180deg);
+}
+
+/* A picture, whole, on squares that show what's see-through in it. */
+.mf-dishes-image {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-sm);
+  background: repeating-conic-gradient(var(--mf-color-well) 0 25%, var(--mf-color-surface) 0 50%) 0 0 / 16px 16px;
+}
+
+.mf-dishes-image--large {
+  width: 128px;
+  height: 128px;
+  border-radius: var(--mf-radius-md);
+}
+
+.mf-dishes-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The list: a dish's picture and words on one line, its buttons on the next where
+   there's no room beside them. */
+.mf-dishes-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-dishes-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-3);
+}
+
+.mf-dishes-row + .mf-dishes-row {
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-dishes-row--dragged {
+  opacity: var(--mf-opacity-55);
+}
+
+.mf-dishes-row > .mf-dishes-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+.mf-dishes-row-words {
+  display: grid;
+  gap: var(--mf-space-1);
+  min-width: 0;
+}
+
+.mf-dishes-row-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-dishes-row-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-1) var(--mf-space-3);
+}
+
+@media (min-width: 40rem) {
+  .mf-dishes-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .mf-dishes-row > .mf-dishes-actions {
+    grid-column: auto;
+  }
+}
+
+/* The editor: one column, no wider than its words read well. */
+.mf-dishes-editor,
+.mf-dishes-form,
+.mf-dishes-all,
+.mf-dishes-fields,
+.mf-dishes-rows,
+.mf-dishes-sign {
+  display: grid;
+  gap: var(--mf-space-4);
+  min-width: 0;
+}
+
+.mf-dishes-editor {
+  max-width: 48rem;
+}
+
+.mf-dishes-form,
+.mf-dishes-all {
+  gap: var(--mf-space-5);
+}
+
+.mf-dishes-all,
+.mf-dishes-rows,
+.mf-dishes-colors {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A legend is laid out on its own, outside its fieldset's gap. */
+.mf-dishes-rows legend {
+  padding: 0 0 var(--mf-space-2);
+  font: var(--mf-type-section-title);
+  line-height: normal;
+}
+
+.mf-dishes-colors legend {
+  padding: 0 0 var(--mf-space-1);
+}
+
+.mf-dishes-rows > ol {
+  display: grid;
+  gap: var(--mf-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-dishes-rows > button,
+.mf-dishes-delete {
+  justify-self: start;
+}
+
+.mf-dishes-item {
+  display: grid;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-4);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-md);
+}
+
+.mf-dishes-item > .mf-dishes-actions {
+  justify-content: flex-end;
+}
+
+.mf-dishes-picture {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-dishes-picture > .mf-field-error {
+  grid-column: 1 / -1;
+}
+
+.mf-dishes-picture-words {
+  display: grid;
+  gap: var(--mf-space-2);
+}
+
+.mf-dishes-renders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: var(--mf-space-3);
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--mf-space-1);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mf-dishes-render {
+  display: grid;
+  justify-items: center;
+  gap: var(--mf-space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--mf-space-2);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-surface);
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-small);
+  text-align: center;
+  cursor: pointer;
+}
+
+.mf-dishes-render:hover {
+  border-color: var(--mf-color-text-strong);
+}
+
+.mf-dishes-render[aria-pressed="true"] {
+  border-color: var(--mf-color-accent);
+  box-shadow: inset 0 0 0 1px var(--mf-color-accent);
+}
+
+/* A color's choice: its words beside the color itself, a radio by any other look. */
+.mf-dishes-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-dishes-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: 44px;
+  padding: 0 var(--mf-space-4) 0 var(--mf-space-3);
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-full);
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-strong);
+  cursor: pointer;
+}
+
+.mf-dishes-swatch:has(input:checked) {
+  border-color: var(--mf-color-accent);
+  box-shadow: inset 0 0 0 1px var(--mf-color-accent);
+}
+
+.mf-dishes-swatch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--mf-color-accent);
+}
+
+.mf-dishes-swatch-dot {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-full);
+}
+
+.mf-dishes-all:disabled .mf-dishes-swatch,
+.mf-dishes-all:disabled .mf-dishes-render {
+  cursor: default;
+}
+
+.mf-dishes-quote {
+  margin: 0 0 var(--mf-space-4);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-left: 3px solid var(--mf-color-accent);
+  background: var(--mf-color-well);
+  color: var(--mf-color-text-strong);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* A thumb's room on a phone: the kit's small buttons are 34px. */
+@media (max-width: 48rem) {
+  .mf-dishes .mf-button,
+  .mf-button.mf-dishes-add {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .mf-dishes-draft a {
+    min-height: 44px;
+  }
+
+  .mf-dishes .mf-input {
+    min-height: 44px;
+  }
+}

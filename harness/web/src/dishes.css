@@ -1,0 +1,32 @@
+/* The harness's own dish pages (dishes.tsx): a site's styles, on the theme's tokens only. */
+.dishes {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.dishes a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+}
+
+.dishes-picture {
+  display: grid;
+  max-width: 30rem;
+}
+
+.dishes-picture > img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: auto;
+}
+
+/* The second frame over the first, shown while the pointer is on it. */
+.dishes-blink {
+  opacity: 0;
+}
+
+.dishes-picture:hover > .dishes-blink {
+  opacity: 1;
+}

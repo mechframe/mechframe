@@ -1,5 +1,10 @@
 # Changelog: portfolio
 
+## 0.1.4
+
+- Fixed: in a piece's editor, Change picture with a photo that has no alt text yet, a fresh upload most of all, no longer reloads the page when its alt text is saved and loses the piece's unsaved edits. The picker's own form was inside the editor's, which a browser doesn't allow; it's beside it now.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.3
 
 - **New:** `useArtPage()` in `public.ts`, the Art page's lead and commission link, for a site that draws its own Art page (VM Website's PF3).

@@ -229,11 +229,13 @@ def main(root: Path = ROOT) -> int:
 
     upgrade(database_url)
     os.environ.update(environment(dist))
+    from harness.options import DISHES
     from harness.testing import build_test_app
 
     store, address = start_bucket()
     try:
-        app = build_test_app(database_url, env_file=False)  # registers the settings sections
+        # Registers the settings sections; only dishes' options, as Players' specs make their own.
+        app = build_test_app(database_url, env_file=False, options={"dishes": DISHES})
         asyncio.run(describe(database_url))
         serve(BucketDoor(app, address))
     finally:

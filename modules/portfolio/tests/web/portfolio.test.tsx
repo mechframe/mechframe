@@ -363,6 +363,39 @@ describe("Collective › Portfolio", () => {
     });
   });
 
+  it("takes a photo described on the way in, and neither saves the piece nor loses what's typed", async () => {
+    const image = { ...PICTURE, id: "52222222-2222-4222-8222-222222222222", alt: null, bytes: 1000, content_type: "image/png", filename: "harbour.png", uploaded_by: "Big Haas", created_at: "2026-11-28T12:00:00+00:00", version: 1 };
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [piece()], next_cursor: null, no_artist: 0 } },
+      [`GET ${ONE}`]: { status: 200, body: piece() },
+      [`PATCH ${ONE}`]: { status: 200, body: piece({ version: 2 }) },
+      "GET /api/media/admin/images": { status: 200, body: { items: [image], next_cursor: null, missing_alt: 1 } },
+      [`PATCH /api/media/admin/images/${image.id}`]: { status: 200, body: { ...image, alt: "Boats, up close", version: 2 } },
+    });
+    renderApp({ path: `/admin/portfolio/${ID}`, modules: [portfolio], session: editor });
+
+    const about = await screen.findByRole("textbox", { name: "About the piece" });
+    await userEvent.type(about, " On three evenings.");
+    await userEvent.click(screen.getByRole("button", { name: "Change picture" }));
+    const picker = await screen.findByRole("dialog", { name: "Choose the piece's picture" });
+    // It has a form of its own: a browser never hands a page the submit of a form inside another.
+    expect(picker.closest("form")).toBeNull();
+    await userEvent.click(await within(picker).findByRole("button", { name: /^harbour\.png/ }));
+    await userEvent.type(within(picker).getByRole("textbox", { name: /^Alt text/ }), "Boats, up close");
+    await userEvent.click(within(picker).getByRole("button", { name: "Place it" }));
+    await waitFor(() => {
+      expect(picker).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("img", { name: "Boats, up close" })).toBeInTheDocument();
+    expect(about).toHaveValue("Oil on canvas. On three evenings.");
+    expect(sent.filter((each) => each.method === "PATCH").map((each) => new URL(each.url).pathname)).toEqual([`/api/media/admin/images/${image.id}`]);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(2);
+    });
+    expect(await json(sent.filter((each) => each.method === "PATCH")[1] as Request)).toEqual({ version: 1, about: "Oil on canvas. On three evenings.", image_id: image.id });
+  });
+
   it("asks before another piece replaces unsaved edits (Codex on #171)", async () => {
     const other = piece({ id: "81111111-1111-4111-8111-111111111111", title: "Mural" });
     routed({

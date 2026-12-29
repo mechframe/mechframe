@@ -23,8 +23,9 @@ unless a test changes it) at the kernel's clock, so a test that moves the clock
 moves Stripe's too; the harness's test routes (`harness.testing`) post it to
 the site's webhook. `trouble` makes the next requests go wrong, one way a call:
 `down` (a 500, which the SDK retries), `refuse` (a 400 for the next checkout,
-expire or refund, as Stripe refuses a parameter) or `pending_refund` (the next refund pending, as
-when the balance is short). `endpoints` is what the endpoints list answers.
+expire or refund, as Stripe refuses a parameter), `pending_refund` (the next refund pending, as
+when the balance is short) or `failed_refund` (the next refund made, but failed at
+once). `endpoints` is what the endpoints list answers.
 
 `page(id)` is Stripe's hosted page for the end-to-end tests: the lines, the
 total, a shipping choice, the buyer's address and Pay, at `pay_page/<id>`.
@@ -405,10 +406,11 @@ class FakeStripe:
         return httpx2.Response(200, json=made)
 
     def _next_status(self) -> str:
-        """A new refund's status: pending once a test asks with `pending_refund`."""
-        if self.trouble and self.trouble[0] == "pending_refund":
-            self.trouble.popleft()
-            return "pending"
+        """A new refund's status: pending or failed once a test asks with
+        `pending_refund` or `failed_refund`."""
+        asked = {"pending_refund": "pending", "failed_refund": "failed"}
+        if self.trouble and self.trouble[0] in asked:
+            return asked[self.trouble.popleft()]
         return "succeeded"
 
     def _refund(
@@ -431,6 +433,8 @@ class FakeStripe:
             "created": _now(),
         }
         self.refunds[refund["id"]] = refund
+        if status == "failed":
+            return refund
         charge["amount_refunded"] += amount
         charge["refunded"] = charge["amount_refunded"] >= charge["amount"]
         return refund
