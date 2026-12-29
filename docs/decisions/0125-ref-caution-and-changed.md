@@ -8,7 +8,7 @@
   - Figures and "what changed" words are written about a thing as it was. When its people change it, nothing tells whoever wrote them.
   - `refs.Ref` is all one module knows of another's thing. Reading the owning module's `public.py` instead would make each of these require it, and neither needs it otherwise.
 - **Decision:**
-  1. **`refs.Ref` gains `caution`,** a line of plain text or None. It's the owning module's own words, never the pointing module's to edit or keep. A module that offers the thing (a choice, a card, a link that says "try this") MUST show it with the thing. A list on the admin MAY leave it out.
+  1. **`refs.Ref` gains `caution`,** a line of plain text or None. It's the owning module's own words, never the pointing module's to edit or keep. A module that offers the thing as a choice SHOULD show it with the thing; one that only names it and links to its page, where the words are, MAY leave it out, and so MAY a list on the admin. It's SHOULD, not MUST, so every module from before still meets the contract.
   2. **`refs.Ref` gains `changed`,** a time with its zone or None: when the thing's people last put it right, such as its sign-off. The owning module moves it when what the thing is changes, not on a new order or a save that changes nothing, and answers None while nobody has signed it off. A `Ref` refuses a time without a zone.
   3. **A module that wrote something about a thing** keeps the `changed` it saw, compares for difference and not for later, and asks its own admins for another look. It MUST NOT hide or change what it wrote by itself.
   4. **Both are optional.** A source that gives neither, and a module that reads neither, work as before. No table, route or migration of the kernel's.

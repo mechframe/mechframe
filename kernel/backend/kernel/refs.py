@@ -127,7 +127,8 @@ class Ref:
     #: "Allow comments" (decision 0069). True unless its module says otherwise.
     open: bool = True
     #: Words that go wherever the thing is offered, such as a dish's allergen
-    #: line, or None (decision 0125). A module that offers the thing shows them.
+    #: line, or None (decision 0125). A module that offers
+    #: the thing as a choice shows them with it.
     caution: str | None = None
     #: When its people last put it right (a dish's sign-off), or None while they
     #: haven't or its module doesn't say (decision 0125). A module that wrote
