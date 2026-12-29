@@ -35,7 +35,7 @@ Overwritten every session. This one: 2026-12-26 to 2026-12-29, Claude Code on th
 
 ## Notes
 
-- **IDs:** the main lane has decisions 0119 and 0120, and `licensing_0002`, `kernel_0025`, `shop_0003`, `discography_0005`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`. The side lane has 0109 and 0110, and `community_0005`, `embeds_0001`, `kernel_0020`, `kernel_0024`. The next kernel build is `dev.12`.
+- **IDs, reserved for what comes next (none exists yet):** the main lane has decisions 0119 and 0120, and `licensing_0002`, `kernel_0025`, `shop_0003`, `discography_0005`, `comments_0002`, `blog_0002`, `media_0003`, `downloads_0002`. The side lane has 0109 and 0110, and `community_0005`, `embeds_0001`, `kernel_0020`, `kernel_0024`. The next kernel build is `dev.12`.
 - **Pillow** (decision 0116): pip-audit lets CVE-2026-137940 pass until **2027-01-15, and CI fails on every PR after that.** 13.1 is planned for 2027-01-02; 13.0.0 was the newest on 2026-12-29.
 - **Traps met in M5k:**
   - The targeted set misses `kernel/tests/auth/test_tables.py`, which wants an index on every foreign key of every module: run it whenever a table is added.

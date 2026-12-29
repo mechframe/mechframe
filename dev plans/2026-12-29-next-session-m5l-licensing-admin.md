@@ -21,12 +21,12 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 
 ## 4. The job, in order
 
-1. **Land #319** if it's still open: fix what CI or a review found, then fast-forward (`CLAUDE.md`, Rules). If `main` has moved, merge it and make the generated files again. Then republish the progress ledger (`dev plans/progress-ledger/README.md`). Everything after builds on it.
-2. **Licensing 0.1.1, the staff pages:** Beats, Tiers, Agreements, Licenses and Requests, to `dev plans/contracts/licensing.md` (approved) and its board, "Admin: Marketplace products". The backend and its routes are in: read `modules/licensing/MODULE.md`, then copy how shop's admin is built (`modules/shop/web/pages/`). Tests first, and its end-to-end spec.
+1. **Land #319** if it's still open: fix what CI or a review found, then fast-forward (`CLAUDE.md`, Rules). If `main` has moved, merge it and make the generated files again (`mechframe catalog`, `python -m tools.host_variables`, `python -m tools.progress`). Then republish the progress ledger (`dev plans/progress-ledger/README.md`). Everything after builds on it.
+2. **What VM Website sends,** whenever it comes: a failing test first.
+3. **Licensing 0.1.1, the staff pages:** Beats, Tiers, Agreements, Licenses and Requests, to `dev plans/contracts/licensing.md` (approved) and its board, "Admin: Marketplace products". The backend and its routes are in: read `modules/licensing/MODULE.md`, then copy how shop's admin is built (`modules/shop/web/pages/`). Tests first, and its end-to-end spec.
    - Staff should be told why nothing sells: no finished agreement, no seller name, or a seller name the PDF can't print (today only a log line).
    - `credit_line` needs its field.
-3. **Then 0.1.2, the public pages,** with the search, server copy and acceptance test 12. It lands after VM Website measures it.
-4. **What VM Website sends** comes before 2 and 3: a failing test first.
+4. **Then 0.1.2, the public pages,** with the search, server copy and acceptance test 12. It lands after VM Website measures it.
 
 ## 5. Ask the owner, don't decide
 
