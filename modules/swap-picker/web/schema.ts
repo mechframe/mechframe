@@ -14,7 +14,8 @@ export interface paths {
         /**
          * Read Picker
          * @description The place's picker with every choice, each with its own allergen line;
-         *     404 for a draft, and for a place the site's code doesn't name.
+         *     `{empty}` while none is on the site, a draft included; 404 for a place the
+         *     site's code doesn't name.
          */
         get: operations["read_picker_api_swap_picker_pickers__place__get"];
         put?: never;
@@ -343,6 +344,18 @@ export interface components {
             choices: components["schemas"]["LiveChoice"][];
         };
         /**
+         * NoPicker
+         * @description A place the site's code names, with no picker on the site yet: an answer
+         *     of its own, since a 404 is an error in the browser's console at every visit.
+         */
+        NoPicker: {
+            /**
+             * Empty
+             * @constant
+             */
+            empty: true;
+        };
+        /**
          * PickerLack
          * @description One thing the picker needs before it can go live.
          */
@@ -579,7 +592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LivePicker"];
+                    "application/json": components["schemas"]["LivePicker"] | components["schemas"]["NoPicker"];
                 };
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */

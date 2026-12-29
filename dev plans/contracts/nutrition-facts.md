@@ -1,6 +1,7 @@
 ---
 feature: The nutrition-facts module, a per-serving panel for any thing on the site (a dish's version, a product), with where its numbers came from and an estimate mark on each value. Facts only, with no field for a claim
-status: draft, waiting for the owner's approval; built meanwhile on the recommended answers in §8
+status: approved
+approved: 2026-12-29, the owner, with its merge ("Yes, merge when checks pass"), on the recommended answers in §8
 plan: asked for by the owner for a food site built on MechFrame (2026-12-29); not on `docs/plans/module-roadmap.md` before this
 changed: 2026-12-29, on the asking project's review: up to two sources, omega-3, and a flag when the dish changes later; then as built: a row's `section`, `values` sent as a map, the admin's list whole
 pr: one, nutrition-facts 0.1.0, after the kernel's `Ref` fields (`swap-picker`'s contract, §2; decision 0125); its number read from GitHub after the push; decision 0123; migration `nutrition_facts_0001`

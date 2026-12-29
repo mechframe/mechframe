@@ -200,7 +200,7 @@ describe("the picker on a page", () => {
   });
 
   it("draws nothing while the place has no picker on the site", async () => {
-    const sent = routed({ [`GET ${LIVE}`]: problem(404, "swap-picker.picker_not_found") });
+    const sent = routed({ [`GET ${LIVE}`]: { status: 200, body: { empty: true } } });
     function Page() {
       const { picker, picked, isPending, error } = useSwapPicker("base");
       return <p>{isPending ? "Reading" : `${picker === null && picked === null ? "Nothing" : "Something"}, ${String(error?.status)}`}</p>;
@@ -211,7 +211,7 @@ describe("the picker on a page", () => {
         <SwapPicker place="base" className="own" />
       </>,
     );
-    expect(await screen.findByText("Nothing, 404")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing, undefined")).toBeInTheDocument();
     expect(container.querySelector(".mf-swap")).toBeNull();
     expect(called(sent, "GET", LIVE).length).toBeGreaterThan(0);
   });

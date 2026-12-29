@@ -218,12 +218,17 @@ describe("Collective › Portfolio", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     const asking = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
     expect(within(asking).getByText("Harbour, theirs")).toBeInTheDocument();
+    // What it asks about is what the fields said, so they hold still until it's answered.
+    expect(screen.getByRole("textbox", { name: "Year" })).toBeDisabled();
     await userEvent.click(within(asking).getByRole("radio", { name: "Keep mine" }));
     await userEvent.click(within(asking).getByRole("button", { name: "Save with these choices" }));
     await waitFor(() => {
       expect(sent.filter((each) => each.method === "PATCH").length).toBe(2);
     });
     expect(await json(sent.filter((each) => each.method === "PATCH")[1] as Request)).toEqual({ version: 2, title: "Harbour, mine" });
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Year" })).toBeEnabled();
+    });
   });
 
   it("takes a scheduled piece back to a draft (cubic on #171)", async () => {
@@ -279,13 +284,37 @@ describe("Collective › Portfolio", () => {
     await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Harbour at dusk");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Discipline" }), "paintings");
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    // Its page is drawn afresh from the answer, which wouldn't have what was typed meanwhile.
+    expect(screen.getByRole("textbox", { name: "About the piece" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Change picture" })).toBeDisabled();
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/admin/portfolio/${ID}`);
     });
     expect(live).toBe(true);
+    expect(screen.getByRole("textbox", { name: "About the piece" })).toBeEnabled();
     expect(await screen.findByRole("link", { name: "View on the site" })).toHaveAttribute("href", "/art/piece/harbour-at-dusk");
     const made = sent.find((each) => each.method === "POST" && new URL(each.url).pathname === "/api/portfolio/admin/pieces") as Request;
     expect(await json(made)).toMatchObject({ title: "Harbour at dusk", discipline: "paintings", image_id: PICTURE.id });
+  });
+
+  it("gives the fields back as typed when a new piece couldn't be made", async () => {
+    const image = { ...PICTURE, bytes: 1000, content_type: "image/png", filename: "harbour.png", uploaded_by: "Big Haas", created_at: "2026-11-28T12:00:00+00:00", version: 1 };
+    routed({
+      [LIST]: { status: 200, body: { items: [], next_cursor: null, no_artist: 0 } },
+      "GET /api/media/admin/images": { status: 200, body: { items: [image], next_cursor: null, missing_alt: 0 } },
+      "POST /api/portfolio/admin/pieces": problem(409, "portfolio.slug_taken", { errors: { slug: ["Another piece has this address."] } }),
+    });
+    renderApp({ path: "/admin/portfolio", modules: [portfolio], session: editor });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add a piece" }));
+    const picker = await screen.findByRole("dialog", { name: "Choose the new piece's picture" });
+    await userEvent.click(await within(picker).findByRole("button", { name: "Boats at dusk, 1200 × 900" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Harbour at dusk");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Discipline" }), "paintings");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Another piece has this address.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Title" })).toBeEnabled();
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Harbour at dusk");
   });
 
   it("keeps a new piece open while a discipline's chip is pressed (cubic on #171)", async () => {

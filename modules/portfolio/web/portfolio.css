@@ -287,9 +287,17 @@
   color: var(--mf-color-text-muted);
 }
 
-.mf-portfolio-editor {
+.mf-portfolio-editor,
+.mf-portfolio-editor-fields {
   display: grid;
   gap: var(--mf-space-3);
+}
+
+.mf-portfolio-editor-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .mf-portfolio-editor-title {

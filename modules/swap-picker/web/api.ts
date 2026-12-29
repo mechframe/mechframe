@@ -9,6 +9,7 @@ export const { api, useApiQuery, useApiMutation } = createApiClient<paths>();
 
 type Schemas = components["schemas"];
 export type LivePicker = Schemas["LivePicker"];
+export type NoPicker = Schemas["NoPicker"];
 export type LiveChoice = Schemas["LiveChoice"];
 export type SwapNote = Schemas["SwapNote"];
 export type SwapPicture = Schemas["SwapPicture"];
@@ -25,6 +26,11 @@ export type SwapThing = Schemas["SwapThing"];
 export type SwapThingType = Schemas["SwapThingType"];
 export type PickerSave = Schemas["PickerSave"];
 export type ChoiceIn = Schemas["ChoiceIn"];
+
+/** Whether a place's answer is that it has no picker on the site. */
+export function isEmpty(found: LivePicker | NoPicker): found is NoPicker {
+  return "empty" in found;
+}
 
 /** The two permissions: a draft's words, and what's on the site. */
 export const MANAGE = "swap-picker.picker.manage";

@@ -1,5 +1,10 @@
 # Changelog: portfolio
 
+## 0.1.5
+
+- Fixed: in a piece's editor, what was typed while a new piece's first save was on the way, or while it asked which of two versions to keep, was lost. The fields hold still for both, and come back as they were typed if the save doesn't go through.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.4
 
 - Fixed: in a piece's editor, Change picture with a photo that has no alt text yet, a fresh upload most of all, no longer reloads the page when its alt text is saved and loses the piece's unsaved edits. The picker's own form was inside the editor's, which a browser doesn't allow; it's beside it now.

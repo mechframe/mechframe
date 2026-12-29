@@ -8,7 +8,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 
 import type { ApiProblem } from "@/kernel";
 
-import { PUBLIC_ONE, useApiQuery, type LiveChoice, type LivePicker } from "./api";
+import { isEmpty, PUBLIC_ONE, useApiQuery, type LiveChoice, type LivePicker } from "./api";
 
 export type SwapGroupProps = { role: "radiogroup"; "aria-label": string };
 export type SwapChoiceProps = {
@@ -25,12 +25,13 @@ export type SwapChoiceProps = {
 export type SwapPanelProps = { "aria-live": "polite"; "aria-atomic": true; "data-color"?: string };
 
 export type SwapPickerRead = {
-  /** The picker, or null while it's read, and while the place has none on the site. */
+  /** The picker, or null while it's read, and while the place has none on the site: that's
+   *  an answer, not an error, so `isPending` is false and `error` null. */
   picker: LivePicker | null;
   /** The choice picked: the first as the page opens. */
   picked: LiveChoice | null;
   isPending: boolean;
-  /** Why there's none: 404 `swap-picker.picker_not_found` while it isn't on the site. */
+  /** Why it couldn't be read: 404 `swap-picker.picker_not_found` for a place the code doesn't name. */
   error: ApiProblem | null;
   /** On what holds the choices' buttons. */
   groupProps: SwapGroupProps;
@@ -52,7 +53,7 @@ export function useSwapPicker(place: string): SwapPickerRead {
   const read = useApiQuery("get", PUBLIC_ONE, { params: { path: { place } } }, { enabled: place !== "" });
   const [chosen, setChosen] = useState<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const picker = read.data ?? null;
+  const picker = read.data && !isEmpty(read.data) ? read.data : null;
   const choices = picker?.choices ?? [];
   // One that was removed since is nobody's pick: the first is again.
   const picked = choices.find((each) => each.id === chosen) ?? choices[0] ?? null;
