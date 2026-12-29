@@ -4,7 +4,7 @@
 // The makers and the prices are a field each: a save sends either whole.
 import type { FieldConflict, SettingsConflict } from "@/kernel";
 
-import { amountFrom, amountText, money, type Beat, type BeatChange, type NewBeat, type Picture, type StoreTier } from "./admin";
+import { amountFrom, amountText, badPrice, money, type Beat, type BeatChange, type NewBeat, type Picture, type StoreTier } from "./admin";
 
 export const MAX_TITLE = 200;
 export const MAX_SLUG = 120;
@@ -78,7 +78,7 @@ export function formOf(beat: Beat): Form {
     moods: beat.moods.map((each) => ({ slug: each.slug, label: each.label })),
     cover: beat.cover_id ? { id: beat.cover_id, picture: beat.cover } : null,
     splits: beat.splits.map((each, at) => ({ key: `saved-${String(at)}`, name: each.name, share: String(each.share) })),
-    prices: Object.fromEntries(Object.entries(beat.prices).map(([key, amount]) => [key, amountText(amount)])),
+    prices: Object.fromEntries(Object.entries(beat.prices).map(([key, amount]) => [key, amountText(amount, beat.currency)])),
   };
 }
 
@@ -97,7 +97,8 @@ function keyOf(field: FormField, value: Form[FormField]): string {
     case "splits":
       return JSON.stringify((value as Maker[]).map((each) => [each.name.trim(), each.share.trim()]));
     case "prices":
-      return JSON.stringify(typed(value as Form["prices"]).map(([key, text]) => [key, amountFrom(text) ?? text.trim()]));
+      // Only to tell one price typed two ways ("50" and "50.00") from two: any one currency does.
+      return JSON.stringify(typed(value as Form["prices"]).map(([key, text]) => [key, amountFrom(text, "usd") ?? text.trim()]));
     default:
       return (value as string).trim();
   }
@@ -113,7 +114,7 @@ export function changed(form: Form, base: Form): FormField[] {
 }
 
 /** What a save sends for `fields` of `form`. A price for a license no longer on sale is left out: the server knows none. */
-export function body(form: Form, fields: readonly FormField[], sells: Sells): BeatChange {
+export function body(form: Form, fields: readonly FormField[], sells: Sells, currency: string): BeatChange {
   const sent: BeatChange = {};
   for (const field of fields) {
     switch (field) {
@@ -145,7 +146,7 @@ export function body(form: Form, fields: readonly FormField[], sells: Sells): Be
         sent.prices = Object.fromEntries(
           typed(form.prices)
             .filter(([key]) => sells.some((each) => each.key === key))
-            .map(([key, text]) => [key, amountFrom(text) ?? 0]),
+            .map(([key, text]) => [key, amountFrom(text, currency) ?? 0]),
         );
         break;
     }
@@ -154,9 +155,9 @@ export function body(form: Form, fields: readonly FormField[], sells: Sells): Be
 }
 
 /** What a new beat sends: what's filled in, its address only when typed. */
-export function created(form: Form, slugTyped: boolean, sells: Sells): NewBeat {
+export function created(form: Form, slugTyped: boolean, sells: Sells, currency: string): NewBeat {
   const fields = changed(form, blank()).filter((field) => field !== "slug" || slugTyped);
-  return { ...body(form, fields, sells), title: form.title.trim() };
+  return { ...body(form, fields, sells, currency), title: form.title.trim() };
 }
 
 /** The slug words spell, as the server makes it: "Don't stop" is dont-stop. */
@@ -222,8 +223,8 @@ export function problems(form: Form, saved: Beat | null, sells: Sells, currency:
   for (const tier of sends ? sells : []) {
     const text = (form.prices[tier.key] ?? "").trim();
     if (text === "") continue;
-    const amount = amountFrom(text);
-    if (amount === null || amount < 1 || amount > MAX_AMOUNT) price[tier.key] = "A price such as 50 or 49.99.";
+    const amount = amountFrom(text, currency);
+    if (amount === null || amount < 1 || amount > MAX_AMOUNT) price[tier.key] = badPrice(currency);
     else if (tier.per_work && amount < tier.price) price[tier.key] = `${tier.name} starts at ${money(tier.price, currency)}.`;
   }
   if (Object.keys(price).length > 0) {
@@ -240,6 +241,19 @@ export function conflictOf(detail: string, base: Form, mine: Form, theirs: Beat,
     .filter((field) => !same(field, now[field], base[field]) && !same(field, now[field], mine[field]))
     .map((field) => ({ field, yours: mine[field], theirs: now[field] }));
   return { detail, version: theirs.version, conflicts, at: theirs.updated_at };
+}
+
+/**
+ * `now`, a later read of `base`, taken in under what's been typed since `before`: the
+ * beat and the form to go on from, and the fields typed. A field both changed to
+ * different values keeps the beat at `base`'s version, so the save asks which to keep.
+ */
+export function absorbed(now: Beat, base: Beat, typed: Form, before: Form = formOf(base)): { beat: Beat; form: Form; mine: readonly FormField[] } {
+  const theirs = formOf(now);
+  const mine = changed(typed, before);
+  const both = changed(theirs, formOf(base)).some((field) => mine.includes(field) && !same(field, typed[field], theirs[field]));
+  const beat = both ? { ...base, files: now.files, preview: now.preview, missing: now.missing, state: now.state, publish_at: now.publish_at, sold: now.sold } : now;
+  return { beat, form: merged(typed, beat, new Set(), mine), mine };
 }
 
 /** The form to save again: theirs, with each of `fields` kept as yours unless it's in `keepTheirs`. */

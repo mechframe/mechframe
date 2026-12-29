@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import re
+from pathlib import Path
 
 import pytest
 from licensing import service, terms
@@ -227,3 +228,11 @@ def test_a_name_that_joins_the_templates_words_is_still_printable() -> None:
 def test_a_price_is_said_in_its_currencys_own_units(amount: int, currency: str, said: str) -> None:
     # CodeRabbit on #319: an agreement for 4,999 yen said 49.99 JPY.
     assert service.money(amount, currency) == said
+
+
+def test_the_staff_pages_know_the_same_currencies_without_hundredths() -> None:
+    # CodeRabbit on #327: the pages saved 500 yen as 50,000. They keep their own list.
+    web = (Path(__file__).parents[2] / "web" / "admin.ts").read_text(encoding="utf-8")
+    listed = re.search(r"WHOLE_CURRENCIES[^=]*= new Set\(\[(.*?)\]\)", web, re.S)
+    assert listed is not None
+    assert set(re.findall(r'"([a-z]{3})"', listed[1])) == service.WHOLE_CURRENCIES

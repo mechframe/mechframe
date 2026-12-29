@@ -3,7 +3,7 @@
 // save is the next version, and changes no sale until it's put in use, which asks
 // first. Licenses already sold keep the words they were sold with.
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import {
@@ -27,6 +27,7 @@ import {
 
 import { AGREEMENTS_PAGE, NEW, STORE, TEMPLATE, TEMPLATES, agreementName, keyFrom, lawyerMarks, type Agreement, type AgreementField } from "../admin";
 import { api, useApiQuery } from "../api";
+import { useOwnMove, useTurns } from "../saves";
 import { agreementRows, inUseOf, type AgreementRow } from "./AgreementsAdmin";
 import "../licensing.css";
 
@@ -82,6 +83,14 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
   const [theirs, setTheirs] = useState<Agreement | null>(null);
   const [wrong, setWrong] = useState<{ name?: string; body?: string }>({});
   const [busy, setBusy] = useState(false);
+  // A new one's name holds still while it's being made: its answer has no such field to keep it in.
+  const [making, setMaking] = useState(false);
+  // As they stand now, for a save that starts, or is answered, after this was drawn.
+  const typed = useRef({ base, name, body });
+  const inTurn = useTurns();
+  useLayoutEffect(() => {
+    typed.current = { base, name, body };
+  });
   // The version asked about is the one that was read: a newer one read meanwhile isn't put in its place.
   const [asking, setAsking] = useState<Agreement | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -99,8 +108,15 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
     await Promise.all([queryClient.invalidateQueries({ queryKey: ["get", TEMPLATES] }), queryClient.invalidateQueries({ queryKey: ["get", STORE] })]);
   }
 
-  /** Saves what's typed as the next version: that version. */
-  async function send(): Promise<Agreement> {
+  /** What's typed, saved as the next version, after any save still on its way: that version. */
+  function send(): Promise<Agreement> {
+    return inTurn(put);
+  }
+
+  async function put(): Promise<Agreement> {
+    const { base, name, body } = typed.current;
+    // The save before this one sent it all.
+    if (base && body === base.body) return base;
     const key = base?.key ?? keyFrom(name);
     const found: typeof wrong = {};
     if (!base && !key) found.name = name.trim() ? "Its name needs a letter from A to Z." : "An agreement needs a name.";
@@ -108,12 +124,16 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
     if (!body.trim()) found.body = "An agreement needs its words.";
     setWrong(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
+    setMaking(!base);
     try {
       const { data } = await api.PUT(TEMPLATE, { params: { path: { key } }, body: { version: base?.version ?? 0, body } });
       if (!data) throw new Error("The site answered without the agreement.");
       setTheirs(null);
+      const since = typed.current.body;
+      const words = since === body ? data.body : since;
+      typed.current = { ...typed.current, base: data, body: words };
       setBase(data);
-      setBody((now) => (now === body ? data.body : now));
+      setBody(words);
       await refresh();
       return data;
     } catch (error) {
@@ -124,6 +144,8 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
       }
       if (error instanceof ApiProblem && error.errors.body?.[0]) setWrong({ body: error.errors.body[0] });
       throw error;
+    } finally {
+      setMaking(false);
     }
   }
 
@@ -157,13 +179,29 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
       return error instanceof Error ? failureWords(error) : "";
     }
   });
+  const own = useOwnMove(guard);
+
+  /** One just made moves to its own address, unless the person has left, or may be about to. */
+  function moveOn(made: Agreement) {
+    if (row || !own.free()) return;
+    guard.release();
+    onMade(made.key);
+    void navigate(`${AGREEMENTS_PAGE}/${made.key}`, { replace: true });
+  }
 
   async function save() {
-    const saved = await send();
-    if (base) return;
-    guard.release();
-    onMade(saved.key);
-    void navigate(`${AGREEMENTS_PAGE}/${saved.key}`, { replace: true });
+    moveOn(await send());
+  }
+
+  /** Chosen over leaving: one made meanwhile, or by a save still on its way, moves to its address then. */
+  function stayHere() {
+    own.guard.stay();
+    void inTurn(() => Promise.resolve(typed.current.base)).then(
+      (made) => {
+        if (made) moveOn(made);
+      },
+      () => undefined,
+    );
   }
 
   const said = row ? inUseOf(row) : null;
@@ -217,6 +255,7 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
               <Input
                 value={name}
                 maxLength={40}
+                disabled={making}
                 onChange={(event) => {
                   setName(event.target.value);
                 }}
@@ -312,7 +351,7 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
           </div>
         </Dialog>
       ) : null}
-      <UnsavedDialog guard={guard} what="This agreement" />
+      <UnsavedDialog guard={{ ...own.guard, stay: stayHere }} what="This agreement" />
     </AdminPage>
   );
 }

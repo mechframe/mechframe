@@ -113,22 +113,49 @@ export function sizeOf(bytes: number): string {
   return `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
 }
 
-/** Minor units as money, in US format whatever the reader's browser says: "$49.99". */
+/** What Stripe takes whole, with no hundredths: the server's own list (`service.WHOLE_CURRENCIES`; a test holds them the same). */
+const WHOLE_CURRENCIES: ReadonlySet<string> = new Set(["bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga", "pyg", "rwf", "vnd", "vuv", "xaf", "xof", "xpf"]);
+
+/** How many decimals a price has in `currency`: 2, or none. */
+function decimals(currency: string): 0 | 2 {
+  return WHOLE_CURRENCIES.has(currency.toLowerCase()) ? 0 : 2;
+}
+
+/** Minor units as money, in US format whatever the reader's browser says: "$49.99", "¥4,999". */
 export function money(amount: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(amount / 100);
+  const digits = decimals(currency);
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: currency.toUpperCase(),
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(amount / 10 ** digits);
 }
 
-/** Minor units as a price field shows them: 4999 is "49.99". */
-export function amountText(amount: number): string {
-  return (amount / 100).toFixed(2);
+/** Minor units as a price field shows them: 4999 is "49.99", and "4999" in yen. */
+export function amountText(amount: number, currency: string): string {
+  const digits = decimals(currency);
+  return (amount / 10 ** digits).toFixed(digits);
 }
 
-/** A price field's words as minor units: "50", "49.99" and "$1,200" are read; anything else is null, "49,99" with it. */
-export function amountFrom(text: string): number | null {
-  const found = /^\$?(\d{1,7}|[1-9]\d{0,2}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/.exec(text.trim());
+/** A price field's words as minor units: "50", "49.99" and "$1,200" are read; anything else is null, "49,99" with it, and "49.99" in yen. */
+export function amountFrom(text: string, currency: string): number | null {
+  const found = /^\$?(\d{1,8}|[1-9]\d{0,2}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/.exec(text.trim());
   if (!found) return null;
-  const [, whole = "0", cents = ""] = found;
-  return Number(whole.replace(/,/g, "")) * 100 + Number(cents.padEnd(2, "0"));
+  const [, whole = "0", cents] = found;
+  const units = Number(whole.replace(/,/g, ""));
+  if (decimals(currency) === 0) return cents === undefined ? units : null;
+  return units * 100 + Number((cents ?? "").padEnd(2, "0"));
+}
+
+/** A price as `currency` writes one, for a field's hint. */
+export function priceLike(currency: string): string {
+  return decimals(currency) === 0 ? "5000" : "49.99";
+}
+
+/** What a price field says to words it can't read. */
+export function badPrice(currency: string): string {
+  return decimals(currency) === 0 ? "A whole number, such as 5000." : "A price such as 50 or 49.99.";
 }
 
 /** A license's price where no beat is named: one each beat sets says where it starts. */

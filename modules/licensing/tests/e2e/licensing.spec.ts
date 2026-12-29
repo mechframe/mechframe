@@ -61,6 +61,7 @@ function sold(beat: string, fields: Partial<License>): License {
 
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`the owner makes a beat, adds its files, sells it and answers a request (${name})`, async ({ page }) => {
+    test.slow(); // two files go up, and axe reads six screens: 24 seconds on a quiet PC
     const owner = await makeUser(page.request, "beats", { totp: true, roles: ["member", "owner"] });
     const mark = randomBytes(3).toString("hex");
     const title = `Night Drive ${mark}`;

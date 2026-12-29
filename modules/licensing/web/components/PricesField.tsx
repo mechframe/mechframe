@@ -3,7 +3,7 @@
 // still keeps the beat from selling under it.
 import { and, Field, Input } from "@/kernel";
 
-import { fileWord, filesOf, money, type Beat, type StoreTier } from "../admin";
+import { amountText, fileWord, filesOf, money, type Beat, type StoreTier } from "../admin";
 import type { Form, Problems } from "../editing";
 
 /** What the beat still needs before `tier` can sell it, in words; "" when nothing of the beat's own is missing. */
@@ -51,7 +51,7 @@ export function PricesField({
                 value={prices[tier.key] ?? ""}
                 inputMode="decimal"
                 maxLength={12}
-                placeholder={tier.per_work ? "" : (tier.price / 100).toFixed(2)}
+                placeholder={tier.per_work ? "" : amountText(tier.price, currency)}
                 onChange={(event) => {
                   onChange({ ...prices, [tier.key]: event.target.value });
                 }}

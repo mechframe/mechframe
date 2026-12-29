@@ -16,7 +16,7 @@ import licensing from "../../web/module.web";
 import { agreementRows, newestOf } from "../../web/pages/AgreementsAdmin";
 import { waitingWords } from "../../web/pages/RequestsAdmin";
 import { tierForm, tierProblems } from "../../web/pages/TiersAdmin";
-import { L, R, agreement, artist, calls, held, json, license, owner, problem, request, routed, tier } from "./support";
+import { L, R, agreement, artist, calls, held, json, license, owner, problem, request, routed, store, tier } from "./support";
 
 const TIERS = "/api/licensing/admin/tiers";
 const TEMPLATES = "/api/licensing/admin/templates";
@@ -206,17 +206,122 @@ describe("License types", () => {
     expect(screen.getByRole("dialog", { name: "Take Exclusive off offer?" })).toBeInTheDocument();
   });
 
+  it("sets a price in yen as it's typed", async () => {
+    // CodeRabbit on #327: 500 yen was saved as 50,000, and 4,999 shown as 49.99.
+    const sent = routed({
+      "GET /api/licensing/admin/store": { status: 200, body: store({ currency: "jpy" }) },
+      [`GET ${TIERS}`]: listed([tier()]),
+      [`GET ${TEMPLATES}`]: templates(),
+      [`PUT ${TIERS}/basic`]: { status: 200, body: tier({ version: 3, price: 500 }) },
+    });
+    open("/admin/licensing/tiers");
+    expect(await screen.findByText("¥4,999")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit Basic" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Basic" });
+    const price = within(dialog).getByRole("textbox", { name: "Price" });
+    expect(price).toHaveValue("4999");
+    expect(price).toHaveAccessibleDescription("In JPY, such as 5000.");
+    await userEvent.clear(price);
+    await userEvent.type(price, "500");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls(sent, "PUT", `${TIERS}/basic`)).toHaveLength(1);
+    });
+    expect(await json(calls(sent, "PUT", `${TIERS}/basic`)[0])).toMatchObject({ price: 500 });
+  });
+
+  it("sets no price until it knows the currency", async () => {
+    let up = false;
+    routed({
+      "GET /api/licensing/admin/store": () => (up ? { status: 200, body: store({ currency: "eur" }) } : problem(503, "kernel.unavailable", "The site is busy.")),
+      [`GET ${TIERS}`]: listed(),
+      [`GET ${TEMPLATES}`]: templates(),
+    });
+    open("/admin/licensing/tiers");
+    const again = await screen.findByRole("button", { name: "Try again" }, { timeout: 5000 });
+    expect(screen.getByRole("button", { name: "Add license" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Edit Basic" })).not.toBeInTheDocument();
+    up = true;
+    await userEvent.click(again);
+    expect(await screen.findByText("€49.99")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add license" })).toBeEnabled();
+  });
+
+  it("asks before a license being edited is left, by a link or by closing the tab", async () => {
+    const saving = held({ status: 200, body: tier({ version: 3, name: "Basic Plus" }) });
+    const sent = routed({ [`GET ${TIERS}`]: listed(), [`GET ${TEMPLATES}`]: templates(), [`PUT ${TIERS}/basic`]: saving.when });
+    const { router } = open("/admin/licensing/tiers");
+    const closing = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Basic" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Basic" });
+    expect(closing()).toBe(false);
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), " Plus");
+    expect(closing()).toBe(true);
+
+    const away = async (then: string) => {
+      act(() => {
+        void router.navigate("/admin/licensing/agreements");
+      });
+      const asked = await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+      await userEvent.click(within(asked).getByRole("button", { name: then }));
+    };
+    await away("Stay");
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("Basic Plus");
+    // Its Save on its way already, the leave waits for that one and sends no second.
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await away("Save and leave");
+    act(() => {
+      saving.go();
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin/licensing/agreements");
+    });
+    expect(calls(sent, "PUT", `${TIERS}/basic`)).toHaveLength(1);
+  });
+
+  it("replaces nobody's save unseen when a leave was waiting on the one that was refused", async () => {
+    const theirs = tier({ version: 3, price: 7900 });
+    const saving = held(problem(409, "licensing.changed", "Someone saved this license."));
+    let refused = false;
+    const sent = routed({
+      [`GET ${TIERS}`]: () => listed([refused ? theirs : tier()]),
+      [`GET ${TEMPLATES}`]: templates(),
+      [`PUT ${TIERS}/basic`]: async () => {
+        const answer = await saving.when();
+        refused = true;
+        return answer;
+      },
+    });
+    const { router } = open("/admin/licensing/tiers");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Basic" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Basic" });
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), " Plus");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    act(() => {
+      void router.navigate("/admin/licensing/agreements");
+    });
+    const asked = await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+    await userEvent.click(within(asked).getByRole("button", { name: "Save and leave" }));
+    act(() => {
+      saving.go();
+    });
+    expect(await within(asked).findByText(/it's Basic now, \$79\.00, with WAV\. Save again to replace that/)).toBeInTheDocument();
+    expect(calls(sent, "PUT", `${TIERS}/basic`)).toHaveLength(1);
+    expect(router.state.location.pathname).toBe("/admin/licensing/tiers");
+  });
+
   it("checks a license before it's sent", () => {
-    const form = tierForm(tier(), 0);
-    expect(tierProblems(form, false, new Set(["basic"]))).toEqual({});
-    expect(tierProblems({ ...form, files: [], buyer_share: "101", position: "x", price: "free" }, false, new Set())).toEqual({
+    const form = tierForm(tier(), 0, "usd");
+    expect(tierProblems(form, false, new Set(["basic"]), "usd")).toEqual({});
+    expect(tierProblems({ ...form, files: [], buyer_share: "101", position: "x", price: "free" }, false, new Set(), "usd")).toEqual({
       files: "It comes with one file at least.",
       buyer_share: "A whole number from 0 to 100.",
       position: "A whole number from 0 to 100.",
       price: "A price such as 50 or 49.99.",
     });
-    expect(tierProblems({ ...form, name: "BASIC" }, true, new Set(["basic"])).name).toMatch(/already/);
-    expect(tierProblems({ ...form, name: "99" }, true, new Set()).name).toBe("Its name needs a letter from A to Z.");
+    expect(tierProblems({ ...form, name: "BASIC" }, true, new Set(["basic"]), "usd").name).toMatch(/already/);
+    expect(tierProblems({ ...form, name: "99" }, true, new Set(), "usd").name).toBe("Its name needs a letter from A to Z.");
+    expect(tierProblems(form, false, new Set(), "jpy").price).toBe("A whole number, such as 5000.");
   });
 });
 
@@ -335,6 +440,67 @@ describe("Agreements", () => {
     });
     expect(await json(calls(sent, "PUT", `${TEMPLATES}/film-use`)[0])).toEqual({ version: 0, body: "Words." });
     expect(await screen.findByRole("button", { name: "Put version 1 in use" })).toBeInTheDocument();
+  });
+
+  /** A new agreement written, its Save pressed and not yet answered. */
+  async function madeMeanwhile() {
+    let items = [agreement()];
+    const saving = held({ status: 200, body: agreement({ key: "film-use", active: false, body: "Words." }) });
+    const sent = routed({
+      [`GET ${TEMPLATES}`]: () => templates(items),
+      [`PUT ${TEMPLATES}/film-use`]: async () => {
+        const answer = await saving.when();
+        items = [...items, agreement({ key: "film-use", active: false, body: "Words." })];
+        return answer;
+      },
+    });
+    const { router } = open("/admin/licensing/agreements/new");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), "Film use");
+    await userEvent.type(screen.getByRole("textbox", { name: "The agreement's words" }), "Words.");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const leave = async (then: string) => {
+      await userEvent.click(screen.getByRole("link", { name: "All agreements" }));
+      await userEvent.click(within(await screen.findByRole("dialog", { name: "You have changes that aren't saved" })).getByRole("button", { name: then }));
+    };
+    return { saving, sent, router, leave };
+  }
+
+  it("saves once when a leave is saved while the first save is on its way", async () => {
+    const { saving, sent, router, leave } = await madeMeanwhile();
+    await leave("Save and leave");
+    act(() => {
+      saving.go();
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin/licensing/agreements");
+    });
+    expect(calls(sent, "PUT", `${TEMPLATES}/film-use`)).toHaveLength(1);
+  });
+
+  it("stays where the person went when a save they left behind is answered", async () => {
+    const { saving, router, leave } = await madeMeanwhile();
+    await leave("Leave without saving");
+    expect(await screen.findByRole("heading", { name: "Agreements", level: 1 })).toBeInTheDocument();
+    act(() => {
+      saving.go();
+    });
+    expect(await screen.findByText("Saved as the next version.")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/licensing/agreements");
+  });
+
+  it("holds a new agreement's name still while it's being made", async () => {
+    const { saving, router } = await madeMeanwhile();
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "The agreement's words" }), " More.");
+    act(() => {
+      saving.go();
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/admin/licensing/agreements/film-use");
+    });
+    // Its words may be typed on: they're the next version's.
+    expect(screen.getByRole("textbox", { name: "The agreement's words" })).toHaveValue("Words. More.");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("keeps yours beside someone else's version until you choose", async () => {

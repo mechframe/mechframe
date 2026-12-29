@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp } from "@/kernel/testing";
 
-import { agreementName, amountFrom, filesOf, keyFrom, lawyerMarks, priceOf, sizeOf } from "../../web/admin";
+import { agreementName, amountFrom, amountText, filesOf, keyFrom, lawyerMarks, money, priceOf, sizeOf } from "../../web/admin";
 import { needs } from "../../web/components/PricesField";
 import { reasonsFor, titleFor } from "../../web/components/StoreNotes";
 import { MAX_MAKERS, MAX_MOODS, blank, body, created, formOf, moodsFrom, problems, type Form } from "../../web/editing";
@@ -37,15 +37,24 @@ afterEach(() => {
 
 describe("the words", () => {
   it("reads prices, files, sizes and names as people write them", () => {
-    expect([amountFrom("49.99"), amountFrom("$1,200"), amountFrom("50"), amountFrom("free"), amountFrom("1.999")]).toEqual([4999, 120000, 5000, null, null]);
+    const dollars = (text: string) => amountFrom(text, "usd");
+    expect(["49.99", "$1,200", "50", "free", "1.999"].map(dollars)).toEqual([4999, 120000, 5000, null, null]);
     // A comma is read only where one marks thousands: 49,99 is no $4,999.
-    expect(["1,200.50", "$1,234,567", "49,99", "1,,2", "12,34,567", "1,2000", ",500", "0,500"].map(amountFrom)).toEqual([120050, 123456700, null, null, null, null, null, null]);
+    expect(["1,200.50", "$1,234,567", "49,99", "1,,2", "12,34,567", "1,2000", ",500", "0,500"].map(dollars)).toEqual([120050, 123456700, null, null, null, null, null, null]);
     expect(filesOf(["wav", "stems", "mp3"])).toBe("WAV, stems and MP3");
     expect([sizeOf(900), sizeOf(48 * 1024 ** 2), sizeOf(1.5 * 1024 ** 3)]).toEqual(["1 KB", "48 MB", "1.5 GB"]);
     expect(priceOf({ price: 49900, per_work: true }, "usd")).toBe("Set per beat, from $499.00");
     expect(agreementName("film_and-tv")).toBe("Film and tv");
     expect([keyFrom("Premium Plus"), keyFrom("2 Tracks"), keyFrom("Édition"), keyFrom("99")]).toEqual(["premium-plus", "tracks", "edition", ""]);
     expect(lawyerMarks("One [LAWYER: the term.] two [ lawyer : ] three")).toEqual(["the term.", "Words to write"]);
+  });
+
+  it("reads and says a price in the currency's own units", () => {
+    // Yen has no hundredths: 500 is 500 yen, not 50,000 (CodeRabbit on #327).
+    expect(["500", "4,999", "49.99", "12345678"].map((text) => amountFrom(text, "jpy"))).toEqual([500, 4999, null, 12345678]);
+    expect([amountText(4999, "jpy"), amountText(4999, "usd")]).toEqual(["4999", "49.99"]);
+    // Stripe still takes the krona in hundredths, though it has none.
+    expect([money(4999, "jpy"), money(4999, "usd"), money(500000, "isk")].map((each) => each.replace(/\s/g, " "))).toEqual(["¥4,999", "$49.99", "ISK 5,000.00"]);
   });
 
   it("says each thing in the way of a sale, and sends only someone who may to its page", () => {
@@ -85,8 +94,8 @@ describe("the beat's form", () => {
   const filled = (overrides: Partial<Form>): Form => ({ ...blank(), title: "Night Drive", slug: "night-drive", ...overrides });
 
   it("sends only what's filled in for a new beat", () => {
-    expect(created(filled({}), false, sells)).toEqual({ title: "Night Drive" });
-    expect(created(filled({ bpm: "92", splits: [{ key: "a", name: " Ada ", share: "100" }], prices: { basic: "", exclusive: "$600" } }), true, sells)).toEqual({
+    expect(created(filled({}), false, sells, "usd")).toEqual({ title: "Night Drive" });
+    expect(created(filled({ bpm: "92", splits: [{ key: "a", name: " Ada ", share: "100" }], prices: { basic: "", exclusive: "$600" } }), true, sells, "usd")).toEqual({
       title: "Night Drive",
       slug: "night-drive",
       bpm: 92,
@@ -97,7 +106,7 @@ describe("the beat's form", () => {
 
   it("clears what's emptied, and leaves out a price for a license that's gone", () => {
     const form = { ...formOf(beat({ prices: { gone: 100, basic: 5000 } })), bpm: "", key: "", genre: "", moods: [] };
-    expect(body(form, ["bpm", "key", "genre", "moods", "cover", "prices"], sells)).toEqual({ bpm: null, key: null, genre: null, moods: [], cover: null, prices: { basic: 5000 } });
+    expect(body(form, ["bpm", "key", "genre", "moods", "cover", "prices"], sells, "usd")).toEqual({ bpm: null, key: null, genre: null, moods: [], cover: null, prices: { basic: 5000 } });
   });
 
   it("marks what's wrong before anything is sent", () => {
@@ -120,6 +129,17 @@ describe("the beat's form", () => {
     const form = { ...formOf(old), title: "Low Tide" };
     expect(problems(form, old, sells, "usd")).toEqual({});
     expect(problems({ ...form, prices: { ...form.prices, basic: "50" } }, old, sells, "usd").price).toEqual({ exclusive: "Exclusive starts at $499.00." });
+  });
+
+  it("takes prices whole in a currency without hundredths", () => {
+    const saved = beat({ currency: "jpy", prices: { basic: 5000 } });
+    const form = formOf(saved);
+    expect(form.prices).toEqual({ basic: "5000" });
+    expect(body(form, ["prices"], sells, "jpy")).toEqual({ prices: { basic: 5000 } });
+    expect(problems({ ...form, prices: { basic: "49.99", exclusive: "400" } }, saved, sells, "jpy").price).toEqual({
+      basic: "A whole number, such as 5000.",
+      exclusive: "Exclusive starts at ¥49,900.",
+    });
   });
 
   it("says what's too many, or too long, for the server to take", () => {
@@ -219,6 +239,92 @@ describe("the beat editor", () => {
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save and leave" }));
     expect(await screen.findByRole("link", { name: "Low Tide" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/admin/licensing/beats");
+    expect(calls(sent, "POST", WORKS)).toHaveLength(1);
+  });
+
+  /** A new beat titled, its Save pressed and not yet answered, and All beats pressed. */
+  async function leavingWhileMade() {
+    const made = beat({ title: "Low Tide", slug: "low-tide", files: [] });
+    const saving = held({ status: 201, body: made });
+    const sent = routed({
+      [`POST ${WORKS}`]: saving.when,
+      [`GET ${WORKS}`]: { status: 200, body: { items: [made], next_cursor: null } },
+      [`GET ${ONE}`]: { status: 200, body: made },
+      [`PATCH ${ONE}`]: { status: 200, body: { ...made, version: 4, bpm: 140 } },
+    });
+    const { router } = open("/admin/licensing/beats/new");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Low Tide");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls(sent, "POST", WORKS)).toHaveLength(1);
+    });
+    const press = async (name: string) => {
+      await userEvent.click(within(await screen.findByRole("dialog", { name: "You have changes that aren't saved" })).getByRole("button", { name }));
+    };
+    return { saving, sent, router, press };
+  }
+
+  it("makes one beat when a leave is saved while the first save is on its way", async () => {
+    const { saving, sent, router, press } = await leavingWhileMade();
+    await userEvent.clear(screen.getByRole("textbox", { name: "Tempo" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Tempo" }), "140");
+    await userEvent.click(screen.getByRole("link", { name: "All beats" }));
+    await press("Save and leave");
+    act(() => {
+      saving.go();
+    });
+    expect(await screen.findByRole("link", { name: "Low Tide" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/licensing/beats");
+    expect(calls(sent, "POST", WORKS)).toHaveLength(1);
+    // What was typed since is the beat's next change, not a second beat.
+    expect(await Promise.all(calls(sent, "PATCH", ONE).map(json))).toEqual([{ version: 3, bpm: 140 }]);
+  });
+
+  it("stays where the person went when a save they left behind is answered", async () => {
+    const { saving, router, press } = await leavingWhileMade();
+    await userEvent.click(screen.getByRole("link", { name: "All beats" }));
+    await press("Leave without saving");
+    expect(await screen.findByRole("link", { name: "Low Tide" })).toBeInTheDocument();
+    act(() => {
+      saving.go();
+    });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/licensing/beats");
+  });
+
+  it("moves a beat made while a leave was being asked about to its address once the person stays", async () => {
+    const { saving, sent, router, press } = await leavingWhileMade();
+    await userEvent.click(screen.getByRole("link", { name: "All beats" }));
+    await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+    act(() => {
+      saving.go();
+    });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/licensing/beats/new");
+    await press("Stay");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/admin/licensing/beats/${B}`);
+    });
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Low Tide");
+    expect(calls(sent, "POST", WORKS)).toHaveLength(1);
+  });
+
+  it("moves a beat to its address when the person stays while a leave's save is on its way", async () => {
+    const made = beat({ title: "Low Tide", slug: "low-tide", files: [] });
+    const saving = held({ status: 201, body: made });
+    const sent = routed({ [`POST ${WORKS}`]: saving.when, [`GET ${ONE}`]: { status: 200, body: made } });
+    const { router } = open("/admin/licensing/beats/new");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Low Tide");
+    await userEvent.click(screen.getByRole("link", { name: "All beats" }));
+    const asked = await screen.findByRole("dialog", { name: "You have changes that aren't saved" });
+    await userEvent.click(within(asked).getByRole("button", { name: "Save and leave" }));
+    await userEvent.click(within(asked).getByRole("button", { name: "Stay" }));
+    act(() => {
+      saving.go();
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/admin/licensing/beats/${B}`);
+    });
     expect(calls(sent, "POST", WORKS)).toHaveLength(1);
   });
 

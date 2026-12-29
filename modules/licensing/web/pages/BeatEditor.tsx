@@ -44,6 +44,7 @@ import {
   MAX_KEY,
   MAX_SLUG,
   MAX_TITLE,
+  absorbed,
   blank,
   body,
   changed,
@@ -54,13 +55,13 @@ import {
   moodsFrom,
   problems,
   said,
-  same,
   slugFor,
   type Form,
   type FormField,
   type Problems,
   type Term,
 } from "../editing";
+import { useOwnMove, useTurns } from "../saves";
 import { stopUploads } from "../uploads";
 import "../licensing.css";
 
@@ -140,8 +141,10 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   const knownMoods = useKernelQuery("get", TERMS, { params: { query: { vocabulary: MOOD } } });
   const [saved, setSaved] = useState<Beat | null>(beat);
   const [form, setForm] = useState<Form>(() => (beat ? formOf(beat) : blank()));
+  // Both as they stand now, for a save that starts, or is answered, after this was drawn.
   const formNow = useRef(form);
   const savedNow = useRef(saved);
+  const inTurn = useTurns();
   useLayoutEffect(() => {
     formNow.current = form;
     savedNow.current = saved;
@@ -171,7 +174,11 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   const [seenBeat, setSeenBeat] = useState(beat);
   if (beat !== seenBeat) {
     setSeenBeat(beat);
-    if (beat && saved && beat.version > saved.version) absorb(beat, saved, form);
+    if (beat && saved && beat.version > saved.version) {
+      const next = absorbed(beat, saved, form);
+      setSaved(next.beat);
+      setForm(next.form);
+    }
   }
   // Moods changed by something other than the box are written back into it; words that
   // still read as the same moods stay as typed (shop's tags, Codex on #222).
@@ -184,19 +191,12 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   const dirty = saved === null || changed(form, formOf(saved)).length > 0;
   const live = saved?.state === "for_sale";
 
-  /**
-   * Takes in `now`, a later read of `base`, under what's been typed since `before`, and
-   * answers with the fields typed. A field both changed to different values keeps the beat
-   * at `base`'s version, so the save asks which to keep.
-   */
-  function absorb(now: Beat, base: Beat, typed: Form, before: Form = formOf(base)): readonly FormField[] {
-    const theirs = formOf(now);
-    const mine = changed(typed, before);
-    const both = changed(theirs, formOf(base)).some((field) => mine.includes(field) && !same(field, typed[field], theirs[field]));
-    const stands = both ? { ...base, files: now.files, preview: now.preview, missing: now.missing, state: now.state, publish_at: now.publish_at, sold: now.sold } : now;
-    setSaved(stands);
-    setForm(merged(typed, stands, new Set(), mine));
-    return mine;
+  /** The beat and the form to go on from: at once for a save that waits its turn, and in the next drawing. */
+  function stand(beatNow: Beat, form_: Form) {
+    savedNow.current = beatNow;
+    formNow.current = form_;
+    setSaved(beatNow);
+    setForm(form_);
   }
 
   function set<K extends FormField>(field: K, value: Form[K]) {
@@ -245,26 +245,33 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
 
   /** A save's answer. A file kept while it was on its way may have brought a newer read, which stays. */
   function took(data: Beat, sent: Form) {
-    const typed = absorb(keep(data), data, formNow.current, sent);
-    if (!typed.includes("genre")) setNewGenre(null);
+    const next = absorbed(keep(data), data, formNow.current, sent);
+    stand(next.beat, next.form);
+    if (!next.mine.includes("genre")) setNewGenre(null);
     setConflict(null);
     void refresh();
   }
 
   /** On sale or off it: no field was sent, so what someone else changed meanwhile is still the save's to ask about. */
   function moved(data: Beat, from: Beat) {
-    absorb(keep(data), savedNow.current ?? from, formNow.current);
+    const next = absorbed(keep(data), savedNow.current ?? from, formNow.current);
+    stand(next.beat, next.form);
     void refresh();
   }
 
-  async function save(from: Form = form, onto: Beat | null = saved, carried: readonly FormField[] = []): Promise<Beat> {
+  /** What's typed, saved, after any save still on its way: Save, and a leave's Save and leave, may overlap. */
+  function save(carried: readonly FormField[] = []): Promise<Beat> {
+    return inTurn(() => send(formNow.current, savedNow.current, carried));
+  }
+
+  async function send(from: Form, onto: Beat | null, carried: readonly FormField[]): Promise<Beat> {
     const found = problems(from, onto, sells, currency);
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);
     await termsFirst(from);
     if (onto === null) {
-      const { data } = await api.POST(WORKS, { body: created(from, slugTyped, sells) });
+      const { data } = await api.POST(WORKS, { body: created(from, slugTyped, sells, currency) });
       if (!data) throw new Error("The site answered without the beat.");
       took(data, from);
       onMade?.(data.id);
@@ -272,12 +279,12 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     }
     const sent = changed(from, formOf(onto));
     if (sent.length === 0) {
-      // Theirs kept for every field: nothing to send, and the question is answered.
+      // Theirs kept for every field, or the save before this one sent it all: nothing to send, and no question left.
       setConflict(null);
       return onto;
     }
     try {
-      const { data } = await api.PATCH(WORK, { params: { path: { work_id: onto.id } }, body: { version: onto.version, ...body(from, sent, sells) } });
+      const { data } = await api.PATCH(WORK, { params: { path: { work_id: onto.id } }, body: { version: onto.version, ...body(from, sent, sells, currency) } });
       if (!data) throw new Error("The site answered without the beat.");
       took(data, from);
       return data;
@@ -293,24 +300,47 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
       if (asked.conflicts.length === 0) {
         // They changed only what you didn't: theirs, with yours on top, saved again.
         const next = merged(latest, theirs, new Set(), fields);
-        setSaved(theirs);
-        setForm(next);
-        formNow.current = next;
-        return save(next, theirs, fields);
+        stand(theirs, next);
+        return send(next, theirs, fields);
       }
       setConflict({ said: asked, theirs, mine: latest, fields });
       throw new Asked(error.detail);
     }
   }
 
-  /** A save that stays on the page: a beat just made moves to its own address. A leave's save goes where the person was going. */
+  // A new beat has something to lose once anything is filled in, with a title or not.
+  const guard = useUnsavedGuard(saved === null ? changed(form, blank()).length > 0 : dirty, async () => {
+    try {
+      await save();
+      return null;
+    } catch (error) {
+      return error instanceof Error ? failureWords(error) : "";
+    }
+  });
+  const own = useOwnMove(guard);
+
+  /** A beat just made moves to its own address, unless the person has left, or may be about to. */
+  function moveOn(made: Beat) {
+    if (here !== NEW || !own.free()) return;
+    guard.release();
+    void navigate(`${BEATS_PAGE}/${made.id}`, { replace: true });
+  }
+
   async function saveHere(): Promise<Beat> {
     const now = await save();
-    if (here === NEW) {
-      guard.release();
-      void navigate(`${BEATS_PAGE}/${now.id}`, { replace: true });
-    }
+    moveOn(now);
     return now;
+  }
+
+  /** Chosen over leaving: a beat made meanwhile, or by a save still on its way, moves to its address then. */
+  function stayHere() {
+    own.guard.stay();
+    void inTurn(() => Promise.resolve(savedNow.current)).then(
+      (made) => {
+        if (made) moveOn(made);
+      },
+      () => undefined,
+    );
   }
 
   async function act(what: () => Promise<unknown>, done?: string) {
@@ -360,16 +390,6 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     void navigate(BEATS_PAGE);
   }
 
-  // A new beat has something to lose once anything is filled in, with a title or not.
-  const guard = useUnsavedGuard(saved === null ? changed(form, blank()).length > 0 : dirty, async () => {
-    try {
-      await save();
-      return null;
-    } catch (error) {
-      return error instanceof Error ? failureWords(error) : "";
-    }
-  });
-
   const errorOf = (field: FormField) => checked[field] ?? serverError(refused, field);
   const missing = saved?.missing ?? [];
 
@@ -402,11 +422,9 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
             const mine = formNow.current;
             const fields = [...new Set([...conflict.fields, ...changed(mine, conflict.mine)])];
             const next = merged(mine, conflict.theirs, theirs, fields);
-            setSaved(conflict.theirs);
-            setForm(next);
-            formNow.current = next;
+            stand(conflict.theirs, next);
             if (theirs.has("genre")) setNewGenre(null);
-            void act(() => save(next, conflict.theirs, fields.filter((field) => !theirs.has(field))), "Saved.");
+            void act(() => save(fields.filter((field) => !theirs.has(field))), "Saved.");
           }}
           onCancel={() => {
             setConflict(null);
@@ -639,7 +657,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
           </div>
         </Dialog>
       ) : null}
-      <UnsavedDialog guard={guard} what="This beat" />
+      <UnsavedDialog guard={{ ...own.guard, stay: stayHere }} what="This beat" />
     </AdminPage>
   );
 }
