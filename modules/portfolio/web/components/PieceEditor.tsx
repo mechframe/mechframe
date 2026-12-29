@@ -271,201 +271,228 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
   const artistChoices = artists.data?.items ?? [];
 
   return (
-    <form
-      className="mf-portfolio-editor"
-      aria-labelledby={`${id}-title`}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void act(() => save(), live ? "The piece is updated on the Art page." : "Saved.");
-      }}
-    >
-      <h2 id={`${id}-title`} className="mf-portfolio-editor-title">
-        {saved?.title ?? "New piece"}
-      </h2>
-      <p className="mf-portfolio-hint">{state}</p>
-      {conflict ? (
-        <SaveConflict
-          conflict={conflict.said}
-          labels={LABELS}
-          saving={busy}
-          returnTo={saveButton}
-          format={(field, value) => said(field as FormField, value, names)}
-          onResolve={(choices) => {
-            const keep = new Set(Object.entries(choices).filter(([, choice]) => choice === "theirs").map(([field]) => field));
-            const next = merged(formOf(saved ?? conflict.theirs), conflict.mine, conflict.theirs, keep, conflict.fields);
-            const carried = conflict.fields.filter((field) => !keep.has(field));
-            setSaved(conflict.theirs);
-            setForm(next);
-            formNow.current = next;
-            void act(() => save(next, conflict.theirs, carried), "Saved.");
-          }}
-          onCancel={() => {
-            setConflict(null);
-          }}
-        />
-      ) : null}
-      <div className="mf-portfolio-editor-picture">
-        {form.picture ? <Shown image={form.picture} sizes="320px" /> : <span className="mf-portfolio-no-photo">No picture yet</span>}
-        <Button
-          size="small"
-          icon="upload"
-          onClick={() => {
-            setPicking(true);
-          }}
-        >
-          Change picture
-        </Button>
-        {errorOf("picture") ? <p className="mf-field-error">{errorOf("picture")}</p> : null}
-      </div>
-      <Field label="Title" error={errorOf("title")}>
-        <Input
-          value={form.title}
-          maxLength={MAX_TITLE}
-          onChange={(event) => {
-            set("title", event.target.value);
-          }}
-        />
-      </Field>
-      <Field label="Discipline" error={errorOf("discipline")}>
-        <Select
-          value={form.discipline}
-          onChange={(event) => {
-            set("discipline", event.target.value);
-          }}
-        >
-          <option value="">Choose a discipline</option>
-          {disciplines.map((each) => (
-            <option key={each.id} value={each.slug}>
-              {each.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {manages ? (
-        <Field label="By" hint="They may edit the piece too." error={errorOf("artist_id")}>
-          <Select
-            value={form.artist_id}
-            onChange={(event) => {
-              set("artist_id", event.target.value);
+    <>
+      <form
+        className="mf-portfolio-editor"
+        aria-labelledby={`${id}-title`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void act(() => save(), live ? "The piece is updated on the Art page." : "Saved.");
+        }}
+      >
+        <h2 id={`${id}-title`} className="mf-portfolio-editor-title">
+          {saved?.title ?? "New piece"}
+        </h2>
+        <p className="mf-portfolio-hint">{state}</p>
+        {conflict ? (
+          <SaveConflict
+            conflict={conflict.said}
+            labels={LABELS}
+            saving={busy}
+            returnTo={saveButton}
+            format={(field, value) => said(field as FormField, value, names)}
+            onResolve={(choices) => {
+              const keep = new Set(Object.entries(choices).filter(([, choice]) => choice === "theirs").map(([field]) => field));
+              const next = merged(formOf(saved ?? conflict.theirs), conflict.mine, conflict.theirs, keep, conflict.fields);
+              const carried = conflict.fields.filter((field) => !keep.has(field));
+              setSaved(conflict.theirs);
+              setForm(next);
+              formNow.current = next;
+              void act(() => save(next, conflict.theirs, carried), "Saved.");
+            }}
+            onCancel={() => {
+              setConflict(null);
+            }}
+          />
+        ) : null}
+        <div className="mf-portfolio-editor-picture">
+          {form.picture ? <Shown image={form.picture} sizes="320px" /> : <span className="mf-portfolio-no-photo">No picture yet</span>}
+          <Button
+            size="small"
+            icon="upload"
+            onClick={() => {
+              setPicking(true);
             }}
           >
-            <option value="">No one</option>
-            {artistChoices.map((each) => (
-              <option key={each.id} value={each.id}>
-                {each.name}
+            Change picture
+          </Button>
+          {errorOf("picture") ? <p className="mf-field-error">{errorOf("picture")}</p> : null}
+        </div>
+        <Field label="Title" error={errorOf("title")}>
+          <Input
+            value={form.title}
+            maxLength={MAX_TITLE}
+            onChange={(event) => {
+              set("title", event.target.value);
+            }}
+          />
+        </Field>
+        <Field label="Discipline" error={errorOf("discipline")}>
+          <Select
+            value={form.discipline}
+            onChange={(event) => {
+              set("discipline", event.target.value);
+            }}
+          >
+            <option value="">Choose a discipline</option>
+            {disciplines.map((each) => (
+              <option key={each.id} value={each.slug}>
+                {each.label}
               </option>
             ))}
-            {form.artist_id && !artistChoices.some((each) => each.id === form.artist_id) ? (
-              <option value={form.artist_id}>{saved?.artist?.name ?? names.get(form.artist_id) ?? "Someone"}</option>
-            ) : null}
           </Select>
         </Field>
-      ) : (
-        <Field label="By" hint="Your pieces are credited to you.">
-          <Input value={saved?.artist?.name ?? me.name} readOnly />
-        </Field>
-      )}
-      <Field label="Year" error={errorOf("year")}>
-        <Input
-          value={form.year}
-          inputMode="numeric"
-          maxLength={4}
-          onChange={(event) => {
-            set("year", event.target.value);
-          }}
-        />
-      </Field>
-      <Field label="About the piece" hint="A few words about it." error={errorOf("about")}>
-        <TextArea
-          value={form.about}
-          rows={4}
-          maxLength={MAX_ABOUT}
-          onChange={(event) => {
-            set("about", event.target.value);
-          }}
-        />
-      </Field>
-      <Field label="Video" hint="A YouTube video's address. Its page plays it, once a visitor allows YouTube." error={errorOf("video_url")}>
-        <Input
-          type="url"
-          value={form.video_url}
-          maxLength={500}
-          onChange={(event) => {
-            set("video_url", event.target.value);
-          }}
-        />
-      </Field>
-      <Field label="Address" hint={form.slug ? pathOf(form.slug) : "Made from the title."} error={errorOf("slug")}>
-        <Input
-          value={form.slug}
-          maxLength={MAX_SLUG}
-          onChange={(event) => {
-            setSlugTyped(true);
-            set("slug", event.target.value);
-          }}
-        />
-      </Field>
-      <div className="mf-portfolio-editor-actions">
-        <Button ref={saveButton} type="submit" variant="primary" disabled={busy || !dirty}>
-          {live ? "Update" : "Save"}
-        </Button>
-        {live ? (
-          <Button disabled={busy} onClick={() => void act(unpublish, "It's a draft again: it's gone from the Art page.")}>
-            Unpublish
-          </Button>
-        ) : (
-          <>
-            <Button disabled={busy} onClick={() => void act(() => publish(false), "It's live on the Art page.")}>
-              Publish
-            </Button>
-            {saved?.status === "scheduled" ? (
-              <Button disabled={busy} onClick={() => void act(unpublish, "It's a draft again: it won't go live.")}>
-                Back to a draft
-              </Button>
-            ) : null}
-            <Button
-              disabled={busy}
-              aria-expanded={scheduling}
-              onClick={() => {
-                setScheduling((now) => !now);
+        {manages ? (
+          <Field label="By" hint="They may edit the piece too." error={errorOf("artist_id")}>
+            <Select
+              value={form.artist_id}
+              onChange={(event) => {
+                set("artist_id", event.target.value);
               }}
             >
-              Schedule
-            </Button>
-          </>
+              <option value="">No one</option>
+              {artistChoices.map((each) => (
+                <option key={each.id} value={each.id}>
+                  {each.name}
+                </option>
+              ))}
+              {form.artist_id && !artistChoices.some((each) => each.id === form.artist_id) ? (
+                <option value={form.artist_id}>{saved?.artist?.name ?? names.get(form.artist_id) ?? "Someone"}</option>
+              ) : null}
+            </Select>
+          </Field>
+        ) : (
+          <Field label="By" hint="Your pieces are credited to you.">
+            <Input value={saved?.artist?.name ?? me.name} readOnly />
+          </Field>
         )}
-        {saved?.status === "published" ? (
-          <a className={buttonClass({})} href={pathOf(saved.slug)} target="_blank" rel="noreferrer">
-            View on the site
-          </a>
+        <Field label="Year" error={errorOf("year")}>
+          <Input
+            value={form.year}
+            inputMode="numeric"
+            maxLength={4}
+            onChange={(event) => {
+              set("year", event.target.value);
+            }}
+          />
+        </Field>
+        <Field label="About the piece" hint="A few words about it." error={errorOf("about")}>
+          <TextArea
+            value={form.about}
+            rows={4}
+            maxLength={MAX_ABOUT}
+            onChange={(event) => {
+              set("about", event.target.value);
+            }}
+          />
+        </Field>
+        <Field label="Video" hint="A YouTube video's address. Its page plays it, once a visitor allows YouTube." error={errorOf("video_url")}>
+          <Input
+            type="url"
+            value={form.video_url}
+            maxLength={500}
+            onChange={(event) => {
+              set("video_url", event.target.value);
+            }}
+          />
+        </Field>
+        <Field label="Address" hint={form.slug ? pathOf(form.slug) : "Made from the title."} error={errorOf("slug")}>
+          <Input
+            value={form.slug}
+            maxLength={MAX_SLUG}
+            onChange={(event) => {
+              setSlugTyped(true);
+              set("slug", event.target.value);
+            }}
+          />
+        </Field>
+        <div className="mf-portfolio-editor-actions">
+          <Button ref={saveButton} type="submit" variant="primary" disabled={busy || !dirty}>
+            {live ? "Update" : "Save"}
+          </Button>
+          {live ? (
+            <Button disabled={busy} onClick={() => void act(unpublish, "It's a draft again: it's gone from the Art page.")}>
+              Unpublish
+            </Button>
+          ) : (
+            <>
+              <Button disabled={busy} onClick={() => void act(() => publish(false), "It's live on the Art page.")}>
+                Publish
+              </Button>
+              {saved?.status === "scheduled" ? (
+                <Button disabled={busy} onClick={() => void act(unpublish, "It's a draft again: it won't go live.")}>
+                  Back to a draft
+                </Button>
+              ) : null}
+              <Button
+                disabled={busy}
+                aria-expanded={scheduling}
+                onClick={() => {
+                  setScheduling((now) => !now);
+                }}
+              >
+                Schedule
+              </Button>
+            </>
+          )}
+          {saved?.status === "published" ? (
+            <a className={buttonClass({})} href={pathOf(saved.slug)} target="_blank" rel="noreferrer">
+              View on the site
+            </a>
+          ) : null}
+          {saved ? (
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setDeleting(true);
+              }}
+            >
+              Delete
+            </Button>
+          ) : null}
+        </div>
+        {scheduling && !live ? (
+          <div className="mf-portfolio-schedule">
+            <Field label="Goes live at">
+              <Input
+                type="datetime-local"
+                value={at}
+                onChange={(event) => {
+                  setAt(event.target.value);
+                }}
+              />
+            </Field>
+            <Button disabled={busy || !at} onClick={() => void act(() => publish(true), "It's scheduled.")}>
+              Schedule it
+            </Button>
+          </div>
         ) : null}
-        {saved ? (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              setDeleting(true);
+        {deleting && saved ? (
+          <Dialog
+            title={`Delete ${saved.title}?`}
+            onClose={() => {
+              setDeleting(false);
             }}
           >
-            Delete
-          </Button>
+            <p className="mf-dialog-lead">It goes from the Art page and from here. This can&rsquo;t be undone.</p>
+            <div className="mf-dialog-actions">
+              <Button
+                onClick={() => {
+                  setDeleting(false);
+                }}
+              >
+                Keep it
+              </Button>
+              <Button variant="primary" disabled={busy} onClick={() => void act(remove)}>
+                Delete
+              </Button>
+            </div>
+          </Dialog>
         ) : null}
-      </div>
-      {scheduling && !live ? (
-        <div className="mf-portfolio-schedule">
-          <Field label="Goes live at">
-            <Input
-              type="datetime-local"
-              value={at}
-              onChange={(event) => {
-                setAt(event.target.value);
-              }}
-            />
-          </Field>
-          <Button disabled={busy || !at} onClick={() => void act(() => publish(true), "It's scheduled.")}>
-            Schedule it
-          </Button>
-        </div>
-      ) : null}
+        <UnsavedDialog guard={guard} what="This piece" />
+      </form>
+      {/* Beside the form, not in it: the picker has one of its own, and a browser keeps
+          the submit of a form inside another from the page, then sends it by reloading. */}
       {picking ? (
         <ImagePicker
           title="Choose the piece's picture"
@@ -478,29 +505,6 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
           }}
         />
       ) : null}
-      {deleting && saved ? (
-        <Dialog
-          title={`Delete ${saved.title}?`}
-          onClose={() => {
-            setDeleting(false);
-          }}
-        >
-          <p className="mf-dialog-lead">It goes from the Art page and from here. This can&rsquo;t be undone.</p>
-          <div className="mf-dialog-actions">
-            <Button
-              onClick={() => {
-                setDeleting(false);
-              }}
-            >
-              Keep it
-            </Button>
-            <Button variant="primary" disabled={busy} onClick={() => void act(remove)}>
-              Delete
-            </Button>
-          </div>
-        </Dialog>
-      ) : null}
-      <UnsavedDialog guard={guard} what="This piece" />
-    </form>
+    </>
   );
 }
