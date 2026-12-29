@@ -27,7 +27,10 @@ For example:
     REFS = (Items(),)
 
 `find` answers drafts too, with `live` saying whether the site shows each now;
-an id it leaves out is gone.
+an id it leaves out is gone. A Ref may also carry `caution`, words that go
+wherever the thing is offered (a dish's allergens), and `changed`, when its
+people last put it right, so a module that wrote about it can ask for another
+look (decision 0125).
 
 A module that points at other modules' things (featured's slots) may say
 where it places them (decision 0081), so the module that owns them shows
