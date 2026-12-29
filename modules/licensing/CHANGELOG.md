@@ -8,6 +8,7 @@ The staff's pages. The public's come in 0.1.2, so don't put an agreement in use 
 - License types, Agreements with what a lawyer still has to write, Licenses sold with Resend, Refund and End license, and Requests.
 - Beats and License types say why nothing sells, each with the page that fixes it. `GET /admin/store` answers it.
 - The credit line in Settings, and Dashboard cards for requests waiting and for a buyer still owed a refund after a day.
+- An agreement's heading is drawn as one in the PDF when it's indented or right under a line. It printed its `##`.
 - Text with a NUL character, which Postgres can't hold, is refused with 422. It was a 500.
 - One license and one request have an address of their own: `GET /admin/licenses/{id}` and `GET /admin/requests/{id}`.
 
