@@ -24,6 +24,9 @@ that doesn't take part gives no `refs.py` and loses nothing.
 - **`find`** answers the things among `ids` that are there, drafts too, each
   with `live` saying whether the site shows it now; an id left out is gone.
 - **`pick`** answers a page of things to choose from, matching `q`.
+- **`caution` and `changed`** (decision 0125) are the owning module's to give:
+  words that go wherever the thing is offered, and when its people last put it
+  right. A module that says neither loses nothing.
 - **Only the modules that are on are asked:** a type whose module is off,
   or that no module gives, is `UnknownType`.
 - **No HTTP route of the kernel's:** a module that points answers through
@@ -61,6 +64,7 @@ import zlib
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Protocol, TypedDict
 
 from sqlalchemy import text
@@ -122,6 +126,18 @@ class Ref:
     #: Whether people may respond to it now, such as comment on it: a post's
     #: "Allow comments" (decision 0069). True unless its module says otherwise.
     open: bool = True
+    #: Words that go wherever the thing is offered, such as a dish's allergen
+    #: line, or None (decision 0125). A module that offers the thing shows them.
+    caution: str | None = None
+    #: When its people last put it right (a dish's sign-off), or None while they
+    #: haven't or its module doesn't say (decision 0125). A module that wrote
+    #: something about the thing keeps it, and asks for another look once it's
+    #: different.
+    changed: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.changed is not None and self.changed.utcoffset() is None:
+            raise ValueError("refs.Ref: `changed` names its time zone.")
 
 
 @dataclass(frozen=True)
