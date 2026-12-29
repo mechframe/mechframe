@@ -297,6 +297,12 @@ async def test_the_seed_is_two_invented_dishes_once(
     monkeypatch.setattr(media, "storage_on", lambda: True)
     monkeypatch.setattr(media, "store", store)
     ctx: Any = SimpleNamespace(now=seed.NOW, user=user)
+    # The kernel's own seed test runs every module's seed on this database first.
+    slugs = [dishes_seed.TART["slug"], dishes_seed.SOUP["slug"]]
+    for dish_id in list(await db.scalars(select(Dish.id).where(Dish.slug.in_(slugs)))):
+        await service.take_down(db, dish_id, by=admin)
+        await service.remove(db, dish_id, by=admin)
+    await db.commit()
     before = await db.scalar(select(func.count()).select_from(Dish))
     for _ in range(2):
         await dishes_seed.seed(db, ctx)
