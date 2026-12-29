@@ -34,7 +34,7 @@ A site shows the dishes it's known for: what each one is, what it's made of and 
 | `color` | the key of one of the colours the site's code names, or none |
 | `home` | the key of one of the site's home page places (`wide`, `small`), or none |
 | `position` | its place in the order, set by moving it |
-| `version` | the row's edits, sent back with each save |
+| `version` | counts the dish's saves, sign-offs and take-downs, sent back with each save and sign-off |
 
 **A picture** is one of two:
 - **a render**, drawn for the site and shipped in its code: named by its key from the site's options (below);
@@ -66,7 +66,7 @@ OPTIONS: dict[str, object] = {
 - `dishes.dish.sign_off`: "Mark a dish perfected, which publishes it, and change one that's published" (no role by default: owners alone, until an owner gives it to a role).
 
 **The sign-off:**
-- A draft is signed off as its signer read it: the body carries its `version`, and a stale one is 409 `dishes.changed` with the dish now.
+- A draft is signed off as its signer read it: the body carries its `version`, and a stale one is 409 `dishes.changed` with the dish now. Signing off and taking down each move `version`, so an old sign-off sent again can't put back a dish that was taken down, and words written on a draft someone signed off meanwhile are never saved onto the site unseen: the editor keeps them and says so.
 - It needs a summary, a picture that's there and an allergen line; otherwise 422 `dishes.not_ready`, naming each one missing.
 - It publishes the dish through the kernel's lifecycle, and keeps `signed_off_by` and `signed_off_at`. The table refuses a published dish without a sign-off, and any scheduled one.
 - **A published dish** is changed only by someone holding both permissions, and each such save is their sign-off too: the record always names who approved what's showing now. It's held to the same three things. Its home page place and its order aren't its content, so `manage` alone changes those.
@@ -157,7 +157,7 @@ Branch `dishes`, migration `dishes_0001`.
 1. No schema in `openapi.json`, and no column of the three tables, is named for an amount; a body with one is 422.
 2. A draft is in no public read, search, sitemap or server copy; signed off, it's in all four, and taken down, in none.
 3. Without `sign_off`, signing off is 403 and changing a published dish's words is 403; its order and home page place still save.
-4. A sign-off sent with a stale `version` publishes nothing.
+4. A sign-off sent with a stale `version` publishes nothing, one read before the dish was taken down among them.
 5. The table refuses a published row with no sign-off, whatever code writes it.
 6. A render and a photo answer the same shape, each with and without a blink frame.
 7. A version keeps its id through a save that renames, changes or moves it.

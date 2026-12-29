@@ -249,6 +249,30 @@ async def test_only_a_signer_signs_off_or_changes_whats_showing(browser: Browser
     assert (await browser.http.post(f"{ADMIN}/{dish['id']}/take-down")).status_code == 200
 
 
+async def test_a_sign_off_or_a_save_read_before_the_dish_moved_changes_nothing(
+    browser: Browser,
+) -> None:
+    """Signing off and taking down each move its `version`: what was read
+    before is stale, so a late request can't put a dish back up, nor save
+    words onto the site as if it were still a draft (Codex on #324)."""
+    await browser.as_new("owner")
+    draft = await _dish(browser)
+    signed = await _sign(browser, draft)
+    assert signed.status_code == 200, signed.text
+    again = await _sign(browser, draft)  # a second tap, or the same request sent again
+    assert (again.status_code, again.json()) == (200, signed.json())
+    as_a_draft = await _save(browser, draft, summary="Half a thought")
+    assert (as_a_draft.status_code, as_a_draft.json()["code"]) == (409, "dishes.changed")
+    assert as_a_draft.json()["dish"]["status"] == "published"
+    down = await browser.http.post(f"{ADMIN}/{draft['id']}/take-down")
+    assert down.status_code == 200, down.text
+    for read in (draft, signed.json()):
+        late = await _sign(browser, read)
+        assert (late.status_code, late.json()["code"]) == (409, "dishes.changed")
+    assert await _places(browser, draft) == [False] * 5
+    assert (await _sign(browser, down.json())).status_code == 200
+
+
 async def test_refusals_say_what_is_wrong(browser: Browser) -> None:
     await browser.as_new("owner")
     dish = await _dish(browser)

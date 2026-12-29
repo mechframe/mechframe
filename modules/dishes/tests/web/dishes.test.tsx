@@ -369,6 +369,63 @@ describe("a dish's editor", () => {
     expect(screen.getByRole("button", { name: "Mark as perfected" })).toBeEnabled();
   });
 
+  it("holds its fields still while a sign-off is on its way, so nothing typed meanwhile is lost", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: dish() },
+      [`POST ${ONE}/sign-off`]: () =>
+        new Promise<Answer>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Mark as perfected" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mark as perfected" }));
+    expect(screen.getByRole("textbox", { name: "Tagline" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Its place" })).toBeDisabled();
+    answer({ status: 200, body: dish({ ...perfected, version: 2 }) });
+    expect(await screen.findByText("Perfected by Ana Ruiz, December 14, 2026.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Tagline" })).toBeEnabled();
+  });
+
+  it("keeps a draft's changes, and doesn't put them on the site, when someone perfected it meanwhile", async () => {
+    const saves: unknown[] = [];
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: dish() },
+      [`PATCH ${ONE}`]: async (request) => {
+        const sent = await json(request);
+        saves.push(sent);
+        if (sent.version === 1) return problem(409, "dishes.changed", { dish: dish({ ...perfected, version: 2 }) });
+        return { status: 200, body: dish({ ...perfected, version: 3, color: "mint" }) };
+      },
+    });
+    open();
+    await userEvent.click(await screen.findByRole("radio", { name: "Mint" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/marked as perfected while you were editing/)).toBeInTheDocument();
+    expect(saves).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: "Mint" })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Save and sign off" }));
+    expect(await screen.findByText("Saved: the site shows it now.")).toBeInTheDocument();
+    expect(saves[1]).toEqual({ version: 2, color: "mint" });
+  });
+
+  it("says a save onto a dish taken down meanwhile is a draft's", async () => {
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: dish(perfected) },
+      [`PATCH ${ONE}`]: async (request) => {
+        const sent = await json(request);
+        if (sent.version === 1) return problem(409, "dishes.changed", { dish: dish({ slug_fixed: true, version: 2 }) });
+        return { status: 200, body: dish({ slug_fixed: true, version: 3, color: "mint" }) };
+      },
+    });
+    open();
+    await userEvent.click(await screen.findByRole("radio", { name: "Mint" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and sign off" }));
+    expect(await screen.findByText("Saved. It's a draft: someone took it down.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mark as perfected" })).toBeEnabled();
+  });
+
   it("asks for a save before a sign-off", async () => {
     routed({ [`GET ${ONE}`]: { status: 200, body: dish() } });
     open();

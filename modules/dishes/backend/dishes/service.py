@@ -744,16 +744,19 @@ async def change(
 
 async def sign_off(db: AsyncSession, dish_id: uuid.UUID, version: int, *, by: uuid.UUID) -> Dish:
     """The dish as its signer read it, on the site from now, with who and when.
-    409 `dishes.changed` when it was saved since, and 422 `dishes.not_ready`
-    while it lacks what a dish on the site needs. One that's published
-    already is left as it is, so a second tap changes nothing."""
+    One that's published already is left as it is, so a second tap changes
+    nothing. 409 `dishes.changed` when a draft was saved, or taken down, since
+    it was read, and 422 `dishes.not_ready` while it lacks what a dish on the
+    site needs. It moves `version`, so an editor who read the draft hears that
+    their save would now show on the site."""
     dish = await get(db, dish_id, lock=True)
-    if version != dish.version:
-        raise _changed_since(await one(db, dish))
     if dish.status == lifecycle.PUBLISHED:
         return dish
+    if version != dish.version:
+        raise _changed_since(await one(db, dish))
     await _still_ready(db, dish)
     dish.signed_off_by, dish.signed_off_at = by, clock.now()
+    dish.version += 1
     await lifecycle.publish(db, dish)
     audit.record(db, "dishes.dish.signed_off", actor=by, target=(CONTENT_TYPE, dish.id))
     return dish
@@ -761,12 +764,14 @@ async def sign_off(db: AsyncSession, dish_id: uuid.UUID, version: int, *, by: uu
 
 async def take_down(db: AsyncSession, dish_id: uuid.UUID, *, by: uuid.UUID) -> Dish:
     """A draft again, its sign-off ended: its address answers 404 until it's
-    signed off anew."""
+    signed off anew. It moves `version`, so the sign-off it ends can't be sent
+    again and put it back."""
     dish = await get(db, dish_id, lock=True)
     if dish.status != lifecycle.PUBLISHED:
         return dish
     await lifecycle.unpublish(db, dish)
     dish.signed_off_by = dish.signed_off_at = None
+    dish.version += 1
     await db.flush()
     audit.record(db, "dishes.dish.taken_down", actor=by, target=(CONTENT_TYPE, dish.id))
     return dish

@@ -81,6 +81,8 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
   const [refused, setRefused] = useState<unknown>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [busy, setBusy] = useState(false);
+  // While a sign-off or a take-down is on its way the fields hold still: its answer is the dish they show.
+  const [held, setHeld] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const words = useRef<HTMLDivElement>(null);
 
@@ -109,7 +111,26 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
     void refresh();
   }
 
-  async function save(from: Form = form, onto: AdminDish = saved, carried: readonly FormField[] = []): Promise<void> {
+  /**
+   * Saves `next` onto the dish as it is now, `theirs`. Words written on a draft
+   * someone perfected meanwhile stop here first: saving them now would put them on the site.
+   */
+  async function saveOnto(next: Form, theirs: AdminDish, fields: readonly FormField[], onto: AdminDish): Promise<AdminDish> {
+    setSaved(theirs);
+    setForm(next);
+    formNow.current = next;
+    if (onto.status !== "published" && theirs.status === "published" && changed(next, formOf(theirs)).some((each) => each !== "home")) {
+      setConflict(null);
+      throw new Error(
+        `${theirs.name} was marked as perfected while you were editing. Your changes are still here, and not on the site: ${
+          signs ? "Save and sign off puts them there." : "take it down to save them, or ask someone who may sign it off."
+        }`,
+      );
+    }
+    return save(next, theirs, fields);
+  }
+
+  async function save(from: Form = form, onto: AdminDish = saved, carried: readonly FormField[] = []): Promise<AdminDish> {
     const sent = changed(from, formOf(onto));
     // A home page place alone isn't held to what a sign-off needs, as the server has it.
     const found = problems(from, onto.status === "published" && sent.some((each) => each !== "home"));
@@ -118,7 +139,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
     setRefused(null);
     if (sent.length === 0) {
       setConflict(null); // theirs kept for every field: nothing to send, and the question is answered
-      return;
+      return onto;
     }
     try {
       const { data } = await api.PATCH(ONE, { params: { path: { dish_id: onto.id } }, body: { version: onto.version, ...body(from, sent, onto) } });
@@ -126,6 +147,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
       keep(data);
       setForm((now) => settled(now, from, data));
       setConflict(null);
+      return data;
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "dishes.changed") {
         const theirs = error.extra.dish as AdminDish;
@@ -134,11 +156,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
         const asked = conflictOf(error.detail, formOf(onto), latest, theirs, fields);
         if (asked.conflicts.length === 0) {
           // They changed only what you didn't: theirs, with yours on top, saved again.
-          const next = merged(formOf(onto), latest, theirs, new Set(), fields);
-          setSaved(theirs);
-          setForm(next);
-          formNow.current = next;
-          return save(next, theirs, fields);
+          return saveOnto(merged(formOf(onto), latest, theirs, new Set(), fields), theirs, fields, onto);
         }
         setConflict({ said: asked, theirs, mine: latest, fields });
       }
@@ -146,11 +164,11 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
     }
   }
 
-  async function act(what: () => Promise<unknown>, done: string) {
+  async function act<T>(what: () => Promise<T>, done: string | ((answer: T) => string)) {
     setBusy(true);
     try {
-      await what();
-      toast({ tone: "success", text: done });
+      const answer = await what();
+      toast({ tone: "success", text: typeof done === "string" ? done : done(answer) });
     } catch (error) {
       setRefused(error);
       if (!(error instanceof ApiProblem && error.code === "dishes.changed" && error.extra.dish !== undefined && dirty)) {
@@ -158,7 +176,14 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
       }
     } finally {
       setBusy(false);
+      setHeld(false);
     }
+  }
+
+  /** Where a save landed, which someone else may have moved meanwhile. */
+  function savedWords(now: AdminDish): string {
+    if (now.status === "published") return "Saved: the site shows it now.";
+    return live ? "Saved. It's a draft: someone took it down." : "Saved.";
   }
 
   async function signOff() {
@@ -166,10 +191,10 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
       const { data } = await api.POST(SIGN, { params: { path: { dish_id: saved.id } }, body: { version: saved.version } });
       if (!data) throw new Error("The site answered without the dish.");
       keep(data);
-      setForm(formOf(data, form));
+      setForm((now) => settled(now, form, data));
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "dishes.changed") {
-        // It was saved since it was read: nothing is published, and the dish as it is now is here to read.
+        // It moved since it was read: nothing is published, and the dish as it is now is here to read.
         const theirs = error.extra.dish as AdminDish;
         keep(theirs);
         setForm(formOf(theirs));
@@ -205,7 +230,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
   const errorOf = (field: FormField) => checked[field] ?? fieldError(refused, field);
   const saveWords = live && changes.some((each) => each !== "home") ? "Save and sign off" : "Save";
   const submit = () => {
-    void act(() => save(), live ? "Saved: the site shows it now." : "Saved.");
+    void act(() => save(), savedWords);
   };
 
   return (
@@ -240,17 +265,14 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
                 const theirs = new Set(Object.entries(picked).filter(([, choice]) => choice === "theirs").map(([field]) => field));
                 const next = merged(formOf(saved), conflict.mine, conflict.theirs, theirs, conflict.fields);
                 const carried = conflict.fields.filter((field) => !theirs.has(field));
-                setSaved(conflict.theirs);
-                setForm(next);
-                formNow.current = next;
-                void act(() => save(next, conflict.theirs, carried), "Saved.");
+                void act(() => saveOnto(next, conflict.theirs, carried, saved), savedWords);
               }}
               onCancel={() => {
                 setConflict(null);
               }}
             />
           ) : null}
-          <fieldset className="mf-dishes-all" disabled={!edits} aria-label="What the dish says">
+          <fieldset className="mf-dishes-all" disabled={!edits || held} aria-label="What the dish says">
             <Card title="The dish">
               <div className="mf-dishes-fields">
                 <PictureField
@@ -368,7 +390,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
               <Field label="Its place" error={errorOf("home")}>
                 <Select
                   value={form.home}
-                  disabled={!manages}
+                  disabled={!manages || held}
                   onChange={(event) => {
                     set("home", event.target.value);
                   }}
@@ -390,8 +412,14 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
           signs={signs}
           dirty={dirty}
           busy={busy}
-          onSign={() => void act(signOff, `${saved.name} is perfected, and on the site.`)}
-          onTakeDown={() => void act(takeDown, `${saved.name} is a draft again.`)}
+          onSign={() => {
+            setHeld(true);
+            void act(signOff, `${saved.name} is perfected, and on the site.`);
+          }}
+          onTakeDown={() => {
+            setHeld(true);
+            void act(takeDown, `${saved.name} is a draft again.`);
+          }}
         />
         {manages && !live ? (
           <Button
