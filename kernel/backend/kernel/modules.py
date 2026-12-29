@@ -162,6 +162,10 @@ class InstalledModule:
     #: `data_hooks` says.
     export_user_data: Callable[[Any, Any], Awaitable[Any]] | None = None
     delete_user_data: Callable[[Any, Any], Awaitable[None]] | None = None
+    #: What the module makes safe after a restore (kernel.recovery, decision
+    #: 0126, hook 13): its `recovery.py`'s `async def settle(db, copied_at) ->
+    #: Sequence[str] | None`, or None.
+    settle: Callable[[Any, Any], Awaitable[Any]] | None = None
     #: The module's Dashboard parts (kernel.attention and kernel.setup,
     #: decision 0052): its `dashboard.py`'s `ATTENTION`, `async (db, user) ->
     #: list[attention.Item]`, and `SETUP`, a tuple of `setup.Step`.
@@ -273,6 +277,8 @@ def load_module(manifest: Path) -> InstalledModule:
       (kernel.bot);
     - `<id_>/privacy.py`'s `export_user_data` and `delete_user_data`, what
       it holds about a person (kernel.privacy);
+    - `<id_>/recovery.py`'s `settle`, what it makes safe after a restore
+      (kernel.recovery);
     - `<id_>/dashboard.py`'s `ATTENTION` and `SETUP`, its "Needs you" items
       and setup steps (kernel.attention, kernel.setup);
     - `<id_>/__init__.py`'s `SITE_OPTIONS`, the type of the options the site's
@@ -310,6 +316,7 @@ def load_module(manifest: Path) -> InstalledModule:
         bot_provider=_attribute(package, "BOT_PROVIDER"),
         export_user_data=_attribute(f"{package}.privacy", "export_user_data"),
         delete_user_data=_attribute(f"{package}.privacy", "delete_user_data"),
+        settle=_attribute(f"{package}.recovery", "settle"),
         attention=_attribute(f"{package}.dashboard", "ATTENTION"),
         setup=tuple(_attribute(f"{package}.dashboard", "SETUP") or ()),
         site_options=_attribute(package, "SITE_OPTIONS"),

@@ -16,6 +16,9 @@ wanted, so it's done once and answers the same.
 **A send** fixes its audience as it starts (`start`): one `campaigns_delivery`
 row per address subscribed and not set aside, unique per email and address.
 `sending.run` queues them at the send pace.
+
+**On hold** (`held`): a site restored from a copy sends nothing until staff
+press Go on (`go_on`), since the copy has forgotten who left (decision 0126).
 """
 
 from __future__ import annotations
@@ -35,7 +38,15 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from campaigns import bounces, render
-from campaigns.models import MAX_SUBJECT, Delivery, Email, SetAside, Subscriber, WebhookSeen
+from campaigns.models import (
+    MAX_SUBJECT,
+    Delivery,
+    Email,
+    Hold,
+    SetAside,
+    Subscriber,
+    WebhookSeen,
+)
 from campaigns.schemas import (
     REFUSED,
     CampaignEmailChange,
@@ -75,6 +86,18 @@ ADMIN = "/admin/campaigns"
 
 async def current(db: AsyncSession) -> Settings:
     return cast(Settings, await module_settings.for_module(db, MODULE))
+
+
+async def held(db: AsyncSession) -> Hold | None:
+    """The hold a restore put on sending, or None."""
+    found: Hold | None = await db.get(Hold, 1)
+    return found
+
+
+async def go_on(db: AsyncSession, *, by: uuid.UUID) -> None:
+    """The hold ends; none is no error. What was held stays a draft until someone sends it."""
+    if (await db.scalars(delete(Hold).returning(Hold.since))).all():
+        audit.record(db, "campaigns.sending.resumed", actor=by)
 
 
 def normal(address: str) -> str:
@@ -547,6 +570,7 @@ async def emails_page(
     )
     cfg = await current(db)
     item = await bounced_item(db)
+    hold = await held(db)
     return {
         "items": items,
         "next_cursor": (
@@ -567,6 +591,7 @@ async def emails_page(
             "signups_open": cfg.signups_open,
             "has_address": bool(cfg.postal_address.strip()),
             "reads_bounces": bounces.login_from() is not None,
+            "held_from": None if hold is None else _iso(hold.copied_at),
         },
     }
 
@@ -758,11 +783,19 @@ def _plain_line(words: str) -> str:
 async def send(
     db: AsyncSession, email_id: uuid.UUID, at: str | None, *, by: uuid.UUID | None
 ) -> Email:
-    """Now, or scheduled for `at`. 409 without the postal address or with nobody subscribed."""
+    """Now, or scheduled for `at`. 409 on hold after a restore, without the
+    postal address or with nobody subscribed."""
     row = await get(db, email_id, lock=True)
     if row.status != "draft":
         raise Problem("campaigns.not_draft", 409, "This email is already scheduled or sent.")
     when = None if at is None else _at(at)
+    if await held(db) is not None:
+        raise Problem(
+            "campaigns.held",
+            409,
+            "Sending is on hold since the site was restored from a copy. "
+            "Press Go on, on the Newsletter page, first.",
+        )
     cfg = await current(db)
     if not cfg.postal_address.strip():
         raise Problem(
@@ -832,8 +865,8 @@ async def from_post(
     db: AsyncSession, *, post_id: uuid.UUID, title: str, summary: str, path: str
 ) -> Email | None:
     """Blog's "Email it to subscribers": the post's email, sent at once. It
-    stays a draft while the postal address is missing or nobody is subscribed,
-    for someone to send later. Once per post."""
+    stays a draft while the postal address is missing, nobody is subscribed or
+    a restore has sending on hold, for someone to send later. Once per post."""
     if await db.scalar(select(Email.id).where(Email.post_id == post_id)) is not None:
         return None
     words = [f"## {render.escaped(title)}"]
@@ -852,7 +885,7 @@ async def from_post(
         post_id=post_id,
     )
     cfg = await current(db)
-    if cfg.postal_address.strip() and await audience(db):
+    if cfg.postal_address.strip() and await audience(db) and await held(db) is None:
         count = await start(db, row, clock.now())
         await jobs.enqueue(db, SEND_JOB, {}, key="now")
         audit.record(
@@ -1053,6 +1086,21 @@ async def no_address_item(db: AsyncSession) -> attention.Item | None:
         why="US law puts a postal address in every newsletter, so nothing sends until it's set. A P.O. box will do.",
         label="Add it",
         to="/admin/settings",
+        permission=EMAIL_PERMISSION,
+    )
+
+
+async def held_item(db: AsyncSession) -> attention.Item | None:
+    """While a restore has sending on hold."""
+    if await held(db) is None:
+        return None
+    return attention.Item(
+        key="campaigns.held",
+        tone="warning",
+        what="Newsletters are on hold",
+        why="The site was restored from a copy, which has forgotten who unsubscribed since. Nothing sends until you say so.",
+        label="Look at it",
+        to=ADMIN,
         permission=EMAIL_PERMISSION,
     )
 

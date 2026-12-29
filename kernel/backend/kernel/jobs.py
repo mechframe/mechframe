@@ -32,6 +32,9 @@ same transaction as the change they follow:
 - **Scheduled jobs** run once a slot (UTC, `kernel.cron`); missed slots
   collapse into one run, and a scheduled job tries once by default: its next
   slot is its retry.
+- **After a restore** (decision 0126) `hold(db)` fails every job still to run
+  as `HeldByRestore`, its payload kept, a sealed one's too: a copy's queue
+  holds work the site has done since, so staff choose what runs again.
 - **`oldest(db, name)`** says when the oldest job of a name that may still run
   was enqueued: queued (a switched-off module's wait), running, or dead with
   its payload, which an admin may retry until it's pruned (decision 0100). A
@@ -51,7 +54,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import and_, delete, func, or_, select, text
+from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -349,6 +352,25 @@ async def oldest(db: AsyncSession, name: str) -> datetime | None:
         select(func.min(JobRow.created_at)).where(JobRow.name == name, may_run)
     )
     return found
+
+
+#: `last_error` of a job a restored database was still waiting to run.
+HELD = "HeldByRestore"
+
+
+async def hold(db: AsyncSession) -> int:
+    """Every job queued or running, failed for good as `HeldByRestore` in the
+    caller's transaction (`kernel.recovery`, decision 0126); how many. Its
+    payload stays, a sealed one's too, so the System page's Retry can run it;
+    `kernel.prune_jobs` deletes what nobody chose, as any other dead job."""
+    held = await db.scalars(
+        update(JobRow)
+        .where(JobRow.state.in_(("queued", "running")))
+        .values(state="dead", last_error=HELD, finished_at=clock.now(), locked_until=None)
+        .returning(JobRow.id)
+        .execution_options(synchronize_session=False)
+    )
+    return len(held.all())
 
 
 # --- the kernel's own job: pruning -------------------------------------------------------

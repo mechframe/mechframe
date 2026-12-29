@@ -230,7 +230,7 @@ No host variables of its own.
 
 **From the kernel:** Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `campaigns` 0.1.4 (experimental)
+### `campaigns` 0.1.5 (experimental)
 
 The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.
 

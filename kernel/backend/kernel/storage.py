@@ -18,6 +18,11 @@ on a live site, set up the way R2 needs (path-style addressing, SigV4, region
   it on the store's side. A big file goes in parts (decision 0115):
   `begin_parts`, a `signed_part` for each, `list_parts` for what the store
   has, then `join_parts` or `drop_parts`. `kernel.uploads` keeps the tickets.
+- **A bucket as a whole** (decision 0126), for keeping a copy of the site's
+  files somewhere else: `list_files` pages through every key, `read_range`
+  reads a file a piece at a time, and `put_back` stores one again as `head`
+  said it was. These, and `head`, take any key a bucket can hold, since a
+  file dropped in by hand is the site's too.
 - **Inline or download** (SPEC 15). Only PNG, JPEG, GIF, WebP and AVIF whose
   bytes match are stored inline. Everything else, SVG included, is stored as an
   attachment, and every signed link signs `attachment` in, so a page uploaded
@@ -44,6 +49,7 @@ import secrets
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from functools import lru_cache
 from typing import Any, BinaryIO
 from urllib.parse import quote, unquote, urlsplit
@@ -56,6 +62,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 from kernel.config import get_config, storage_missing
 
 MAX_KEY = 512
+#: The longest key a store holds, in bytes, whoever made it.
+MAX_STORED_KEY = 1024
+#: The most files `list_files` answers at once.
+MAX_LIST = 10_000
 #: What `get` reads at most unless told otherwise; `download` streams any size.
 DEFAULT_GET_MAX = 32 * 1024 * 1024
 DEFAULT_LINK_SECONDS = 5 * 60
@@ -74,6 +84,8 @@ _SUFFIX = re.compile(r"(?:\.[A-Za-z0-9]{1,10})?")
 _MISSING = frozenset({"NoSuchKey", "404", "NotFound"})
 #: The code a store answers with for parts it isn't keeping: joined, dropped or cleared.
 _NO_PARTS = frozenset({"NoSuchUpload"})
+#: The codes a store answers a read with once the file isn't the one asked for.
+_CHANGED = frozenset({"PreconditionFailed", "412"})
 #: Enough of a file's start to tell the inline formats apart.
 _HEAD_BYTES = 16
 
@@ -134,6 +146,16 @@ class StoredPart:
     etag: str
 
 
+@dataclass(frozen=True)
+class ListedFile:
+    """One file as `list_files` finds it. `etag` changes when the file does."""
+
+    key: str
+    size: int
+    etag: str
+    changed_at: datetime
+
+
 def check_key(key: str) -> None:
     """Raises ValueError unless `key` is a storage key: 1 to 512 characters of
     `/`-separated segments, each 1 to 128 of letters, digits, `.`, `_` and `-`,
@@ -143,6 +165,13 @@ def check_key(key: str) -> None:
             "A storage key is 1 to 512 characters of /-separated segments, each 1 to 128 "
             "letters, digits, '.', '_' or '-', not starting with '.'."
         )
+
+
+def _check_stored_key(key: str) -> None:
+    """Raises ValueError for a key no bucket holds. Wider than `check_key`: a
+    file put in a bucket by hand may be named anything."""
+    if not 1 <= len(key.encode("utf-8", "surrogatepass")) <= MAX_STORED_KEY:
+        raise ValueError(f"A stored file's key is 1 to {MAX_STORED_KEY} bytes.")
 
 
 def unguessable_key(prefix: str, suffix: str = "") -> str:
@@ -585,8 +614,8 @@ async def copy(source: str, key: str, *, public: bool = False) -> None:
 
 async def head(key: str, *, public: bool = False) -> StoredFile | None:
     """What is stored at `key`: its size, type and whether it's inline; None
-    if there's nothing."""
-    check_key(key)
+    if there's nothing. Any key `list_files` answers."""
+    _check_stored_key(key)
     client, bucket, _ = _configured(public)
 
     def read() -> StoredFile | None:
@@ -633,6 +662,98 @@ async def peek(key: str, n: int, *, public: bool = False) -> bytes | None:
             body.close()
 
     return await _call("read a file", read)
+
+
+async def list_files(
+    *, after: str | None = None, limit: int = 1000, public: bool = False
+) -> list[ListedFile]:
+    """The bucket's files whose keys come after `after` (from the first if
+    None), in the store's order, `limit` (1 to 10,000) at most. Fewer than
+    `limit` is the end; else ask again after the last one's key. Every file is
+    in it, the ones put there by hand too; a file still being sent in parts
+    isn't, as it isn't a file yet."""
+    if not 1 <= limit <= MAX_LIST:
+        raise ValueError(f"list_files's limit is 1 to {MAX_LIST}.")
+    if after is not None:
+        _check_stored_key(after)
+    client, bucket, _ = _configured(public)
+
+    def read() -> list[ListedFile]:
+        found: list[ListedFile] = []
+        start = after
+        while len(found) < limit:
+            asked: dict[str, Any] = {"Bucket": bucket, "MaxKeys": min(1000, limit - len(found))}
+            if start is not None:
+                asked["StartAfter"] = start
+            answer = client.list_objects_v2(**asked)
+            page = [
+                ListedFile(
+                    str(item["Key"]), int(item["Size"]), str(item["ETag"]), item["LastModified"]
+                )
+                for item in answer.get("Contents", [])
+            ]
+            found.extend(page)
+            if not answer.get("IsTruncated") or not page:
+                break
+            start = page[-1].key
+        return found
+
+    return await _call("list the files", read)
+
+
+async def read_range(
+    key: str, start: int, length: int, *, public: bool = False, etag: str | None = None
+) -> bytes | None:
+    """`length` bytes of the file at `key` from byte `start` (0 is the first):
+    fewer at its end, none past it. None if there's nothing at `key`, or, with
+    `etag`, if what's there is another file by now, so one read in pieces is
+    never half of each. Any key `list_files` answers."""
+    _check_stored_key(key)
+    if start < 0 or length < 1:
+        raise ValueError("read_range's start is 0 or more, and its length at least 1.")
+    client, bucket, _ = _configured(public)
+    asked: dict[str, Any] = {
+        "Bucket": bucket,
+        "Key": key,
+        "Range": f"bytes={start}-{start + length - 1}",
+    }
+    if etag is not None:
+        asked["IfMatch"] = etag
+
+    def read() -> bytes | None:
+        try:
+            answer = client.get_object(**asked)
+        except ClientError as error:
+            if _code(error) in _MISSING | _CHANGED:
+                return None
+            if _code(error) == "InvalidRange":
+                return b""  # past the end, or a file with nothing in it
+            raise
+        body = answer["Body"]
+        try:
+            return bytes(body.read(length))
+        finally:
+            body.close()
+
+    return await _call("read a file", read)
+
+
+async def put_back(file: StoredFile, data: BinaryIO, *, public: bool = False) -> None:
+    """Stores `data` at `file.key` with the type and download header `head`
+    said it had: how a copy of the site's files goes back (decision 0126), and
+    nothing else. Unlike `put` it takes any key `list_files` answers and a file
+    over STORAGE_MAX_BYTES, since the site already held it. An inline type
+    whose bytes don't match is stored as a download, never inline (SPEC 15)."""
+    _check_stored_key(file.key)
+    body, _, head = _source(data)
+    test = INLINE_IMAGES.get(file.content_type)
+    inline = file.inline and test is not None and test(head)
+    client, bucket, _ = _configured(public)
+    extra = {
+        "ContentType": file.content_type,
+        "ContentDisposition": "inline" if inline else _attachment(file.filename),
+    }
+    await _call("put a file back", client.upload_fileobj, body, bucket, file.key, ExtraArgs=extra)
 
 
 def public_url(key: str) -> str:

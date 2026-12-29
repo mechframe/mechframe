@@ -22,6 +22,8 @@ sent from the browser straight to the bucket. Hook 12 (decision 0082):
 `entitlements`, one lock a module puts on a thing and whichever module sold or
 granted the way in opens, and `require_access`, the route dependency for it.
 `people` (decision 0105): accounts and roles as a module may read them.
+Hook 13 (decision 0126): `recovery`, what makes a database restored from a
+copy safe to start the site on.
 """
 
 from kernel import (
@@ -40,6 +42,7 @@ from kernel import (
     notifications,
     people,
     privacy,
+    recovery,
     refs,
     search,
     seed,
@@ -110,6 +113,7 @@ __all__ = [
     "privacy",
     "public",
     "rate_limit",
+    "recovery",
     "refs",
     "require_access",
     "require_module",

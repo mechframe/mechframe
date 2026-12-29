@@ -188,7 +188,7 @@
       "name": "Care: keep live sites safe",
       "goal": "docs/plans/module-roadmap.md",
       "items": [
-        {"name": "backups", "status": "todo"},
+        {"name": "backups", "status": "review", "prs": [335], "decisions": ["0126"], "note": "Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on; the module's backend and its admin page follow"},
         {"name": "mail-log", "status": "todo"},
         {"name": "revisions", "status": "todo"}
       ]

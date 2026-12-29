@@ -918,11 +918,11 @@
    "gate": "",
    "step_order": 1,
    "step": "backups",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "review",
+   "status_label": "In review",
+   "prs": "#335",
+   "decisions": "0126",
+   "note": "Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on; the module's backend and its admin page follow"
   },
   {
    "milestone": "After v1.0",

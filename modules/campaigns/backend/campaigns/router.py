@@ -123,6 +123,14 @@ async def resend_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
 # --- the emails -------------------------------------------------------------------------------
 
 
+@router.delete("/admin/hold", status_code=204)
+async def go_on(user: Any = Depends(EMAILS), db: AsyncSession = Depends(get_db)) -> Response:
+    """Go on: newsletters may send again after a restore. No error when nothing is on hold."""
+    await service.go_on(db, by=user.id)
+    await db.commit()
+    return Response(status_code=204)
+
+
 @router.get("/admin/emails", response_model=CampaignEmailsPage, dependencies=[Depends(EMAILS)])
 async def list_emails(
     status: EmailTab = "all",
@@ -199,7 +207,8 @@ async def send_email(
     user: Any = Depends(EMAILS),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Now, or scheduled for `at`; 409 without the postal address or anyone subscribed."""
+    """Now, or scheduled for `at`; 409 on hold after a restore, without the
+    postal address or with nobody subscribed."""
     row = await service.send(db, email_id, body.at, by=user.id)
     shown = await service.full(db, row)
     await db.commit()

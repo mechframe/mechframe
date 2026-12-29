@@ -265,6 +265,7 @@ _SEED = [
     "(gen_random_uuid(), '00000000-0000-0000-0000-00000000000b', "
     "'00000000-0000-0000-0000-00000000000a', 'rae@example.com', now())",
     "INSERT INTO campaigns_webhook_seen (id, seen_at) VALUES ('resend:msg_1', now())",
+    "INSERT INTO campaigns_hold (id, copied_at, since) VALUES (1, now(), now())",
     "INSERT INTO discography_release (id, version, kind, title, slug, year, artist_line, "
     "cover_id, created_at, updated_at, status, published_at) VALUES "
     "('00000000-0000-0000-0000-00000000000c', 1, 'album', 'Catalyst', 'catalyst', 2026, "

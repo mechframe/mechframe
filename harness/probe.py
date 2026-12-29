@@ -635,6 +635,16 @@ async def delete_user_data(db: AsyncSession, subject: privacy.Subject) -> None:
     event.listen(db.sync_session, "after_commit", lambda _: DELETED.append(deleted), once=True)
 
 
+# --- hook 13, after a restore ----------------------------------------------------------------
+
+
+async def settle(db: AsyncSession, copied_at: datetime) -> list[str]:
+    """Changes nothing, and answers what it was given: the copy's time, and
+    that the database it reads is the restored one."""
+    notes = await db.scalar(select(func.count()).select_from(ProbeNote))
+    return [f"The probe holds {notes} notes from a copy made at {copied_at.isoformat()}."]
+
+
 # --- hook 8, dashboard cards ----------------------------------------------------------------
 
 #: Who sees the probe's step and item: an admin, not an editor.
@@ -732,6 +742,7 @@ MODULES = (
         csp=CSP,
         export_user_data=export_user_data,
         delete_user_data=delete_user_data,
+        settle=settle,
         attention=ATTENTION,
         setup=SETUP,
     ),
