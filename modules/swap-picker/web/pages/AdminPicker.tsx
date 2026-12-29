@@ -331,6 +331,7 @@ function Editor({ at, offers, types, manages, publishes }: EditorProps) {
                 colors={offers.colors}
                 types={types}
                 problems={wrong}
+                readOnly={!edits}
                 open={open}
                 onOpen={setOpen}
                 onChange={(choices) => {

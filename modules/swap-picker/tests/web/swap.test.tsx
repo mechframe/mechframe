@@ -354,6 +354,7 @@ describe("the editor", () => {
     edit(staff(MANAGE));
     expect(await screen.findByText("This picker is on the site")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Title" })).toBeDisabled();
+    expect(screen.getAllByRole("textbox", { name: "Allergen line" })).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Take it down" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Take it down" }));
     await waitFor(() => {
@@ -370,6 +371,9 @@ describe("the editor", () => {
     expect(await screen.findByText("You can put this picker live, not edit it")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Title" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Delete this picker" })).not.toBeInTheDocument();
+    // Every choice stands open to read: nothing to press, and nothing kept behind a press.
+    expect(screen.getAllByRole("textbox", { name: "Allergen line" }).map((each) => (each as HTMLTextAreaElement).value)).toEqual(["Contains oats and sesame.", "Contains rye."]);
+    for (const name of [/^(Edit|Close) /, /^Move /, "Remove Oat base", "Remove Rye base", "Add a choice"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Put it live" })).toBeEnabled();
     expect(called(sent, "GET", ABOUT)).toHaveLength(0);
   });

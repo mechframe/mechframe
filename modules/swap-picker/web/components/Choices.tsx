@@ -21,13 +21,15 @@ export type ChoicesProps = {
   /** The types a choice may be, none while no feature that's on offers any. */
   types: readonly SwapThingType[];
   problems: Problems;
+  /** There to read, not to change: every choice stands open, with no button that changes one. */
+  readOnly: boolean;
   /** The keys of the choices open to edit. */
   open: ReadonlySet<string>;
   onOpen: (open: ReadonlySet<string>) => void;
   onChange: (choices: ChoiceForm[]) => void;
 };
 
-export function Choices({ choices, renders, colors, types, problems, open, onOpen, onChange }: ChoicesProps) {
+export function Choices({ choices, renders, colors, types, problems, readOnly, open, onOpen, onChange }: ChoicesProps) {
   const id = useId();
   const adder = useRef<HTMLButtonElement>(null);
   const full = choices.length >= MAX_CHOICES;
@@ -45,7 +47,7 @@ export function Choices({ choices, renders, colors, types, problems, open, onOpe
         <ol aria-label="Choices">
           {choices.map((choice, index) => {
             const called = choice.name.trim() || `Choice ${String(index + 1)}`;
-            const isOpen = open.has(choice.key);
+            const isOpen = readOnly || open.has(choice.key);
             const wrong = problems.each[choice.key];
             const parts = `${id}-${choice.key}`;
             const lacks = [choice.picture ? "" : "no picture yet", choice.allergens.text.trim() ? "" : "no allergen line yet"].filter(Boolean);
@@ -57,48 +59,50 @@ export function Choices({ choices, renders, colors, types, problems, open, onOpe
                     <span className="mf-swap-strong">{called}</span>
                     {wrong && !isOpen ? <span className="mf-field-error">Something here needs fixing.</span> : lacks.length ? <span className="mf-swap-hint">{`${index === 0 ? "Picked first. " : ""}Has ${lacks.join(" and ")}.`}</span> : index === 0 ? <span className="mf-swap-hint">Picked first.</span> : null}
                   </span>
-                  <div className="mf-swap-actions">
-                    <Button
-                      size="small"
-                      aria-expanded={isOpen}
-                      aria-controls={parts}
-                      aria-label={isOpen ? `Close ${called}` : `Edit ${called}`}
-                      onClick={() => {
-                        flip(choice.key, !isOpen);
-                      }}
-                    >
-                      {isOpen ? "Close" : "Edit"}
-                    </Button>
-                    <Button
-                      size="small"
-                      icon="chevron-down"
-                      className="mf-swap-up"
-                      aria-label={`Move ${called} up`}
-                      disabled={index === 0}
-                      onClick={() => {
-                        onChange(moved(choices, index, index - 1));
-                      }}
-                    />
-                    <Button
-                      size="small"
-                      icon="chevron-down"
-                      aria-label={`Move ${called} down`}
-                      disabled={index === choices.length - 1}
-                      onClick={() => {
-                        onChange(moved(choices, index, index + 1));
-                      }}
-                    />
-                    <Button
-                      size="small"
-                      icon="close"
-                      aria-label={`Remove ${called}`}
-                      onClick={() => {
-                        onChange(choices.filter((each) => each.key !== choice.key));
-                        // The row goes with its button: focus lands on Add, not on nothing.
-                        adder.current?.focus();
-                      }}
-                    />
-                  </div>
+                  {readOnly ? null : (
+                    <div className="mf-swap-actions">
+                      <Button
+                        size="small"
+                        aria-expanded={isOpen}
+                        aria-controls={parts}
+                        aria-label={isOpen ? `Close ${called}` : `Edit ${called}`}
+                        onClick={() => {
+                          flip(choice.key, !isOpen);
+                        }}
+                      >
+                        {isOpen ? "Close" : "Edit"}
+                      </Button>
+                      <Button
+                        size="small"
+                        icon="chevron-down"
+                        className="mf-swap-up"
+                        aria-label={`Move ${called} up`}
+                        disabled={index === 0}
+                        onClick={() => {
+                          onChange(moved(choices, index, index - 1));
+                        }}
+                      />
+                      <Button
+                        size="small"
+                        icon="chevron-down"
+                        aria-label={`Move ${called} down`}
+                        disabled={index === choices.length - 1}
+                        onClick={() => {
+                          onChange(moved(choices, index, index + 1));
+                        }}
+                      />
+                      <Button
+                        size="small"
+                        icon="close"
+                        aria-label={`Remove ${called}`}
+                        onClick={() => {
+                          onChange(choices.filter((each) => each.key !== choice.key));
+                          // The row goes with its button: focus lands on Add, not on nothing.
+                          adder.current?.focus();
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
                 <div id={parts} hidden={!isOpen}>
                   {isOpen ? (
@@ -126,20 +130,22 @@ export function Choices({ choices, renders, colors, types, problems, open, onOpe
         </p>
       ) : null}
       {/* Not `disabled` at the limit: focus may be on it. */}
-      <Button
-        ref={adder}
-        icon="plus"
-        aria-disabled={full || undefined}
-        onClick={() => {
-          if (full) return;
-          const made = newChoice();
-          onChange([...choices, made]);
-          flip(made.key, true);
-        }}
-      >
-        Add a choice
-      </Button>
-      {full ? <p className="mf-swap-hint">{`A picker holds ${String(MAX_CHOICES)} at most.`}</p> : null}
+      {readOnly ? null : (
+        <Button
+          ref={adder}
+          icon="plus"
+          aria-disabled={full || undefined}
+          onClick={() => {
+            if (full) return;
+            const made = newChoice();
+            onChange([...choices, made]);
+            flip(made.key, true);
+          }}
+        >
+          Add a choice
+        </Button>
+      )}
+      {full && !readOnly ? <p className="mf-swap-hint">{`A picker holds ${String(MAX_CHOICES)} at most.`}</p> : null}
     </fieldset>
   );
 }
