@@ -299,6 +299,47 @@ describe("the editor", () => {
     expect(await json(called(sent, "POST", `${ONE}/publish`))).toEqual({});
   });
 
+  it("holds the fields while a new episode is being made, since its page is drawn afresh from the answer", async () => {
+    let answer = () => {};
+    const made = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    routed({
+      [LIST]: { status: 200, body: { items: [], next_cursor: null } },
+      "POST /api/episodes/admin/episodes": async () => {
+        await made;
+        return { status: 201, body: episode() };
+      },
+      [`POST ${ONE}/publish`]: { status: 500, body: { type: "urn:mechframe:problem:kernel.internal", title: "Broken", status: 500, code: "kernel.internal" } },
+      [`GET ${ONE}`]: { status: 200, body: episode() },
+    });
+    const { router } = renderApp({ path: "/admin/episodes/new", modules: [episodes], session: editor });
+    await userEvent.type(await screen.findByRole("textbox", { name: "YouTube link" }), WATCH);
+    await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "Banana bread");
+    expect(screen.getByRole("textbox", { name: "Summary" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    expect(screen.getByRole("textbox", { name: "Summary" })).toBeDisabled();
+    answer();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/admin/episodes/${ID}`);
+    });
+    expect(await screen.findByRole("textbox", { name: "Summary" })).toBeEnabled();
+  });
+
+  it("gives the fields back when a new episode couldn't be made", async () => {
+    routed({
+      [LIST]: { status: 200, body: { items: [], next_cursor: null } },
+      "POST /api/episodes/admin/episodes": { status: 422, body: { type: "urn:mechframe:problem:episodes.slug_taken", title: "Refused", status: 422, code: "episodes.slug_taken", errors: { slug: ["Another episode has this address."] } } },
+    });
+    renderApp({ path: "/admin/episodes/new", modules: [episodes], session: editor });
+    await userEvent.type(await screen.findByRole("textbox", { name: "YouTube link" }), WATCH);
+    await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "Banana bread");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Another episode has this address.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Title" })).toBeEnabled();
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Banana bread");
+  });
+
   it("marks what's missing before anything is sent", async () => {
     const sent = routed({ [LIST]: { status: 200, body: { items: [], next_cursor: null } } });
     renderApp({ path: "/admin/episodes/new", modules: [episodes], session: editor });
@@ -385,12 +426,17 @@ describe("the editor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     const asking = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
     expect(within(asking).getByText("Theirs")).toBeInTheDocument();
+    // What it asks about is what the fields said, so they hold still until it's answered.
+    expect(screen.getByRole("textbox", { name: "Summary" })).toBeDisabled();
     await userEvent.click(within(asking).getByRole("radio", { name: "Keep mine" }));
     await userEvent.click(within(asking).getByRole("button", { name: "Save with these choices" }));
     await waitFor(() => {
       expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(2);
     });
     expect(await json(sent.filter((each) => each.method === "PATCH")[1])).toEqual({ version: 2, title: "Mine" });
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Summary" })).toBeEnabled();
+    });
   });
 
   it("saves yours on top of theirs with nothing to ask when you changed different fields", async () => {

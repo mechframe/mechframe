@@ -166,10 +166,18 @@
   color: var(--mf-color-text-muted);
 }
 
-.mf-episodes-editor {
+.mf-episodes-editor,
+.mf-episodes-fields {
   display: grid;
   gap: var(--mf-space-5);
+  min-width: 0;
   max-width: 40rem;
+}
+
+.mf-episodes-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .mf-episodes-part {

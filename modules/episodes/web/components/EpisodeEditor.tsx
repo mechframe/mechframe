@@ -60,6 +60,11 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
   const [refused, setRefused] = useState<unknown>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [busy, setBusy] = useState(false);
+  // While a new episode is being made the fields hold still: its page is drawn afresh from the
+  // answer, which wouldn't have what was typed meanwhile. So do they while SaveConflict asks
+  // about what they say.
+  const [making, setMaking] = useState(false);
+  const held = making || conflict !== null;
   const [open, setOpen] = useState<"picture" | "about" | "delete" | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [at, setAt] = useState("");
@@ -145,6 +150,7 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
 
   async function act(what: () => Promise<unknown>, done?: string) {
     setBusy(true);
+    setMaking(saved === null);
     try {
       await what();
       if (done) toast({ tone: "success", text: done });
@@ -155,6 +161,7 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
       }
     } finally {
       setBusy(false);
+      setMaking(false);
     }
   }
 
@@ -239,118 +246,121 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
             }}
           />
         ) : null}
-        <Field label={LABELS.video_url} hint={linkWords(form.video_url)} error={errorOf("video_url")}>
-          <Input
-            type="url"
-            inputMode="url"
-            value={form.video_url}
-            maxLength={500}
-            onChange={(event) => {
-              set("video_url", event.target.value);
-            }}
-          />
-        </Field>
-        <Field label={LABELS.title} error={errorOf("title")}>
-          <Input
-            value={form.title}
-            maxLength={MAX_TITLE}
-            onChange={(event) => {
-              set("title", event.target.value);
-            }}
-          />
-        </Field>
-        <Field label={LABELS.date} hint="The day it came out. The list runs newest first." error={errorOf("date")}>
-          <Input
-            type="date"
-            value={form.date}
-            onChange={(event) => {
-              set("date", event.target.value);
-            }}
-          />
-        </Field>
-        <Field label={LABELS.summary} hint="A few words under the player, and what a search engine shows." error={errorOf("summary")}>
-          <TextArea
-            value={form.summary}
-            rows={5}
-            maxLength={MAX_SUMMARY}
-            onChange={(event) => {
-              set("summary", event.target.value);
-            }}
-          />
-        </Field>
-        {types.length > 0 || form.about ? (
-          <div className="mf-episodes-part" role="group" aria-labelledby={`${id}-about`}>
-            <p id={`${id}-about`} className="mf-episodes-part-label">
-              {LABELS.about}
+        <fieldset className="mf-episodes-fields" disabled={held}>
+          <legend className="mf-visually-hidden">The episode</legend>
+          <Field label={LABELS.video_url} hint={linkWords(form.video_url)} error={errorOf("video_url")}>
+            <Input
+              type="url"
+              inputMode="url"
+              value={form.video_url}
+              maxLength={500}
+              onChange={(event) => {
+                set("video_url", event.target.value);
+              }}
+            />
+          </Field>
+          <Field label={LABELS.title} error={errorOf("title")}>
+            <Input
+              value={form.title}
+              maxLength={MAX_TITLE}
+              onChange={(event) => {
+                set("title", event.target.value);
+              }}
+            />
+          </Field>
+          <Field label={LABELS.date} hint="The day it came out. The list runs newest first." error={errorOf("date")}>
+            <Input
+              type="date"
+              value={form.date}
+              onChange={(event) => {
+                set("date", event.target.value);
+              }}
+            />
+          </Field>
+          <Field label={LABELS.summary} hint="A few words under the player, and what a search engine shows." error={errorOf("summary")}>
+            <TextArea
+              value={form.summary}
+              rows={5}
+              maxLength={MAX_SUMMARY}
+              onChange={(event) => {
+                set("summary", event.target.value);
+              }}
+            />
+          </Field>
+          {types.length > 0 || form.about ? (
+            <div className="mf-episodes-part" role="group" aria-labelledby={`${id}-about`}>
+              <p id={`${id}-about`} className="mf-episodes-part-label">
+                {LABELS.about}
+              </p>
+              <p>{form.about ? aboutWords(form.about) : "Nothing yet. Pick what the video is about, and each page links to the other."}</p>
+              {form.about && form.about.state !== "live" ? <p className="mf-episodes-hint">The episode&rsquo;s page doesn&rsquo;t show the link{form.about.state === "gone" ? "." : " until it's live."}</p> : null}
+              <div className="mf-episodes-actions">
+                {types.length > 0 ? (
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setOpen("about");
+                    }}
+                  >
+                    {form.about ? "Change what it's about" : "Choose what it's about"}
+                  </Button>
+                ) : null}
+                {form.about ? (
+                  <Button
+                    size="small"
+                    aria-label="Clear what it's about"
+                    onClick={() => {
+                      set("about", null);
+                    }}
+                  >
+                    Clear
+                  </Button>
+                ) : null}
+              </div>
+              {errorOf("about") ? <p className="mf-field-error">{errorOf("about")}</p> : null}
+            </div>
+          ) : null}
+          <div className="mf-episodes-part" role="group" aria-labelledby={`${id}-picture`}>
+            <p id={`${id}-picture`} className="mf-episodes-part-label">
+              {LABELS.picture}
             </p>
-            <p>{form.about ? aboutWords(form.about) : "Nothing yet. Pick what the video is about, and each page links to the other."}</p>
-            {form.about && form.about.state !== "live" ? <p className="mf-episodes-hint">The episode&rsquo;s page doesn&rsquo;t show the link{form.about.state === "gone" ? "." : " until it's live."}</p> : null}
+            {form.picture ? <Shown image={form.picture} sizes="320px" className="mf-episodes-picture" /> : null}
+            <p className="mf-episodes-hint">{form.picture ? "Shown behind Play and in the list." : "Optional. With none, the player is a plain tile until someone presses Play."}</p>
             <div className="mf-episodes-actions">
-              {types.length > 0 ? (
+              <Button
+                size="small"
+                icon="upload"
+                onClick={() => {
+                  setOpen("picture");
+                }}
+              >
+                {form.picture ? "Change picture" : "Add a picture"}
+              </Button>
+              {form.picture ? (
                 <Button
                   size="small"
+                  aria-label="Remove the picture"
                   onClick={() => {
-                    setOpen("about");
+                    set("picture", null);
                   }}
                 >
-                  {form.about ? "Change what it's about" : "Choose what it's about"}
-                </Button>
-              ) : null}
-              {form.about ? (
-                <Button
-                  size="small"
-                  aria-label="Clear what it's about"
-                  onClick={() => {
-                    set("about", null);
-                  }}
-                >
-                  Clear
+                  Remove
                 </Button>
               ) : null}
             </div>
-            {errorOf("about") ? <p className="mf-field-error">{errorOf("about")}</p> : null}
+            {errorOf("picture") ? <p className="mf-field-error">{errorOf("picture")}</p> : null}
           </div>
-        ) : null}
-        <div className="mf-episodes-part" role="group" aria-labelledby={`${id}-picture`}>
-          <p id={`${id}-picture`} className="mf-episodes-part-label">
-            {LABELS.picture}
-          </p>
-          {form.picture ? <Shown image={form.picture} sizes="320px" className="mf-episodes-picture" /> : null}
-          <p className="mf-episodes-hint">{form.picture ? "Shown behind Play and in the list." : "Optional. With none, the player is a plain tile until someone presses Play."}</p>
-          <div className="mf-episodes-actions">
-            <Button
-              size="small"
-              icon="upload"
-              onClick={() => {
-                setOpen("picture");
+          <Field label={LABELS.slug} hint={form.slug ? episodePath(form.slug) : "Made from the title."} error={errorOf("slug")}>
+            <Input
+              value={form.slug}
+              maxLength={MAX_SLUG}
+              onChange={(event) => {
+                setSlugTyped(true);
+                set("slug", event.target.value);
               }}
-            >
-              {form.picture ? "Change picture" : "Add a picture"}
-            </Button>
-            {form.picture ? (
-              <Button
-                size="small"
-                aria-label="Remove the picture"
-                onClick={() => {
-                  set("picture", null);
-                }}
-              >
-                Remove
-              </Button>
-            ) : null}
-          </div>
-          {errorOf("picture") ? <p className="mf-field-error">{errorOf("picture")}</p> : null}
-        </div>
-        <Field label={LABELS.slug} hint={form.slug ? episodePath(form.slug) : "Made from the title."} error={errorOf("slug")}>
-          <Input
-            value={form.slug}
-            maxLength={MAX_SLUG}
-            onChange={(event) => {
-              setSlugTyped(true);
-              set("slug", event.target.value);
-            }}
-          />
-        </Field>
+            />
+          </Field>
+        </fieldset>
         <div className="mf-episodes-actions">
           <Button ref={saveButton} type="submit" variant="primary" disabled={busy || !dirty}>
             {live ? "Update" : "Save"}
