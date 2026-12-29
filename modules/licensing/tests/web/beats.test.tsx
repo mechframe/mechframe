@@ -221,6 +221,24 @@ describe("the beat editor", () => {
     });
   });
 
+  it("puts the question away when theirs is kept for all of it, with nothing left to send", async () => {
+    let reads = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: (reads += 1) === 1 ? beat() : beat({ version: 4, title: "Night Drive (theirs)" }) }),
+      [`PATCH ${ONE}`]: problem(409, "licensing.changed", "Someone saved this beat."),
+    });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), " (mine)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    await userEvent.click(within(asked).getByRole("radio", { name: /theirs/i }));
+    await userEvent.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Saved by someone else since you opened it" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Night Drive (theirs)");
+    expect(calls(sent, "PATCH", ONE)).toHaveLength(1);
+  });
+
   it("keeps their change and yours when they're to different fields, without asking", async () => {
     let reads = 0;
     let saves = 0;

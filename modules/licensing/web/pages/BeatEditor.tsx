@@ -255,7 +255,11 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
       return data;
     }
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      // Theirs kept for every field: nothing to send, and the question is answered.
+      setConflict(null);
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(WORK, { params: { path: { work_id: onto.id } }, body: { version: onto.version, ...body(from, sent, sells) } });
       if (!data) throw new Error("The site answered without the beat.");
