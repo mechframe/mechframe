@@ -1,0 +1,83 @@
+{
+  "id": "nutrition-facts",
+  "name": "Nutrition facts",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "content",
+  "summary": "What's in one serving, in the US label's format: typed in, rounded for visitors, each source and estimate marked.",
+  "use_when": [
+    "The site shows food and wants what's in one serving beside it, in the US Nutrition Facts format",
+    "The numbers are worked out elsewhere (a lab, a product's label, a food database) and typed in",
+    "Each version of a dish or product needs its own numbers"
+  ],
+  "avoid_when": [
+    "The numbers should be worked out from a recipe's ingredients: no field holds one",
+    "It's the label printed on packaged food, which the law sets the rules for; a panel on a page isn't one",
+    "The site's visitors expect another country's format (per 100 g, kilojoules, salt)"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.12",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "nutrition-facts.panel.manage",
+      "description": "Edit draft nutrition panels, and take one down",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "nutrition-facts.panel.publish",
+      "description": "Put a nutrition panel live, and change one that's live",
+      "default_roles": []
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/nutrition-facts",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/nutrition-facts",
+      "/admin/nutrition-facts/:id"
+    ]
+  },
+  "tables": [
+    "nutrition_facts_panel"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [
+    {
+      "key": "nutrition-facts.panel",
+      "label": "Nutrition panel",
+      "lifecycle": true,
+      "search": false,
+      "taxonomy": []
+    }
+  ],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (2026-12-29)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

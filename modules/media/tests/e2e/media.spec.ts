@@ -107,17 +107,30 @@ test("a big video goes to the bucket in parts, one cut off is sent again, and it
   const editor = await makeUser(page.request, "media", { totp: true, roles: ["member", "editor"] });
   await signInTo(page, editor, "/admin/media?tab=video");
 
+  // The second try is held until the note has been read: left alone it's there for a second or so,
+  // which a look a second on a busy machine can miss.
+  let read = () => {};
+  const noteRead = new Promise<void>((resolve) => {
+    read = resolve;
+  });
   const sent: string[] = [];
   await page.route(/\/e2e-public\/media\/.*partNumber=/, async (route) => {
     const number = new URL(route.request().url()).searchParams.get("partNumber") ?? "";
     sent.push(number);
-    if (number === "2" && sent.filter((each) => each === "2").length === 1) await route.abort("connectionreset");
-    else await route.continue();
+    if (number === "2" && sent.filter((each) => each === "2").length === 1) {
+      await route.abort("connectionreset");
+      return;
+    }
+    if (number === "2") await noteRead;
+    await route.continue();
   });
 
   const title = `The whole set ${randomBytes(4).toString("hex")}`;
   await page.getByLabel("Upload a video").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: padded(await recordWebm(page)) });
-  await expect(page.getByText("Connection dropped. Trying again.")).toBeVisible({ timeout: 45_000 });
+  const note = page.getByText("Connection dropped. Trying again.");
+  await expect(note).toBeVisible({ timeout: 45_000 });
+  read();
+  await expect(note).toBeHidden({ timeout: 45_000 });
   const video = page.getByRole("button", { name: new RegExp(`^\\d+:\\d\\d ${title}\\.webm No captions, ${title}$`) });
   await expect(video).toBeVisible({ timeout: 60_000 });
   expect([...sent].sort()).toEqual(["1", "2", "2"]);

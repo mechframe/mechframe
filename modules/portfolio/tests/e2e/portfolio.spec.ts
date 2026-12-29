@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
+import { THEMES, axe, drawPng, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
 const WIDTHS = [
   { width: 1440, height: 900 },
@@ -194,3 +194,35 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await visitor.close();
   });
 }
+
+// The piece's reads are stood in, as above; the photo really goes to the library.
+test("a new photo, described as it's placed, leaves what's typed in the editor alone", async ({ page }) => {
+  const editor = await makeUser(page.request, "portfolio-photo", { totp: true, roles: ["member", "editor"] });
+  const tag = randomBytes(4).toString("hex");
+  const { draft } = standIn(tag, { slug: `paintings-${tag}`, label: `Paintings ${tag}` });
+  const saved: string[] = [];
+  await page.route(/\/api\/portfolio\/admin\/pieces(\?.*)?$/, (route) => route.fulfill({ json: { items: [draft], next_cursor: null, no_artist: 1 } }));
+  await page.route(`**/api/portfolio/admin/pieces/${draft.id}`, async (route) => {
+    if (route.request().method() === "PATCH") saved.push(route.request().postData() ?? "");
+    await route.fulfill({ json: draft });
+  });
+  await signInTo(page, editor, `/admin/portfolio/${draft.id}`);
+  const about = page.getByRole("textbox", { name: "About the piece" });
+  await expect(about).toHaveValue(draft.about);
+  await about.fill("Typed, not saved.");
+  let loads = 0;
+  page.on("load", () => {
+    loads += 1;
+  });
+  await page.getByRole("button", { name: "Change picture" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose the piece's picture" });
+  await picker.getByLabel("Upload an image").setInputFiles({ name: "harbour.png", mimeType: "image/png", buffer: await drawPng(page, 64) });
+  await picker.getByRole("textbox", { name: "Alt text: what's in the picture, for screen readers" }).fill(`Boats ${tag}`);
+  await picker.getByRole("button", { name: "Place it" }).click();
+  await expect(page.getByRole("img", { name: `Boats ${tag}` })).toBeVisible();
+  await expect(picker).toBeHidden();
+  await expect(about).toHaveValue("Typed, not saved.");
+  await expect(page).toHaveURL(new RegExp(`/admin/portfolio/${draft.id}$`));
+  expect(loads).toBe(0);
+  expect(saved).toEqual([]);
+});

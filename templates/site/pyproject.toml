@@ -86,5 +86,5 @@ warn_redundant_casts = true
 show_error_codes = true
 
 [[tool.mypy.overrides]]
-module = ["alembic.*", "boto3.*", "botocore.*", "asyncpg.*"]
+module = ["alembic.*", "boto3.*", "botocore.*", "asyncpg.*", "authlib.*"]
 ignore_missing_imports = true

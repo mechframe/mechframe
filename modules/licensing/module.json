@@ -1,0 +1,164 @@
+{
+  "id": "licensing",
+  "name": "Licensing",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "commerce",
+  "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",
+  "use_when": [
+    "The site sells beats or compositions under license tiers, some of them exclusive",
+    "Each sale needs an agreement the buyer accepts and anyone can check",
+    "Film, TV, ad and game makers ask for a license through a form"
+  ],
+  "avoid_when": [
+    "The files are sold outright with no usage terms: use shop with downloads",
+    "The seller has no agreement written by a lawyer: nothing sells until one is active",
+    "Sales have to pay several people out: shares are printed, never paid"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.11",
+    "modules": {
+      "payments": "^0.1.8",
+      "media": "^0.2",
+      "audio-player": "^0.1.2"
+    }
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "licensing.work.add",
+      "description": "Add beats, and edit, publish and withdraw their own",
+      "default_roles": []
+    },
+    {
+      "key": "licensing.work.manage",
+      "description": "Add, edit, publish and withdraw everyone's beats",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "licensing.tier.manage",
+      "description": "Set the licenses, their prices and their agreements",
+      "default_roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "licensing.license.read",
+      "description": "See every license sold, and open its files",
+      "default_roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "licensing.license.manage",
+      "description": "Resend, end and refund licenses",
+      "default_roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "licensing.request.manage",
+      "description": "See requests for a license and mark them answered",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "credit_line",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "The credit every agreement prints; empty for \"Produced by\" and the beat's makers"
+    }
+  ],
+  "env": [],
+  "routes": {
+    "api": "/api/licensing",
+    "public": [],
+    "member": [],
+    "admin": []
+  },
+  "tables": [
+    "licensing_work",
+    "licensing_file",
+    "licensing_tier",
+    "licensing_template",
+    "licensing_price",
+    "licensing_split",
+    "licensing_sale",
+    "licensing_license",
+    "licensing_request"
+  ],
+  "events": {
+    "emits": [
+      "licensing.license.issued",
+      "licensing.work.sold_exclusive",
+      "licensing.request.received"
+    ],
+    "listens": [
+      "payments.checkout.completed",
+      "payments.checkout.expired",
+      "payments.refund.issued",
+      "auth.user.verified"
+    ]
+  },
+  "slots": [],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [
+    {
+      "key": "licensing.license_issued",
+      "description": "A beat's license was sold",
+      "default": "both"
+    },
+    {
+      "key": "licensing.request_received",
+      "description": "Someone asked for a license",
+      "default": "both"
+    }
+  ],
+  "vocabularies": [
+    {
+      "key": "licensing_genre",
+      "label": "Genres",
+      "hierarchical": false
+    },
+    {
+      "key": "licensing_mood",
+      "label": "Moods",
+      "hierarchical": false
+    }
+  ],
+  "content_types": [
+    {
+      "key": "licensing.work",
+      "label": "Beat",
+      "lifecycle": true,
+      "search": false,
+      "taxonomy": [
+        "licensing_genre",
+        "licensing_mood"
+      ]
+    }
+  ],
+  "grants": [
+    "licensing.license"
+  ],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/licensing.md, 2026-12-28)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

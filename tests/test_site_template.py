@@ -444,6 +444,15 @@ def test_a_sites_mypy_sees_its_modules_public_surface(site_with_blog: Path) -> N
         assert found.returncode == 0, found.stdout + found.stderr
 
 
+def test_a_sites_mypy_passes_without_pythonpath(site_with_blog: Path) -> None:
+    """mypy takes a folder on `PYTHONPATH` for installed packages and says nothing
+    of the errors inside it, so with `backend` there the kernel's copy is never
+    reported on. In a terminal without it, or as `mypy backend`, it is: each
+    untyped package the kernel imports needs its line in the site's overrides."""
+    found = _run(site_with_blog, "-m", "mypy", env_extra={"PYTHONPATH": ""})
+    assert found.returncode == 0, found.stdout[-4000:] + found.stderr[-2000:]
+
+
 async def _jobs_named(url: str, name: str) -> int:
     import asyncpg
 
