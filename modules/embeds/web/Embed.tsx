@@ -108,14 +108,20 @@ export function EmbedFrame({ link, words = "" }: EmbedFrameProps) {
 }
 
 export function Embed({ link, words = "", facade = "once", poster }: EmbedProps) {
-  // The link the visitor played: a link put in its place doesn't play by itself (CodeRabbit on #127).
-  const [asked, setAsked] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
+  // A link put in the played one's place doesn't play by itself (CodeRabbit on #127), and neither
+  // does the played one put back (Codex on #321): each waits for a Play of its own.
+  const [current, setCurrent] = useState(link);
+  if (link !== current) {
+    setCurrent(link);
+    setAsked(false);
+  }
   // A withdrawn grant forgets the Play, so a later grant doesn't start it (CodeRabbit on #127).
   const { granted, grant } = useConsent("media");
   const [wasGranted, setWasGranted] = useState(granted);
   if (granted !== wasGranted) {
     setWasGranted(granted);
-    if (!granted) setAsked(null);
+    if (!granted) setAsked(false);
   }
   const found = recognise(link);
   if (!found) {
@@ -132,7 +138,7 @@ export function Embed({ link, words = "", facade = "once", poster }: EmbedProps)
       words={said}
       poster={poster}
       onPlay={() => {
-        setAsked(link);
+        setAsked(true);
         grant();
       }}
     />
@@ -140,10 +146,10 @@ export function Embed({ link, words = "", facade = "once", poster }: EmbedProps)
   return (
     <figure className={`mf-embed mf-embed--${found.shape}`}>
       <ConsentGate category="media" fallback={waiting}>
-        {facade === "always" && asked !== link ? (
+        {facade === "always" && !asked ? (
           waiting
         ) : (
-          <Frame className="mf-embed-player" found={found} words={said} src={playing(found, asked === link)} />
+          <Frame className="mf-embed-player" found={found} words={said} src={playing(found, asked)} />
         )}
       </ConsentGate>
       <figcaption className="mf-embed-caption">
