@@ -7,7 +7,8 @@
 - `licensing.sold_already` tells a buyer who paid for an exclusive someone else
   had first that the whole payment is on its way back.
 - `licensing.license_issued` and `licensing.request_received` are the
-  notifications of those keys, for staff, as each chose.
+  notifications of those keys, for staff, as each chose. `$about` and `$who`
+  are the beat and the name cut short, so a subject always fits.
 """
 
 from kernel import email
@@ -43,13 +44,13 @@ EMAILS: dict[str, email.Template] = {
         ),
     ),
     "licensing.license_issued": email.Template(
-        subject="$beat: a $tier license was sold",
+        subject="$about: a $tier license was sold",
         text="$buyer bought a $tier license for $beat: $price.\n\nLicense $license\n",
         html="<p>$buyer bought a $tier license for <strong>$beat</strong>: $price.</p>"
         "<p>License $license</p>",
     ),
     "licensing.request_received": email.Template(
-        subject="$name asks for a license: $beat",
+        subject="$who asks for a license: $about",
         text=(
             "$name ($email) asks for a license for $beat.\n\n"
             "For: $use\nCompany: $company\nProject: $project\nBudget: $budget\n\n$message\n\n"

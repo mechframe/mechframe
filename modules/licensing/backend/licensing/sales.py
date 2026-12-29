@@ -464,6 +464,7 @@ async def _issue(db: AsyncSession, sale: Sale, work: Work) -> License:
         "licensing.license_issued",
         {
             "beat": found.work_title,
+            "about": service.short(found.work_title, 120),
             "tier": found.terms["name"],
             "buyer": found.artist_name or "A buyer",
             "price": service.money(sale.amount, sale.currency),
@@ -713,13 +714,27 @@ async def holds(db: AsyncSession, subject: entitlements.Subject, license_id: uui
     )
 
 
-async def mine(db: AsyncSession, subject: entitlements.Subject) -> dict[str, Any]:
-    rows = await db.scalars(
-        select(License)
-        .where(_theirs(License, subject.user_id, subject.email))
-        .order_by(License.issued_at.desc(), License.id)
+async def mine(
+    db: AsyncSession, subject: entitlements.Subject, cursor: str | None
+) -> dict[str, Any]:
+    """The account's licenses, newest first."""
+    query = select(License).where(_theirs(License, subject.user_id, subject.email))
+    if cursor:
+        at, ident = service.after(cursor)
+        query = query.where(
+            or_(License.issued_at < at, (License.issued_at == at) & (License.id > ident))
+        )
+    rows = list(
+        await db.scalars(
+            query.order_by(License.issued_at.desc(), License.id).limit(service.PER_PAGE + 1)
+        )
     )
-    return {"items": [license_view(each) for each in rows]}
+    page = rows[: service.PER_PAGE]
+    more = len(rows) > service.PER_PAGE
+    return {
+        "items": [license_view(each) for each in page],
+        "next_cursor": service.cursor_of(page[-1].issued_at, page[-1].id) if more else None,
+    }
 
 
 # --- licenses, the admin's -------------------------------------------------------------------------
@@ -819,11 +834,19 @@ async def revoke(db: AsyncSession, license_id: uuid.UUID, *, by: uuid.UUID) -> L
     return found
 
 
-async def refund(db: AsyncSession, license_id: uuid.UUID, *, by: uuid.UUID) -> None:
-    """The whole payment sent back; the license ends when payments says it's done."""
+async def refund(db: AsyncSession, license_id: uuid.UUID, *, by: uuid.UUID) -> bool:
+    """The whole payment sent back; the license ends when payments says it's done.
+    False when the refund failed at once, so nothing is on its way."""
     sale, found = await _with_sale(db, license_id)
-    await payments.refund(db, str(sale.checkout_id), by=by)
-    audit.record(db, "licensing.license.refund", actor=by, target=(TYPE, found.id))
+    going = (await payments.refund(db, str(sale.checkout_id), by=by)).status != "failed"
+    audit.record(
+        db,
+        "licensing.license.refund",
+        actor=by,
+        target=(TYPE, found.id),
+        result="success" if going else "failed",
+    )
+    return going
 
 
 # --- requests --------------------------------------------------------------------------------------
@@ -872,7 +895,9 @@ async def ask(
         "licensing.request_received",
         {
             "beat": row.work_title,
+            "about": service.short(row.work_title, 120),
             "name": row.name,
+            "who": service.short(row.name, 80),
             "email": row.email,
             "use": USES[row.use],
             "company": row.company or "Not given",

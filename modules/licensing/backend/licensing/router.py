@@ -258,9 +258,11 @@ async def check_license(number: str, db: AsyncSession = Depends(get_db)) -> dict
 
 @router.get("/mine", response_model=MyLicenses)
 async def my_licenses(
-    user: Any = Depends(current_user), db: AsyncSession = Depends(get_db)
+    cursor: Cursor = None,
+    user: Any = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    return await sales.mine(db, entitlements.subject_of(user))
+    return await sales.mine(db, entitlements.subject_of(user), cursor)
 
 
 @router.post(
@@ -559,9 +561,17 @@ async def revoke_license(
 async def refund_license(
     license_id: uuid.UUID, user: Any = Depends(MANAGE), db: AsyncSession = Depends(get_db)
 ) -> dict[str, bool]:
-    """The whole payment sent back; the license ends once Stripe confirms it."""
-    await sales.refund(db, license_id, by=user.id)
+    """The whole payment sent back; the license ends once Stripe confirms it. 502
+    `licensing.refund_failed` when Stripe turns it down at once: ask again."""
+    going = await sales.refund(db, license_id, by=user.id)
+    # Kept even when it failed: the next goes to Stripe under a key of its own.
     await db.commit()
+    if not going:
+        raise Problem(
+            "licensing.refund_failed",
+            502,
+            "Stripe couldn't send the money back. Try again, or refund it in Stripe.",
+        )
     return {"started": True}
 
 

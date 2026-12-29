@@ -574,3 +574,73 @@ async def test_a_refund_job_run_twice_queues_its_next_try_once(
             await sales.give_back_again(db, sale.id, 1)
             await db.commit()
     assert await _queued(database, sale) == [2]
+
+
+async def test_the_longest_names_still_sell_and_tell_the_staff(browser: Browser) -> None:
+    # CodeRabbit on #319: the notice's subject was past the kernel's 255, so the
+    # license of someone who had paid was rolled back, on every try.
+    owner = await browser.ready()
+    title = unique("Long").ljust(199, "n") + "x"
+    beat = await browser.beat(title=title)
+    await browser.tier("basic", **{**TIERS["basic"], "name": "P" * 60})
+    sold = await browser.buy(beat["slug"])
+    asked = {
+        "work": beat["slug"],
+        "name": "G" * 200,
+        "email": "grace@example.test",
+        "use": "game",
+        "bot": {"website": "", "elapsed_ms": 9_000},
+    }
+    assert (await browser.http.post(f"{API}/requests", json=asked)).status_code == 202
+    await browser.run_jobs()
+    assert [each["beat"] for each in await browser.licenses(title)] == [title]
+    assert f"Your license for {title}" in [
+        each["subject"] for each in await browser.mail(sold.email)
+    ]
+    told = [
+        each["subject"] for each in await browser.mail(owner.email) if title[:40] in each["subject"]
+    ]
+    assert len(told) == 2
+    assert all(len(each) <= 255 for each in told)
+
+
+async def test_a_refund_that_fails_at_once_says_so_and_can_be_asked_again(browser: Browser) -> None:
+    # CodeRabbit on #319: staff were told it had started when nothing was on its way.
+    await browser.ready()
+    beat = await browser.beat()
+    await browser.buy(beat["slug"])
+    ident = (await browser.licenses(beat["title"]))[0]["id"]
+    sent = await browser.http.post("/api/_test/stripe", json={"trouble": ["failed_refund"]})
+    assert sent.status_code == 204, sent.text
+    refused = await browser.http.post(f"{ADMIN}/licenses/{ident}/refund")
+    assert code(refused) == (502, "licensing.refund_failed")
+    assert (await browser.licenses(beat["title"]))[0]["status"] == "active"
+    again = await browser.http.post(f"{ADMIN}/licenses/{ident}/refund")
+    assert (again.status_code, again.json()) == (200, {"started": True})
+    await browser.run_jobs()
+    # The failed one was kept, so the next went to Stripe under a key of its own.
+    assert [each["status"] for each in (await browser._made())["refunds"]] == [
+        "failed",
+        "succeeded",
+    ]
+    assert (await browser.licenses(beat["title"]))[0]["status"] == "revoked"
+
+
+async def test_an_accounts_licenses_come_a_page_at_a_time(
+    browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from licensing import service
+
+    await browser.ready()
+    monkeypatch.setattr(service, "PER_PAGE", 2)
+    buyer = browser.stranger()
+    person = await buyer.as_new()
+    titles = []
+    for _ in range(3):
+        beat = await browser.beat()
+        await browser.buy(beat["slug"], email=person.email)
+        titles.append(beat["title"])
+    assert len((await buyer.http.get(f"{API}/mine")).json()["items"]) == 2
+    assert await _walk(buyer, f"{API}/mine", "beat") == titles[::-1]
+    bad = await buyer.http.get(f"{API}/mine", params={"cursor": "nonsense"})
+    assert bad.status_code == 422

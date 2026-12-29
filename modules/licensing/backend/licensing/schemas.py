@@ -255,6 +255,7 @@ class MyLicense(Answer):
 
 class MyLicenses(Answer):
     items: list[MyLicense]
+    next_cursor: str | None
 
 
 class FileLink(Answer):

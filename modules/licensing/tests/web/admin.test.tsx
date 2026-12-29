@@ -331,6 +331,20 @@ describe("Licenses sold", () => {
     expect(screen.queryByRole("button", { name: "Refund" })).not.toBeInTheDocument();
   });
 
+  it("says a refund didn't go through, and leaves it to be asked again", async () => {
+    routed({
+      [`GET ${LICENSES}`]: list,
+      [`GET ${LICENSES}/${L}`]: { status: 200, body: license() },
+      [`POST ${LICENSES}/${L}/refund`]: problem(502, "licensing.refund_failed", "Stripe couldn't send the money back. Try again, or refund it in Stripe."),
+    });
+    open(`/admin/licensing/licenses/${L}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Refund" }));
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Refund this license?" })).getByRole("button", { name: "Refund $49.99" }));
+    expect(await screen.findByText(/Stripe couldn't send the money back/)).toBeInTheDocument();
+    expect(screen.queryByText(/The refund is on its way/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refund" })).toBeEnabled();
+  });
+
   it("offers no action to someone who may only read them", async () => {
     routed({ [`GET ${LICENSES}`]: list, [`GET ${LICENSES}/${L}`]: { status: 200, body: license({ exclusive: true, test: true, artist_name: null }) } });
     open(`/admin/licensing/licenses/${L}`, { ...owner, permissions: ["licensing.license.read"] });
