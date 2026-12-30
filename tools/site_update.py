@@ -389,11 +389,16 @@ class Live:
             raise Stop(
                 "The site's main moved while its checks ran, so nothing went live. Run it again."
             )
-        self.pages.enter()
-        before = self.pages.look()
         first = (site_pages.HEALTH, site_pages.HOME)
+        if self.own:
+            # A site's own change may be what puts it right, so it may be down now.
+            entered, before = self._look_first()
+            before = {**before, **dict.fromkeys(first, "")}
+        else:
+            self.pages.enter()
+            entered, before = True, self.pages.look()
         ill = {path: before[path] for path in first if before[path]}
-        if ill and not self.own:
+        if ill:
             return self._failed(
                 "The site wasn't well before the update, so it wasn't taken.",
                 list(site_pages.said(ill)),
@@ -411,12 +416,22 @@ class Live:
             # Its migrations may have run before it failed.
             self._remember(news)
             return self._failed("The host couldn't start it, so it never went live.")
+        if not entered:
+            self.pages.enter()
         wrong = self._watch(before)
         if not wrong:
             return self._well()
         if self.own:
             raise Stop(" ".join(["It's live, and it isn't well.", *site_pages.said(wrong)]))
         return self._back(before, wrong, news)
+
+    def _look_first(self) -> tuple[bool, dict[str, str]]:
+        """Whether the site let this in, and what's wrong with it now."""
+        try:
+            self.pages.enter()
+        except site_pages.WallError:
+            return False, {}
+        return True, self.pages.look()
 
     def _watch(self, before: dict[str, str]) -> dict[str, str]:
         """The pages that stopped answering, or none after WATCH seconds."""
@@ -558,10 +573,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         site: Path = args.site.resolve()
         if args.verb == "take":
             if args.own:
+                # Checked against the MechFrame this runs from, as an update is.
                 taken = Taken(
                     True,
                     "What's on main goes to the site's checks.",
-                    git(site, "rev-parse", "HEAD"),
+                    commit=git(site, "rev-parse", "HEAD"),
+                    mechframe=git(ROOT, "rev-parse", "HEAD"),
                 )
             else:
                 taken = take(site, ROOT, GitHub.here(), approve=args.approve.strip())

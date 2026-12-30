@@ -16,7 +16,7 @@ import pytest
 
 from tools import site_update
 from tools.site_issue import Note
-from tools.site_pages import HEALTH, HOME
+from tools.site_pages import HEALTH, HOME, WallError
 from tools.site_update import AHEAD, BRANCH, PUT_BACK, WATCH, Live, Stop, take, tell
 
 from .conftest import set_updates, write
@@ -522,6 +522,32 @@ def test_the_sites_own_main_unwell_is_said_and_left(site: Path, issue: Issue) ->
     assert host.did == ["copy", "the first"]
 
 
+def test_a_site_thats_down_may_be_put_right_by_its_own_change(site: Path, issue: Issue) -> None:
+    """Its password wall included, which is down with it: it's tried again once it's live."""
+
+    class Down(Pages):
+        entered = 0
+
+        def enter(self) -> None:
+            self.entered += 1
+            if self.entered == 1:
+                raise WallError("The site's password wall answered 0.")
+
+    head = git(site, "rev-parse", "HEAD")
+    host, pages = Host(), Down({})
+    assert Live(site, issue, host, pages, commit=head, own=True, sleep=lambda _: None).run()
+    assert (host.did, pages.entered) == (["copy", "the first"], 2)
+
+
+def test_its_own_change_that_leaves_it_down_is_said(site: Path, issue: Issue) -> None:
+    """Down before too, so nothing new broke, but it isn't well."""
+    head = git(site, "rev-parse", "HEAD")
+    pages = Pages({HOME: "answered 500"})
+    live = Live(site, issue, Host(), pages, commit=head, own=True, sleep=lambda _: None)
+    with pytest.raises(Stop, match="The home page answered 500"):
+        live.run()
+
+
 def test_checks_that_fail_are_told(issue: Issue, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GITHUB_REPOSITORY", "someone/their-site")
     monkeypatch.setenv("GITHUB_RUN_ID", "12")
@@ -633,8 +659,8 @@ def test_the_command_answers_the_jobs_after_it(
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     assert site_update.main(["take", "--site", str(site), "--approve=", "--own"]) == 0
-    head = git(site, "rev-parse", "HEAD")
-    assert output.read_text("utf-8") == f"go=true\ncommit={head}\nmechframe=\n"
+    head, ours = git(site, "rev-parse", "HEAD"), git(site_update.ROOT, "rev-parse", "HEAD")
+    assert output.read_text("utf-8") == f"go=true\ncommit={head}\nmechframe={ours}\n"
     assert summary.read_text("utf-8") == "What's on main goes to the site's checks.\n"
 
 
