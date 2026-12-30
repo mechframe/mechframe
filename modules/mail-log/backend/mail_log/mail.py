@@ -20,7 +20,7 @@ class _Log(email.Watch):
         await service.skipped(db, kind, to, reason)
 
     async def outcome(self, db: AsyncSession, message_id: str, state: email.Outcome) -> None:
-        await service.outcome(db, message_id, state)
+        await service.heard(db, message_id, state)
 
 
 WATCH = _Log()

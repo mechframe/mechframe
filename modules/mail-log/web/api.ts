@@ -78,6 +78,18 @@ export function steps(mail: Mail): string[] {
   }
 }
 
+/** How often the list is read again while an email on it is about to go, and at the longest. */
+const SOON_MS = 5_000;
+const LATER_MS = 60_000;
+
+/** In how long to read the list again, so a page left open doesn't say Waiting for ever:
+ *  in seconds while one is about to go, just after the soonest next try, or not at all. */
+export function readAgainIn(mails: readonly Mail[], now: number): number | false {
+  const tries = mails.filter((mail) => mail.state === "waiting").map((mail) => (mail.next_at === null ? 0 : Date.parse(mail.next_at)));
+  if (tries.length === 0) return false;
+  return Math.min(Math.max(Math.min(...tries) - now + 2_000, SOON_MS), LATER_MS);
+}
+
 export const count = (n: number): string => n.toLocaleString("en-US");
 const emails = (n: number): string => (n === 1 ? "1 email" : `${count(n)} emails`);
 

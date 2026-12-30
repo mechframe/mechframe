@@ -27,7 +27,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, attention, clock, email
+from kernel import Problem, attention, clock, email, jobs
 from kernel import settings as kernel_settings
 from mail_log import words
 from mail_log.models import Day, Mail
@@ -51,6 +51,9 @@ BATCH = 5000
 ASK = 1000
 #: A row waiting this long is asked about: well past any send's own time.
 STALE = timedelta(minutes=10)
+#: What a provider said of a message nobody here has seen is looked at again after this.
+EARLY = timedelta(minutes=1)
+LOOK_AGAIN = "mail-log.outcome"
 
 #: How many in a row have to fail before the Dashboard says mail isn't going out,
 #: and how many have to come back in a week.
@@ -142,18 +145,37 @@ _FROM: Mapping[email.Outcome, tuple[str, ...]] = {
 }
 
 
-async def outcome(db: AsyncSession, message_id: str, state: email.Outcome) -> None:
-    """The provider's later word on the message it knows as `message_id`. One
-    nobody here has seen, or that would undo a surer word, changes nothing."""
-    await db.execute(
+async def outcome(
+    db: AsyncSession, message_id: str, state: email.Outcome, *, at: datetime | None = None
+) -> bool:
+    """The provider's later word on the message it knows as `message_id`, said
+    `at` (now, when None). One that would undo a surer word changes nothing.
+    False for a message nobody here has seen."""
+    told = await db.scalar(
         update(Mail)
         .where(Mail.message_id == message_id, Mail.state.in_(_FROM[state]))
         .values(
             state=state,
             reason=words.FAILED_LATER if state == "failed" else None,
-            outcome_at=clock.now(),
+            outcome_at=at or clock.now(),
         )
+        .returning(Mail.id)
     )
+    if told is not None:
+        return True
+    return (
+        await db.scalar(select(Mail.id).where(Mail.message_id == message_id).limit(1)) is not None
+    )
+
+
+async def heard(db: AsyncSession, message_id: str, state: email.Outcome) -> None:
+    """The same, as it's reported. A webhook can be faster than the worker that
+    has yet to write down the send, and the provider says a thing once: a word on
+    a message nobody here has seen is looked at again in a minute, then let go."""
+    if not await outcome(db, message_id, state):
+        now = clock.now()
+        said = {"message_id": message_id, "state": state, "at": now.isoformat()}
+        await jobs.enqueue(db, LOOK_AGAIN, said, run_at=now + EARLY)
 
 
 # --- the jobs ----------------------------------------------------------------------------------
@@ -161,12 +183,25 @@ async def outcome(db: AsyncSession, message_id: str, state: email.Outcome) -> No
 Place = tuple[datetime, uuid.UUID]
 
 
+#: A failed one System's Retry may have sent since, which knows nothing of this log. Not one
+#: the provider took and gave up on later: its job is done, and it failed all the same.
+_MAY_HAVE_GONE = sa.and_(Mail.state == "failed", Mail.reason.is_distinct_from(words.FAILED_LATER))
+
+
+def _went(state: str, reason: str | None, stand: email.Standing | None) -> bool:
+    """Whether a row that says Failed has gone since, by the kernel's own word."""
+    if state != "failed" or reason == words.FAILED_LATER or stand is None:
+        return False
+    return stand.state in ("sent", "unset")
+
+
 async def settle(db: AsyncSession, *, after: Place | None = None) -> Place | None:
-    """Asks the kernel about the emails that have been waiting a while, `ASK` at a
-    time from `after`, and writes down the ones that ended with nobody told. The
-    caller commits. Answers where to go on from, or None once it's through."""
-    query = select(Mail.id, Mail.asked_at).where(
-        Mail.state == "waiting", Mail.asked_at < clock.now() - STALE
+    """Asks the kernel about the emails that have been waiting a while, and the
+    failed ones, `ASK` at a time from `after`, and writes down the ones that ended
+    with nobody told. The caller commits. Answers where to go on from, or None
+    once it's through."""
+    query = select(Mail.id, Mail.asked_at, Mail.state, Mail.reason).where(
+        sa.or_(Mail.state == "waiting", _MAY_HAVE_GONE), Mail.asked_at < clock.now() - STALE
     )
     if after is not None:
         query = query.where(sa.tuple_(Mail.asked_at, Mail.id) > sa.tuple_(*after))
@@ -174,11 +209,13 @@ async def settle(db: AsyncSession, *, after: Place | None = None) -> Place | Non
     stands = await email.standing(db, [row.id for row in rows])
     for row in rows:
         stand = stands.get(row.id)
+        if row.state == "failed" and not _went(row.state, row.reason, stand):
+            continue
         if stand is not None and stand.state == "waiting":
             continue
         await db.execute(
             update(Mail)
-            .where(Mail.id == row.id, Mail.state == "waiting")
+            .where(Mail.id == row.id, Mail.state == row.state)
             .values(
                 state="failed" if stand is None else stand.state,
                 reason="lost" if stand is None else stand.reason,
@@ -329,7 +366,9 @@ async def _views(db: AsyncSession, rows: Iterable[Mail]) -> list[dict[str, Any]]
 def _view(row: Mail, stand: email.Standing | None) -> dict[str, Any]:
     state, reason, tries = row.state, row.reason, row.tries
     ended_at, next_at = row.ended_at, None
-    if stand is not None and (state == "waiting" or stand.state == "waiting"):
+    if stand is not None and (
+        state == "waiting" or stand.state == "waiting" or _went(state, reason, stand)
+    ):
         # The kernel knows more: how one ended with nobody told, or that System's Retry took it.
         state, reason, tries = stand.state, stand.reason, stand.tries
         ended_at, next_at = stand.ended_at, stand.next_at

@@ -41,7 +41,7 @@ Says what became of every email the site sent, tried to send, or chose not to se
 - **Routes**, under `/api/mail-log/admin`: `GET /mail` (`q`, `kind`, `state`, `cursor`; 50 a page) and `GET /summary` for `mail-log.mail.read`; `POST /mail/{mail_id}/retry` for `mail-log.mail.retry`. `kind=all` is every kind, newsletters too. Refusals: `mail-log.mail_not_found` (404), and `mail-log.not_failed`, `mail-log.run_out` and `mail-log.gone` (409).
 - **Tables:** `mail_log_mail` and `mail_log_day` (migration `mail_log_0001`, branch `mail-log`).
 - **Permissions:** `mail-log.mail.read` and `mail-log.mail.retry`. **Only the owner has them to start with:** who was emailed what is private. Give a role either one on Roles.
-- **Jobs:** `mail-log.prune` (09:25 UTC) and `mail-log.settle` (every 5 minutes: an email whose worker died before it could say how it went is asked about again).
+- **Jobs:** `mail-log.prune` (09:25 UTC) and `mail-log.settle` (every 5 minutes: an email whose worker died before it could say how it went is asked about again, as is a failed one that System's Retry may have sent since) by the clock; `mail-log.outcome` when a provider's word comes before the send is written down, a minute later.
 - **Dashboard,** under Needs you: a danger when no mail is set up and that stopped an email, or when the last three in a row failed; a warning when 3 or more came back this week. None names a person, and only those who may read the log see them.
 - **Audit log:** each Try again.
 - **Admin page:** `/admin/mail`, Email log in the sidebar (slot `nav.admin`). No public or account pages, no events and no email of its own.

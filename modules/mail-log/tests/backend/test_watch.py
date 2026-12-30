@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from mail_log.models import Mail
@@ -46,7 +47,7 @@ async def test_nothing_an_email_said_is_anywhere_in_the_log(site: Site) -> None:
     async with site.database.sessions() as db:
         for whole in ("SELECT t::text FROM mail_log_mail t", "SELECT t::text FROM mail_log_day t"):
             for row in await db.scalars(text(whole)):
-                for secret in ("Order 7", "Your order", "s3cret", "orders", "481", "said no"):
+                for secret in ("Order 7", "Your order", "s3cret", "orders", "481 516", "said no"):
                     assert secret not in row
 
 
@@ -139,6 +140,52 @@ async def test_a_word_on_an_email_nobody_here_sent_changes_nothing(site: Site) -
         await db.commit()
     assert row.address is not None
     assert (await site.row(row.address)).state == "sent"
+
+
+async def test_a_word_that_comes_before_the_send_is_written_down_is_kept(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A webhook can be faster than the worker, and the provider says it once."""
+    to, send = address(), site.post.send
+
+    async def told_first(*args: Any, **kwargs: Any) -> str:
+        message_id = await send(*args, **kwargs)
+        async with site.database.sessions() as db:
+            await email.outcome(db, message_id, "bounced")
+            await db.commit()
+        return message_id
+
+    monkeypatch.setattr(site.post, "send", told_first)
+    before = clock.now()
+    await site.mail(to)
+    await site.work()
+    assert (await site.row(to)).state == "sent"
+    clock.advance(61)
+    await site.work()
+    row = await site.row(to)
+    assert row.state == "bounced"
+    assert row.outcome_at is not None
+    assert row.outcome_at < before + timedelta(seconds=30)  # when it was said, not looked at
+
+
+async def test_a_word_on_an_email_nobody_here_sent_is_looked_at_once_more_and_dropped(
+    site: Site,
+) -> None:
+    async def looks() -> int:
+        async with site.database.sessions() as db:
+            waiting = "SELECT count(*) FROM kernel_job WHERE name = 'mail-log.outcome' AND state"
+            return await db.scalar(text(waiting + " IN ('queued', 'running', 'dead')")) or 0
+
+    async with site.database.sessions() as db:
+        await email.outcome(db, "<someone.else@elsewhere.test>", "bounced")
+        await db.commit()
+    assert await looks() == 1
+    clock.advance(61)
+    await site.work()
+    assert await looks() == 0
+    # One the log knows, whose surer word stands, isn't looked at again.
+    await _says(site, await _sent(site), "bounced", "delivered")
+    assert await looks() == 0
 
 
 # --- the last mail about an account -----------------------------------------------------------

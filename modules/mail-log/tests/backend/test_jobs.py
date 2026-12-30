@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from mail_log import service
+from mail_log import service, words
 from mail_log.jobs import prune, settle
 from mail_log.models import Day, Mail
 from mail_log.privacy import delete_user_data, export_user_data
@@ -177,6 +177,32 @@ async def test_one_whose_worker_died_is_asked_about_again(
     assert await stands(gone) == ("failed", "lost", 0)
     assert await stands(waits) == ("waiting", None, 0)
     assert (await site.row(sent)).ended_at == done
+
+
+async def test_a_failed_one_system_sent_again_reads_sent_when_its_worker_died(site: Site) -> None:
+    """System's Retry knows nothing of the log, so a worker that dies after the send leaves
+    the row at Failed. One the provider itself gave up on later stays failed."""
+    done = datetime(2026, 12, 30, 8, tzinfo=UTC)
+    went, refused_later, still = (address(each) for each in "abc")
+    for to, reason in ((went, "unreachable"), (refused_later, words.FAILED_LATER)):
+        ident = await _forget_to_say(site, to, state="done", tries=1, finished_at=done)
+        async with site.database.sessions() as db:
+            failed = {"state": "failed", "reason": reason, "tries": 8, "ended_at": clock.now()}
+            await db.execute(update(Mail).where(Mail.id == ident).values(**failed))
+            await db.commit()
+    site.post.refuses = refused("unreachable")
+    await site.mail(still)
+    await site.work()
+
+    async with site.database.sessions() as db:
+        page = await service.mails(db, q=went, kind=None, state=None, cursor=None)
+    assert [(row["state"], row["why"]) for row in page["items"]] == [("sent", None)]
+
+    await settle.run(_ctx(site), {})
+    row = await site.row(went)
+    assert (row.state, row.reason, row.tries, row.ended_at) == ("sent", None, 1, done)
+    assert (await site.row(refused_later)).reason == words.FAILED_LATER
+    assert (await site.row(still)).reason == "unreachable"
 
 
 async def test_a_new_one_is_left_to_its_worker(site: Site) -> None:

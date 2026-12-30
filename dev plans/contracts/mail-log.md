@@ -104,7 +104,9 @@ Decisions 0033 (email), 0035 (jobs), 0062 (`queue_message` made public), 0100 (n
 Made while building the module, each inside what's above:
 
 - **`outcome_at`,** a column more: when a bounce, a delivery or a complaint was heard, so a row's steps give its time.
-- **`mail-log.settle`,** every 5 minutes, asks the kernel about an email still waiting after 10 minutes, for the one whose worker died before it could say how it went.
+- **`mail-log.settle`,** every 5 minutes, asks the kernel about an email still waiting after 10 minutes, for the one whose worker died before it could say how it went. It asks about a failed one too, which System's Retry may have sent since.
+- **A provider's word can come before the send is written down,** a webhook being faster than the worker. A word on a message nobody here has seen is looked at once more, a minute later (`mail-log.outcome`), then let go.
+- **The page keeps itself fresh** while an email on it is waiting: every 5 seconds for one about to go, each minute at most until a next try.
 - **The daily counts are made as rows go,** by the clean-up and by an erasure, and shown as "Month by month" under the list: sent, not delivered, not sent on purpose, stopped with no mail set up, and newsletters.
 - **A newsletter is a kind named `<module>.newsletter`.** It's left out of the week's line and the bounce warning too, and counted beside them.
 - **The dashboard's "nothing has gone out" leaves out refusals of one person's address:** the mail server answered for those, so the site's mail works.

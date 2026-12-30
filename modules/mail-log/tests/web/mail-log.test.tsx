@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp, testUser } from "@/kernel/testing";
 
-import { READ, RETRY, asideWords, moment, monthWords, steps, stoppedWords, weekWords, type Mail, type Summary } from "../../web/api";
+import { READ, RETRY, asideWords, moment, monthWords, readAgainIn, steps, stoppedWords, weekWords, type Mail, type Summary } from "../../web/api";
 import mailLog from "../../web/module.web";
 
 type Answer = { status: number; body?: unknown };
@@ -99,6 +99,23 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+describe("how soon the list is read again", () => {
+  const now = Date.parse("2029-12-29T20:50:00+00:00");
+  const between = (next: string): Mail => mail({ state: "waiting", tries: 2, ended_at: null, next_at: next });
+
+  it("never, once every email on it has ended", () => {
+    expect(readAgainIn([mail(), mail({ state: "failed" })], now)).toBe(false);
+  });
+  it("in seconds, while one is about to go", () => {
+    expect(readAgainIn([between("2029-12-29T21:20:00+00:00"), mail({ state: "waiting", tries: 0, ended_at: null })], now)).toBe(5_000);
+  });
+  it("just after the next try, and each minute until one that's further off", () => {
+    expect(readAgainIn([mail(), between("2029-12-29T20:50:30+00:00")], now)).toBe(32_000);
+    expect(readAgainIn([between("2029-12-29T21:20:00+00:00")], now)).toBe(60_000);
+    expect(readAgainIn([between("2029-12-29T20:49:00+00:00")], now)).toBe(5_000);
+  });
 });
 
 describe("the week", () => {

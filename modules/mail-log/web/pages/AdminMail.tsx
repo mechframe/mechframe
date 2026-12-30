@@ -37,6 +37,7 @@ import {
   count,
   isState,
   monthWords,
+  readAgainIn,
   steps,
   stoppedWords,
   useApiQuery,
@@ -48,8 +49,6 @@ import {
 } from "../api";
 import "../mail-log.css";
 
-/** How often the list is read again while an email on it is about to go. */
-const FRESH_MS = 5_000;
 /** Every kind, newsletters too, as the API is asked for it. */
 const EVERY_KIND = "all";
 
@@ -155,8 +154,7 @@ function Mails({ summary }: { summary: Summary | undefined }) {
       return data;
     },
     getNextPageParam: (last) => last.next_cursor,
-    refetchInterval: ({ state: { data } }) =>
-      data?.pages.length === 1 && data.pages[0]?.items.some((mail) => mail.state === "waiting" && mail.next_at === null) ? FRESH_MS : false,
+    refetchInterval: ({ state: { data } }) => (data?.pages.length === 1 ? readAgainIn(data.pages[0]?.items ?? [], Date.now()) : false),
   });
   const rows = pages.data?.pages.flatMap((page) => page.items) ?? [];
 
