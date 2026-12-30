@@ -344,8 +344,15 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
             setAsking(null);
           }}
         >
-          <p>Open the other video and leave this one as it was?</p>
-          <div className="mf-media-actions">
+          <p className="mf-dialog-lead">Open the other video and leave this one as it was?</p>
+          <div className="mf-dialog-actions">
+            <Button
+              onClick={() => {
+                setAsking(null);
+              }}
+            >
+              Keep editing
+            </Button>
             <Button
               variant="primary"
               onClick={() => {
@@ -354,13 +361,6 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
               }}
             >
               Leave it
-            </Button>
-            <Button
-              onClick={() => {
-                setAsking(null);
-              }}
-            >
-              Keep editing
             </Button>
           </div>
         </Dialog>

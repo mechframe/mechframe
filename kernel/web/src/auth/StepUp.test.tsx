@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithKernel, testUser } from "../../testing";
 import { ApiProblem, api } from "../api/client";
 import { problem, routedFetch, type Answer } from "../test-fetch";
-import { PasskeyCancelled } from "./passkey";
+import { afterAPrompt } from "../test-passkey";
+import { PasskeyCancelled, PasskeyRefused } from "./passkey";
 import { refusedQuietly } from "./StepUp";
 
 /** "ok", or what the write threw. */
@@ -80,6 +81,7 @@ describe("the step-up dialog", () => {
     expect(outcomes[0]?.value).toBeInstanceOf(ApiProblem);
     expect(refusedQuietly(outcomes[0]?.value)).toBe(true);
     expect(refusedQuietly(new PasskeyCancelled())).toBe(true);
+    expect(refusedQuietly(new PasskeyRefused())).toBe(false);
     expect(refusedQuietly(ApiProblem.unreachable())).toBe(false);
   });
 
@@ -196,6 +198,32 @@ describe("the step-up dialog", () => {
       expect(outcomes).toEqual([{ value: "ok" }]);
     });
     expect(await sent.find((request) => request.url.endsWith("/api/auth/step-up"))?.clone().json()).toMatchObject({ passkey: { id: "k" } });
+  });
+
+  it("says so when the browser refuses a passkey at once, and nothing when the person closes its prompt", async () => {
+    const no = () => Promise.reject(new DOMException("No", "NotAllowedError"));
+    vi.stubGlobal("PublicKeyCredential", vi.fn());
+    vi.stubGlobal("navigator", { credentials: { get: no } });
+    routedFetch({
+      ...guarded().answers,
+      "GET /api/auth/passkeys": { status: 200, body: { items: [{ id: "p", name: "Phone", created_at: "2026-11-01T00:00:00Z", last_used_at: null }] } },
+      "POST /api/auth/step-up/passkey": { status: 200, body: { challenge: "AQID" } },
+    });
+    const outcomes: Outcome[] = [];
+    renderWithKernel(writer(outcomes), { session: testUser() });
+    await userEvent.click(screen.getByRole("button", { name: "Write" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Use a passkey" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your browser refused your passkey right away. This device may need a PIN, fingerprint or face set up first, or a password manager extension may be in the way. Try another way.",
+    );
+    vi.stubGlobal("navigator", { credentials: { get: afterAPrompt(no) } });
+    await userEvent.click(screen.getByRole("button", { name: "Use a passkey" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Use a passkey" })).toBeEnabled();
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Confirm it's you" })).toBeInTheDocument();
+    expect(outcomes).toEqual([]);
   });
 
   // VM Website's measure of #246: drawn at the app's root, the step-up on the site is in the

@@ -192,8 +192,9 @@ function OpenMessage({ id, tab }: { id: string; tab: Tab }) {
       <p className="mf-contact-note">Replies go from your own email, so the conversation carries on there.</p>
       {asking ? (
         <Dialog title="Delete this message?" onClose={() => { setAsking(false); }}>
-          <p>It goes for good, for a sender who asks to be forgotten. Archive it to keep it out of the way.</p>
-          <div className="mf-contact-actions">
+          <p className="mf-dialog-lead">It goes for good, for a sender who asks to be forgotten. Archive it to keep it out of the way.</p>
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(false); }}>Keep it</Button>
             <Button
               variant="primary"
               disabled={remove.isPending}
@@ -213,7 +214,6 @@ function OpenMessage({ id, tab }: { id: string; tab: Tab }) {
             >
               Delete it
             </Button>
-            <Button onClick={() => { setAsking(false); }}>Keep it</Button>
           </div>
         </Dialog>
       ) : null}

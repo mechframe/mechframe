@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { afterAPrompt } from "../test-passkey";
 import {
   PasskeyCancelled,
+  PasskeyRefused,
   creationOptions,
   fromBase64url,
   getPasskey,
@@ -124,16 +126,31 @@ describe("asking the browser", () => {
     expect(made.response).toEqual({ clientDataJSON: "Bw", attestationObject: "CA", transports: ["internal"] });
   });
 
-  it("calls a closed prompt or one already open a cancel, and lets anything else through", async () => {
+  const making: CreationOptions = { rp: { name: "S" }, user: { id: "AQ", name: "a", displayName: "a" }, challenge: "AQ", pubKeyCredParams: [] };
+
+  it("calls a prompt closed by hand a cancel, and lets anything else through", async () => {
     for (const name of ["NotAllowedError", "AbortError"]) {
-      withCredentials({ get: () => Promise.reject(new DOMException("No", name)) });
+      withCredentials({ get: afterAPrompt(() => Promise.reject(new DOMException("No", name))) });
       await expect(getPasskey({ challenge: "AQID" })).rejects.toBeInstanceOf(PasskeyCancelled);
     }
     withCredentials({ get: () => Promise.reject(new DOMException("Bad", "SecurityError")) });
     await expect(getPasskey({ challenge: "AQID" })).rejects.toMatchObject({ name: "SecurityError" });
+    withCredentials({ create: afterAPrompt(() => Promise.resolve(null)) });
+    await expect(makePasskey(making)).rejects.toBeInstanceOf(PasskeyCancelled);
+  });
+
+  // The browser gives the same NotAllowedError for both, on purpose: only the time tells them apart.
+  it("calls one the browser refuses at once a refusal, not the person's cancel", async () => {
+    const no = () => Promise.reject(new DOMException("No", "NotAllowedError"));
+    withCredentials({ get: no, create: no });
+    await expect(getPasskey({ challenge: "AQID" })).rejects.toBeInstanceOf(PasskeyRefused);
+    await expect(makePasskey(making)).rejects.toBeInstanceOf(PasskeyRefused);
     withCredentials({ create: () => Promise.resolve(null) });
-    await expect(
-      makePasskey({ rp: { name: "S" }, user: { id: "AQ", name: "a", displayName: "a" }, challenge: "AQ", pubKeyCredParams: [] }),
-    ).rejects.toBeInstanceOf(PasskeyCancelled);
+    await expect(makePasskey(making)).rejects.toBeInstanceOf(PasskeyRefused);
+    // The line between the two, on both its sides.
+    withCredentials({ get: afterAPrompt(no, 900) });
+    await expect(getPasskey({ challenge: "AQID" })).rejects.toBeInstanceOf(PasskeyRefused);
+    withCredentials({ get: afterAPrompt(no, 1000) });
+    await expect(getPasskey({ challenge: "AQID" })).rejects.toBeInstanceOf(PasskeyCancelled);
   });
 });

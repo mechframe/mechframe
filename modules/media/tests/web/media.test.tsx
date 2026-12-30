@@ -377,6 +377,10 @@ describe("unsaved alt text (CodeRabbit on #116)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /A mixing desk/ }));
     const asking = await screen.findByRole("dialog", { name: "Your alt text isn't saved" });
+    // As the other modules' dialogs: the way back first, then what it does, together at the right.
+    const keep = within(asking).getByRole("button", { name: "Keep editing" });
+    expect(keep.nextElementSibling).toBe(within(asking).getByRole("button", { name: "Leave it" }));
+    expect(keep.parentElement).toHaveClass("mf-dialog-actions");
     await userEvent.click(within(asking).getByRole("button", { name: "Keep editing" }));
     expect(screen.getByRole("textbox", { name: /Alt text/ })).toHaveValue("A red door");
 

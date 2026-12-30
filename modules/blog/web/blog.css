@@ -178,10 +178,13 @@
   }
 }
 
+/* One column, never wider than its place: a column left to its content is as wide as the widest thing
+   in it, and the search for related posts asks for 320px, which its own `max-width` can't undo here. */
 .mf-blog-main,
 .mf-blog-side,
 .mf-blog-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
 }
@@ -260,6 +263,7 @@
 
 .mf-blog-related {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--mf-space-3);
 }
 

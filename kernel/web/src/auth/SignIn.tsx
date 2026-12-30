@@ -30,9 +30,9 @@ import { Button } from "../ui/Button";
 import { Field, Input } from "../ui/Field";
 import { Icon } from "../ui/Icon";
 import { AuthPanel, FormError, Or } from "./AuthFrame";
-import { PasskeyCancelled, getPasskey, passkeysWork } from "./passkey";
+import { PasskeyCancelled, PasskeyRefused, getPasskey, passkeysWork } from "./passkey";
 import { ProviderButtons, ProviderNotice, useProviders, type Provider } from "./providers";
-import { said } from "./words";
+import { PASSKEY_REFUSED, said } from "./words";
 
 export type Method = components["schemas"]["SecondFactorNeeded"]["methods"][number];
 type Answer = components["schemas"]["SignedIn"] | components["schemas"]["SecondFactorNeeded"];
@@ -58,6 +58,7 @@ export function useSignedIn(): (user: SessionUser) => Promise<void> {
 /** A call's refusal, or nothing wrong: a closed passkey prompt is the person's choice. */
 function refusal(error: unknown, own: Readonly<Record<string, string>>): string {
   if (error instanceof PasskeyCancelled) return "";
+  if (error instanceof PasskeyRefused) return `${PASSKEY_REFUSED} Try another way in.`;
   if (error instanceof ApiProblem) return said(error, own);
   return "Your browser couldn't use a passkey here. Try another way in.";
 }

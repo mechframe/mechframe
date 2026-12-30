@@ -299,6 +299,30 @@ for (const [width, height] of [
   });
 }
 
+// The board and a post's editor are never wider than the window, down to a 320px phone: the editor's
+// search for related posts pushed every card beside the post 46px past its column, a computer's too.
+test("the board and the editor never slide sideways", async ({ page }) => {
+  const editor = await makeUser(page.request, "blog-widths", { totp: true, roles: ["member", "editor"] });
+  await signInTo(page, editor, "/admin/blog");
+  for (const [path, ready] of [
+    ["/admin/blog", page.getByRole("heading", { level: 1, name: "Blog" })],
+    ["/admin/blog/new", page.getByRole("searchbox", { name: "Find a live post" })],
+  ] as const) {
+    await page.goto(path);
+    await expect(ready).toBeVisible();
+    for (const width of [1440, 960, 390, 375, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const at = `${path} at ${String(width)}`;
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), at).toBe(0);
+      const past = await page.locator(".mf-blog-side").evaluate((side) => {
+        const edge = side.getBoundingClientRect().right;
+        return Math.max(...[...side.querySelectorAll("*")].map((each) => each.getBoundingClientRect().right - edge));
+      });
+      expect.soft(past, `${at}, past the side's edge`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 // What an editor writes is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md` §7): a
 // live post's words before its last save, brought back from its History; then the post deleted
 // and undone from the note, and restored from Trash.

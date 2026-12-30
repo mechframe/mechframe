@@ -4,6 +4,7 @@ import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp, testUser } from "../../testing";
 import { problem, routedFetch } from "../test-fetch";
+import { afterAPrompt } from "../test-passkey";
 
 // The screens load lazily; import them once before the tests, so none waits on a first import.
 beforeAll(async () => {
@@ -309,7 +310,7 @@ describe("signing in with a passkey", () => {
 
   it("says nothing when the person closes the browser's prompt, and says a passkey the site doesn't know", async () => {
     let closed = true;
-    withPasskeys(() => (closed ? Promise.reject(new DOMException("Closed", "NotAllowedError")) : assertion()));
+    withPasskeys(afterAPrompt(() => (closed ? Promise.reject(new DOMException("Closed", "NotAllowedError")) : assertion())));
     routedFetch({
       "POST /api/auth/passkeys/sign-in/start": { status: 200, body: { challenge: "AQID" } },
       "POST /api/auth/passkeys/sign-in/finish": problem(401, "auth.invalid_passkey"),
@@ -323,6 +324,25 @@ describe("signing in with a passkey", () => {
     closed = false;
     await userEvent.click(screen.getByRole("button", { name: "Sign in with a passkey" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That passkey isn't one this site knows.");
+  });
+
+  // A device with no PIN, fingerprint or face, or a password manager in the way: no prompt ever shows, and the
+  // page said nothing, as if the person had closed one.
+  it("says so when the browser refuses at once, at the first step and the second", async () => {
+    withPasskeys(() => Promise.reject(new DOMException("No", "NotAllowedError")));
+    routedFetch({
+      "POST /api/auth/passkeys/sign-in/start": { status: 200, body: { challenge: "AQID" } },
+      "POST /api/auth/sign-in": secondFactor(["totp", "passkey", "recovery_code"]),
+      "POST /api/auth/sign-in/second-factor/passkey": { status: 200, body: { challenge: "BAU" } },
+    });
+    renderApp({ path: "/sign-in" });
+    const words =
+      "Your browser refused your passkey right away. This device may need a PIN, fingerprint or face set up first, or a password manager extension may be in the way. Try another way in.";
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in with a passkey" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    await typePassword();
+    await userEvent.click(await screen.findByRole("button", { name: "Use a passkey" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
   });
 
   it("is the second step too", async () => {

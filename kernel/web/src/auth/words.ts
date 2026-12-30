@@ -27,3 +27,10 @@ export function commonProblem(problem: ApiProblem): string | null {
 export function said(problem: ApiProblem, own: Readonly<Record<string, string>> = {}): string {
   return own[problem.code] ?? commonProblem(problem) ?? (problem.detail || DID_NOT_WORK);
 }
+
+/** What may be in the way of a passkey: the browser says no more than that it refused. */
+const IN_THE_WAY = "This device may need a PIN, fingerprint or face set up first, or a password manager extension may be in the way.";
+
+/** When the browser refuses at once (`PasskeyRefused`) to make a passkey, and to use one: a screen adds its own other ways in. */
+export const NO_PASSKEY_MADE = `No passkey was made: your browser refused right away. ${IN_THE_WAY} An authenticator app works too.`;
+export const PASSKEY_REFUSED = `Your browser refused your passkey right away. ${IN_THE_WAY}`;

@@ -1,5 +1,11 @@
 # Changelog: contact
 
+## 0.1.5
+
+- Changed: "Delete this message?" has its buttons as the other modules' dialogs do: at the right, Keep it first, then Delete it. They were at the left, the other way round.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: seen failing first.
+
 ## 0.1.4
 
 - Fixed: when someone else saved the contact form's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.

@@ -7,7 +7,9 @@
  * `passkeysWork()` says whether this browser can make or use one at all;
  * a screen hides its passkey buttons when it can't. A person who closes the
  * browser's own prompt gets `PasskeyCancelled`, which a screen meets with
- * nothing said: they chose not to.
+ * nothing said: they chose not to. A browser that refuses before anyone could
+ * have, on a device with no PIN, fingerprint or face set up, say, gives
+ * `PasskeyRefused`, and the screen says so (`words.ts`).
  */
 import type { components } from "../api/schema";
 
@@ -22,6 +24,14 @@ export class PasskeyCancelled extends Error {
   constructor() {
     super("The passkey prompt was closed.");
     this.name = "PasskeyCancelled";
+  }
+}
+
+/** The browser refused at once, so nobody was asked: something's in the way, and the browser never says what. */
+export class PasskeyRefused extends Error {
+  constructor() {
+    super("The browser refused the passkey before it could ask.");
+    this.name = "PasskeyRefused";
   }
 }
 
@@ -54,9 +64,33 @@ function descriptor(given: Descriptor): PublicKeyCredentialDescriptor {
   };
 }
 
-/** A closed prompt or a timeout (NotAllowedError), or one already open (AbortError): the person's call. */
-function cancelled(error: unknown): boolean {
+/** A closed prompt, a timeout or a refusal (NotAllowedError), or one already open (AbortError). */
+function stopped(error: unknown): boolean {
   return error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "AbortError");
+}
+
+/**
+ * In milliseconds: hardly anyone sees a prompt drawn and closes it in less. WebAuthn gives a refusal and a closed
+ * prompt the same error on purpose, so that a page can't learn what the device holds, and time is all that tells them
+ * apart. Chromium refuses in about 10; a password manager's extension that has to wake up first takes longer. So the
+ * line is a guess: someone quicker than it reads words they didn't need, and a slower refusal still says nothing,
+ * which is the worse of the two (CodeRabbit on #361).
+ */
+const AT_ONCE = 1000;
+
+/** What `ask` gives, or why there's none: the person's call, or the browser's own. */
+async function asked(ask: () => Promise<Credential | null>): Promise<PublicKeyCredential> {
+  const from = performance.now();
+  const none = () => (performance.now() - from < AT_ONCE ? new PasskeyRefused() : new PasskeyCancelled());
+  let given: Credential | null;
+  try {
+    given = await ask();
+  } catch (error) {
+    if (stopped(error)) throw none();
+    throw error;
+  }
+  if (!(given instanceof PublicKeyCredential)) throw none();
+  return given;
 }
 
 export function requestOptions(given: RequestOptions): PublicKeyCredentialRequestOptions {
@@ -96,14 +130,7 @@ export function creationOptions(given: CreationOptions): PublicKeyCredentialCrea
 
 /** Asks the browser for a passkey the options allow, and gives it as the server reads it. */
 export async function getPasskey(given: RequestOptions): Promise<AssertionCredential> {
-  let found: Credential | null;
-  try {
-    found = await navigator.credentials.get({ publicKey: requestOptions(given) });
-  } catch (error) {
-    if (cancelled(error)) throw new PasskeyCancelled();
-    throw error;
-  }
-  if (!(found instanceof PublicKeyCredential)) throw new PasskeyCancelled();
+  const found = await asked(() => navigator.credentials.get({ publicKey: requestOptions(given) }));
   const response = found.response as AuthenticatorAssertionResponse;
   return {
     id: found.id,
@@ -120,14 +147,7 @@ export async function getPasskey(given: RequestOptions): Promise<AssertionCreden
 
 /** Asks the browser to make a passkey, and gives it as the server reads it. */
 export async function makePasskey(given: CreationOptions): Promise<RegistrationCredential> {
-  let made: Credential | null;
-  try {
-    made = await navigator.credentials.create({ publicKey: creationOptions(given) });
-  } catch (error) {
-    if (cancelled(error)) throw new PasskeyCancelled();
-    throw error;
-  }
-  if (!(made instanceof PublicKeyCredential)) throw new PasskeyCancelled();
+  const made = await asked(() => navigator.credentials.create({ publicKey: creationOptions(given) }));
   const response = made.response as AuthenticatorAttestationResponse;
   return {
     id: made.id,
