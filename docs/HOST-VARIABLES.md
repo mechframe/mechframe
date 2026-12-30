@@ -399,6 +399,18 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
 
+### `mail-log` 0.1.0 (experimental)
+
+Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.
+
+No host variables of its own.
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
+
 ### `media` 0.2.14 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.

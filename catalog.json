@@ -340,6 +340,28 @@
       "conflicts": []
     },
     {
+      "id": "mail-log",
+      "name": "Email log",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "admin",
+      "summary": "Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.",
+      "use_when": [
+        "People say an email never came, and someone has to be able to see why",
+        "The site sends mail it can't afford to lose: codes, receipts, invites, download links",
+        "Mail is being set up, and each kind has to be seen going out"
+      ],
+      "avoid_when": [
+        "You want to know who opened or clicked an email: nothing here tracks people",
+        "You need to read or resend an old email's words: they're never kept"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.14",
+        "modules": {}
+      },
+      "conflicts": []
+    },
+    {
       "id": "media",
       "name": "Media library",
       "version": "0.2.14",

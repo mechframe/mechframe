@@ -3,7 +3,7 @@ feature: mail-log 0.1.0, what became of every email the site sent, tried to send
 status: approved
 approved: 2026-12-29, the owner ("Approve all, Backups first")
 plan: docs/plans/module-roadmap.md, the Care group (picked first by the owner, 2026-12-29)
-pr: —
+pr: #343, the kernel's part (decision 0128); #344, mail-log 0.1.0
 ---
 
 # Contract: `mail-log`
@@ -98,3 +98,17 @@ Decisions 0033 (email), 0035 (jobs), 0062 (`queue_message` made public), 0100 (n
 - 30 days on, the row is gone and the day's count isn't. An erased account's rows are gone at once.
 - 100,000 rows: a search by address answers in under 100 ms on CI's database.
 - The page at 1440 and 390 px in both themes, axe clean.
+
+## 8. As built
+
+Made while building the module, each inside what's above:
+
+- **`outcome_at`,** a column more: when a bounce, a delivery or a complaint was heard, so a row's steps give its time.
+- **`mail-log.settle`,** every 5 minutes, asks the kernel about an email still waiting after 10 minutes, for the one whose worker died before it could say how it went.
+- **The daily counts are made as rows go,** by the clean-up and by an erasure, and shown as "Month by month" under the list: sent, not delivered, not sent on purpose, stopped with no mail set up, and newsletters.
+- **A newsletter is a kind named `<module>.newsletter`.** It's left out of the week's line and the bounce warning too, and counted beside them.
+- **The dashboard's "nothing has gone out" leaves out refusals of one person's address:** the mail server answered for those, so the site's mail works.
+- **An account's closing email has no address on its row,** since its account is gone, and its words are wiped if it fails.
+- **A provider that takes an email and later says it can't be sent** has a reason of its own.
+- **An address looked for never goes into the page's own address,** where a browser would keep it. The kind and the standing do.
+- **Four refusals for Try again:** 404 `mail-log.mail_not_found`, and 409 `mail-log.not_failed`, `mail-log.run_out` and `mail-log.gone`.
