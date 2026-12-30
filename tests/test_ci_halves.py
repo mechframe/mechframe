@@ -94,9 +94,10 @@ def test_the_required_check_waits_for_both_halves() -> None:
         ("cancelled", "success", False),
         ("abandoned", "success", False),
         # GitHub had no Mac free, which the owner lets pass, and nothing else with it.
-        ("success", "cancelled", True),
         ("success", "abandoned", True),
         ("success", "failure", False),
+        # A Mac that started and ran out of time.
+        ("success", "cancelled", False),
         ("failure", "abandoned", False),
         ("cancelled", "cancelled", False),
         ("abandoned", "abandoned", False),
@@ -114,12 +115,8 @@ def test_only_a_check_that_passed_or_had_nothing_to_do_counts(
     assert (done.returncode == 0) is passes
 
 
-def test_the_mac_runs_what_windows_does_and_a_slow_step_there_fails() -> None:
-    """Only a job GitHub gave up on may pass, so a step that hangs has to fail before the job's own
-    limit, which GitHub calls `cancelled` too."""
+def test_the_mac_runs_what_windows_does() -> None:
     jobs = yaml.safe_load(WORKFLOW)["jobs"]
     mac, windows = jobs["mac"], jobs["mcp"]
     assert mac["runs-on"].startswith("macos")
     assert mac["steps"] == windows["steps"]
-    limits = [step["timeout-minutes"] for step in mac["steps"] if "run" in step]
-    assert sum(limits) < mac["timeout-minutes"]

@@ -264,13 +264,11 @@ jobs:
           cache-dependency-path: requirements*.txt
 
       - name: Install dependencies
-        timeout-minutes: 6 # a step out of time fails; a job out of time is only cancelled
         run: >-
           python -m pip install --require-hashes --only-binary=:all:
           -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt
 
       - name: Tests of the server, its download and the commands it runs
-        timeout-minutes: 12
         run: >-
           python -m pytest cli/tests/test_server.py cli/tests/test_download.py
           cli/tests/test_dry_run.py cli/tests/test_steps.py cli/tests/test_new.py
@@ -331,12 +329,11 @@ jobs:
           MAC: ${{ needs.mac.result }}
         run: |
           echo "Results: $RESULTS"
-          case "$MAC" in
-            cancelled|abandoned)
-              echo "::warning::GitHub had no Mac free, so the MCP server wasn't tried on one."
-              RESULTS="${RESULTS/$MAC/}" # the Mac's own: a second one still stops it
-              ;;
-          esac
+          # A Mac that started and ran out of time is `cancelled`, which stops it below.
+          if [ "$MAC" = abandoned ]; then
+            echo "::warning::GitHub had no Mac free, so the MCP server wasn't tried on one."
+            RESULTS="${RESULTS/$MAC/}" # the Mac's own: a second one still stops it
+          fi
           for result in $RESULTS; do
             case "$result" in
               success|skipped) ;;
