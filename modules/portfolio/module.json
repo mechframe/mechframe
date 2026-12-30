@@ -1,7 +1,7 @@
 {
   "id": "portfolio",
   "name": "Portfolio",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "status": "experimental",
   "category": "content",
   "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -12,7 +12,7 @@
   ],
   "avoid_when": [
     "Pieces are only for sale and need no showcase; use shop",
-    "It's an uncurated photo dump; a gallery block on a page is enough",
+    "It's many photos of one event or job, looked through rather than read about; use galleries",
     "The work is music or writing: that's discography or blog"
   ],
   "requires": {

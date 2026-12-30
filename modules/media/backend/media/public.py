@@ -3,7 +3,8 @@
 A module that places an image keeps its id, reads it back with `picture` to
 draw it, and records the place with `use`, in its own transaction, so the
 library shows where each image is and keeps it from being deleted while it's
-placed. `release` takes every image off one thing, such as a post deleted.
+placed. `use_all` records many at once, an album's photos (0.2.20), and
+`release` takes every image off one thing, such as a post deleted.
 `store` takes another module's own image, such as blog's generated cover, as
 an upload is taken, with its alt text, and `storage_on` says whether it can
 now (media 0.1.4, decision 0065). `names` says images in words (0.2.15).
@@ -120,17 +121,26 @@ async def store(
 async def use(db: AsyncSession, image_id: uuid.UUID, *, owner: str, label: str, link: str) -> None:
     """Records that `owner` (`<module>.<type>:<id>`) places the image, named `label`, at `link`.
     Again for the same pair, it updates the label and the link."""
+    await use_all(db, [image_id], owner=owner, label=label, link=link)
+
+
+async def use_all(
+    db: AsyncSession, image_ids: Iterable[uuid.UUID], *, owner: str, label: str, link: str
+) -> None:
+    """`use` for many images of one owner, such as an album's photos, in one
+    statement: an image named twice is recorded once, and none asks nothing."""
     if not (0 < len(owner) <= MAX_OWNER and ":" in owner):
         raise ValueError(f"{owner!r} isn't a use's owner: <module>.<type>:<id>.")
-    row = {
-        "id": uuid.uuid4(),
-        "image_id": image_id,
+    placed = {
         "owner": owner,
         "label": label[:MAX_LABEL],
         "link": link[:MAX_LINK],
         "created_at": service.now(),
     }
-    statement = insert(MediaUse).values(**row)
+    rows = [{"id": uuid.uuid4(), "image_id": each, **placed} for each in dict.fromkeys(image_ids)]
+    if not rows:
+        return
+    statement = insert(MediaUse).values(rows)
     await db.execute(
         statement.on_conflict_do_update(
             constraint="uq_media_use_image_id_owner",

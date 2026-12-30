@@ -1,5 +1,10 @@
 # Changelog: portfolio
 
+## 0.1.9
+
+- Changed: "Avoid when" names `galleries` for many photos of one event or job. Nothing a site does changes.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.8
 
 - Fixed: when someone else saved the Art page's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.

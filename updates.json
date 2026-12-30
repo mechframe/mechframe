@@ -216,6 +216,13 @@
       "version": "0.2.19",
       "touches": ["design"],
       "says": "In the image picker, Back to the library stands before Place it, and Keep writing before Leave it, at the right, as in every other dialog."
+    },
+    {
+      "id": "2026-12-30-media-picker-question",
+      "module": "media",
+      "version": "0.2.20",
+      "touches": ["design"],
+      "says": "In the image picker, the alt text's form goes out of sight while Your alt text isn't saved asks. It stayed under the question."
     }
   ]
 }

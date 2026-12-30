@@ -460,6 +460,26 @@ async def test_an_image_in_use_waits_to_be_deleted(db: AsyncSession, bucket: Buc
     assert await db.scalar(select(MediaImage).where(MediaImage.id == image_id)) is None
 
 
+async def test_many_images_are_placed_at_once(db: AsyncSession, bucket: Bucket) -> None:
+    ids = []
+    for name in ("a.png", "b.png"):
+        image, _ = await service.upload(db, unique_image(), filename=name, by=None)
+        ids.append(image.id)
+    await db.commit()
+    owner = f"galleries.album:{uuid.uuid4()}"
+    await public.use(db, ids[0], owner=owner, label="Draft", link="/admin/galleries/1")
+    await public.use_all(db, [], owner=owner, label="Nothing", link="/admin/galleries/1")
+    await public.use_all(
+        db, [ids[0], ids[1], ids[0]], owner=owner, label="The show", link="/admin/galleries/1"
+    )
+    await db.commit()
+    for each in ids:
+        [use] = await service.uses_of(db, each)
+        assert (use.label, use.link) == ("The show", "/admin/galleries/1")
+    with pytest.raises(ValueError, match="owner"):
+        await public.use_all(db, ids, owner="no-colon", label="x", link="/x")
+
+
 async def test_a_use_needs_an_owner_key(db: AsyncSession) -> None:
     with pytest.raises(ValueError, match="owner"):
         await public.use(db, uuid.uuid4(), owner="no-colon", label="x", link="/x")
