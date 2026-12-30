@@ -369,6 +369,52 @@ describe("the beat editor", () => {
     expect(screen.getByRole("button", { name: "Add a maker" })).toBeEnabled();
   });
 
+  it("clears no genre or mood for a name it can't use", async () => {
+    // CodeRabbit on #327: each was saved as none at all, and "Saved." was said.
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: beat() }, [`PATCH ${ONE}`]: { status: 200, body: beat({ version: 4 }) } });
+    open(`/admin/licensing/beats/${B}`);
+    const moods = await screen.findByRole("textbox", { name: "Moods" });
+    await userEvent.clear(moods);
+    await userEvent.type(moods, "夜");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Genre" }), "A new genre…");
+    const save = screen.getByRole("button", { name: "Save" });
+    await userEvent.click(save);
+    const genre = screen.getByRole("textbox", { name: "The new genre's name" });
+    expect(genre).toHaveAccessibleDescription(/Name the new genre, or pick None\./);
+    expect(moods).toHaveAccessibleDescription(/A mood needs a letter from A to Z, or a digit\./);
+    await userEvent.type(genre, "中文");
+    await userEvent.click(save);
+    expect(genre).toHaveAccessibleDescription(/Its name needs a letter from A to Z, or a digit\./);
+    expect(calls(sent, "PATCH", ONE)).toHaveLength(0);
+
+    // An empty box, and None, still clear them.
+    await userEvent.clear(moods);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Genre" }), "None");
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(calls(sent, "PATCH", ONE)).toHaveLength(1);
+    });
+    expect(await json(calls(sent, "PATCH", ONE)[0])).toEqual({ version: 3, genre: null, moods: [] });
+  });
+
+  it("counts a name it can't use as something typed, on a beat with none saved", async () => {
+    const bare = beat({ genre: null, moods: [] });
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: bare } });
+    open(`/admin/licensing/beats/${B}`);
+    const save = await screen.findByRole("button", { name: "Save" });
+    await userEvent.type(screen.getByRole("textbox", { name: "Moods" }), "夜");
+    expect(save).toBeEnabled();
+    await userEvent.clear(screen.getByRole("textbox", { name: "Moods" }));
+    expect(save).toBeDisabled();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Genre" }), "A new genre…");
+    expect(save).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "The new genre's name" }), "中文");
+    expect(save).toBeEnabled();
+    await userEvent.click(screen.getByRole("link", { name: "All beats" }));
+    expect(await screen.findByRole("dialog", { name: "You have changes that aren't saved" })).toBeInTheDocument();
+    expect(calls(sent, "PATCH", ONE)).toHaveLength(0);
+  });
+
   it("sends nothing while a field needs fixing", async () => {
     const sent = routed({ [`GET ${ONE}`]: { status: 200, body: beat() } });
     open(`/admin/licensing/beats/${B}`);

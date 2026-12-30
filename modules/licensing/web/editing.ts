@@ -21,6 +21,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** The store's own pages stand at these. */
 const RESERVED = ["thanks", "files"];
 
+/** A genre or a mood; its slug is "" while its words can't make one, which `problems` says. */
 export type Term = { slug: string; label: string };
 export type Cover = { id: string; picture: Picture | null };
 /** Someone who made it, and their share as typed. */
@@ -91,7 +92,7 @@ function typed(prices: Form["prices"]): [string, string][] {
 function keyOf(field: FormField, value: Form[FormField]): string {
   switch (field) {
     case "moods":
-      return (value as Term[]).map((each) => each.slug).join(",");
+      return (value as Term[]).map((each) => each.slug || each.label).join(",");
     case "cover":
       return (value as Cover | null)?.id ?? "";
     case "splits":
@@ -215,7 +216,8 @@ export function problems(form: Form, saved: Beat | null, sells: Sells, currency:
   } else if (form.splits.length === 0 && saved !== null && (saved.state === "for_sale" || saved.state === "scheduled")) {
     found.splits = "A beat on sale names who made it.";
   }
-  if (form.moods.length > MAX_MOODS) found.moods = `A beat has ${String(MAX_MOODS)} moods at most.`;
+  if (form.moods.some((each) => each.slug === "")) found.moods = "A mood needs a letter from A to Z, or a digit.";
+  else if (form.moods.length > MAX_MOODS) found.moods = `A beat has ${String(MAX_MOODS)} moods at most.`;
   else if (form.moods.some((each) => each.label.length > MAX_TERM || each.slug.length > MAX_TERM)) found.moods = `A mood is ${String(MAX_TERM)} characters at most.`;
   // Prices no save sends aren't in its way: a license's lowest may have gone up since they were set.
   const sends = saved === null || !same("prices", form.prices, formOf(saved).prices);
@@ -289,14 +291,14 @@ export function said(field: FormField, value: unknown, genres: ReadonlyMap<strin
   }
 }
 
-/** Mood words as typed, "Dark, Late night", as terms: each one's slug, the first of each kept. Too many are left for `problems` to say. */
+/** Mood words as typed, "Dark, Late night", as terms: each one's slug, the first of each kept. Too many, or one no slug can be made from, are left for `problems` to say. */
 export function moodsFrom(words: string, known: readonly Term[]): Term[] {
   const found: Term[] = [];
   for (const piece of words.split(",")) {
     const label = piece.trim();
     const slug = slugFor(label);
-    if (!slug || found.some((each) => each.slug === slug)) continue;
-    found.push(known.find((each) => each.slug === slug) ?? { slug, label });
+    if (!label || found.some((each) => (slug ? each.slug === slug : each.label === label))) continue;
+    found.push((slug ? known.find((each) => each.slug === slug) : undefined) ?? { slug, label });
   }
   return found;
 }

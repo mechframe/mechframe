@@ -188,7 +188,9 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     if (asTyped.join(",") !== form.moods.map((each) => each.slug).join(",")) setMoodWords(form.moods.map((each) => each.label).join(", "));
   }
 
-  const dirty = saved === null || changed(form, formOf(saved)).length > 0;
+  // A new genre named in letters no slug can be made from is something typed, though the form has no genre for it.
+  const unusable = form.genre === "" && newGenre !== null && newGenre.trim() !== "";
+  const dirty = saved === null || changed(form, formOf(saved)).length > 0 || unusable;
   const live = saved?.state === "for_sale";
 
   /** The beat and the form to go on from: at once for a save that waits its turn, and in the next drawing. */
@@ -266,6 +268,8 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
 
   async function send(from: Form, onto: Beat | null, carried: readonly FormField[]): Promise<Beat> {
     const found = problems(from, onto, sells, currency);
+    // Else "A new genre…" with no name it can use would clear the one the beat has.
+    if (newGenre !== null && from.genre === "") found.genre = newGenre.trim() ? "Its name needs a letter from A to Z, or a digit." : "Name the new genre, or pick None.";
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);
@@ -309,7 +313,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   }
 
   // A new beat has something to lose once anything is filled in, with a title or not.
-  const guard = useUnsavedGuard(saved === null ? changed(form, blank()).length > 0 : dirty, async () => {
+  const guard = useUnsavedGuard(saved === null ? changed(form, blank()).length > 0 || unusable : dirty, async () => {
     try {
       await save();
       return null;
@@ -581,7 +585,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
                   }}
                 />
               </Field>
-              <Field label="Genre" error={errorOf("genre")}>
+              <Field label="Genre" error={newGenre === null ? errorOf("genre") : undefined}>
                 <Select
                   value={newGenre !== null ? NEW_GENRE : form.genre}
                   onChange={(event) => {
@@ -601,7 +605,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
                 </Select>
               </Field>
               {newGenre !== null ? (
-                <Field label="The new genre's name" hint="Such as Boom bap.">
+                <Field label="The new genre's name" hint="Such as Boom bap." error={errorOf("genre")}>
                   <Input
                     value={newGenre}
                     maxLength={80}
