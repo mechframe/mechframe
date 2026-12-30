@@ -36,6 +36,14 @@ import { when } from "../ui/words";
 import { differences, type Piece } from "./diff";
 import { without } from "./words";
 
+/** A module's `<id>.changed` is worded for an editor that draws their values under it: here nothing would follow. */
+const CHANGED = "Someone saved this since you opened it, so nothing was brought back. Reload the page to see how it reads now, then open History again.";
+
+function refusal(error: unknown): string {
+  if (!(error instanceof ApiProblem)) return "That didn't work. Try again.";
+  return error.status === 409 && error.code.endsWith(".changed") ? CHANGED : said(error);
+}
+
 const VERSIONS = "/api/kernel/admin/revisions";
 const VERSION = "/api/kernel/admin/revisions/{revision_id}";
 
@@ -281,7 +289,7 @@ function Versions({ type, id, version, unsaved = false, onRestored, onClose, ope
       void queryClient.invalidateQueries({ queryKey: ["get", VERSIONS] });
       back = data;
     } catch (error) {
-      setRefused(error instanceof ApiProblem ? said(error) : "That didn't work. Try again.");
+      setRefused(refusal(error));
       setBusy(false);
       return;
     }

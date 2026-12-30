@@ -157,13 +157,19 @@ describe("an editor's History", () => {
   });
 
   it("says in the dialog when someone saved meanwhile, and changes nothing", async () => {
-    answers({ [`POST ${REVISIONS}/${id(1)}/restore`]: problem(409, "blog.changed") });
+    // The server's own words, for an editor that draws theirs beside yours: nothing follows them here.
+    const refused = problem(409, "blog.changed");
+    refused.body = { ...(refused.body as object), detail: "Someone saved this post since you opened it. Here is how it reads now." };
+    answers({ [`POST ${REVISIONS}/${id(1)}/restore`]: refused });
     const onRestored = vi.fn();
     const user = editor({ onRestored });
     await user.click(screen.getByRole("button", { name: "History" }));
     await user.click(await screen.findByRole("button", { name: /Dec 11, 2026/ }));
     await user.click(await screen.findByRole("button", { name: "Bring back this version" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Refused.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Someone saved this since you opened it, so nothing was brought back. Reload the page to see how it reads now, then open History again.",
+    );
+    expect(screen.queryByText(/Here is how it reads now/)).toBeNull();
     expect(onRestored).not.toHaveBeenCalled();
   });
 
