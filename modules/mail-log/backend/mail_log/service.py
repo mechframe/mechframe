@@ -200,7 +200,7 @@ async def settle(db: AsyncSession, *, after: Place | None = None) -> Place | Non
     failed ones, `ASK` at a time from `after`, and writes down the ones that ended
     with nobody told. The caller commits. Answers where to go on from, or None
     once it's through."""
-    query = select(Mail.id, Mail.asked_at, Mail.state, Mail.reason).where(
+    query = select(Mail.id, Mail.kind, Mail.asked_at, Mail.state, Mail.reason).where(
         sa.or_(Mail.state == "waiting", _MAY_HAVE_GONE), Mail.asked_at < clock.now() - STALE
     )
     if after is not None:
@@ -223,6 +223,8 @@ async def settle(db: AsyncSession, *, after: Place | None = None) -> Place | Non
                 ended_at=(None if stand is None else stand.ended_at) or clock.now(),
             )
         )
+        if row.kind == ACCOUNT_GONE:
+            await email.forget(db, [row.id])
     return (rows[-1].asked_at, rows[-1].id) if len(rows) == ASK else None
 
 
@@ -243,7 +245,7 @@ async def prune(db: AsyncSession) -> bool:
 
 
 async def _let_go(db: AsyncSession, which: sa.ColumnElement[bool]) -> int:
-    """Deletes the rows, wipes the words held for the ones that failed, and keeps the
+    """Deletes the rows, wipes the words held for any that failed, and keeps the
     day's count. One that never ended has no standing to count."""
     rows = (
         await db.execute(
@@ -253,7 +255,8 @@ async def _let_go(db: AsyncSession, which: sa.ColumnElement[bool]) -> int:
             .execution_options(synchronize_session=False)
         )
     ).all()
-    await email.forget(db, [row.id for row in rows if row.state == "failed"])
+    # Whatever each row says: one whose worker died says Waiting until it's settled.
+    await email.forget(db, [row.id for row in rows])
     counted = Counter(
         (row.asked_at.astimezone(UTC).date(), row.kind, row.state)
         for row in rows

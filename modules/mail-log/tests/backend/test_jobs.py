@@ -205,6 +205,27 @@ async def test_a_failed_one_system_sent_again_reads_sent_when_its_worker_died(si
     assert (await site.row(still)).reason == "unreachable"
 
 
+async def test_a_closing_email_s_words_aren_t_held_when_its_worker_died(site: Site) -> None:
+    """The one email whose row has no address: what's held for it would name whose it was."""
+    async with site.database.sessions() as db:
+        await email.queue_message(db, address(), "Gone", "Gone\n", kind="kernel.account_deleted")
+        await db.commit()
+    [row] = await site.rows()
+    async with site.database.sessions() as db:
+        await db.execute(
+            update(JobRow)
+            .where(JobRow.key == str(row.id))
+            .values(state="dead", tries=5, last_error="WorkerLost")
+        )
+        await db.execute(update(Mail).values(asked_at=clock.now() - timedelta(minutes=11)))
+        await db.commit()
+        assert (await email.standing(db, [row.id]))[row.id].held
+    await settle.run(_ctx(site), {})
+    assert (await site.rows())[0].state == "failed"
+    async with site.database.sessions() as db:
+        assert not (await email.standing(db, [row.id]))[row.id].held
+
+
 async def test_a_new_one_is_left_to_its_worker(site: Site) -> None:
     to = address()
     await site.mail(to)
@@ -245,6 +266,18 @@ async def test_a_person_is_given_their_rows_and_erasing_takes_them_at_once(site:
     assert sum((await _days(site)).values()) == 3  # counted, and naming nobody
     async with site.database.sessions() as db:
         assert not (await email.standing(db, [failed]))[failed].held
+
+
+async def test_erasing_wipes_the_words_of_one_whose_worker_died_before_it_said(site: Site) -> None:
+    """Its row still says Waiting, and System's Retry could have sent it for a month."""
+    to = address()
+    lost = await _forget_to_say(site, to, state="dead", tries=5, last_error="WorkerLost")
+    async with site.database.sessions() as db:
+        assert (await email.standing(db, [lost]))[lost].held
+        await delete_user_data(db, privacy.Subject(uuid.uuid4(), to))
+        await db.commit()
+        assert not (await email.standing(db, [lost]))[lost].held
+    assert await site.rows(to) == []
 
 
 async def test_an_unconfirmed_account_s_address_may_be_someone_else_s(site: Site) -> None:
