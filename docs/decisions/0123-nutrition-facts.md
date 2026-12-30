@@ -1,7 +1,7 @@
 # 0123: nutrition-facts, a panel typed in, rounded for visitors, and no recipe in it
 
 - **Date:** 2026-12-29
-- **Status:** Proposed. The owner asked for the module on 2026-12-29; it's built on the contract's recommended answers (`dev plans/contracts/nutrition-facts.md` §8), and its merge is the owner's to give. Applied with nutrition-facts 0.1.0, after the kernel's `0.1.0-dev.12` (decision 0125).
+- **Status:** Decided. The owner asked for the module on 2026-12-29; it's built on the contract's recommended answers (`dev plans/contracts/nutrition-facts.md` §8), and merged on the owner's yes the same day (#326). Applied with nutrition-facts 0.1.0, after the kernel's `0.1.0-dev.12` (decision 0125).
 - **Context:**
   - A site that shows food wants what's in one serving beside it, in the format people know from US packaging, for each version of a dish.
   - The recipe behind it may be private. A module that worked the numbers out would have to hold the ingredients and their amounts, and a panel exact to a tenth of a gram helps someone work them back.
