@@ -147,5 +147,10 @@ describe("asking the browser", () => {
     await expect(makePasskey(making)).rejects.toBeInstanceOf(PasskeyRefused);
     withCredentials({ create: () => Promise.resolve(null) });
     await expect(makePasskey(making)).rejects.toBeInstanceOf(PasskeyRefused);
+    // The line between the two, on both its sides.
+    withCredentials({ get: afterAPrompt(no, 900) });
+    await expect(getPasskey({ challenge: "AQID" })).rejects.toBeInstanceOf(PasskeyRefused);
+    withCredentials({ get: afterAPrompt(no, 1000) });
+    await expect(getPasskey({ challenge: "AQID" })).rejects.toBeInstanceOf(PasskeyCancelled);
   });
 });

@@ -70,9 +70,11 @@ function stopped(error: unknown): boolean {
 }
 
 /**
- * In milliseconds: a prompt can't be drawn, read and closed by hand in less. WebAuthn gives a refusal and a closed
+ * In milliseconds: hardly anyone sees a prompt drawn and closes it in less. WebAuthn gives a refusal and a closed
  * prompt the same error on purpose, so that a page can't learn what the device holds, and time is all that tells them
- * apart. Chromium refuses in about 10; a password manager's extension that has to wake up first takes longer.
+ * apart. Chromium refuses in about 10; a password manager's extension that has to wake up first takes longer. So the
+ * line is a guess: someone quicker than it reads words they didn't need, and a slower refusal still says nothing,
+ * which is the worse of the two (CodeRabbit on #361).
  */
 const AT_ONCE = 1000;
 
