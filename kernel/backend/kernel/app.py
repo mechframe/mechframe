@@ -78,6 +78,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -540,6 +541,7 @@ def create_app(
     docs = {} if config.debug else {"docs_url": None, "redoc_url": None, "openapi_url": None}
     app = FastAPI(title=config.site_name, version=__version__, lifespan=lifespan, **docs)  # type: ignore[arg-type]
     app.state.config = config
+    app.state.started = time.monotonic()
     app.state.database = db
     app.state.modules = registry
     app.state.csp = policy

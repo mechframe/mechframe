@@ -1,11 +1,18 @@
 name: CI
 
 # This site's checks, on every pull request into main and every push to it:
-# its Python (lint, types, tests on a real Postgres, an audit of the pins), its
-# web app (lint, types, Vitest, the build), and `mechframe check` against a
-# shallow clone of MechFrame (what this site edited, what is behind, and any
-# advisory it must patch: an open high or critical one fails). The end-to-end
-# tests run on main's pushes and by hand, not on a pull request.
+# its Python (lint, types, tests on a real Postgres), its web app (lint, types,
+# Vitest, the build), and, against a shallow clone of MechFrame, `mechframe check`
+# (what this site edited, what is behind, and any advisory it must patch: an open
+# high or critical one fails) and pip-audit over the pins. The end-to-end tests
+# run on main's pushes and by hand, not on a pull request.
+#
+# update.yml calls these same checks, end to end included, on an update before it goes
+# live: `ref` is the site's commit, and `mechframe` the one it came from.
+#
+# The pins are MechFrame's, so pip-audit goes by its list (tools/pip_audit_allow.json,
+# decision 0116): a known flaw passes only while no release fixes it, it's in a part of
+# the package nothing here uses, and its end date hasn't come.
 #
 # Actions are pinned to commit SHAs, as MechFrame's own CI pins them.
 
@@ -15,12 +22,22 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit of this site to check
+        type: string
+        required: true
+      mechframe:
+        description: The commit of MechFrame it's checked against; main when there's none
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || inputs.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,6 +52,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -63,11 +82,6 @@ jobs:
       - name: Tests
         run: python -m pytest
 
-      - name: Audit the pinned dependencies (pip-audit)
-        run: >-
-          python -m pip_audit --strict --progress-spinner off --require-hashes --disable-pip
-          -r requirements.txt -r requirements-dev.txt
-
   web:
     name: Web
     runs-on: ubuntu-latest
@@ -78,6 +92,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -109,6 +125,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -117,18 +135,29 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
 
-      - name: Install the pinned dependencies (the CLI needs jsonschema)
+      - name: Install the pinned dependencies (the CLI needs jsonschema, the audit pip-audit)
         run: >-
           python -m pip install --require-hashes --only-binary=:all:
           -r requirements.txt -r requirements-dev.txt
 
       - name: MechFrame, a shallow clone
-        run: git clone --depth 1 https://github.com/mechframe/mechframe "$RUNNER_TEMP/mechframe"
+        env:
+          COMMIT: ${{ inputs.mechframe || 'main' }}
+        run: |
+          git init -q "$RUNNER_TEMP/mechframe"
+          cd "$RUNNER_TEMP/mechframe"
+          git fetch -q --depth 1 https://github.com/mechframe/mechframe "$COMMIT"
+          git checkout -q FETCH_HEAD
 
       - name: What this site edited, what is behind, and open advisories
         env:
           PYTHONPATH: ${{ runner.temp }}/mechframe/cli
         run: python -m mechframe check --site .
+
+      - name: Audit the pinned dependencies (pip-audit, by MechFrame's expiring list)
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/mechframe
+        run: python -m tools.pip_audit --site "$GITHUB_WORKSPACE"
 
   e2e:
     name: End to end (Playwright, Chromium)
@@ -142,6 +171,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

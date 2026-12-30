@@ -162,7 +162,7 @@ def checked_manifest(module_id: str, root: Path = ROOT) -> dict[str, Any]:
     return data
 
 
-def _site_manifest(site: Path, module_id: str) -> dict[str, Any]:
+def site_manifest(site: Path, module_id: str) -> dict[str, Any]:
     """A module's manifest as the site has it (its copy), else nothing."""
     path = site / "backend" / "modules" / package(module_id) / "module.json"
     try:
@@ -179,7 +179,7 @@ def _meets(version: str, written: str, what: str) -> bool:
         raise Refused(f"{what}: {error}") from None
 
 
-def _text(site: Path, relative: str) -> tuple[str, str]:
+def site_text(site: Path, relative: str) -> tuple[str, str]:
     """A site file's text with LF line endings, and its own line ending."""
     path = site / relative
     try:
@@ -198,7 +198,7 @@ def _plan_add(site: Path, data: dict[str, Any], module_id: str, root: Path) -> d
     if module_id in installed:
         raise Refused(
             f"{module_id} {installed[module_id]['version']} is in the site already. "
-            "Upgrading a module waits for its second version."
+            f"`mechframe upgrade {module_id}` takes its newer copy."
         )
     manifest = checked_manifest(module_id, root)
     needs = manifest["requires"]
@@ -217,14 +217,14 @@ def _plan_add(site: Path, data: dict[str, Any], module_id: str, root: Path) -> d
     clashes += sorted(
         other
         for other in installed
-        if module_id in _site_manifest(site, other).get("conflicts", []) and other not in clashes
+        if module_id in site_manifest(site, other).get("conflicts", []) and other not in clashes
     )
     if clashes:
         raise Refused(f"{module_id} and {', '.join(clashes)} can't be in one site: they conflict.")
-    env, _ = _text(site, settings.ENV)
+    env, _ = site_text(site, settings.ENV)
     taken = settings.active(env, outside=module_id)
     for other in installed:
-        taken |= {each["name"] for each in _site_manifest(site, other).get("env", [])}
+        taken |= {each["name"] for each in site_manifest(site, other).get("env", [])}
     shared = sorted({each["name"] for each in manifest["env"]} & taken)
     if shared:
         raise Refused(f"{module_id} reads {', '.join(shared)}, which the site sets already.")
@@ -248,7 +248,7 @@ def _bound(site: Path, module_ids: list[str]) -> list[str]:
     ]
 
 
-def _write_registries(journal: Journal, site: Path, module_ids: list[str]) -> None:
+def write_registries(journal: Journal, site: Path, module_ids: list[str]) -> None:
     for relative, text in (
         (registries.PYTHON, registries.python(module_ids)),
         (registries.WEB, registries.web(_bound(site, module_ids))),
@@ -270,8 +270,8 @@ def add(site: Path, module_id: str, *, root: Path = ROOT, today: date | None = N
 def _add(site: Path, module_id: str, root: Path, today: date | None) -> Added:
     data = _lock(site, root)
     manifest = _plan_add(site, data, module_id, root)
-    env, env_ending = _text(site, settings.ENV)
-    script, script_ending = _text(site, settings.RAILWAY)
+    env, env_ending = site_text(site, settings.ENV)
+    script, script_ending = site_text(site, settings.RAILWAY)
     try:
         new_env = settings.env_with(env, module_id, manifest["env"])
         new_script = settings.railway_with(
@@ -290,7 +290,7 @@ def _add(site: Path, module_id: str, root: Path, today: date | None) -> Added:
             "added": (today or date.today()).isoformat(),
             "files": dict(sorted(copied.items())),
         }
-        _write_registries(journal, site, sorted(data["modules"]))
+        write_registries(journal, site, sorted(data["modules"]))
         journal.write(site / settings.ENV, registries.encoded(new_env, env_ending))
         journal.write(site / settings.RAILWAY, registries.encoded(new_script, script_ending))
         _write_lock(journal, site, data, root)
@@ -325,14 +325,14 @@ def _remove(site: Path, module_id: str, root: Path) -> Removed:
         other
         for other in installed
         if other != module_id
-        and module_id in _site_manifest(site, other).get("requires", {}).get("modules", {})
+        and module_id in site_manifest(site, other).get("requires", {}).get("modules", {})
     )
     if needing:
         raise Refused(
             f"{', '.join(needing)} {'needs' if len(needing) == 1 else 'need'} {module_id}: remove {'it' if len(needing) == 1 else 'them'} first."
         )
-    env, env_ending = _text(site, settings.ENV)
-    script, _ = _text(site, settings.RAILWAY)
+    env, env_ending = site_text(site, settings.ENV)
+    script, _ = site_text(site, settings.RAILWAY)
     entry = installed[module_id]
     recorded: dict[str, str] = entry["files"]
     edited = sorted(
@@ -356,7 +356,7 @@ def _remove(site: Path, module_id: str, root: Path) -> Removed:
                 added.append(relative)
     kept = [
         name
-        for name in (each["name"] for each in _site_manifest(site, module_id).get("env", []))
+        for name in (each["name"] for each in site_manifest(site, module_id).get("env", []))
         if name in settings.listed(script)
     ]
     journal = Journal()
@@ -368,7 +368,7 @@ def _remove(site: Path, module_id: str, root: Path) -> Removed:
             if top.is_dir():
                 shutil.rmtree(top)  # only folders are left: every file went above
         del installed[module_id]
-        _write_registries(journal, site, sorted(installed))
+        write_registries(journal, site, sorted(installed))
         journal.write(
             site / settings.ENV,
             registries.encoded(settings.env_without(env, module_id), env_ending),

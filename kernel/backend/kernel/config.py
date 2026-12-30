@@ -124,6 +124,9 @@ class KernelConfig(BaseSettings):
     hsts_max_age: int = Field(default=0, ge=0)
     #: Ask search engines to leave this copy out (staging). Never on production.
     robots_noindex: bool = False
+    #: The health check also says which commit of MechFrame the site was made from and how long
+    #: it has been up. For a test site, which releases wait on (decision 0132).
+    health_shows_build: bool = False
     #: The built web app's folder, whose index.html is the shell every public
     #: address answers with (kernel.shell, decision 0041). Unset: the kernel's
     #: minimal shell, with no scripts.

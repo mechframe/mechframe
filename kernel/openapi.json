@@ -6429,6 +6429,33 @@
         "type": "object",
         "title": "AuthenticatorSelection"
       },
+      "Build": {
+        "properties": {
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "up_seconds": {
+            "type": "integer",
+            "title": "Up Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "commit",
+          "up_seconds"
+        ],
+        "title": "Build",
+        "description": "Which commit of MechFrame a site was made from, and how long this process has been up."
+      },
       "Case": {
         "properties": {
           "id": {
@@ -7589,6 +7616,16 @@
               "unreachable"
             ],
             "title": "Database"
+          },
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Build"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -7598,7 +7635,8 @@
           "version",
           "database"
         ],
-        "title": "Health"
+        "title": "Health",
+        "description": "`build` is there only when HEALTH_SHOWS_BUILD is on: a test site's (decision 0132)."
       },
       "Identities": {
         "properties": {

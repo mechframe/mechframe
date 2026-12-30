@@ -1,0 +1,17 @@
+{
+  "$comment": "What each change touches in a site that takes it (SPEC.md section 13, decision 0130). `python -m tools.updates --since origin/main` says when a change needs an entry here; `mechframe upgrade --json` holds one that touches a design, a setting or money for the site's owner.",
+  "updates": [
+    {
+      "id": "2026-12-30-nightly-update",
+      "module": "kernel",
+      "touches": [],
+      "says": "This site can take MechFrame's updates by itself at night, once its owner turns that on."
+    },
+    {
+      "id": "2026-12-30-health-shows-build",
+      "module": "kernel",
+      "touches": [],
+      "says": "A test site's health check can say which MechFrame it runs. It's off unless it's turned on."
+    }
+  ]
+}

@@ -9,8 +9,8 @@ Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 0 | 1 | 1 | 108 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 113) |
-| Everything | 58 | 1 | 2 | 109 | 0 | 5 | ███░░░░░░░ 33% (58 of 175) |
+| After v1.0 | 1 | 1 | 1 | 108 | 0 | 3 | ░░░░░░░░░░ 0% (1 of 114) |
+| Everything | 59 | 1 | 2 | 109 | 0 | 5 | ███░░░░░░░ 33% (59 of 176) |
 
 ## MechFrame v1.0
 
@@ -172,13 +172,13 @@ The beat store and the apparel designer.
 | Step 7: print on demand, the apparel designer | To do |  |  |  |
 | pages: VybeSite's builder, its sections, designs and layout | To do |  |  | the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md) |
 
-### Care: keep live sites safe · 0 of 3 done
+### Care: keep live sites safe · 1 of 3 done
 
 docs/plans/module-roadmap.md
 
 | Step | Status | PRs | Decisions | Note |
 | --- | --- | --- | --- | --- |
-| backups | In review | [#335](https://github.com/mechframe/mechframe/pull/335), [#338](https://github.com/mechframe/mechframe/pull/338), [#339](https://github.com/mechframe/mechframe/pull/339) | [0126](decisions/0126-recovery-hook.md), [0127](decisions/0127-backups.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390 |
+| backups | Done | [#335](https://github.com/mechframe/mechframe/pull/335), [#338](https://github.com/mechframe/mechframe/pull/338), [#339](https://github.com/mechframe/mechframe/pull/339) | [0126](decisions/0126-recovery-hook.md), [0127](decisions/0127-backups.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390 |
 | mail-log | To do |  |  |  |
 | revisions | To do |  |  |  |
 
@@ -260,7 +260,7 @@ docs/plans/module-roadmap.md
 
 To do: `semantic-search`, `concierge`, `agent-ready`, `prompts`, `ai-studio`.
 
-### Framework tools · 0 of 4 done
+### Framework tools · 0 of 5 done
 
 When each lands is in docs/plans/module-roadmap.md.
 
@@ -268,7 +268,8 @@ When each lands is in docs/plans/module-roadmap.md.
 | --- | --- | --- | --- | --- |
 | provenance-scan and quality-gate | To do |  |  | During v1 extraction |
 | visual-regression and catalog-site | To do |  |  | After wave 1 |
-| theme-generator and fleet | To do |  |  | Wave 3a |
+| Sites take updates by themselves, a test site first (fleet's first half) | In review | [#341](https://github.com/mechframe/mechframe/pull/341) | [0129](decisions/0129-upgrade-modules.md), [0130](decisions/0130-what-an-update-touches.md), [0131](decisions/0131-the-nightly-update.md), [0132](decisions/0132-released.md) | The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add, then a site's own nightly update, which goes back by itself when its pages stop answering. and the branch released, what a test site ran well for a day. Left: the tries on the test site |
+| theme-generator, and the rest of fleet | To do |  |  | Wave 3a |
 | platform-bridge | To do |  |  | After wave 5 |
 
 ### TypeScript port study · 0 of 3 done

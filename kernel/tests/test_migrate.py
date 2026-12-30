@@ -10,11 +10,14 @@ and on, each marked as the test says, the first depending on the kernel's.
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import asyncpg
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 from harness import layout, migrations
 from kernel import migrate
@@ -310,3 +313,92 @@ async def test_the_other_verbs_reach_alembic(
     assert "(head)" in out
     assert await asyncio.to_thread(_main, "downgrade", "base") == 0
     assert await _versions(empty_database_url) == set()
+
+
+# --- a site that went back to the version before (decision 0131) ---------------------------------
+
+
+@pytest.fixture
+def went_back(
+    empty_database_url: str, probe: Probe, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[Sequence[str] | None], None]:
+    """The database ran `probe_0002`, and the version here has no such file. Called with the
+    revisions `ahead.json` names, or None for no file."""
+
+    def make(revisions: Sequence[str] | None) -> None:
+        (tmp_path / "probe" / "0002_probe.py").unlink()
+        path = tmp_path / "ahead.json"
+        if revisions is not None:
+            path.write_text(json.dumps({"revisions": list(revisions)}), "utf-8")
+        plain = migrations.config
+
+        def config(database_url: str | None = None) -> Config:
+            cfg = plain(database_url or empty_database_url)
+            cfg.set_main_option(migrate.AHEAD, str(path))
+            return cfg
+
+        monkeypatch.setattr(migrations, "config", config)
+
+    probe([False, False])
+    return make
+
+
+def _all_here() -> list[str]:
+    scripts = ScriptDirectory.from_config(migrations.config())
+    return [script.revision for script in scripts.walk_revisions()]
+
+
+async def test_a_version_put_back_on_purpose_has_nothing_to_run(
+    empty_database_url: str,
+    went_back: Callable[[Sequence[str] | None], None],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Its pre-deploy step passes, and the newer tables stay as they are."""
+    await _upgrade(empty_database_url)
+    before = await _versions(empty_database_url)
+    went_back(_all_here())
+    assert await asyncio.to_thread(_main, "upgrade") == 0
+    assert "put back on purpose: nothing to run" in capsys.readouterr().out
+    assert await _versions(empty_database_url) == before
+
+
+async def test_a_revision_with_no_file_is_refused_and_named(
+    empty_database_url: str,
+    went_back: Callable[[Sequence[str] | None], None],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    await _upgrade(empty_database_url)
+    before = await _versions(empty_database_url)
+    went_back(None)
+    assert await asyncio.to_thread(_main, "upgrade") == 2
+    err = capsys.readouterr().err
+    assert "The database holds probe_0002, and no migration here has that name" in err
+    assert await _versions(empty_database_url) == before
+
+
+async def test_a_version_put_back_that_adds_its_own_is_refused(
+    empty_database_url: str,
+    went_back: Callable[[Sequence[str] | None], None],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Alembic can't place a revision above one it has no file for, so it says what to do
+    rather than leave the new one out."""
+    await _upgrade(empty_database_url)
+    went_back([each for each in _all_here() if each != "probe_0001"])
+    assert await asyncio.to_thread(_main, "upgrade") == 2
+    err = capsys.readouterr().err
+    assert "this version adds probe_0001" in err
+    assert "Take the update that was put back" in err
+
+
+async def test_the_file_is_no_matter_once_the_versions_are_level(
+    empty_database_url: str, probe: Probe, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    probe([False, False])
+    await _upgrade(empty_database_url, "probe_0001")
+    path = tmp_path / "ahead.json"
+    path.write_text(json.dumps({"revisions": ["probe_0002"]}), "utf-8")
+    cfg = migrations.config(empty_database_url)
+    cfg.set_main_option(migrate.AHEAD, str(path))
+    await asyncio.to_thread(migrate.upgrade, cfg)
+    assert "probe_0002" in await _versions(empty_database_url)
