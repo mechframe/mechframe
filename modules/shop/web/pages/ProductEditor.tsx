@@ -372,7 +372,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
       lead={state}
       actions={
         <>
-          {saved ? <History type="shop.product" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => void act(reread)} /> : null}
+          {saved ? <History type="shop.product" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} /> : null}
           <LinkButton to={PRODUCTS_PAGE}>All products</LinkButton>
           {saved?.status === "published" ? (
             <a className={buttonClass({})} href={saved.path} target="_blank" rel="noreferrer">

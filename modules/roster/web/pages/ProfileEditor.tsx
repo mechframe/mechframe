@@ -252,7 +252,7 @@ function Editor({ profile, disciplines, manages, count }: EditorProps) {
       lead={where}
       actions={
         <>
-          <History type="roster.profile" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => void act(reread)} />
+          <History type="roster.profile" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} />
           {saved.path ? (
             <a className={buttonClass({})} href={saved.path} target="_blank" rel="noreferrer">
               View profile

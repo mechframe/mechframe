@@ -471,7 +471,7 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
               View on the site
             </a>
           ) : null}
-          {saved ? <History type="portfolio.piece" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => void act(reread)} /> : null}
+          {saved ? <History type="portfolio.piece" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} /> : null}
           {saved ? (
             <Button
               disabled={busy}
