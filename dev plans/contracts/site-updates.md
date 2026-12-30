@@ -33,6 +33,7 @@ Every site is off until its owner switches it on.
 - What the site would end up with is checked before anything is written: `requires`, `conflicts`, and settings no one else sets.
 - A module's new settings are written where `add` writes them, and printed.
 - It never goes back to an older copy.
+- **Two changes to one of the template's files, in places apart, are joined** (decision 0133, after a dry run on a real site). A site edits those: its README, `web/package.json` for its fonts. Without this, every change to a dependency would wait for a person. A copied file of the kernel's or a module's that the site edited still stops the run.
 
 **Part 2: what an update touches** (decision 0130). `updates.json`, beside `advisories.json`:
 

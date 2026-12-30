@@ -308,6 +308,23 @@ def test_a_workflow_the_site_already_has_is_changed_by_hand_too(
     assert "GitHub doesn't let a workflow change those" in issue.says
 
 
+def test_a_file_both_changed_in_places_apart_goes_by_itself(
+    site: Path, repo: Path, issue: Issue
+) -> None:
+    lines = "one\ntwo\nthree\nfour\nfive\n"
+    write(repo / "templates/site/web/package.json", lines)
+    upgrade.run(site, (upgrade.ALL,), root=repo, ref=commit(repo, "five lines"))
+    write(site / "web/package.json", lines.replace("one", "ours"))
+    commit(site, "the site's own")
+    git(site, "push", "-q", "origin", "main")
+    write(repo / "templates/site/web/package.json", lines.replace("five", "theirs"))
+    commit(repo, "the template's")
+    found = take(site, repo, issue)
+    assert (found.go, issue.state) == (True, "")
+    joined = git(site, "show", f"{found.commit}:web/package.json")
+    assert joined == "ours\ntwo\nthree\nfour\ntheirs"
+
+
 def test_an_upgrade_that_is_refused_is_taken_by_hand(site: Path, repo: Path, issue: Issue) -> None:
     change(repo, "fixture-pins", requires={"kernel": ">=99.0", "modules": {}})
     commit(repo, "needs a kernel nobody has")

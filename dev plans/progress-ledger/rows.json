@@ -2391,8 +2391,8 @@
    "status": "review",
    "status_label": "In review",
    "prs": "#341",
-   "decisions": "0129 0130 0131 0132",
-   "note": "The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add, then a site's own nightly update, which goes back by itself when its pages stop answering. and the branch released, what a test site ran well for a day. Left: the tries on the test site"
+   "decisions": "0129 0130 0131 0132 0133",
+   "note": "The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add, then a site's own nightly update, which goes back by itself when its pages stop answering, and the branch released, what a test site ran well for a day. Then what a dry run on a real site found: two changes to one file in places apart are joined (decision 0133). Left: the tries on the test site"
   },
   {
    "milestone": "After v1.0",
