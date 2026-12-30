@@ -21,6 +21,7 @@ Only Git talks to the network, and only to `SOURCE`.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -65,6 +66,8 @@ class Copy:
     branch: str
     #: why the newest couldn't be asked for, when it couldn't
     note: str = ""
+    #: what names a clone's changes that aren't in its commit
+    edits: str = ""
 
 
 class Source(Protocol):
@@ -118,6 +121,18 @@ def _settle(mine: Path, place: Path) -> None:
             raise
 
 
+def _edits(root: Path) -> str:
+    """One hash for all a clone holds that its commit doesn't, and "" for nothing."""
+    listed = ("status", "--porcelain", "--no-renames", "-z", "-uall")
+    said = git("--no-optional-locks", "-c", "core.fsmonitor=false", *listed, cwd=root)
+    found = []
+    for entry in filter(None, said.split("\0")):
+        path = root / entry[3:]
+        inside = path.read_bytes() if path.is_file() else b""
+        found.append(f"{entry} {hashlib.sha256(inside).hexdigest()}")
+    return hashlib.sha256("\n".join(found).encode("utf-8")).hexdigest() if found else ""
+
+
 class Checkout:
     """A clone someone already has: used as it is, and nothing is fetched."""
 
@@ -132,7 +147,7 @@ class Checkout:
             raise Unavailable(
                 f"{self.root} isn't a Git clone: an update reads MechFrame's history."
             )
-        return Copy(self.root, commit, "your own clone")
+        return Copy(self.root, commit, "your own clone", edits=_edits(self.root))
 
 
 class Download:

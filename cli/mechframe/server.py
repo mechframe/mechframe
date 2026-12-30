@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from functools import wraps
+from functools import partial, wraps
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -153,23 +153,26 @@ def build(folder: Path, source: Source) -> MCPServer:
         return register
 
     def planned_first(
-        name: str, asked: list[str], site: Path, state: str, plan: str | None
+        name: str, asked: list[str], site: Path, saved: Callable[[], str], plan: str | None
     ) -> tuple[Copy, dict[str, Any], str | None]:
-        """The plan and its code, or, called with that code, what was done and None."""
+        """The plan and its code, or, called with that code, what was done and None. `saved` names
+        the site as it is, or refuses it: after the download, which can take a while, and again
+        just before the change."""
         copy = source.copy()
+        state = saved()
         if name == "update_site":
             asked = [*asked, "--from", copy.commit]
         planned = runs.run(copy, *asked, "--dry-run")
-        code = runs.code(name, asked, site, copy.commit, state, planned)
+        code = runs.code(name, asked, site, copy.commit, copy.edits, state, planned)
         if plan is None:
             return copy, planned, code
-        if plan != code:
+        if plan != code or saved() != state:
             raise runs.Refused(
                 "Nothing was written: that isn't the plan's code any more, because the site or "
                 "MechFrame changed since, or the arguments aren't the same. Call it again without "
                 "`plan` for the plan as it is now."
             )
-        return copy, runs.run(copy, *asked), None
+        return copy, runs.run(copy, *asked, writes=True), None
 
     needs = (
         "Tell the person too what each module in `added` needs from the site's host before it "
@@ -262,7 +265,7 @@ def build(folder: Path, source: Source) -> MCPServer:
         asked = ["new", str(where)]
         for flag, given in (("--name", name), ("--recipe", recipe), ("--theme", theme)):
             asked += [f"{flag}={given}"] if given is not None else []
-        copy, data, code = planned_first("new_site", asked, where, "", plan)
+        copy, data, code = planned_first("new_site", asked, where, lambda: "", plan)
         if code is not None:
             return _answer(
                 f"The plan: a new site in {where}.",
@@ -292,7 +295,9 @@ def build(folder: Path, source: Source) -> MCPServer:
         be committed in Git."""
         where = here.existing(site)
         asked = ["add", runs.an_id(module), "--site", str(where)]
-        copy, data, code = planned_first("add_module", asked, where, runs.saved(where), plan)
+        copy, data, code = planned_first(
+            "add_module", asked, where, partial(runs.saved, where), plan
+        )
         if code is not None:
             return _answer(
                 f"The plan: add {module} to {where}.", data, needs, to_agree(code), _of(copy)
@@ -314,7 +319,9 @@ def build(folder: Path, source: Source) -> MCPServer:
         Plans first. The site's changes must be committed in Git."""
         where = here.existing(site)
         asked = ["remove", runs.an_id(module), "--site", str(where)]
-        copy, data, code = planned_first("remove_module", asked, where, runs.saved(where), plan)
+        copy, data, code = planned_first(
+            "remove_module", asked, where, partial(runs.saved, where), plan
+        )
         if code is not None:
             edited = data.get("edited") or data.get("added")
             lost = "The files under `edited` and `added` are the site's own work: they go too."
@@ -357,8 +364,9 @@ def build(folder: Path, source: Source) -> MCPServer:
         asked = ["upgrade", *map(runs.an_id, only or ["all"]), "--site", str(where)]
         for path in mine:
             asked.append(f"--merged={path}")
-        state = runs.saved(where, mine)
-        copy, data, code = planned_first("update_site", asked, where, state, plan)
+        copy, data, code = planned_first(
+            "update_site", asked, where, partial(runs.saved, where, mine), plan
+        )
         clash = bool(data.get("conflicts"))
         if code is not None and _nothing_new(data):
             return f"{where} already has everything there is. Nothing to do.\n\n{_of(copy)}"

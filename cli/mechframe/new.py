@@ -327,6 +327,11 @@ def new(
     theme = theme or (chosen.theme if chosen else DEFAULT_THEME)
     _refusals(site, theme, root)
     manifest = kernel_manifest(root)
+    if chosen is not None:
+        try:
+            modules.check_recipe(root / TEMPLATE, manifest["version"], chosen.modules, root)
+        except modules.Refused as refusal:
+            raise Refused(str(refusal)) from None
     if dry_run:
         coming = tuple(_coming(site, each, root) for each in (chosen.modules if chosen else []))
         return Made(site, name, theme, manifest["version"], chosen, coming, wrote=False)
@@ -387,7 +392,7 @@ def commands(made: Made) -> list[str]:
         "as the file says",
         steps.on_the_path(),
         steps.migrate(),
-        steps.in_web("npm ci", "npm run build", "npm test"),
+        *steps.in_web("ci", "run build", "test"),
         steps.test_server(),
         steps.tests(),
     ]

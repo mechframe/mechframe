@@ -288,6 +288,26 @@ def _fits(
             )
 
 
+def check_recipe(template: Path, kernel: str, module_ids: Sequence[str], root: Path) -> None:
+    """Refuses what `add` would, for a site not made yet: `module_ids`, each after those it
+    needs, on the `template` alone."""
+    env, _ = site_text(template, settings.ENV)
+    script, _ = site_text(template, settings.RAILWAY)
+    have: dict[str, str] = {}
+    manifests: dict[str, dict[str, Any]] = {}
+    for module_id in module_ids:
+        manifest = checked_manifest(module_id, root)
+        _fits(template, kernel, manifest, have, manifests, have, env)
+        try:
+            env = settings.env_with(env, module_id, manifest["env"])
+            names = [each["name"] for each in manifest["env"]]
+            script = settings.railway_with(script, module_id, names)
+        except settings.SettingsError as error:
+            raise Refused(str(error)) from None
+        have[module_id] = manifest["version"]
+        manifests[module_id] = manifest
+
+
 def _bound(site: Path, module_ids: list[str]) -> list[str]:
     """The modules whose web binding the site has."""
     return [
@@ -473,7 +493,7 @@ def added_next(made: Sequence[Added]) -> list[str]:
         *(steps.migrate(each.id) for each in made if each.migrations),
         steps.test_server(),
         steps.tests(),
-        steps.in_web("npm run typecheck", "npm test", "npm run build"),
+        *steps.in_web("run typecheck", "test", "run build"),
     ]
 
 

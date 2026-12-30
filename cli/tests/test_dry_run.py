@@ -38,6 +38,38 @@ def test_new_says_what_it_would_make_then_makes_it(
     assert {**planned, "wrote": True} == made
 
 
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"requires": {"kernel": "^0.1", "modules": {"fixture-notes": "^0.2"}}}, "^0.2"),
+        ({"requires": {"kernel": "^9.0", "modules": {"fixture-notes": "^0.1"}}}, "the kernel"),
+        ({"env": "fixture-notes"}, "sets already"),
+    ],
+)
+def test_a_recipe_that_cant_be_made_has_no_plan_either(
+    site_maker: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: dict[str, Any],
+    why: str,
+) -> None:
+    """(PR 351's review.)"""
+    modules = site_maker / "modules"
+    path = modules / "fixture-pins" / "module.json"
+    manifest = json.loads(path.read_text("utf-8")) | change
+    if manifest["env"] == "fixture-notes":
+        manifest["env"] = json.loads(
+            (modules / "fixture-notes" / "module.json").read_text("utf-8")
+        )["env"]
+    path.write_text(json.dumps(manifest), "utf-8")
+    folder = tmp_path / "shop"
+    asked = ["new", str(folder), "--recipe", "fixture-notebook", "--root", str(site_maker)]
+    planned = _json(capsys, *asked, "--dry-run", exits=2)
+    assert why in planned["refused"]
+    assert _json(capsys, *asked, exits=2) == planned
+    assert not folder.exists()
+
+
 def test_add_says_what_it_would_bring_then_brings_it(
     site_maker: Path, made: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

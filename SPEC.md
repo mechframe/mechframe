@@ -112,7 +112,7 @@ mechframe/
 <site>/
   mechframe.lock.json
   CLAUDE.md  AGENTS.md  README.md  .env.example  compose.yaml
-  requirements.txt  requirements-dev.txt  requirements-mcp.txt  pyproject.toml
+  requirements.txt  requirements-dev.txt  pyproject.toml
   backend/
     app/main.py           builds the app from the kernel and the modules in app/modules.py
     app/modules.py        MODULE_IDS, written by mechframe add and remove

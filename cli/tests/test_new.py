@@ -48,7 +48,7 @@ def test_a_new_site_holds_the_template_the_kernel_and_its_lock(
     out = capsys.readouterr().out
     assert "Made Test Site in" in out
     assert "-m app.migrations upgrade" in out
-    assert "npm ci" in out
+    assert "npm --prefix web ci" in out
 
 
 def test_the_template_is_copied_without_its_build_output(maker: Path, tmp_path: Path) -> None:

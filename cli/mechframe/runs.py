@@ -1,7 +1,7 @@
 """What `mechframe mcp`'s tools stand on (decision 0145): where they may write, when, and how.
 
 - **One folder.** A site is inside the folder the server was started for, links followed, and
-  nothing in the site leads out of it.
+  nothing in the site leads out of it, or into a folder no one looks through.
 - **Nothing unsaved.** A site that exists is in Git with every change committed before a tool
   changes it, so whatever a tool does can be looked at and taken back.
 - **The plan first.** A tool that writes answers with what it would do and a code. It writes only
@@ -25,7 +25,7 @@ from typing import Any
 from mechframe import download, lock
 from mechframe.download import Copy
 
-#: How long one command of the CLI's has, in seconds.
+#: How long a command of the CLI's that writes nothing has, in seconds.
 ENOUGH = 300
 #: What puts a new site in Git. `main` is the branch its CI and its updates know.
 INTO_GIT = 'git init -b main, git add -A, git commit -m "New site"'
@@ -74,19 +74,35 @@ class Folder:
 
 
 def _leads_out(site: Path) -> str | None:
-    """The first link in the site that ends outside it, or None."""
+    """The first link in the site that ends outside it, or in a folder this doesn't look through,
+    where another link could; or None."""
     for folder, names, files in os.walk(site):
         names[:] = [name for name in names if name not in SKIPPED]
         for name in (*names, *files):
             path = Path(folder, name)
             linked = path.is_symlink() or path.is_junction()
-            if linked and not path.resolve().is_relative_to(site):
+            if not linked:
+                continue
+            end = path.resolve()
+            if not end.is_relative_to(site) or SKIPPED & {
+                part.casefold() for part in end.relative_to(site).parts
+            }:
                 return path.relative_to(site).as_posix()
     return None
 
 
+def _inside(site: Path, relative: str) -> str:
+    """What's in one of the site's files, as a hash; "" for none, or for one that isn't its."""
+    path = (site / relative).resolve()
+    if not path.is_relative_to(site) or not path.is_file():
+        return ""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def saved(site: Path, merged: Iterable[str] = ()) -> str:
-    """The site's commit, once every change in it is saved but those to `merged`."""
+    """What names the site as it is, its commit and what's in `merged`, once every change in it
+    is saved but those."""
+    merged = sorted(merged)
     ask = ("--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false")
     try:
         tracked, why = bool(download.git(*ask, "ls-files", "--", lock.NAME, cwd=site)), ""
@@ -110,12 +126,17 @@ def saved(site: Path, merged: Iterable[str] = ()) -> str:
         )
     leads = _leads_out(site)
     if leads is not None:
-        raise Refused(f"{leads} is a link to somewhere outside the site: MechFrame won't write it.")
-    return download.git(*ask, "rev-parse", "HEAD", cwd=site).strip()
+        raise Refused(
+            f"{leads} is a link to somewhere outside the site, or into a folder such as "
+            "node_modules: MechFrame won't write through it."
+        )
+    head = download.git(*ask, "rev-parse", "HEAD", cwd=site).strip()
+    return " ".join([head, *(f"{each}={_inside(site, each)}" for each in merged)])
 
 
-def run(copy: Copy, *asked: str) -> dict[str, Any]:
-    """What the copy's own `python -m mechframe <asked> --json` answers."""
+def run(copy: Copy, *asked: str, writes: bool = False) -> dict[str, Any]:
+    """What the copy's own `python -m mechframe <asked> --json` answers. One that `writes` is
+    left to finish: stopped half-way, it couldn't put back what it had written."""
     env = {**os.environ, "PYTHONPATH": str(copy.root / "cli"), "PYTHONUTF8": "1"}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
@@ -128,7 +149,7 @@ def run(copy: Copy, *asked: str) -> dict[str, Any]:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=ENOUGH,
+            timeout=None if writes else ENOUGH,
             check=False,
         )
     except subprocess.TimeoutExpired:

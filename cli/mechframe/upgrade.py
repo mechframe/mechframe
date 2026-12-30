@@ -97,6 +97,8 @@ KERNEL, ALL = "kernel", "all"
 OWN_ADDED = "the site's own from now on"
 #: The kinds of verdict that change a file in the site.
 WRITES = ("add", "write", "join", "delete")
+#: What the site has differently once the run is over, whoever wrote it.
+TAKEN = (*WRITES, "merged", "same")
 _SETTING = re.compile(r"^([A-Z][A-Z0-9_]*)=", re.MULTILINE)
 
 
@@ -1029,15 +1031,15 @@ def _verdict_line(each: Verdict) -> str:
 
 def next_commands(outcome: Outcome) -> list[str]:
     """What the site's folder runs once the files are in, for its own Python and Node."""
-    written = {each.path for each in outcome.verdicts if each.kind in ("add", "write", "join")}
+    taken = {each.path for each in outcome.verdicts if each.kind in TAKEN}
     found = []
-    if written & set(new.REQUIREMENTS):
+    if taken & set(new.REQUIREMENTS):
         found.append(steps.install())
-    if written & {"web/package.json", "web/package-lock.json"}:
-        found.append(steps.in_web("npm ci"))
+    if taken & {"web/package.json", "web/package-lock.json"}:
+        found += steps.in_web("ci")
     found += [steps.on_the_path(), steps.migrate(), steps.test_server(), steps.tests()]
-    if any(path.startswith("web/") for path in written):
-        found.append(steps.in_web("npm run typecheck", "npm test", "npm run build"))
+    if any(path.startswith("web/") for path in taken):
+        found += steps.in_web("run typecheck", "test", "run build")
     return found
 
 

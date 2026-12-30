@@ -272,7 +272,7 @@ async def test_an_update_brings_the_newest(
     said = await ask("update_site", site="shop", plan=code_in(plan))
     assert "Nothing is live until" in said
     assert "pytest" in said
-    assert "npm run" not in said  # nothing of the web app's changed
+    assert "npm --prefix" not in said  # nothing of the web app's changed
     held = site / "backend" / "kernel" / "auth" / "sessions.py"
     assert held.read_text("utf-8") == "SESSIONS = 2\n"
 
@@ -300,7 +300,7 @@ async def test_an_update_in_conflict_is_merged_by_hand_then_taken(
         await ask("update_site", site="shop")
     said = await done(ask, "update_site", site="shop", merged=[relative])
     assert "Updated" in said
-    assert "npm run build" in said
+    assert "npm --prefix web run build" in said
     assert (site / relative).read_text("utf-8") == "SESSIONS = 2\nMINE = 1\n"
     assert "two = 2" in (site / "web" / "src" / "kernel" / "index.ts").read_text("utf-8")
 
@@ -376,6 +376,112 @@ async def test_a_link_out_of_the_folder_is_followed_and_refused(
     with pytest.raises(Refusal, match="a link to somewhere outside the site"):
         await ask("add_module", module="demo-shop", site="shop")
     assert list(elsewhere.iterdir()) == []
+
+
+async def test_a_link_to_a_folder_nobody_looks_through_is_refused(
+    ask: Ask, site: Path, tmp_path: Path
+) -> None:
+    """Its own links could lead anywhere: node_modules isn't searched (PR 351's review)."""
+    outside = tmp_path / "outside.py"
+    outside.write_text("MINE = 1\n", encoding="utf-8")
+    packages = site / "node_modules" / "app"
+    packages.parent.mkdir()
+    shutil.move(site / "backend" / "app", packages)
+    (packages / "modules.py").unlink()
+    try:
+        (packages / "modules.py").symlink_to(outside)
+        (site / "backend" / "app").symlink_to(packages, target_is_directory=True)
+    except OSError:
+        pytest.skip("this Windows account can't make a link")
+    in_git(site)
+    with pytest.raises(Refusal, match="backend/app is a link"):
+        await ask("add_module", module="demo-shop", site="shop")
+    assert outside.read_text("utf-8") == "MINE = 1\n"
+
+
+async def test_work_begun_while_mechframe_downloads_is_seen(
+    work: Path, site: Path, downloaded: Download
+) -> None:
+    """The site is looked at after the download, and again just before the change (PR 351's
+    review)."""
+    mine = site / "backend" / "app" / "mine.py"
+
+    class Slow:
+        def copy(self) -> Copy:
+            write(mine, "MINE = 1\n")
+            return downloaded.copy()
+
+    async with Client(server.build(work, Slow())) as client:
+        answer = await client.call_tool("add_module", {"module": "demo-shop", "site": "shop"})
+    assert answer.is_error
+    assert "mine.py" in getattr(answer.content[0], "text", "")
+
+
+async def test_work_begun_during_the_last_check_is_seen(
+    ask: Ask, site: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code = code_in(await ask("add_module", module="demo-shop", site="shop"))
+    first = runs.run
+
+    def and_someone_types(copy: Copy, *asked: str, **given: Any) -> dict[str, Any]:
+        said = first(copy, *asked, **given)
+        write(site / "backend" / "app" / "mine.py", "MINE = 1\n")
+        return said
+
+    monkeypatch.setattr(runs, "run", and_someone_types)
+    with pytest.raises(Refusal, match=r"mine\.py"):
+        await ask("add_module", module="demo-shop", site="shop", plan=code)
+    assert "demo-shop" not in lock.read(site)["modules"]
+
+
+async def test_a_merged_file_changed_after_the_plan_asks_for_a_new_one(
+    ask: Ask, site: Path, github: Path, downloaded: Download
+) -> None:
+    relative = "backend/kernel/auth/sessions.py"
+    write(site / relative, "SESSIONS = 1\nMINE = 1\n")
+    in_git(site)
+    write(github / "kernel" / "backend" / "kernel" / "auth" / "sessions.py", "SESSIONS = 2\n")
+    commit(github, "second")
+    downloaded.asked.unlink()
+    write(site / relative, "SESSIONS = 2\nMINE = 1\n")
+    code = code_in(await ask("update_site", site="shop", merged=[relative]))
+    write(site / relative, "SESSIONS = 999\n")
+    with pytest.raises(Refusal, match="isn't the plan's code any more"):
+        await ask("update_site", site="shop", merged=[relative], plan=code)
+    # Nor does a name that leads out of the site say anything of what's there.
+    with pytest.raises(Refusal, match="not a file this upgrade compares"):
+        await ask("update_site", site="shop", merged=[relative, "../../outside.py"])
+
+
+async def test_a_clone_edited_after_the_plan_asks_for_a_new_one(work: Path, github: Path) -> None:
+    """`--checkout` uses a clone's changes that aren't committed, so its commit alone doesn't name
+    what's copied (PR 351's review)."""
+    main_file = github / "templates" / "site" / "backend" / "app" / "main.py"
+    write(main_file, "EDITED = 1\n")
+    async with Client(server.build(work, Checkout(github))) as client:
+
+        async def ask(**given: str) -> tuple[bool, str]:
+            answer = await client.call_tool("new_site", {"site": "shop", **given})
+            return bool(answer.is_error), getattr(answer.content[0], "text", "")
+
+        code = code_in((await ask())[1])
+        assert code == code_in((await ask())[1])
+        write(main_file, "EDITED = 2\n")
+        refused, said = await ask(plan=code)
+        assert refused
+        assert "isn't the plan's code any more" in said
+        assert not (await ask(plan=code_in((await ask())[1])))[0]
+
+
+def test_a_command_that_writes_is_never_stopped_half_way(
+    work: Path, downloaded: Download, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Killed, it couldn't put back what it had written (PR 351's review)."""
+    copy = downloaded.copy()
+    monkeypatch.setattr(runs, "ENOUGH", 0.001)
+    with pytest.raises(runs.Refused, match="took more than"):
+        runs.run(copy, "new", str(work / "shop"), "--dry-run")
+    assert runs.run(copy, "new", str(work / "shop"), writes=True)["wrote"] is True
 
 
 async def test_a_site_with_work_not_committed_is_left_alone(ask: Ask, site: Path) -> None:

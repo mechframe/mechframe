@@ -11,9 +11,9 @@
   2. **Seven tools** (`dev plans/contracts/mcp-server.md`). No `recommend(brief)`: the AI that calls it reads a brief better than a rule here would, so `how_to_start` gives it the guide and every module's `use_when` and `avoid_when`.
   3. **It keeps a download of MechFrame** in the computer's cache folder: one bare repository, and a folder for each commit in use, never changed once there. It takes `released` (decision 0132), or `main` while there's none, and never goes back.
   4. **The download's own CLI does the work,** as a program of its own answering in JSON. So the code that copies and the files copied are always of one commit, however old the installed server is.
-  5. **The plan first, by its code.** A tool that writes makes a dry run and answers with it and a code, made from the tool, its arguments, the site's commit, MechFrame's commit and the whole plan. It writes only when called with that code and the same dry run comes out. Nothing is kept between the two calls.
+  5. **The plan first, by its code.** A tool that writes makes a dry run and answers with it and a code, made from the tool, its arguments, the site's commit and hand-merged files, MechFrame's commit and the whole plan. It writes only when called with that code and the same dry run comes out. Nothing is kept between the two calls.
   6. **Git is the undo.** A site that isn't in Git, or has changes not committed, isn't touched.
-  7. **One folder.** It's started for a folder and writes nowhere else, links followed. A whole home folder or disk is refused.
+  7. **One folder.** It's started for a folder and writes nowhere else, links followed, and through no link into a folder it doesn't search (`node_modules`, `.venv`, `.git`). A whole home folder or disk is refused.
   8. **`add` brings in what a module requires,** first, in the same run, whole or not at all. A person who asks for a blog shouldn't learn that media comes before it by being refused.
   9. **The official Python SDK, `mcp` 2.x** (MIT), in `requirements-mcp.txt` and the extra `mechframe[mcp]`. `mechframe new` copies the other two requirements files into every site, and no site runs this.
 - **Alternatives:**

@@ -1,8 +1,8 @@
 """The commands the CLI tells someone to run next, as this computer writes them.
 
 Every site is worked on from its own folder with its own `.venv`, whose Python is
-at another path on Windows than anywhere else, and PowerShell sets a variable and
-joins commands its own way. The CLI runs none of these itself (K5 contract §6).
+at another path on Windows than anywhere else, and PowerShell sets a variable its
+own way. The CLI runs none of these itself (K5 contract §6).
 """
 
 from __future__ import annotations
@@ -69,10 +69,9 @@ def tests() -> str:
     return python("-m pytest backend/tests")
 
 
-def in_web(*commands: str) -> str:
-    """Commands run in `web/`, and back."""
-    joined = ("; " if _windows() else " && ").join(commands)
-    return f"cd web; {joined}; cd .." if _windows() else f"(cd web && {joined})"
+def in_web(*commands: str) -> list[str]:
+    """npm's commands for `web/`, each on its own, so one that fails is seen to."""
+    return [f"npm --prefix web {each}" for each in commands]
 
 
 def check(site: object) -> str:
