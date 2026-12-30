@@ -1184,11 +1184,11 @@
    "gate": "",
    "step_order": 17,
    "step": "seo",
-   "status": "todo",
-   "status_label": "To do",
+   "status": "review",
+   "status_label": "In review",
    "prs": "",
-   "decisions": "",
-   "note": ""
+   "decisions": "0149",
+   "note": "Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet"
   },
   {
    "milestone": "After v1.0",

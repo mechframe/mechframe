@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `a0b4ec87`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 6 | 1 | 0 | 105 | 0 | 3 | ░░░░░░░░░░ 5% (6 of 115) |
-| Everything | 64 | 1 | 1 | 106 | 0 | 5 | ███░░░░░░░ 36% (64 of 177) |
+| After v1.0 | 6 | 2 | 0 | 104 | 0 | 3 | ░░░░░░░░░░ 5% (6 of 115) |
+| Everything | 64 | 2 | 1 | 105 | 0 | 5 | ███░░░░░░░ 36% (64 of 177) |
 
 ## MechFrame v1.0
 
@@ -186,7 +186,27 @@ docs/plans/module-roadmap.md
 
 docs/plans/module-roadmap.md
 
-To do: `forms`, `bot-shield`, `consent`, `analytics-adapters`, `privacy-center`, `legal`, `security-center`, `account-center`, `site-search`, `redirects`, `data-grid`, `import-export`, `command-palette`, `setup-wizard`, `image-pipeline`, `ai-gateway`, `seo`, `link-check`, `site-remote`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| forms | To do |  |  |  |
+| bot-shield | To do |  |  |  |
+| consent | To do |  |  |  |
+| analytics-adapters | To do |  |  |  |
+| privacy-center | To do |  |  |  |
+| legal | To do |  |  |  |
+| security-center | To do |  |  |  |
+| account-center | To do |  |  |  |
+| site-search | To do |  |  |  |
+| redirects | To do |  |  |  |
+| data-grid | To do |  |  |  |
+| import-export | To do |  |  |  |
+| command-palette | To do |  |  |  |
+| setup-wizard | To do |  |  |  |
+| image-pipeline | To do |  |  |  |
+| ai-gateway | To do |  |  |  |
+| seo | In review |  | [0149](decisions/0149-seo-module.md) | Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet |
+| link-check | To do |  |  |  |
+| site-remote | To do |  |  |  |
 
 ### Food: beside wave 1 · 0 of 2 done
 

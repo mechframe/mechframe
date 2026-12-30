@@ -70,6 +70,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `plan-code-for-agent-tools` | Gives any tool an AI may call to change something a plan first: a dry run, a code made from the arguments, the state and the plan, and a second call that writes only while the same dry run comes out. With the tests that prove a stale, a made-up and a borrowed code are refused | 2026-12-30 | No. Done by hand in `mechframe mcp` (decision 0145) |
 | `fresh-agent-trial` | Tries a tool, a guide or an MCP server on an AI that knows nothing about it: a clean folder, a three-line brief, that server alone, then what it stumbled on, each with the words that would have helped | 2026-12-30 | No. Done by hand for `mechframe mcp` |
 | `partial-failure-sweep` | Reads a web app for every place a second step can fail after a first one worked (the next page of a list, a save that meets someone else's, one of two reads on a page), makes each fail in a test, and checks that what was there stays and the note names what failed, not the whole page | 2026-12-30 | No. Done by hand for the lists' next pages |
+| `site-as-visitor-audit` | Adds a "how does every page look from outside" check to any web app: reads each public page through the app's own renderer, never over the network, names what a search engine or a shared link will miss, worst first, and links each to where it's fixed | 2026-12-30 | No. Done by hand for `seo` |
+| `share-picture-from-title` | Draws a 1200 × 630 share picture from a page's title on the server, with no AI and no browser: line breaks by real letter widths, the site's own colours checked for contrast, titles its typeface can't write refused | 2026-12-30 | No. Done by hand for `seo` |
 
 ## Dropped
 

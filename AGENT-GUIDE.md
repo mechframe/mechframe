@@ -64,5 +64,6 @@ The four tools that write answer with a plan first and write only when called ag
 | Pick a base or a swap, and the picture, words and allergen line change with it | `swap-picker` | |
 | A profile per member or artist | `roster` | `pages` |
 | The dishes a site makes, with their allergens and versions, the recipe kept secret | `dishes` | `portfolio` |
+| How every page looks on Google and when it's shared, and what's missing | `seo` | |
 
 Accounts are a cost: add member sign-up only when a picked module needs it.

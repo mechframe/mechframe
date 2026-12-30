@@ -215,7 +215,7 @@
         {"name": "setup-wizard", "status": "todo"},
         {"name": "image-pipeline", "status": "todo"},
         {"name": "ai-gateway", "status": "todo"},
-        {"name": "seo", "status": "todo"},
+        {"name": "seo", "status": "review", "decisions": ["0149"], "note": "Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet"},
         {"name": "link-check", "status": "todo"},
         {"name": "site-remote", "status": "todo"}
       ]
