@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { THEMES, axe, drawPng, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
+import { THEMES, axe, closeNotes, drawPng, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
 const PHONE = { width: 390, height: 844 } as const;
 const DESKTOP = { width: 1440, height: 900 } as const;
@@ -260,6 +260,7 @@ for (const [size, place, label] of [
     await page.getByRole("button", { name: "Remove Corn" }).click();
     await page.getByRole("button", { name: "Update the site" }).click();
     await expect(page.getByText("Saved: the site shows it now.")).toBeVisible();
+    await closeNotes(page);
     const names = async () => {
       const shown = (await (await page.request.get(`/api/swap-picker/pickers/${place}`)).json()) as { choices: { name: string }[] };
       return shown.choices.map((each) => each.name);
@@ -282,6 +283,7 @@ for (const [size, place, label] of [
     await page.setViewportSize(size);
     await version.getByRole("button", { name: "Bring back this version" }).click();
     await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await closeNotes(page);
     await expect(page.getByRole("button", { name: "Edit Corn" })).toBeVisible();
     expect(await names()).toEqual(["Oat", "Rye", "Corn"]);
 
