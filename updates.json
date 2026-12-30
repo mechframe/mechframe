@@ -39,6 +39,27 @@
       "version": "0.1.4",
       "touches": ["design"],
       "says": "A page's editor gains a History button, with earlier versions to look at and bring back. A deleted page waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-shop-versions-and-trash",
+      "module": "shop",
+      "version": "0.1.13",
+      "touches": ["design", "money"],
+      "says": "A product's editor gains a History button. Bringing an earlier version back brings its prices back too, at once on a product that's on sale, and never changes the stock. A deleted product waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-portfolio-versions-and-trash",
+      "module": "portfolio",
+      "version": "0.1.7",
+      "touches": ["design"],
+      "says": "A piece's editor gains a History button, with earlier versions to look at and bring back. A deleted piece waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-roster-versions-and-trash",
+      "module": "roster",
+      "version": "0.1.6",
+      "touches": ["design"],
+      "says": "A member profile's editor gains a History button, with earlier versions to look at and bring back. A deleted profile waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
     }
   ]
 }

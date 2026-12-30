@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -22,7 +22,9 @@ import httpx
 import pyotp
 import pytest
 import pytest_asyncio
+from sqlalchemy import text
 
+from kernel import Database, storage
 from kernel.config import reset_config
 
 SITE = "https://mechframe.test"
@@ -34,6 +36,57 @@ MODULES = Path(__file__).parents[1] / "modules"
 MOVES = frozenset({"version", "updated_at", "updated_by"})
 
 
+class Things:
+    """What a recipe's thing names of another module's, made for one test."""
+
+    def __init__(self, database: Database, staff: httpx.AsyncClient) -> None:
+        self._database = database
+        self._staff = staff
+
+    async def image(self) -> str:
+        """An image in the media library: a row as an upload leaves one."""
+        ident = uuid.uuid4()
+        async with self._database.sessions() as db:
+            await db.execute(
+                text(
+                    "INSERT INTO media_image (id, version, file_version, content_type, sha256, "
+                    "width, height, bytes, filename, alt, created_at, updated_at) VALUES (:id, 1, "
+                    "1, 'image/png', :sha, 1200, 900, 1000, 'one.png', 'One', now(), now())"
+                ),
+                {"id": ident, "sha": ident.hex * 2},
+            )
+            await db.commit()
+        return str(ident)
+
+    async def term(self, vocabulary: str) -> str:
+        """A term of the kernel's taxonomy: its slug."""
+        slug = f"t-{_word()}"
+        made = await self._staff.post(
+            "/api/kernel/admin/terms",
+            json={"vocabulary": vocabulary, "slug": slug, "label": slug, "position": 0},
+        )
+        assert made.status_code == 201, made.text
+        return slug
+
+    async def file(self) -> dict[str, str]:
+        """A thing of the harness's own that others may point at (hook 11)."""
+        made = await self._staff.post("/api/probe-delivery/files", json={"title": "Stems"})
+        assert made.status_code == 201, made.text
+        return {"type": "probe-delivery.file", "id": made.json()["id"]}
+
+    async def account(self) -> str:
+        """Somebody's account, holding every permission a thing's person needs."""
+        email = f"types-{_word()}@site.test"
+        made = await self._staff.post(
+            "/api/_test/users", json={"email": email, "verified": True, "roles": ["admin"]}
+        )
+        assert made.status_code == 201, made.text
+        return str(made.json()["id"])
+
+
+Fields = dict[str, Any]
+
+
 @dataclass(frozen=True)
 class Recipe:
     """How the test writes one of a type's things."""
@@ -41,11 +94,12 @@ class Recipe:
     #: Where the module's admin makes one; `<list>/<id>` reads, saves and deletes it.
     list: str
     #: What it's made with, different every time.
-    made: Callable[[], dict[str, Any]]
-    #: A second person's save, of every field the editor may change.
-    changed: Callable[[], dict[str, Any]]
-    #: What puts it on the site, as `<list>/<id>/<publish>`, or None where a
-    #: test can't: a thing of nothing but words has no sign-off to wait for.
+    made: Callable[[Things], Awaitable[Fields]]
+    #: A second person's save, of every field the editor may change, given the thing as it is.
+    changed: Callable[[Things, Fields], Awaitable[Fields]]
+    #: What the first person saves right after making it, for a type made with less than it holds.
+    filled: Callable[[Things], Awaitable[Fields]] | None = None
+    #: What puts it on the site, `<list>/<id>/<publish>`; None for `shown` instead.
     publish: str | None = "publish"
     #: Fields of its answer that a restored thing may read otherwise.
     also_moves: frozenset[str] = field(default_factory=frozenset)
@@ -55,47 +109,171 @@ def _word() -> str:
     return uuid.uuid4().hex[:12]
 
 
+async def _post(things: Things) -> Fields:
+    return {
+        "title": "Spring tour",
+        "slug": f"post-{_word()}",
+        "summary": "Every date.",
+        "body": "Twelve nights.",
+        "search_title": "Tour dates",
+        "search_description": "Where to see us.",
+    }
+
+
+async def _post_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "title": "Summer tour",
+        "slug": f"post-{_word()}",
+        "summary": "",
+        "body": "Nine nights.",
+        "search_title": None,
+        "search_description": None,
+        "allow_comments": False,
+    }
+
+
+async def _page(things: Things) -> Fields:
+    return {
+        "title": "About",
+        "address": f"/page-{_word()}",
+        "body": "We make music.",
+        "in_footer": True,
+        "menu_order": 3,
+        "search_title": "About us",
+        "search_description": "Who we are.",
+    }
+
+
+async def _page_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "title": "Who we are",
+        "address": f"/page-{_word()}",
+        "body": "We make films.",
+        "in_footer": False,
+        "menu_order": 0,
+        "search_title": None,
+        "search_description": None,
+    }
+
+
+async def _piece(things: Things) -> Fields:
+    return {
+        "title": "Harbour at dusk",
+        "slug": f"piece-{_word()}",
+        "discipline": await things.term("portfolio_discipline"),
+        "image_id": await things.image(),
+        "year": 2024,
+        "about": "Oil on canvas.",
+        "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    }
+
+
+async def _piece_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "title": "Harbour at dawn",
+        "slug": f"piece-{_word()}",
+        "discipline": await things.term("portfolio_discipline"),
+        "image_id": await things.image(),
+        "artist_id": None,
+        "year": None,
+        "about": "",
+        "video_url": None,
+    }
+
+
+async def _profile(things: Things) -> Fields:
+    return {"name": "Petro", "slug": f"member-{_word()}", "line": "Painter"}
+
+
+async def _profile_filled(things: Things) -> Fields:
+    return {
+        "disciplines": [await things.term("roster_discipline")],
+        "bio": "Paints boats.",
+        "badge": "Founder",
+        "photo_id": await things.image(),
+        "links": ["https://example.com/petro"],
+        "work": [await things.file()],
+        "user_id": await things.account(),
+        "on_ring": True,
+    }
+
+
+async def _profile_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "name": "Petro the painter",
+        "slug": f"member-{_word()}",
+        "line": "",
+        "disciplines": [],
+        "bio": "",
+        "badge": "",
+        "photo_id": None,
+        "links": [],
+        "work": [],
+        "user_id": None,
+        "on_ring": False,
+    }
+
+
+async def _product(things: Things) -> Fields:
+    return {
+        "title": "Night Drive",
+        "slug": f"product-{_word()}",
+        "line": "300 pressed",
+        "description": "The first pressing.",
+        "category": await things.term("shop_category"),
+        "tags": [await things.term("shop_tag")],
+        "images": [await things.image(), await things.image()],
+        "about": await things.file(),
+        "variants": [
+            {"label": "CD", "price": 1500, "stock": 10, "delivers": [await things.file()]},
+            {"label": "Download", "price": 900, "ships": False},
+        ],
+    }
+
+
+async def _product_changed(things: Things, now: Fields) -> Fields:
+    kept = {"label", "price", "stock", "preorder", "ships"}
+    return {
+        "title": "Night Drive, again",
+        "slug": f"product-{_word()}",
+        "line": "",
+        "description": "",
+        "category": None,
+        "tags": [],
+        "images": [await things.image()],
+        "about": None,
+        # The same two, since one taken off comes back with no stock: shop's own tests say so.
+        "variants": [
+            {
+                "id": each["id"],
+                **{key: each[key] for key in kept},
+                "price": each["price"] + 500,
+                "delivers": [],
+            }
+            for each in reversed(now["variants"])
+        ],
+    }
+
+
 RECIPES: dict[str, Recipe] = {
-    "blog.post": Recipe(
-        list="/api/blog/admin/posts",
-        made=lambda: {
-            "title": "Spring tour",
-            "slug": f"post-{_word()}",
-            "summary": "Every date.",
-            "body": "Twelve nights.",
-            "search_title": "Tour dates",
-            "search_description": "Where to see us.",
-        },
-        changed=lambda: {
-            "title": "Summer tour",
-            "slug": f"post-{_word()}",
-            "summary": "",
-            "body": "Nine nights.",
-            "search_title": None,
-            "search_description": None,
-            "allow_comments": False,
-        },
+    "blog.post": Recipe(list="/api/blog/admin/posts", made=_post, changed=_post_changed),
+    "pages.page": Recipe(list="/api/pages/admin/pages", made=_page, changed=_page_changed),
+    "portfolio.piece": Recipe(
+        list="/api/portfolio/admin/pieces",
+        made=_piece,
+        changed=_piece_changed,
+        also_moves=frozenset({"path"}),  # none while it's a draft
     ),
-    "pages.page": Recipe(
-        list="/api/pages/admin/pages",
-        made=lambda: {
-            "title": "About",
-            "address": f"/page-{_word()}",
-            "body": "We make music.",
-            "in_footer": True,
-            "menu_order": 3,
-            "search_title": "About us",
-            "search_description": "Who we are.",
-        },
-        changed=lambda: {
-            "title": "Who we are",
-            "address": f"/page-{_word()}",
-            "body": "We make films.",
-            "in_footer": False,
-            "menu_order": 0,
-            "search_title": None,
-            "search_description": None,
-        },
+    "roster.profile": Recipe(
+        list="/api/roster/admin/profiles",
+        made=_profile,
+        filled=_profile_filled,
+        changed=_profile_changed,
+        publish=None,
+        also_moves=frozenset({"path"}),  # none while it's off the site
+    ),
+    "shop.product": Recipe(
+        list="/api/shop/admin/products", made=_product, changed=_product_changed
     ),
 }
 
@@ -128,9 +306,19 @@ async def server(migrated_url: str) -> AsyncIterator[httpx.AsyncBaseTransport]:
         patch.setitem(os.environ, "HARNESS_TEST_SUPPORT", "1")
         reset_config()
         app = build_test_app(migrated_url)
-    reset_config()
-    async with app.router.lifespan_context(app):
-        yield httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        patch.undo()
+        reset_config()
+        # The media library's files have addresses, as on a site with storage.
+        patch.setattr(storage, "public_url", lambda key: f"https://files.site.test/{key}")
+        async with app.router.lifespan_context(app):
+            yield httpx.ASGITransport(app=app, raise_app_exceptions=False)
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def database(migrated_url: str) -> AsyncIterator[Database]:
+    found = Database(migrated_url, pool_size=1, max_overflow=1)
+    yield found
+    await found.dispose()
 
 
 class Browsers:
@@ -179,9 +367,28 @@ class Browsers:
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def browsers(server: httpx.AsyncBaseTransport) -> AsyncIterator[Browsers]:
+    async with httpx.AsyncClient(transport=server, base_url=SITE) as http:
+        reset = await http.post("/api/_test/reset")  # no sign-in counts against the next
+        assert reset.status_code == 204, reset.text
     found = Browsers(server)
     yield found
     await found.close()
+
+
+async def _make(
+    recipe: Recipe, things: Things, staff: httpx.AsyncClient
+) -> tuple[str, dict[str, Any]]:
+    """One of the type's things, made by `staff`: its id, and how it reads."""
+    made = await staff.post(recipe.list, json=await recipe.made(things))
+    assert made.status_code == 201, made.text
+    ident = made.json()["id"]
+    if recipe.filled is not None:
+        filled = await staff.patch(
+            f"{recipe.list}/{ident}",
+            json={"version": made.json()["version"], **await recipe.filled(things)},
+        )
+        assert filled.status_code == 200, filled.text
+    return ident, await _read(staff, f"{recipe.list}/{ident}")
 
 
 async def _read(browser: httpx.AsyncClient, one: str) -> dict[str, Any]:
@@ -201,7 +408,7 @@ async def _held(browser: httpx.AsyncClient, kind: str, thing: str) -> list[dict[
 @pytest.mark.db
 @pytest.mark.parametrize("kind", sorted(RECIPES))
 async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
-    browsers: Browsers, kind: str
+    browsers: Browsers, database: Database, kind: str
 ) -> None:
     recipe = RECIPES[kind]
     same = MOVES | recipe.also_moves
@@ -210,14 +417,12 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
         return {key: value for key, value in thing.items() if key not in same | set(also)}
 
     staff, other = await browsers.signed_in(), await browsers.signed_in()
-    made = await staff.post(recipe.list, json=recipe.made())
-    assert made.status_code == 201, made.text
-    ident = made.json()["id"]
+    things = Things(database, staff)
+    ident, first = await _make(recipe, things, staff)
     one = f"{recipe.list}/{ident}"
-    first = await _read(staff, one)
 
     # Somebody else's save is a version of its own, and shows what it changed.
-    change = recipe.changed()
+    change = await recipe.changed(things, first)
     saved = await other.patch(one, json={"version": first["version"], **change})
     assert saved.status_code == 200, saved.text
     second = await _read(staff, one)
@@ -244,8 +449,12 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
 
     # Live, then deleted: gone from the admin and in the trash, and back as a draft.
     if recipe.publish is not None:
+        state, on, off = "status", "published", "draft"
         live = await staff.post(f"{one}/{recipe.publish}", json={})
-        assert live.status_code == 200, live.text
+    else:
+        state, on, off = "shown", True, False
+        live = await staff.patch(one, json={"version": third["version"], "shown": True})
+    assert live.status_code == 200, live.text
     was = await _read(staff, one)
     gone = await staff.delete(one)
     assert gone.status_code == 204, gone.text
@@ -257,9 +466,8 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     assert restored.json()["link"].endswith(ident)
     now = await _read(staff, one)
     assert now["version"] > was["version"], "an editor left open on it is asked about its save"
-    assert but(now, "status") == but(was, "status")
-    if recipe.publish is not None:
-        assert (was["status"], now["status"]) == ("published", "draft")
+    assert but(now, state) == but(was, state)
+    assert (was[state], now[state]) == (on, off)
     assert await _held(staff, kind, ident) == []
 
     # Deleted forever, nothing of it is left.
@@ -272,10 +480,11 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
 
 @pytest.mark.db
 @pytest.mark.parametrize("kind", sorted(RECIPES))
-async def test_a_member_sees_no_version_and_no_trash(browsers: Browsers, kind: str) -> None:
+async def test_a_member_sees_no_version_and_no_trash(
+    browsers: Browsers, database: Database, kind: str
+) -> None:
     recipe, staff = RECIPES[kind], await browsers.signed_in()
-    made = await staff.post(recipe.list, json=recipe.made())
-    ident = made.json()["id"]
+    ident, _ = await _make(recipe, Things(database, staff), staff)
     params = {"type": kind, "id": ident}
     [version] = (await staff.get(REVISIONS, params=params)).json()["items"]
     assert (await staff.delete(f"{recipe.list}/{ident}")).status_code == 204

@@ -459,7 +459,7 @@
     {
       "id": "portfolio",
       "name": "Portfolio",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "status": "experimental",
       "category": "content",
       "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -474,9 +474,9 @@
         "The work is music or writing: that's discography or blog"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.2",
+        "kernel": "^0.1.0-dev.15",
         "modules": {
-          "media": ">=0.1.4 <0.3",
+          "media": ">=0.2.15 <0.3",
           "embeds": "^0.1"
         }
       },
@@ -506,7 +506,7 @@
     {
       "id": "roster",
       "name": "Roster",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "status": "experimental",
       "category": "community",
       "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
@@ -520,9 +520,9 @@
         "It's a single artist with one about page; use pages"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.2",
+        "kernel": "^0.1.0-dev.15",
         "modules": {
-          "media": ">=0.1.4 <0.3"
+          "media": ">=0.2.15 <0.3"
         }
       },
       "conflicts": []
@@ -530,7 +530,7 @@
     {
       "id": "shop",
       "name": "Shop",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "status": "experimental",
       "category": "commerce",
       "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -545,10 +545,10 @@
         "Nothing is sold and products are only shown: use portfolio or pages"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.14",
+        "kernel": "^0.1.0-dev.15",
         "modules": {
           "payments": "^0.1.6",
-          "media": "^0.2"
+          "media": ">=0.2.15 <0.3"
         }
       },
       "conflicts": []
