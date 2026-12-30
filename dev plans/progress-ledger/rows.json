@@ -2404,7 +2404,7 @@
    "step": "An MCP server, so an AI tool builds and keeps sites",
    "status": "review",
    "status_label": "In review",
-   "prs": "",
+   "prs": "#351",
    "decisions": "0145",
    "note": "Approved by the owner, 2026-12-30, for their own sites first (dev plans/contracts/mcp-server.md): seven tools over the CLI, on a download of MechFrame it keeps itself, each change planned first. Nothing is published"
   },
