@@ -266,7 +266,10 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);
     const sent = changed(from, releaseFormOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      setConflict(null); // the form reads as they saved it: nothing to send, and the question is answered
+      return onto;
+    }
     try {
       setSending(from);
       const answered = await api

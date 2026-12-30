@@ -622,6 +622,34 @@ describe("the editor", () => {
     expect(patches).toBe(1);
   });
 
+  it("closes the question once the words typed are the ones they saved, with nothing left to send", async () => {
+    let patches = 0;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`PATCH ${ONE}`]: () => {
+        patches += 1;
+        return problem(409, "pages.changed", { page: full({ title: "Their title", version: 2 }) });
+      },
+    });
+    renderApp({ path: `/admin/pages/${ID}`, modules: [pages], session: editor });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "My title");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save draft" })[0] as HTMLElement);
+    expect(await screen.findByRole("radio", { name: "Use theirs" })).toBeInTheDocument();
+
+    // Their words typed in the form instead, and its own Save.
+    await userEvent.clear(title);
+    await userEvent.type(title, "Their title");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save draft" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByRole("radio", { name: "Use theirs" })).toBeNull();
+    });
+    expect(title).toHaveValue("Their title");
+    expect(patches).toBe(2);
+  });
+
   it("shows their change to a field you didn't touch once a save is merged with theirs (CodeRabbit on #121)", async () => {
     let patches = 0;
     routed({

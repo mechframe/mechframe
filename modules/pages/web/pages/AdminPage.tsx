@@ -168,7 +168,10 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
       return data;
     }
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      setConflict(null); // the form reads as they saved it: nothing to send, and the question is answered
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(ONE, {
         params: { path: { page_id: onto.id } },

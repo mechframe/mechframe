@@ -576,6 +576,34 @@ describe("the editor", () => {
     expect(await json(second)).toEqual({ version: 2, title: "My title" });
   });
 
+  it("closes the question once the words typed are the ones they saved, with nothing left to send", async () => {
+    let patches = 0;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`PATCH ${ONE}`]: () => {
+        patches += 1;
+        return problem(409, "blog.changed", { post: full({ title: "Their title", version: 2 }) });
+      },
+    });
+    renderApp({ path: `/admin/blog/${ID}`, modules: [blog], session: editor });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "My title");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save draft" })[0] as HTMLElement);
+    expect(await screen.findByRole("radio", { name: "Use theirs" })).toBeInTheDocument();
+
+    // Their words typed in the form instead, and its own Save.
+    await userEvent.clear(title);
+    await userEvent.type(title, "Their title");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save draft" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByRole("radio", { name: "Use theirs" })).toBeNull();
+    });
+    expect(title).toHaveValue("Their title");
+    expect(patches).toBe(2);
+  });
+
   it("refuses an address out of the rule before anything is sent", async () => {
     const sent = routed({ [`GET ${ONE}`]: { status: 200, body: full() } });
     renderApp({ path: `/admin/blog/${ID}`, modules: [blog], session: editor });
