@@ -61,6 +61,8 @@ class Copy(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    #: The first try's copy, on each try after it: whose job this is.
+    again_of: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     #: Its folder in the second store.
     name: Mapped[str] = mapped_column(String(MAX_NAME), unique=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

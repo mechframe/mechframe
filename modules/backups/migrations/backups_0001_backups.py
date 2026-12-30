@@ -33,6 +33,7 @@ def upgrade() -> None:
     op.create_table(
         "backups_copy",
         sa.Column("id", sa.UUID(), nullable=False),
+        sa.Column("again_of", sa.UUID(), nullable=True),
         sa.Column("name", sa.String(length=40), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),

@@ -57,6 +57,8 @@ _PASSING = re.compile(r"[a-z][a-z0-9-]*/uploads/[0-9a-f-]{36}|kernel/exports/.*"
 SMALL = 4 * 1024 * 1024
 TOGETHER = 4
 _PAGE = 1000
+#: Times one run looks for a file that changed while it was being read.
+LOOKS = 3
 #: This many failures one after another is the store's or the bucket's, not the files'.
 ENOUGH = 5
 #: A file being put back is held in memory up to this size, then on the disk.
@@ -204,6 +206,8 @@ class Pass:
 
     copied: int = 0
     failed: int = 0
+    #: Files that changed or went while they were being read.
+    moved: int = 0
     #: The first failure's words.
     reason: str | None = None
     #: Whether it came to the end of the list; if not, another run goes on.
@@ -213,7 +217,8 @@ class Pass:
 async def _copy(
     sessions: Sessions, store: Store, bucket: str, listed: storage.ListedFile, had: Any
 ) -> bool:
-    """One file, copied and noted; False if it went or changed meanwhile."""
+    """One file, copied and noted; False if it's gone. `_Moved` if it changed
+    or went while it was being read."""
     public = bucket == "public"
     about = await storage.head(listed.key, public=public)
     if about is None:
@@ -238,21 +243,16 @@ async def _copy(
         }
     ).encode("utf-8", "surrogatepass")
     content = hashlib.sha256()
-    try:
-        async with store.upload(name, expected=listed.size) as sending:
-            await sending.write(len(label).to_bytes(_LENGTH, "big") + label)
-            at = 0
-            while at < listed.size:
-                data = await storage.read_range(
-                    listed.key, at, PIECE, public=public, etag=listed.etag
-                )
-                if not data:
-                    raise _Moved
-                await asyncio.to_thread(content.update, data)
-                await sending.write(data)
-                at += len(data)
-    except _Moved:
-        return False
+    async with store.upload(name, expected=listed.size) as sending:
+        await sending.write(len(label).to_bytes(_LENGTH, "big") + label)
+        at = 0
+        while at < listed.size:
+            data = await storage.read_range(listed.key, at, PIECE, public=public, etag=listed.etag)
+            if not data:
+                raise _Moved
+            await asyncio.to_thread(content.update, data)
+            await sending.write(data)
+            at += len(data)
     values = {
         "etag": listed.etag,
         "size": listed.size,
@@ -312,7 +312,24 @@ async def _new_ones(
 async def copy_new(sessions: Sessions, store: Store, *, until: float) -> Pass:
     """Copies what's new or changed, until `time.monotonic()` passes `until`.
     Another run begins at the start of the list again, and passes quickly over
-    what this one copied."""
+    what this one copied.
+
+    A file that changed while it was being read isn't in the store as it is
+    now, so the list is gone through again for it. One that has done so
+    `LOOKS` times counts as failed."""
+    copied = 0
+    for _ in range(LOOKS):
+        went = await _through(sessions, store, until=until)
+        went.copied = copied = copied + went.copied
+        if not went.finished or not went.moved:
+            return went
+    went.failed += went.moved
+    went.reason = went.reason or "A file kept changing while it was being read."
+    return went
+
+
+async def _through(sessions: Sessions, store: Store, *, until: float) -> Pass:
+    """Once through the list, or as far as `until` lets it."""
     went = Pass()
     in_a_row = 0
 
@@ -322,6 +339,8 @@ async def copy_new(sessions: Sessions, store: Store, *, until: float) -> Pass:
             # Added after the wait: `+=` across it would lose the ones beside this one.
             copied = await _copy(sessions, store, bucket, listed, had)
             went.copied += copied
+        except _Moved:
+            went.moved += 1
         except (StoreFailed, storage.StorageError) as error:
             in_a_row += 1
             went.failed += 1

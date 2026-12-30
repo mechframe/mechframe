@@ -225,6 +225,53 @@ async def test_a_worker_that_died_with_a_copy_doesn_t_hold_up_the_next(
     assert (row.state, row.reason) == ("failed", service.STOPPED)
 
 
+async def test_a_worker_that_died_on_the_second_try_leaves_the_third(
+    site: Any, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each try's row is its own: the third must end the second's, not the first's."""
+    await _told(database, monkeypatch)
+    ends: list[BaseException] = [store.StoreFailed("Down."), asyncio.CancelledError()]
+
+    async def make(*args: Any, **kwargs: Any) -> None:
+        raise ends.pop(0)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(copying, "make", make)
+        await _night(database)
+        with pytest.raises(kernel_jobs.Retry):
+            await _copy(database)
+        with pytest.raises(asyncio.CancelledError):
+            await _copy(database, 2)
+    assert [each.state for each in await _copies(database)] == ["failed", "running"]
+    await _copy(database, 3)
+    assert [(each.state, each.reason) for each in await _copies(database)] == [
+        ("failed", "Down."),
+        ("failed", service.STOPPED),
+        ("done", None),
+    ]
+
+
+async def test_a_copy_asked_for_meanwhile_isn_t_ended_by_the_nights_next_try(
+    site: Any, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _told(database, monkeypatch)
+
+    async def down(*args: Any, **kwargs: Any) -> None:
+        raise store.StoreFailed("Down.")
+
+    await _night(database)
+    *_, night = await _queued(database, service.COPY_JOB)
+    with monkeypatch.context() as patched:
+        patched.setattr(copying, "make", down)
+        with pytest.raises(kernel_jobs.Retry):
+            await _copy(database)
+    async with database.sessions() as db:
+        await service.ask(db, uuid.uuid4(), None)
+        await db.commit()
+    await jobs.copy.run(_context(database, service.COPY_JOB, 2), _said(night))
+    assert [each.state for each in await _copies(database)] == ["failed", "running"]
+
+
 async def test_a_worker_that_died_with_a_test_doesn_t_leave_it_running(
     site: Any, database: Database
 ) -> None:

@@ -261,10 +261,12 @@ async def test_a_store_that_s_down_stops_the_run(
     assert tried <= files.ENOUGH + files.TOGETHER
 
 
-async def test_a_file_that_changes_while_it_s_read_is_left_for_the_next_run(
+async def test_a_file_that_changes_while_it_s_read_is_looked_for_again(
     database: Database, second: store.Store, buckets: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The night's files aren't all there until it is, as it is now and never half of each."""
     await _put("media/one", secrets.token_bytes(2 * store.PIECE))
+    await _put("media/two")
     real = storage.read_range
 
     async def read(key: str, start: int, *args: Any, **kwargs: Any) -> bytes | None:
@@ -274,9 +276,49 @@ async def test_a_file_that_changes_while_it_s_read_is_left_for_the_next_run(
 
     monkeypatch.setattr(storage, "read_range", read)
     went = await _run(database, second)
-    assert (went.copied, went.failed) == (0, 0)
-    assert names(buckets) == []
     monkeypatch.undo()
+    assert (went.copied, went.failed, went.reason, went.finished) == (2, 0, None, True)
+    assert len(names(buckets)) == 2
+    assert (await _rows(database))["media/one"].size == len(b"another now")
+
+
+async def test_a_file_that_keeps_changing_is_said_and_not_called_copied(
+    database: Database, second: store.Store, buckets: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _put("media/one", secrets.token_bytes(2 * store.PIECE))
+    await _put("media/two")
+    real = storage.read_range
+
+    async def read(key: str, start: int, *args: Any, **kwargs: Any) -> bytes | None:
+        if start:
+            await _put("media/one", secrets.token_bytes(2 * store.PIECE))
+        return await real(key, start, *args, **kwargs)
+
+    monkeypatch.setattr(storage, "read_range", read)
+    went = await _run(database, second)
+    monkeypatch.undo()
+    assert (went.copied, went.failed, went.finished) == (1, 1, True)
+    assert went.reason == "A file kept changing while it was being read."
+    assert list(await _rows(database)) == ["media/two"]
+    assert len(names(buckets)) == 1
+
+
+async def test_a_file_that_goes_while_it_s_read_is_no_failure(
+    database: Database, second: store.Store, buckets: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _put("media/one", secrets.token_bytes(2 * store.PIECE))
+    real = storage.read_range
+
+    async def read(key: str, start: int, *args: Any, **kwargs: Any) -> bytes | None:
+        if start:
+            await storage.delete("media/one")
+        return await real(key, start, *args, **kwargs)
+
+    monkeypatch.setattr(storage, "read_range", read)
+    went = await _run(database, second)
+    monkeypatch.undo()
+    assert (went.copied, went.failed, went.finished) == (0, 0, True)
+    assert names(buckets) == []
 
 
 async def test_a_look_at_some_files_finds_one_that_s_wrong(

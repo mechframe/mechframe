@@ -87,9 +87,9 @@ async def end_stale(db: AsyncSession) -> None:
     )
 
 
-async def begin(db: AsyncSession) -> Copy | None:
+async def begin(db: AsyncSession, *, again_of: uuid.UUID | None = None) -> Copy | None:
     """A new copy's row, `running`, in the caller's transaction; None while
-    another is being made."""
+    another is being made. `again_of` is the first try's, for a try after it."""
     await end_stale(db)
     now = clock.now()
     ident = uuid.uuid4()
@@ -97,6 +97,7 @@ async def begin(db: AsyncSession) -> Copy | None:
         insert(Copy)
         .values(
             id=ident,
+            again_of=again_of,
             name=f"{store.stamp(now)}-{ident.hex[:8]}",
             started_at=now,
             state="running",
