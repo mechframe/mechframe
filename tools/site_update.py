@@ -49,6 +49,7 @@ sys.path.insert(0, str(ROOT / "cli"))
 
 from mechframe import gitref, updates  # noqa: E402 (the CLI's own reading)
 from tools import site_pages  # noqa: E402
+from tools.release import HOURS  # noqa: E402
 from tools.site_issue import GitHub, Issues, Note  # noqa: E402
 
 if TYPE_CHECKING:
@@ -185,6 +186,14 @@ def _how_to_say_yes(commit: str) -> str:
         f"into *approve*:\n\n```\n{commit}\n```\n\nIt runs the site's checks, copies the database, "
         "puts the update live and reads the site's pages after. Until then the site stays as it is."
     )
+
+
+def _having_its_day(site: Path) -> bool:
+    """Whether a test site took its last update too lately to take another by the clock.
+    GitHub starts a schedule hours late, so two could land in one day, and `released` moves
+    only to what the test site has run for HOURS."""
+    took = git(site, "log", "-1", "--format=%ct", "--", LOCK)
+    return bool(took) and time.time() - int(took) < HOURS * 3600
 
 
 def take(
@@ -656,6 +665,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         site: Path = args.site.resolve()
         if args.verb == "take":
+            tries = os.environ.get("FOLLOWS") == NEWEST
             if args.own:
                 # Checked against the MechFrame this runs from, as an update is.
                 taken = Taken(
@@ -664,14 +674,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                     commit=git(site, "rev-parse", "HEAD"),
                     mechframe=git(ROOT, "rev-parse", "HEAD"),
                 )
+            elif (
+                tries
+                and os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+                and _having_its_day(site)
+            ):
+                taken = Taken(False, "The test site runs each version a day before the next.")
             else:
-                taken = take(
-                    site,
-                    ROOT,
-                    GitHub.here(),
-                    approve=args.approve.strip(),
-                    tries=os.environ.get("FOLLOWS") == NEWEST,
-                )
+                approve = args.approve.strip()
+                taken = take(site, ROOT, GitHub.here(), approve=approve, tries=tries)
             _summary(taken.says)
             _answer(go=str(taken.go).lower(), commit=taken.commit, mechframe=taken.mechframe)
             return 0

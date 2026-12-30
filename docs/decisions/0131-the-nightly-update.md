@@ -1,7 +1,7 @@
 # 0131: a site updates itself at night, and may go back a version on a database that's ahead
 
 - **Date:** 2026-12-30
-- **Status:** Decided; applied with its PR, part 4 of `dev plans/contracts/site-updates.md`. The owner chose the approach on 2026-12-30 ("Automatic, test site first"). Each site is off until its own owner turns it on. Amended 2026-12-30, after the first run on the test site: point 9.
+- **Status:** Decided; applied with its PR, part 4 of `dev plans/contracts/site-updates.md`. The owner chose the approach on 2026-12-30 ("Automatic, test site first"). Each site is off until its own owner turns it on. Amended 2026-12-30, after the first run on the test site: point 9; and the same day, on GitHub's schedule: point 10.
 - **Context:**
   - Parts 1 to 3 gave one command that takes everything, and a reason to hold what an owner should see. Nobody runs that command at night.
   - The owner of a site is often away for hours. An update that breaks a page has to be undone with nobody there.
@@ -16,6 +16,7 @@
   7. **After an update is put back, the next one waits for a yes,** however many nights pass. One that couldn't be put back stops every update until its issue is closed.
   8. **The host's token is in one job,** and nothing of the site's or npm's runs there. Railway's CLI is one file held to its hash.
   9. **The newest five of the job's own copies stay,** and older ones go once a deploy is live and well. The host never lets a copy it was asked for go by itself, so one would be left and paid for after every update. A copy is known by the whole of the name the job gave it, so a person's and the host's nightly ones are never touched. One that can't go is said in the run and stops nothing.
+  10. **The schedule in the workflow says the earliest it starts, not when.** GitHub's documents say a schedule may be delayed or dropped, and ours have started 8 to 18 hours late (decision 0132, point 8). The job is the same whenever it starts and takes nothing twice, so something that keeps time can start it as a person does, by running the workflow, and GitHub's own start then finds nothing new.
 - **Alternatives:**
   - *A pull request for what waits:* merging one wouldn't put the site live, so its button would lie; and a workflow's token can't open one unless the repository's settings are changed.
   - *The host's own rollback:* faster, since it builds nothing. But what it does with the pre-deploy step isn't documented, nor whether a project's token may ask for one, and it would be a second way to deploy to keep right.

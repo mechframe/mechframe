@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -277,8 +278,39 @@ def test_a_site_that_follows_main_is_a_test_site(
     monkeypatch.setattr(site_update, "take", took)
     monkeypatch.setattr(site_update.GitHub, "here", lambda: None)
     monkeypatch.setenv("FOLLOWS", follows)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
     assert site_update.main(["take", "--site", str(site)]) == 0
     assert seen == [tries]
+
+
+@pytest.mark.parametrize(
+    ("event", "follows", "hours", "looks"),
+    [
+        ("schedule", "main", 19, False),
+        ("schedule", "main", 21, True),
+        ("workflow_dispatch", "main", 1, True),
+        ("schedule", "released", 1, True),
+    ],
+    ids=["too soon", "a day on", "started by someone", "a site that isn't the test site"],
+)
+def test_the_test_site_runs_each_version_a_day_however_late_the_schedule_starts(
+    site: Path,
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    event: str,
+    follows: str,
+    hours: int,
+    looks: bool,
+) -> None:
+    monkeypatch.setenv("GIT_COMMITTER_DATE", f"@{int(time.time()) - hours * 3600} +0000")
+    git(site, "commit", "-q", "--amend", "--no-edit")
+    monkeypatch.setattr(site_update, "ROOT", repo)
+    monkeypatch.setattr(site_update.GitHub, "here", Issue)
+    monkeypatch.setenv("FOLLOWS", follows)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+    assert site_update.main(["take", "--site", str(site)]) == 0
+    assert ("nothing new for this site" in capsys.readouterr().out) is looks
 
 
 def test_a_yes_covers_the_commit_it_names_and_none_after(
