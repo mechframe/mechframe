@@ -5,9 +5,11 @@ of its own, by a key of its own."""
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -20,6 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kernel import Database, clock, storage
 from kernel.config import reset_config
 
+#: The module's own version, as its manifest says it.
+VERSION: str = json.loads(Path(__file__).parents[1].joinpath("module.json").read_text("utf-8"))[
+    "version"
+]
 SITE_S3 = "https://r2.mechframe.test"
 SECOND_S3 = "https://second.mechframe.test"
 PRIVATE, PUBLIC, SECOND = "backups-private", "backups-public", "backups-second"

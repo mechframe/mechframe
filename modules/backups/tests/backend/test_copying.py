@@ -20,7 +20,7 @@ from sqlalchemy import text
 from kernel import Database, clock
 from kernel.config import reset_config
 
-from ..conftest import SECOND, names
+from ..conftest import SECOND, VERSION, names
 
 NAME = "20291229T081500000000Z-1a2b3c4d"
 
@@ -51,7 +51,7 @@ async def test_a_copy_goes_back_into_an_empty_database_as_it_was(
     assert made == await manifest.read(second, NAME)
     assert made.tables["public.auth_role"] > 0
     assert made.heads
-    assert made.modules["backups"] == "0.1.0"
+    assert made.modules["backups"] == VERSION
     await _load(second, made, empty_database_url)
     async with testing.connected(empty_database_url) as there:
         assert await dump.counts(there) == made.tables
