@@ -11,7 +11,9 @@
  *
  * `version` is the one the editor holds: bringing back is refused, in the
  * module's own words, when someone saved meanwhile. `onRestored` reads the
- * thing again. What the person sees here is what they may edit: the server
+ * thing again. The button is never disabled: the focus comes back to it as the
+ * dialog closes, while the editor is still reading, and a disabled one can't
+ * hold it. What the person sees here is what they may edit: the server
  * asks for the permission the editor saves with.
  */
 import "./history.css";
@@ -51,7 +53,6 @@ export type HistoryProps = {
   /** Once a version is back: read the thing again. The note is already shown. */
   onRestored: (back: VersionBack) => void;
   size?: ButtonLook["size"];
-  disabled?: boolean;
 };
 
 /** Who saved it. Null is what stood before versions were kept, or an account that's gone. */
@@ -329,7 +330,6 @@ export function History(props: HistoryProps) {
         ref={opener}
         icon="history"
         size={props.size}
-        disabled={props.disabled}
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true);
