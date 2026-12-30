@@ -34,14 +34,14 @@ Every site is off until its owner switches it on.
 - A module's new settings are written where `add` writes them, and printed.
 - It never goes back to an older copy.
 
-**Part 2: what an update touches.** `updates.json`, beside `advisories.json`:
+**Part 2: what an update touches** (decision 0130). `updates.json`, beside `advisories.json`:
 
-- Each entry is `{id, module, touches, says}`; `touches` is any of `design`, `settings` and `money`, or none; `says` is one plain sentence for a site's owner.
-- CI fails a pull request that changes a stylesheet, a theme or a module that takes money (`payments`, and any that requires it) without an entry, so each says whether it touches anything.
+- Each entry is `{id, module, version, theme, touches, says}`; `touches` is any of `design`, `settings` and `money`, or none; `says` is one plain sentence for a site's owner. `version` is the module's that brings it, and `theme` is for a change to one theme.
+- CI fails a pull request that changes a stylesheet, a theme, the template's settings or a module that takes money (`payments`, and any that requires it) without an entry, so each says whether it touches anything.
 - `mechframe upgrade --json` answers what the run brings: versions, new settings, new migrations and which are destructive, conflicts, and the entries that are new to the site.
-- **Held:** a conflict; a new required setting; a destructive migration; a refusal; or a new entry, for the kernel or a module the site has, that touches anything.
+- **Held:** a conflict; a new required setting; a destructive migration; a refusal; a new entry, for the kernel or a module the site has, that touches anything; or, once for each site, a copy from before there were entries.
 
-**Part 3: a migration leaves the version before it working.** SPEC 10 gains the rule: a migration not marked `destructive` only adds, so the site's last version runs on the new tables. Going back is then the old code alone, and the data stays.
+**Part 3: a migration leaves the version before it working** (decision 0130, with part 2). SPEC 10 gains the rule: a migration not marked `destructive` only adds, so the site's last version runs on the new tables. A test reads every migration for what would take something away. Going back is then the old code alone, and the data stays.
 
 **Part 4: the site's job,** `.github/workflows/update.yml` in the template.
 

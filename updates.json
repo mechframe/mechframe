@@ -1,0 +1,4 @@
+{
+  "$comment": "What each change touches in a site that takes it (SPEC.md section 13, decision 0130). `python -m tools.updates --since origin/main` says when a change needs an entry here; `mechframe upgrade --json` holds one that touches a design, a setting or money for the site's owner.",
+  "updates": []
+}

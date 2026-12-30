@@ -268,7 +268,7 @@ When each lands is in docs/plans/module-roadmap.md.
 | --- | --- | --- | --- | --- |
 | provenance-scan and quality-gate | To do |  |  | During v1 extraction |
 | visual-regression and catalog-site | To do |  |  | After wave 1 |
-| Sites take updates by themselves, a test site first (fleet's first half) | In review |  | [0129](decisions/0129-upgrade-modules.md) | The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module is the first |
+| Sites take updates by themselves, a test site first (fleet's first half) | In review |  | [0129](decisions/0129-upgrade-modules.md), [0130](decisions/0130-what-an-update-touches.md) | The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add |
 | theme-generator, and the rest of fleet | To do |  |  | Wave 3a |
 | platform-bridge | To do |  |  | After wave 5 |
 

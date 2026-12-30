@@ -13,6 +13,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form.
 | Python tests | `python -m pytest` (add `-m "not db"` to run without Postgres) |
 | Lint, format, types | `python -m ruff check .`, `python -m black .`, `python -m mypy` |
 | Manifests against the schemas | `python -m tools.validate_schemas` |
+| Whether a change that could touch a site's look, settings or money says so in `updates.json` (CI runs it on every PR; decision 0130) | `python -m tools.updates --since origin/main`, once it's committed |
 | Migrations | `python -m harness.migrations upgrade` (also `downgrade`, `heads`, `history`, `current`), with `DATABASE_URL` set |
 | Jobs worker, a process of its own | `python -m harness.worker`, with `JOBS_IN_WEB=false` on the web app (by default the web app runs one; decision 0035) |
 | Audit Python dependencies, with the expiring allowlist (`tools/pip_audit_allow.json`, decision 0116) | `python -m tools.pip_audit`; a site's pins, by the same list: `--site <dir>` |

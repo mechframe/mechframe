@@ -44,6 +44,10 @@ is checked before anything is written, as `add` checks it: each module's
 settings changed has its block in `.env.example` written again and the new ones
 listed in `.railway/railway.ts`. A site that is ahead of `--from` is refused: a
 database can't follow its files back.
+
+A run also answers what it touches (`updates.py`): the entries of `updates.json`
+new to the site, its new migrations, and `held`, each reason the site's owner
+should look before it goes live. `--json` is for a site's own nightly job.
 """
 
 from __future__ import annotations
@@ -68,10 +72,12 @@ from mechframe import (
     ranges,
     registries,
     settings,
+    updates,
     versions,
 )
 from mechframe.hashes import digest, digest_bytes
 from mechframe.source import ROOT, schema_problems
+from mechframe.updates import Held, Migration, Update
 
 PATCHES = ".mechframe/upgrade"
 #: Where the template's files are the site's own from the day it's made.
@@ -151,8 +157,16 @@ class Outcome:
     unread: list[str] = field(default_factory=list)
     #: the template's new settings, to add by hand
     settings: list[str] = field(default_factory=list)
-    #: the modules' new settings, written into the site's two files
-    module_settings: list[dict[str, Any]] = field(default_factory=list)
+    #: the modules' new settings, each with its module, written into the site's two files
+    module_settings: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    #: the settings a module needs now and didn't, each with its module
+    needed: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    #: what `updates.json` says of the changes new to the site
+    updates: list[Update] = field(default_factory=list)
+    #: the migrations new to the site
+    migrations: list[Migration] = field(default_factory=list)
+    #: whose copy in the site is from before `updates.json`, so nothing says what changed
+    unsaid: list[str] = field(default_factory=list)
     base_given: str | None = None
 
     @property
@@ -161,6 +175,17 @@ class Outcome:
 
     def count(self, kind: str) -> int:
         return sum(1 for each in self.verdicts if each.kind == kind)
+
+    @property
+    def held(self) -> list[Held]:
+        """Why the site's owner should look before this goes live; empty when it can go by itself."""
+        return updates.held(
+            conflicts=[each.path for each in self.conflicts],
+            settings=self.needed,
+            migrations=self.migrations,
+            updates=self.updates,
+            unsaid=self.unsaid,
+        )
 
     @property
     def exit_code(self) -> int:
@@ -503,6 +528,45 @@ def _manifest(reader: _Reader, module_id: str, tip: str, ref: str) -> dict[str, 
             f"{ref}'s modules/{module_id}/module.json doesn't validate: " + "; ".join(problems)
         )
     return data
+
+
+def _said(reader: _Reader, commit: str) -> list[Update] | None:
+    """`updates.json`'s entries at `commit`, or None where there's no such file yet."""
+    blob = gitref.objects(reader.root, [f"{commit}:{updates.NAME}"])[0]
+    if blob is None:
+        return None
+    data = json.loads(reader.data(blob))
+    problems = schema_problems("updates", data, reader.root)
+    if problems:
+        raise Refused(f"{commit[:7]}'s {updates.NAME} doesn't validate: " + "; ".join(problems))
+    return updates.read(data)
+
+
+def _touched(
+    reader: _Reader, outcome: Outcome, theme: str | None
+) -> tuple[list[Update], list[str]]:
+    """The entries new to the site, and whose copy in it is from before there were any."""
+    root, tip, base = reader.root, outcome.new, outcome.base
+    moved = {each.id: (each.was, each.now) for each in outcome.modules if each.was != each.now}
+    changed = [*([updates.KERNEL] if base not in (None, tip) else []), *sorted(moved)]
+    if not changed:
+        return [], []
+    now = _said(reader, tip)
+    if now is None:
+        return [], changed
+    had = _said(reader, base) if base else []
+    found = updates.fresh(now, had or [], kernel=base is not None, theme=theme, moved=moved)
+    # A module's lock entry has no commit, so its version is held to the one it had when
+    # `updates.json` began.
+    began = gitref.touching(root, tip, updates.NAME)[-1]
+    first = gitref.objects(root, [f"{began}:modules/{each}/module.json" for each in moved])
+    unsaid = [updates.KERNEL] if had is None else []
+    for (module_id, (was, _)), blob in zip(moved.items(), first, strict=True):
+        if blob is not None:
+            then = json.loads(reader.data(blob))["version"]
+            if versions.parse(was) < versions.parse(then):
+                unsaid.append(module_id)
+    return found, unsaid
 
 
 def _meets(version: str, written: str) -> bool:
@@ -860,7 +924,22 @@ def _run(
         if manifest["env"] != had:
             resettled[module_id] = manifest
             names = {one["name"] for one in had}
-            outcome.module_settings += [one for one in manifest["env"] if one["name"] not in names]
+            needed = {one["name"] for one in had if one["required"]}
+            outcome.module_settings += [
+                (module_id, one) for one in manifest["env"] if one["name"] not in names
+            ]
+            outcome.needed += [
+                (module_id, one)
+                for one in manifest["env"]
+                if one["required"] and one["name"] not in needed
+            ]
+    outcome.updates, outcome.unsaid = _touched(reader, outcome, data["theme"])
+    for each in verdicts:
+        coming_data = by_path[each.path].new_data
+        if each.kind == "add" and coming_data is not None:
+            step = updates.migration(each.path, coming_data)
+            if step is not None:
+                outcome.migrations.append(step)
     if dry_run:
         return outcome
     if outcome.conflicts:
@@ -1002,7 +1081,12 @@ def lines(outcome: Outcome) -> list[str]:
             f"New settings, {written} {settings.ENV} and {settings.RAILWAY}, to set in .env and in "
             "Railway's variables:"
         )
-        found += [modules.setting_line(each) for each in outcome.module_settings]
+        found += [modules.setting_line(each) for _, each in outcome.module_settings]
+    # A conflict has its own words above.
+    waits = [each for each in outcome.held if each.why != "conflict"]
+    if waits:
+        found.append("For the site's owner to see before it goes live:")
+        found += [f"  {each.says}" for each in waits]
     yours = [each.path for each in outcome.verdicts if each.kind == "add" and each.why == OWN_ADDED]
     if outcome.wrote and yours:
         found.append(
@@ -1012,3 +1096,45 @@ def lines(outcome: Outcome) -> list[str]:
     if outcome.wrote:
         found += _next_steps(outcome)
     return found
+
+
+def as_json(outcome: Outcome) -> dict[str, Any]:
+    """The run for a program: what it brings, and why it should wait (`held`, empty when it
+    needn't)."""
+    kinds = {"added": "add", "written": "write", "deleted": "delete", "kept": "keep"}
+    return {
+        "what": list(outcome.what),
+        "from": outcome.ref,
+        "commit": outcome.new,
+        "base": outcome.base,
+        "dry_run": outcome.dry_run,
+        "wrote": outcome.wrote,
+        "kernel": (
+            {"was": outcome.from_version, "now": outcome.to_version} if outcome.base else None
+        ),
+        "modules": [
+            {"id": each.id, "was": each.was, "now": each.now}
+            for each in outcome.modules
+            if each.was != each.now
+        ],
+        "files": {
+            name: [each.path for each in outcome.verdicts if each.kind == kind]
+            for name, kind in kinds.items()
+        },
+        "conflicts": [{"path": each.path, "why": each.why} for each in outcome.conflicts],
+        "settings": [
+            *({"of": KERNEL, "name": name} for name in outcome.settings),
+            *(
+                {"of": of, "name": each["name"], "required": each["required"]}
+                for of, each in outcome.module_settings
+            ),
+        ],
+        "migrations": [each.as_json() for each in outcome.migrations],
+        "updates": [each.as_json() for each in outcome.updates],
+        "held": [each.as_json() for each in outcome.held],
+    }
+
+
+def refusal_json(refusal: Refused) -> dict[str, Any]:
+    """A run that was refused, for a program: it waits, and says why."""
+    return {"refused": str(refusal), "held": [Held("refused", str(refusal)).as_json()]}

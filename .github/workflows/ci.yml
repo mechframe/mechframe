@@ -71,7 +71,7 @@ jobs:
           # cli/ is the mechframe CLI and its tests (K5); templates/ the site template, which
           # tests/test_site_template.py makes a site from and runs that site's own tests on; the
           # root's package files, which the template's web package must equal.
-          python=$(any '^(kernel/(backend|migrations|tests)/|kernel/(kernel|openapi)\.json$|modules/[^/]+/openapi\.json$|modules/[^/]+/(module\.json$|MODULE\.md$|backend/|migrations/|tests/(backend|contract)/)|harness/(alembic/|[^/]+\.py$)|cli/|templates/|tools/|tests/|skills/|schema/|recipes/|themes/|package(-lock)?\.json$|catalog\.json$|advisories\.json$|conftest\.py$|pyproject\.toml$|requirements)')
+          python=$(any '^(kernel/(backend|migrations|tests)/|kernel/(kernel|openapi)\.json$|modules/[^/]+/openapi\.json$|modules/[^/]+/(module\.json$|MODULE\.md$|backend/|migrations/|tests/(backend|contract)/)|harness/(alembic/|[^/]+\.py$)|cli/|templates/|tools/|tests/|skills/|schema/|recipes/|themes/|package(-lock)?\.json$|catalog\.json$|(advisories|updates)\.json$|conftest\.py$|pyproject\.toml$|requirements)')
           # The web tests read kernel/kernel.json for the version. The Web job runs
           # npm audit's allowlist (tools/npm_audit*) against the real lockfile, and
           # checks the API types against kernel/openapi.json. Its lint and types cover the
@@ -85,6 +85,22 @@ jobs:
             echo "pythons=$pythons"
             echo "web=$web"
           } | tee -a "$GITHUB_OUTPUT"
+
+  touches:
+    # A site that updates by itself holds what touches its look, its settings or money, so a change
+    # that could must say so (updates.json; SPEC.md section 13). Git and Python alone: seconds.
+    name: What a site's owner is told
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # the PR's merge commit and main under it
+
+      - name: Each change that could touch a site says so
+        run: python3 -m tools.updates --since HEAD^1
 
   python:
     name: Python (${{ matrix.part }}; ${{ matrix.python-version }})
@@ -257,7 +273,7 @@ jobs:
     # The one check a ruleset should require, by this name: renaming the job
     # blocks every merge until the ruleset names it too.
     name: CI result
-    needs: [changes, python, web, secrets]
+    needs: [changes, touches, python, web, secrets]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2

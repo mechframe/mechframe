@@ -150,3 +150,17 @@ def clean(root: Path, paths: Iterable[str], skip: Callable[[PurePosixPath], bool
         if not skip(PurePosixPath(entry[3:].decode("utf-8").rstrip("/"))):
             return False
     return True
+
+
+def meeting(root: Path, one: str, other: str) -> str:
+    """The commit two branches part from. In a clone too shallow to hold it, `one` itself."""
+    try:
+        return _run(root, "merge-base", one, other).decode("utf-8").split()[0]
+    except GitError:
+        return one
+
+
+def changed(root: Path, old: str, new: str) -> list[str]:
+    """Every path that differs between two commits; a move is both of its paths."""
+    listed = _run(root, "diff", "--name-only", "--no-renames", "-z", old, new)
+    return sorted(path.decode("utf-8") for path in listed.split(b"\0") if path)

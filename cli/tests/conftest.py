@@ -88,6 +88,7 @@ def checkout(tmp_path: Path) -> Path:
     add_module(root, "planned-thing", status="planned")
     write(root / "modules" / "_later" / "module.json", json.dumps(manifest("later")) + "\n")
     write(root / "advisories.json", json.dumps({"advisories": []}, indent=2) + "\n")
+    write(root / "updates.json", json.dumps({"updates": []}, indent=2) + "\n")
     write(root / "catalog.json", "{}\n")
     return root
 
@@ -125,6 +126,10 @@ def advisory(**fields: Any) -> dict[str, Any]:
 
 def set_advisories(root: Path, *entries: dict[str, Any]) -> None:
     write(root / "advisories.json", json.dumps({"advisories": list(entries)}, indent=2) + "\n")
+
+
+def set_updates(root: Path, *entries: dict[str, Any]) -> None:
+    write(root / "updates.json", json.dumps({"updates": list(entries)}, indent=2) + "\n")
 
 
 REQUIREMENTS = (

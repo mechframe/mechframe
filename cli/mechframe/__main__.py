@@ -95,6 +95,11 @@ def _parser() -> argparse.ArgumentParser:
     upgrading.add_argument(
         "--dry-run", action="store_true", help="say what it would do, and write nothing"
     )
+    upgrading.add_argument(
+        "--json",
+        action="store_true",
+        help="answer in JSON: what it brings, what it touches, and why it should wait",
+    )
     _root(upgrading)
 
     checked = commands.add_parser(
@@ -150,9 +155,14 @@ def main(argv: list[str] | None = None) -> int:
                 dry_run=args.dry_run,
             )
         except upgrade.Refused as refusal:
+            if args.json:
+                print(json.dumps(upgrade.refusal_json(refusal), indent=2))
             print(refusal, file=sys.stderr)
             return 2
-        print("\n".join(upgrade.lines(outcome)))
+        if args.json:
+            print(json.dumps(upgrade.as_json(outcome), indent=2))
+        else:
+            print("\n".join(upgrade.lines(outcome)))
         return outcome.exit_code
     if args.command == "catalog":
         if args.check:

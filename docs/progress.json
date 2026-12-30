@@ -373,7 +373,7 @@
       "items": [
         {"name": "provenance-scan and quality-gate", "status": "todo", "note": "During v1 extraction"},
         {"name": "visual-regression and catalog-site", "status": "todo", "note": "After wave 1"},
-        {"name": "Sites take updates by themselves, a test site first (fleet's first half)", "status": "review", "decisions": ["0129"], "note": "The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module is the first"},
+        {"name": "Sites take updates by themselves, a test site first (fleet's first half)", "status": "review", "decisions": ["0129", "0130"], "note": "The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add"},
         {"name": "theme-generator, and the rest of fleet", "status": "todo", "note": "Wave 3a"},
         {"name": "platform-bridge", "status": "todo", "note": "After wave 5"}
       ]

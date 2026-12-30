@@ -2391,8 +2391,8 @@
    "status": "review",
    "status_label": "In review",
    "prs": "",
-   "decisions": "0129",
-   "note": "The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module is the first"
+   "decisions": "0129 0130",
+   "note": "The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add"
   },
   {
    "milestone": "After v1.0",
