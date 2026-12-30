@@ -65,4 +65,4 @@ The owner's yes came the same day ("Fix them next"), with three more VM Website 
 - **`ONLY_IN_SOME`** is gone: a stylesheet reads only what every theme defines, or has a fallback.
 - **The three more:** an empty table's words touched a flush card's edge; the newsletter's five dialogs had their buttons the other way round; History's refusal said "Here is how it reads now." with nothing after it.
 
-**Seen, not touched:** contact's "Delete this message?" and media's delete dialogs have their buttons the other way round too. VM Website's boards draw those pages, so they wait for its measure.
+**Seen, not touched:** contact's "Delete this message?" and media's delete dialogs have their buttons the other way round too. VM Website's boards draw those pages, so they wait for its measure. Blog's post editor scrolls 2 px sideways at 390 px, before these fixes and after.
