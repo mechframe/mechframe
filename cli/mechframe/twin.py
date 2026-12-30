@@ -200,6 +200,8 @@ def turn(site: Path, twin: str, *, root: Path = ROOT, dry_run: bool = False) -> 
     theme: str = data["theme"]
     was: str | None = data.get("twin")
     chosen = None if twin == NONE else twin
+    if chosen is None and was is None:  # a file by the twin's name is the site's own
+        return Turned(site, theme, None, None, (), wrote=not dry_run)
     css = None
     if chosen is not None:
         if not (site / KERNEL_PART).is_file():

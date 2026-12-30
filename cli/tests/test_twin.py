@@ -110,6 +110,20 @@ def test_turning_it_on_again_changes_nothing_and_keeps_the_sites_own_colours(
     assert (site / twin.CSS).read_text("utf-8") == edited
 
 
+def test_none_with_no_twin_leaves_a_file_of_the_sites_own(
+    repo: Path, site: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(site / twin.CSS, "/* the site's own */\n")
+    text = (site / twin.MAIN).read_text("utf-8")
+    line = 'import "./theme/tokens.css";\n'
+    write(site / twin.MAIN, text.replace(line, f'{line}import "./theme/twin.css";\n'))
+    before = tree(site)
+    capsys.readouterr()
+    assert turn(repo, site, "none") == 0
+    assert "machined-light alone already. Nothing to do." in capsys.readouterr().out
+    assert tree(site) == before
+
+
 def test_the_sites_own_html_tag_and_lines_are_kept(repo: Path, site: Path) -> None:
     own = '<!doctype html>\r\n<html lang="es" class="a"\r\n      data-theme="machined-light" dir="ltr">\r\n'
     (site / twin.INDEX).write_bytes(own.encode())
