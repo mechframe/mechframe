@@ -687,7 +687,18 @@ def test_a_copy_is_waited_for_until_the_host_lists_it(railway: Callable[..., Pat
 @needs_sh
 @pytest.mark.parametrize(
     ("body", "says"),
-    [("echo 'Not allowed' >&2; exit 1", "Not allowed"), ("echo '[]'", "never listed one")],
+    [
+        ("echo 'Not allowed' >&2; exit 1", "copy the database: Not allowed$"),
+        # Asked for JSON, Railway's CLI says what went wrong in JSON too, where the answer goes.
+        (
+            """echo '{"code":"X","error":"Not allowed.","hint":"Ask the owner."}'; exit 1""",
+            r"copy the database: Not allowed\. Ask the owner\.$",
+        ),
+        ("""echo '{"error":"Not allowed.","hint":null}'; exit 1""", r"database: Not allowed\.$"),
+        ("echo 'Not JSON'; exit 1", "copy the database: Not JSON$"),
+        ("exit 3", "copy the database: it stopped with 3 and gave no reason"),
+        ("echo '[]'", "never listed one"),
+    ],
 )
 def test_a_copy_that_isnt_made_stops_it(railway: Callable[..., Path], body: str, says: str) -> None:
     railway(body)

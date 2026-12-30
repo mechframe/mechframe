@@ -315,7 +315,7 @@ class Railway:
         except subprocess.TimeoutExpired:
             raise Stop("The host didn't answer when it was asked about the database.") from None
         if ran.returncode != 0:
-            raise Stop(f"The host wouldn't copy the database: {ran.stderr.strip()[-500:]}")
+            raise Stop(f"The host wouldn't copy the database: {_refusal(ran)}")
         return ran.stdout
 
     def copy(self, name: str) -> None:
@@ -334,6 +334,20 @@ class Railway:
             ["railway", "up", "--service", self.service, "--ci"], cwd=folder  # noqa: S607
         )
         return ran.returncode == 0
+
+
+def _refusal(ran: subprocess.CompletedProcess[str]) -> str:
+    """Why Railway's CLI stopped. Asked for JSON, it says so in JSON where its answer
+    would be, and leaves stderr empty."""
+    said = ran.stdout.strip()
+    try:
+        answer = json.loads(said)
+    except ValueError:
+        answer = None
+    if isinstance(answer, dict) and answer.get("error"):
+        said = " ".join(str(answer[key]) for key in ("error", "hint") if answer.get(key))
+    whole = "\n".join(each for each in (said, ran.stderr.strip()) if each)
+    return whole[-500:] or f"it stopped with {ran.returncode} and gave no reason."
 
 
 def _names(listed: str, name: str) -> bool:
