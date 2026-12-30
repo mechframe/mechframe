@@ -1,5 +1,9 @@
 # Changelog: backups
 
+## 0.1.2
+
+- Added: its two emails carry names for staff, shown by a site's Email log: Backups stopped working, and Backups work again (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.
+
 ## 0.1.1
 
 The admin's page, `/admin/backups` (`dev plans/contracts/backups.md` §2).

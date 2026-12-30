@@ -36,6 +36,9 @@ EMAILS: dict[str, email.Template] = {
             _HTML + "<p>With an account at this address, you'll find them under Downloads too: "
             '<a href="$account">$account</a></p>'
         ),
+        label="Download links",
     ),
-    "downloads.ready_keys": email.Template(subject=_SUBJECT, text=_TEXT, html=_HTML),
+    "downloads.ready_keys": email.Template(
+        subject=_SUBJECT, text=_TEXT, html=_HTML, label="Download links, by email only"
+    ),
 }

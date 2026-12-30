@@ -25,10 +25,12 @@ EMAILS: dict[str, email.Template] = {
             '<p><a href="$link">See what\'s wrong</a></p>'
             "<p>You'll get one more email, when they work again.</p>"
         ),
+        label="Backups stopped working",
     ),
     "backups.working": email.Template(
         subject="$site_name's backups work again",
         text="$site_name's backups work again.\n\nSee them: $link\n",
         html='<p>$site_name\'s backups work again.</p><p><a href="$link">See them</a></p>',
+        label="Backups work again",
     ),
 }
