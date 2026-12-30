@@ -48,7 +48,7 @@ Every site is off until its owner switches it on.
 
 - Nightly, after the `backups` module's copy, and by hand. It does nothing unless the repository's variable `MECHFRAME_UPDATES` is `on`. `MECHFRAME_FOLLOWS` is `released`, or `main` for the test site.
 - In order: `upgrade all`; every check in the site's CI, end to end included; a copy of the database, named after the commit; the deploy, whose migrations and health check already stop a bad one before it takes traffic; then the site's own pages read for five minutes (ten, as approved, cost each site more of its GitHub minutes than it told).
-- Well: the commit goes to the site's `main`. Unwell: the version before is deployed again, and the issue says what failed. The next update then waits for a yes.
+- Well: the commit goes to the site's `main`, and of the copies made here the newest five stay. The host never lets one go by itself. No other copy is touched: not a person's, nor the host's own nightly ones. Unwell: the version before is deployed again, and the issue says what failed. The next update then waits for a yes.
 - Going back leaves the database ahead of the code, which Alembic refuses. `backend/migrations/ahead.json` says it's on purpose, and the next update takes it away.
 - Held: one issue, brought up to date each night, not a pull request: merging one wouldn't put the site live. Its owner's yes is a run of the workflow that names the commit they saw, so a later change isn't covered by it.
 - By hand, it also puts what's on the site's `main` live with no update in it.
@@ -72,4 +72,4 @@ Every site is off until its owner switches it on.
 
 ## 6. To settle while building
 
-- Whether a project's token may copy the database with Railway's CLI (`railway postgres pitr backup create`). Its documents don't say, so it's tried on the test site first. If it can't, the `backups` module makes the copy.
+- Nothing. Whether a project's token may copy the database with Railway's CLI (`railway postgres pitr backup create`), which its documents don't say, was tried on the test site: it may (2026-12-30).

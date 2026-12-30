@@ -71,6 +71,9 @@ class Host:
             raise Stop("The host wouldn't copy the database: not allowed")
         self.did.append("copy")
 
+    def tidy(self) -> None:
+        self.did.append("tidy")
+
     def up(self, folder: Path) -> bool:
         assert (folder / "mechframe.lock.json").is_file()
         assert not (folder / "node_modules").exists()
@@ -426,7 +429,7 @@ def test_a_good_one_is_copied_deployed_read_and_goes_to_main(
     live = taken(host, pages)
     issue.note = Note("checks", "0" * 40, "The one before.")
     assert live.run()
-    assert host.did == ["copy", "router = 2"]
+    assert host.did == ["copy", "router = 2", "tidy"]
     assert pages.read == 1 + WATCH // site_update.EVERY + 1  # before, then for the whole watch
     assert on(origin) == live.commit
     assert issue.note is None
@@ -573,7 +576,7 @@ def test_the_sites_own_main_goes_live_with_no_update_in_it(
     head = git(site, "rev-parse", "HEAD")
     live = Live(site, issue, host, Pages(), commit=head, own=True, sleep=lambda _: None)
     assert live.run()
-    assert host.did == ["copy", "the first"]
+    assert host.did == ["copy", "the first", "tidy"]
     assert (on(origin), issue.note, issue.closed) == (head, None, [])
 
 
@@ -601,7 +604,7 @@ def test_a_site_thats_down_may_be_put_right_by_its_own_change(site: Path, issue:
     head = git(site, "rev-parse", "HEAD")
     host, pages = Host(), Down({})
     assert Live(site, issue, host, pages, commit=head, own=True, sleep=lambda _: None).run()
-    assert (host.did, pages.entered) == (["copy", "the first"], 2)
+    assert (host.did, pages.entered) == (["copy", "the first", "tidy"], 2)
 
 
 def test_its_own_change_that_leaves_it_down_is_said(site: Path, issue: Issue) -> None:
@@ -640,7 +643,7 @@ def test_a_site_in_a_folder_of_its_repository(
     host = Host()
     live = Live(site, issue, host, Pages(), commit=found.commit, sleep=lambda _: None)
     assert live.run()
-    assert host.did == ["copy", "router = 2"]
+    assert host.did == ["copy", "router = 2", "tidy"]
     assert on(origin) == found.commit
 
 
@@ -726,6 +729,57 @@ def test_a_host_that_never_answers_stops_it(
     monkeypatch.setattr(site_update, "ANSWER", 0.2)
     with pytest.raises(Stop, match="didn't answer"):
         site_update.Railway("web", "postgres", sleep=lambda _: None).copy("mechframe-abc")
+
+
+def listed(*names: str) -> str:
+    """Copies as Railway's CLI lists them, the first made first, in no order of its own."""
+    copies = [
+        {"id": f"id-{at}", "name": name, "createdAt": f"2026-12-{at + 1:02d}T09:20:00.{at}Z"}
+        for at, name in enumerate(names)
+    ]
+    return json.dumps(copies[::2] + copies[1::2])
+
+
+@needs_sh
+def test_the_jobs_own_older_copies_go_and_no_other(railway: Callable[..., Path]) -> None:
+    mine = [f"mechframe-{number:012x}" for number in range(site_update.KEEP + 2)]
+    others = ["Daily", "mechframe-try", "mechframe-0123456789abc", "before mechframe-0123456789ab"]
+    answer = listed(mine[0], *others, *mine[1:])
+    asked = railway(f"case \"$4\" in list) echo '{answer}';; esac")
+    site_update.Railway("web", "postgres").tidy()
+    lines = [each.split(": ", 1)[1] for each in asked.read_text("utf-8").splitlines()]
+    assert lines == [
+        "postgres pitr backup list --service postgres --json",
+        "postgres pitr backup delete id-0 id-5 --yes --service postgres --json",
+    ]
+
+
+@needs_sh
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"case \"$4\" in list) echo '{listed(*[f'mechframe-{n:012x}' for n in range(site_update.KEEP)])}';; esac",
+        "echo '{}'",
+        "echo 'not JSON'",
+    ],
+    ids=["few enough", "another shape", "no JSON"],
+)
+def test_nothing_goes_while_there_are_few_or_the_list_cant_be_read(
+    railway: Callable[..., Path], body: str
+) -> None:
+    asked = railway(body)
+    site_update.Railway("web", "postgres").tidy()
+    assert "delete" not in asked.read_text("utf-8")
+
+
+@needs_sh
+def test_a_copy_that_cant_go_stops_nothing(
+    railway: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    railway("""echo '{"error":"Not allowed.","hint":null}'; exit 1""")
+    site_update.Railway("web", "postgres").tidy()
+    assert "older copies of the database are still there" in (said := capsys.readouterr().out)
+    assert "wouldn't list the copies of the database: Not allowed." in said
 
 
 def test_a_copys_name_is_matched_whole() -> None:
