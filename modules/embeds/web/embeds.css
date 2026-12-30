@@ -288,7 +288,7 @@
   width: 3px;
   height: 100%;
   background: var(--mf-color-accent);
-  animation: mf-playlist-eq var(--mf-motion-slow) var(--mf-motion-easing-in-out) infinite alternate;
+  animation: mf-playlist-eq var(--mf-motion-slow, 360ms) var(--mf-motion-easing-in-out, ease-in-out) infinite alternate;
 }
 
 .mf-playlist-eq > span:nth-child(2) {

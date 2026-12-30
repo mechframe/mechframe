@@ -52,20 +52,6 @@ def test_every_reference_resolves(theme: themes.Theme) -> None:
         themes.literal(token, theme.by_path)
 
 
-#: What a stylesheet reads that only some themes define, so elsewhere its declaration does
-#: nothing. Still to fix, each in its own module; nothing new joins them.
-ONLY_IN_SOME = {
-    "modules/audio-player/web/player.css": {
-        "--mf-motion-easing-in-out",
-        "--mf-radius-xs",
-        "--mf-shadow-e2",
-        "--mf-shadow-e3",
-    },
-    "modules/community/web/community.css": {"--mf-color-wash", "--mf-shadow-lifted"},
-    "modules/embeds/web/embeds.css": {"--mf-motion-easing-in-out", "--mf-motion-slow"},
-}
-
-
 def _sources(suffix: str) -> dict[str, str]:
     """The kernel's and the modules' web files ending in `suffix`, without their comments."""
     found = [*(ROOT / "kernel" / "web").rglob(f"*{suffix}")]
@@ -106,7 +92,7 @@ def test_a_stylesheet_reads_only_what_every_theme_defines() -> None:
         for path, text in sheets.items()
         if (names := set(re.findall(r"var\(\s*(--mf-[a-z0-9_-]+)\s*\)", text)) - everywhere - own)
     }
-    assert missing == ONLY_IN_SOME
+    assert missing == {}
 
 
 def luminance(hex_color: str) -> float:
