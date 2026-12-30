@@ -110,6 +110,8 @@ for (const [where, size] of [
       await page.getByRole("link", { name: SONG }).click();
       await expect(panel.getByRole("heading", { level: 2, name: SONG })).toBeVisible();
       await lyrics.fill(words);
+      // The last save's note says "Saved." for 8 seconds, and would answer for this one.
+      await closeNotes(page);
       await panel.getByRole("button", { name: "Save", exact: true }).click();
       await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
     };
