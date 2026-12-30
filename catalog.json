@@ -293,7 +293,7 @@
     {
       "id": "licensing",
       "name": "Licensing",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "commerce",
       "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",
