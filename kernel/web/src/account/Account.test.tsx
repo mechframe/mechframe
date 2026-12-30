@@ -5,6 +5,7 @@ import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { renderApp, testUser } from "../../testing";
 import { defineModule, defineSite } from "../modules";
 import { problem, routedFetch, type Answer } from "../test-fetch";
+import { afterAPrompt } from "../test-passkey";
 
 // The screens load lazily; import them once before the tests, so none waits on a first import.
 beforeAll(async () => {
@@ -259,6 +260,34 @@ describe("passkeys", () => {
     const adding = await screen.findByRole("dialog", { name: "Add a passkey" });
     await userEvent.click(within(adding).getByRole("button", { name: "Add passkey" }));
     expect(await within(adding).findByRole("alert")).toHaveTextContent("Confirm your email first");
+  });
+
+  it("say so when the browser refuses to make one at once, and nothing when the person closes its prompt", async () => {
+    const no = () => Promise.reject(new DOMException("No", "NotAllowedError"));
+    vi.stubGlobal("PublicKeyCredential", vi.fn());
+    vi.stubGlobal("navigator", { credentials: { create: no } });
+    const { sent } = page({
+      "POST /api/auth/passkeys/register/start": {
+        status: 200,
+        body: { rp: { name: "S" }, user: { id: "AQ", name: "a", displayName: "a" }, challenge: "AQID", pubKeyCredParams: [{ type: "public-key", alg: -7 }] },
+      },
+    });
+    renderApp({ path: "/account", session: me });
+    await userEvent.click(await screen.findByRole("button", { name: "Add a passkey" }));
+    const adding = await screen.findByRole("dialog", { name: "Add a passkey" });
+    const add = within(adding).getByRole("button", { name: "Add passkey" });
+    await userEvent.click(add);
+    expect(await within(adding).findByRole("alert")).toHaveTextContent(
+      "No passkey was made: your browser refused right away. This device may need a PIN, fingerprint or face set up first, or a password manager extension may be in the way. An authenticator app works too.",
+    );
+    vi.stubGlobal("navigator", { credentials: { create: afterAPrompt(no) } });
+    await userEvent.click(add);
+    await waitFor(() => {
+      expect(within(adding).queryByRole("alert")).toBeNull();
+    });
+    expect(add).toBeEnabled();
+    expect(adding).toBeInTheDocument();
+    expect(sent.filter((request) => request.url.endsWith("/register/finish"))).toEqual([]);
   });
 
   it("can't be added in a browser without them", async () => {

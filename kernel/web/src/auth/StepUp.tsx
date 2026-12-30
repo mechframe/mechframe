@@ -22,8 +22,8 @@ import { Dialog } from "../ui/Dialog";
 import { Field, Input } from "../ui/Field";
 import { Icon } from "../ui/Icon";
 import { LoadError } from "../ui/LoadError";
-import { PasskeyCancelled, getPasskey, passkeysWork } from "./passkey";
-import { said } from "./words";
+import { PasskeyCancelled, PasskeyRefused, getPasskey, passkeysWork } from "./passkey";
+import { PASSKEY_REFUSED, said } from "./words";
 
 /** A refusal a screen says nothing about: the person closed the step-up, or a passkey prompt. */
 export function refusedQuietly(error: unknown): boolean {
@@ -109,6 +109,10 @@ export function StepUpDialog({ onDone }: { onDone: (confirmed: boolean) => void 
         return;
       }
       if (caught instanceof PasskeyCancelled) return;
+      if (caught instanceof PasskeyRefused) {
+        setError(`${PASSKEY_REFUSED} Try another way.`);
+        return;
+      }
       setError(caught instanceof ApiProblem ? said(caught, REFUSED) : "Your browser couldn't use a passkey here. Try another way.");
     } finally {
       setBusy(false);

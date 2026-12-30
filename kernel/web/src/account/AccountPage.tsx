@@ -16,8 +16,9 @@ import { NavLink } from "react-router";
 import { ApiProblem } from "../api/problem";
 import { useKernelSetup } from "../app/context";
 import { useTitle } from "../app/pages/KernelPages";
+import { PasskeyRefused } from "../auth/passkey";
 import { refusedQuietly } from "../auth/StepUp";
-import { said } from "../auth/words";
+import { NO_PASSKEY_MADE, said } from "../auth/words";
 import { Seo } from "../seo/Seo";
 import { useSession } from "../session/session";
 import { useToast } from "../ui/Toast";
@@ -98,7 +99,8 @@ export type Done = { ok: boolean; error: string; code: string };
  * Runs a write: `busy` while it's on its way, then the caches named in
  * `reads` read again, and a note to say it's done. A refusal comes back as
  * its words, for the dialog that asked to show, or as a note when no dialog
- * is open (`toastRefusal`). A closed step-up or passkey prompt says nothing.
+ * is open (`toastRefusal`). A closed step-up or passkey prompt says nothing;
+ * a passkey the browser refused to make, before it asked, does.
  */
 export function useAction() {
   const queryClient = useQueryClient();
@@ -113,7 +115,8 @@ export function useAction() {
       return { ok: true, error: "", code: "" };
     } catch (caught) {
       if (refusedQuietly(caught)) return { ok: false, error: "", code: "" };
-      const words = caught instanceof ApiProblem ? said(caught, outcome.refused) : "Your browser couldn't do that here.";
+      const words =
+        caught instanceof ApiProblem ? said(caught, outcome.refused) : caught instanceof PasskeyRefused ? NO_PASSKEY_MADE : "Your browser couldn't do that here.";
       if (toastRefusal) toast({ tone: "danger", text: words });
       return { ok: false, error: words, code: caught instanceof ApiProblem ? caught.code : "" };
     } finally {

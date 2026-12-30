@@ -115,8 +115,9 @@ async function signOut(page: Page): Promise<void> {
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 }
 
-/** Chromium's virtual authenticator on this page: a platform one that keeps passkeys and verifies the person. */
-async function virtualAuthenticator(page: Page): Promise<void> {
+/** Chromium's virtual authenticator on this page: a platform one that keeps passkeys and verifies the person,
+ * or, with `verifies` false, one with no PIN, fingerprint or face set up. */
+async function virtualAuthenticator(page: Page, verifies = true): Promise<void> {
   const client = await page.context().newCDPSession(page);
   await client.send("WebAuthn.enable");
   await client.send("WebAuthn.addVirtualAuthenticator", {
@@ -125,7 +126,7 @@ async function virtualAuthenticator(page: Page): Promise<void> {
       transport: "internal",
       hasResidentKey: true,
       hasUserVerification: true,
-      isUserVerified: true,
+      isUserVerified: verifies,
       automaticPresenceSimulation: true,
     },
   });
@@ -207,6 +208,26 @@ test.describe("signing in", () => {
     await expect(page.getByRole("heading", { level: 1, name: "One more step" })).toBeVisible();
     await page.getByRole("button", { name: "Use a passkey" }).click();
     await onAccount(page);
+  });
+
+  // Chromium refuses these itself, in a few milliseconds and with no prompt, with the same error a closed
+  // prompt gives: each screen said nothing.
+  test("a passkey the browser refuses at once is said, on the account and at sign-in", async ({ page }) => {
+    await virtualAuthenticator(page, false);
+    const user = await makeUser(page.request, "refused");
+    await signInWithPassword(page, user.email);
+    await onAccount(page);
+    await page.getByRole("button", { name: "Add a passkey" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add a passkey" });
+    await dialog.getByRole("button", { name: "Add passkey" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(/^No passkey was made: your browser refused right away\./);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("region", { name: "Passkeys" }).getByText("No passkeys yet")).toBeVisible();
+    await signOut(page);
+
+    await page.goto("/sign-in?next=%2Faccount");
+    await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+    await expect(page.getByRole("alert")).toHaveText(/^Your browser refused your passkey right away\..* Try another way in\.$/);
   });
 
   test("with a code by email", async ({ page }) => {
