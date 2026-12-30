@@ -1,0 +1,75 @@
+{
+  "id": "docs",
+  "name": "Docs",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "content",
+  "summary": "A site's guides: Markdown files kept with its code, drawn at /docs with a side menu, search and code to copy.",
+  "use_when": [
+    "A product, a tool or a service needs instructions people look things up in, in more than a page or two",
+    "Guides are written beside the code they describe, reviewed as code is, and anyone may suggest a change to one",
+    "People and their AI tools copy commands and settings out of the pages"
+  ],
+  "avoid_when": [
+    "The owner writes and changes the pages in the admin; use pages",
+    "The words are news, each with a date; use blog",
+    "It's one page of answers, such as an FAQ; use pages"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.16",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/docs",
+    "public": [
+      "/docs",
+      "/docs/:page",
+      "/docs/:folder/:page"
+    ],
+    "member": [],
+    "admin": []
+  },
+  "tables": [
+    "docs_page"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.public"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "sync",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [
+    {
+      "key": "docs.page",
+      "label": "Guide",
+      "lifecycle": false,
+      "search": true,
+      "taxonomy": []
+    }
+  ],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (2026-12-30)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

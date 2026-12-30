@@ -349,6 +349,12 @@ Dishes with their parts, versions and allergens, private until signed off; no am
 
 No host variables of its own.
 
+### `docs` 0.1.0 (experimental)
+
+A site's guides: Markdown files kept with its code, drawn at /docs with a side menu, search and code to copy.
+
+No host variables of its own.
+
 ### `downloads` 0.1.12 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.

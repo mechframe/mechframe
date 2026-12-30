@@ -256,6 +256,8 @@ _SEED = [
     "'00000000-0000-0000-0000-000000000022', 0, 'Oat base', "
     "'00000000-0000-0000-0000-000000000006', "
     '\'[{"heading": "", "text": "Chewier."}]\', \'Allergens\', \'Contains oats.\')',
+    "INSERT INTO docs_page (id, address, digest, changed_at) VALUES "
+    "(gen_random_uuid(), '/docs/install', 'a1', now())",
     "INSERT INTO contact_message (id, received_at, name, email, email_normal, topic, topic_label, "
     "message, wants_news, status, held_reason, status_at, notified_at, user_id) VALUES "
     "(gen_random_uuid(), now(), 'Rae', 'Rae@example.com', 'rae@example.com', 'work', "

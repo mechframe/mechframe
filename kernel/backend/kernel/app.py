@@ -70,8 +70,9 @@ module's settings model, and checking the pages and the site's options, are
 `kernel.worker.create_worker` shares, so a worker process starts on exactly
 what the web app would.
 
-The API docs (/docs, /redoc, /openapi.json) are served only with DEBUG on: on
-a live site they would map every route for anyone.
+The API docs (/api/kernel/docs, from /api/kernel/openapi.json) are served only
+with DEBUG on: on a live site they would map every route for anyone. They're
+under the kernel's own prefix, so /docs is a site's to use (decision 0146).
 """
 
 from __future__ import annotations
@@ -556,8 +557,15 @@ def create_app(
             if owns_database:
                 await db.dispose()
 
-    docs = {} if config.debug else {"docs_url": None, "redoc_url": None, "openapi_url": None}
-    app = FastAPI(title=config.site_name, version=__version__, lifespan=lifespan, **docs)  # type: ignore[arg-type]
+    app = FastAPI(
+        title=config.site_name,
+        version=__version__,
+        lifespan=lifespan,
+        openapi_url="/api/kernel/openapi.json" if config.debug else None,
+        docs_url="/api/kernel/docs" if config.debug else None,
+        swagger_ui_oauth2_redirect_url="/api/kernel/docs/oauth2-redirect",
+        redoc_url=None,
+    )
     app.state.config = config
     app.state.started = time.monotonic()
     app.state.database = db

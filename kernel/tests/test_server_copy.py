@@ -486,6 +486,24 @@ def test_the_builders_nest_without_escaping_twice() -> None:
     )
 
 
+def test_a_heading_may_have_a_place_a_link_names() -> None:
+    page = Page(
+        "T", "", [server_copy.h2("Hours & days", id="hours"), server_copy.h3("Late", id="l8")]
+    )
+    assert server_copy.words(page) == '<h2 id="hours">Hours &amp; days</h2><h3 id="l8">Late</h3>'
+
+
+@pytest.mark.parametrize("place", ["", "Two words", 'x" onclick="y', "UP", "#top"])
+def test_a_place_that_isnt_an_address_is_refused(place: str) -> None:
+    with pytest.raises(ValueError, match="place"):
+        server_copy.h2("Hours", id=place)
+
+
+def test_what_people_write_never_names_a_place() -> None:
+    page = Page("T", "", server_copy.cleaned('<h2 id="main">Mine</h2><p id="x">y</p>'))
+    assert server_copy.words(page) == "<h2>Mine</h2><p>y</p>"
+
+
 def test_a_number_in_words_is_text() -> None:
     assert server_copy.p("Open ", 7, " days") == "<p>Open 7 days</p>"
 

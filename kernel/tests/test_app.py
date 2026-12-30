@@ -37,11 +37,20 @@ def test_refuses_a_missing_requirement(app_factory: AppFactory) -> None:
 
 
 async def test_docs_only_with_debug(app_factory: AppFactory) -> None:
+    api_docs = ("/api/kernel/docs", "/api/kernel/openapi.json")
     async with Client(app_factory()) as client:
-        for path in ("/docs", "/redoc", "/openapi.json"):
+        for path in (*api_docs, "/docs", "/redoc", "/openapi.json"):
             assert (await client.get(path)).status_code == 404
     async with Client(app_factory(debug=True)) as client:
-        assert (await client.get("/openapi.json")).status_code == 200
+        for path in api_docs:
+            assert (await client.get(path)).status_code == 200
+
+
+async def test_debug_leaves_docs_to_the_site(app_factory: AppFactory) -> None:
+    """FastAPI answers /docs itself unless told otherwise, ahead of any module (decision 0146)."""
+    async with Client(app_factory(debug=True)) as client:
+        for path in ("/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"):
+            assert (await client.get(path)).status_code == 404
 
 
 async def test_health(app_factory: AppFactory) -> None:

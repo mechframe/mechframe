@@ -123,6 +123,16 @@ def _presses_an_attention(code: str) -> bool:
     return False
 
 
+def _names_a_heading_s_place(code: str) -> bool:
+    """Whether the code gives the server copy's `h2` or `h3` its `id` (decision 0146),
+    not one of the words inside it."""
+    for call in re.finditer(r"\bh[23]\(", code):
+        given, _ = _arguments(code, call.end())
+        if any(re.match(r"\s*id\s*=", each) for each in given):
+            return True
+    return False
+
+
 #: `uploads.begin` given `parts`, among arguments that may call something themselves.
 _BEGINS_IN_PARTS = r"\.begin\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?(?<!\w)parts="  # two calls deep
 #: `sendFile` imported from the web kernel, not a module's own of that name.
@@ -202,6 +212,11 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0134, the versions in an editor": _DRAWS_HISTORY,
         "decision 0134, a note's button": _GIVES_A_NOTE_A_BUTTON,
     },
+    "0.1.0-dev.16": {
+        # FastAPI's own page took the address with DEBUG on, ahead of any module's.
+        "decision 0146, /docs left to the site": r"[\"']/docs[\"'/]",
+        "decision 0146, a heading's place in the server copy": _names_a_heading_s_place,
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -217,6 +232,7 @@ BEFORE = {
     "0.1.0-dev.13": "0.1.0-dev.12",
     "0.1.0-dev.14": "0.1.0-dev.13",
     "0.1.0-dev.15": "0.1.0-dev.14",
+    "0.1.0-dev.16": "0.1.0-dev.15",
 }
 
 
@@ -363,6 +379,20 @@ def test_an_uploader_told_of_drops_is_found_by_its_fourth_argument(code: str, te
 )
 def test_a_ref_told_or_asked_when_it_changed_is_found(code: str, says: bool) -> None:
     assert _says_when_a_ref_changed(code) is says
+
+
+@pytest.mark.parametrize(
+    ("code", "names"),
+    [
+        ('server_copy.h2("Hours", id="hours")', True),
+        ("h3(\n    link(part.title, part.path),\n    id=part.id,\n)", True),
+        ('server_copy.h2("Hours")', False),
+        ("server_copy.h2(shown(part, id=part.id))", False),
+        ("server_copy.section(h2(title), id=part.id)", False),
+    ],
+)
+def test_a_heading_that_names_its_place_is_found(code: str, names: bool) -> None:
+    assert _names_a_heading_s_place(code) is names
 
 
 @pytest.mark.parametrize(
