@@ -59,6 +59,7 @@ The four tools that write answer with a plan first and write only when called ag
 | Any money at all | `payments` | |
 | Visual work by discipline | `portfolio` | `blog` |
 | A page for each video the site puts out on YouTube | `episodes` | `featured` |
+| Instructions people look things up in, kept as files beside the code: docs, a manual, a help section | `docs` | `pages` |
 | What's in one serving of a dish or product, in the US label's format | `nutrition-facts` | |
 | Pick a base or a swap, and the picture, words and allergen line change with it | `swap-picker` | |
 | A profile per member or artist | `roster` | `pages` |

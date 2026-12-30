@@ -19,12 +19,18 @@ And where a picker goes (swap-picker 0.1.0): four places, each drawn at
 `/swap.html?place=<key>` and enough for the browser tests that run side by side
 to have one each, whose choices may have the same renders and colors,
 listed once and made into each module's own.
+
+And its guides (docs 0.1.0): `harness/guides/`, about a kettle, which use
+everything a guide may have between them. The end-to-end server gives them too.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from dishes.public import Color, Place, Render
 from dishes.public import Options as Dishes
+from docs.public import Docs, Folder, Section
 from featured.public import Player, Players
 from swap_picker.public import Color as SwapColor
 from swap_picker.public import Options as SwapPicker
@@ -70,8 +76,20 @@ SWAP_PICKER = SwapPicker(
     ),
 )
 
+#: The harness's guides, at /docs, for the same two.
+DOCS = Docs(
+    folder=Path(__file__).resolve().parent / "guides",
+    menu=(
+        Section("Start here", ("install", "first-cup")),
+        Section("Parts", (Folder("parts"),)),
+    ),
+    edit="https://example.com/kettle/kettle/edit/main/guides/{file}",
+    moved={"setup": "install", "parts/flute": "parts/whistle"},
+)
+
 OPTIONS: dict[str, object] = {
     "dishes": DISHES,
+    "docs": DOCS,
     "featured": Players(
         (
             Player(

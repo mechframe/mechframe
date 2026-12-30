@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `a0b4ec87`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 5 | 1 | 0 | 106 | 0 | 3 | ░░░░░░░░░░ 4% (5 of 115) |
-| Everything | 63 | 1 | 1 | 107 | 0 | 5 | ███░░░░░░░ 35% (63 of 177) |
+| After v1.0 | 5 | 2 | 0 | 105 | 0 | 3 | ░░░░░░░░░░ 4% (5 of 115) |
+| Everything | 63 | 2 | 1 | 106 | 0 | 5 | ███░░░░░░░ 35% (63 of 177) |
 
 ## MechFrame v1.0
 
@@ -252,7 +252,22 @@ docs/plans/module-roadmap.md
 
 docs/plans/module-roadmap.md
 
-To do: `license-keys`, `release-channels`, `beta-program`, `crash-reports`, `preset-exchange`, `docs`, `faq`, `changelog`, `wiki`, `helpdesk`, `public-api`, `orgs`, `enterprise-sso`, `status-page`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| license-keys | To do |  |  |  |
+| release-channels | To do |  |  |  |
+| beta-program | To do |  |  |  |
+| crash-reports | To do |  |  |  |
+| preset-exchange | To do |  |  |  |
+| docs | In review |  | [0146](decisions/0146-docs-module.md) | Picked by the owner, 2026-12-30, ahead of its wave, as the first piece of MechFrame's public site (dev plans/contracts/docs.md): guides as Markdown files in the site's repo, checked as it starts, at /docs with a menu, search and code to copy. Not built: the public site's own guides, a page for each module, its header, home and dark theme |
+| faq | To do |  |  |  |
+| changelog | To do |  |  |  |
+| wiki | To do |  |  |  |
+| helpdesk | To do |  |  |  |
+| public-api | To do |  |  |  |
+| orgs | To do |  |  |  |
+| enterprise-sso | To do |  |  |  |
+| status-page | To do |  |  |  |
 
 ### Wave 5: AI layer · 0 of 5 done
 

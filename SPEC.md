@@ -1,6 +1,6 @@
-# MechFrame Spec v1.9
+# MechFrame Spec v1.11
 
-Version 1.9 · 2026-12-30 (decision 0145); 1.8 the same day (decision 0134); 1.7 the same day (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
+Version 1.11 · 2026-12-30 (decision 0146); 1.9 the same day (decision 0145); 1.8 the same day (decision 0134); 1.7 the same day (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
 
 ## 1. Purpose and scope
 
@@ -339,7 +339,7 @@ Routers stay thin, services hold the logic, and modules never reach into each ot
 
 **Routes**
 
-- Mounted at `/api/<id>`, with admin routes under `/api/<id>/admin`. Every other address is the kernel's: its files (`/sitemap.xml`, `/robots.txt`, `/llms.txt`), the built web app's files, and the pages of section 9, matched by module.json's `routes.public` and `routes.member`.
+- Mounted at `/api/<id>`, with admin routes under `/api/<id>/admin`. Every other address is the kernel's: its files (`/sitemap.xml`, `/robots.txt`, `/llms.txt`), the built web app's files, and the pages of section 9, matched by module.json's `routes.public` and `routes.member`. With `DEBUG` on, FastAPI's own pages of the API are at `/api/kernel/docs`, never at `/docs`, which is a module's or the site's to use (decision 0146).
 - The kernel puts `require_module(id)` in front of every module router.
 - Every route MUST declare its access: public, member or a permission. A test fails any route that declares none.
 - Nothing changes state on GET, with one exception: an admin read may make, or bring up to date, the rows the site's code names through its options, idempotently and audited, with nothing in the request deciding what's written (decision 0077).
@@ -1018,6 +1018,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-30 | **v1.11** (decision 0146, `dev plans/contracts/docs.md`): with `DEBUG` on, FastAPI's own pages of the API move from `/docs` and `/openapi.json` to `/api/kernel/docs` and `/api/kernel/openapi.json`, and `/redoc` goes, so `/docs` is a module's or the site's to use, as the module `docs` does (section 7). A live site never served them. The kernel is `0.1.0-dev.16` |
 | 2026-12-30 | **v1.9** (decision 0145, `dev plans/contracts/mcp-server.md`): `mechframe mcp`, the MCP server: seven tools over the CLI, on a download of its own, each change planned first (section 17, which had it as "Later"); `add` brings in the modules its module requires, `--dry-run` and `--json` on `new`, `add` and `remove` too (section 12); `requirements-mcp.txt` (section 4) |
 | 2026-12-30 | **v1.8** (decision 0134, `dev plans/contracts/revisions.md`): hook 15, versions and trash. A module's `revisions.py`'s `REVISIONS` keeps each save of what staff write, and holds what they delete for 30 days. Section 5's `content_types` gains `revisions`; section 6 gains `revisions`' rows, the web's `<History>` and `useTrashNote()`, and a note's `action`; section 7 gains `revisions.py` and the hooks index's row; section 8 a rule for an editor; section 10 the rules for a module; 14.11 the tables `kernel_revision` and `kernel_trash` (title, 4 to 8, 10, 14.11). All of it adds: a module that gives no source deletes for good, as it did. The kernel is `0.1.0-dev.15` |
 | 2026-12-30 | **v1.7** (decision 0133, `dev plans/contracts/site-updates.md`): an upgrade joins two changes to one of the template's files when they're in places apart, and a site's own nightly update keeps the site's document where they can't be (section 12) |
