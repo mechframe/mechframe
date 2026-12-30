@@ -12,6 +12,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 from mechframe import __version__, catalog, check, modules, new, owner, seed, upgrade
 from mechframe.source import ROOT
@@ -20,6 +21,24 @@ from mechframe.source import ROOT
 def _root(command: argparse.ArgumentParser) -> None:
     # The checkout to use. Always this one but in the CLI's own tests.
     command.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
+
+
+def _plan(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--dry-run", action="store_true", help="say what it would do, and write nothing"
+    )
+    command.add_argument("--json", action="store_true", help="answer in JSON, for a program")
+
+
+def _refused(refusal: Exception, as_json: bool) -> int:
+    if as_json:
+        print(json.dumps({"refused": str(refusal)}, indent=2))
+    print(refusal, file=sys.stderr)
+    return 2
+
+
+def _say(as_json: bool, data: dict[str, Any], lines: list[str]) -> None:
+    print(json.dumps(data, indent=2) if as_json else "\n".join(lines))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -38,11 +57,13 @@ def _parser() -> argparse.ArgumentParser:
         "--theme",
         help=f"its theme (default: the recipe's, else {new.DEFAULT_THEME})",
     )
+    _plan(started)
     _root(started)
 
-    adding = commands.add_parser("add", help="add a module to a site")
+    adding = commands.add_parser("add", help="add a module to a site, and any it needs")
     adding.add_argument("id", help="the module's id")
     adding.add_argument("--site", type=Path, default=Path(), help="the site (default: here)")
+    _plan(adding)
     _root(adding)
 
     owning = commands.add_parser(
@@ -61,6 +82,7 @@ def _parser() -> argparse.ArgumentParser:
     removing = commands.add_parser("remove", help="remove a module from a site, keeping its tables")
     removing.add_argument("id", help="the module's id")
     removing.add_argument("--site", type=Path, default=Path(), help="the site (default: here)")
+    _plan(removing)
     _root(removing)
 
     made = commands.add_parser("catalog", help="write catalog.json from every built module")
@@ -117,11 +139,17 @@ def main(argv: list[str] | None = None) -> int:
         site = args.dir.resolve()
         try:
             name = site.name if args.name is None else args.name
-            made = new.new(site, name=name, theme=args.theme, recipe=args.recipe, root=args.root)
+            made = new.new(
+                site,
+                name=name,
+                theme=args.theme,
+                recipe=args.recipe,
+                root=args.root,
+                dry_run=args.dry_run,
+            )
         except (new.Refused, modules.Refused) as refusal:
-            print(refusal, file=sys.stderr)
-            return 2
-        print("\n".join(new.next_steps(made)))
+            return _refused(refusal, args.json)
+        _say(args.json, new.as_json(made), new.next_steps(made))
         return 0
     if args.command in ("create-owner", "seed"):
         try:
@@ -135,13 +163,13 @@ def main(argv: list[str] | None = None) -> int:
         site = args.site.resolve()
         try:
             if args.command == "add":
-                lines = modules.added_lines(modules.add(site, args.id, root=args.root))
+                added = modules.add(site, args.id, root=args.root, dry_run=args.dry_run)
+                _say(args.json, modules.added_json(added), modules.added_lines(added))
             else:
-                lines = modules.removed_lines(modules.remove(site, args.id, root=args.root))
+                gone = modules.remove(site, args.id, root=args.root, dry_run=args.dry_run)
+                _say(args.json, modules.removed_json(gone), modules.removed_lines(gone))
         except modules.Refused as refusal:
-            print(refusal, file=sys.stderr)
-            return 2
-        print("\n".join(lines))
+            return _refused(refusal, args.json)
         return 0
     if args.command == "upgrade":
         try:

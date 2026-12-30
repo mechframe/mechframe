@@ -14,7 +14,7 @@ from mechframe import check, lock, new, source
 from mechframe.__main__ import main
 from mechframe.hashes import digest
 
-from .conftest import REQUIREMENTS, write
+from .conftest import REQUIREMENTS, tree, write
 
 
 def _new(maker: Path, folder: Path, *extra: str) -> int:
@@ -109,6 +109,33 @@ def test_a_folder_that_isnt_empty_is_refused_and_left_alone(
     afile.write_text("x", "utf-8")
     assert _new(maker, afile) == 2
     assert afile.read_text("utf-8") == "x"
+
+
+def test_a_folder_with_only_a_tools_settings_is_empty(
+    maker: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Someone who opens an empty folder with Git and an AI tool has their settings in it before
+    there's a site: they stay, whether the site is made or not (decision 0145)."""
+    folder = tmp_path / "opened"
+    write(folder / ".git" / "HEAD", "ref: refs/heads/main\n")
+    write(folder / ".mcp.json", "{}\n")
+    mine = tree(folder)
+
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise OSError("the disk is full")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(lock, "write", broken)
+        with pytest.raises(OSError, match="the disk is full"):
+            new.new(folder, name="Site", root=maker)
+    assert tree(folder) == mine
+    assert _new(maker, folder) == 0
+    assert (folder / lock.NAME).is_file()
+    assert {path: tree(folder)[path] for path in mine} == mine
+    write(folder / "notes.txt", "mine\n")
+    assert _new(maker, folder) == 2
+    # The template has none of them, or a run that failed would leave them behind.
+    assert not new.ALREADY & {path.name for path in (source.ROOT / new.TEMPLATE).iterdir()}
 
 
 def test_an_unknown_theme_is_refused_and_nothing_is_written(

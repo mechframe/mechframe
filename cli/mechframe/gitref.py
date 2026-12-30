@@ -22,13 +22,12 @@ def _run(root: Path, *args: str, given: bytes | None = None) -> bytes:
     git = shutil.which("git")
     if git is None:
         raise GitError("Git isn't installed, or isn't on the PATH.")
-    done = (
-        subprocess.run(  # noqa: S603 (Git itself, reading this checkout; refs never start with -)
-            [git, "-C", str(root), *args],
-            input=given,
-            capture_output=True,
-            check=False,
-        )
+    done = subprocess.run(  # noqa: S603 (Git itself, reading this checkout; refs never start with -)
+        [git, "-C", str(root), *args],
+        # Never this process's own stdin, which `mechframe mcp` is spoken to through.
+        input=given or b"",
+        capture_output=True,
+        check=False,
     )
     if done.returncode != 0:
         said = done.stderr.decode("utf-8", "replace").strip()

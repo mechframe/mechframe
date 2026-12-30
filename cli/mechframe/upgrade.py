@@ -72,6 +72,7 @@ from mechframe import (
     ranges,
     registries,
     settings,
+    steps,
     updates,
     versions,
 )
@@ -1001,23 +1002,20 @@ def _verdict_line(each: Verdict) -> str:
     return f"{line} ({each.why})" if each.why else line
 
 
-def _next_steps(outcome: Outcome) -> list[str]:
+def next_commands(outcome: Outcome) -> list[str]:
+    """What the site's folder runs once the files are in, for its own Python and Node."""
     written = {each.path for each in outcome.verdicts if each.kind in ("add", "write")}
-    steps = ["", "Next, in the site's folder:"]
+    found = []
     if written & set(new.REQUIREMENTS):
-        steps.append(
-            "  .venv/Scripts/python.exe -m pip install --require-hashes "
-            "-r requirements.txt -r requirements-dev.txt"
-        )
+        found.append(steps.install())
     if written & {"web/package.json", "web/package-lock.json"}:
-        steps.append("  cd web; npm ci; cd ..")
-    return [
-        *steps,
-        '  $env:PYTHONPATH = "backend"',
-        "  .venv/Scripts/python.exe -m app.migrations upgrade",
-        "  .venv/Scripts/python.exe -m pytest backend/tests",
-        f'  and from MechFrame\'s checkout: python -m mechframe check --site "{outcome.site}"',
-    ]
+        found.append(steps.in_web("npm ci"))
+    return [*found, steps.on_the_path(), steps.migrate(), steps.tests()]
+
+
+def _next_steps(outcome: Outcome) -> list[str]:
+    found = [*next_commands(outcome), steps.check(outcome.site)]
+    return ["", "Next, in the site's folder:", *(f"  {each}" for each in found)]
 
 
 def _span(outcome: Outcome) -> str:
@@ -1136,6 +1134,7 @@ def as_json(outcome: Outcome) -> dict[str, Any]:
         "migrations": [each.as_json() for each in outcome.migrations],
         "updates": [each.as_json() for each in outcome.updates],
         "held": [each.as_json() for each in outcome.held],
+        "next": next_commands(outcome),
     }
 
 

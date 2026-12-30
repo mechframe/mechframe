@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from mechframe import lock
+from mechframe import lock, steps
 from mechframe.source import ROOT
 
 
@@ -47,7 +47,7 @@ def run_in_site(site: Path, module: str, args: list[str], *, root: Path = ROOT) 
     if not python.is_file():
         raise Refused(
             f"{site} has no .venv yet: make it first, as its README.md says "
-            "(py -3.12 -m venv .venv, then pip install --require-hashes from its pins)."
+            f"({steps.make_venv()}, then pip install --require-hashes from its pins)."
         )
     env = {
         key: value for key, value in os.environ.items() if key not in ("PYTHONPATH", "VIRTUAL_ENV")
