@@ -99,6 +99,17 @@ export async function axe(page: Page): Promise<string[]> {
     .map((each) => `${each.id}: ${each.help}${each.nodes[0] ? ` (${each.nodes[0].target.join(" ")})` : ""}`);
 }
 
+/** Closes the notes open now. One lies over an editor's top buttons for as long as it's up, and
+ * longer with the mouse left on it: a press waits it out, which took a test past its 30 seconds in
+ * CI (discography's, on #353). */
+export async function closeNotes(page: Page): Promise<void> {
+  const closes = page.locator(".mf-toasts").getByRole("button", { name: /^Close: / });
+  await closes.evaluateAll((each) => {
+    for (const close of each) (close as HTMLElement).click();
+  });
+  await expect(closes).toHaveCount(0);
+}
+
 /** A PNG of random pixels, drawn in the page: media keeps one image for the same bytes, so a test
  * that uploads one and looks for its name needs bytes of its own, and 256 random pixels never
  * repeat (a few random colours would, one run in a few hundred; Codex and CodeRabbit on #197). */
