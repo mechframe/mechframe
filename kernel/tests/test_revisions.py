@@ -46,6 +46,8 @@ class Pages(revisions.Source):
         self.rows: dict[uuid.UUID, revisions.Fields] = {}
         self.let: list[tuple[uuid.UUID, revisions.Fields]] = []
         self.broken: set[uuid.UUID] = set()
+        #: Whether one made again is a draft, as everything is but a part of something.
+        self.drafts = True
 
     async def fields(self, db: AsyncSession, id: uuid.UUID) -> revisions.Fields | None:
         return self.rows.get(id)
@@ -65,7 +67,7 @@ class Pages(revisions.Source):
     async def make_again(
         self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields, *, by: uuid.UUID
     ) -> revisions.Restored:
-        self.rows[id] = replace(fields, live=False)
+        self.rows[id] = replace(fields, live=fields.live and not self.drafts)
         return revisions.Restored(1)
 
     async def let_go(self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields) -> None:
@@ -390,6 +392,45 @@ async def test_a_version_brought_back_is_never_folded_into_the_save_before_it(
     await revisions.bring_back(db, person, first.id, version=2)
     kept = await _kept(db, thing)
     assert [each.fields["body"] for each in kept if each.fields] == ["First", "Second", "First"]
+    # Nor is the same person's next save folded into it, a minute later (Codex on #347).
+    pages.rows[thing] = _page("Mine", body="Third")
+    await revisions.keep(db, "zine.page", thing, by=person)
+    kept = await _kept(db, thing)
+    assert [each.fields["body"] for each in kept if each.fields][:2] == ["Third", "First"]
+
+
+@pytest.mark.db
+async def test_a_save_after_the_trash_leaves_the_version_that_was_restored(
+    db: AsyncSession, pages: Pages
+) -> None:
+    thing, person = uuid.uuid4(), await _owner(db)
+    pages.rows[thing] = _page("Mine", body="First")
+    await revisions.keep(db, "zine.page", thing, by=person)
+    await revisions.trash(db, "zine.page", thing, by=person)
+    del pages.rows[thing]
+    held = await _in_trash(db, thing)
+    assert held is not None
+    await revisions.restore(db, person, held.id)
+    pages.rows[thing] = _page("Mine", body="Second")
+    await revisions.keep(db, "zine.page", thing, by=person)
+    kept = await _kept(db, thing)
+    assert [each.fields["body"] for each in kept if each.fields] == ["Second", "First"]
+
+
+@pytest.mark.db
+async def test_what_the_site_showed_between_two_saves_is_a_version_still(
+    db: AsyncSession, pages: Pages
+) -> None:
+    """Shown, then hidden, with no word changed: a type that has no lifecycle of
+    the kernel's says so by the save alone (a member's profile)."""
+    thing, person = uuid.uuid4(), await _owner(db)
+    for live in (False, True, False):
+        pages.rows[thing] = _page("Mine", live=live, body="First")
+        await revisions.keep(db, "zine.page", thing, by=person)
+    pages.rows[thing] = _page("Mine", body="Second")
+    await revisions.keep(db, "zine.page", thing, by=person)
+    kept = await _kept(db, thing)
+    assert [each.fields["body"] for each in kept if each.fields] == ["Second", "First"]
 
 
 # --- the trash ---------------------------------------------------------------------------------
@@ -421,7 +462,7 @@ async def test_the_trash_holds_what_making_it_again_needs(
     del pages.rows[thing]
     person = await _owner(db)
     row, _, restored = await revisions.restore(db, person, held.id)
-    assert (row.thing_id, restored.version) == (thing, 1)
+    assert (row.thing_id, restored.version, restored.live) == (thing, 1, False)
     assert pages.rows[thing] == replace(was, live=False)
     assert len(await _kept(db, thing)) == 1, "it reads as it did: no version more"
     assert await revisions.trashed(db, "zine.page", [thing]) == set()
@@ -429,6 +470,21 @@ async def test_the_trash_holds_what_making_it_again_needs(
         select(AuditEvent.action).where(AuditEvent.target_id == str(thing)).order_by(AuditEvent.id)
     )
     assert list(said) == ["kernel.trash.added", "kernel.trash.restored"]
+
+
+@pytest.mark.db
+async def test_what_has_no_draft_of_its_own_says_the_site_shows_it(
+    db: AsyncSession, pages: Pages, by: uuid.UUID
+) -> None:
+    thing = uuid.uuid4()
+    pages.drafts = False
+    pages.rows[thing] = _page("A song", live=True)
+    await revisions.trash(db, "zine.page", thing, by=by)
+    del pages.rows[thing]
+    held = await _in_trash(db, thing)
+    assert held is not None
+    _, _, restored = await revisions.restore(db, await _owner(db), held.id)
+    assert restored.live is True
 
 
 async def _empty(migrated_url: str) -> None:

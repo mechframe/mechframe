@@ -11570,6 +11570,10 @@
             ],
             "title": "Version"
           },
+          "live": {
+            "type": "boolean",
+            "title": "Live"
+          },
           "left_out": {
             "items": {
               "type": "string"
@@ -11587,6 +11591,7 @@
           "title",
           "link",
           "version",
+          "live",
           "left_out"
         ],
         "title": "TrashBack"

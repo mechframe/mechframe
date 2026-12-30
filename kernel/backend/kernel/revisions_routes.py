@@ -116,6 +116,9 @@ class TrashBack(Answer):
     #: Its editor's address, or null.
     link: str | None
     version: int | None
+    #: Whether the site shows it already: only what has no draft of its own, back
+    #: in something that's on the site.
+    live: bool
     left_out: list[str]
 
 
@@ -259,6 +262,7 @@ async def restore(
         "title": row.title,
         "link": source.link.replace("{id}", str(row.thing_id)) if source.link else None,
         "version": restored.version,
+        "live": restored.live,
         "left_out": list(restored.left_out),
     }
 

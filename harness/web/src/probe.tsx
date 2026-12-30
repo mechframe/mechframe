@@ -79,7 +79,7 @@ function Editor({ note }: { note: Note }) {
       lead={note.live ? "Live on the site." : "A draft."}
       actions={
         <>
-          <History type={NOTE} id={note.id} version={note.version} unsaved={title !== note.title || body !== note.body} onRestored={() => void again()} />
+          <History type={NOTE} id={note.id} version={note.version} unsaved={title !== note.title || body !== note.body} onRestored={() => again()} />
           <Button
             onClick={() => {
               setDeleting(true);
