@@ -1891,7 +1891,8 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       });
       const icon = await boxOf(options.locator("svg"), "the options' icon");
       expect.soft([icon.width, icon.height], `the options' icon, ${at}`).toEqual([20, 20]);
-      const wash = await computed(page, "background-color", "var(--mf-color-wash)");
+      // Machined Light names no wash of its own: the action takes its neutral tint there.
+      const wash = await computed(page, "background-color", "var(--mf-color-wash, var(--mf-color-neutral-tint))");
       await expectHovered(options, { color: tokens.strong, "background-color": wash }, `the options hovered, ${at}`);
       // CM31: the menu's item on the page's line.
       await options.click();
