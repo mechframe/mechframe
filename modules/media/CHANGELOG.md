@@ -1,5 +1,10 @@
 # Changelog: media
 
+## 0.2.15
+
+- Fixed: on a site with no storage, the sample content's pictures raised, which undid all of `python -m app.seed`, every module's. They're left out there now, as portfolio's and dishes' are.
+- No migration, and no new kernel.
+
 ## 0.2.14
 
 - Fixed: a video with captions and a long file name with no space in it still made its panel, and the page, wider than the window: the Captions row names the file too, and didn't break it (VM Website's UP6). It breaks there now, as in the File row, and Replace and Remove keep their line.
