@@ -259,7 +259,7 @@ docs/plans/module-roadmap.md
 | beta-program | To do |  |  |  |
 | crash-reports | To do |  |  |  |
 | preset-exchange | To do |  |  |  |
-| docs | In review |  | [0146](decisions/0146-docs-module.md) | Picked by the owner, 2026-12-30, ahead of its wave, as the first piece of MechFrame's public site (dev plans/contracts/docs.md): guides as Markdown files in the site's repo, checked as it starts, at /docs with a menu, search and code to copy. Not built: the public site's own guides, a page for each module, its header, home and dark theme |
+| docs | In review | [#360](https://github.com/mechframe/mechframe/pull/360) | [0146](decisions/0146-docs-module.md) | Picked by the owner, 2026-12-30, ahead of its wave, as the first piece of MechFrame's public site (dev plans/contracts/docs.md): guides as Markdown files in the site's repo, checked as it starts, at /docs with a menu, search and code to copy. Not built: the public site's own guides, a page for each module, its header, home and dark theme |
 | faq | To do |  |  |  |
 | changelog | To do |  |  |  |
 | wiki | To do |  |  |  |

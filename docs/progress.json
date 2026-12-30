@@ -341,7 +341,7 @@
         {"name": "beta-program", "status": "todo"},
         {"name": "crash-reports", "status": "todo"},
         {"name": "preset-exchange", "status": "todo"},
-        {"name": "docs", "status": "review", "prs": [], "decisions": ["0146"], "note": "Picked by the owner, 2026-12-30, ahead of its wave, as the first piece of MechFrame's public site (dev plans/contracts/docs.md): guides as Markdown files in the site's repo, checked as it starts, at /docs with a menu, search and code to copy. Not built: the public site's own guides, a page for each module, its header, home and dark theme"},
+        {"name": "docs", "status": "review", "prs": [360], "decisions": ["0146"], "note": "Picked by the owner, 2026-12-30, ahead of its wave, as the first piece of MechFrame's public site (dev plans/contracts/docs.md): guides as Markdown files in the site's repo, checked as it starts, at /docs with a menu, search and code to copy. Not built: the public site's own guides, a page for each module, its header, home and dark theme"},
         {"name": "faq", "status": "todo"},
         {"name": "changelog", "status": "todo"},
         {"name": "wiki", "status": "todo"},
