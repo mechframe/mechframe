@@ -211,7 +211,8 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     }
   }
 
-  function took(data: AdminProduct, sent: Form) {
+  /** `naming` is the new category's box as it was sent, null where none was: one opened or typed in since is still yours. */
+  function took(data: AdminProduct, sent: Form, naming: string | null) {
     queryClient.setQueryData(["get", ADMIN_PRODUCT, { params: { path: { product_id: data.id } } }], data);
     setSaved(data);
     setForm((now) => {
@@ -219,7 +220,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
       for (const field of changed(now, sent)) (answer as Record<FormField, unknown>)[field] = now[field];
       return answer;
     });
-    setNewCategory(null);
+    if (newCategoryNow.current === naming) setNewCategory(null);
     setConflict(null);
     void refresh();
   }
@@ -237,7 +238,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
       const { data } = await api.POST(ADMIN_PRODUCTS, { body: created(from, slugTyped) });
       if (!data) throw new Error("The site answered without the product.");
       guard.release();
-      took(data, from);
+      took(data, from, naming);
       onMade?.(data.id);
       void navigate(`${PRODUCTS_PAGE}/${data.id}`, { replace: true });
       return data;
@@ -251,7 +252,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     try {
       const { data } = await api.PATCH(ADMIN_PRODUCT, { params: { path: { product_id: onto.id } }, body: { version: onto.version, ...body(from, sent) } });
       if (!data) throw new Error("The site answered without the product.");
-      took(data, from);
+      took(data, from, naming);
       return data;
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "shop.changed") {
@@ -292,7 +293,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     const current = dirty ? await save() : saved;
     const { data } = await api.POST("/api/shop/admin/products/{product_id}/publish", { params: { path: { product_id: current.id } }, body: {} });
     if (!data) throw new Error("The site answered without the product.");
-    took(data, formOf(current));
+    took(data, formOf(current), null);
   }
 
   async function unpublish() {
@@ -300,7 +301,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     const before = formOf(saved);
     const { data } = await api.POST("/api/shop/admin/products/{product_id}/unpublish", { params: { path: { product_id: saved.id } } });
     if (!data) throw new Error("The site answered without the product.");
-    took(data, before);
+    took(data, before, null);
   }
 
   async function remove() {
@@ -379,6 +380,11 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
             setSaved(conflict.theirs);
             setForm(next);
             formNow.current = next;
+            if (keep.has("category")) {
+              // The name goes with the choice, and now: the save below reads it before the page is drawn again.
+              setNewCategory(null);
+              newCategoryNow.current = null;
+            }
             void act(() => save(next, conflict.theirs, carried), "Saved.");
           }}
           onCancel={() => {

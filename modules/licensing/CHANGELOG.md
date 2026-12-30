@@ -5,6 +5,8 @@
 A fix. The public's pages come in 0.1.3, so still don't put an agreement in use on a public site.
 
 - Fixed: "A new genre…" picked in the beat editor while a save was on its way, just as someone else's save of another field came in, cleared the beat's genre. It asks for the new one's name now, and sends nothing until it has it.
+- Fixed: "Use theirs" picked over a new genre, where theirs is none, saved nothing and left the question open. The rest is saved now.
+- Fixed: for a beat with no genre, a new one's box opened during a save closed when the save came back.
 - **To upgrade:** copy the module's files again over the site's. No migration.
 
 ## 0.1.1

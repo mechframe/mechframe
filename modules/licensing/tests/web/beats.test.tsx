@@ -478,6 +478,47 @@ describe("the beat editor", () => {
     });
   });
 
+  it("saves the rest when theirs is kept over a new genre, and theirs is none", async () => {
+    // The shop's fault (CodeRabbit on #342), here too: the name let go was still asked for, and nothing was saved.
+    let reads = 0;
+    let saves = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: (reads += 1) === 1 ? beat() : beat({ version: 4, genre: null }) }),
+      "POST /api/kernel/admin/terms": problem(409, "kernel.term_exists", "That term is there already."),
+      [`PATCH ${ONE}`]: () =>
+        (saves += 1) === 1 ? problem(409, "licensing.changed", "Someone saved this beat since you opened it.") : { status: 200, body: beat({ version: 5, title: "Night Drive (mine)", genre: null }) },
+    });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), " (mine)");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Genre" }), "A new genre…");
+    await userEvent.type(screen.getByRole("textbox", { name: "The new genre's name" }), "Lo-fi");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    await userEvent.click(within(within(asked).getByRole("group", { name: "Genre" })).getByRole("radio", { name: /theirs/i }));
+    await userEvent.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(saves).toBe(2);
+    });
+    expect(await json(calls(sent, "PATCH", ONE)[1])).toEqual({ version: 4, title: "Night Drive (mine)" });
+  });
+
+  it("keeps a new genre's box, opened while a save is on its way, for a beat that has none", async () => {
+    const first = held({ status: 200, body: beat({ version: 4, title: "Night Drive (new)", genre: null }) });
+    const sent = routed({ [`GET ${ONE}`]: { status: 200, body: beat({ genre: null }) }, [`PATCH ${ONE}`]: () => first.when() });
+    open(`/admin/licensing/beats/${B}`);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), " (new)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls(sent, "PATCH", ONE)).toHaveLength(1);
+    });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Genre" }), "A new genre…");
+    act(() => {
+      first.go();
+    });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "The new genre's name" })).toBeInTheDocument();
+  });
+
   it("puts the question away when theirs is kept for all of it, with nothing left to send", async () => {
     let reads = 0;
     const sent = routed({

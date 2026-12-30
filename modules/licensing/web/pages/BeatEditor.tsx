@@ -248,11 +248,11 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     }
   }
 
-  /** A save's answer. A file kept while it was on its way may have brought a newer read, which stays. */
-  function took(data: Beat, sent: Form) {
+  /** A save's answer. A file kept while it was on its way may have brought a newer read, which stays; so does a new genre's box (`naming`, as it was sent) opened or typed in since. */
+  function took(data: Beat, sent: Form, naming: string | null) {
     const next = absorbed(keep(data), data, formNow.current, sent);
     stand(next.beat, next.form);
-    if (!next.mine.includes("genre")) setNewGenre(null);
+    if (newGenreNow.current === naming) setNewGenre(null);
     setConflict(null);
     void refresh();
   }
@@ -282,7 +282,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     if (onto === null) {
       const { data } = await api.POST(WORKS, { body: created(from, slugTyped, sells, currency) });
       if (!data) throw new Error("The site answered without the beat.");
-      took(data, from);
+      took(data, from, naming);
       onMade?.(data.id);
       return data;
     }
@@ -295,7 +295,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     try {
       const { data } = await api.PATCH(WORK, { params: { path: { work_id: onto.id } }, body: { version: onto.version, ...body(from, sent, sells, currency) } });
       if (!data) throw new Error("The site answered without the beat.");
-      took(data, from);
+      took(data, from, naming);
       return data;
     } catch (error) {
       if (!(error instanceof ApiProblem && error.code === "licensing.changed")) throw error;
@@ -432,7 +432,11 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
             const fields = [...new Set([...conflict.fields, ...changed(mine, conflict.mine)])];
             const next = merged(mine, conflict.theirs, theirs, fields);
             stand(conflict.theirs, next);
-            if (theirs.has("genre")) setNewGenre(null);
+            if (theirs.has("genre")) {
+              // The name goes with the choice, and now: the save below reads it before the page is drawn again.
+              setNewGenre(null);
+              newGenreNow.current = null;
+            }
             void act(() => save(fields.filter((field) => !theirs.has(field))), "Saved.");
           }}
           onCancel={() => {
