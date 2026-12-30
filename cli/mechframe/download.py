@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from mechframe import gitref
+from mechframe import gitref, new
 
 SOURCE = "https://github.com/mechframe/mechframe"
 #: The branches to take from, the first there is.
@@ -49,6 +49,8 @@ ANSWER, ASKED = 300, 30
 AGAIN = 300
 #: The files as MechFrame has them, on Windows too, and none of this computer's own hooks.
 PLAIN = ("core.autocrlf=false", "core.longpaths=true", "core.hooksPath=/dev/null")
+#: Where a site's files are copied from.
+COPIED = ("kernel/", "modules/", "templates/")
 #: What would send Git to another repository than the one it's given.
 ELSEWHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
 
@@ -122,14 +124,18 @@ def _settle(mine: Path, place: Path) -> None:
 
 
 def _edits(root: Path) -> str:
-    """One hash for all a clone holds that its commit doesn't, and "" for nothing."""
-    listed = ("status", "--porcelain", "--no-renames", "-z", "-uall")
+    """One hash for all a clone holds that its commit doesn't, and "" for nothing. A file Git
+    ignores counts where a site's files come from, since it's copied like any other."""
+    listed = ("status", "--porcelain", "--no-renames", "-z", "-uall", "--ignored=matching")
     said = git("--no-optional-locks", "-c", "core.fsmonitor=false", *listed, cwd=root)
     found = []
     for entry in filter(None, said.split("\0")):
-        path = root / entry[3:]
-        inside = path.read_bytes() if path.is_file() else b""
-        found.append(f"{entry} {hashlib.sha256(inside).hexdigest()}")
+        ignored, path = entry.startswith("!!"), root / entry[3:]
+        if ignored and (not entry[3:].startswith(COPIED) or path.name in new.LEFT_OUT):
+            continue
+        for each in sorted(path.rglob("*")) if ignored and path.is_dir() else [path]:
+            inside = each.read_bytes() if each.is_file() else b""
+            found.append(f"{entry[:2]} {each} {hashlib.sha256(inside).hexdigest()}")
     return hashlib.sha256("\n".join(found).encode("utf-8")).hexdigest() if found else ""
 
 

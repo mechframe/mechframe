@@ -453,11 +453,15 @@ async def test_a_merged_file_changed_after_the_plan_asks_for_a_new_one(
         await ask("update_site", site="shop", merged=[relative, "../../outside.py"])
 
 
-async def test_a_clone_edited_after_the_plan_asks_for_a_new_one(work: Path, github: Path) -> None:
+@pytest.mark.parametrize("path", ["backend/app/main.py", ".env.local", ".mechframe/notes.txt"])
+async def test_a_clone_edited_after_the_plan_asks_for_a_new_one(
+    work: Path, github: Path, path: str
+) -> None:
     """`--checkout` uses a clone's changes that aren't committed, so its commit alone doesn't name
-    what's copied (PR 351's review)."""
-    main_file = github / "templates" / "site" / "backend" / "app" / "main.py"
-    write(main_file, "EDITED = 1\n")
+    what's copied, and a file Git ignores is copied like any other (PR 351's review)."""
+    edited = github / "templates" / "site" / path
+    write(github / "templates" / "site" / ".gitignore", ".env.*\n.mechframe/\n__pycache__/\n")
+    write(edited, "EDITED = 1\n")
     async with Client(server.build(work, Checkout(github))) as client:
 
         async def ask(**given: str) -> tuple[bool, str]:
@@ -465,8 +469,10 @@ async def test_a_clone_edited_after_the_plan_asks_for_a_new_one(work: Path, gith
             return bool(answer.is_error), getattr(answer.content[0], "text", "")
 
         code = code_in((await ask())[1])
+        # Python leaves this behind by itself, and no copy takes it.
+        write(github / "templates" / "site" / "backend" / "__pycache__" / "main.pyc", "1")
         assert code == code_in((await ask())[1])
-        write(main_file, "EDITED = 2\n")
+        write(edited, "EDITED = 2\n")
         refused, said = await ask(plan=code)
         assert refused
         assert "isn't the plan's code any more" in said
