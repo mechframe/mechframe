@@ -563,6 +563,7 @@ def create_app(
         lifespan=lifespan,
         openapi_url="/api/kernel/openapi.json" if config.debug else None,
         docs_url="/api/kernel/docs" if config.debug else None,
+        swagger_ui_oauth2_redirect_url="/api/kernel/docs/oauth2-redirect",
         redoc_url=None,
     )
     app.state.config = config

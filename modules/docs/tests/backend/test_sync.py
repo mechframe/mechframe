@@ -3,6 +3,7 @@ crawlers read (`dev plans/contracts/docs.md` §2 and §3)."""
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
@@ -13,8 +14,10 @@ from docs.server_copy import PAGES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from docs import service
-from kernel import clock, server_copy
+from docs import jobs, service
+from kernel import Database, clock, server_copy
+from kernel import jobs as kernel_jobs
+from kernel.email import LogMailer
 from kernel.settings import settings
 
 from ..conftest import Write
@@ -87,6 +90,33 @@ async def test_a_guide_thats_gone_is_taken_out(db: AsyncSession, write: Write, g
     await service.sync(db)
     assert await _found(db) == {}
     assert await service.changes(db) == {}
+
+
+async def test_a_worker_s_first_run_puts_back_what_search_lost(
+    db: AsyncSession,
+    migrated_url: str,
+    write: Write,
+    give: Give,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """docs taken off a site and put back finds its table as it was, and none of its
+    guides in search, since the kernel's reindex dropped them meanwhile."""
+    give(_guides(write, one="Boil it."))
+    await service.sync(db)
+    await db.commit()
+    dated = await service.changes(db)
+    database = Database(migrated_url, pool_size=1, max_overflow=0)
+    ctx = kernel_jobs.Context(uuid.uuid4(), "docs.sync", 1, database, LogMailer())
+    monkeypatch.setattr(jobs, "_started", False)
+    for restored in (True, False):
+        await db.execute(text("DELETE FROM kernel_search_document"))
+        await db.commit()
+        await jobs.sync.run(ctx, {})
+        # The runs after it look only for what changed.
+        assert list(await _found(db)) == (["/docs/one"] if restored else [])
+        assert await service.changes(db) == dated
+        await db.commit()
+    await database.dispose()
 
 
 async def test_a_reindex_reads_every_guide(

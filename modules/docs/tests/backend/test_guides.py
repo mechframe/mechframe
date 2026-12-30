@@ -81,6 +81,58 @@ def test_headings_have_addresses_and_the_contents_drop_their_numbers(write: Writ
     ]
 
 
+def test_only_the_number_a_heading_starts_with_is_dropped(write: Write) -> None:
+    guide = _one(write, "## Step 1. Install\n## Step 2. Install")
+    assert [(each.id, each.title) for each in guide.contents] == [
+        ("step-1-install", "Step 1. Install"),
+        ("step-2-install", "Step 2. Install"),
+    ]
+
+
+def test_code_keeps_the_spaces_its_last_line_ends_with(write: Write) -> None:
+    guide = _one(write, "```bash\nls One\\ \n\n```")
+    assert [part.model_dump() for part in guide.parts] == [
+        {"kind": "code", "language": "bash", "code": "ls One\\ "}
+    ]
+
+
+def test_a_comment_hides_all_it_holds(write: Write) -> None:
+    """Whatever it holds, over as many lines as it takes, from the page, its places and search."""
+    folder = write({"one": """
+            Shown.
+            <!--
+            ## Hidden
+
+            ```
+            hidden
+            ```
+            ::: note
+            Hidden.
+            :::
+            ![Hidden](/hidden.png) 10x10
+            -->
+            ::: tabs Your computer
+            == Windows
+            Left.
+              <!-- == Hidden
+            :::
+            hidden --> Still left.
+            == Mac
+            Right.
+            :::
+            ```html
+            <!--
+            drawn as it is
+            ```
+            """})
+    kept = _site(folder, "one").book.guides["/docs/one"]
+    assert [part.kind for part in kept.guide.parts] == ["words", "tabs", "code"]
+    assert "idden" not in kept.guide.model_dump_json()
+    assert kept.words == (
+        "What One is for. Shown. Windows Left. Still left. Mac Right. <!-- drawn as it is"
+    )
+
+
 def test_words_code_and_pictures(write: Write) -> None:
     guide = _one(
         write,
@@ -351,6 +403,8 @@ def test_docs_itself_is_the_first_guide_or_the_index(write: Write) -> None:
         ("## 日本", 'one.md:5: "日本" makes no address of its own'),
         ("## Main", 'one.md:5: "#main" is the page\'s own'),
         ("```\nkettle", "one.md:5: code opens with ``` and never closes."),
+        ("Hi\n<!--\n## Hidden", "one.md:6: a comment opens with <!-- and never closes."),
+        ("<!--\n\n-->\n# One", "one.md:8: a heading is ## or ###"),
         ("```\n```", "one.md:5: a block of code is empty."),
         ("```bash title=x\nkettle\n```", "one.md:5: code opens with ``` and its language"),
         ("1. Do\n\n   ```\n   kettle\n   ```", "one.md:7: code starts at the line's first letter"),

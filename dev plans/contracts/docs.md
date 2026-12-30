@@ -81,9 +81,9 @@ Without options the module has no guides: `/docs` is a 404 and nothing shows in 
 
 ### Pages
 
-`/docs`, `/docs/:page` and `/docs/:folder/:page`, in the site's frame, to the approved drawings: the search box and the menu on the left (behind "All docs pages" on a phone), the guide, and "On this page" on the right of a wide window. The next guide in its section, and "Suggest a change to this page", under it.
+`/docs`, `/docs/:page` and `/docs/:folder/:page`, in the site's frame, to the approved drawings: the search box and the menu on the left (behind "All docs pages" on a phone), the guide, and "On this page" on the right of a wide window. The next guide in its section, and "Suggest a change to this page", under it. A folder's guides have no next, as on the drawings: they're looked up, not read through, and the folder's own page goes on past them.
 
-**Search** finds a guide by its name at once, from the menu already in the page, and by its words through `GET /api/kernel/search?type=docs.page`.
+**Search** finds a guide by its name at once, from the menu already in the page, and by its words through `GET /api/kernel/search?type=docs.page`, 50 at once. It says when there are more, and when the site didn't answer.
 
 **Server copy** (SPEC 9): each guide's words in the same order, every tab's included, with a `TechArticle` JSON-LD; the sitemap and `llms.txt` list them all.
 
@@ -97,7 +97,7 @@ With DEBUG on, FastAPI's own API pages answer `/docs`, `/redoc` and `/openapi.js
 
 ## 3. Data
 
-Branch `docs`, migration `docs_0001`: one table, `docs_page` (`id`, `address` unique, `digest`, `changed_at`), which holds no words. The job `docs.sync`, every five minutes, compares it with the guides the site has: one that's new or changed is put in site search and dated, one that's gone is taken out. So search is at most five minutes behind a deploy, and the sitemap says when each guide last changed.
+Branch `docs`, migration `docs_0001`: one table, `docs_page` (`id`, `address` unique, `digest`, `changed_at`), which holds no words. The job `docs.sync`, every five minutes, compares it with the guides the site has: one that's new or changed is put in site search and dated, one that's gone is taken out. A worker's first run indexes every guide, so a site that took docs off and put it back has them all in search again. So search is at most five minutes behind a deploy, and the sitemap says when each guide last changed.
 
 ## 4. Files
 

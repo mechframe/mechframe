@@ -110,6 +110,25 @@ test("on a phone the menu waits behind one press, and closes when it's used", as
   await expect(link).toBeHidden();
 });
 
+test("the menu, the guide and what's on it stay side by side in a narrower window", async ({ page }) => {
+  await page.goto("/docs/install");
+  const contents = page.locator(".mf-docs-contents");
+  await expect(contents).toBeVisible();
+  const top = async (part: string) => (await page.locator(part).boundingBox())?.y;
+  for (const width of [1120, 1090, 1081]) {
+    await page.setViewportSize({ width, height: 900 });
+    const side = await top(".mf-docs-side");
+    expect(side).toBeGreaterThan(0);
+    expect([await top(".mf-docs-guide"), await top(".mf-docs-contents")], `${String(width)}px`).toEqual([side, side]);
+  }
+  // Then what's on it goes, and the guide keeps its place beside the menu.
+  for (const width of [1080, 880, 861]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(contents).toBeHidden();
+    expect(await top(".mf-docs-guide"), `${String(width)}px`).toBe(await top(".mf-docs-side"));
+  }
+});
+
 test("an old address, the guides' own and one with none", async ({ page }) => {
   await page.goto("/docs/setup#need");
   await expect(page).toHaveURL(/\/docs\/install#need$/);

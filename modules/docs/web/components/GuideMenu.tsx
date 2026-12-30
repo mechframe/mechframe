@@ -5,7 +5,7 @@ import { useId, useState, type SyntheticEvent } from "react";
 import { Link, useNavigate } from "react-router";
 
 import type { MenuPage, MenuSection } from "../api";
-import { useGuideSearch } from "../reads";
+import { useGuideSearch, type GuideSearch } from "../reads";
 
 export type GuideMenuProps = {
   sections: readonly MenuSection[];
@@ -17,7 +17,8 @@ export function GuideMenu({ sections, here }: GuideMenuProps) {
   const field = useId();
   const navigate = useNavigate();
   const [words, setWords] = useState("");
-  const { found, searching } = useGuideSearch(words, sections);
+  const search = useGuideSearch(words, sections);
+  const { found } = search;
   const asked = words.trim();
   const clear = () => {
     setWords("");
@@ -47,7 +48,7 @@ export function GuideMenu({ sections, here }: GuideMenuProps) {
         />
       </form>
       <p className={asked ? "mf-docs-count" : "mf-visually-hidden"} role="status">
-        {asked ? counted(found.length, searching) : ""}
+        {asked ? counted(search) : ""}
       </p>
       {asked ? (
         <ul className="mf-docs-found">
@@ -78,8 +79,13 @@ export function GuideMenu({ sections, here }: GuideMenuProps) {
   );
 }
 
-function counted(count: number, searching: boolean): string {
-  if (count === 0) return searching ? "Searching…" : "No guide says that.";
+function counted({ found, searching, failed, more }: GuideSearch): string {
+  const count = found.length;
+  if (count === 0) {
+    if (searching) return "Searching…";
+    return failed ? "That search didn't go through. Try again in a moment." : "No guide says that.";
+  }
+  if (more) return `The first ${String(count)} guides. Add a word to narrow it down.`;
   return count === 1 ? "1 guide" : `${String(count)} guides`;
 }
 

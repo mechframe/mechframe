@@ -72,7 +72,9 @@ _BLOCK = re.compile(r":::[ \t]*([a-z]+)(?:[ \t]+(.*))?")
 _PART = re.compile(r"==[ \t]+(.+)")
 _HEADING = re.compile(r"(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
 _OWN_ID = re.compile(r"(.*?)[ \t]*\{#([^}]*)\}")
-_NUMBERED = re.compile(r"\d+\.\s+")
+_NUMBERED = re.compile(r"^\d+\.\s+")
+#: A line that opens a comment, as Markdown has it: one among words is the words' own.
+_COMMENT = re.compile(r" {0,3}<!--")
 _PICTURE = re.compile(
     r"!\[(?P<alt>[^\]]*)\]\((?P<src>[^\s)]+)(?:[ \t]+\"(?P<caption>[^\"]*)\")?\)"
     r"(?:[ \t]+(?P<width>\d{1,5})x(?P<height>\d{1,5}))?[ \t]*"
@@ -304,6 +306,27 @@ def _fact(source: _File, key: str, value: str, line: int, faults: _Faults) -> No
         faults.at(source.file, line, f'{key} is yes or no, not "{value}".')
 
 
+def _uncommented(source: _File, lines: Sequence[str], first: int, faults: _Faults) -> list[str]:
+    """`lines` with each comment's made empty, whatever it holds, so the rest keep
+    their numbers. Code keeps its own."""
+    kept: list[str] = []
+    fence, opened = "", 0
+    for line, raw in enumerate(lines, start=first):
+        shown = raw
+        if fence:
+            fence = "" if _closes(raw, fence) else fence
+        elif not opened and (found := _FENCE.fullmatch(raw)):
+            fence = found[1]
+        elif opened or _COMMENT.match(raw):
+            rest = raw if opened else raw.partition("<!--")[2]
+            _, ends, after = rest.partition("-->")
+            shown, opened = (after, 0) if ends else ("", opened or line)
+        kept.append(shown)
+    if opened:
+        faults.at(source.file, opened, "a comment opens with <!-- and never closes.")
+    return kept
+
+
 def _split(
     source: _File,
     lines: Sequence[str],
@@ -336,8 +359,8 @@ def _split(
                 index += 1
             if index == len(lines):
                 faults.at(source.file, line, f"code opens with {fence[1]} and never closes.")
-            code = "\n".join(lines[start:index]).rstrip()
-            if not code:
+            code = "\n".join(lines[start:index]).rstrip("\n")
+            if not code.strip():
                 faults.at(source.file, line, "a block of code is empty.")
             put(GuideCode(language=fence[2].lower(), code=code))
             index += 1
@@ -462,7 +485,8 @@ def _picture(
 def _load(source: _File, faults: _Faults) -> None:
     lines = source.text.split("\n")
     body = _facts(source, lines, faults)
-    source.pieces = _split(source, lines[body:], body + 1, faults)
+    shown = _uncommented(source, lines[body:], body + 1, faults)
+    source.pieces = _split(source, shown, body + 1, faults)
     # A choice's two headings are places of the page too, and links may name them.
     for piece in source.pieces:
         if isinstance(piece, _Block) and piece.kind == "choose":
@@ -742,7 +766,8 @@ def _files(folder: Path, faults: _Faults) -> dict[str, _File]:
 def _menu(
     parts: Sequence[MenuPart], files: Mapping[str, _File], faults: _Faults
 ) -> tuple[DocsMenu, list[str], dict[str, str]]:
-    """The menu, every guide in its order, and each one's next."""
+    """The menu, every guide in its order, and each one's next: a folder's guides
+    have none, since they're looked up, not read through."""
     order: list[str] = []
     following: dict[str, str] = {}
 

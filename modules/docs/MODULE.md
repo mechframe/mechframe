@@ -6,7 +6,7 @@ A site's guides at `/docs`: Markdown files kept with the site's code, with a sid
 
 A guide is a Markdown file in the site's own repo. `install.md` answers `/docs/install`, `modules/blog.md` answers `/docs/modules/blog`, and an `index.md` its folder's own address. It's written, reviewed and put live as code is, so the guides always say what the version on the site does.
 
-Each guide shows the search box and the menu on its left (behind "All docs pages" on a phone), its words, and "On this page" on its right. Under it are the next guide in its section and "Suggest a change to this page". Code has a Copy button. A guide may also hold a message to say to an AI, notes and warnings, a choice of tabs, two lists for and against, named rows and pictures.
+Each guide shows the search box and the menu on its left (behind "All docs pages" on a phone), its words, and "On this page" on its right. Under it are the next guide in its section (none in a folder, whose guides are looked up rather than read through) and "Suggest a change to this page". Code has a Copy button. A guide may also hold a message to say to an AI, notes and warnings, a choice of tabs, two lists for and against, named rows and pictures.
 
 **The site is told about a broken guide, never its visitors.** Every file is read and checked as the site starts, and as its tests do: a link to a guide or a place that isn't there, a guide the menu forgot, a picture with no words for someone who can't see it. Every fault comes at once, each with its file and line.
 
@@ -110,6 +110,7 @@ Run `kettle add --port /dev/ttyUSB0`.
 - A link to another guide names its file (`[Whistle](parts/whistle.md#fit-it)`), so it works on GitHub too.
 - A picture is a line of its own with its size after it, and a file of the site's web app (`web/public/`).
 - `README.md`, and a file or folder starting with `_`, isn't a guide.
+- A comment that starts its line (`<!--` to `-->`, over as many lines as it takes) hides all it holds.
 - `harness/guides/` in MechFrame's repo has one of everything.
 
 ## Extension points
@@ -122,7 +123,7 @@ Run `kettle add --port /dev/ttyUSB0`.
 
 - One folder deep, in one language, and always the newest version: no versions side by side.
 - `/docs` is fixed. A site can't call it Help yet.
-- Search finds whole words of three letters or more, and is up to five minutes behind a deploy. A guide's name in the menu is found at once.
+- Search finds whole words of three letters or more, and is up to five minutes behind a deploy. A guide's name in the menu is found at once. It lists 50 guides at most, and says so.
 - Code has one color, whatever its language.
 - A link whose address is given apart from it (`[words][ref]`), and a footnote, are refused by line: each piece of a guide is drawn alone.
 - The start can't see the web app's files, so a picture that isn't there shows its words instead.

@@ -289,6 +289,25 @@ describe("the search box", () => {
     });
   });
 
+  it("says so when the search didn't go through and no name matches", async () => {
+    routed({ [PAGE]: guides(guide()), [SEARCH]: problem(503, "kernel.unavailable") });
+    renderApp({ path: "/docs/install", modules: [docs] });
+
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search the docs" }), "oolong");
+    expect(await screen.findByText("That search didn't go through. Try again in a moment.", {}, { timeout: REST_MS * 8 })).toBeInTheDocument();
+    expect(screen.queryByText("No guide says that.")).not.toBeInTheDocument();
+  });
+
+  it("asks for as many as the site gives at once, and says when there are more", async () => {
+    const hits = Array.from({ length: 50 }, (_, n) => ({ ...hit, id: String(n), title: `Tea ${String(n)}`, path: `/docs/tea-${String(n)}` }));
+    const sent = routed({ [PAGE]: guides(guide()), [SEARCH]: { status: 200, body: { items: hits, next_cursor: "0.1:docs.page:x" } } });
+    renderApp({ path: "/docs/install", modules: [docs] });
+
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search the docs" }), "oolong");
+    expect(await screen.findByText("The first 50 guides. Add a word to narrow it down.", {}, { timeout: REST_MS * 8 })).toBeInTheDocument();
+    expect(sent.find((url) => url.pathname === "/api/kernel/search")?.searchParams.get("limit")).toBe("50");
+  });
+
   it("knows every guide the menu names", () => {
     expect(guidesOf(SECTIONS.sections).map((each) => each.path)).toEqual(["/docs/install", "/docs/first-cup", "/docs/parts", "/docs/parts/whistle"]);
   });

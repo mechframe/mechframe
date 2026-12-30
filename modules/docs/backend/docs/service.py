@@ -34,22 +34,23 @@ def document(row: DocsPage, kept: Kept) -> search.Document:
     return search.Document(CONTENT_TYPE, row.id, kept.guide.title, kept.words, row.address)
 
 
-async def sync(db: AsyncSession) -> None:
+async def sync(db: AsyncSession, *, every: bool = False) -> None:
     """Site search and `docs_page` as the guides are now: the new and the changed
-    are indexed and dated, and what's gone is taken out."""
+    are indexed and dated, and what's gone is taken out. `every` indexes those
+    that haven't changed too, and leaves their dates."""
     await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SYNC_LOCK})
     guides = options.given().guides
     rows = {row.address: row for row in await db.scalars(select(DocsPage))}
     now = clock.now()
     for address, kept in guides.items():
         row = rows.get(address)
-        if row is not None and row.digest == kept.digest:
-            continue
         if row is None:
             row = DocsPage(address=address, digest=kept.digest, changed_at=now)
             db.add(row)
-        else:
+        elif row.digest != kept.digest:
             row.digest, row.changed_at = kept.digest, now
+        elif not every:
+            continue
         await db.flush()
         await search.index(db, document(row, kept))
     for address, row in rows.items():

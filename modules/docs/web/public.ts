@@ -7,4 +7,4 @@ export type { CodeBlockProps } from "./components/CodeBlock";
 export { GuideParts } from "./components/GuideParts";
 export { DOCS } from "./api";
 export type { DocsMenu, Guide, GuideLink, GuidePart } from "./api";
-export { useDocsMenu, useGuide, useGuideSearch } from "./reads";
+export { useDocsMenu, useGuide, useGuideSearch, type GuideSearch } from "./reads";

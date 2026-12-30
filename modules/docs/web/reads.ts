@@ -11,6 +11,8 @@ const FRESH_MS = 5 * 60_000;
 export const REST_MS = 250;
 /** Site search reads whole words, so fewer letters than this find nothing. */
 const FEWEST = 3;
+/** The most guides the site gives at once. */
+const MOST = 50;
 
 /** The side menu: no sections while the site has no guides. */
 export function useDocsMenu() {
@@ -23,6 +25,15 @@ export function useGuide(path: string) {
 }
 
 export type Found = GuideLink & { snippet: string };
+
+export type GuideSearch = {
+  found: Found[];
+  searching: boolean;
+  /** The site didn't answer, so `found` is by name alone. */
+  failed: boolean;
+  /** More guides say it than the site gives at once: another word finds fewer. */
+  more: boolean;
+};
 
 /** `words` once it has rested for `REST_MS`. */
 function useRested(words: string): string {
@@ -46,19 +57,20 @@ export function guidesOf(sections: readonly MenuSection[]): GuideLink[] {
 /**
  * What `words` finds: the guides whose name in the menu holds them, at once,
  * then those site search finds by what they say. A search the site won't answer
- * (too many in a minute, say) leaves the names, so it's never an error here.
+ * (too many in a minute, say) leaves the names, and says it `failed`.
  */
-export function useGuideSearch(words: string, sections: readonly MenuSection[]): { found: Found[]; searching: boolean } {
+export function useGuideSearch(words: string, sections: readonly MenuSection[]): GuideSearch {
   const q = words.trim();
   const rested = useRested(q);
   const asks = rested.length >= FEWEST;
-  const { data, isFetching } = useKernelQuery(
+  const { data, isError, isFetching } = useKernelQuery(
     "get",
     SEARCH,
-    { params: { query: { q: rested, type: CONTENT_TYPE } } },
+    { params: { query: { q: rested, type: CONTENT_TYPE, limit: MOST } } },
     { enabled: asks, retry: false, staleTime: FRESH_MS },
   );
-  const said = asks && rested === q ? (data?.items ?? []) : [];
+  const answered = asks && rested === q;
+  const said = answered ? (data?.items ?? []) : [];
   const snippets = new Map(said.map((hit) => [hit.path, hit.snippet]));
   const named = q ? guidesOf(sections).filter((guide) => guide.title.toLowerCase().includes(q.toLowerCase())) : [];
   const names = new Set(named.map((guide) => guide.path));
@@ -68,5 +80,7 @@ export function useGuideSearch(words: string, sections: readonly MenuSection[]):
       ...said.filter((hit) => !names.has(hit.path)).map(({ title, path, snippet }) => ({ title, path, snippet })),
     ],
     searching: q.length >= FEWEST && (rested !== q || isFetching),
+    failed: answered && isError,
+    more: answered && Boolean(data?.next_cursor),
   };
 }
