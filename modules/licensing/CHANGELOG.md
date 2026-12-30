@@ -10,9 +10,10 @@ The public's pages, so the store can sell once a lawyer's agreements are in use 
 - Licenses in the account, with each one's files and its agreement.
 - "Beats" in the site's header. A site leaves it out, or names it otherwise, as it does any module's link.
 - Beats are in the site's search, a crawler reads the store and each beat's page with its real words and a true 404, and another module can show a beat through `kernel.refs` (`licensing.work`).
-- `GET /filters`: the genres, moods, keys and tempos the beats for sale have. A beat's license says `testable` when only staff can buy it, to try a sale while the store is shut.
+- `GET /filters`: the genres, moods, keys and tempos the beats for sale have. A beat's license says `testable` when only staff can buy it, to try a sale while Stripe is connected and the store is shut.
+- `POST /works/{slug}/agreement` answers the price and currency the agreement was written with too, so what a buyer is asked for is what they accept.
 - Its four emails have names of their own in the site's email log, such as "License ready" (decision 0128).
-- **To upgrade:** `mechframe upgrade kernel` first, since it requires the kernel `^0.1.0-dev.14`, then copy the module's files over the site's. No migration. The site's header gains Beats and `/beats` is public at once, with "No beats are for sale yet." until there's one.
+- **To upgrade:** `mechframe upgrade kernel` first, since it requires the kernel `^0.1.0-dev.14`, then copy the module's files over the site's. No migration. Beats already for sale join the site's search as each is next saved; for all of them at once, queue the job `kernel.search_reindex` (`jobs.enqueue(db, "kernel.search_reindex", {})`). The site's header gains Beats and `/beats` is public at once, with "No beats are for sale yet." until there's one.
 
 ## 0.1.2
 

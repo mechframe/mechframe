@@ -14,6 +14,7 @@ import { browser } from "../../web/api";
 import licensing from "../../web/module.web";
 import {
   blocksOf,
+  dayOf,
   drawnLineOf,
   findingFrom,
   lineOf,
@@ -106,6 +107,12 @@ describe("the words", () => {
     // Drawn, "92 BPM" and "A minor" each stay whole where the line wraps.
     expect(drawnLineOf(live())).toBe("Trap, 92\u00A0BPM, A\u00A0minor");
     expect(drawnLineOf(live({ bpm: null, key: null }))).toBe("Trap");
+  });
+
+  it("dates a license as its agreement does, wherever it's read", () => {
+    // The PDF's day is UTC's. One of these is another day anywhere else.
+    expect(dayOf("2026-12-30T00:30:00+00:00")).toBe("December 30, 2026");
+    expect(dayOf("2026-12-30T23:30:00+00:00")).toBe("December 30, 2026");
     expect([makersOf(live()), makersOf(live({ producers: [] }))]).toEqual(["Produced by Ada Keys and Bo Drums", ""]);
     expect(findingFrom(new URLSearchParams("genre=trap&tempo=80-99&key=A+minor"))).toEqual({ genre: "trap", mood: "", key: "A minor", tempo: "80-99" });
     // A tempo nobody offers is left out, not sent.
@@ -267,7 +274,7 @@ describe("the store", () => {
 
 // --- a beat's page and buying it -----------------------------------------------------------------
 
-const AGREED = { text: "## Parties\nBetween Vibrant Mindz and Grace Hopper.", hash: HASH };
+const AGREED = { text: "## Parties\nBetween Vibrant Mindz and Grace Hopper.", hash: HASH, price: 4999, currency: "usd" };
 
 async function fill(person: ReturnType<typeof userEvent.setup>) {
   await person.type(await screen.findByLabelText("Your legal name"), "Grace Hopper");
@@ -364,7 +371,7 @@ describe("a beat's page", () => {
     const { sent } = open("/beats/night-drive", {
       [`POST ${ONE}/agreement`]: () => {
         version += 1;
-        return ok({ text: `Words, version ${String(version)}.`, hash: String(version).repeat(64) });
+        return ok({ ...AGREED, text: `Words, version ${String(version)}.`, hash: String(version).repeat(64) });
       },
       [`POST ${ONE}/checkout`]: async (request) =>
         ((await json(request.clone())).hash as string).startsWith("1") ? problem(409, "licensing.terms_changed", "Read it again.") : ok({ url: "https://checkout.stripe.test/c/2" }, 201),
@@ -382,6 +389,37 @@ describe("a beat's page", () => {
       expect(went).toEqual(["https://checkout.stripe.test/c/2"]);
     });
     expect((await json(calls(sent, "POST", `${ONE}/checkout`)[1])).hash).toBe("2".repeat(64));
+  });
+
+  it("asks for the price in the agreement, whatever the page read before it", async () => {
+    const person = userEvent.setup();
+    // The page still says $49.99: the price changed as the agreement was drawn (CodeRabbit on #350).
+    open("/beats/night-drive", { [`POST ${ONE}/agreement`]: ok({ ...AGREED, price: 9999 }) });
+    await fill(person);
+    const dialog = await readIt(person);
+    expect(within(dialog).getByText("Night Drive, Basic, $99.99. You get it as a PDF too.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Pay $99.99" })).toBeInTheDocument();
+  });
+
+  it("stays shut once it's closed, whatever Stripe's page answers after", async () => {
+    const person = userEvent.setup();
+    const late = held(problem(409, "licensing.terms_changed", "Read it again."));
+    const { sent } = open("/beats/night-drive", { [`POST ${ONE}/agreement`]: ok(AGREED), [`POST ${ONE}/checkout`]: late.when });
+    await fill(person);
+    const dialog = await readIt(person);
+    await person.click(within(dialog).getByRole("checkbox"));
+    await person.click(within(dialog).getByRole("button", { name: "Pay $49.99" }));
+    // It says it's on its way before the answer.
+    expect(await within(dialog).findByRole("button", { name: "Taking you to Stripe…" })).toBeInTheDocument();
+    await person.click(within(dialog).getByRole("button", { name: "Close" }));
+    const before = calls(sent, "GET", ONE).length;
+    late.go();
+    // The refusal is in: the beat behind it was read again.
+    await waitFor(() => {
+      expect(calls(sent, "GET", ONE).length).toBeGreaterThan(before);
+    });
+    expect(calls(sent, "POST", `${ONE}/agreement`)).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("puts a name the agreement can't print at its field", async () => {
@@ -493,13 +531,14 @@ describe("a beat's page", () => {
     expect(screen.queryByRole("button", { name: "Read the agreement" })).toBeNull();
   });
 
-  it("ends the checkout they came back from, once, and says nothing was charged", async () => {
+  it("ends the checkout they came back from, once, and doesn't say more than it knows", async () => {
     const end = held({ status: 204 });
     const { sent, router } = open("/beats/night-drive?back=a-back-key-of-the-right-length", { "POST /api/licensing/checkout/end": end.when });
     expect(await screen.findByRole("heading", { level: 1, name: "Night Drive" })).toBeInTheDocument();
-    expect(screen.queryByText(/Nothing was charged/)).toBeNull();
+    expect(screen.queryByText(/came back/)).toBeNull();
     end.go();
-    expect(await screen.findByText("You came back from Stripe without paying. Nothing was charged.")).toBeInTheDocument();
+    // Paid in another tab, or Stripe out of reach: the site answers the same 204.
+    expect(await screen.findByText("You came back from Stripe’s page. If you didn’t pay there, nothing was charged.")).toBeInTheDocument();
     expect(router.state.location.search).toBe("");
     const ended = calls(sent, "POST", "/api/licensing/checkout/end");
     expect(ended).toHaveLength(1);
@@ -644,6 +683,33 @@ describe("a buyer's licenses", () => {
     await waitFor(() => {
       expect(went).toEqual(["https://files.example.test/signed"]);
     });
+  });
+
+  it("say they're on their way while they're read", async () => {
+    const slow = held(ok({ items: [mine()], next_cursor: null }));
+    open("/account", { "GET /api/licensing/mine": slow.when }, testUser());
+    expect(await screen.findByText("Loading your licenses…")).toBeInTheDocument();
+    slow.go();
+    expect(await screen.findByRole("list", { name: "Your licenses" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading your licenses…")).toBeNull();
+  });
+
+  it("say a file is on its way, and ask for it once", async () => {
+    const person = userEvent.setup();
+    const slow = held(ok({ url: "https://files.example.test/signed", expires_at: "2026-12-28T12:05:00+00:00" }));
+    const { sent } = open(`/beats/files/${KEY}`, { [`GET /api/licensing/keys/${KEY}`]: ok(mine()), [`POST /api/licensing/keys/${KEY}/files/wav/link`]: slow.when });
+    await person.click(await screen.findByRole("button", { name: /Download WAV/ }));
+    const button = await screen.findByRole("button", { name: /Preparing WAV…/ });
+    expect(button).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Preparing your WAV…");
+    await person.click(button);
+    slow.go();
+    await waitFor(() => {
+      expect(went).toEqual(["https://files.example.test/signed"]);
+    });
+    expect(await screen.findByRole("button", { name: /Download WAV/ })).toHaveFocus();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(calls(sent, "POST", `/api/licensing/keys/${KEY}/files/wav/link`)).toHaveLength(1);
   });
 
   it("say when more of them can't be read, the first still there", async () => {

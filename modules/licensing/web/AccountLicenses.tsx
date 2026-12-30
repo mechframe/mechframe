@@ -35,7 +35,7 @@ function Item({ license }: { license: MyLicense }) {
 export default function AccountLicenses() {
   const mine = useMyLicenses();
   if (mine.error && !mine.data) return <LoadError what="Your licenses" error={mine.error} onRetry={() => void mine.refetch()} />;
-  if (!mine.data) return null;
+  if (!mine.data) return <p className="mf-beats-quiet">Loading your licenses…</p>;
   const found = mine.data.pages.flatMap((each) => each.items);
   if (!found.length) return <EmptyState title="No licenses yet">The beats you license show up here, with their files and agreements.</EmptyState>;
   return (

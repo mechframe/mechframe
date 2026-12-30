@@ -99,8 +99,12 @@ async def test_a_closed_store_says_what_staff_may_still_try(browser: Browser) ->
         now = await offers()
         assert now["basic"] == (False, True)
         assert now["exclusive"] == (False, False)  # it has no price, open or not
+        # With no Stripe connected there's no test order to place either (CodeRabbit on #350).
+        gone = await browser.http.delete("/api/payments/admin/payments/stripe")
+        assert gone.status_code < 300, gone.text
+        assert (await offers())["basic"] == (False, False)
     finally:
-        await browser._money(open=True)
+        await browser.ready()
 
 
 # --- site search ---------------------------------------------------------------------------------

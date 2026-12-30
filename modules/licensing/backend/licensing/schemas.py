@@ -240,8 +240,12 @@ class BeatFilters(Answer):
 
 
 class Agreement(Answer):
+    """The words a buyer accepts, and the price they were written with."""
+
     text: str
     hash: str
+    price: int
+    currency: str
 
 
 class BeatCheckoutStarted(Answer):

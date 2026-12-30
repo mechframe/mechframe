@@ -243,6 +243,8 @@ class Shelf:
     seller: str
     #: Whether payments is connected and open to buyers.
     open: bool
+    #: Whether it's connected but shut, so staff may place a test order.
+    tests: bool
 
 
 async def _seller(db: AsyncSession) -> tuple[str, str]:
@@ -264,8 +266,15 @@ async def shelf(db: AsyncSession) -> Shelf:
     if unprintable:
         log.warning("licensing: agreements can't print payments' seller name, so nothing sells")
         seller = ""
-    open_ = await payments.connected(db) and await payments.is_open(db)
-    return Shelf(tiers, templates, await payments.currency(db), seller, open_)
+    connected, open_ = await payments.connected(db), await payments.is_open(db)
+    return Shelf(
+        tiers,
+        templates,
+        await payments.currency(db),
+        seller,
+        open=connected and open_,
+        tests=connected and not open_,
+    )
 
 
 async def store(db: AsyncSession) -> dict[str, Any]:
@@ -339,7 +348,7 @@ def _offers(work: Work, parts: Parts, on: Shelf) -> list[dict[str, Any]]:
                 "files": list(tier.files),
                 "exclusive": tier.exclusive,
                 "available": on.open and sells,
-                "testable": sells and not on.open,
+                "testable": on.tests and sells,
             }
         )
     return offers

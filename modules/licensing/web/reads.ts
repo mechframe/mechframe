@@ -63,8 +63,8 @@ export function useBeat(slug: string) {
 
 /**
  * The agreement as this buyer would be sold it: `mutate({ params: { path: { slug } },
- * body: { tier, legal_name, artist_name } })` answers its words and their hash, which
- * the checkout sends back. 409 `licensing.unavailable` for a license that can't be
+ * body: { tier, legal_name, artist_name } })` answers its words, the price they were
+ * written with, and their hash, which the checkout sends back. 409 `licensing.unavailable` for a license that can't be
  * bought now; 422 names a field the agreement can't print.
  */
 export function useAgreement() {
@@ -105,8 +105,9 @@ export function useBeatCheckout() {
 /**
  * For a beat's page. Back from Stripe's page by its Back link (`?back=<key>`): that
  * checkout ended, so an exclusive it held is free again, `back` taken out of the
- * address and the beat read again. True once they're back, for the page to say
- * nothing was charged.
+ * address and the beat read again. True once they're back. The site answers the same
+ * whether the checkout ended or not (paid in another tab, Stripe out of reach), so a
+ * page says no more than that nothing was charged if they didn't pay.
  */
 export function useBackFromBeatCheckout(): boolean {
   const [params, setParams] = useSearchParams();

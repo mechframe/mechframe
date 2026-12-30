@@ -24,31 +24,35 @@ export type LicenseFilesProps = {
 };
 
 export function LicenseFiles({ license, link }: LicenseFilesProps) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<LicenseFile | null>(null);
   const [problem, setProblem] = useState("");
   const download = async (format: LicenseFile): Promise<void> => {
     // One at a time, and never a disabled button: that one would lose the focus.
     if (busy) return;
-    setBusy(true);
+    setBusy(format);
     setProblem("");
     try {
       browser.go((await link(format)).url);
     } catch (error) {
       setProblem(refusal(error));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
     <div className="mf-beats-files">
       {license.files.map((format) => (
         <Button key={format} onClick={() => void download(format)}>
-          Download {fileWord(format)}{" "}
+          {busy === format ? `Preparing ${fileWord(format)}…` : `Download ${fileWord(format)}`}{" "}
           <span className="mf-visually-hidden">
             for {license.beat}, {license.tier}
           </span>
         </Button>
       ))}
+      {/* The button pressed says it too, but its new words aren't read out by themselves. */}
+      <span className="mf-visually-hidden" role="status">
+        {busy ? `Preparing your ${fileWord(busy)}…` : ""}
+      </span>
       {problem ? (
         <p role="alert" className="mf-beats-problem">
           {problem}

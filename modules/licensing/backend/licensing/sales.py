@@ -191,10 +191,10 @@ async def _drawn(
 
 async def agreement(
     db: AsyncSession, slug: str, *, tier: str, legal_name: str, artist_name: str
-) -> dict[str, str]:
+) -> dict[str, Any]:
     work = await service.live(db, slug)
-    _, _, _, _, words, _ = await _drawn(db, work, tier, legal_name, artist_name)
-    return {"text": words, "hash": terms.digest(words)}
+    _, _, price, currency, words, _ = await _drawn(db, work, tier, legal_name, artist_name)
+    return {"text": words, "hash": terms.digest(words), "price": price, "currency": currency}
 
 
 # --- checkout ----------------------------------------------------------------------------------

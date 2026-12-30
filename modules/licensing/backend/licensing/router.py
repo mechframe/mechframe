@@ -181,9 +181,10 @@ async def read_work(slug: str, db: AsyncSession = Depends(get_db)) -> dict[str, 
 )
 async def read_agreement(
     slug: str, body: AgreementIn, db: AsyncSession = Depends(get_db)
-) -> dict[str, str]:
-    """The agreement as it would be sold to this buyer, and its hash; 409
-    `licensing.unavailable` for a license that can't be bought now."""
+) -> dict[str, Any]:
+    """The agreement as it would be sold to this buyer, its hash, and the price
+    it was written with; 409 `licensing.unavailable` for a license that can't be
+    bought now."""
     return await sales.agreement(
         db, slug, tier=body.tier, legal_name=body.legal_name, artist_name=body.artist_name
     )

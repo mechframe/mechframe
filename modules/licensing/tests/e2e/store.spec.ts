@@ -146,7 +146,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await agreement.getByRole("button", { name: "Pay $49.99" }).click();
     await expect(page.getByRole("heading", { name: "Pay" })).toBeVisible();
     await page.getByRole("link", { name: "Back" }).click();
-    await expect(page.getByText("You came back from Stripe without paying. Nothing was charged.")).toBeVisible();
+    await expect(page.getByText("You came back from Stripe’s page. If you didn’t pay there, nothing was charged.")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/beats/${slug}$`));
 
     // Again, and paid.

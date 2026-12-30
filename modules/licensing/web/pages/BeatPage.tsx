@@ -38,7 +38,7 @@ function Shown({ beat, came }: { beat: LiveBeat; came: boolean }) {
       </p>
       {came ? (
         <p className="mf-beats-note" role="status">
-          You came back from Stripe without paying. Nothing was charged.
+          You came back from Stripe&rsquo;s page. If you didn&rsquo;t pay there, nothing was charged.
         </p>
       ) : null}
       <div className="mf-beats-columns">

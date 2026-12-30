@@ -46,7 +46,7 @@ export type BuyBeatProps = {
   picked?: string;
 };
 
-type Reading = { text: string; hash: string; tier: string; legal_name: string; artist_name: string; again: boolean };
+type Reading = { text: string; hash: string; price: number; currency: string; tier: string; legal_name: string; artist_name: string; again: boolean };
 
 function Terms({
   beat,
@@ -73,11 +73,12 @@ function Terms({
   const id = useId();
   // Accepted is of these words: read again, they're accepted again.
   const yes = accepted === reading.hash;
+  // The agreement's own price, never the page's: that one is another read, so it may be another price.
+  const price = money(reading.price, reading.currency);
   return (
     <Dialog wide title="Your agreement" onClose={onClose} returnTo={returnTo}>
       <p className="mf-dialog-lead">
-        {beat.title}, {offer.name}
-        {offer.price === null ? "" : `, ${money(offer.price, beat.currency)}`}. You get it as a PDF too.
+        {beat.title}, {offer.name}, {price}. You get it as a PDF too.
       </p>
       {reading.again ? (
         <p role="alert" className="mf-beats-again">
@@ -122,7 +123,7 @@ function Terms({
             else box.current?.focus();
           }}
         >
-          {leaving ? "Taking you to Stripe…" : offer.price === null ? "Pay" : `Pay ${money(offer.price, beat.currency)}`}
+          {leaving ? "Taking you to Stripe…" : `Pay ${price}`}
         </Button>
       </div>
     </Dialog>
@@ -144,6 +145,9 @@ export function BuyBeat({ beat, picked = "" }: BuyBeatProps) {
   const [problem, setProblem] = useState("");
   const [reading, setReading] = useState<Reading | null>(null);
   const wantedRef = useRef<Name | null>(null);
+  // One for each agreement asked for or closed: an answer that comes after another
+  // began, or after the dialog was closed, opens nothing.
+  const turnRef = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
   const read = useRef<HTMLButtonElement>(null);
 
@@ -166,15 +170,16 @@ export function BuyBeat({ beat, picked = "" }: BuyBeatProps) {
   };
 
   const draw = async (asked: { tier: string; legal_name: string; artist_name: string }, again: boolean): Promise<void> => {
+    const turn = turnRef.current;
+    // The licenses behind the dialog are read again too: a price may have changed.
+    void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_WORK, { params: { path: { slug: beat.slug } } }] });
     try {
-      // The price the button says is today's, as the agreement's is.
-      const [, drawn] = await Promise.all([
-        queryClient.refetchQueries({ queryKey: ["get", PUBLIC_WORK, { params: { path: { slug: beat.slug } } }] }),
-        agreement.mutateAsync({ params: { path: { slug: beat.slug } }, body: asked }),
-      ]);
+      const drawn = await agreement.mutateAsync({ params: { path: { slug: beat.slug } }, body: asked });
+      if (turn !== turnRef.current) return;
       setReading({ ...asked, ...drawn, again });
       setProblem("");
     } catch (error) {
+      if (turn !== turnRef.current) return;
       setReading(null);
       const said = error instanceof ApiProblem ? fieldErrors(error, NAMES) : {};
       if (Object.keys(said).length) refused(said);
@@ -192,17 +197,20 @@ export function BuyBeat({ beat, picked = "" }: BuyBeatProps) {
     setProblem("");
     refused(found);
     if (Object.keys(found).length) return;
+    turnRef.current += 1;
     void draw({ tier: offer.key, legal_name: legal.trim(), artist_name: artist.trim() }, false);
   };
 
   const pay = () => {
     if (!reading || checkout.isPending || checkout.leaving || agreement.isPending) return;
     const { tier: sold, legal_name, artist_name, hash } = reading;
+    const turn = turnRef.current;
     setProblem("");
     checkout.mutate(
       { params: { path: { slug: beat.slug } }, body: { tier: sold, legal_name, artist_name, hash, email: email.trim(), accepted: true } },
       {
         onError: (error) => {
+          if (turn !== turnRef.current) return;
           if (error instanceof ApiProblem && error.code === "licensing.terms_changed") {
             void draw({ tier: sold, legal_name, artist_name }, true);
             return;
@@ -270,10 +278,11 @@ export function BuyBeat({ beat, picked = "" }: BuyBeatProps) {
           offer={sold}
           reading={reading}
           problem={problem}
-          leaving={checkout.leaving}
+          leaving={checkout.isPending || checkout.leaving}
           onPay={pay}
           returnTo={read}
           onClose={() => {
+            turnRef.current += 1;
             setReading(null);
             setProblem("");
           }}

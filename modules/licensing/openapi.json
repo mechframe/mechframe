@@ -234,7 +234,7 @@
     "/api/licensing/works/{slug}/agreement": {
       "post": {
         "summary": "Read Agreement",
-        "description": "The agreement as it would be sold to this buyer, and its hash; 409\n`licensing.unavailable` for a license that can't be bought now.",
+        "description": "The agreement as it would be sold to this buyer, its hash, and the price\nit was written with; 409 `licensing.unavailable` for a license that can't be\nbought now.",
         "operationId": "read_agreement_api_licensing_works__slug__agreement_post",
         "parameters": [
           {
@@ -2828,15 +2828,26 @@
           "hash": {
             "type": "string",
             "title": "Hash"
+          },
+          "price": {
+            "type": "integer",
+            "title": "Price"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "text",
-          "hash"
+          "hash",
+          "price",
+          "currency"
         ],
-        "title": "Agreement"
+        "title": "Agreement",
+        "description": "The words a buyer accepts, and the price they were written with."
       },
       "AgreementIn": {
         "properties": {

@@ -75,8 +75,9 @@ export interface paths {
         put?: never;
         /**
          * Read Agreement
-         * @description The agreement as it would be sold to this buyer, and its hash; 409
-         *     `licensing.unavailable` for a license that can't be bought now.
+         * @description The agreement as it would be sold to this buyer, its hash, and the price
+         *     it was written with; 409 `licensing.unavailable` for a license that can't be
+         *     bought now.
          */
         post: operations["read_agreement_api_licensing_works__slug__agreement_post"];
         delete?: never;
@@ -906,12 +907,19 @@ export interface components {
             /** Items */
             items: components["schemas"]["AdminTier"][];
         };
-        /** Agreement */
+        /**
+         * Agreement
+         * @description The words a buyer accepts, and the price they were written with.
+         */
         Agreement: {
             /** Text */
             text: string;
             /** Hash */
             hash: string;
+            /** Price */
+            price: number;
+            /** Currency */
+            currency: string;
         };
         /** AgreementIn */
         AgreementIn: {

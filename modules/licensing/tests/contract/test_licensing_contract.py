@@ -75,7 +75,10 @@ async def test_what_was_sold_keeps_its_words_hash_and_pdf(browser: Browser) -> N
 async def test_the_agreement_says_the_price_and_everyones_share(browser: Browser) -> None:
     await browser.ready()
     beat = await browser.beat()
-    words = (await browser.read(beat["slug"], "exclusive")).json()["text"]
+    drawn = (await browser.read(beat["slug"], "exclusive")).json()
+    # The price a page asks for is the agreement's own (CodeRabbit on #350).
+    assert (drawn["price"], drawn["currency"]) == (60000, "usd")
+    words = drawn["text"]
     assert "$600.00" in words
     assert "WAV, stems and MP3" in words
     assert "Ada Lovelace 50%, Ada Keys 30% and Bo Drums 20%" in words

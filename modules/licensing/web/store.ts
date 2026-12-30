@@ -160,7 +160,7 @@ export function blocksOf(text: string): { heading: boolean; words: string }[] {
   return found;
 }
 
-/** "December 28, 2026", in US order whatever the reader's browser does. */
+/** "December 28, 2026", in US order whatever the reader's browser does, and UTC's day, as the agreement's PDF has it. */
 export function dayOf(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
