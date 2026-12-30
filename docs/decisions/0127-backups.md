@@ -13,11 +13,12 @@
   7. **A failure is told once,** and its end once: whether staff know is a row, so a restart doesn't tell them again.
 - **What differs from the contract:**
   - `erased.json` is one small sealed object for each account, by item 4.
-  - `backups_copy` has the copy's `name` and how its files went (`files_at`, `files_reason`), `backups_file` where its copy is and its hash (`stored_as`, `sha256`), `backups_erased` whether the store was told (`stored_at`). A fourth table, `backups_health`, holds whether staff know.
+  - `backups_copy` has the copy's `name`, the first try's on each after it (`again_of`), and how its files went (`files_at`, `files_reason`), `backups_file` where its copy is and its hash (`stored_as`, `sha256`), `backups_erased` whether the store was told (`stored_at`). A fourth table, `backups_health`, holds whether staff know.
   - An hourly job, `backups.watch`, notices a night when nothing ran at all, which the nightly job can't.
   - Two more refusals, `backups.no_copy` (409) and `backups.copy_not_found` (404).
   - `files --to-storage` takes `--copy`, for the files as they were on another day. By default it's the newest copy's.
   - A failed copy is tried again twice, half an hour apart, each try a row of its own.
+  - A file that changes while it's being read is looked for again in the same run, three times in all. One that never holds still counts as not copied, and the page says so.
   - Every copy stays for two days, beside the 7 daily, 4 weekly and 3 monthly. One a day alone meant that Back up now, pressed after a mistake, cleared that morning's copy, the last good one. Found by restoring a real site by hand.
   - A run over the files begins at the start of the list each time, passing over what's copied, rather than keep its place.
   - The restore forgets what the site knew of its files' copies, so the next night copies them all again. The store has moved on since the copy, and a file deleted meanwhile would be taken for one that's still there.

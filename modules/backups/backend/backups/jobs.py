@@ -23,7 +23,7 @@ import time
 import uuid
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import or_, update
 
 from backups import copying, dump, files, service, testing
 from backups.models import Copy
@@ -57,13 +57,19 @@ async def nightly(ctx: jobs.Context) -> None:
 
 @jobs.handler(service.COPY_JOB, tries=COPY_TRIES, timeout=JOB_SECONDS)
 async def copy(ctx: jobs.Context, payload: dict[str, Any]) -> None:
+    first = uuid.UUID(str(payload["copy_id"]))
     async with ctx.sessions() as db:
-        row = await db.get(Copy, uuid.UUID(str(payload["copy_id"])))
         if ctx.try_number > 1:
-            if row is not None and row.state == "running":  # its worker died with it
-                row.state, row.reason, row.finished_at = "failed", service.STOPPED, clock.now()
-                await db.flush()
-            row = await service.begin(db)
+            # A try before this one that's still `running` died with its worker. Only this
+            # job's own: someone may have pressed Back up now in between.
+            await db.execute(
+                update(Copy)
+                .where(Copy.state == "running", or_(Copy.id == first, Copy.again_of == first))
+                .values(state="failed", reason=service.STOPPED, finished_at=clock.now())
+            )
+            row = await service.begin(db, again_of=first)
+        else:
+            row = await db.get(Copy, first)
         await db.commit()
         if row is None or row.state != "running":
             return
