@@ -4,7 +4,8 @@ show. Each has a fixed id and fixed pixels, so a second run finds them and
 changes nothing. Their files are stored with the rows, under those ids: a run
 that fails after storing them leaves files a rerun writes again, unreachable
 until then. (`ctx.put_image` gives one key per name, where an image here
-needs its smaller copies beside it under the library's own keys.)"""
+needs its smaller copies beside it under the library's own keys.) A site with
+no storage gets none, and the rest of its seed data."""
 
 from __future__ import annotations
 
@@ -38,6 +39,8 @@ def _made(size: tuple[int, int], kind: str, colour: int) -> bytes:
 
 
 async def seed(db: AsyncSession, ctx: seeding.Context) -> None:
+    if not service.storage_on():
+        return  # raised here, it would roll back every module's seed
     editor = await ctx.user("editor")
     for number, (name, size, kind, alt) in enumerate(IMAGES):
         image_id = uuid.uuid5(_NAMESPACE, name)

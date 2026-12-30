@@ -15,7 +15,7 @@ from media import dashboard, public, service
 from media import privacy as media_privacy
 from media.models import MediaImage, MediaVideo
 from media.seed import _NAMESPACE, IMAGES
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Database, Problem, load_module, privacy, revisions
@@ -638,6 +638,22 @@ async def test_the_seed_gives_three_described_images_once(db: AsyncSession, buck
     assert sorted(row.filename for row in rows) == sorted(name for name, *_ in IMAGES)
     assert all(row.alt for row in rows)
     assert bucket.files == stored  # the second run stored nothing new
+
+
+async def test_the_seed_leaves_its_images_out_while_nothing_can_be_stored(
+    db: AsyncSession, bucket: Bucket
+) -> None:
+    """A site with no storage seeds the rest: raising here rolled every module's data back."""
+    bucket.on = False
+    media = load_module(MODULE / "module.json")
+    ids = [uuid.uuid5(_NAMESPACE, name) for name, *_ in IMAGES]
+    await db.execute(delete(MediaImage).where(MediaImage.id.in_(ids)))
+    await db.commit()
+
+    await seeding.run(db, [media], environ={"MECHFRAME_ALLOW_SEED": "1"})
+
+    assert not list(await db.scalars(select(MediaImage.id).where(MediaImage.id.in_(ids))))
+    assert bucket.files == {}
 
 
 # --- another module's image (media 0.1.4, decision 0065) ---------------------------------

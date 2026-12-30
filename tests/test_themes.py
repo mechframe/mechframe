@@ -52,6 +52,63 @@ def test_every_reference_resolves(theme: themes.Theme) -> None:
         themes.literal(token, theme.by_path)
 
 
+#: What a stylesheet reads that only some themes define, so elsewhere its declaration does
+#: nothing. Still to fix, each in its own module; nothing new joins them.
+ONLY_IN_SOME = {
+    "modules/audio-player/web/player.css": {
+        "--mf-motion-easing-in-out",
+        "--mf-radius-xs",
+        "--mf-shadow-e2",
+        "--mf-shadow-e3",
+    },
+    "modules/community/web/community.css": {"--mf-color-wash", "--mf-shadow-lifted"},
+    "modules/embeds/web/embeds.css": {"--mf-motion-easing-in-out", "--mf-motion-slow"},
+}
+
+
+def _sources(suffix: str) -> dict[str, str]:
+    """The kernel's and the modules' web files ending in `suffix`, without their comments."""
+    found = [*(ROOT / "kernel" / "web").rglob(f"*{suffix}")]
+    for web in (ROOT / "modules").glob("*/web"):
+        found += web.rglob(f"*{suffix}")
+    return {
+        path.relative_to(ROOT).as_posix(): re.sub(
+            r"/\*.*?\*/", "", path.read_text("utf-8"), flags=re.S
+        )
+        for path in found
+        if "node_modules" not in path.parts
+    }
+
+
+def test_a_stylesheet_reads_only_what_every_theme_defines() -> None:
+    """A `var()` with no fallback, of a token one theme leaves out, drops its whole
+    declaration there: licensing's panel had no padding outside Vibrant Mindz."""
+    sheets = _sources(".css")
+    assert "modules/licensing/web/store.css" in sheets
+    everywhere = set.intersection(
+        *(
+            set(
+                re.findall(
+                    r"(--mf-[a-z0-9_-]+)\s*:", (theme.folder / "tokens.css").read_text("utf-8")
+                )
+            )
+            for theme in THEMES
+        )
+    )
+    # A property a stylesheet or a component sets itself is its own.
+    own = {
+        name
+        for text in [*sheets.values(), *_sources(".tsx").values()]
+        for name in re.findall(r"(--mf-[a-z0-9_-]+)\"?\]?\s*:", text)
+    }
+    missing = {
+        path: names
+        for path, text in sheets.items()
+        if (names := set(re.findall(r"var\(\s*(--mf-[a-z0-9_-]+)\s*\)", text)) - everywhere - own)
+    }
+    assert missing == ONLY_IN_SOME
+
+
 def luminance(hex_color: str) -> float:
     channels = [int(hex_color[at : at + 2], 16) / 255 for at in (1, 3, 5)]
     linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]

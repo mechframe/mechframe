@@ -1,6 +1,7 @@
 // licensing's web binding (SPEC.md section 8; `dev plans/contracts/licensing.md`): the
-// staff's pages, under Beats in the admin's sidebar, and its line in Settings
-// (0.1.1). The public's come in 0.1.3.
+// beat store at /beats, a beat's page, a buyer's own pages and a license's check
+// (0.1.3), Licenses in the account, Beats in the site's header, and the staff's pages
+// under Beats in the admin's sidebar, with its line in Settings (0.1.1).
 import { defineModule } from "@/kernel";
 
 import {
@@ -14,11 +15,18 @@ import {
   REQUESTS_PAGE,
   TIERS_PAGE,
 } from "./admin";
+import { CHECK_PAGE, STORE_PAGE } from "./store";
 
 export default defineModule({
   id: "licensing",
   routes: {
-    public: [],
+    public: [
+      { path: STORE_PAGE, lazy: () => import("./pages/Beats") },
+      { path: `${STORE_PAGE}/thanks`, lazy: () => import("./pages/Thanks") },
+      { path: `${STORE_PAGE}/files/:key`, lazy: () => import("./pages/LicenseKeyPage") },
+      { path: `${STORE_PAGE}/:slug`, lazy: () => import("./pages/BeatPage") },
+      { path: `${CHECK_PAGE}/:number`, lazy: () => import("./pages/LicenseCheckPage") },
+    ],
     member: [],
     admin: [
       { path: BEATS_PAGE, lazy: () => import("./pages/BeatsAdmin"), permission: EITHER_BEATS },
@@ -34,6 +42,8 @@ export default defineModule({
     ],
   },
   slots: {
+    "nav.public": [{ label: "Beats", to: STORE_PAGE }],
+    "account.section": [{ id: "licenses", title: "Licenses", lazy: () => import("./AccountLicenses") }],
     "nav.admin": [
       { label: "Beats", to: BEATS_PAGE, section: "Beats", icon: "beats", permission: EITHER_BEATS },
       { label: "License types", to: TIERS_PAGE, section: "Beats", icon: "beats", permission: MANAGE_TIERS },

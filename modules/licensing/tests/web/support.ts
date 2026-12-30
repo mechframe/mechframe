@@ -126,8 +126,8 @@ export function beat(overrides: Partial<Beat> = {}): Beat {
     prices: {},
     files: [{ format: "wav", filename: "night drive.wav", bytes: 48 * 1024 ** 2, added_at: "2026-12-28T12:00:00+00:00" }],
     tiers: [
-      { key: "basic", name: "Basic", price: 4999, files: ["wav"], exclusive: false, available: true },
-      { key: "exclusive", name: "Exclusive", price: null, files: ["wav", "stems", "mp3"], exclusive: true, available: false },
+      { key: "basic", name: "Basic", price: 4999, files: ["wav"], exclusive: false, available: true, testable: false },
+      { key: "exclusive", name: "Exclusive", price: null, files: ["wav", "stems", "mp3"], exclusive: true, available: false, testable: false },
     ],
     currency: "usd",
     state: "draft",

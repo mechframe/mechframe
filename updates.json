@@ -102,6 +102,13 @@
       "version": "0.1.8",
       "touches": ["design"],
       "says": "An unsent newsletter's editor gains a History button, with earlier versions to look at and bring back. On a scheduled one, bringing a version back changes what goes out. A deleted draft waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-beat-store-pages",
+      "module": "licensing",
+      "version": "0.1.3",
+      "touches": ["design", "money"],
+      "says": "The beat store opens to visitors: a Beats link in the site's menu, a page for every beat for sale, and buying a license through Stripe. Nothing sells until a lawyer's agreements are in use and the Marketplace is open."
     }
   ]
 }

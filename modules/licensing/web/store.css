@@ -1,0 +1,598 @@
+/* licensing's public pages (`dev plans/contracts/licensing.md` §2), laid out as VM
+   Website's Beat store board (AudioBeats) draws it, on the theme's tokens only: a list
+   of beats with its panel beside it, 32px apart, the panel's words 400px wide. Every
+   control is at least 24px each way (WCAG 2.2's target size), save a link in a sentence.
+
+   A site with a header that stays at the window's top gives its height as
+   `--mf-beats-header`, so the panel that stays beside a long list stops under it. */
+
+.mf-beats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-6);
+}
+
+.mf-beats--words {
+  max-width: 47.5rem;
+}
+
+.mf-beats :is(h1, h2, h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-beats-head,
+.mf-beats-top-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-2);
+}
+
+.mf-beats-lead {
+  color: var(--mf-color-text-muted);
+}
+
+.mf-beats-quiet {
+  margin: 0;
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-beats-note {
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-neutral-tint);
+  color: var(--mf-color-text-strong);
+}
+
+.mf-beats-problem,
+.mf-beats-again {
+  margin: 0;
+  font-weight: 600;
+  color: var(--mf-color-danger);
+}
+
+.mf-beats-again {
+  color: var(--mf-color-warning);
+}
+
+.mf-beats-none {
+  display: grid;
+  justify-items: start;
+  gap: var(--mf-space-4);
+}
+
+/* --- finding a beat ---------------------------------------------------------- */
+
+.mf-beats-filters,
+.mf-beats-chips,
+.mf-beats-selects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-beats-filters {
+  gap: var(--mf-space-4);
+}
+
+/* A genre is a link: an address of its own, drawn as portfolio's chips are. */
+.mf-beats-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--mf-space-4);
+  border: 1px solid var(--mf-color-border-control);
+  border-radius: var(--mf-radius-full);
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-beats-chip:hover {
+  border-color: var(--mf-color-text-strong);
+}
+
+.mf-beats-chip[aria-current="page"] {
+  background: var(--mf-color-text-strong);
+  border-color: var(--mf-color-text-strong);
+  color: var(--mf-color-canvas);
+}
+
+/* On a phone the selects fill their line: three share one, with less room at each one's
+   sides, and a narrower phone gives the last its own. */
+@media (max-width: 39.99rem) {
+  .mf-beats-selects {
+    width: 100%;
+  }
+
+  .mf-beats-selects > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .mf-beats-selects .mf-select {
+    padding-inline: var(--mf-space-2);
+  }
+}
+
+@media (min-width: 24rem) and (max-width: 39.99rem) {
+  .mf-beats-selects {
+    flex-wrap: nowrap;
+  }
+}
+
+/* The board's divider, between the genres and the rest. */
+@media (min-width: 60rem) {
+  .mf-beats-chips + .mf-beats-selects {
+    padding-left: var(--mf-space-4);
+    border-left: 1px solid var(--mf-color-border-strong);
+  }
+}
+
+/* --- the two columns ---------------------------------------------------------- */
+
+.mf-beats-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-8);
+  align-items: start;
+}
+
+.mf-beats-main {
+  container: mf-beats / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--mf-space-6);
+}
+
+.mf-beats-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  padding: var(--mf-space-5);
+  border: 1px solid var(--mf-color-border-strong);
+  border-radius: var(--mf-radius-card);
+  background: var(--mf-color-surface-raised);
+}
+
+.mf-beats-panel-title {
+  font-size: 1.625rem;
+}
+
+/* The panel's own label, above the beat's name. */
+.mf-beats-panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+}
+
+.mf-beats-panel--side,
+.mf-beats-row-pick.mf-button {
+  display: none;
+}
+
+@media (min-width: 60rem) {
+  .mf-beats-columns {
+    grid-template-columns: minmax(0, 1fr) 25rem;
+  }
+
+  .mf-beats-panel {
+    grid-column: 2;
+    padding: 28px;
+  }
+
+  /* Beside both: the beat, then the request under it. */
+  .mf-beats-panel:not(.mf-beats-panel--side) {
+    grid-row: 1 / span 2;
+  }
+
+  .mf-beats-request {
+    grid-column: 1;
+  }
+
+  /* The panel is the taller: its height goes under the request, not between the two. */
+  .mf-beats-columns:has(> .mf-beats-request) {
+    grid-template-rows: auto 1fr;
+  }
+
+  .mf-beats-panel--side {
+    display: grid;
+  }
+
+  .mf-beats-row-pick.mf-button {
+    display: inline-flex;
+  }
+
+  .mf-beats-row-go.mf-button {
+    display: none;
+  }
+}
+
+/* The board's own width, once the list beside it still has room for its waveforms. */
+@media (min-width: 80rem) {
+  .mf-beats-columns {
+    grid-template-columns: minmax(0, 1fr) 28.625rem;
+  }
+}
+
+/* It stays beside a long list where all of it fits. */
+@media (min-width: 60rem) and (min-height: 45rem) {
+  .mf-beats-panel--side {
+    position: sticky;
+    top: calc(var(--mf-beats-header, 0px) + var(--mf-space-6));
+  }
+}
+
+/* --- the list ----------------------------------------------------------------- */
+
+.mf-beats-list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 4px solid var(--mf-color-text-strong);
+}
+
+.mf-beats-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mf-space-3) var(--mf-space-4);
+  padding: 14px 12px;
+  border-bottom: 2px solid var(--mf-color-border);
+}
+
+.mf-beats-row-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.mf-beats-row-title {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.mf-beats-row-title a {
+  display: inline-block;
+  min-height: 24px;
+  color: var(--mf-color-text-strong);
+  text-decoration: none;
+}
+
+.mf-beats-row-title a:hover {
+  text-decoration: underline;
+}
+
+.mf-beats-row-line {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-beats-row-wave {
+  display: none;
+  height: 40px;
+}
+
+.mf-beats-row-wave .mf-wave {
+  height: 40px;
+}
+
+/* Not yet played, at a control's own contrast: it's pressed to move through the beat. */
+.mf-beats .mf-wave-rest {
+  fill: var(--mf-color-border-control);
+}
+
+/* The waveform where the list has room for it and the title, whatever is beside the list. */
+@container mf-beats (min-width: 42rem) {
+  .mf-beats-row {
+    grid-template-columns: 48px minmax(0, 1fr) 220px auto;
+  }
+
+  .mf-beats-row-wave {
+    display: flex;
+  }
+}
+
+@media (min-width: 60rem) {
+  .mf-beats-row--picked {
+    background: var(--mf-color-neutral-tint);
+  }
+
+  .mf-beats-row-pick.mf-button[aria-pressed="true"] {
+    background: var(--mf-color-text-strong);
+    border-color: var(--mf-color-text-strong);
+    color: var(--mf-color-canvas);
+  }
+}
+
+.mf-player-button.mf-beats-play {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.mf-beats-play--none {
+  width: 48px;
+}
+
+/* --- the licenses ------------------------------------------------------------- */
+
+/* Drawn for the theme's own scheme, as the kit's date fields are: a light one's empty
+   radio is solid white, so on a dark panel it reads as picked. */
+.mf-beats-option input,
+.mf-beats-accept input {
+  color-scheme: var(--mf-ext-color-scheme, inherit);
+}
+
+.mf-beats-buy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-5);
+}
+
+.mf-beats-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mf-beats-choice > legend {
+  margin-bottom: var(--mf-space-2);
+  padding: 0;
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-beats-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-3) 14px;
+  border: 2px solid var(--mf-color-border-control);
+  border-radius: var(--mf-radius-md);
+  color: var(--mf-color-text-strong);
+  cursor: pointer;
+}
+
+.mf-beats-option:has(:checked) {
+  border-color: var(--mf-color-accent);
+}
+
+.mf-beats-option:has(:focus-visible) {
+  box-shadow: var(--mf-shadow-focus-ring);
+}
+
+.mf-beats-option:has(:disabled) {
+  border-style: dashed;
+  color: var(--mf-color-text-muted);
+  cursor: default;
+}
+
+.mf-beats-option input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--mf-color-accent);
+}
+
+.mf-beats-option input:focus-visible {
+  outline: none;
+}
+
+.mf-beats-option-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mf-beats-option-name,
+.mf-beats-option-price {
+  font-weight: 700;
+}
+
+.mf-beats-option-files {
+  font: var(--mf-type-small);
+  color: var(--mf-color-text-muted);
+  overflow-wrap: anywhere;
+  /* Two even lines, sooner than one word left alone. */
+  text-wrap: balance;
+}
+
+/* --- a beat's page ------------------------------------------------------------- */
+
+.mf-beats-crumb a {
+  display: inline-block;
+  min-height: 24px;
+}
+
+.mf-beats-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-5);
+  width: 100%;
+}
+
+.mf-beats-cover {
+  max-width: 12rem;
+}
+
+.mf-beats-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: var(--mf-radius-md);
+}
+
+@media (min-width: 40rem) {
+  .mf-beats-top:has(.mf-beats-cover) {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+.mf-beats-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-4);
+  width: 100%;
+}
+
+.mf-beats-request {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+}
+
+.mf-beats-request > h2 {
+  font-size: 1.625rem;
+}
+
+.mf-beats-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+}
+
+@media (min-width: 40rem) {
+  .mf-beats-ask {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .mf-beats-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.mf-beats-sent {
+  display: grid;
+  justify-items: start;
+  gap: var(--mf-space-3);
+}
+
+/* --- the agreement ------------------------------------------------------------- */
+
+.mf-beats-terms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-3);
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: var(--mf-space-4);
+  border: 1px solid var(--mf-color-border-control);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-surface);
+  color: var(--mf-color-text);
+}
+
+.mf-beats-terms :is(h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-beats-terms p {
+  white-space: pre-line;
+}
+
+.mf-beats-terms h3 {
+  font-size: 1rem;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-beats-terms:focus-visible {
+  outline: none;
+  box-shadow: var(--mf-shadow-focus-ring);
+}
+
+.mf-beats-accept {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-beats-accept input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--mf-color-accent);
+}
+
+/* --- a license bought ----------------------------------------------------------- */
+
+.mf-beats-licenses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-beats-license {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3) var(--mf-space-4);
+  padding: 14px 0;
+  border-top: 1px solid var(--mf-color-border);
+}
+
+.mf-beats-license-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-beats-license-name {
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+}
+
+.mf-beats-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.mf-beats-files > .mf-beats-problem {
+  flex-basis: 100%;
+}
+
+.mf-beats .mf-card .mf-beats-quiet {
+  margin-top: var(--mf-space-4);
+}
+
+.mf-beats-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-3);
+  margin: 0;
+}
+
+.mf-beats-facts > div {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 1fr) minmax(0, 3fr);
+  gap: var(--mf-space-3);
+}
+
+.mf-beats-facts dt {
+  color: var(--mf-color-text-muted);
+}
+
+.mf-beats-facts dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--mf-color-text-strong);
+  overflow-wrap: anywhere;
+}

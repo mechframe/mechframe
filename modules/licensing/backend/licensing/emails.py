@@ -9,6 +9,8 @@
 - `licensing.license_issued` and `licensing.request_received` are the
   notifications of those keys, for staff, as each chose. `$about` and `$who`
   are the beat and the name cut short, so a subject always fits.
+
+`label` is what staff know each by in a site's email log (decision 0128).
 """
 
 from kernel import email
@@ -28,6 +30,7 @@ EMAILS: dict[str, email.Template] = {
             '<p>License $license. Anyone can <a href="$check">check it</a>.</p>'
             "<p>The first link is yours alone: keep this email.</p>"
         ),
+        label="License ready",
     ),
     "licensing.sold_already": email.Template(
         subject="Your payment for $beat is being refunded",
@@ -42,12 +45,14 @@ EMAILS: dict[str, email.Template] = {
             "<p>We've refunded your payment of $price in full. Your bank may take a few days to "
             "show it.</p>"
         ),
+        label="Refund: sold to someone else first",
     ),
     "licensing.license_issued": email.Template(
         subject="$about: a $tier license was sold",
         text="$buyer bought a $tier license for $beat: $price.\n\nLicense $license\n",
         html="<p>$buyer bought a $tier license for <strong>$beat</strong>: $price.</p>"
         "<p>License $license</p>",
+        label="License sold, for staff",
     ),
     "licensing.request_received": email.Template(
         subject="$who asks for a license: $about",
@@ -61,5 +66,6 @@ EMAILS: dict[str, email.Template] = {
             "<p>For: $use<br>Company: $company<br>Project: $project<br>Budget: $budget</p>"
             '<p style="white-space: pre-line">$message</p><p>Answer them at $email.</p>'
         ),
+        label="License request, for staff",
     ),
 }

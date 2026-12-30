@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Licensing",
-    "version": "0.1.2"
+    "version": "0.1.3"
   },
   "paths": {
     "/api/licensing/works": {
@@ -152,6 +152,35 @@
         }
       }
     },
+    "/api/licensing/filters": {
+      "get": {
+        "summary": "Read Filters",
+        "description": "The genres, moods, keys and tempos the beats for sale have, to choose from.",
+        "operationId": "read_filters_api_licensing_filters_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BeatFilters"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/licensing/works/{slug}": {
       "get": {
         "summary": "Read Work",
@@ -205,7 +234,7 @@
     "/api/licensing/works/{slug}/agreement": {
       "post": {
         "summary": "Read Agreement",
-        "description": "The agreement as it would be sold to this buyer, and its hash; 409\n`licensing.unavailable` for a license that can't be bought now.",
+        "description": "The agreement as it would be sold to this buyer, its hash, and the price\nit was written with; 409 `licensing.unavailable` for a license that can't be\nbought now.",
         "operationId": "read_agreement_api_licensing_works__slug__agreement_post",
         "parameters": [
           {
@@ -2799,15 +2828,26 @@
           "hash": {
             "type": "string",
             "title": "Hash"
+          },
+          "price": {
+            "type": "integer",
+            "title": "Price"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "text",
-          "hash"
+          "hash",
+          "price",
+          "currency"
         ],
-        "title": "Agreement"
+        "title": "Agreement",
+        "description": "The words a buyer accepts, and the price they were written with."
       },
       "AgreementIn": {
         "properties": {
@@ -3026,6 +3066,64 @@
         ],
         "title": "BeatCheckoutStarted"
       },
+      "BeatFilters": {
+        "properties": {
+          "genres": {
+            "items": {
+              "$ref": "#/components/schemas/BeatTerm"
+            },
+            "type": "array",
+            "title": "Genres"
+          },
+          "moods": {
+            "items": {
+              "$ref": "#/components/schemas/BeatTerm"
+            },
+            "type": "array",
+            "title": "Moods"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keys"
+          },
+          "bpm_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpm Min"
+          },
+          "bpm_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpm Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "genres",
+          "moods",
+          "keys",
+          "bpm_min",
+          "bpm_max"
+        ],
+        "title": "BeatFilters",
+        "description": "What the beats for sale can be found by: each is one a beat has."
+      },
       "BeatOffer": {
         "properties": {
           "key": {
@@ -3066,6 +3164,10 @@
           "available": {
             "type": "boolean",
             "title": "Available"
+          },
+          "testable": {
+            "type": "boolean",
+            "title": "Testable"
           }
         },
         "additionalProperties": false,
@@ -3076,10 +3178,11 @@
           "price",
           "files",
           "exclusive",
-          "available"
+          "available",
+          "testable"
         ],
         "title": "BeatOffer",
-        "description": "A license as this beat sells it; `available` false when it can't be bought now."
+        "description": "A license as this beat sells it; `available` false when it can't be bought\nnow. `testable` is true when all that's in the way is that the store isn't\nopen: payments still takes staff's own test order then."
       },
       "BeatPage": {
         "properties": {

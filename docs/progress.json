@@ -177,7 +177,7 @@
       "name": "Vibrant Mindz site, after launch",
       "goal": "The beat store and the apparel designer.",
       "items": [
-        {"name": "Step 6: licensing, the beat store", "status": "next", "prs": [319, 327, 342], "decisions": ["0118"], "note": "The owner, 2026-12-28: three licenses with no limits on use. 0.1.0 is the backend and 0.1.1 the admin's pages; the public's (0.1.3) follow, and nothing sells until a lawyer's agreements are in"},
+        {"name": "Step 6: licensing, the beat store", "status": "next", "prs": [319, 327, 342, 350], "decisions": ["0118"], "note": "The owner, 2026-12-28: three licenses with no limits on use. 0.1.0 is the backend, 0.1.1 the admin's pages and 0.1.3 the public's; nothing sells until a lawyer's agreements are in"},
         {"name": "Step 7: print on demand, the apparel designer", "status": "todo"},
         {"name": "pages: VybeSite's builder, its sections, designs and layout", "status": "todo", "note": "the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md)"}
       ]

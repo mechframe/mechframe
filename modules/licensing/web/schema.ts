@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/licensing/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Filters
+         * @description The genres, moods, keys and tempos the beats for sale have, to choose from.
+         */
+        get: operations["read_filters_api_licensing_filters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/licensing/works/{slug}": {
         parameters: {
             query?: never;
@@ -55,8 +75,9 @@ export interface paths {
         put?: never;
         /**
          * Read Agreement
-         * @description The agreement as it would be sold to this buyer, and its hash; 409
-         *     `licensing.unavailable` for a license that can't be bought now.
+         * @description The agreement as it would be sold to this buyer, its hash, and the price
+         *     it was written with; 409 `licensing.unavailable` for a license that can't be
+         *     bought now.
          */
         post: operations["read_agreement_api_licensing_works__slug__agreement_post"];
         delete?: never;
@@ -886,12 +907,19 @@ export interface components {
             /** Items */
             items: components["schemas"]["AdminTier"][];
         };
-        /** Agreement */
+        /**
+         * Agreement
+         * @description The words a buyer accepts, and the price they were written with.
+         */
         Agreement: {
             /** Text */
             text: string;
             /** Hash */
             hash: string;
+            /** Price */
+            price: number;
+            /** Currency */
+            currency: string;
         };
         /** AgreementIn */
         AgreementIn: {
@@ -956,8 +984,26 @@ export interface components {
             url: string;
         };
         /**
+         * BeatFilters
+         * @description What the beats for sale can be found by: each is one a beat has.
+         */
+        BeatFilters: {
+            /** Genres */
+            genres: components["schemas"]["BeatTerm"][];
+            /** Moods */
+            moods: components["schemas"]["BeatTerm"][];
+            /** Keys */
+            keys: string[];
+            /** Bpm Min */
+            bpm_min: number | null;
+            /** Bpm Max */
+            bpm_max: number | null;
+        };
+        /**
          * BeatOffer
-         * @description A license as this beat sells it; `available` false when it can't be bought now.
+         * @description A license as this beat sells it; `available` false when it can't be bought
+         *     now. `testable` is true when all that's in the way is that the store isn't
+         *     open: payments still takes staff's own test order then.
          */
         BeatOffer: {
             /** Key */
@@ -972,6 +1018,8 @@ export interface components {
             exclusive: boolean;
             /** Available */
             available: boolean;
+            /** Testable */
+            testable: boolean;
         };
         /** BeatPage */
         BeatPage: {
@@ -1442,6 +1490,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_filters_api_licensing_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeatFilters"];
                 };
             };
             /** @description A problem (RFC 9457) */
