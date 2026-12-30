@@ -161,6 +161,7 @@ KERNEL_PAGES: tuple[KernelPage, ...] = (
     KernelPage("/admin/activity", "Activity", "admin"),
     KernelPage("/admin/moderation", "Moderation queue", "admin"),
     KernelPage("/admin/moderation/log", "Moderation log", "admin"),
+    KernelPage("/admin/trash", "Trash", "admin"),
     KernelPage("/admin/settings", "Settings", "admin"),
     KernelPage("/admin/settings/features", "Features", "admin"),
     KernelPage("/admin/settings/system", "System", "admin"),

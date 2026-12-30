@@ -19,6 +19,7 @@ import "./admin.css";
 import { useEffect, useId, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
+import { useApiQuery } from "../api/client";
 import { useKernelSetup } from "../app/context";
 import { Skip } from "../app/frames";
 import { useSession } from "../session/session";
@@ -180,7 +181,10 @@ export function AdminFrame() {
   const entries = useSlot("nav.admin");
   const session = useSession();
   const can = session.status === "signed-in" ? session.can : () => false;
-  const groups = adminSidebar(entries, adminSections, can);
+  // Whether Trash is theirs is the server's to say: each kind of thing has its own permission to
+  // delete, and its owner's. Not said yet, or not read, it isn't named.
+  const trash = useApiQuery("get", "/api/kernel/admin/trash/kinds", {}, { enabled: session.status === "signed-in", staleTime: 5 * 60_000 });
+  const groups = adminSidebar(entries, adminSections, can, (trash.data?.kinds.length ?? 0) > 0);
   const location = useLocation();
   const { pathname } = location;
   const { group, item } = whereIs(groups, pathname);

@@ -3,7 +3,8 @@
  * entries grouped by `section` in `adminSections` order (sections it doesn't
  * list after, as they appear) and each section's pages in its `pages` order
  * (pages it doesn't list after, as they appear), then People and access, then
- * Settings. An entry with no section sits under Dashboard. The kernel's own
+ * Settings. An entry with no section sits under Dashboard, and Trash after
+ * them, for someone who may delete a thing it holds (decision 0134). The kernel's own
  * pages that belong to a module's section sit in it (`SECTIONED`): the
  * Moderation queue under Community (decision 0078). A group with nothing
  * the person may open isn't shown. The kernel's own carry the boards' icons (VM
@@ -63,16 +64,27 @@ function inOrder(items: SidebarItem[], pages: readonly string[]): SidebarItem[] 
   return [...listed, ...items.filter((each) => !pages.includes(each.to))];
 }
 
-/** The sidebar's groups, from the entries the person may see (`useSlot("nav.admin")`). */
+/** The kernel's Trash, in the unnamed group at the top (decision 0134). */
+const TRASH: SidebarItem = { label: "Trash", to: "/admin/trash", icon: "trash" };
+
+/**
+ * The sidebar's groups, from the entries the person may see (`useSlot("nav.admin")`).
+ * `trash`: whether there's a kind of thing they may delete, so Trash is theirs to open.
+ */
 export function adminSidebar(
   entries: readonly Placed<"nav.admin">[],
   sections: readonly AdminSection[],
   can: (permission: string) => boolean,
+  trash = false,
 ): SidebarGroup[] {
   const kernel = (items: KernelItem[]) =>
     items.filter((each) => each.permission === undefined || can(each.permission)).map(({ label, to }) => ({ label, to }));
   const top: SidebarGroup = {
-    items: [{ label: "Dashboard", to: "/admin", icon: "dashboard" }, ...entries.filter((entry) => entry.section === undefined).map(item)],
+    items: [
+      { label: "Dashboard", to: "/admin", icon: "dashboard" },
+      ...entries.filter((entry) => entry.section === undefined).map(item),
+      ...(trash ? [TRASH] : []),
+    ],
   };
   const named = new Map<string, SidebarItem[]>();
   for (const entry of entries) {

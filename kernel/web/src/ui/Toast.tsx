@@ -12,7 +12,9 @@
  *
  * `useToast()` gives `toast({tone, text})`; the provider is in every page's
  * tree (`KernelProviders`), and draws the notes at the end of the body. A note is for news only: anything the person must
- * act on belongs on the page.
+ * act on belongs on the page. What they may want to take back can sit in the note itself, as
+ * its `action` ("Undo", decision 0134): a button before its Close, which closes the note and
+ * gives the focus back the same way. A note with one stays `ACTION_TOAST_MS`, a little longer.
  *
  * While one of the kit's modal dialogs is open, the notes are drawn inside the one drawn
  * last, in two regions of its own: a modal dialog sits in the browser's top layer, which
@@ -40,16 +42,21 @@ import { watchTopDialog } from "./Dialog";
 import { Icon } from "./Icon";
 
 export type ToastTone = "success" | "danger" | "neutral";
+/** What a note offers to do about its own news: "Undo". Never the only way there. */
+export type ToastAction = { label: string; run: () => void };
 export type ToastNote = {
   tone?: ToastTone;
   text: string;
   /** Where focus goes when its Close is pressed, rather than nowhere once the note has gone. */
   returnTo?: RefObject<HTMLElement | null>;
+  action?: ToastAction;
 };
 type Shown = ToastNote & { id: number };
 
 /** How long a note shows, unless it's held. */
 export const TOAST_MS = 8000;
+/** How long one with an action does: long enough to read it and reach the button. */
+export const ACTION_TOAST_MS = 10_000;
 
 const ToastContext = createContext<((note: ToastNote) => void) | null>(null);
 
@@ -104,6 +111,7 @@ function Note({ note, onClose, home }: { note: Shown; onClose: (id: number) => v
   const urgent = note.tone === "danger";
   // Where the focus came into the note from, for its Close to give it back to in a dialog.
   const cameFrom = useRef<HTMLElement | null>(null);
+  const stays = note.action ? ACTION_TOAST_MS : TOAST_MS;
   useLayoutEffect(
     () =>
       home(note.id, place, urgent, () => {
@@ -115,11 +123,27 @@ function Note({ note, onClose, home }: { note: Shown; onClose: (id: number) => v
     if (held) return;
     const timer = setTimeout(() => {
       onClose(note.id);
-    }, TOAST_MS);
+    }, stays);
     return () => {
       clearTimeout(timer);
     };
-  }, [held, note.id, onClose]);
+  }, [held, note.id, onClose, stays]);
+  const leave = () => {
+    onClose(note.id);
+    const back = note.returnTo?.current;
+    if (back) {
+      back.focus();
+      return;
+    }
+    // In a dialog the focus would go with the note, to the page's body, which the dialog
+    // leaves inert (VM Website's KS13): back to where it came from in the dialog, else
+    // to its heading, which it focuses as it opens.
+    const dialog = place.closest("dialog");
+    if (!dialog) return;
+    const from = cameFrom.current;
+    if (from?.isConnected && dialog.contains(from)) from.focus();
+    else dialog.querySelector<HTMLElement>(".mf-dialog-title")?.focus();
+  };
   return createPortal(
     <div
       className={`mf-toast mf-toast--${note.tone ?? "neutral"}`}
@@ -140,26 +164,23 @@ function Note({ note, onClose, home }: { note: Shown; onClose: (id: number) => v
       }}
     >
       <span className="mf-toast-text">{note.text}</span>
+      {note.action ? (
+        <button
+          type="button"
+          className="mf-toast-action"
+          onClick={() => {
+            leave();
+            note.action?.run();
+          }}
+        >
+          {note.action.label}
+        </button>
+      ) : null}
       <button
         type="button"
         className="mf-toast-close"
         aria-label={`Close: ${note.text}`}
-        onClick={() => {
-          onClose(note.id);
-          const back = note.returnTo?.current;
-          if (back) {
-            back.focus();
-            return;
-          }
-          // In a dialog the focus would go with the note, to the page's body, which the dialog
-          // leaves inert (VM Website's KS13): back to where it came from in the dialog, else
-          // to its heading, which it focuses as it opens.
-          const dialog = place.closest("dialog");
-          if (!dialog) return;
-          const from = cameFrom.current;
-          if (from?.isConnected && dialog.contains(from)) from.focus();
-          else dialog.querySelector<HTMLElement>(".mf-dialog-title")?.focus();
-        }}
+        onClick={leave}
       >
         <Icon name="close" />
       </button>

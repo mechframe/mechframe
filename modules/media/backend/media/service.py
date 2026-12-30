@@ -14,6 +14,7 @@ import re
 import unicodedata
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -22,7 +23,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, storage
+from kernel import Problem, audit, revisions, storage
 from kernel import people as kernel_people
 from media import pictures
 from media.models import FILE_VERSIONS, MAX_FILENAME, MediaImage, MediaUse
@@ -263,6 +264,49 @@ async def uses_of(db: AsyncSession, image_id: uuid.UUID) -> list[MediaUse]:
     )
 
 
+#: Where a trashed thing is restored, or deleted forever.
+TRASH = "/admin/trash"
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where an image is, as the library shows it."""
+
+    label: str
+    link: str
+    #: The thing that places it is in the trash: its page is gone, and the image
+    #: waits for it (the kernel's hook 15).
+    in_trash: bool = False
+
+
+def _thing(owner: str) -> tuple[str, uuid.UUID] | None:
+    """The type and id an owner names, `blog.post:<id>`, or None for one named
+    another way."""
+    kind, _, ident = owner.partition(":")
+    try:
+        return kind, uuid.UUID(ident)
+    except ValueError:
+        return None
+
+
+async def places_of(db: AsyncSession, image_id: uuid.UUID) -> list[Place]:
+    """Each place that shows the image, and each thing in the trash that would."""
+    uses = await uses_of(db, image_id)
+    things = [_thing(each.owner) for each in uses]
+    held: set[tuple[str, uuid.UUID]] = set()
+    for kind in {thing[0] for thing in things if thing is not None}:
+        ids = [thing[1] for thing in things if thing is not None and thing[0] == kind]
+        held |= {(kind, each) for each in await revisions.trashed(db, kind, ids)}
+    return [
+        (
+            Place(f"{use.label}, in Trash", TRASH, in_trash=True)
+            if thing in held
+            else Place(use.label, use.link)
+        )
+        for use, thing in zip(uses, things, strict=True)
+    ]
+
+
 async def names(db: AsyncSession, people: set[uuid.UUID]) -> dict[uuid.UUID, str]:
     """The name each uploader goes by: their display name, else their address."""
     found = await kernel_people.by_ids(db, people)
@@ -270,7 +314,7 @@ async def names(db: AsyncSession, people: set[uuid.UUID]) -> dict[uuid.UUID, str
 
 
 def as_answer(
-    image: MediaImage, named: dict[uuid.UUID, str], uses: list[MediaUse] | None = None
+    image: MediaImage, named: dict[uuid.UUID, str], uses: list[Place] | None = None
 ) -> dict[str, Any]:
     shown: dict[str, Any] = {
         "id": str(image.id),
@@ -458,12 +502,17 @@ async def change(
 async def delete(db: AsyncSession, image_id: uuid.UUID, *, by: uuid.UUID | None) -> None:
     """The image gone, once nothing places it; its files after the commit."""
     image = await get(db, image_id, lock=True)
-    uses = await uses_of(db, image_id)
+    uses = await places_of(db, image_id)
     if uses:
         raise Problem(
             "media.in_use",
             409,
-            "That image is in use. Take it off those pages first.",
+            (
+                "Something in Trash still uses that image. Delete that forever first, or wait: "
+                "Trash lets go of it after 30 days."
+                if all(each.in_trash for each in uses)
+                else "That image is in use. Take it off those pages first."
+            ),
             extra={"uses": [{"label": each.label, "link": each.link} for each in uses]},
         )
     gone = keys(image)

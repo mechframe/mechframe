@@ -191,6 +191,11 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
             r"\bemail\.(Watch|Message|Ended|Standing|standing|retry|forget|about|skip_words|sends)\b"
         ),
     },
+    "0.1.0-dev.15": {
+        "decision 0134, versions and the trash": r"\bkernel import [^\n]*\brevisions\b|\brevisions\.\w+\(",
+        "decision 0134, the versions in an editor": r"<History\b",
+        "decision 0134, a note's Undo": r"\baction:\s*\{\s*label\b|\buseTrashNote\b",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -205,6 +210,7 @@ BEFORE = {
     "0.1.0-dev.12": "0.1.0-dev.11",
     "0.1.0-dev.13": "0.1.0-dev.12",
     "0.1.0-dev.14": "0.1.0-dev.13",
+    "0.1.0-dev.15": "0.1.0-dev.14",
 }
 
 

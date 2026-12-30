@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithKernel } from "../../testing";
 import { Dialog } from "./Dialog";
-import { TOAST_MS, ToastProvider, useToast, type ToastNote } from "./Toast";
+import { ACTION_TOAST_MS, TOAST_MS, ToastProvider, useToast, type ToastNote } from "./Toast";
 
 function Sender({ note }: { note: ToastNote }) {
   const toast = useToast();
@@ -132,6 +132,54 @@ describe("toasts", () => {
     close.focus();
     fireEvent.click(close);
     expect(screen.getByRole("button", { name: "Draw a cover" })).toHaveFocus();
+  });
+
+  it("offers one thing to do about its news, which closes it and gives the focus back as Close does (decision 0134)", () => {
+    const run = vi.fn();
+    const opener = { current: null as HTMLButtonElement | null };
+    render(
+      <ToastProvider>
+        <button
+          type="button"
+          ref={(node) => {
+            opener.current = node;
+          }}
+        >
+          Delete
+        </button>
+        <Sender note={{ text: "Moved to Trash.", action: { label: "Undo", run }, returnTo: opener }} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const [undo, close] = within(screen.getByText("Moved to Trash.").closest(".mf-toast") as HTMLElement).getAllByRole("button");
+    expect([undo?.textContent, close?.getAttribute("aria-label")]).toEqual(["Undo", "Close: Moved to Trash."]);
+    undo?.focus();
+    fireEvent.click(undo as HTMLElement);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Moved to Trash.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveFocus();
+  });
+
+  it("stays 10 seconds with something to do, and while it's held", () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Sender note={{ text: "Moved to Trash.", action: { label: "Undo", run: () => undefined } }} />
+      </ToastProvider>,
+    );
+    const wait = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    wait(ACTION_TOAST_MS - 1);
+    fireEvent.focus(screen.getByRole("button", { name: "Undo" }));
+    wait(ACTION_TOAST_MS * 2);
+    expect(screen.getByText("Moved to Trash.")).toBeInTheDocument();
+    fireEvent.blur(screen.getByRole("button", { name: "Undo" }));
+    wait(ACTION_TOAST_MS);
+    expect(screen.queryByText("Moved to Trash.")).toBeNull();
   });
 
   it("does nothing outside a provider", () => {

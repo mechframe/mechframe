@@ -42,6 +42,10 @@ const STAFF: Readonly<Record<string, Words>> = {
   "kernel.writing_style.created": "Made a writing style",
   "kernel.writing_style.changed": "Changed a writing style",
   "kernel.writing_style.deleted": "Deleted a writing style",
+  "kernel.revision.restored": "Brought back an earlier version",
+  "kernel.trash.added": "Moved something to the trash",
+  "kernel.trash.restored": "Took something back out of the trash",
+  "kernel.trash.let_go": "Let something in the trash go for good",
   "kernel.seed.ran": "Loaded the seed data",
   "kernel.recovery.settled": "Put the site back from a copy",
   "kernel.moderation.dismissed": "Dismissed a report",
@@ -109,6 +113,7 @@ export const KINDS: readonly Kind[] = [
   { label: "Moderation", actions: ["kernel.moderation."] },
   { label: "Settings", actions: ["kernel.settings_saved", "auth.oauth_keys_saved", "auth.oauth_keys_removed", "kernel.module.", "kernel.job.", "kernel.seed.", "kernel.recovery.", "kernel.writing_style."] },
   { label: "Terms", actions: ["kernel.term."] },
+  { label: "Versions and trash", actions: ["kernel.revision.", "kernel.trash."] },
 ];
 
 function holds(kind: Kind, action: string): boolean {

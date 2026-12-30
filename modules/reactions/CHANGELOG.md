@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 (2026-12-30)
+
+- Changed: the weekly sweep leaves the reactions of a thing in Trash alone (the kernel's hook 15, decision 0134), so a post brought back has its own again. They go once it's let go. It requires the kernel `^0.1.0-dev.15`: run `mechframe upgrade kernel` first. No migration.
+
 ## 0.2.1 (2026-11-29)
 
 - A comment's heart to VM Website's Post board (its C11, comments 0.1.1): 0 14px, 14px words at 600 in the body's colour, the 1px line beside Reply and Report, a 16px icon, and the accent on hover; pressed, still the accent's ring and wash.

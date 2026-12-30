@@ -141,6 +141,20 @@ A term is `{id, vocabulary, slug, label, parent_id, position}`. A `slug` is lowe
 | `PATCH /api/kernel/admin/terms/{id}` | any of `{slug, label, parent_id, position}` | `kernel.taxonomy.manage`. 200, the term; `parent_id` null moves it to the top. 404 `kernel.term_not_found`; 409 `kernel.term_exists`; 422 `kernel.invalid_request`, a parent under the term itself among them. Audited as `kernel.term.changed` with the fields' names |
 | `DELETE /api/kernel/admin/terms/{id}` | | `kernel.taxonomy.manage`. 204, the term and its links gone. 404 `kernel.term_not_found`; 409 `kernel.term_has_children` while terms sit under it. Audited as `kernel.term.deleted` |
 
+## Versions and the trash (kernel.revisions, decision 0134, hook 15)
+
+Of the things modules' staff write, by `type` (`blog.post`): a type no module on gives is 404. Each type names the permission that edits it and the one that deletes it, and may name one that's enough for a thing of the person's own; anything else is 403 `kernel.forbidden`.
+
+| Method and path | Body | Answer |
+| --- | --- | --- |
+| `GET /api/kernel/admin/revisions?type=&id=&cursor=&limit=` | | The type's `edit`. 200 `{"items": [{id, number, at, by, too_big, now}], "live", "next_cursor"}`, newest first, `limit` 1 to 50 (20): `now` marks the version the thing reads as, `live` says the site shows the thing, `by` is a name or null. 404 `kernel.revision_not_found` for no such thing |
+| `GET /api/kernel/admin/revisions/{id}` | | The type's `edit`. 200 `{id, number, at, by, too_big, live, "changes": [{key, label, then, now}]}`: each field that reads differently now, in words, in the editor's order. 404 as above |
+| `POST /api/kernel/admin/revisions/{id}/restore` | `{version}`, the thing's as the editor has it | The type's `edit`. 200 `{version, left_out}`: that version saved over the thing, as a new version; `left_out` names what couldn't come back. The module's own 409 when somebody saved it meanwhile, its own 422; 409 `kernel.revision_too_big` for one over 1 MiB. Audited as `kernel.revision.restored` |
+| `GET /api/kernel/admin/trash?cursor=&limit=&type=&thing=` | | Any type's `delete`, showing only those types. 200 `{"items": [{id, type, label, thing_id, title, at, until, by}], "next_cursor"}`, newest first, `limit` 1 to 100 (50); `type` and `thing` ask for one |
+| `GET /api/kernel/admin/trash/kinds` | | Signed in. 200 `{"kinds": [{type, label}]}`: the types this person may delete, empty when there are none |
+| `POST /api/kernel/admin/trash/{id}/restore` | | The type's `delete`. 200 `{type, label, thing_id, title, link, version, left_out}`: the thing back as a draft with its old id; `link` is its editor. 404 `kernel.trash_not_found` once somebody restored it or it's gone. Audited as `kernel.trash.restored` |
+| `DELETE /api/kernel/admin/trash/{id}` | | The type's `delete`. 204: it and its versions gone for good. 404 as above. Audited as `kernel.trash.let_go` |
+
 ## The AI's writing help (kernel.ai, decision 0058)
 
 Every task's body has `what` (the editor's label, 1 to 80 characters) and an optional `style_id` (a writing style's id; absent or null is the house style). Every task shares one budget a person, AI_RATE_LIMIT (20 an hour by default; then 429 `kernel.rate_limited`), counted after the permission check. Without a key a task answers 503 `kernel.ai_off`, and with a saved key that can't be opened 503 `kernel.ai_key_unreadable`; Anthropic's refusal, a cut-off or a timeout is 502 `kernel.ai_failed` with a plain sentence. A `style_id` no style has is 404 `kernel.writing_style_not_found`. A style is `{id, version, name, description, voice_rules, avoid, samples, created_by_id, updated_by_id, created_at, updated_at}`, `avoid` one phrase a line. The key and the writing rules are saved through `PUT /api/kernel/admin/settings/kernel.ai` (`api_key`, a secret) and `/kernel.writing`.
@@ -245,7 +259,9 @@ Mounted by the harness only when `HARNESS_TEST_SUPPORT=1`, so the contract suite
 | `GET /api/probe/notes/{slug}` | 200 `{slug, title, published_at, terms: [{vocabulary, slug, label}]}` for a published note, else 404 `probe.note_not_found`. Its public page is `/probe/notes/{slug}`, listed in `sitemap.xml` while it's published |
 | `PUT /api/probe/notes/{id}/terms` | `{vocabulary, slugs}`, `topics` or `tags`: 200 `{"terms": [{vocabulary, slug, label}]}`, the note's terms in that vocabulary set to exactly those (hook 2, taxonomy) |
 | `GET /api/probe/notes?vocabulary=&term=` | 200 `{"items": [slugs]}`, the published notes holding the term |
-| `DELETE /api/probe/notes/{id}` | 204: the note and its terms' links gone |
+| `GET /api/probe/admin/notes/{id}` | `kernel.ai.write`: 200 `{id, slug, title, body, version, live}`, the note as its editor at `/admin/probe/{id}` reads it (`harness/web/src/probe.tsx`); 404 `probe.note_not_found` |
+| `PUT /api/probe/notes/{id}` | `{version, slug, title, body?}`: 200 `{"version"}`, the note saved and kept as a version (hook 15, decision 0134); 409 `probe.note_changed` when it was saved since `version` |
+| `DELETE /api/probe/notes/{id}` | 204: the note and its terms' links gone, and the note held in the trash (hook 15). What its delete puts off until it's let go is the ways in to the probe's thing `note-{id}`; a note titled `explode` raises there |
 | `PUT /api/probe/things/{id}/grants` | `{user_id}` or `{email}`: 204, a way in to the probe's thing `id` for that account, or for that address (kept by address, as a guest's purchase is); 422 `probe.grant_one` for both or neither (hook 9, decision 0052) |
 | `GET /api/probe/things/{id}` | 200 `{thing, reason}` for an owner (reason `owner`) or whoever the probe's source grants (`probe grant`); 401 `kernel.not_signed_in` signed out, 403 `kernel.no_access` otherwise. The id `explode` makes the source raise: no grant, never a 500 (`require_access`, hook 9) |
 | `GET /api/probe/previews/{thing}` | The same lock, for those who manage it: a holder of `kernel.settings.manage` passes too (reason `permission`); 403 `kernel.no_access` for an editor or a member with no grant |

@@ -30,7 +30,7 @@ Use it when readers should react to posts, tracks or artwork with one press, and
   - Adding and taking back share one budget, `REACTIONS_RATE_LIMIT` (60 a minute by default), per account.
 - **Slot:** `content.reactions`, the row (`ReactionRow`).
 - **Table:** `reactions_reaction`, migration `reactions_0001` on the branch `reactions`, one row for each person's reaction to a thing, unique by thing, person and key.
-- **Job:** `reactions.sweep`, Sundays at 03:40 UTC: the reactions of things that are gone are deleted. A thing that's only hidden keeps them, and a type whose module is off is skipped.
+- **Job:** `reactions.sweep`, Sundays at 03:40 UTC: the reactions of things that are gone are deleted. A thing that's only hidden, or in Trash, keeps them, and a type whose module is off is skipped.
 - **Hooks:** export and erase (a person's reactions listed; erase deletes them, and the counts go down).
 - **Settings:** the section `reactions`, its one field `palette`.
 - **Variables:** `REACTIONS_RATE_LIMIT` (`docs/HOST-VARIABLES.md`).

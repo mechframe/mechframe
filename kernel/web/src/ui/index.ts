@@ -62,7 +62,7 @@ export type { Column, TableProps } from "./Table";
 export { Tabs } from "./Tabs";
 export type { TabItem, TabsProps } from "./Tabs";
 export { ToastProvider, useToast } from "./Toast";
-export type { ToastNote, ToastTone } from "./Toast";
+export type { ToastAction, ToastNote, ToastTone } from "./Toast";
 export { UnsavedDialog } from "./UnsavedDialog";
 export type { UnsavedDialogProps } from "./UnsavedDialog";
 export { useLeaveGuard, useUnsavedGuard } from "./unsaved";

@@ -503,3 +503,79 @@ class Upload(Base):
     #: When `finish` or `cancel` spent it: no more finishing, and its link's
     #: file is the prune's.
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+
+class Revision(Base):
+    """A thing staff wrote as one save left it (kernel.revisions, decision
+    0134, hook 15): its type and id, a number of its own from 1, and the
+    fields its editor saves. `fields` is null for a version too big to keep.
+    `live` says whether the site showed it when it was saved; `owner_id` is
+    the account the thing was, such as a profile's member, whose erasure
+    takes its versions with it."""
+
+    __tablename__ = "kernel_revision"
+    __table_args__ = (
+        UniqueConstraint("type", "thing_id", "number"),
+        CheckConstraint("number > 0", name="number_positive"),
+        Index("ix_kernel_revision_owner_id", "owner_id"),
+        Index("ix_kernel_revision_by_id", "by_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    #: `<module id>.<name>`, as `blog.post`.
+    type: Mapped[str] = mapped_column(String(80))
+    thing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    number: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(300))
+    #: none_as_null: too big to keep is SQL's NULL, never JSON's null.
+    fields: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    live: Mapped[bool] = mapped_column(Boolean)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+    )
+    #: Who saved it: null for what stood before anyone was asked, and once
+    #: that account is gone.
+    by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+    )
+    #: Its first save, from which one person's saves are one version for 10
+    #: minutes, and its last.
+    began_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Trash(Base):
+    """A thing staff deleted, held until `until` (kernel.revisions, decision
+    0134, hook 15). Its module's rows are gone; `fields` is what its editor
+    saved and `aside` what else making it again needs (when it first went
+    live), so nothing that reads the module's tables has to know. `holds`
+    names it and each thing in it another module may keep something about,
+    as `<type>:<id>`: a release and its tracks."""
+
+    __tablename__ = "kernel_trash"
+    __table_args__ = (
+        UniqueConstraint("type", "thing_id"),
+        Index("ix_kernel_trash_until", "until"),
+        Index("ix_kernel_trash_at", "at", "id"),
+        Index("ix_kernel_trash_holds", "holds", postgresql_using="gin"),
+        Index("ix_kernel_trash_owner_id", "owner_id"),
+        Index("ix_kernel_trash_by_id", "by_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    type: Mapped[str] = mapped_column(String(80))
+    thing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    title: Mapped[str] = mapped_column(String(300))
+    fields: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    aside: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    holds: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    #: Whether the site showed it when it was deleted.
+    live: Mapped[bool] = mapped_column(Boolean)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+    )
+    by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
