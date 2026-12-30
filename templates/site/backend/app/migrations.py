@@ -9,6 +9,10 @@ revision carries its id and depends on the kernel's. `version_locations` lists
 deploy goes live (README.md, "Deploying"). It stops before a migration marked
 `destructive = True` whose branch is already in the database, until the owner
 names it with `--confirm-destructive` (`kernel.migrate`, decision 0049).
+
+`migrations/ahead.json` is there only while the site is back on the version
+before an update that went wrong: it names that update's migrations, which the
+database keeps (decision 0131). The nightly update writes it, and takes it away.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from kernel import migrate
 
 MIGRATIONS = BACKEND / "migrations"
 SCRIPT_LOCATION = BACKEND / "alembic"
+AHEAD = MIGRATIONS / "ahead.json"
 
 
 def migration_dirs() -> list[str]:
@@ -58,6 +63,7 @@ def config(database_url: str | None = None) -> Config:
     cfg.set_main_option("path_separator", "os")
     cfg.set_main_option("version_locations", _ini(os.pathsep.join(migration_dirs())))
     cfg.set_main_option("sqlalchemy.url", _ini(url))
+    cfg.set_main_option(migrate.AHEAD, _ini(str(AHEAD)))
     return cfg
 
 
