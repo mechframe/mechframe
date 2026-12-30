@@ -1,7 +1,7 @@
 {
   "id": "licensing",
   "name": "Licensing",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "commerce",
   "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",
@@ -82,7 +82,17 @@
     "api": "/api/licensing",
     "public": [],
     "member": [],
-    "admin": []
+    "admin": [
+      "/admin/licensing/beats",
+      "/admin/licensing/beats/:id",
+      "/admin/licensing/tiers",
+      "/admin/licensing/agreements",
+      "/admin/licensing/agreements/:key",
+      "/admin/licensing/licenses",
+      "/admin/licensing/licenses/:id",
+      "/admin/licensing/requests",
+      "/admin/licensing/requests/:id"
+    ]
   },
   "tables": [
     "licensing_work",
@@ -108,7 +118,10 @@
       "auth.user.verified"
     ]
   },
-  "slots": [],
+  "slots": [
+    "nav.admin",
+    "admin.settings.section"
+  ],
   "bindings": [
     "web"
   ],

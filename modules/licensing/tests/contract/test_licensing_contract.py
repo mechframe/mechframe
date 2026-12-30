@@ -509,6 +509,17 @@ async def test_a_request_that_looks_like_spam_is_kept_and_tells_nobody(browser: 
     assert not [each for each in told if beat["title"] in each]
 
 
+@pytest.mark.parametrize("field", ["name", "company", "project", "budget", "message"])
+async def test_a_request_with_a_nul_is_refused_not_broken(browser: Browser, field: str) -> None:
+    """Postgres can't hold one, so past the body it was a 500 (#319 review)."""
+    await browser.ready()
+    beat = await browser.beat()
+    sent = request_for(beat["slug"], **{field: f"Harbour{chr(0)}Lights"})
+    asked = await browser.stranger().http.post(f"{API}/requests", json=sent)
+    assert asked.status_code == 422, asked.text
+    assert f"body.{field}" in asked.json()["errors"]
+
+
 async def test_a_request_needs_a_beat_for_sale(browser: Browser) -> None:
     await browser.ready()
     beat = await browser.beat(publish=False)
