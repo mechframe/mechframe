@@ -133,7 +133,7 @@ export default function Art() {
       {page.error ? <LoadError what="The Art page's words" error={page.error} onRetry={() => void page.refetch()} /> : null}
       {piece.data ? <Panel piece={piece.data} commission={commission} back={fromList} /> : null}
       {piece.error ? <LoadError what="The piece" error={piece.error} onRetry={() => void piece.refetch()} /> : null}
-      {pieces.error ? (
+      {pieces.error && !pieces.data ? (
         <LoadError what="The art" error={pieces.error} onRetry={() => void pieces.refetch()} />
       ) : cards.length ? (
         <>
@@ -144,7 +144,11 @@ export default function Art() {
               </li>
             ))}
           </ul>
-          {pieces.hasNextPage ? (
+          {pieces.isFetchNextPageError ? (
+            <LoadError what="The next pieces" error={pieces.error} onRetry={() => void pieces.fetchNextPage()} />
+          ) : pieces.error ? (
+            <LoadError what="The art" error={pieces.error} onRetry={() => void pieces.refetch()} />
+          ) : pieces.hasNextPage ? (
             <Button disabled={pieces.isFetchingNextPage} onClick={() => void pieces.fetchNextPage()}>
               Load more
             </Button>

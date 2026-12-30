@@ -100,6 +100,12 @@ A theme names these when it wants its own; the kernel, or the module that reads 
 | `ext.art-glow.outer` | The same glow, 60% of the way out | `color.focus` at 10% |
 | `ext.color-scheme` | The colour scheme the theme is drawn in, `light` or `dark`. The kit's date fields take it as their `color-scheme`, and Chromium draws their calendar icon for it: white lines for `dark`. A theme names `dark` when its `color.field` is dark, and a test holds Chromium's icon to 3:1 on that fill. The pop-up calendar, and what another browser draws, aren't tested | The page's own scheme, the browser's light one unless the site sets another: black lines in Chromium |
 | `ext.community-title.fit` | community's headings on a phone: how many of its own sizes "COMMUNITY" takes in the theme's display face, a number, 9.5 or less (on a phone, `9vw` beats the room from about 9.7 at 320px) | 7.5, the fallback fonts' |
+| `shadow.e2`, `shadow.e3` | The player's shadows: its bar, then its volume and its video box | None |
+| `shadow.lifted` | The shadow under community's cards and pickers, drawn over the page | `shadow.e3`, or none |
+| `color.wash` | What's behind one of community's actions while the pointer is on it | `color.neutral-tint` |
+| `radius.xs` | The corners of the player's playing bars | 6px |
+| `motion.slow` | One rise of the playing bars beside an embedded song | 360ms |
+| `motion.easing-in-out` | The pace of the playing bars, the player's and those | `ease-in-out` |
 
 ## Adding a theme
 

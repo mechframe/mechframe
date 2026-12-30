@@ -1,5 +1,11 @@
 # Changelog: embeds
 
+## 0.1.4
+
+- Fixed: the playlist's playing bars move in Vibrant Mindz, which names neither of the two motions the stylesheet read. Each has a fallback now, 360ms and `ease-in-out`. Reduced motion still stops them.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.3
 
 - `Embed` takes two more props, both optional (`dev plans/contracts/episodes.md` §2). `facade="always"` waits for a press on every page: without it, a visitor who has once allowed YouTube on the site gets the player, and YouTube's requests, with every later page. `poster` is the address of a picture of the site's own, drawn behind the facade's words. Nothing changes for a page that gives neither.

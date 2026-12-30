@@ -53,3 +53,16 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 - What a buyer is shown beside an agreement comes from the agreement's own answer (`stripe-shop-fulfillment`).
 - A dialog opened by a slow answer counts its turns, so a closed one stays closed (`verify-real-pass`).
 - A review bot's green check may be a skip: read which commit it reviewed (`git-and-ci-traps`).
+
+## Result (2026-12-30)
+
+The owner's yes came the same day ("Fix them next"), with three more VM Website found while drawing Undo and trash. Each was seen failing in a test before its fix; one PR, a commit for each. The checks moved the write-up:
+
+- **"Use theirs"** already closed the question when it was picked for every field. It stayed open when their words were typed into the form and Save was pressed: the same line, in the same four editors.
+- **Settings' choice** was missing in five sections, not six: social's saves alone and says so itself. Settings' own sentence beside the choice said to reload; it says to choose now. `tests/test_settings_sections.py` holds every section to it.
+- **"Load more"** took every row away and blamed the whole list in 34 of 42 lists. Five kept the rows and blamed the whole list, and three said nothing at all: Trash, an editor's History, and a conversation's Earlier messages. `tests/test_next_page_words.py` holds whatever asks for a next page.
+- **downloads'** part of the account did say when it failed. It was blank only while it loaded.
+- **`ONLY_IN_SOME`** is gone: a stylesheet reads only what every theme defines, or has a fallback.
+- **The three more:** an empty table's words touched a flush card's edge; the newsletter's five dialogs had their buttons the other way round; History's refusal said "Here is how it reads now." with nothing after it.
+
+**Seen, not touched:** contact's "Delete this message?" and media's delete dialogs have their buttons the other way round too. VM Website's boards draw those pages, so they wait for its measure. Blog's post editor scrolls 2 px sideways at 390 px, before these fixes and after.

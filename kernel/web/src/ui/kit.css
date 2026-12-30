@@ -240,6 +240,12 @@
     padding: 1.375rem 1.375rem 0.875rem;
   }
 
+  /* A flush card has no padding of its own, so what an empty table says keeps itself off the edge. */
+  .mf-card--flush > .mf-table-empty > :not(.mf-visually-hidden, .mf-table-caption) {
+    margin: 0;
+    padding: 1.5rem 1.375rem;
+  }
+
   .mf-card-head {
     display: flex;
     flex-wrap: wrap;
@@ -841,6 +847,10 @@
     width: 100%;
     border-collapse: collapse;
     font: var(--mf-type-small);
+  }
+
+  .mf-table-empty-words {
+    margin: 0;
   }
 
   .mf-table-caption {

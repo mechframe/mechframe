@@ -109,6 +109,61 @@
       "version": "0.1.3",
       "touches": ["design", "money"],
       "says": "The beat store opens to visitors: a Beats link in the site's menu, a page for every beat for sale, and buying a license through Stripe. Nothing sells until a lawyer's agreements are in use and the Marketplace is open."
+    },
+    {
+      "id": "2026-12-30-kernel-small-faults",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "In the admin, what an empty list says stands off its card's edge, where it touched it. When Show more fails, the rows stay and a note says what didn't come."
+    },
+    {
+      "id": "2026-12-30-campaigns-small-faults",
+      "module": "campaigns",
+      "version": "0.1.9",
+      "touches": ["design"],
+      "says": "The buttons in the newsletter's dialogs stand at the right with the way back first, as in every other dialog. When someone else saved the newsletter's settings first, Settings asks which values to keep."
+    },
+    {
+      "id": "2026-12-30-audio-player-small-faults",
+      "module": "audio-player",
+      "version": "0.1.3",
+      "touches": ["design"],
+      "says": "The player's playing bars move in every theme. In Vibrant Mindz they stood still. When someone else saved the player's settings first, Settings asks which values to keep."
+    },
+    {
+      "id": "2026-12-30-embeds-small-faults",
+      "module": "embeds",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "The playing bars beside an embedded song move in every theme. In Vibrant Mindz they stood still."
+    },
+    {
+      "id": "2026-12-30-community-small-faults",
+      "module": "community",
+      "version": "0.4.7",
+      "touches": ["design"],
+      "says": "In the light themes, community's actions have a tint behind them under the pointer, and in Machined Light its cards and pickers a shadow. In Vibrant Mindz nothing looks different. Earlier messages and More conversations say when they fail."
+    },
+    {
+      "id": "2026-12-30-shop-small-faults",
+      "module": "shop",
+      "version": "0.1.14",
+      "touches": [],
+      "says": "A product with more than 20 tags says so before it's saved, where the rest were dropped without a word. No price, order or payment changes."
+    },
+    {
+      "id": "2026-12-30-downloads-small-faults",
+      "module": "downloads",
+      "version": "0.1.12",
+      "touches": [],
+      "says": "The account's Downloads says it's loading while it is. What a purchase gives, and how often, stays the same."
+    },
+    {
+      "id": "2026-12-30-licensing-small-faults",
+      "module": "licensing",
+      "version": "0.1.4",
+      "touches": [],
+      "says": "When Load more fails in the beat store's admin lists, the rows stay and a note says what didn't come. Nothing about selling changes."
     }
   ]
 }

@@ -253,8 +253,8 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
       </div>
       <div className="mf-media-layout">
         <section aria-label="The videos" className="mf-media-library">
-          {listed.isError ? (
-            <LoadError what="the videos" error={listed.error} onRetry={() => void listed.refetch()} />
+          {listed.isError && !listed.data ? (
+            <LoadError what="The videos" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : list.loaded && items.length === 0 && uploads.length === 0 ? (
             <EmptyState title={q || onlyMissing ? "Nothing matches" : "No videos yet"}>
               {q || onlyMissing ? "Try other words, or clear the filter." : "Upload the first one: it's then here for every player."}
@@ -298,7 +298,11 @@ export function VideoTab({ uploads, tooLarge, selected, onSelect, held, onHold }
               ))}
             </ul>
           )}
-          {listed.hasNextPage ? (
+          {listed.isFetchNextPageError ? (
+            <LoadError what="The next videos" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+          ) : listed.error && listed.data ? (
+            <LoadError what="The videos" error={listed.error} onRetry={() => void listed.refetch()} />
+          ) : listed.hasNextPage ? (
             <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
               {listed.isFetchingNextPage ? "Loading…" : "Show more"}
             </Button>

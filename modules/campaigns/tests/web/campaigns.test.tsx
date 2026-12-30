@@ -256,6 +256,26 @@ describe("the Newsletter page", () => {
     expect(screen.getByRole("link", { name: "New email" })).toHaveAttribute("href", "/admin/campaigns/new");
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      "GET /api/campaigns/admin/emails": (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? emails({ next_cursor: "next" }) : up ? emails({ items: [{ id: ID, subject: "An older one", kind: "newsletter", status: "sent", sent_to: 3, when: "2026-11-01T09:00:00+00:00" }] }) : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/admin/campaigns", modules: [campaigns], session: sender });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The next emails couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByText("The new single")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("An older one")).toBeInTheDocument();
+    expect(screen.getByText("The new single")).toBeInTheDocument();
+    expect(screen.queryByText("The next emails couldn't be loaded.")).toBeNull();
+  });
+
   it("is on hold after a restore until someone presses Go on, told what to look at first", async () => {
     let held: string | null = "2026-12-28T08:15:00+00:00";
     const sent = routed({
@@ -519,6 +539,10 @@ describe("the email editor", () => {
     const { router } = renderApp({ path: `/admin/campaigns/${ID}`, modules: [campaigns], session: sender });
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     const asking = await screen.findByRole("dialog", { name: "Delete this draft?" });
+    // As every other dialog's: the way back first, then what it does, together at the right.
+    const keep = within(asking).getByRole("button", { name: "Keep it" });
+    expect(keep.nextElementSibling).toBe(within(asking).getByRole("button", { name: "Delete it" }));
+    expect(keep.parentElement).toHaveClass("mf-dialog-actions");
     expect(within(asking).getByText("It goes to Trash for 30 days, and can be brought back from there.")).toBeInTheDocument();
     await user.click(within(asking).getByRole("button", { name: "Delete it" }));
     expect(await screen.findByText("“Winter shows” moved to Trash.")).toBeInTheDocument();
@@ -625,6 +649,41 @@ describe("the Newsletter settings", () => {
     expect(await screen.findByText("Settings saved.")).toBeInTheDocument();
     const [put] = sentTo(sent, "PUT", "/api/kernel/admin/settings/campaigns");
     expect(put && (await json(put))).toEqual({ version: 2, changes: { send_per_hour: 200 } });
+  });
+
+  it("asks which to keep when someone else saved first, and saves the choice", async () => {
+    const form = (version: number, values: Record<string, unknown>): Answer => ({ status: 200, body: { version, values } });
+    const empty = { status: 200, body: { items: [], next_cursor: null, people: {} } };
+    const sent = routed({
+      "GET /api/kernel/admin/settings/kernel.site": form(1, { description: "", kind: "Organization", logo: "", card_image: "", same_as: [], llms_summary: "", ai_crawlers: "allow" }),
+      "GET /api/kernel/admin/settings/kernel.auth": form(0, { sign_up_mode: "closed" }),
+      "GET /api/kernel/admin/settings/campaigns": form(2, { signups_open: true, postal_address: "P.O. Box 12", footer_note: "", send_per_hour: 400 }),
+      "GET /api/kernel/admin/settings/kernel.site/history": empty,
+      "GET /api/kernel/admin/settings/kernel.auth/history": empty,
+      "GET /api/kernel/admin/settings/campaigns/history": empty,
+      "PUT /api/kernel/admin/settings/campaigns": problem(409, "kernel.settings_conflict", {
+        version: 3,
+        at: null,
+        conflicts: [{ field: "send_per_hour", yours: 200, theirs: 100 }],
+      }),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/settings", modules: [campaigns], session: sender });
+    const pace = await screen.findByRole("spinbutton", { name: "Emails an hour" });
+    await user.clear(pace);
+    await user.type(pace, "200");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    const field = within(asked).getByRole("group", { name: "Emails an hour" });
+    expect(field).toHaveTextContent("100");
+    await user.click(within(field).getByRole("radio", { name: "Keep mine" }));
+    await user.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(sentTo(sent, "PUT", "/api/kernel/admin/settings/campaigns")).toHaveLength(2);
+    });
+    const again = sentTo(sent, "PUT", "/api/kernel/admin/settings/campaigns")[1] as Request;
+    expect(await json(again)).toEqual({ version: 3, changes: { send_per_hour: 200 } });
   });
 });
 

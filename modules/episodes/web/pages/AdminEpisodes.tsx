@@ -92,7 +92,7 @@ export default function AdminEpisodes() {
           />
           <Button type="submit">Search</Button>
         </form>
-        {pages.error ? (
+        {pages.error && !pages.data ? (
           <LoadError what="The episodes" error={pages.error} onRetry={() => void pages.refetch()} />
         ) : pages.data ? (
           <>
@@ -106,7 +106,11 @@ export default function AdminEpisodes() {
               stacks
               empty={words ? `No episode's title has “${words}” in it.` : "No episodes yet. Add an episode puts up the first."}
             />
-            {pages.hasNextPage ? (
+            {pages.isFetchNextPageError ? (
+              <LoadError what="The next episodes" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+            ) : pages.error ? (
+              <LoadError what="The episodes" error={pages.error} onRetry={() => void pages.refetch()} />
+            ) : pages.hasNextPage ? (
               <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
                 {pages.isFetchingNextPage ? "Loading…" : "Load more"}
               </Button>

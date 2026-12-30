@@ -69,7 +69,7 @@ function Picker({ kinds, has, full, onAdd, onClose }: { kinds: readonly { type: 
           />
         </Field>
       </div>
-      {found.error ? (
+      {found.error && !found.data ? (
         <LoadError what="What there is to add" error={found.error} onRetry={() => void found.refetch()} inline />
       ) : items.length ? (
         <ul className="mf-roster-pick-list" aria-label="Things to add">
@@ -100,7 +100,11 @@ function Picker({ kinds, has, full, onAdd, onClose }: { kinds: readonly { type: 
         <p className="mf-roster-hint">Nothing live here{q.trim() ? " matches that" : " yet"}.</p>
       ) : null}
       {full ? <p className="mf-roster-hint">The page holds {String(MAX_WORK)}: remove something to add more.</p> : null}
-      {found.hasNextPage ? (
+      {found.isFetchNextPageError ? (
+        <LoadError what="The next ones" error={found.error} onRetry={() => void found.fetchNextPage()} inline />
+      ) : found.error && found.data ? (
+        <LoadError what="What there is to add" error={found.error} onRetry={() => void found.refetch()} inline />
+      ) : found.hasNextPage ? (
         <Button size="small" disabled={found.isFetchingNextPage} onClick={() => void found.fetchNextPage()}>
           Load more
         </Button>

@@ -19,7 +19,7 @@
   bottom: 0;
   border-radius: 0;
   border-width: 1px 0 0;
-  box-shadow: var(--mf-shadow-e2);
+  box-shadow: var(--mf-shadow-e2, none);
 }
 
 .mf-player-cover {
@@ -184,7 +184,7 @@
   background: var(--mf-color-surface-raised);
   border: 1px solid var(--mf-color-border);
   border-radius: var(--mf-radius-md);
-  box-shadow: var(--mf-shadow-e3);
+  box-shadow: var(--mf-shadow-e3, none);
 }
 
 .mf-player-queue {
@@ -229,7 +229,7 @@
   width: 3px;
   height: 40%;
   background: var(--mf-color-accent);
-  border-radius: var(--mf-radius-xs);
+  border-radius: var(--mf-radius-xs, 6px);
 }
 
 .mf-player-eq > span:nth-child(2) {
@@ -238,7 +238,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .mf-player-eq-on > span {
-    animation: mf-player-eq 0.9s var(--mf-motion-easing-in-out) infinite alternate;
+    animation: mf-player-eq 0.9s var(--mf-motion-easing-in-out, ease-in-out) infinite alternate;
   }
 
   .mf-player-eq-on > span:nth-child(2) {
@@ -289,7 +289,7 @@
   overflow: hidden;
   background: var(--mf-color-surface);
   border-radius: var(--mf-radius-md);
-  box-shadow: var(--mf-shadow-e3);
+  box-shadow: var(--mf-shadow-e3, none);
 }
 
 /* The Spotlight's layout under 600px: the cover and title, the waveform under them, then the controls. */

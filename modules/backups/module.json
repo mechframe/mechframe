@@ -1,7 +1,7 @@
 {
   "id": "backups",
   "name": "Backups",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "status": "experimental",
   "category": "admin",
   "summary": "Copies the database and files to a second store each night, encrypted, and tests every week that they restore.",

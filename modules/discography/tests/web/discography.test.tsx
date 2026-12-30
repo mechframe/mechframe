@@ -966,6 +966,29 @@ describe("the album editor", () => {
     expect(screen.getByRole("textbox", { name: "Summary" })).toHaveValue("Theirs.");
   });
 
+  it("closes the question once the words typed are the ones they saved, with nothing left to send", async () => {
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`PATCH ${ONE}`]: problem(409, "discography.changed", { release: full({ title: "Their title", version: 2 }) }),
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "My title");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    expect(await screen.findByRole("radio", { name: "Use theirs" })).toBeInTheDocument();
+
+    // Their words typed in the form instead, and its own Save.
+    await userEvent.clear(title);
+    await userEvent.type(title, "Their title");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByRole("radio", { name: "Use theirs" })).toBeNull();
+    });
+    expect(title).toHaveValue("Their title");
+  });
+
   it("keeps a field typed back to its saved value while the save waits, and asks about it", async () => {
     let answer: (value: Answer) => void = () => undefined;
     let patches = 0;
@@ -1033,6 +1056,26 @@ describe("the Tracks board", () => {
   const LIST = "GET /api/discography/admin/tracks";
   const TRACK = `/api/discography/admin/tracks/${T2}`;
   const silent = fullTrack({ id: T2, number: 2, title: "Pray For You", slug: "pray-for-you", audio: audio({ state: "none", plays_from: null, stream_url: null, duration_ms: null, master_name: null }) });
+
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      [LIST]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [track()], next_cursor: "next", total: 2, releases: 1 } } : up ? { status: 200, body: { items: [silent], next_cursor: null, total: 2, releases: 1 } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/admin/music/tracks", modules: [discography], session: editor });
+
+    await userEvent.click(await screen.findByRole("button", { name: "More tracks" }));
+    expect(await screen.findByText("The next tracks couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: track().title })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More tracks" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Pray For You" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: track().title })).toBeInTheDocument();
+    expect(screen.queryByText("The next tracks couldn't be loaded.")).toBeNull();
+  });
 
   it("filters, picks a track from the address, and saves its lyrics and credits", async () => {
     const sent = routed({
@@ -1200,6 +1243,29 @@ describe("the Tracks board", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("radio", { name: "Keep mine" })).toBeInTheDocument();
     expect(screen.getByText("Pray")).toBeInTheDocument();
+  });
+
+  it("closes a track's question once the words typed are the ones they saved, with nothing left to send", async () => {
+    routed({
+      [LIST]: { status: 200, body: { items: [silent], next_cursor: null, total: 1, releases: 1 } },
+      [`GET ${TRACK}`]: { status: 200, body: silent },
+      [`PATCH ${TRACK}`]: problem(409, "discography.changed", { track: { ...silent, title: "Pray", version: 2 } }),
+    });
+    renderApp({ path: `/admin/music/tracks?track=${T2}`, modules: [discography], session: editor });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "Pray For You (live)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("radio", { name: "Use theirs" })).toBeInTheDocument();
+
+    await userEvent.clear(title);
+    await userEvent.type(title, "Pray");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("radio", { name: "Use theirs" })).toBeNull();
+    });
+    expect(title).toHaveValue("Pray");
   });
 });
 

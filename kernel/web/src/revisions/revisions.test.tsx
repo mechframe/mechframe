@@ -157,13 +157,19 @@ describe("an editor's History", () => {
   });
 
   it("says in the dialog when someone saved meanwhile, and changes nothing", async () => {
-    answers({ [`POST ${REVISIONS}/${id(1)}/restore`]: problem(409, "blog.changed") });
+    // The server's own words, for an editor that draws theirs beside yours: nothing follows them here.
+    const refused = problem(409, "blog.changed");
+    refused.body = { ...(refused.body as object), detail: "Someone saved this post since you opened it. Here is how it reads now." };
+    answers({ [`POST ${REVISIONS}/${id(1)}/restore`]: refused });
     const onRestored = vi.fn();
     const user = editor({ onRestored });
     await user.click(screen.getByRole("button", { name: "History" }));
     await user.click(await screen.findByRole("button", { name: /Dec 11, 2026/ }));
     await user.click(await screen.findByRole("button", { name: "Bring back this version" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Refused.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Someone saved this since you opened it, so nothing was brought back. Reload the page to see how it reads now, then open History again.",
+    );
+    expect(screen.queryByText(/Here is how it reads now/)).toBeNull();
     expect(onRestored).not.toHaveBeenCalled();
   });
 
@@ -197,6 +203,28 @@ describe("an editor's History", () => {
     await user.click(await screen.findByRole("button", { name: /Dec 11, 2026/ }));
     expect(await screen.findByText("This version couldn't be loaded.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Bring back this version" })).toBeNull();
+  });
+
+  it("keeps the newest and says so when the older ones can't be read, and reads them again", async () => {
+    // Nothing was said at all: Show more came back as it was.
+    let up = false;
+    answers({
+      [`GET ${REVISIONS}`]: (request) =>
+        !new URL(request.url).searchParams.get("cursor")
+          ? { status: 200, body: { items: [row(4, { now: true })], live: true, next_cursor: "4" } }
+          : up
+            ? { status: 200, body: { items: [row(1)], live: true, next_cursor: null } }
+            : problem(500, "kernel.internal_error"),
+    });
+    const user = editor();
+    await user.click(screen.getByRole("button", { name: "History" }));
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The older versions couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByText("This is live")).toBeInTheDocument();
+    up = true;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /Dec 11, 2026/ })).toBeInTheDocument();
+    expect(screen.queryByText("The older versions couldn't be loaded.")).toBeNull();
   });
 
   it("reads the older ones when asked", async () => {

@@ -57,7 +57,7 @@ export function MemberPicker({ value, onPick }: MemberPickerProps) {
           }}
         />
       </Field>
-      {found.error ? (
+      {found.error && !found.data ? (
         <LoadError what="The members" error={found.error} onRetry={() => void found.refetch()} inline />
       ) : items.length ? (
         <fieldset className="mf-music-group">
@@ -95,7 +95,11 @@ export function MemberPicker({ value, onPick }: MemberPickerProps) {
       ) : found.data && !found.hasNextPage ? (
         <p className="mf-music-hint">{q.trim() ? "No member matches that." : "The site has no members yet."}</p>
       ) : null}
-      {found.hasNextPage ? (
+      {found.isFetchNextPageError ? (
+        <LoadError what="The next members" error={found.error} onRetry={() => void found.fetchNextPage()} inline />
+      ) : found.error && found.data ? (
+        <LoadError what="The members" error={found.error} onRetry={() => void found.refetch()} inline />
+      ) : found.hasNextPage ? (
         <div>
           <Button type="button" size="small" disabled={found.isFetchingNextPage} onClick={() => void found.fetchNextPage()}>
             Load more

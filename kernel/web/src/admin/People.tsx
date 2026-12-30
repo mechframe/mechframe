@@ -347,7 +347,7 @@ export default function People() {
         // The list still shows; Open waits for the roles (CodeRabbit on #85).
         <LoadError what="The roles" error={roles.error} onRetry={() => void roles.refetch()} inline />
       ) : null}
-      {pages.error ? (
+      {pages.error && !pages.data ? (
         <LoadError what="The people list" error={pages.error} onRetry={() => void pages.refetch()} />
       ) : pages.isPending ? null : (
         <Card flush>
@@ -359,7 +359,11 @@ export default function People() {
             rowKey={(person) => person.id}
             empty={<p className="mf-needs-clear">{q ? "No one's name or email holds that." : "No one has an account yet."}</p>}
           />
-          {pages.hasNextPage ? (
+          {pages.isFetchNextPageError ? (
+            <LoadError what="The next people" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+          ) : pages.error ? (
+            <LoadError what="The people list" error={pages.error} onRetry={() => void pages.refetch()} />
+          ) : pages.hasNextPage ? (
             <div className="mf-activity-more">
               <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
                 Show more

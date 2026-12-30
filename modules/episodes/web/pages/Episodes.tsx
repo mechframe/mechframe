@@ -19,7 +19,7 @@ export default function Episodes() {
     <div className="mf-episodes">
       <Seo title={site ? `Episodes · ${site.name}` : "Episodes"} description={site ? `Episodes from ${site.name}.` : "Episodes."} path={EPISODES} />
       <h1>Episodes</h1>
-      {pages.error ? (
+      {pages.error && !pages.data ? (
         <LoadError what="The episodes" error={pages.error} onRetry={() => void pages.refetch()} />
       ) : episodes.length ? (
         <>
@@ -30,7 +30,11 @@ export default function Episodes() {
               </li>
             ))}
           </ul>
-          {pages.hasNextPage ? (
+          {pages.isFetchNextPageError ? (
+            <LoadError what="The next episodes" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+          ) : pages.error ? (
+            <LoadError what="The episodes" error={pages.error} onRetry={() => void pages.refetch()} />
+          ) : pages.hasNextPage ? (
             <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
               {pages.isFetchingNextPage ? "Loading…" : "Load more"}
             </Button>

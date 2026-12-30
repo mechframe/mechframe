@@ -105,6 +105,24 @@ describe("the people list", () => {
     expect(asked).toEqual(["", "?cursor=next", "?q=bo"]);
   });
 
+  it("keeps the people shown when the next ones can't be read, says so, and reads them again", async () => {
+    // Every row went, and the page said the people list couldn't be loaded.
+    let up = false;
+    routedFetch({
+      ...BASE,
+      "GET /api/auth/admin/users": (request) =>
+        new URL(request.url).searchParams.get("cursor") !== "next" ? page([ANN], "next") : up ? page([CY]) : problem(500, "kernel.internal_error"),
+    });
+    const table = await opened();
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The next people couldn't be loaded.")).toBeInTheDocument();
+    expect(table.getAllByRole("row")).toHaveLength(2);
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await table.findByText("c3@site.test")).toBeInTheDocument();
+    expect(screen.queryByText("The next people couldn't be loaded.")).toBeNull();
+  });
+
   it("offers another try when the list can't be read", async () => {
     routedFetch({ ...BASE, "GET /api/auth/admin/users": problem(500, "kernel.internal_error") });
     renderApp({ path: "/admin/people", session: admin });

@@ -89,7 +89,17 @@ async function setAsidePage(cursor: string | null): Promise<Page<SetAsideAddress
   return data;
 }
 
-function More({ list }: { list: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => Promise<unknown> } }) {
+type MoreProps = {
+  list: Pick<ReturnType<typeof useList>, "error" | "hasNextPage" | "isFetchNextPageError" | "isFetchingNextPage" | "fetchNextPage" | "refetch">;
+  /** The list, and its next rows, as the note's subject when one couldn't be read. */
+  what: string;
+  next: string;
+};
+
+/** Beside a list: Show more, or what couldn't be read. The rows already here stay. */
+function More({ list, what, next }: MoreProps) {
+  if (list.isFetchNextPageError) return <LoadError what={next} error={list.error} onRetry={() => void list.fetchNextPage()} />;
+  if (list.error) return <LoadError what={what} error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.hasNextPage) return null;
   return (
     <Button size="small" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
@@ -135,7 +145,7 @@ const EMAIL_COLUMNS: readonly Column<CampaignEmailItem>[] = [
 
 function Emails() {
   const list = useList("emails", emailsPage);
-  if (list.error) return <LoadError what="The emails" error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.error && !list.data) return <LoadError what="The emails" error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return null;
   const rows = list.data.pages.flatMap((page) => page.items);
   return (
@@ -148,7 +158,7 @@ function Emails() {
         rowKey={(row) => row.id}
         empty={<EmptyState title="No emails yet">Write the first with New email.</EmptyState>}
       />
-      <More list={list} />
+      <More list={list} what="The emails" next="The next emails" />
     </div>
   );
 }
@@ -193,7 +203,7 @@ function Subscribers() {
     }
   };
 
-  if (list.error) return <LoadError what="The subscribers" error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.error && !list.data) return <LoadError what="The subscribers" error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return null;
   const rows = list.data.pages.flatMap((page) => page.items);
   const columns: readonly Column<Subscriber>[] = [
@@ -236,21 +246,21 @@ function Subscribers() {
         rowKey={(row) => row.id}
         empty={<EmptyState title="Nobody has signed up yet">Sign-ups from the site&rsquo;s forms show here.</EmptyState>}
       />
-      <More list={list} />
+      <More list={list} what="The subscribers" next="The next subscribers" />
       {asking?.kind === "remove" ? (
         <Dialog title={`Remove ${asking.row.email}?`} onClose={() => { setAsking(null); }}>
-          <p>For a person who asks to be forgotten. Their details go, and their address stays set aside so it&rsquo;s never emailed again.</p>
-          <div className="mf-newsletter-actions">
+          <p className="mf-dialog-lead">For a person who asks to be forgotten. Their details go, and their address stays set aside so it&rsquo;s never emailed again.</p>
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(null); }}>Keep them</Button>
             <Button variant="primary" disabled={busy} onClick={() => void act()}>
               Remove them
             </Button>
-            <Button onClick={() => { setAsking(null); }}>Keep them</Button>
           </div>
         </Dialog>
       ) : null}
       {asking?.kind === "set-aside" ? (
         <Dialog title={`Set ${asking.row.email} aside?`} onClose={() => { setAsking(null); }}>
-          <p>The address won&rsquo;t be emailed again. There&rsquo;s no undoing it.</p>
+          <p className="mf-dialog-lead">The address won&rsquo;t be emailed again. There&rsquo;s no undoing it.</p>
           <Field label="Why">
             <Select value={why} onChange={(event) => { setWhy(event.target.value === "unsubscribed" ? "unsubscribed" : "bounced"); }}>
               <option value="bounced">It bounced</option>
@@ -260,11 +270,11 @@ function Subscribers() {
           <Field label="Note" hint="Optional: what happened, for whoever reads the list later.">
             <Input value={detail} maxLength={300} onChange={(event) => { setDetail(event.target.value); }} />
           </Field>
-          <div className="mf-newsletter-actions">
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(null); }}>Cancel</Button>
             <Button variant="primary" disabled={busy} onClick={() => void act()}>
               Set it aside
             </Button>
-            <Button onClick={() => { setAsking(null); }}>Cancel</Button>
           </div>
         </Dialog>
       ) : null}
@@ -280,7 +290,7 @@ const ASIDE_COLUMNS: readonly Column<SetAsideAddress>[] = [
 
 function SetAside() {
   const list = useList("set-aside", setAsidePage);
-  if (list.error) return <LoadError what="The addresses set aside" error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.error && !list.data) return <LoadError what="The addresses set aside" error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return null;
   const rows = list.data.pages.flatMap((page) => page.items);
   const reads = list.data.pages[0]?.reads_bounces ?? true;
@@ -294,7 +304,7 @@ function SetAside() {
         rowKey={(row) => row.email}
         empty={<EmptyState title="Nothing set aside">Addresses that bounce, complain or unsubscribe show here.</EmptyState>}
       />
-      <More list={list} />
+      <More list={list} what="The addresses set aside" next="The next addresses" />
       <p className="mf-newsletter-quiet">These addresses are never emailed again, so the site&rsquo;s mail keeps reaching inboxes.</p>
       {reads ? null : (
         <p className="mf-newsletter-quiet">
@@ -337,14 +347,14 @@ function Held({ from }: { from: string }) {
       />
       {asking ? (
         <Dialog title="Let newsletters go out again?" onClose={() => { setAsking(false); }}>
-          <p>The site has forgotten what happened after {dayAndTime(from)}, so check two things first.</p>
-          <p>Anyone who unsubscribed after that is on the list again. Set aside the ones you know of.</p>
-          <p>A newsletter that went out after that may be a draft again. Delete it, so nobody gets it twice.</p>
-          <div className="mf-newsletter-actions">
+          <p className="mf-dialog-lead">The site has forgotten what happened after {dayAndTime(from)}, so check two things first.</p>
+          <p className="mf-dialog-lead">Anyone who unsubscribed after that is on the list again. Set aside the ones you know of.</p>
+          <p className="mf-dialog-lead">A newsletter that went out after that may be a draft again. Delete it, so nobody gets it twice.</p>
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(false); }}>Not yet</Button>
             <Button variant="primary" disabled={busy} onClick={() => void goOn()}>
               Go on
             </Button>
-            <Button onClick={() => { setAsking(false); }}>Not yet</Button>
           </div>
         </Dialog>
       ) : null}
@@ -423,7 +433,7 @@ export default function AdminNewsletter() {
             />
           </div>
         ) : null}
-        {first.error ? <LoadError what="The newsletter" error={first.error} onRetry={() => void first.refetch()} /> : null}
+        {first.error && !first.data ? <LoadError what="The newsletter" error={first.error} onRetry={() => void first.refetch()} /> : null}
         <Tabs
           label="Newsletter"
           selected={tab}

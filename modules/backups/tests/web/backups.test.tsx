@@ -235,6 +235,26 @@ describe("the copies", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    open({
+      [STATUS]: ok(status()),
+      [LIST]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? ok({ items: [copy()], next_cursor: "more" }) : up ? list(copy({ id: "2", started_at: "2029-11-30T08:15:00+00:00" })) : { status: 500, body: {} },
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The older copies couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getAllByRole("rowheader")[0] as HTMLElement).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("rowheader", { name: "Nov 30, 2029, 8:15 AM" })).toBeInTheDocument();
+    expect(screen.getAllByRole("rowheader")[0] as HTMLElement).toBeInTheDocument();
+    expect(screen.queryByText("The older copies couldn't be loaded.")).toBeNull();
+  });
+
   it("are said in words", () => {
     expect([0, 1, 5, 900 * 1024, 48 * 1024 ** 2, 2_148_128_510, 3 * 1024 ** 4].map(size)).toEqual([
       "0 bytes",

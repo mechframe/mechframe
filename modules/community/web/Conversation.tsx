@@ -103,6 +103,8 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   // The earlier pages loaded, apart from the newest: set by Earlier messages, the socket and a read again.
   const older = useQuery<Earlier | null>({ queryKey: keys.dmEarlier(id), queryFn: () => null, enabled: false });
   const [loading, setLoading] = useState(false);
+  /** Earlier messages that didn't come, and in which conversation. */
+  const [olderFailed, setOlderFailed] = useState<{ where: string; error: unknown } | null>(null);
   const [reply, setReply] = useState<{ id: string; message: MessageView } | null>(null);
 
   const gone = card.isError && card.error instanceof ApiProblem && card.error.status === 404;
@@ -138,6 +140,7 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
   const loadOlder = async () => {
     if (!before) return;
     setLoading(true);
+    setOlderFailed(null);
     try {
       const found = await readDms(id, before);
       client.setQueryData<Earlier | null>(keys.dmEarlier(id), (now) => {
@@ -145,6 +148,8 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
         const held = new Set(kept.map((each) => each.id));
         return { items: [...found.items.filter((each) => !held.has(each.id)), ...kept], before: found.before };
       });
+    } catch (error) {
+      setOlderFailed({ where: id, error });
     } finally {
       setLoading(false);
     }
@@ -198,6 +203,7 @@ export function Conversation({ id, verified, timedOut, status, artists, online, 
               {loading ? "Loading…" : "Earlier messages"}
             </Button>
           ) : null}
+          {before && olderFailed?.where === id ? <LoadError what="Earlier messages" error={olderFailed.error} onRetry={() => void loadOlder()} inline /> : null}
           {page.isError ? <LoadError what="The messages" error={page.error} onRetry={() => void page.refetch()} inline /> : null}
           {page.data && !items.length && !before ? <p className="mf-community-empty">{canWrite ? "No messages yet. Say hello." : "No messages yet."}</p> : null}
           <ul className="mf-community-messages" aria-label={name ? `Messages with ${name}` : "Messages"}>

@@ -174,6 +174,26 @@ describe("the list on the site", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      [PUBLIC]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [live()], next_cursor: "more" } } : up ? { status: 200, body: { items: [live({ id: "2", title: "Shortbread", path: "/episodes/shortbread" })], next_cursor: null } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/episodes", modules: [episodes] });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("The next episodes couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Banana bread/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: /^Shortbread/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Banana bread/ })).toBeInTheDocument();
+    expect(screen.queryByText("The next episodes couldn't be loaded.")).toBeNull();
+  });
+
   it("says when there's nothing yet, and when the site can't say", async () => {
     routed({ [PUBLIC]: { status: 200, body: { items: [], next_cursor: null } } });
     const first = renderApp({ path: "/episodes", modules: [episodes] });
@@ -428,6 +448,30 @@ describe("the editor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Another episode has that address.")).toBeInTheDocument();
     expect(address).toBeInvalid();
+  });
+
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    const types = [{ type: "probe.note", label: "Notes" }];
+    let up = false;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: episode() },
+      [ABOUT]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { types, items: [NOTE], next_cursor: "next" } } : up ? { status: 200, body: { types, items: [{ ...NOTE, id: "2", title: "A plan" }], next_cursor: null } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: `/admin/episodes/${ID}`, modules: [episodes], session: editor });
+    await userEvent.click(await screen.findByRole("button", { name: "Choose what it's about" }));
+    const picker = within(await screen.findByRole("dialog", { name: "What's it about?" }));
+
+    await userEvent.click(await picker.findByRole("button", { name: "Load more" }));
+    expect(await picker.findByText("The next ones couldn't be loaded.")).toBeInTheDocument();
+    expect(picker.getByRole("button", { name: "Choose Banana bread" })).toBeInTheDocument();
+    expect(picker.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(picker.getByRole("button", { name: "Try again" }));
+    expect(await picker.findByRole("button", { name: "Choose A plan" })).toBeInTheDocument();
+    expect(picker.getByRole("button", { name: "Choose Banana bread" })).toBeInTheDocument();
+    expect(picker.queryByText("The next ones couldn't be loaded.")).toBeNull();
   });
 
   it("picks what it's about from the site's own things, and sends its id alone", async () => {

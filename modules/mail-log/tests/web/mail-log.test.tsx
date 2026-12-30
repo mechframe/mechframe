@@ -283,6 +283,25 @@ describe("the search", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    open({
+      [LIST]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? ok({ items: [mail()], next_cursor: "more" }) : up ? list(mail({ id: "2", address: "second@example.org" })) : { status: 500, body: {} },
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The older emails couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "tom@example.org" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("rowheader", { name: "second@example.org" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "tom@example.org" })).toBeInTheDocument();
+    expect(screen.queryByText("The older emails couldn't be loaded.")).toBeNull();
+  });
+
   it("says what the page is for while it's empty", async () => {
     open({ [LIST]: list(), [SUMMARY]: ok(summary({ months: [], kinds: [] })) });
     expect(await screen.findByText(/^No emails yet\./)).toBeInTheDocument();

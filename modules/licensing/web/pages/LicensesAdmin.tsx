@@ -104,7 +104,7 @@ export default function LicensesAdmin() {
       </form>
       <div className="mf-licensing-beside">
         <div className="mf-licensing-stack mf-licensing-picks">
-          {listed.error ? (
+          {listed.error && !listed.data ? (
             <LoadError what="The licenses" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
             <>
@@ -120,7 +120,11 @@ export default function LicensesAdmin() {
                   empty={<EmptyState title={q ? "No licenses match" : "No licenses yet"}>{q ? `Nothing matches “${q}”.` : "Each one shows here once someone buys a beat."}</EmptyState>}
                 />
               </Card>
-              {listed.hasNextPage ? (
+              {listed.isFetchNextPageError ? (
+                <LoadError what="The next licenses" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+              ) : listed.error ? (
+                <LoadError what="The licenses" error={listed.error} onRetry={() => void listed.refetch()} />
+              ) : listed.hasNextPage ? (
                 <div>
                   <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
                     Load more

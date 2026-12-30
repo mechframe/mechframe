@@ -1,5 +1,12 @@
 # Changelog: audio-player
 
+## 0.1.3
+
+- Fixed: when someone else saved the player's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.
+- Fixed: the playing bars move in every theme. The stylesheet read a motion that Vibrant Mindz doesn't name, so there the bars stood still, and shadows and a corner that some themes leave out. Each has a fallback now: no shadow, 6px, `ease-in-out`.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.2
 
 - The bar's and the dock's artist line, the dock's count, a track's note and the Player section's Loading line are the theme's small size, as the boards draw them. Their `font-size: var(--mf-type-small)` was invalid, since that token is a whole `font`, so they took the page's size (VM Website Dev 22's K12). The Loading line is in the font's own line in the admin, like the admin's hints.

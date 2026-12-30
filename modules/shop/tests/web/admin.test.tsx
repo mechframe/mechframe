@@ -6,7 +6,7 @@
  * the refund it asks about first and other modules' actions; and the rates.
  * Every answer comes from a fetch that answers by method and path.
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -251,6 +251,26 @@ describe("how the boards say things", () => {
 // --- Products ----------------------------------------------------------------------------------
 
 describe("Marketplace › Products", () => {
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      "GET /api/shop/admin/products": (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [row()], next_cursor: "next" } } : up ? { status: 200, body: { items: [row({ id: "2", title: "Night Drive" })], next_cursor: null } } : problem(500, "kernel.internal", "Broken."),
+    });
+    renderApp({ path: "/admin/shop/products", modules: [shop], session: owner });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("The next products couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Unified Vibration/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("row", { name: /Night Drive/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Unified Vibration/ })).toBeInTheDocument();
+    expect(screen.queryByText("The next products couldn't be loaded.")).toBeNull();
+  });
+
   it("lists the products as the board draws them, each opening its editor", async () => {
     routed({ "GET /api/shop/admin/products": { status: 200, body: { items: [row(), row({ id: "2", title: "Night Drive", status: "draft", handled_by: ["downloads"], ships: false, stock: null, available: null, variants: 1, category: null })], next_cursor: null } } });
     renderApp({ path: "/admin/shop/products", modules: [shop], session: owner });
@@ -666,6 +686,31 @@ describe("the product editor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Orders name this product: unpublish it instead.")).toBeInTheDocument();
+  });
+
+  it("says a product has too many tags, and saves none of them short", async () => {
+    // Every tag past the twentieth was dropped without a word, and "Saved." was said.
+    const sent = routed({
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product() },
+      [`PATCH /api/shop/admin/products/${P}`]: { status: 200, body: product({ version: 2 }) },
+      "POST /api/kernel/admin/terms": { status: 201, body: { id: "t1", vocabulary: "shop_tag", slug: "tag-1", label: "Tag 1", parent_id: null, position: 0 } },
+    });
+    renderApp({ path: `/admin/shop/products/${P}`, modules: [shop], session: owner });
+
+    const tags = await screen.findByRole("textbox", { name: /^Tags/ });
+    const twenty = Array.from({ length: 20 }, (_, at) => `Tag ${String(at + 1)}`);
+    fireEvent.change(tags, { target: { value: [...twenty, "Signed", "Rare"].join(", ") } });
+    const save = screen.getByRole("button", { name: "Save" });
+    await userEvent.click(save);
+    expect(tags).toHaveAccessibleDescription(/A product has 20 tags at most: take 2 off\./);
+    expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(0);
+
+    fireEvent.change(tags, { target: { value: twenty.join(", ") } });
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(1);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH"))).toEqual({ version: 1, tags: twenty.map((tag) => tag.toLowerCase().replace(" ", "-")) });
   });
 
   it("sends a deleted product to Trash, with Undo in the note (hook 15)", async () => {

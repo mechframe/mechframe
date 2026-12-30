@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9 (2026-12-30)
+
+- Fixed: when someone else saved the newsletter's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.
+- Fixed: when **Show more** fails, in Emails, Subscribers and Set aside, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- Changed: the buttons of the module's five dialogs (Delete this draft?, Send it now?, Remove, Set aside, Let newsletters go out again?) stand as every other dialog's do: at the right, the way back first. They stood at the left, the other way round.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.8 (2026-12-30)
 
 - Added: **History** in an unsent email's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the module's own save, so it's checked as any save is and can itself be undone. On a scheduled email it changes what goes out, as a save there does; one that's sending or sent takes none back.

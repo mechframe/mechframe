@@ -248,6 +248,26 @@ describe("the library's pages", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      [LIST]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [DOOR], next_cursor: "page-2", missing_alt: 1 } } : up ? { status: 200, body: { items: [OLDER], next_cursor: null, missing_alt: 1 } } : problem(500, "kernel.internal"),
+    });
+    renderWithKernel(<AdminMedia />, { path: "/admin/media", session: staff });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The next images couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /door\.png/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /An older one/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /door\.png/ })).toBeInTheDocument();
+    expect(screen.queryByText("The next images couldn't be loaded.")).toBeNull();
+  });
+
   it("lets the picker reach the older images and find one by its words", async () => {
     const sent = routed(paged());
     renderWithKernel(<ImagePicker title="Choose" onPick={vi.fn()} onClose={vi.fn()} />, { session: staff });

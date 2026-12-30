@@ -379,6 +379,32 @@ describe("the editor", () => {
     expect(called(sent, "GET", ABOUT)).toHaveLength(0);
   });
 
+  it("keeps the dishes and says so when the next page can't be read, and reads it again", async () => {
+    const types = [{ type: "dishes.version", label: "Dish versions" }];
+    let up = false;
+    routed({
+      [`GET ${LIST}`]: { status: 200, body: pickers(picker()) },
+      [`GET ${ABOUT}`]: (request) =>
+        !new URL(request.url).searchParams.get("cursor")
+          ? { status: 200, body: { types, items: [THING], next_cursor: "next" } }
+          : up
+            ? { status: 200, body: { types, items: [{ ...THING, id: "2", title: "Rye tart" }], next_cursor: null } }
+            : problem(500, "kernel.internal"),
+    });
+    edit();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Oat base" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^(Change what|Say which one) Oat base is$/ }));
+    const things = within(screen.getByRole("dialog"));
+    await userEvent.click(await things.findByRole("button", { name: "Load more" }));
+    expect(await things.findByText("The next ones couldn't be loaded.")).toBeInTheDocument();
+    expect(things.getByRole("button", { name: "Choose Oat tart" })).toBeInTheDocument();
+
+    up = true;
+    await userEvent.click(things.getByRole("button", { name: "Try again" }));
+    expect(await things.findByRole("button", { name: "Choose Rye tart" })).toBeInTheDocument();
+    expect(things.queryByText("The next ones couldn't be loaded.")).toBeNull();
+  });
+
   it("moves and removes choices, and marks what's wrong before anything is sent", async () => {
     const sent = routed({ [`GET ${LIST}`]: { status: 200, body: pickers(picker({ status: "published" })) } });
     edit();

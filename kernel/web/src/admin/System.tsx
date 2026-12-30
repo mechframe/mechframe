@@ -212,8 +212,8 @@ function Failed({ count, heading }: { count: number; heading: RefObject<HTMLHead
     },
   ];
 
-  if (list.error) {
-    return <LoadError what="the failed jobs" error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.error && !list.data) {
+    return <LoadError what="The failed jobs" error={list.error} onRetry={() => void list.refetch()} />;
   }
   return (
     <>
@@ -234,7 +234,11 @@ function Failed({ count, heading }: { count: number; heading: RefObject<HTMLHead
         </p>
       ) : null}
       {!mayAct && count > 0 ? <p className="mf-settings-quiet">Retrying and discarding failed jobs needs the jobs permission.</p> : null}
-      {list.hasNextPage ? (
+      {list.isFetchNextPageError ? (
+        <LoadError what="The next failed jobs" error={list.error} onRetry={() => void list.fetchNextPage()} />
+      ) : list.error ? (
+        <LoadError what="The failed jobs" error={list.error} onRetry={() => void list.refetch()} />
+      ) : list.hasNextPage ? (
         <Button
           disabled={list.isFetchingNextPage}
           onClick={() => {

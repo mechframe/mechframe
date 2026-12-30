@@ -288,7 +288,7 @@ function Mails({ summary }: { summary: Summary | undefined }) {
           ))}
         </Select>
       </form>
-      {pages.error ? (
+      {pages.error && !pages.data ? (
         <LoadError what="The emails" error={pages.error} onRetry={() => void pages.refetch()} />
       ) : (
         <Card flush>
@@ -304,7 +304,11 @@ function Mails({ summary }: { summary: Summary | undefined }) {
           />
         </Card>
       )}
-      {pages.hasNextPage ? (
+      {pages.isFetchNextPageError ? (
+        <LoadError what="The older emails" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+      ) : pages.error && pages.data ? (
+        <LoadError what="The emails" error={pages.error} onRetry={() => void pages.refetch()} />
+      ) : pages.hasNextPage ? (
         <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
           {pages.isFetchingNextPage ? "Loading…" : "Show more"}
         </Button>

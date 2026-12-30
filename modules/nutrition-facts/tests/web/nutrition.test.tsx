@@ -240,6 +240,30 @@ describe("Content › Nutrition facts", () => {
     });
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    const types = [{ type: "dishes.version", label: "Dish versions" }];
+    const choice = { type: "dishes.version", id: DISH, title: "Chocolate tart", line: "The original", live: false, panel: null };
+    let up = false;
+    routed({
+      [ABOUT]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { types, items: [choice], next_cursor: "next" } } : up ? { status: 200, body: { types, items: [{ ...choice, id: "2", title: "Loaf" }], next_cursor: null } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/admin/nutrition-facts", modules: [nutrition], session: both });
+    await userEvent.click(await screen.findByRole("button", { name: "Add a panel" }));
+    const picker = within(await screen.findByRole("dialog", { name: "What's the panel for?" }));
+
+    await userEvent.click(await picker.findByRole("button", { name: "Load more" }));
+    expect(await picker.findByText("The next ones couldn't be loaded.")).toBeInTheDocument();
+    expect(picker.getByRole("button", { name: "Choose Chocolate tart" })).toBeInTheDocument();
+    expect(picker.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(picker.getByRole("button", { name: "Try again" }));
+    expect(await picker.findByRole("button", { name: "Choose Loaf" })).toBeInTheDocument();
+    expect(picker.getByRole("button", { name: "Choose Chocolate tart" })).toBeInTheDocument();
+    expect(picker.queryByText("The next ones couldn't be loaded.")).toBeNull();
+  });
+
   it("adds a panel for one of the site's own things, or opens the one it has", async () => {
     const choice = { type: "dishes.version", id: DISH, title: "Chocolate tart", line: "The original", live: false, panel: null };
     const sent = routed({

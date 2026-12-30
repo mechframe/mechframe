@@ -51,7 +51,7 @@ export default function Music() {
         <h1>Music</h1>
         <p className="mf-music-lead">{lead}</p>
       </section>
-      {releases.error ? (
+      {releases.error && !releases.data ? (
         <LoadError what="The releases" error={releases.error} onRetry={() => void releases.refetch()} />
       ) : releases.data ? (
         cards.length ? (
@@ -61,7 +61,11 @@ export default function Music() {
                 <Card key={card.slug} card={card} />
               ))}
             </div>
-            {releases.hasNextPage ? (
+            {releases.isFetchNextPageError ? (
+              <LoadError what="The older releases" error={releases.error} onRetry={() => void releases.fetchNextPage()} />
+            ) : releases.error ? (
+              <LoadError what="The releases" error={releases.error} onRetry={() => void releases.refetch()} />
+            ) : releases.hasNextPage ? (
               <div>
                 <Button disabled={releases.isFetchingNextPage} onClick={() => void releases.fetchNextPage()}>
                   Older releases

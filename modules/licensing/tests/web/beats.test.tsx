@@ -174,6 +174,26 @@ describe("the Beats list", () => {
     expect(screen.queryByText(/aren't in use yet|isn't open/)).not.toBeInTheDocument();
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      [`GET ${WORKS}`]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [beat()], next_cursor: "next" } } : up ? { status: 200, body: { items: [beat({ id: U, title: "Second Page" })], next_cursor: null } } : problem(500, "kernel.internal", "Broken."),
+    });
+    open("/admin/licensing/beats");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("The next beats couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: beat().title })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "Second Page" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: beat().title })).toBeInTheDocument();
+    expect(screen.queryByText("The next beats couldn't be loaded.")).toBeNull();
+  });
+
   it("searches, and loads the next page", async () => {
     const sent = routed({
       [`GET ${WORKS}`]: (request) => {

@@ -263,6 +263,28 @@ describe("Players", () => {
     expect(titles()).toEqual(["Catalyst (full album)", "Gather Around"]);
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      "GET /api/featured/admin/slots/spotlight/pick": (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [ref(ids.hook, "Hook It Up")], next_cursor: "page-2" } } : up ? { status: 200, body: { items: [ref("41111111-1111-4111-8111-111111111111", "Pray For You")], next_cursor: null } } : problem(500, "kernel.internal"),
+    });
+    await players();
+    await userEvent.click(screen.getByRole("button", { name: "Add track" }));
+    const picker = within(await screen.findByRole("dialog", { name: "Add track" }));
+
+    await userEvent.click(await picker.findByRole("button", { name: "Load more" }));
+    expect(await picker.findByText("The next ones couldn't be loaded.")).toBeInTheDocument();
+    expect(picker.getByRole("button", { name: "Add Hook It Up" })).toBeInTheDocument();
+    expect(picker.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(picker.getByRole("button", { name: "Try again" }));
+    expect(await picker.findByRole("button", { name: "Add Pray For You" })).toBeInTheDocument();
+    expect(picker.getByRole("button", { name: "Add Hook It Up" })).toBeInTheDocument();
+    expect(picker.queryByText("The next ones couldn't be loaded.")).toBeNull();
+  });
+
   it("adds a track from the picker, dates a row, and saves the list live", async () => {
     const saved: FullSlot = { ...SPOTLIGHT, version: 5 };
     const sent = routed({

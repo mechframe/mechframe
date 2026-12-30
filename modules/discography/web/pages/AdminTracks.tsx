@@ -235,7 +235,7 @@ export default function AdminTracks() {
               ))}
             </div>
           </div>
-          {listed.error ? (
+          {listed.error && !listed.data ? (
             <LoadError what="The tracks" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
             <>
@@ -250,7 +250,11 @@ export default function AdminTracks() {
                   empty={words || show !== "all" ? "No tracks match. Try other words, or show all." : "No tracks yet. Upload them from a release's editor."}
                 />
               </Card>
-              {listed.hasNextPage ? (
+              {listed.isFetchNextPageError ? (
+                <LoadError what="The next tracks" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+              ) : listed.error ? (
+                <LoadError what="The tracks" error={listed.error} onRetry={() => void listed.refetch()} />
+              ) : listed.hasNextPage ? (
                 <div>
                   <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
                     More tracks
@@ -501,7 +505,10 @@ function TrackEditor({
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);
     const sent = changed(from, trackFormOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      setConflict(null); // the form reads as they saved it: nothing to send, and the question is answered
+      return onto;
+    }
     try {
       setSending(from);
       const answered = await api.PATCH(TRACK, { params: { path: { track_id: onto.id } }, body: { version: onto.version, ...trackBody(from, sent) } }).finally(() => {

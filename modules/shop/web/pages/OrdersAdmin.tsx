@@ -198,7 +198,7 @@ export default function OrdersAdmin() {
       </div>
       <div className="mf-shop-orders">
         <div className="mf-shop-stack mf-shop-order-list">
-          {listed.error ? (
+          {listed.error && !listed.data ? (
             <LoadError what="The orders" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
             <>
@@ -217,7 +217,11 @@ export default function OrdersAdmin() {
                 }
                 />
               </Card>
-              {listed.hasNextPage ? (
+              {listed.isFetchNextPageError ? (
+                <LoadError what="The next orders" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+              ) : listed.error ? (
+                <LoadError what="The orders" error={listed.error} onRetry={() => void listed.refetch()} />
+              ) : listed.hasNextPage ? (
                 <div>
                   <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
                     Load more

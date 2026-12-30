@@ -10,7 +10,7 @@
  * scrolls and holds nothing focusable), its ring is drawn inside it.
  *
  * Each column says how to draw its cell; `empty` is what shows when there are
- * no rows, an `EmptyState` by default.
+ * no rows, an `EmptyState` by default; words alone are drawn as a paragraph.
  *
  * `stacks`, for a table whose rows hold more than a phone is wide: at 600px
  * and under each row is a block instead (VM Website's AdminPeople board).
@@ -96,7 +96,7 @@ export function Table<Row>({ caption, captionHidden = false, columns, rows, rowK
         <p id={`${id}-caption`} className={captionClass}>
           {caption}
         </p>
-        {empty ?? <EmptyState title="Nothing here yet" />}
+        {typeof empty === "string" ? <p className="mf-table-empty-words">{empty}</p> : (empty ?? <EmptyState title="Nothing here yet" />)}
       </div>
     );
   }

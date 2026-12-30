@@ -162,8 +162,8 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
               {problem}
             </p>
           ) : null}
-          {listed.isError ? (
-            <LoadError what="the library" error={listed.error} onRetry={() => void listed.refetch()} inline />
+          {listed.isError && !listed.data ? (
+            <LoadError what="The library" error={listed.error} onRetry={() => void listed.refetch()} inline />
           ) : library.loaded && library.items.length === 0 ? (
             <EmptyState title={q ? "Nothing matches" : "No images yet"}>{q ? "Try other words." : "Upload the first one above."}</EmptyState>
           ) : (
@@ -184,7 +184,11 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
               ))}
             </ul>
           )}
-          {listed.hasNextPage ? (
+          {listed.isFetchNextPageError ? (
+            <LoadError what="The next images" error={listed.error} onRetry={() => void listed.fetchNextPage()} inline />
+          ) : listed.error && listed.data ? (
+            <LoadError what="The library" error={listed.error} onRetry={() => void listed.refetch()} inline />
+          ) : listed.hasNextPage ? (
             <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
               {listed.isFetchingNextPage ? "Loading…" : "Show more"}
             </Button>

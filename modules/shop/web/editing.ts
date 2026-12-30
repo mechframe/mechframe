@@ -197,6 +197,9 @@ export function problems(form: Form, isNew: boolean): Problems {
     found.slug = "An address is lowercase letters, digits and single hyphens, such as night-drive-cd.";
   }
   if (form.tags.some((tag) => tag.slug === "")) found.tags = "A tag needs a letter from A to Z, or a digit.";
+  else if (form.tags.length > MAX_TAGS) {
+    found.tags = `A product has ${String(MAX_TAGS)} tags at most: take ${String(form.tags.length - MAX_TAGS)} off.`;
+  }
   if (form.variants.length === 0) found.variants = "A product needs a variant: what's sold, at what price.";
   const variant: NonNullable<Problems["variant"]> = {};
   for (const each of form.variants) {
@@ -264,7 +267,7 @@ export function said(field: FormField, value: unknown, categories: ReadonlyMap<s
   }
 }
 
-/** Tag labels as typed, "CD, Parental Advisory", as terms: each label's slug, the first of each kept. */
+/** Tag labels as typed, "CD, Parental Advisory", as terms: each label's slug, the first of each kept. Too many are `problems`' to say. */
 export function tagsFrom(words: string, known: readonly Term[]): Term[] {
   const found: Term[] = [];
   for (const piece of words.split(",")) {
@@ -274,5 +277,5 @@ export function tagsFrom(words: string, known: readonly Term[]): Term[] {
     if (!label || found.some((tag) => (slug ? tag.slug === slug : tag.label === label))) continue;
     found.push((slug ? known.find((tag) => tag.slug === slug) : undefined) ?? { slug, label });
   }
-  return found.slice(0, MAX_TAGS);
+  return found;
 }

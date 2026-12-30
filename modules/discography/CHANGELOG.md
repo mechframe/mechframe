@@ -1,5 +1,12 @@
 # Changelog: discography
 
+## 0.1.13
+
+- Fixed: with the question about someone else's save open, typing their words into a release or a track and pressing Save said "Saved." and left the question open. It closes.
+- Fixed: when **More tracks, Older releases or a member picker's Load more** fails, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.12
 
 - Added: **History** in the album editor and in a track's panel (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version, which can itself be undone. A track's words are its own, so its versions are too; a release's hold its tracks' order. Bringing one back never adds a track or takes one off: tracks added since go last. An uploaded file, a release day and whether it's live are in no version. What can't come (an address another took, or that leads to another now, a cover or a role deleted since, a track taken off) leaves the release or the track as it is now there, named in the note.

@@ -141,6 +141,26 @@ describe("the blog", () => {
     });
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      "GET /api/blog/posts": (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [card()], next_cursor: "c1" } } : up ? { status: 200, body: { items: [card({ title: "An old one", slug: "an-old-one" })], next_cursor: null } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/blog", modules: [blog] });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Older posts" }));
+    expect(await screen.findByText("The older posts couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Ten years" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Older posts" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 3, name: "An old one" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Ten years" })).toBeInTheDocument();
+    expect(screen.queryByText("The older posts couldn't be loaded.")).toBeNull();
+  });
+
   it("filters by category, and says when there's nothing", async () => {
     const sent = routed({
       "GET /api/blog/categories": {
@@ -574,6 +594,34 @@ describe("the editor", () => {
     });
     const second = sent.filter((each) => each.method === "PATCH")[1] as Request;
     expect(await json(second)).toEqual({ version: 2, title: "My title" });
+  });
+
+  it("closes the question once the words typed are the ones they saved, with nothing left to send", async () => {
+    let patches = 0;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`PATCH ${ONE}`]: () => {
+        patches += 1;
+        return problem(409, "blog.changed", { post: full({ title: "Their title", version: 2 }) });
+      },
+    });
+    renderApp({ path: `/admin/blog/${ID}`, modules: [blog], session: editor });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "My title");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save draft" })[0] as HTMLElement);
+    expect(await screen.findByRole("radio", { name: "Use theirs" })).toBeInTheDocument();
+
+    // Their words typed in the form instead, and its own Save.
+    await userEvent.clear(title);
+    await userEvent.type(title, "Their title");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save draft" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByRole("radio", { name: "Use theirs" })).toBeNull();
+    });
+    expect(title).toHaveValue("Their title");
+    expect(patches).toBe(2);
   });
 
   it("refuses an address out of the rule before anything is sent", async () => {

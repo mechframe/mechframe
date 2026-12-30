@@ -97,7 +97,7 @@ export default function Blog() {
           ))}
         </div>
       ) : null}
-      {posts.error ? (
+      {posts.error && !posts.data ? (
         <LoadError what="The posts" error={posts.error} onRetry={() => void posts.refetch()} />
       ) : posts.data ? (
         latest ? (
@@ -110,7 +110,11 @@ export default function Blog() {
                 ))}
               </div>
             ) : null}
-            {posts.hasNextPage ? (
+            {posts.isFetchNextPageError ? (
+              <LoadError what="The older posts" error={posts.error} onRetry={() => void posts.fetchNextPage()} />
+            ) : posts.error ? (
+              <LoadError what="The posts" error={posts.error} onRetry={() => void posts.refetch()} />
+            ) : posts.hasNextPage ? (
               <Button disabled={posts.isFetchingNextPage} onClick={() => void posts.fetchNextPage()}>
                 Older posts
               </Button>

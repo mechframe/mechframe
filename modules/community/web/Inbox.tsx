@@ -112,7 +112,7 @@ export function Inbox({ open, artists }: { open: string | null; artists: Readonl
   return (
     <nav className="mf-dm-inbox" aria-label="Conversations">
       <span className="mf-community-label mf-dm-label">Conversations</span>
-      {inbox.isError ? <LoadError what="Your conversations" error={inbox.error} onRetry={() => void inbox.refetch()} inline /> : null}
+      {inbox.isError && !inbox.isFetchNextPageError ? <LoadError what="Your conversations" error={inbox.error} onRetry={() => void inbox.refetch()} inline /> : null}
       {inbox.data && !items.length ? <Empty /> : null}
       {/* CM32: an empty inbox draws its words alone. */}
       {items.length ? (
@@ -122,7 +122,9 @@ export function Inbox({ open, artists }: { open: string | null; artists: Readonl
           ))}
         </ul>
       ) : null}
-      {inbox.hasNextPage ? (
+      {inbox.isFetchNextPageError ? (
+        <LoadError what="More conversations" error={inbox.error} onRetry={() => void loadMore()} inline />
+      ) : inbox.hasNextPage ? (
         <Button size="small" className="mf-dm-more" disabled={loading} onClick={() => void loadMore()}>
           {loading ? "Loading…" : "More conversations"}
         </Button>

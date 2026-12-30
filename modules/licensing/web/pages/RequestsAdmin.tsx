@@ -120,7 +120,7 @@ export default function RequestsAdmin() {
       </div>
       <div className="mf-licensing-beside">
         <div className="mf-licensing-stack mf-licensing-picks">
-          {listed.error ? (
+          {listed.error && !listed.data ? (
             <LoadError what="The requests" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
             <>
@@ -140,7 +140,11 @@ export default function RequestsAdmin() {
                   }
                 />
               </Card>
-              {listed.hasNextPage ? (
+              {listed.isFetchNextPageError ? (
+                <LoadError what="The next requests" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+              ) : listed.error ? (
+                <LoadError what="The requests" error={listed.error} onRetry={() => void listed.refetch()} />
+              ) : listed.hasNextPage ? (
                 <div>
                   <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
                     Load more

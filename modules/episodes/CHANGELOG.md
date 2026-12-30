@@ -1,5 +1,11 @@
 # Changelog: episodes
 
+## 0.1.3
+
+- Fixed: when **Load more** fails, in Episodes, on the site's list and in "What's it about?", what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.2
 
 - Added: **History** in an episode's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the module's own save, so it's checked as any save is and can itself be undone. What can't come (an address another episode took, a picture deleted since, what it was about once that's deleted or its module is off) leaves the episode as it is now there, and the note names it.

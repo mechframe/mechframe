@@ -173,7 +173,11 @@ export default function Trash() {
               empty={<EmptyState title="Trash is empty">Delete something and it waits here for 30 days, in case you want it back.</EmptyState>}
             />
           </Card>
-          {pages.hasNextPage ? (
+          {pages.isFetchNextPageError ? (
+            <LoadError what="The rest of the trash" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+          ) : pages.error ? (
+            <LoadError what="The trash" error={pages.error} onRetry={() => void pages.refetch()} />
+          ) : pages.hasNextPage ? (
             <div className="mf-moderation-more">
               <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
                 {pages.isFetchingNextPage ? "Loading…" : "Show more"}

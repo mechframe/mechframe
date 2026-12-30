@@ -1,5 +1,11 @@
 # Changelog: licensing
 
+## 0.1.4
+
+- Fixed: when **Load more** fails, in Beats, Licenses and Requests, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.3
 
 The public's pages, so the store can sell once a lawyer's agreements are in use and the Marketplace is open.
