@@ -1,6 +1,6 @@
 # Changelog: media
 
-## 0.2.15
+## 0.2.16
 
 - Fixed: on a site with no storage, the sample content's pictures raised, which undid all of `python -m app.seed`, every module's. They're left out there now, as portfolio's and dishes' are.
 - No migration, and no new kernel.
