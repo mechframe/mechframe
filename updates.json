@@ -12,6 +12,13 @@
       "module": "kernel",
       "touches": [],
       "says": "A test site's health check can say which MechFrame it runs. It's off unless it's turned on."
+    },
+    {
+      "id": "2026-12-30-beat-store-pages",
+      "module": "licensing",
+      "version": "0.1.3",
+      "touches": ["design", "money"],
+      "says": "The beat store opens to visitors: a Beats link in the site's menu, a page for every beat for sale, and buying a license through Stripe. Nothing sells until a lawyer's agreements are in use and the Marketplace is open."
     }
   ]
 }
