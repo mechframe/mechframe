@@ -164,6 +164,33 @@
       "version": "0.1.4",
       "touches": [],
       "says": "When Load more fails in the beat store's admin lists, the rows stay and a note says what didn't come. Nothing about selling changes."
+    },
+    {
+      "id": "2026-12-30-kernel-passkey-refused",
+      "module": "kernel",
+      "touches": [],
+      "says": "When the browser refuses a passkey at once, the account and sign-in pages say so, what may be in the way and what else works. They said nothing. A prompt someone closes still says nothing."
+    },
+    {
+      "id": "2026-12-30-contact-dialog-buttons",
+      "module": "contact",
+      "version": "0.1.5",
+      "touches": ["design"],
+      "says": "The buttons in Delete this message? stand at the right with Keep it first, as in every other dialog that deletes."
+    },
+    {
+      "id": "2026-12-30-media-dialog-buttons",
+      "module": "media",
+      "version": "0.2.18",
+      "touches": ["design"],
+      "says": "When another image or video is opened over something typed, the question's buttons stand at the right with Keep editing first, as in the other modules' dialogs."
+    },
+    {
+      "id": "2026-12-30-blog-editor-width",
+      "module": "blog",
+      "version": "0.1.16",
+      "touches": ["design"],
+      "says": "The cards beside a post in its editor are as wide as their column. They ran 46px past it, so the page slid sideways on a phone and on a computer."
     }
   ]
 }

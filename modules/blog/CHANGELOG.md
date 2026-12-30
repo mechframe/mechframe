@@ -1,5 +1,11 @@
 # Changelog: blog
 
+## 0.1.16
+
+- Fixed: the cards beside a post in its editor are as wide as their column. The search for related posts pushed all of them 46px past it, so the page slid sideways: by 2px on a computer's wide screen, 28px on a small laptop's, 9px on a 375px phone and 64px on a 320px one. Posts slid by 18px at 320px, for its own search, and doesn't.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: one in a browser, both pages from 1440px to 320px, seen failing first.
+
 ## 0.1.15
 
 - Fixed: with the question about someone else's save open, typing their words into the post and pressing Save said "Saved." and left the question open. It closes.

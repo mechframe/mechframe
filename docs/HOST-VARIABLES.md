@@ -246,7 +246,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
 | `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
 
-### `blog` 0.1.15 (stable)
+### `blog` 0.1.16 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -312,7 +312,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `member_badge` | string | `Fan` | The badge of a member who holds none of those roles |
 | `direct_messages` | bool | `true` | Members can message each other; off, the inbox leaves the page and its conversations are kept |
 
-### `contact` 0.1.4 (experimental)
+### `contact` 0.1.5 (experimental)
 
 The site's contact form, and an Inbox where its people read each message, reply from their own email and set spam aside.
 
@@ -412,7 +412,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.17 (experimental)
+### `media` 0.2.18 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 

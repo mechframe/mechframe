@@ -1,5 +1,11 @@
 # Changelog: media
 
+## 0.2.18
+
+- Changed: "Your alt text isn't saved" and, on the Video tab, "Your changes aren't saved" have their buttons as the other modules' dialogs do: at the right, Keep editing first, then Leave it. They were at the left, the other way round.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.2.17
 
 - Fixed: when **Show more** fails, in Media, its Video tab and the image picker, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
