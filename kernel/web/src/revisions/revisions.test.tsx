@@ -52,7 +52,7 @@ function answers(more: Record<string, Answer | ((request: Request) => Answer)> =
 
 const staff = testUser({ roles: ["editor"], permissions: ["blog.post.write"] });
 
-function editor({ unsaved = false, onRestored = () => undefined }: { unsaved?: boolean; onRestored?: (back: VersionBack) => void } = {}) {
+function editor({ unsaved = false, onRestored = () => undefined }: { unsaved?: boolean; onRestored?: (back: VersionBack) => void | Promise<void> } = {}) {
   renderWithKernel(<History type="blog.post" id={POST} version={4} unsaved={unsaved} onRestored={onRestored} />, { session: staff });
   return userEvent.setup();
 }
@@ -116,6 +116,23 @@ describe("an editor's History", () => {
     expect(screen.getByRole("button", { name: "History" })).toHaveFocus();
     const post = sent.find((request) => request.method === "POST");
     expect(await post?.json()).toEqual({ version: 4 });
+  });
+
+  it("stays until the editor has read the thing again, so nothing typed meanwhile is lost", async () => {
+    answers();
+    let read: () => void = () => undefined;
+    const user = editor({ onRestored: () => new Promise<void>((done) => (read = done)) });
+    await user.click(screen.getByRole("button", { name: "History" }));
+    await user.click(await screen.findByRole("button", { name: /Dec 11, 2026/ }));
+    await user.click(await screen.findByRole("button", { name: "Bring back this version" }));
+    expect(await screen.findByText(/is back\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bringing it back…" })).toBeDisabled();
+    read();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByRole("button", { name: "History" })).toHaveFocus();
   });
 
   it("names what couldn't come back, and warns of changes that aren't saved", async () => {
@@ -207,7 +224,7 @@ function Deleting() {
 }
 
 const held = { id: id(9), type: "blog.post", label: "Post", thing_id: POST, title: "Spring tour", at: "2026-12-30T10:00:00Z", until: "2027-01-29T10:00:00Z", by: "Ann Example" };
-const back = { type: "blog.post", label: "Post", thing_id: POST, title: "Spring tour", link: `/admin/blog/${POST}`, version: 3, left_out: ["the cover picture"] };
+const back = { type: "blog.post", label: "Post", thing_id: POST, title: "Spring tour", link: `/admin/blog/${POST}`, version: 3, live: false, left_out: ["the cover picture"] };
 
 describe("the note after a delete", () => {
   it("has Undo, which puts the thing back and offers to open it", async () => {
@@ -226,6 +243,18 @@ describe("the note after a delete", () => {
     expect([asked.searchParams.get("type"), asked.searchParams.get("thing")]).toEqual(["blog.post", POST]);
     await user.click(screen.getByRole("button", { name: "Open" }));
     expect(router.state.location.pathname).toBe(`/admin/blog/${POST}`);
+  });
+
+  it("says when the site shows it already: a song, back on its album", async () => {
+    routedFetch({
+      [`GET ${TRASH}`]: { status: 200, body: { items: [held], next_cursor: null } },
+      [`POST ${TRASH}/${id(9)}/restore`]: { status: 200, body: { ...back, live: true, left_out: [] } },
+    });
+    const user = userEvent.setup();
+    renderWithKernel(<Deleting />, { session: staff });
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("“Spring tour” is back, and on the site.")).toBeInTheDocument();
   });
 
   it("says so when it isn't in the trash any more", async () => {

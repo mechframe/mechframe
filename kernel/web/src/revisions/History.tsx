@@ -7,14 +7,15 @@
  * saves it as a new version, so it can itself be undone.
  *
  *     <History type="blog.post" id={post.id} version={post.version}
- *              unsaved={dirty} onRestored={() => refetch()} />
+ *              unsaved={dirty} onRestored={reread} />
  *
  * `version` is the one the editor holds: bringing back is refused, in the
  * module's own words, when someone saved meanwhile. `onRestored` reads the
- * thing again. The button is never disabled: the focus comes back to it as the
- * dialog closes, while the editor is still reading, and a disabled one can't
- * hold it. What the person sees here is what they may edit: the server
- * asks for the permission the editor saves with.
+ * thing again and answers once it has: the dialog stays until then, so nothing
+ * is typed into fields that are about to change. The button is never disabled:
+ * the focus comes back to it as the dialog closes, and a disabled one can't hold
+ * it. What the person sees here is what they may edit: the server asks for the
+ * permission the editor saves with.
  */
 import "./history.css";
 
@@ -50,8 +51,8 @@ export type HistoryProps = {
   version: number;
   /** The editor has changes that aren't saved: the person is told they'd go. */
   unsaved?: boolean;
-  /** Once a version is back: read the thing again. The note is already shown. */
-  onRestored: (back: VersionBack) => void;
+  /** Once a version is back: read the thing again. The dialog closes once it's done. */
+  onRestored: (back: VersionBack) => void | Promise<void>;
   size?: ButtonLook["size"];
 };
 
@@ -262,6 +263,7 @@ function Versions({ type, id, version, unsaved = false, onRestored, onClose, ope
     if (!chosen) return;
     setBusy(true);
     setRefused(null);
+    let back: VersionBack;
     try {
       const { data } = await api.POST("/api/kernel/admin/revisions/{revision_id}/restore", {
         params: { path: { revision_id: chosen.id } },
@@ -270,11 +272,17 @@ function Versions({ type, id, version, unsaved = false, onRestored, onClose, ope
       if (!data) throw ApiProblem.unreachable();
       toast({ tone: "success", text: `The version from ${when(chosen.at)} is back.${without(data.left_out)}`, returnTo: opener });
       void queryClient.invalidateQueries({ queryKey: ["get", VERSIONS] });
-      onClose();
-      onRestored(data);
+      back = data;
     } catch (error) {
       setRefused(error instanceof ApiProblem ? said(error) : "That didn't work. Try again.");
       setBusy(false);
+      return;
+    }
+    // The dialog is what keeps the editor still: typed now, words would go as its fields are replaced.
+    try {
+      await onRestored(back);
+    } finally {
+      onClose();
     }
   };
 

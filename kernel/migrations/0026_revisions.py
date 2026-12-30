@@ -55,7 +55,7 @@ def upgrade() -> None:
         sa.Column("live", sa.Boolean(), nullable=False),
         _person("owner_id"),
         _person("by_id"),
-        sa.Column("began_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("began_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_kernel_revision")),
         sa.UniqueConstraint("type", "thing_id", "number", name=op.f("uq_kernel_revision_type")),

@@ -9,9 +9,12 @@ export function without(leftOut: readonly string[]): string {
   return leftOut.length === 0 ? "" : ` It came back without ${and(leftOut)}.`;
 }
 
-/** The note for something out of the trash: always a draft, never live by surprise. */
+/**
+ * The note for something out of the trash: a draft, never live by surprise. What
+ * has no draft of its own (a song, back on an album that's on the site) says so.
+ */
 export function backWords(back: TrashBack): string {
-  return `${quoted(back.title)} is back, as a draft.${without(back.left_out)}`;
+  return `${quoted(back.title)} is back, ${back.live ? "and on the site" : "as a draft"}.${without(back.left_out)}`;
 }
 
 /** Refusals of the trash's own, in the words of whoever pressed. */

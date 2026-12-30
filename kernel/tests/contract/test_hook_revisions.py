@@ -138,6 +138,22 @@ async def test_one_persons_saves_within_ten_minutes_are_one_version(api: Api) ->
     assert page["live"] is True
 
 
+async def test_what_visitors_saw_is_a_version_still_after_its_taken_down_and_changed(
+    api: Api,
+) -> None:
+    """Published and taken down within the ten minutes, neither of which is a
+    save: the words it was live with stay a version of their own (Codex on #347)."""
+    staff = await _staff(api)
+    note, words = await _note(staff)
+    for step in ("publish", "unpublish"):
+        done = await staff.http.post(f"{NOTES}/{note}/{step}")
+        assert done.status_code == 204, done.text
+    await _save(staff, note, {**words, "body": "What nobody saw."}, 1)
+    [_, seen] = (await _versions(staff, note))["items"]
+    was = await staff.http.get(f"{REVISIONS}/{seen['id']}")
+    assert [each["then"] for each in was.json()["changes"]] == [words["body"]]
+
+
 async def test_a_version_never_goes_over_somebody_elses_save(api: Api) -> None:
     staff, other = await _staff(api), await _staff(api)
     note, words = await _note(staff)
@@ -196,6 +212,7 @@ async def test_a_deleted_note_comes_back_as_a_draft_with_its_id_and_what_was_kep
         "title": "Held",
         "link": f"/admin/probe/{note}",
         "version": 1,
+        "live": False,
         "left_out": [],
     }
     assert await _in_trash(staff, note) == []

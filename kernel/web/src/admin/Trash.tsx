@@ -154,7 +154,7 @@ export default function Trash() {
   ];
 
   return (
-    <AdminPage page="Trash" title="Trash" lead="What you delete waits here for 30 days, then goes for good. What you restore comes back as a draft.">
+    <AdminPage page="Trash" title="Trash" lead="What you delete waits here for 30 days, then goes for good. What you restore comes back as a draft, or goes back into what it was part of.">
       {pages.error && !pages.data ? (
         <LoadError what="The trash" error={pages.error} onRetry={() => void pages.refetch()} />
       ) : pages.isPending ? (

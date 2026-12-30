@@ -539,8 +539,9 @@ class Revision(Base):
         UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL")
     )
     #: Its first save, from which one person's saves are one version for 10
-    #: minutes, and its last.
-    began_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: minutes, and its last. The first is null once no later save may join it:
+    #: it was brought back, or the site has shown it.
+    began_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
