@@ -13,8 +13,17 @@ RUN npm run build
 FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/backend \
+    PYTHONPATH=/app/backend:/app/backend/modules \
     WEB_DIST=/app/web/dist
+# Postgres's own client tools, for the backups module: a copy is made, and put back, by the
+# tools of its database's own version, so there are three. A site whose database is newer adds
+# its number. They come from the Postgres project's packages: Debian has one version alone.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends \
+        postgresql-client-16 postgresql-client-17 postgresql-client-18 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt ./
 # Hash-pinned, wheels only (SPEC.md section 15).

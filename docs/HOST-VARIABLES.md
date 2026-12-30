@@ -222,6 +222,29 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `autoplay_next` | bool | `true` | Play the next track in the queue when one ends |
 | `count_after_seconds` | int | `30` | Seconds really heard before a play counts, from 5 to 120 (or the whole of a shorter track) |
 
+### `backups` 0.1.1 (experimental)
+
+Copies the database and files to a second store each night, encrypted, and tests every week that they restore.
+
+| Variable | Needed | On Railway | What it's for |
+| --- | --- | --- | --- |
+| `BACKUPS_ENDPOINT_URL` | Optional · Environment only | You type it (`mechframe add` lists it) | The second store's S3 address, with another company than the site's files; backups are off until all six but the region are set |
+| `BACKUPS_REGION` | Optional · Environment only | You type it (`mechframe add` lists it) | The second store's region, as its provider writes it; auto when blank |
+| `BACKUPS_BUCKET` | Optional · Environment only | You type it (`mechframe add` lists it) | The bucket the copies go in, private and used for nothing else; the site won't start on one of its own |
+| `BACKUPS_ACCESS_KEY_ID` | Optional · Environment only | You type it (`mechframe add` lists it) | A key for that bucket alone, able to read, write, list and delete |
+| `BACKUPS_SECRET_ACCESS_KEY` | Optional · Secret · Environment only | You type it (`mechframe add` lists it) | That key's secret half |
+| `BACKUPS_KEY` | Optional · Secret · Environment only | You type it (`mechframe add` lists it) | What the copies are encrypted with: made by python -m backups key, and kept somewhere besides the host, since no copy opens without it |
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `daily` | int | `7` | How many days' copies are kept, one a day |
+| `weekly` | int | `4` | How many weeks' copies are kept, one a week |
+| `monthly` | int | `3` | How many months' copies are kept, one a month |
+| `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
+| `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
+
 ### `blog` 0.1.13 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
@@ -504,4 +527,4 @@ Read only by tests, local runs and the CLI. None of these belong in a live host'
 
 Typed into the host by the site's owner, and rotated by typing a new value; for `ENCRYPTION_KEYS`, the new key goes in front and the old one stays behind it.
 
-`ANTHROPIC_API_KEY`, `BUFFER_ACCESS_TOKEN`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`, `CAMPAIGNS_RESEND_WEBHOOK_SECRET`, `DATABASE_URL`, `ENCRYPTION_KEYS`, `OAUTH_DISCORD_CLIENT_SECRET`, `OAUTH_GITHUB_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SECRET_KEY`, `SMTP_PASSWORD`, `STORAGE_SECRET_ACCESS_KEY`.
+`ANTHROPIC_API_KEY`, `BACKUPS_KEY`, `BACKUPS_SECRET_ACCESS_KEY`, `BUFFER_ACCESS_TOKEN`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`, `CAMPAIGNS_RESEND_WEBHOOK_SECRET`, `DATABASE_URL`, `ENCRYPTION_KEYS`, `OAUTH_DISCORD_CLIENT_SECRET`, `OAUTH_GITHUB_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `SECRET_KEY`, `SMTP_PASSWORD`, `STORAGE_SECRET_ACCESS_KEY`.

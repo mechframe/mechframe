@@ -27,6 +27,28 @@
       "conflicts": []
     },
     {
+      "id": "backups",
+      "name": "Backups",
+      "version": "0.1.1",
+      "status": "experimental",
+      "category": "admin",
+      "summary": "Copies the database and files to a second store each night, encrypted, and tests every week that they restore.",
+      "use_when": [
+        "The site holds anything its owner can't lose: accounts, orders, songs, pictures",
+        "The host's own backups sit in the same account as the site, or leave out its files",
+        "Someone has to be able to say the copies work, and not only that they ran"
+      ],
+      "avoid_when": [
+        "One deleted post or an older version of a page has to come back: a copy brings back the whole site, not one thing",
+        "The site has to go back to any minute of the day: use the host's point-in-time recovery, beside this"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.13",
+        "modules": {}
+      },
+      "conflicts": []
+    },
+    {
       "id": "blog",
       "name": "Blog",
       "version": "0.1.13",

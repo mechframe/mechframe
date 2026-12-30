@@ -1,0 +1,180 @@
+/* Backups' admin page (`dev plans/contracts/backups.md` §2), on the theme's tokens only.
+   Nothing in it is pressed but the kit's buttons. */
+
+.mf-backups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-5);
+}
+
+.mf-backups-words,
+.mf-backups-now {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--mf-color-text);
+}
+
+.mf-backups-words + .mf-backups-words {
+  margin-block-start: var(--mf-space-3);
+}
+
+/* Always there, so a screen reader hears it change; no room taken while it's empty. */
+.mf-backups-now:not(:empty) {
+  margin-block-start: var(--mf-space-4);
+  color: var(--mf-color-text-strong);
+}
+
+.mf-backups code {
+  color: var(--mf-color-text-strong);
+  font-family: var(--mf-font-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+/* --- how it's going ---------------------------------------------------------- */
+
+.mf-backups-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mf-space-4);
+  margin: var(--mf-space-4) 0 0;
+}
+
+.mf-backups-fact dt {
+  color: var(--mf-color-text-muted);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-backups-fact dd {
+  margin: var(--mf-space-1) 0 0;
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* --- the steps before the first copy ------------------------------------------ */
+
+.mf-backups-steps {
+  display: grid;
+  gap: var(--mf-space-3);
+  max-width: 70ch;
+  margin: 0;
+  padding-inline-start: 1.5em;
+  color: var(--mf-color-text);
+}
+
+.mf-backups-steps strong {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-backups-names {
+  display: grid;
+  gap: var(--mf-space-1);
+  margin: var(--mf-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-backups-steps + .mf-attention {
+  margin-block-start: var(--mf-space-4);
+}
+
+/* --- the copies --------------------------------------------------------------- */
+
+.mf-backups-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+}
+
+.mf-backups-list > .mf-card {
+  align-self: stretch;
+}
+
+.mf-backups-heading {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+}
+
+.mf-backups-empty {
+  margin: 0;
+  padding: var(--mf-space-5);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-backups-went {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-1);
+}
+
+.mf-backups-why {
+  max-width: 44ch;
+  color: var(--mf-color-text-muted);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-backups-said-name {
+  display: none;
+}
+
+/* A date or a size is read as one. */
+.mf-backups-whole {
+  white-space: nowrap;
+}
+
+/* --- what to know --------------------------------------------------------------- */
+
+.mf-backups-know {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-space-5);
+}
+
+@media (max-width: 960px) {
+  .mf-backups-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mf-backups-know {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The table's own width for a row drawn as a block: its heads aren't drawn there. */
+@media (max-width: 600px) {
+  .mf-backups-said {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--mf-space-3);
+    text-align: end;
+  }
+
+  .mf-backups-said-name {
+    display: inline;
+    flex: none;
+    color: var(--mf-color-text-muted);
+  }
+
+  /* The pill beside the date, and why under both, the row's whole width. */
+  .mf-backups-list td:has(> .mf-backups-went),
+  .mf-backups-went {
+    display: contents;
+  }
+
+  .mf-backups-went > .mf-pill {
+    justify-self: end;
+  }
+
+  .mf-backups-why {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+}
