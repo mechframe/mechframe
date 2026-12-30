@@ -3,7 +3,7 @@
 ## 0.1.14
 
 - Fixed: a product's tags past the twentieth were dropped without a word, and "Saved." was said. The box says how many to take off now, and nothing is saved until they are.
-- Fixed: when **Load more** fails, in Products, Orders and What it's about, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- Fixed: when **Load more** fails, in Products, Orders and What it's about, what's shown stays and a note beside it says what didn't come, with Try again. Every product or order went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
 - **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
 - Tests: each seen failing first.
 
