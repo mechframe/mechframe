@@ -231,7 +231,54 @@ def test_an_update_that_touches_the_design_waits_and_says_how_to_say_yes(
     assert "fixture-notes 0.1.1 touches design: Notes load faster." in issue.says
     assert "https://github.com/someone/their-site/actions/workflows/update.yml" in issue.says
     assert f"```\n{tip}\n```" in issue.says
+    # Said once: why it waits has it, so what's in it doesn't say it again.
+    assert issue.says.split("<!--")[0].count("Notes load faster.") == 1
     assert on(origin) == before
+    git(site, "reset", "-q", "--hard")
+    found = take(site, repo, issue, approve=tip)
+    assert "Notes load faster." in git(origin, "log", "-1", "--format=%B", found.commit)
+
+
+@pytest.mark.parametrize(
+    ("touches", "goes"),
+    [(["design"], True), (["design", "money"], True), (["settings"], False)],
+    ids=["design", "design and money", "a setting"],
+)
+def test_the_test_site_runs_a_design_or_money_change_before_anyone_is_asked(
+    site: Path, repo: Path, issue: Issue, update: Callable[..., str], touches: list[str], goes: bool
+) -> None:
+    update(*touches)
+    assert take(site, repo, issue, tries=True).go is goes
+    assert issue.state == ("" if goes else "held")
+
+
+def test_the_test_site_still_asks_after_one_was_put_back(
+    site: Path, repo: Path, issue: Issue, update: Callable[..., str]
+) -> None:
+    issue.note = Note("unwell", "0" * 40, "The one before.")
+    update("design")
+    assert not take(site, repo, issue, tries=True).go
+    waits, brings = issue.says.split("<!--")[0].split("**What's in it:**")
+    assert site_update.PUT_BACK in waits
+    assert "touches design" not in waits  # not a reason here, so it's said below instead
+    assert "Notes load faster." in brings
+
+
+@pytest.mark.parametrize(("follows", "tries"), [("main", True), ("released", False), ("", False)])
+def test_a_site_that_follows_main_is_a_test_site(
+    site: Path, monkeypatch: pytest.MonkeyPatch, follows: str, tries: bool
+) -> None:
+    seen: list[bool] = []
+
+    def took(*_: object, tries: bool, **__: object) -> site_update.Taken:
+        seen.append(tries)
+        return site_update.Taken(False, "Nothing new.")
+
+    monkeypatch.setattr(site_update, "take", took)
+    monkeypatch.setattr(site_update.GitHub, "here", lambda: None)
+    monkeypatch.setenv("FOLLOWS", follows)
+    assert site_update.main(["take", "--site", str(site)]) == 0
+    assert seen == [tries]
 
 
 def test_a_yes_covers_the_commit_it_names_and_none_after(

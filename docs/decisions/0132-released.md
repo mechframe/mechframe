@@ -1,7 +1,7 @@
 # 0132: `released`, what a test site ran well for a day
 
 - **Date:** 2026-12-30
-- **Status:** Decided; applied with its PR, part 5 of `dev plans/contracts/site-updates.md`. The owner chose it on 2026-12-30 ("Automatic, test site first").
+- **Status:** Decided; applied with its PR, part 5 of `dev plans/contracts/site-updates.md`. The owner chose it on 2026-12-30 ("Automatic, test site first"). Amended 2026-12-30, after the trials on the test site: point 7.
 - **Context:**
   - Sites that update themselves (decision 0131) shouldn't be the first to meet a change. A pull request's checks run on made-up data for a few minutes, not on a site that's been up for a day.
   - MechFrame runs a test site of its own with every module in it and nothing real. It's behind a password, in a private repository.
@@ -12,7 +12,9 @@
   4. **It only moves forward, along `main`,** since a site's database can't go back.
   5. **By hand for a fix that can't wait:** the same workflow, with a commit of `main`.
   6. It's off until the repository's variable `TEST_SITE_URL` names the site, which no file here does.
+  7. **A change to the design or money alone doesn't wait on the test site** (the owner, 2026-12-30: "Yes, test site only"). It waited there first and on the real site after, so its owner said yes twice, and other sites got nothing until the first. The job knows a test site by the branch it follows: `main` is for one, and no real site follows it. What a site can't run without (a new setting), a conflict, a destructive migration and the update after one that was put back still wait.
 - **Alternatives:**
+  - *A variable of its own to say a site is a test site:* one more switch, and one more change to a workflow file each site has to take by hand, to say what `main` says already.
   - *A tag by hand for each release:* someone has to remember, and it proves nothing.
   - *Reading the test site's private repository, or letting it push here:* a key to keep, where a public health check needs none.
   - *Watching from the test site's own job:* it knows five minutes, not a day.

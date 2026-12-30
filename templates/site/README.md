@@ -76,7 +76,7 @@ It's off until the site's owner turns it on, in the repository's Settings, under
 | `SITE_URL` | variable | The site's address, `https://` and all |
 | `MECHFRAME_UPDATES` | variable | `on`. Anything else, and nothing runs |
 
-Four more are for a site that differs: `RAILWAY_SERVICE` and `RAILWAY_DATABASE`, the names of its two services when they aren't `web` and `postgres`; and for one behind a password, `WALL_PATH`, the path its form is sent to, with the secret `WALL_PASSWORD`. `MECHFRAME_FOLLOWS` is the MechFrame branch it takes from: `released`, what a test site ran well first, unless it says otherwise.
+Four more are for a site that differs: `RAILWAY_SERVICE` and `RAILWAY_DATABASE`, the names of its two services when they aren't `web` and `postgres`; and for one behind a password, `WALL_PATH`, the path its form is sent to, with the secret `WALL_PASSWORD`. `MECHFRAME_FOLLOWS` is the MechFrame branch it takes from: `released`, what a test site ran well first, unless it says otherwise. **Never set it to `main` on a real site:** that's for a test site, where nothing is real, and a change to the design or money goes live there with nobody asked.
 
 Leave the `web` service unconnected to this repository in Railway: the job deploys, so a connected one would deploy everything twice.
 
