@@ -63,6 +63,8 @@ WATCH, EVERY = 300, 30
 TWICE = 2
 #: How long the host has to list a copy it was asked for.
 COPY = 600
+#: How long the host's CLI has to answer about the database.
+ANSWER = 120
 #: Why an update waits after one that went wrong, until its owner says yes to one.
 PUT_BACK = "The update before this one was put back after it went live."
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
@@ -73,7 +75,8 @@ class Stop(Exception):
 
 
 def git(folder: Path, *args: str) -> str:
-    """A Git command's output in `folder`. Raises Stop with what Git said."""
+    """A Git command's output in `folder`, but for the line's end. The start is kept: a status
+    line opens with a space. Raises Stop with what Git said."""
     ran = subprocess.run(  # noqa: S603  (Git itself, on the site's own repository)
         ["git", "-C", str(folder), *args],  # noqa: S607
         capture_output=True,
@@ -81,7 +84,7 @@ def git(folder: Path, *args: str) -> str:
     )
     if ran.returncode != 0:
         raise Stop(f"git {args[0]} failed: {ran.stderr.strip() or ran.stdout.strip()}")
-    return ran.stdout.strip()
+    return ran.stdout.rstrip()
 
 
 def _commit(folder: Path, message: str) -> str:
@@ -291,12 +294,15 @@ class Railway:
 
     def _backups(self, *args: str) -> str:
         command = ["railway", "postgres", "pitr", "backup", *args]
-        ran = subprocess.run(  # noqa: S603  (Railway's own CLI, a fixed command)
-            [*command, "--service", self.database, "--json"],
-            capture_output=True,
-            encoding="utf-8",
-            timeout=120,
-        )
+        try:
+            ran = subprocess.run(  # noqa: S603  (Railway's own CLI, a fixed command)
+                [*command, "--service", self.database, "--json"],
+                capture_output=True,
+                encoding="utf-8",
+                timeout=ANSWER,
+            )
+        except subprocess.TimeoutExpired:
+            raise Stop("The host didn't answer when it was asked about the database.") from None
         if ran.returncode != 0:
             raise Stop(f"The host wouldn't copy the database: {ran.stderr.strip()[-500:]}")
         return ran.stdout
