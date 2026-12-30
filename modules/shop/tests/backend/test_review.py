@@ -23,11 +23,18 @@ from sqlalchemy import delete, select, update
 from kernel import Database, Problem, clock, privacy
 from kernel.models import Job as JobRow
 
+from ..conftest import make_person
 from .conftest import painting, pending_order
 
 pytestmark = pytest.mark.db
 
 BY = uuid.uuid4()
+
+
+async def _editor(database: Database) -> uuid.UUID:
+    """An account to save a product as: its versions name who saved it."""
+    async with database.sessions() as db:
+        return await make_person(db)
 
 
 async def _product_of(database: Database, variant: uuid.UUID) -> uuid.UUID:
@@ -41,7 +48,7 @@ async def test_a_delete_waits_for_a_checkout_naming_its_variant_then_is_refused(
     database: Database, installed: None
 ) -> None:
     variant = await painting(database, stock=None)
-    product = await _product_of(database, variant)
+    product, by = await _product_of(database, variant), await _editor(database)
     async with database.sessions() as checkout, database.sessions() as editor:
         order = Order(
             id=uuid.uuid4(),
@@ -70,7 +77,7 @@ async def test_a_delete_waits_for_a_checkout_naming_its_variant_then_is_refused(
             )
         )
         await checkout.flush()  # the line is in, not committed: the editor's check sees none
-        waiting = asyncio.create_task(service.remove(editor, product, by=BY))
+        waiting = asyncio.create_task(service.remove(editor, product, by=by))
         await asyncio.sleep(0.5)
         assert not waiting.done()  # on the checkout's line
         await checkout.commit()
@@ -263,7 +270,8 @@ async def _limit(database: Database, variant: uuid.UUID, stock: int) -> None:
         product = await db.scalar(select(Product).where(Product.id == row.product_id))
         assert product is not None
         sent = {"id": str(row.id), "label": row.label, "price": row.price, "stock": stock}
-        await service.change(db, product.id, product.version, {"variants": [sent]}, by=BY)
+        by = await make_person(db)
+        await service.change(db, product.id, product.version, {"variants": [sent]}, by=by)
         await db.commit()
 
 
@@ -405,13 +413,14 @@ async def test_a_payment_racing_a_limit_gives_back_the_hold_the_limit_made(
     paid_as(f"race-{uuid.uuid4().hex[:8]}@example.test")
     variant = await painting(database, stock=None)
     order = await pending_order(database, variant, held=False)
+    by = await _editor(database)
     async with database.sessions() as editor, database.sessions() as payment:
         row = await editor.scalar(select(Variant).where(Variant.id == variant))
         assert row is not None
         product = await editor.scalar(select(Product).where(Product.id == row.product_id))
         assert product is not None
         sent = {"id": str(row.id), "label": row.label, "price": row.price, "stock": 1}
-        await service.change(editor, product.id, product.version, {"variants": [sent]}, by=BY)
+        await service.change(editor, product.id, product.version, {"variants": [sent]}, by=by)
         # The limit is set and the line made a hold, not committed: the payment reads
         # its line unheld, then waits on the variant.
         paying = asyncio.create_task(

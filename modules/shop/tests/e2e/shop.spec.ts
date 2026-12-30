@@ -163,3 +163,71 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect((await saved).suggestedFilename()).toMatch(/\.csv$/);
   });
 }
+
+// What's written of a product is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md`
+// §7): the price before the last save, brought back from its History while the stock stays as it
+// is; then the product deleted, and undone from the note with the stock it had.
+for (const [where, size] of [
+  ["a desktop", { width: 1440, height: 900 }],
+  ["a phone", { width: 390, height: 844 }],
+] as const) {
+  test(`an earlier version of a product comes back, and so does the product from the trash, on ${where}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const editor = await makeUser(page.request, "shop-history", { totp: true, roles: ["member", "editor"] });
+    const title = `Harbour Lights ${randomBytes(4).toString("hex")}`;
+    await signInTo(page, editor, "/admin/shop/products/new");
+    await page.getByLabel("Title").fill(title);
+    const variant = page.locator(".mf-shop-variant").first();
+    await variant.getByLabel("Name").fill("CD");
+    await variant.getByLabel("Price").fill("15");
+    await variant.getByLabel("Stock").fill("5");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/shop\/products\/[0-9a-f-]{36}$/);
+    const editing = page.url();
+    const read = async (): Promise<number> => (await page.request.get(`/api/shop/products/${title.toLowerCase().replaceAll(" ", "-")}`)).status();
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByText("It's live in the shop.")).toBeVisible();
+    await variant.getByLabel("Price").fill("20");
+    await variant.getByLabel("Stock").fill("3");
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(page.getByText("The product is updated in the shop.")).toBeVisible();
+
+    await page.getByRole("button", { name: "History" }).click();
+    const list = page.getByRole("dialog", { name: "History" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await list.getByRole("listitem").nth(1).getByRole("button").click();
+    const version = page.getByRole("dialog", { name: /^Version from / });
+    const variants = version.getByRole("region", { name: "Variants" });
+    await expect(variants).toContainText("$15.00");
+    await expect(variants).toContainText("$20.00");
+    await expect(version.getByText("This is live on your site")).toBeVisible();
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `a version in ${name}`).toEqual([]);
+    }
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(variant.getByLabel("Price")).toHaveValue("15.00");
+    await expect(variant.getByLabel("Stock")).toHaveValue("3");
+    expect(await read()).toBe(200);
+
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const asked = page.getByRole("dialog", { name: `Delete ${title}?` });
+    await expect(asked).toContainText("It goes from the shop at once. The product goes to Trash for 30 days, and can be brought back from there.");
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete's question in ${name}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText(`“${title}” moved to Trash.`)).toBeVisible();
+    expect(await read()).toBe(404);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“${title}” is back, as a draft.`)).toBeVisible();
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(page).toHaveURL(editing);
+    await expect(variant.getByLabel("Price")).toHaveValue("15.00");
+    await expect(variant.getByLabel("Stock")).toHaveValue("3");
+    await expect(page.getByText("A draft. Nothing shows in the shop until you publish it.")).toBeVisible();
+    expect(await read()).toBe(404);
+  });
+}

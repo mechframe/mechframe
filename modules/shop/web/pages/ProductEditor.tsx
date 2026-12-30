@@ -4,8 +4,9 @@
 // description; the variants with their prices, stock and what they deliver; then
 // Publish, the address, category and tags, the pictures and what it's about. A
 // save someone else got to first asks which to keep (the kit's SaveConflict);
-// leaving with changes asks first. A product orders name can't be deleted:
-// unpublish it instead.
+// leaving with changes asks first. History holds the versions before this one, and
+// a deleted product goes to Trash (hook 15). A product orders name can't be
+// deleted: unpublish it instead.
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -17,6 +18,7 @@ import {
   Card,
   Dialog,
   Field,
+  History,
   Input,
   LinkButton,
   LoadError,
@@ -31,6 +33,7 @@ import {
   useApiQuery as useKernelQuery,
   useSession,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   when,
   type SettingsConflict,
@@ -131,6 +134,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
+  const trashed = useTrashNote();
   const session = useSession();
   const mayTerms = session.status === "signed-in" && session.can(TAXONOMY);
   const categories = useKernelQuery("get", TERMS, { params: { query: { vocabulary: CATEGORY } } });
@@ -304,6 +308,23 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     took(data, before, null);
   }
 
+  /** A version from the product's History is back: every field as the server has it now. */
+  async function reread() {
+    if (!saved) return;
+    const { data } = await api.GET(ADMIN_PRODUCT, { params: { path: { product_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the product.");
+    queryClient.setQueryData(["get", ADMIN_PRODUCT, { params: { path: { product_id: data.id } } }], data);
+    const now = formOf(data);
+    setSaved(data);
+    setForm(now);
+    setTagWords(now.tags.map((tag) => tag.label).join(", "));
+    setNewCategory(null);
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+    void refresh();
+  }
+
   async function remove() {
     if (!saved) return;
     try {
@@ -314,7 +335,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     queryClient.removeQueries({ queryKey: ["get", ADMIN_PRODUCT, { params: { path: { product_id: saved.id } } }] });
     await refresh();
     guard.release();
-    toast({ tone: "success", text: `${saved.title} is deleted.` });
+    trashed({ type: "shop.product", id: saved.id, title: saved.title });
     void navigate(PRODUCTS_PAGE);
   }
 
@@ -351,6 +372,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
       lead={state}
       actions={
         <>
+          {saved ? <History type="shop.product" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => void act(reread)} /> : null}
           <LinkButton to={PRODUCTS_PAGE}>All products</LinkButton>
           {saved?.status === "published" ? (
             <a className={buttonClass({})} href={saved.path} target="_blank" rel="noreferrer">
@@ -614,7 +636,10 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
             setDeleting(false);
           }}
         >
-          <p className="mf-dialog-lead">It goes from the shop and from here. This can&rsquo;t be undone.</p>
+          <p className="mf-dialog-lead">
+            {live ? "It goes from the shop at once. " : ""}
+            The product goes to Trash for 30 days, and can be brought back from there.
+          </p>
           <div className="mf-dialog-actions">
             <Button
               onClick={() => {

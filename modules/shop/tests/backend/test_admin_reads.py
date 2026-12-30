@@ -233,7 +233,7 @@ async def test_an_order_shows_its_first_product_s_first_picture(
     product = await _product(database, f"Pictured {uuid.uuid4().hex[:8]}", {"label": "CD"})
     first, second = uuid.uuid4(), uuid.uuid4()
     async with database.sessions() as db:
-        variant = (await service._variants_of(db, [product]))[product][0]
+        variant = (await service.variants_of(db, [product]))[product][0]
         db.add(ProductImage(product_id=product, image_id=second, position=1))
         db.add(ProductImage(product_id=product, image_id=first, position=0))
         await db.commit()
@@ -278,7 +278,7 @@ async def test_an_order_opens_without_its_picture_while_public_storage_is_off(
     # while public storage is off; the order's panel, ship and refund mustn't fail on it.
     product = await _product(database, f"Unstored {uuid.uuid4().hex[:8]}", {"label": "CD"})
     async with database.sessions() as db:
-        variant = (await service._variants_of(db, [product]))[product][0]
+        variant = (await service.variants_of(db, [product]))[product][0]
         db.add(ProductImage(product_id=product, image_id=uuid.uuid4(), position=0))
         await db.commit()
 
