@@ -33,7 +33,7 @@ from typing import Any, ClassVar
 import sqlalchemy as sa
 from audio_player import public as audio_player
 from media import public as media
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -318,7 +318,7 @@ class Releases(revisions.Source):
         self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields, *, by: uuid.UUID
     ) -> revisions.Restored:
         values, aside, left = fields.values, fields.aside, []
-        slug = await service.unique_release_slug(db, values["slug"], None)
+        slug = await service.unique_release_slug(db, values["slug"], None, moved=True)
         if slug != values["slug"]:
             left.append(f"the address {service.PREFIX}{values['slug']}")
         covers: dict[str, uuid.UUID | None] = {}
@@ -349,7 +349,6 @@ class Releases(revisions.Source):
         )
         db.add(release)
         await db.flush()
-        await db.execute(delete(Move).where(Move.old_path == slug))
         rows = aside.get("tracks") or []
         tracks = [_again(row, id) for row in rows]
         db.add_all(tracks)
@@ -479,7 +478,7 @@ class Tracks(revisions.Source):
         await service._room_for_one(db, release.id)
         await revisions.before(db, service.CONTENT_TYPE, release.id)
         row, left = aside["row"], []
-        slug = await service.unique_track_slug(db, release.id, row["slug"], None)
+        slug = await service.unique_track_slug(db, release, row["slug"], None, moved=True)
         if slug != row["slug"]:
             left.append(f"the address {service.release_path(release)}/{row['slug']}")
         others = (await service.tracks_of(db, [release.id]))[release.id]
@@ -498,7 +497,6 @@ class Tracks(revisions.Source):
         )
         db.add(track)
         await db.flush()
-        await db.execute(delete(Move).where(Move.old_path == f"{release.slug}/{slug}"))
         known = await _named(db, aside.get("people") or {})
         credits, gone = await _credits_there(db, values.get("credits") or [])
         await service._replace_credits(db, credits, track_id=id)

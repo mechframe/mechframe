@@ -453,6 +453,23 @@ async def test_a_restored_release_leaves_out_what_is_gone_and_whats_been_decided
     assert profiles == {lost: "unlinked", decided: "unlinked"}
 
 
+async def test_an_address_that_leads_to_another_release_now_stays_that_releases(
+    db: AsyncSession,
+) -> None:
+    by = await _editor(db)
+    release = await _new(db, by, "One")
+    first, second = release.slug, slug()
+    held = await _delete(db, by, release)
+    other = await _new(db, by, "One", slug=first)
+    await _publish(db, other, by)
+    await _save(db, other, by, slug=second)
+
+    _, left = await _restore(db, by, held)
+    assert left == [f"the address /music/{first}"]
+    assert (await service.get_release(db, release.id)).slug == f"{first}-2"
+    assert await db.scalar(select(Move.release_id).where(Move.old_path == first)) == other.id
+
+
 async def test_a_release_gone_for_good_takes_its_files_covers_and_tracks_versions(
     db: AsyncSession, said: list[tuple[str, Any]]
 ) -> None:
@@ -573,6 +590,21 @@ async def test_what_visitors_read_of_a_track_stays_once_its_release_comes_down(
     assert lyrics[-2:] == ["As it was sung", None]
 
 
+async def test_what_visitors_read_of_a_track_stays_once_its_release_was_deleted(
+    db: AsyncSession,
+) -> None:
+    by = await _editor(db)
+    release = await _new(db, by, "One")
+    [one] = await _tracks(db, release)
+    await _change(db, one, by, lyrics="As it was sung")
+    await _publish(db, release, by)
+    held = await _delete(db, by, release)
+    await _restore(db, by, held)
+    await _change(db, await service.get_track(db, one.id), by, lyrics="")
+    lyrics = [(each.fields or {})["lyrics"] for each in await _versions(db, TRACK, one.id)]
+    assert lyrics[-2:] == ["As it was sung", None]
+
+
 # --- a track and the trash -------------------------------------------------------------------
 
 
@@ -635,6 +667,25 @@ async def test_a_restored_track_takes_the_next_address_and_the_last_place(
         ("three", 0),
         ("three-2", 1),
     ]
+
+
+async def test_an_address_that_leads_to_another_track_now_stays_that_tracks(
+    db: AsyncSession,
+) -> None:
+    by = await _editor(db)
+    release = await _new(db, by, "One")
+    [one] = await _tracks(db, release)
+    await _publish(db, release, by)
+    held = await _delete(db, by, one)
+    other = await service.create_track(db, release.id, "One", LINK, by=by)
+    await db.commit()
+    await _change(db, other, by, slug="uno")
+    old = f"{release.slug}/one"
+
+    _, left = await _restore(db, by, held)
+    assert left == [f"the address /music/{old}"]
+    assert (await service.get_track(db, one.id)).slug == "one-2"
+    assert await db.scalar(select(Move.track_id).where(Move.old_path == old)) == other.id
 
 
 async def test_a_track_waits_for_the_release_it_was_on(db: AsyncSession) -> None:
