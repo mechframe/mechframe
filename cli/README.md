@@ -44,7 +44,7 @@ Claude Code, in the folder the site is in or goes in:
 claude mcp add mechframe -- python -m mechframe mcp
 ```
 
-Any other tool (Claude Desktop, Cursor, VS Code) takes the same thing as JSON, with the folder named, since it starts the server from a folder of its own:
+Any other tool (Claude Desktop, Cursor, VS Code) takes the same thing as JSON, with the folder named, since it starts the server from a folder of its own. In VS Code, put it in `.mcp.json` in the folder you have open. Its older `.vscode/mcp.json` has `"servers"` where this has `"mcpServers"`:
 
 ```json
 {

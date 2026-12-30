@@ -7,8 +7,14 @@ here to pyproject.toml's own lists: every test folder and every measured folder,
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
 import tomllib
+
+import pytest
+import yaml
 
 from tools.module_coverage import ROOT
 
@@ -75,4 +81,42 @@ def test_what_runs_once_runs_in_the_half_that_can_answer_it() -> None:
 def test_the_required_check_waits_for_both_halves() -> None:
     result = WORKFLOW.split("\n  result:\n", 1)[1]
     assert "\n    name: CI result\n" in result
-    assert "needs: [changes, touches, python, web, mcp, secrets]" in result
+    assert "needs: [changes, touches, python, web, mcp, mac, secrets]" in result
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="no bash here")
+@pytest.mark.parametrize(
+    ("result", "mac", "passes"),
+    [
+        ("success", "success", True),
+        ("skipped", "skipped", True),
+        ("failure", "success", False),
+        ("cancelled", "success", False),
+        ("abandoned", "success", False),
+        # GitHub had no Mac free, which the owner lets pass, and nothing else with it.
+        ("success", "abandoned", True),
+        ("success", "failure", False),
+        # A Mac that started and ran out of time.
+        ("success", "cancelled", False),
+        ("failure", "abandoned", False),
+        ("cancelled", "cancelled", False),
+        ("abandoned", "abandoned", False),
+    ],
+)
+def test_only_a_check_that_passed_or_had_nothing_to_do_counts(
+    result: str, mac: str, passes: bool
+) -> None:
+    """GitHub had no Mac free for #351 and called the job `abandoned`: `CI result`, which looked for
+    `failure` and `cancelled`, was green with the Mac's tests never run, and said nothing of it."""
+    (step,) = yaml.safe_load(WORKFLOW)["jobs"]["result"]["steps"]
+    env = {**os.environ, "RESULTS": f"success {result} {mac} success", "MAC": mac}
+    bash = shutil.which("bash") or "bash"
+    done = subprocess.run([bash, "-e", "-c", step["run"]], env=env, check=False)  # noqa: S603
+    assert (done.returncode == 0) is passes
+
+
+def test_the_mac_runs_what_windows_does() -> None:
+    jobs = yaml.safe_load(WORKFLOW)["jobs"]
+    mac, windows = jobs["mac"], jobs["mcp"]
+    assert mac["runs-on"].startswith("macos")
+    assert mac["steps"] == windows["steps"]
