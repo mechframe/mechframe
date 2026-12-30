@@ -15,10 +15,11 @@ You are an AI agent asked to build a website with MechFrame. This page is your f
 | Start a site | `new_site` | `mechframe new <dir> --recipe <recipe>` |
 | Add a module, with any it needs | `add_module` | `mechframe add <id>` |
 | Take one out, its data kept | `remove_module` | `mechframe remove <id>` |
+| Offer light and dark, or go back to one | `offer_light_and_dark` | `mechframe twin <theme>`, `mechframe twin none` |
 | Check a site | `check_site` | `mechframe check` |
 | Bring a site up to date | `update_site` | `mechframe upgrade all --from <commit>` |
 
-The four tools that write answer with a plan first and write only when called again with its code. On the CLI, `--dry-run` says the plan.
+The five tools that write answer with a plan first and write only when called again with its code. On the CLI, `--dry-run` says the plan.
 
 ## Rules
 

@@ -40,7 +40,7 @@ export default defineConfig({
       // Never a server already running: each run starts its own on a fresh database (cubic on #79).
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { E2E_PORT: String(at), ...(bothThemes ? { E2E_BOTH_THEMES: "1" } : {}) },
+      env: { E2E_PORT: String(at), E2E_BOTH_THEMES: bothThemes ? "1" : "0" },
     };
   }),
 });

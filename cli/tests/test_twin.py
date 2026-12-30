@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from mechframe import lock, twin
+from mechframe import lock, modules, twin
 from mechframe.__main__ import main
 
 from .conftest import tree, write
@@ -121,6 +121,55 @@ def test_none_with_no_twin_leaves_a_file_of_the_sites_own(
     capsys.readouterr()
     assert turn(repo, site, "none") == 0
     assert "machined-light alone already. Nothing to do." in capsys.readouterr().out
+    assert tree(site) == before
+
+
+def test_an_import_with_a_comment_goes_with_its_file(repo: Path, site: Path) -> None:
+    before = tree(site)
+    turn(repo, site, "machined-dark")
+    line = 'import "./theme/twin.css";'
+    text = (site / twin.MAIN).read_text("utf-8")
+    write(site / twin.MAIN, text.replace(line, f"{line} // the dark one"))
+    kept = tree(site)
+    assert turn(repo, site, "machined-dark") == 0
+    assert tree(site) == kept
+    assert turn(repo, site, "none") == 0
+    assert tree(site) == before
+
+
+def test_an_import_that_cant_go_alone_is_refused_with_nothing_written(
+    repo: Path, site: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    turn(repo, site, "machined-dark")
+    line = 'import "./theme/twin.css";'
+    text = (site / twin.MAIN).read_text("utf-8")
+    write(site / twin.MAIN, text.replace(line, f'{line} import "./site/own.css";'))
+    before = tree(site)
+    assert turn(repo, site, "none") == 2
+    assert "a line of its own" in capsys.readouterr().err
+    assert tree(site) == before
+
+
+def test_an_html_tag_in_a_comment_isnt_the_page_s(repo: Path, site: Path) -> None:
+    """The page's own tag is the one a browser reads, however its attributes are quoted."""
+    said = '<!-- Was: <html data-theme="old"> -->\n<html lang=en data-theme=machined-light>\n'
+    write(site / twin.INDEX, said)
+    assert turn(repo, site, "machined-dark") == 0
+    names = 'data-theme-light="machined-light" data-theme-dark="machined-dark"'
+    assert (site / twin.INDEX).read_text("utf-8") == said.replace(
+        "data-theme=machined-light>", f"data-theme=machined-light {names}>"
+    )
+    assert turn(repo, site, "none") == 0
+    assert (site / twin.INDEX).read_text("utf-8") == said
+
+
+def test_two_runs_dont_write_to_one_site(
+    repo: Path, site: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(site / modules.BUSY, "")
+    before = tree(site)
+    assert turn(repo, site, "machined-dark") == 2
+    assert "Another run of mechframe is writing" in capsys.readouterr().err
     assert tree(site) == before
 
 

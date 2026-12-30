@@ -1,7 +1,7 @@
 {
   "id": "reactions",
   "name": "Reactions",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "status": "experimental",
   "category": "community",
   "summary": "Reactions on posts, comments and messages",

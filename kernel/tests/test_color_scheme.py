@@ -43,6 +43,10 @@ def _hash(script: str) -> str:
         ("", False),
         (BOTH, True),
         ("<HTML data-theme='b' data-theme-light='a' data-theme-dark='b'>", True),
+        ("<html data-theme=a data-theme-light=a data-theme-dark=b>", True),
+        ('<html title="a > b" data-theme="a" data-theme-light="a" data-theme-dark="b">', True),
+        (f"<!-- {BOTH} -->\n{ONE}", False),
+        (f'<!-- <html data-theme="a" data-theme-light="a"> -->\n{BOTH}', True),
     ],
 )
 def test_what_a_shell_offers(html: str, offers: bool) -> None:

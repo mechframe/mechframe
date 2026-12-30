@@ -112,7 +112,7 @@
 .mf-comment-action:hover,
 .mf-comments-more:hover:not(:disabled) {
   border-color: var(--mf-color-accent);
-  color: var(--mf-color-accent);
+  color: var(--mf-ext-accent-text, var(--mf-color-accent));
 }
 
 .mf-comment-icon {
@@ -226,7 +226,7 @@
 
 .mf-comment-form-waiting-check {
   display: flex;
-  color: var(--mf-color-accent);
+  color: var(--mf-ext-accent-text, var(--mf-color-accent));
 }
 
 .mf-comment-form-error {
@@ -342,7 +342,7 @@
 }
 
 .mf-comment-words a:hover {
-  color: var(--mf-color-accent);
+  color: var(--mf-ext-accent-text, var(--mf-color-accent));
 }
 
 .mf-comment-actions {

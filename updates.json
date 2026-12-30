@@ -224,6 +224,27 @@
       "says": "A site can offer its visitors light and dark, with a button to switch. This one stays as it is until someone turns that on."
     },
     {
+      "id": "2026-12-30-comments-accent-words",
+      "module": "comments",
+      "version": "0.1.8",
+      "touches": [],
+      "says": "Its small orange words can be read in Machined Dark, a new theme. Every other theme looks as it did."
+    },
+    {
+      "id": "2026-12-30-community-accent-words",
+      "module": "community",
+      "version": "0.4.8",
+      "touches": [],
+      "says": "Its small orange words can be read in Machined Dark, a new theme. Every other theme looks as it did."
+    },
+    {
+      "id": "2026-12-30-reactions-accent-words",
+      "module": "reactions",
+      "version": "0.2.3",
+      "touches": [],
+      "says": "Its small orange words can be read in Machined Dark, a new theme. Every other theme looks as it did."
+    },
+    {
       "id": "2026-12-30-kernel-reads-the-site",
       "module": "kernel",
       "touches": [],

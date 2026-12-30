@@ -34,6 +34,7 @@ Machined Light's dark twin: warm graphite with the same Ember accent, from the d
 | `color.neutral-tint` | `#35332F` | The drawings' line, lighter than the raised surface, so a grey pill shows there too |
 | `shadow.*` | black, deeper | Machined Light's warm shadows don't show on graphite |
 | `shadow.focus-ring` and its forms | the same ring, its glow at 40% | At Machined Light's strength the glow is nearly unseen here |
+| `ext.accent-text` | ember-300 | The accent as small words on the page. The accent itself is 3.8:1 there, and any lighter it couldn't carry a button's white words |
 | `ext.color-scheme` | `dark` | The browser draws its own parts, a date field's icon among them, for a dark page |
 
 `tests/test_themes.py` holds each pair of these to WCAG AA, as every theme's.

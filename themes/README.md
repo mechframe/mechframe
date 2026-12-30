@@ -113,6 +113,7 @@ A theme names these when it wants its own; the kernel, or the module that reads 
 
 | Token | What it's for | Without it |
 | --- | --- | --- |
+| `ext.accent-text` | The accent as small words straight on the page: the heading of community's announcements, "New" over its unread messages, and words under the pointer in comments, community and reactions. A dark theme names it when its accent, a button's fill, is under 4.5:1 there, and a test holds it | `color.accent` |
 | `ext.art-glow.inner` | The middle of the glow behind the sign-in pages' art | `color.focus` at 26% |
 | `ext.art-glow.outer` | The same glow, 60% of the way out | `color.focus` at 10% |
 | `ext.color-scheme` | The colour scheme the theme is drawn in, `light` or `dark`. The kit's date fields take it as their `color-scheme`, and Chromium draws their calendar icon for it: white lines for `dark`. On a site that offers light and dark, the whole page takes it: scrollbars, checkboxes and menus too (decision 0148). A theme names `dark` when its `color.field` is dark, and a test holds Chromium's icon to 3:1 on that fill. The pop-up calendar, and what another browser draws, aren't tested | The page's own scheme, the browser's light one unless the site sets another: black lines in Chromium |

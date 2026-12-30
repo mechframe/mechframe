@@ -23,10 +23,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
-from mechframe import gitref, lock, steps
+from mechframe import gitref, lock, modules, steps
 from mechframe.source import ROOT
 
 NONE = "none"
@@ -37,11 +38,17 @@ MAIN = "web/src/main.tsx"
 #: The kernel's own part of it: a site from before it can't offer the choice.
 KERNEL_PART = "backend/kernel/color_scheme.py"
 
-_TAG = re.compile(r"<html\b[^>]*>", re.IGNORECASE)
-_THEME = re.compile(r"""\sdata-theme\s*=\s*["']([^"']*)["']""", re.IGNORECASE)
-_BOTH = re.compile(r"""\s+data-theme-(?:light|dark)\s*=\s*["'][^"']*["']""", re.IGNORECASE)
-_IMPORT = re.compile(r"""^import\s+["']\./theme/tokens\.css["'];?[ \t]*(\r?\n)""", re.MULTILINE)
-_TWIN_IMPORT = re.compile(r"""^import\s+["']\./theme/twin\.css["'];?[ \t]*\r?\n""", re.MULTILINE)
+_BOTH = re.compile(
+    r"""\s+data-theme-(?:light|dark)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)""", re.IGNORECASE
+)
+#: What may follow an import on its line: a comment, then the line's end.
+_REST = r""";?[ \t]*(?://[^\r\n]*|/\*[^\r\n]*?\*/[ \t]*)?"""
+_IMPORT = re.compile(rf"""^import\s+["']\./theme/tokens\.css["']{_REST}(\r?\n)""", re.MULTILINE)
+_TWIN_IMPORT = re.compile(
+    rf"""^import\s+["']\./theme/twin\.css["']{_REST}(?:\r?\n|\Z)""", re.MULTILINE
+)
+#: One that isn't a line of its own, so no line here can go.
+_TWIN_LEFT = re.compile(r"""^\s*import\b[^\r\n]*["']\./theme/twin\.css["']""", re.MULTILINE)
 _DARK = re.compile(r"--mf-ext-color-scheme:\s*dark\b")
 
 
@@ -81,25 +88,49 @@ def paired(theme: str, css: str, twin: str, twin_css: str) -> tuple[str, str]:
     return (twin, theme) if dark(css) else (theme, twin)
 
 
+class _Root(HTMLParser):
+    """Where a page's own `<html>` is, and what it says: never one in a comment."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.at: tuple[int, int] | None = None
+        self.tag = ""
+        self.theme: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "html" and self.at is None:
+            self.at, self.tag = self.getpos(), self.get_starttag_text() or ""
+            self.theme = dict(reversed(attrs)).get("data-theme")
+
+
 def in_index(text: str, theme: str, pair: tuple[str, str] | None) -> str:
     """`index.html` with the pair on its `<html>`, or with none. Raises Refused when its
     `<html>` doesn't name the site's theme, since what it shows then is the site's own work."""
-    tag = _TAG.search(text)
-    named = _THEME.search(tag.group()) if tag else None
-    if tag is None or named is None or named.group(1) != theme:
+    root = _Root()
+    root.feed(text)
+    if root.at is None or root.theme != theme:
         raise Refused(
             f"{INDEX}'s <html> doesn't say data-theme=\"{theme}\", the theme in {lock.NAME}: "
             "put it back, then run this again."
         )
-    plain = _BOTH.sub("", tag.group())
+    line, column = root.at
+    start = sum(len(each) + 1 for each in text.split("\n")[: line - 1]) + column
+    plain = _BOTH.sub("", root.tag)
     if pair is not None:
         plain = f'{plain[:-1]} data-theme-light="{pair[0]}" data-theme-dark="{pair[1]}">'
-    return text[: tag.start()] + plain + text[tag.end() :]
+    return text[:start] + plain + text[start + len(root.tag) :]
 
 
 def in_main(text: str, on: bool) -> str:
     """`main.tsx` with the twin's import after the theme's, or without it."""
+    if on and _TWIN_IMPORT.search(text):
+        return text
     plain = _TWIN_IMPORT.sub("", text)
+    if _TWIN_LEFT.search(plain):
+        raise Refused(
+            f'{MAIN} imports "./theme/twin.css" beside something else on its line: give it a '
+            "line of its own, then run this again."
+        )
     if not on:
         return plain
     found = _IMPORT.search(plain)
@@ -192,7 +223,16 @@ def _put(path: Path, data: bytes | None) -> None:
 
 
 def turn(site: Path, twin: str, *, root: Path = ROOT, dry_run: bool = False) -> Turned:
-    """Give the site its twin, or take it out (`none`). Raises Refused before writing anything."""
+    """Give the site its twin, or take it out (`none`). Raises Refused before writing anything,
+    and holds the site from its first read to its last write, as `add` does."""
+    try:
+        with modules.busy(site):
+            return _turn(site, twin, root, dry_run)
+    except modules.Refused as refusal:
+        raise Refused(str(refusal)) from None
+
+
+def _turn(site: Path, twin: str, root: Path, dry_run: bool) -> Turned:
     try:
         data = lock.read(site, root)
     except lock.LockError as error:
