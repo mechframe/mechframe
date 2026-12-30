@@ -20,7 +20,7 @@ Today a site takes the kernel with one command, and each module by `remove` and 
 2. That night **the test site** follows `main`: it updates, runs its checks and goes live.
 3. If it's still well the next night, that commit becomes **released** (the branch `released`).
 4. Each other site follows `released`, by a job **in its own repository**. MechFrame never lists its sites or reaches into one, so no site's name is in this public repo.
-5. A site that has **held** an update opens a pull request that says why in plain words, and stays as it was until its owner says yes.
+5. A site that has **held** an update says why in plain words, in one issue in its own repository, and stays as it was until its owner says yes.
 
 Every site is off until its owner switches it on.
 
@@ -43,12 +43,14 @@ Every site is off until its owner switches it on.
 
 **Part 3: a migration leaves the version before it working** (decision 0130, with part 2). SPEC 10 gains the rule: a migration not marked `destructive` only adds, so the site's last version runs on the new tables. A test reads every migration for what would take something away. Going back is then the old code alone, and the data stays.
 
-**Part 4: the site's job,** `.github/workflows/update.yml` in the template.
+**Part 4: the site's job,** `.github/workflows/update.yml` in the template (decision 0131). Its steps are `tools/site_update.py`, here, so a fault in one is mended once.
 
 - Nightly, after the `backups` module's copy, and by hand. It does nothing unless the repository's variable `MECHFRAME_UPDATES` is `on`. `MECHFRAME_FOLLOWS` is `released`, or `main` for the test site.
-- In order: `upgrade all`; every check in the site's CI, end to end included; a copy of the database, named after the commit; the deploy, whose migrations and health check already stop a bad one before it takes traffic; then the site's own pages read for ten minutes.
-- Well: the commit goes to the site's `main`. Unwell: the version before goes back, and a pull request says what failed.
-- Held: a pull request, brought up to date each night. Its owner's yes names the commit they saw, so a later change isn't covered by it.
+- In order: `upgrade all`; every check in the site's CI, end to end included; a copy of the database, named after the commit; the deploy, whose migrations and health check already stop a bad one before it takes traffic; then the site's own pages read for five minutes (ten, as approved, cost each site more of its GitHub minutes than it told).
+- Well: the commit goes to the site's `main`. Unwell: the version before is deployed again, and the issue says what failed. The next update then waits for a yes.
+- Going back leaves the database ahead of the code, which Alembic refuses. `backend/migrations/ahead.json` says it's on purpose, and the next update takes it away.
+- Held: one issue, brought up to date each night, not a pull request: merging one wouldn't put the site live. Its owner's yes is a run of the workflow that names the commit they saw, so a later change isn't covered by it.
+- By hand, it also puts what's on the site's `main` live with no update in it.
 - One token, for that site's environment alone, typed by its owner into its repository's secrets.
 
 **Part 5: `released`.** A nightly job here moves the branch, forward only, to the commit the test site has run since the night before. By hand for an urgent fix.
@@ -69,4 +71,4 @@ Every site is off until its owner switches it on.
 
 ## 6. To settle while building
 
-- Which of Railway's tokens may copy the database and put a version back. Its documents don't say, so both are tried on the test site first. If none can, the `backups` module makes the copy, and going back is a deploy of the commit before.
+- Whether a project's token may copy the database with Railway's CLI (`railway postgres pitr backup create`). Its documents don't say, so it's tried on the test site first. If it can't, the `backups` module makes the copy.

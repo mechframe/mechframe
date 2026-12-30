@@ -7,6 +7,9 @@ name: CI
 # high or critical one fails) and pip-audit over the pins. The end-to-end tests
 # run on main's pushes and by hand, not on a pull request.
 #
+# update.yml calls these same checks, end to end included, on an update before it goes
+# live: `ref` is the site's commit, and `mechframe` the one it came from.
+#
 # The pins are MechFrame's, so pip-audit goes by its list (tools/pip_audit_allow.json,
 # decision 0116): a known flaw passes only while no release fixes it, it's in a part of
 # the package nothing here uses, and its end date hasn't come.
@@ -19,12 +22,22 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit of this site to check
+        type: string
+        required: true
+      mechframe:
+        description: The commit of MechFrame it's checked against; main when there's none
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || inputs.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -39,6 +52,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -77,6 +92,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -108,6 +125,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -122,7 +141,13 @@ jobs:
           -r requirements.txt -r requirements-dev.txt
 
       - name: MechFrame, a shallow clone
-        run: git clone --depth 1 https://github.com/mechframe/mechframe "$RUNNER_TEMP/mechframe"
+        env:
+          COMMIT: ${{ inputs.mechframe || 'main' }}
+        run: |
+          git init -q "$RUNNER_TEMP/mechframe"
+          cd "$RUNNER_TEMP/mechframe"
+          git fetch -q --depth 1 https://github.com/mechframe/mechframe "$COMMIT"
+          git checkout -q FETCH_HEAD
 
       - name: What this site edited, what is behind, and open advisories
         env:
@@ -146,6 +171,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

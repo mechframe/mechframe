@@ -98,6 +98,10 @@ class Refused(Exception):
     """`upgrade` won't run; the message says why. Nothing was written."""
 
 
+class Ahead(Refused):
+    """The site's copy is newer than `--from`'s: nothing here for it to take."""
+
+
 @dataclass(frozen=True)
 class Entry:
     """One file of the site, three ways: each as its hash and its bytes, or None where there's none."""
@@ -784,14 +788,14 @@ def _forward(reader: _Reader, data: dict[str, Any], tip: str, ref: str, moved: l
     """Refuses a run that would take the site back: its database can't follow."""
     recorded = data["kernel"].get("commit")
     if recorded and recorded != tip and gitref.is_ancestor(reader.root, tip, recorded):
-        raise Refused(
+        raise Ahead(
             f"The site's copy ({recorded[:7]}) is newer than {ref} ({tip[:7]}): an upgrade never "
             "goes back, since the site's database can't."
         )
     back = [each for each in moved if versions.parse(each.now) < versions.parse(each.was)]
     if back:
         listed = ", ".join(f"{each.id} {each.was} (there, {each.now})" for each in back)
-        raise Refused(
+        raise Ahead(
             f"The site has newer copies than {ref}: {listed}. An upgrade never goes back, since "
             "the site's database can't."
         )

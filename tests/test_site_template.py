@@ -24,8 +24,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
+import yaml  # type: ignore[import-untyped]  # a dependency's, with no types of its own
 from dotenv import dotenv_values
 
 from mechframe import check, lock, modules, settings
@@ -98,6 +100,7 @@ PATHS = [
     "CLAUDE.md",
     "AGENTS.md",
     ".github/workflows/ci.yml",
+    ".github/workflows/update.yml",
 ]
 
 
@@ -264,7 +267,7 @@ def test_railways_sdk_is_pinned_and_locked(site: Path) -> None:
 
 def test_the_sites_ci_checks_it_against_a_shallow_clone(site: Path) -> None:
     workflow = (site / ".github" / "workflows" / "ci.yml").read_text("utf-8")
-    assert "git clone --depth 1 https://github.com/mechframe/mechframe" in workflow
+    assert 'fetch -q --depth 1 https://github.com/mechframe/mechframe "$COMMIT"' in workflow
     assert "-m mechframe check --site ." in workflow
     # The pins are MechFrame's, so its expiring list says what may pass (decision 0116).
     assert 'run: python -m tools.pip_audit --site "$GITHUB_WORKSPACE"' in workflow
@@ -272,6 +275,11 @@ def test_the_sites_ci_checks_it_against_a_shallow_clone(site: Path) -> None:
     assert "--ignore-vuln" not in workflow
     assert "npm ci" in workflow
     assert "--require-hashes" in workflow
+
+
+@pytest.mark.parametrize("name", ["ci", "update"])
+def test_the_sites_workflows_pin_each_action_as_mechframe_does(site: Path, name: str) -> None:
+    workflow = (site / ".github" / "workflows" / f"{name}.yml").read_text("utf-8")
     ours = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")
     pinned = re.compile(r"uses: ([\w./-]+)@([0-9a-f]{40})")
     shas = dict(pinned.findall(ours))
@@ -279,7 +287,59 @@ def test_the_sites_ci_checks_it_against_a_shallow_clone(site: Path) -> None:
     assert used
     for action, sha in used:
         assert shas.get(action) == sha, action
-    assert "uses: " not in pinned.sub("", workflow)  # every action pinned to a commit
+    rest = pinned.sub("", workflow).replace("uses: ./.github/workflows/ci.yml", "")
+    assert "uses: " not in rest  # every action pinned to a commit
+
+
+def _workflow(site: Path, name: str) -> dict[str, Any]:
+    text = (site / ".github" / "workflows" / f"{name}.yml").read_text("utf-8")
+    found: dict[str, Any] = yaml.safe_load(text)
+    # YAML 1.1 reads the key `on` as true.
+    found["on"] = found.pop(True)
+    return found
+
+
+def test_an_update_meets_every_check_the_site_has(site: Path) -> None:
+    """The nightly update calls ci.yml on its own commit, end to end included (decision 0131)."""
+    ci, update = _workflow(site, "ci"), _workflow(site, "update")
+    assert set(ci["on"]["workflow_call"]["inputs"]) == {"ref", "mechframe"}
+    for name, job in ci["jobs"].items():
+        checkouts = [each for each in job["steps"] if "actions/checkout" in each.get("uses", "")]
+        assert [each["with"]["ref"] for each in checkouts] == ["${{ inputs.ref }}"], name
+    # Not left out for a run that isn't a pull request, which the nightly one isn't.
+    assert [job.get("if") for job in ci["jobs"].values()] == [
+        None,
+        None,
+        None,
+        "github.event_name != 'pull_request'",
+    ]
+    checks = update["jobs"]["checks"]
+    assert checks["uses"] == "./.github/workflows/ci.yml"
+    assert checks["with"]["ref"] == "${{ needs.take.outputs.commit }}"
+    assert set(update["jobs"]["live"]["needs"]) == {"take", "checks"}
+    assert "if" not in update["jobs"]["live"]  # so it waits for both to pass
+
+
+def test_updates_are_off_until_the_sites_owner_turns_them_on(site: Path) -> None:
+    update = _workflow(site, "update")
+    assert update["jobs"]["take"]["if"] == "vars.MECHFRAME_UPDATES == 'on' || inputs.own"
+    assert update["on"]["workflow_dispatch"]["inputs"]["own"]["default"] is False
+    assert update["env"]["FOLLOWS"] == "${{ vars.MECHFRAME_FOLLOWS || 'released' }}"
+
+
+def test_the_hosts_token_is_in_one_job_that_runs_nothing_of_the_sites(site: Path) -> None:
+    update = _workflow(site, "update")
+    holding = [name for name, job in update["jobs"].items() if "secrets." in json.dumps(job)]
+    assert holding == ["live"]
+    steps = update["jobs"]["live"]["steps"]
+    holds = [each["name"] for each in steps if "secrets." in json.dumps(each)]
+    assert holds == ["Copy the database, deploy, read the pages"]
+    ran = "\n".join(each.get("run", "") for each in steps)
+    assert not re.search(r"\b(npm|npx|pip|node)\b", ran)
+    assert "sha256sum --check --strict" in ran
+    # A value someone typed reaches the shell as a variable, never as part of the command.
+    for job in update["jobs"].values():
+        assert not any("${{" in each.get("run", "") for each in job.get("steps", []))
 
 
 def _refused_syntax(config: Path, message: str) -> list[str]:
