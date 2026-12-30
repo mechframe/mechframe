@@ -169,6 +169,22 @@ function AdminLook() {
     <section className="mf-admin-look kit-section" aria-labelledby="admin-look">
       <h2 id="admin-look">The admin's look</h2>
 
+      <h3>Locked fields</h3>
+      <fieldset className="kit-row" disabled data-kit="locked">
+        <legend className="mf-visually-hidden">Locked while it saves</legend>
+        <Field label="A locked line">
+          <Input defaultValue="Harbour at night" />
+        </Field>
+        <Field label="Locked words">
+          <TextArea defaultValue="Painted from the sea wall." rows={2} />
+        </Field>
+        <Field label="A locked choice">
+          <Select defaultValue="paintings">
+            <option value="paintings">Paintings</option>
+          </Select>
+        </Field>
+      </fieldset>
+
       <h3>Buttons</h3>
       <div className="kit-row">
         <Button variant="primary" data-kit-boundary="filled">
