@@ -1,7 +1,8 @@
 // The page an emailed key opens (/downloads/:key; `dev plans/contracts/marketplace.md`
 // §8, 7): the file, how many downloads are left, and Download, which makes a fresh
 // link and spends one, as the account's Downloads does. A site whose key page is
-// elsewhere (downloads' `Options`) draws its own from `useKey`.
+// elsewhere (downloads' `Options`) draws its own from `useKey`. The site's frame draws
+// the `<main>` it sits in.
 import { useParams } from "react-router";
 
 import { ApiProblem, Button, Card, Seo, useSite } from "@/kernel";
@@ -27,7 +28,7 @@ export default function KeyPage() {
   const gone = found.error instanceof ApiProblem && (found.error.status === 404 || found.error.status === 422);
 
   return (
-    <main className="mf-downloads-key">
+    <div className="mf-downloads-key">
       {site ? <Seo title={`Your download · ${site.name}`} description="Download what you bought." noindex /> : null}
       <h1>Your download</h1>
       {gone ? (
@@ -67,6 +68,6 @@ export default function KeyPage() {
         </Card>
       )}
       <p className="mf-downloads-note">Each Download makes a fresh link that works for a few minutes.</p>
-    </main>
+    </div>
   );
 }

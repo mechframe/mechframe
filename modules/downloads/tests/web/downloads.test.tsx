@@ -10,7 +10,7 @@ import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrderActionParts, SESSION_KEY, useSlot } from "@/kernel";
-import { renderWithKernel, testUser } from "@/kernel/testing";
+import { renderApp, renderWithKernel, testUser } from "@/kernel/testing";
 
 import AccountDownloads from "../../web/AccountDownloads";
 import { MANAGE_ACCESS, MANAGE_FILES, browser, described, size, usesLeft } from "../../web/api";
@@ -185,6 +185,14 @@ describe("the account's Downloads", () => {
     expect(screen.queryByText("Download limit reached")).toBeNull();
   });
 
+  it("says the downloads are loading, where it drew nothing under its heading", async () => {
+    serve({ "GET /api/downloads/mine": { status: 200, body: { in_account: true, items: [] } } });
+    renderWithKernel(<AccountDownloads />, { session: testUser() });
+    expect(screen.getByText("Loading your downloads…")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing to download yet")).toBeInTheDocument();
+    expect(screen.queryByText("Loading your downloads…")).toBeNull();
+  });
+
   it("sends people to their email while the site keeps downloads out of accounts", async () => {
     serve({ "GET /api/downloads/mine": { status: 200, body: { in_account: false, items: [] } } });
     renderWithKernel(<AccountDownloads />, { session: testUser() });
@@ -226,6 +234,14 @@ describe("an emailed key's page", () => {
     expect(screen.getByText("Revoked")).toBeInTheDocument();
     expect(screen.queryByText("Refunded")).toBeNull();
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  });
+
+  it("is one part of the page's main area, which the site's frame draws", async () => {
+    // It drew a second <main> inside the frame's: a screen reader's "go to main" found two.
+    serve({ [`GET /api/downloads/keys/${KEY}`]: { status: 200, body: view } });
+    renderApp({ path: `/downloads/${KEY}`, modules: [downloads] });
+    expect(await screen.findByText("5 of 5 downloads left")).toBeInTheDocument();
+    expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 
   it("says a key the site never gave out isn't one", async () => {

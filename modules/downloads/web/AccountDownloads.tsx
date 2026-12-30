@@ -48,7 +48,13 @@ function Item({ item, readAt }: { item: MyDownload; readAt: number }) {
 export default function AccountDownloads() {
   const mine = useMyDownloads();
   if (mine.error) return <LoadError what="Your downloads" error={mine.error} onRetry={() => void mine.refetch()} />;
-  if (!mine.data) return null;
+  if (!mine.data) {
+    return (
+      <p className="mf-downloads-muted" role="status">
+        Loading your downloads…
+      </p>
+    );
+  }
   if (!mine.data.in_account) return <p>Download what you bought from the links in your email.</p>;
   if (!mine.data.items.length) return <EmptyState title="Nothing to download yet">Files you buy show up here.</EmptyState>;
   return (
