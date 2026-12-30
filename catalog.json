@@ -336,6 +336,31 @@
       "conflicts": []
     },
     {
+      "id": "galleries",
+      "name": "Photo galleries",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "content",
+      "summary": "Photo albums by event: a whole shoot uploaded at once, put in order, captioned, and looked through full screen.",
+      "use_when": [
+        "The site shows many photos of one thing: a show, a finished job, an open day, a trip",
+        "Photos come eighty at a time from a phone or a camera, and should go up in one go and be put in order after",
+        "Visitors should go through photos full screen, by swipe, arrow key or button, and send a friend the link to one"
+      ],
+      "avoid_when": [
+        "Each picture is a piece of work with its artist, its own page and its own words; use portfolio",
+        "One or two pictures belong in a page's or a post's words; the media library places those",
+        "People need the original files back: the site keeps each photo at 2,400 pixels at most"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.15",
+        "modules": {
+          "media": ">=0.2.20 <0.3"
+        }
+      },
+      "conflicts": []
+    },
+    {
       "id": "licensing",
       "name": "Licensing",
       "version": "0.1.4",
@@ -387,7 +412,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.19",
+      "version": "0.2.20",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -482,7 +507,7 @@
     {
       "id": "portfolio",
       "name": "Portfolio",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "status": "experimental",
       "category": "content",
       "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -493,7 +518,7 @@
       ],
       "avoid_when": [
         "Pieces are only for sale and need no showcase; use shop",
-        "It's an uncurated photo dump; a gallery block on a page is enough",
+        "It's many photos of one event or job, looked through rather than read about; use galleries",
         "The work is music or writing: that's discography or blog"
       ],
       "requires": {

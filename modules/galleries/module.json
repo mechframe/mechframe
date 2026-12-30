@@ -1,0 +1,86 @@
+{
+  "id": "galleries",
+  "name": "Photo galleries",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "content",
+  "summary": "Photo albums by event: a whole shoot uploaded at once, put in order, captioned, and looked through full screen.",
+  "use_when": [
+    "The site shows many photos of one thing: a show, a finished job, an open day, a trip",
+    "Photos come eighty at a time from a phone or a camera, and should go up in one go and be put in order after",
+    "Visitors should go through photos full screen, by swipe, arrow key or button, and send a friend the link to one"
+  ],
+  "avoid_when": [
+    "Each picture is a piece of work with its artist, its own page and its own words; use portfolio",
+    "One or two pictures belong in a page's or a post's words; the media library places those",
+    "People need the original files back: the site keeps each photo at 2,400 pixels at most"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.15",
+    "modules": {
+      "media": ">=0.2.20 <0.3"
+    }
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "galleries.album.manage",
+      "description": "Add, edit, publish and delete photo albums",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/galleries",
+    "public": [
+      "/photos",
+      "/photos/:slug"
+    ],
+    "member": [],
+    "admin": [
+      "/admin/galleries",
+      "/admin/galleries/:id"
+    ]
+  },
+  "tables": [
+    "galleries_album",
+    "galleries_photo"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.public",
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [
+    {
+      "key": "galleries.album",
+      "label": "Photo album",
+      "lifecycle": true,
+      "search": true,
+      "taxonomy": [],
+      "revisions": true
+    }
+  ],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (2026-12-30)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

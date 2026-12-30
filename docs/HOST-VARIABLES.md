@@ -394,6 +394,12 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
+### `galleries` 0.1.0 (experimental)
+
+Photo albums by event: a whole shoot uploaded at once, put in order, captioned, and looked through full screen.
+
+No host variables of its own.
+
 ### `licensing` 0.1.4 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
@@ -418,7 +424,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.19 (experimental)
+### `media` 0.2.20 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
@@ -459,7 +465,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.8 (experimental)
+### `portfolio` 0.1.9 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 

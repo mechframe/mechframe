@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `a0b4ec87`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 6 | 1 | 0 | 105 | 0 | 3 | ░░░░░░░░░░ 5% (6 of 115) |
-| Everything | 64 | 1 | 1 | 106 | 0 | 5 | ███░░░░░░░ 36% (64 of 177) |
+| After v1.0 | 7 | 1 | 0 | 104 | 0 | 3 | ░░░░░░░░░░ 6% (7 of 115) |
+| Everything | 65 | 1 | 1 | 105 | 0 | 5 | ███░░░░░░░ 36% (65 of 177) |
 
 ## MechFrame v1.0
 
@@ -200,11 +200,25 @@ docs/plans/module-roadmap.md
 
 To do: `memberships`, `credits`, `discounts`, `drops`, `tips`, `shipping`, `pricing-table`, `waitlist`, `bundles`, `returns`, `gift-cards`, `loyalty`, `product-feeds`.
 
-### Wave 2b: fans and community · 0 of 13 done
+### Wave 2b: fans and community · 1 of 13 done
 
 docs/plans/module-roadmap.md
 
-To do: `profiles`, `follows`, `feed`, `groups`, `polls`, `bookmarks`, `reviews`, `submissions`, `open-calls`, `galleries`, `contests`, `live`, `rooms`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| profiles | To do |  |  |  |
+| follows | To do |  |  |  |
+| feed | To do |  |  |  |
+| groups | To do |  |  |  |
+| polls | To do |  |  |  |
+| bookmarks | To do |  |  |  |
+| reviews | To do |  |  |  |
+| submissions | To do |  |  |  |
+| open-calls | To do |  |  |  |
+| galleries | Done | [#366](https://github.com/mechframe/mechframe/pull/366) | [0151](decisions/0151-galleries.md) | Rated a must by the owner, 2026-12-29, and brought forward (dev plans/contracts/galleries.md): photo albums by event at /photos, eighty photos uploaded at once in the order of their names, captions, and a full-screen view. On no site yet |
+| contests | To do |  |  |  |
+| live | To do |  |  |  |
+| rooms | To do |  |  |  |
 
 ### Wave 2c: music and media · 0 of 12 done
 
