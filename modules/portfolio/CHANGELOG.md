@@ -1,5 +1,13 @@
 # Changelog: portfolio
 
+## 0.1.7
+
+- Added: **History** in a piece's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the portfolio's own save, so it's checked as any save is and can itself be undone. What can't come (an address another piece took, a picture or a discipline deleted since, an artist who may not add pieces any more) leaves the piece as it is now there, and the note names it. An artist sees and brings back versions of their own pieces, but never changes who one is by.
+- Changed: a deleted piece goes to **Trash** for 30 days, and its delete dialog says so. The note after it has Undo. Restored, it's a draft with its address, its picture, its discipline and its artist. An artist finds their own pieces there, staff holding `portfolio.piece.manage` every one.
+- Changed: a deleted piece's picture stays "Used in" that piece until the piece is gone for good, so the library keeps the picture meanwhile. `portfolio.piece.deleted` goes out then, not at the delete.
+- It requires the kernel `^0.1.0-dev.15` and media `>=0.2.15`: run `mechframe upgrade kernel`, then upgrade media, first. No migration, and no route or answer of the portfolio's own changes.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.6
 
 - Fixed: in a piece's editor, "Use theirs" with nothing else changed said "Saved." and left every field off until "Back to the form" was pressed. The question closes and the fields come back.

@@ -19,6 +19,10 @@ A save names an existing term: an artist never makes one, staff holding
 records the piece as the image's use (`media.public.use`), and every other
 image the piece placed is let go. **Its video** is a YouTube video, read by
 `embeds.public.recognise` and kept as its watch address.
+
+**Every save keeps the version before it, and a delete goes to the trash**
+(hook 15, `portfolio.revisions`): `kernel.revisions` is told in each one's own
+transaction, once it holds the piece's row.
 """
 
 from __future__ import annotations
@@ -37,9 +41,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, clock, events, lifecycle, search, taxonomy
+from kernel import Problem, audit, clock, lifecycle, revisions, search, taxonomy
 from kernel import people as kernel_people
-from portfolio.events import PieceDeleted
 from portfolio.models import MAX_SLUG, MIN_YEAR, SLUG_PATTERN, Piece
 
 CONTENT_TYPE = "portfolio.piece"
@@ -161,9 +164,16 @@ def _taken(slug: str) -> Problem:
     )
 
 
+async def taken_by(db: AsyncSession, slug: str, piece_id: uuid.UUID | None) -> uuid.UUID | None:
+    """The other piece at `slug`, if there is one."""
+    found: uuid.UUID | None = await db.scalar(
+        select(Piece.id).where(Piece.slug == slug, Piece.id != piece_id)
+    )
+    return found
+
+
 async def _free(db: AsyncSession, slug: str, piece_id: uuid.UUID | None) -> None:
-    other = await db.scalar(select(Piece.id).where(Piece.slug == slug, Piece.id != piece_id))
-    if other is not None:
+    if await taken_by(db, slug, piece_id) is not None:
         raise _taken(slug)
 
 
@@ -328,7 +338,7 @@ async def _check_image(db: AsyncSession, image_id: uuid.UUID) -> None:
         )
 
 
-async def _place_picture(db: AsyncSession, piece: Piece) -> None:
+async def place_picture(db: AsyncSession, piece: Piece) -> None:
     """The piece's picture recorded as its use, and any other image it placed let go."""
     await media.use(
         db,
@@ -688,7 +698,8 @@ async def create(
     db.add(piece)
     await _flushed(db, slug)
     await _file(db, piece.id, discipline, term_id)
-    await _place_picture(db, piece)
+    await place_picture(db, piece)
+    await revisions.keep(db, CONTENT_TYPE, piece.id, by=by)
     audit.record(db, "portfolio.piece.created", actor=by, target=(CONTENT_TYPE, piece.id))
     return piece
 
@@ -714,6 +725,7 @@ async def change(
             "Someone saved this piece since you opened it. Here is how it reads now.",
             extra={"piece": await one(db, piece)},
         )
+    await revisions.before(db, CONTENT_TYPE, piece.id)
     old_slug, old_image, old_title = piece.slug, piece.image_id, piece.title
     slug = fields.get("slug") or old_slug  # null leaves it as it is
     if slug != old_slug:
@@ -766,9 +778,10 @@ async def change(
     piece.updated_at = clock.now()
     await _flushed(db, slug)
     if piece.image_id != old_image or piece.title != old_title:
-        await _place_picture(db, piece)
+        await place_picture(db, piece)
     if piece.status == lifecycle.PUBLISHED:
         await search.index(db, await document(db, piece))
+    await revisions.keep(db, CONTENT_TYPE, piece.id, by=by)
     audit.record(
         db,
         "portfolio.piece.changed",
@@ -835,16 +848,17 @@ async def unpublish(
 async def remove(
     db: AsyncSession, piece_id: uuid.UUID, *, by: uuid.UUID, manages: bool, adds: bool
 ) -> None:
-    """The piece gone, with its discipline, its picture's use and its search document."""
+    """The piece off the site and into the trash for 30 days, with its discipline
+    and its search document. Its picture stays placed, and `portfolio.piece.deleted`
+    unsaid, until it's let go (`portfolio.revisions`)."""
     piece = await get(db, piece_id, lock=True)
     may_change(piece, by=by, manages=manages, adds=adds)
     slug = piece.slug
+    await revisions.trash(db, CONTENT_TYPE, piece_id, by=by)
     await db.delete(piece)
     await db.flush()
     await taxonomy.untag_all(db, CONTENT_TYPE, piece_id)
-    await media.release(db, owner=owner(piece_id))
     await search.remove(db, CONTENT_TYPE, piece_id)
-    await events.emit(db, "portfolio.piece.deleted", PieceDeleted(id=piece_id))
     audit.record(
         db,
         "portfolio.piece.deleted",
