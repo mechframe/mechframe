@@ -16,6 +16,7 @@ import {
   Card,
   Dialog,
   Field,
+  History,
   Input,
   LoadError,
   MarkdownEditor,
@@ -30,6 +31,7 @@ import {
   useSession,
   useSite,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   when,
   type SettingsConflict,
@@ -98,6 +100,7 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const session = useSession();
   const site = useSite();
   const mayPublish = session.status === "signed-in" && session.can("pages.page.publish");
@@ -265,6 +268,19 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
     adopt(data, saved);
   }
 
+  /** A version from the page's History is back: every field as the server has it now. */
+  async function reread() {
+    if (!saved) return;
+    const { data } = await api.GET(ONE, { params: { path: { page_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the page.");
+    remember(data);
+    setSaved(data);
+    setForm(formOf(data));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+  }
+
   async function remove() {
     if (!saved) return;
     await api.DELETE(ONE, { params: { path: { page_id: saved.id } } });
@@ -272,7 +288,7 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
     await queryClient.invalidateQueries({ queryKey: ["get", LIST] });
     void queryClient.invalidateQueries({ queryKey: [...SLOT_LINKS, "pages"] });
     guard.release();
-    toast({ tone: "success", text: `${saved.title} is deleted.` });
+    trashed({ type: "pages.page", id: saved.id, title: saved.title });
     void navigate("/admin/pages");
   }
 
@@ -304,6 +320,7 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
       lead={lead}
       actions={
         <>
+          {saved ? <History type="pages.page" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => void act(reread)} /> : null}
           {live && saved ? (
             <a className={buttonClass({})} href={saved.address} target="_blank" rel="noreferrer">
               View on the site
@@ -537,8 +554,8 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
           }}
         >
           <p className="mf-dialog-lead">
-            {live ? `${saved.address} stops working at once` : "It's gone for good"}
-            {saved.moves.length > 0 ? ", and so do the addresses it moved from" : ""}. This can't be undone.
+            {live ? `${saved.address} stops working at once${saved.moves.length > 0 ? ", and so do the addresses it moved from" : ""}. ` : ""}
+            The page goes to Trash for 30 days, and can be brought back from there.
           </p>
           <div className="mf-dialog-actions">
             <Button

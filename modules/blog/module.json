@@ -1,7 +1,7 @@
 {
   "id": "blog",
   "name": "Blog",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "status": "stable",
   "category": "content",
   "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -16,9 +16,9 @@
     "The posts are mailed out rather than read on the site: that's campaigns"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.2",
+    "kernel": "^0.1.0-dev.15",
     "modules": {
-      "media": ">=0.1.4 <0.3"
+      "media": ">=0.2.15 <0.3"
     }
   },
   "conflicts": [],
@@ -90,7 +90,8 @@
       "search": true,
       "taxonomy": [
         "blog_category"
-      ]
+      ],
+      "revisions": true
     }
   ],
   "data_hooks": {

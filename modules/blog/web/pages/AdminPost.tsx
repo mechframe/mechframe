@@ -20,6 +20,7 @@ import {
   Card,
   Dialog,
   Field,
+  History,
   Input,
   LoadError,
   MarkdownEditor,
@@ -38,6 +39,7 @@ import {
   useSite,
   useApiQuery as useKernelQuery,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   when,
   type SettingsConflict,
@@ -106,6 +108,7 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const session = useSession();
   const site = useSite();
   const comments = useModuleEnabled("comments");
@@ -291,6 +294,19 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
     adopt(data, saved);
   }
 
+  /** A version from the post's History is back: every field as the server has it now. */
+  async function reread() {
+    if (!saved) return;
+    const { data } = await api.GET(ONE, { params: { path: { post_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the post.");
+    remember(data);
+    setSaved(data);
+    setForm(formOf(data));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+  }
+
   async function remove() {
     if (!saved) return;
     await api.DELETE(ONE, { params: { path: { post_id: saved.id } } });
@@ -299,7 +315,7 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
     void queryClient.invalidateQueries({ queryKey: ["get", CATEGORIES] });
     void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_LIST] });
     guard.release();
-    toast({ tone: "success", text: `${saved.title} is deleted.` });
+    trashed({ type: "blog.post", id: saved.id, title: saved.title });
     void navigate("/admin/blog");
   }
 
@@ -334,6 +350,7 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
       lead={lead}
       actions={
         <>
+          {saved ? <History type="blog.post" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => void act(reread)} /> : null}
           {live && saved ? (
             <a className={buttonClass({})} href={pathOf(saved.slug)} target="_blank" rel="noreferrer">
               View on the site
@@ -728,8 +745,8 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
           }}
         >
           <p className="mf-dialog-lead">
-            {live ? `${pathOf(saved.slug)} stops working at once` : "It's gone for good"}
-            {saved.moves.length > 0 ? ", and so do the addresses it moved from" : ""}. This can't be undone.
+            {live ? `${pathOf(saved.slug)} stops working at once${saved.moves.length > 0 ? ", and so do the addresses it moved from" : ""}. ` : ""}
+            The post goes to Trash for 30 days, and can be brought back from there.
           </p>
           <div className="mf-dialog-actions">
             <Button

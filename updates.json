@@ -25,6 +25,20 @@
       "module": "kernel",
       "touches": ["design"],
       "says": "The admin's sidebar gains Trash, where what staff delete waits 30 days, for each kind of thing whose module keeps it. Activity's filter gains Versions and trash, and the kit's short notes can hold a button."
+    },
+    {
+      "id": "2026-12-30-blog-versions-and-trash",
+      "module": "blog",
+      "version": "0.1.14",
+      "touches": ["design"],
+      "says": "A post's editor gains a History button, with earlier versions to look at and bring back. A deleted post waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-pages-versions-and-trash",
+      "module": "pages",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "A page's editor gains a History button, with earlier versions to look at and bring back. A deleted page waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
     }
   ]
 }

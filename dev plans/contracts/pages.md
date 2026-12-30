@@ -61,7 +61,7 @@ SPEC 4 to 9 and 16; `skills/mechframe-module-extractor/SKILL.md` and `module-con
 - A working copy of a live page, VybeSite's changes drawer (§8, 3).
 - Menus nested in menus, and addresses of more than one segment.
 - Embeds in a page's body (`embeds`, M5); the media library's picker in the editor (a body's image is Markdown's `![alt](address)`, an address `media`'s Copy link gives).
-- A page's revision history; a redirect from a deleted page; writing the privacy page's words.
+- A page's revision history (in since 0.1.4, `revisions.md`); a redirect from a deleted page; writing the privacy page's words.
 
 ## 7. Acceptance
 

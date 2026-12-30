@@ -19,7 +19,17 @@ from blog.server_copy import PAGES
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Database, Problem, clock, lifecycle, load_module, privacy, server_copy, taxonomy
+from kernel import (
+    Database,
+    Problem,
+    clock,
+    lifecycle,
+    load_module,
+    privacy,
+    revisions,
+    server_copy,
+    taxonomy,
+)
 from kernel import events as kernel_events
 from kernel import seed as seeding
 from kernel.models import SearchDocument
@@ -252,6 +262,9 @@ async def test_a_cover_is_the_libraries_image_and_its_use_is_recorded_and_releas
 
     post = await _save(db, post, cover_id=str(first))
     await service.remove(db, post.id, by=None)
+    await db.commit()
+    assert await _uses(db, post.id) == [first]  # in the trash, it may still come back
+    await revisions.forget(db, "blog.post", post.id)
     await db.commit()
     assert await _uses(db, post.id) == []
 

@@ -51,7 +51,7 @@
     {
       "id": "blog",
       "name": "Blog",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "status": "stable",
       "category": "content",
       "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -66,9 +66,9 @@
         "The posts are mailed out rather than read on the site: that's campaigns"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.2",
+        "kernel": "^0.1.0-dev.15",
         "modules": {
-          "media": ">=0.1.4 <0.3"
+          "media": ">=0.2.15 <0.3"
         }
       },
       "conflicts": []
@@ -413,7 +413,7 @@
     {
       "id": "pages",
       "name": "Pages",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "status": "experimental",
       "category": "content",
       "summary": "The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.",
@@ -428,7 +428,7 @@
         "The page is drawn from the site's own code and never changes: put it in the site's own pages"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.2",
+        "kernel": "^0.1.0-dev.15",
         "modules": {}
       },
       "conflicts": []

@@ -19,6 +19,10 @@ records the post as the image's use (`media.public.use`), and every other
 image the post placed is let go. **Its related posts** are up to three live
 posts; one unpublished later is shown nowhere and dropped at the next save
 (VybeSite's `related_posts.py`).
+
+**Every save keeps the version before it, and a delete goes to the trash**
+(hook 15, `blog.revisions`): `kernel.revisions` is told in each one's own
+transaction, once it holds the post's row.
 """
 
 from __future__ import annotations
@@ -47,7 +51,17 @@ from blog.models import (
     Related,
     SlugMove,
 )
-from kernel import Problem, audit, clock, lifecycle, markdown, search, server_copy, taxonomy
+from kernel import (
+    Problem,
+    audit,
+    clock,
+    lifecycle,
+    markdown,
+    revisions,
+    search,
+    server_copy,
+    taxonomy,
+)
 from kernel import people as kernel_people
 
 CONTENT_TYPE = "blog.post"
@@ -137,15 +151,20 @@ def slug_for(text: str) -> str:
     return "-".join(words)[:MAX_SLUG].strip("-")
 
 
-async def unique_slug(db: AsyncSession, base: str, exclude: uuid.UUID | None = None) -> str:
-    """`base`, or `base-2`, `base-3` and on, the first no other post has."""
+async def unique_slug(
+    db: AsyncSession, base: str, exclude: uuid.UUID | None = None, *, moved: bool = False
+) -> str:
+    """`base`, or `base-2`, `base-3` and on, the first no other post has; with
+    `moved`, none that sends visitors on to another post either."""
     base = base or "post"
     slug, number = base, 2
     while True:
         taken = select(Post.id).where(Post.slug == slug)
         if exclude is not None:
             taken = taken.where(Post.id != exclude)
-        if await db.scalar(taken) is None:
+        if await db.scalar(taken) is None and not (
+            moved and await db.scalar(select(SlugMove.slug).where(SlugMove.slug == slug))
+        ):
             return slug
         suffix = f"-{number}"
         slug = f"{base[: MAX_SLUG - len(suffix)].rstrip('-')}{suffix}"
@@ -166,8 +185,14 @@ def _taken(slug: str, title: str | None = None) -> Problem:
     )
 
 
+async def taken_by(db: AsyncSession, slug: str, post_id: uuid.UUID | None) -> Post | None:
+    """The other post at `slug`, if there is one."""
+    found: Post | None = await db.scalar(select(Post).where(Post.slug == slug, Post.id != post_id))
+    return found
+
+
 async def _free(db: AsyncSession, slug: str, post_id: uuid.UUID | None) -> None:
-    other = await db.scalar(select(Post).where(Post.slug == slug, Post.id != post_id))
+    other = await taken_by(db, slug, post_id)
     if other is not None:
         raise _taken(slug, other.title)
 
@@ -314,7 +339,7 @@ async def _check_cover(db: AsyncSession, cover_id: uuid.UUID) -> None:
         raise _invalid("cover_id", "blog.cover_not_found", "The media library has no such image.")
 
 
-async def _place_cover(db: AsyncSession, post: Post) -> None:
+async def place_cover(db: AsyncSession, post: Post) -> None:
     """The post's cover recorded as its use, and any other image it placed let go."""
     if post.cover_id is not None:
         await media.use(
@@ -358,7 +383,7 @@ async def _check_related(
             raise refused(f"{row.title} isn't live, so it can't be a related post.")
 
 
-async def _replace_related(db: AsyncSession, post_id: uuid.UUID, wanted: list[uuid.UUID]) -> None:
+async def replace_related(db: AsyncSession, post_id: uuid.UUID, wanted: list[uuid.UUID]) -> None:
     await db.execute(delete(Related).where(Related.post_id == post_id))
     for position, related_id in enumerate(wanted):
         db.add(Related(post_id=post_id, related_id=related_id, position=position))
@@ -705,9 +730,10 @@ async def create(db: AsyncSession, fields: dict[str, Any], *, by: uuid.UUID | No
     await db.execute(delete(SlugMove).where(SlugMove.slug == slug))
     if category is not None:
         await _file(db, post.id, category, term_id)
-    await _place_cover(db, post)
+    await place_cover(db, post)
     if related:
-        await _replace_related(db, post.id, related)
+        await replace_related(db, post.id, related)
+    await revisions.keep(db, CONTENT_TYPE, post.id, by=by)
     audit.record(db, "blog.post.created", actor=by, target=(CONTENT_TYPE, post.id))
     return post
 
@@ -759,6 +785,7 @@ async def change(
             "Someone saved this post since you opened it. Here is how it reads now.",
             extra={"post": await full(db, post)},
         )
+    await revisions.before(db, CONTENT_TYPE, post.id)
     old_slug, old_cover, old_title = post.slug, post.cover_id, post.title
     slug = fields.get("slug") or old_slug  # null leaves it as it is
     if slug != old_slug:
@@ -802,12 +829,13 @@ async def change(
     if "category" in fields:
         await _file(db, post.id, fields["category"], term_id)
     if post.cover_id != old_cover or post.title != old_title:
-        await _place_cover(db, post)
+        await place_cover(db, post)
     await _prune_related(db, post.id)
     if related is not None:
-        await _replace_related(db, post.id, related)
+        await replace_related(db, post.id, related)
     if post.status == lifecycle.PUBLISHED:
         await search.index(db, document(post))
+    await revisions.keep(db, CONTENT_TYPE, post.id, by=by)
     audit.record(
         db,
         "blog.post.changed",
@@ -862,14 +890,15 @@ async def unpublish(db: AsyncSession, post_id: uuid.UUID, *, by: uuid.UUID | Non
 
 
 async def remove(db: AsyncSession, post_id: uuid.UUID, *, by: uuid.UUID | None) -> None:
-    """The post gone, with its moves and its links; its terms, its cover's use
-    and its search document with it."""
+    """The post off the site and into the trash for 30 days, with its moves, its
+    links, its terms and its search document. Its cover stays placed until it's
+    let go (`blog.revisions`), so it's there if the post comes back."""
     post = await get(db, post_id, lock=True)
     slug = post.slug
+    await revisions.trash(db, CONTENT_TYPE, post_id, by=by)
     await db.delete(post)
     await db.flush()
     await taxonomy.untag_all(db, CONTENT_TYPE, post_id)
-    await media.release(db, owner=owner(post_id))
     await search.remove(db, CONTENT_TYPE, post_id)
     audit.record(
         db,

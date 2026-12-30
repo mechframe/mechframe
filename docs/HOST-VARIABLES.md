@@ -246,7 +246,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
 | `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
 
-### `blog` 0.1.13 (stable)
+### `blog` 0.1.14 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -426,7 +426,7 @@ What's in one serving, in the US label's format: typed in, rounded for visitors,
 
 No host variables of its own.
 
-### `pages` 0.1.3 (experimental)
+### `pages` 0.1.4 (experimental)
 
 The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.
 
