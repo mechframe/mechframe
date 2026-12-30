@@ -197,6 +197,8 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     },
     "0.1.0-dev.15": {
         "decision 0134, versions and the trash": r"\bkernel import [^\n]*\brevisions\b|\brevisions\.\w+\(",
+        "decision 0134, a term by its id": r"\btaxonomy\.by_ids\(",
+        "decision 0134, the route table": r"\bserver_copy\.routes\(",
         "decision 0134, the versions in an editor": _DRAWS_HISTORY,
         "decision 0134, a note's button": _GIVES_A_NOTE_A_BUTTON,
     },

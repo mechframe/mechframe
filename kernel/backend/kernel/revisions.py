@@ -53,7 +53,9 @@ no longer has is dropped.
 
 **People.** A version names who saved it by id alone, gone with the account. A
 thing that was somebody's (`Fields.owner`, a member's profile) goes with them:
-its versions and what's in the trash, when their account is erased.
+its versions and what's in the trash, when their account is erased. A field that
+holds an account (a post's author) is named in its source's `people`: it reads as
+that person's name while they're here, and is null everywhere once they aren't.
 """
 
 from __future__ import annotations
@@ -73,7 +75,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 from sqlalchemy import and_, delete, func, or_, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, clock, jobs
+from kernel import audit, clock, jobs, people
 from kernel.auth.permissions import KERNEL_PERMISSIONS, can
 from kernel.errors import Problem
 from kernel.models import Revision, Trash
@@ -154,6 +156,8 @@ class Source(ABC):
     link: str | None = None
     #: Each field its editor saves, in the editor's order, and the field's label.
     labels: ClassVar[Mapping[str, str]]
+    #: Those of `labels` that hold an account's id, or null: a post's author.
+    people: ClassVar[tuple[str, ...]] = ()
 
     @abstractmethod
     async def fields(self, db: AsyncSession, id: uuid.UUID) -> Fields | None:
@@ -161,8 +165,9 @@ class Source(ABC):
 
     async def words(self, db: AsyncSession, values: Mapping[str, Any]) -> Mapping[str, str]:
         """The words for the values that aren't words already: an id's name, a
-        picture's. A field left out reads as `plain` has it. Asked when someone
-        looks, never stored, so nobody's name is kept here."""
+        picture's. A field left out reads as `plain` has it, and one of `people`
+        as that person's name. Asked when someone looks, never stored, so
+        nobody's name is kept here."""
         return {}
 
     @abstractmethod
@@ -247,6 +252,8 @@ def _check(module: InstalledModule, source: object) -> Source:
         )
     ):
         raise ValueError(f"{module.id}'s {kind} in REVISIONS has no labels for its fields.")
+    if not set(source.people) <= set(labels):
+        raise ValueError(f"{module.id}'s {kind} in REVISIONS has people with no labels.")
     if source.link is not None and not (
         source.link.startswith("/admin/") and source.link.count("{id}") == 1
     ):
@@ -684,6 +691,18 @@ async def _version(
     return row, source, now
 
 
+async def _words(db: AsyncSession, source: Source, values: Mapping[str, Any]) -> Mapping[str, str]:
+    """The source's words for its values, and the names of the people in them as
+    staff know them. An account that's gone has none left to show."""
+    ids = {key: uuid.UUID(values[key]) for key in source.people if values.get(key)}
+    known = await people.by_ids(db, ids.values()) if ids else {}
+    named = {
+        key: (known[each].display_name or known[each].email) if each in known else ""
+        for key, each in ids.items()
+    }
+    return {**named, **await source.words(db, values)}
+
+
 async def shown(
     db: AsyncSession, person: uuid.UUID, revision_id: uuid.UUID
 ) -> tuple[Revision, list[Change], bool]:
@@ -699,8 +718,10 @@ async def shown(
     ]
     if not different:
         return row, [], now.live
-    old_words = await source.words(db, {k: v for k, v in row.fields.items() if k in source.labels})
-    new_words = await source.words(db, now.values)
+    old_words = await _words(
+        db, source, {k: v for k, v in row.fields.items() if k in source.labels}
+    )
+    new_words = await _words(db, source, now.values)
     changes = [
         Change(
             key,
@@ -868,7 +889,8 @@ async def delete_forever(db: AsyncSession, person: uuid.UUID, trash_id: uuid.UUI
 
 async def forget_person(db: AsyncSession, user_id: uuid.UUID) -> None:
     """The versions of every thing that was this account's, and what it had in
-    the trash, gone: `erase_account` calls it before the account goes."""
+    the trash, gone, and its id out of the fields of everyone else's:
+    `erase_account` calls it before the account goes."""
     things = {
         (kind, thing)
         for model in (Revision, Trash)
@@ -878,6 +900,15 @@ async def forget_person(db: AsyncSession, user_id: uuid.UUID) -> None:
     }
     for kind, thing in sorted(things):
         await forget(db, kind, thing)
+    for source in _sources.values():
+        for key in source.people:
+            for model in (Revision, Trash):
+                await db.execute(
+                    update(model)
+                    .where(model.type == source.type, model.fields[key].astext == str(user_id))
+                    .values(fields=model.fields.concat({key: None}))
+                    .execution_options(synchronize_session=False)
+                )
 
 
 async def hold_again(db: AsyncSession) -> int:

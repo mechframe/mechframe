@@ -17,7 +17,7 @@ from typing import Any, ClassVar
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import clock, jobs, recovery, revisions
@@ -174,6 +174,7 @@ def test_only_the_module_that_takes_part_shows() -> None:
         ({"delete_own": "blog.post.write"}, "delete_own permission"),
         ({"labels": {}}, "no labels"),
         ({"labels": {"title": ""}}, "no labels"),
+        ({"people": ("author_id",)}, "people with no labels"),
         ({"link": "/zine/{id}"}, "links to"),
         ({"link": "/admin/zine"}, "links to"),
     ],
@@ -504,6 +505,43 @@ async def test_a_person_erased_takes_their_things_with_them(db: AsyncSession, pa
 
 
 @pytest.mark.db
+class Signed(Pages):
+    """Pages that say who wrote them."""
+
+    labels: ClassVar[Mapping[str, str]] = {"title": "Title", "author_id": "Author"}
+    people = ("author_id",)
+
+
+async def test_a_field_that_holds_a_person_reads_as_their_name_and_goes_with_them(
+    db: AsyncSession, pages: Pages, by: uuid.UUID
+) -> None:
+    """Whose words they are is a person's too: once the account is erased no
+    version says it, nor does the trash, and the words stay the site's."""
+    source = Signed()
+    revisions.install(revisions.build([_module("zine", source)]), Switches("zine"))
+    gone, here, other, binned = uuid.uuid4(), await _account(db), uuid.uuid4(), uuid.uuid4()
+    leaving = await _account(db)
+    for thing in (gone, other, binned):
+        writer = here if thing == other else leaving
+        values = {"title": "One", "author_id": str(writer)}
+        source.rows[thing] = revisions.Fields("One", False, values)
+        await revisions.keep(db, "zine.page", thing, by=by)
+    await revisions.trash(db, "zine.page", binned, by=by)
+    said = await revisions._words(db, source, source.rows[gone].values)
+    assert said == {"author_id": f"{leaving.hex}@site.test"}
+    await db.execute(update(User).where(User.id == leaving).values(display_name="Ann"))
+    assert await revisions._words(db, source, source.rows[gone].values) == {"author_id": "Ann"}
+    assert await revisions._words(db, source, {"title": "One", "author_id": None}) == {}
+
+    await revisions.forget_person(db, leaving)
+    kept = {row.thing_id: row.fields for row in await db.scalars(select(Revision))}
+    assert kept[gone] == {"title": "One", "author_id": None}
+    assert kept[other] == {"title": "One", "author_id": str(here)}
+    held = await db.scalar(select(Trash).where(Trash.thing_id == binned))
+    assert held is not None
+    assert held.fields == {"title": "One", "author_id": None}
+
+
 async def test_a_restored_databases_trash_has_its_thirty_days_again(
     db: AsyncSession, pages: Pages
 ) -> None:

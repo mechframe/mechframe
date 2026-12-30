@@ -1065,6 +1065,13 @@ def serve(routes: Routes, on: Callable[[AsyncSession], Awaitable[frozenset[str]]
     _served.on = on
 
 
+def routes() -> Routes | None:
+    """The route table the app was started with, `app.state.public_routes`, for
+    code no request reaches: a page back from the trash asks who has its address
+    now (`kernel.revisions`). None in a process that serves no pages."""
+    return _served.routes
+
+
 async def preview(db: AsyncSession, content_type: str, content_id: uuid.UUID) -> Preview | None:
     """The link preview of a public thing, named by its content type and id
     (`blog.post`): its path from the type's search source, then its page from
