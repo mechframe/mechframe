@@ -299,6 +299,22 @@ describe("the two buttons", () => {
     expect(sent).toContain(TEST);
   });
 
+  it("shows in the list how a test went that was over before the page looked again", async () => {
+    const why = "The site's database user can't make a database to try the copy in.";
+    let now = copy();
+    open({ [STATUS]: () => ok(status({ last_copy: now, last_test: now })), [LIST]: () => list(now), [TEST]: { status: 202, body: { id: ID } } });
+    const rows = await screen.findByRole("table", { name: "The copies, newest first" });
+    await waitFor(() => {
+      expect(rows).toHaveTextContent("Tested");
+    });
+    const press = screen.getByRole("button", { name: "Test the newest copy" });
+    now = { ...now, tested_at: ago(0), test_state: "unable", test_reason: why };
+    await userEvent.click(press);
+    await waitFor(() => {
+      expect(screen.getByRole("table", { name: "The copies, newest first" })).toHaveTextContent(why);
+    });
+  });
+
   it("says why when it's refused", async () => {
     open({ [STATUS]: ok(status()), [NOW]: refused("backups.busy", "A copy is being made already.") });
     await userEvent.click(await screen.findByRole("button", { name: "Back up now" }));

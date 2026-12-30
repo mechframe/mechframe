@@ -194,11 +194,11 @@ function Said({ name, children }: { name: string; children: ReactNode }) {
 }
 
 function Copies({ status }: { status: Status }) {
-  // What the list says changes when the state above does, so that's when it's read again.
-  const copy = status.last_copy;
-  const as = [status.copying, status.testing, copy?.id, copy?.files_at, copy?.files_reason, status.since].join("|");
+  // What the list says changes when the state above does, so that's when it's read again. The
+  // newest copy counts whole: a test can be over before the page has seen it running.
+  const { copying, testing, since, last_copy } = status;
   const pages = useInfiniteQuery({
-    queryKey: ["get", COPIES, as],
+    queryKey: ["get", COPIES, { copying, testing, since, last_copy }],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
       const { data } = await api.GET(COPIES, { params: { query: pageParam ? { cursor: pageParam } : {} } });
