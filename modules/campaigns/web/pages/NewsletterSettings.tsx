@@ -1,17 +1,21 @@
 // The Settings section "Newsletter" (`admin.settings.section`;
 // `dev plans/contracts/campaigns.md` §2): whether sign-ups are open, the postal
 // address every newsletter carries, the footer's note, and the send pace. The Site
-// tab's one Save sends it.
+// tab's one Save sends it; when someone else saved one of these meanwhile, the question
+// of which to keep is asked here.
 import { useState } from "react";
 
-import { Field, Input, LoadError, Switch, TextArea, useSettings } from "@/kernel";
+import { Field, Input, LoadError, SaveConflict, Switch, TextArea, failureWords, useSettings, useToast } from "@/kernel";
 
 import "../campaigns.css";
+
+const LABELS = { signups_open: "Sign-ups open", postal_address: "Postal address", footer_note: "Footer note", send_per_hour: "Emails an hour" };
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 export default function NewsletterSettings() {
   const form = useSettings("campaigns");
+  const toast = useToast();
   // The pace field's words while it's being typed in: null shows the setting.
   const [typed, setTyped] = useState<string | null>(null);
   if (form.read === "failed") {
@@ -21,8 +25,22 @@ export default function NewsletterSettings() {
   const pace = typeof form.values.send_per_hour === "number" ? form.values.send_per_hour : 400;
   return (
     <div className="mf-newsletter-settings">
+      {form.conflict ? (
+        <SaveConflict
+          conflict={form.conflict}
+          labels={LABELS}
+          saving={form.saving}
+          onResolve={(choices) => {
+            void form.resolve(choices).then((outcome) => {
+              if (outcome.status === "refused") toast({ tone: "danger", text: outcome.problem instanceof Error ? failureWords(outcome.problem) : "That didn't go through. Try again." });
+              else if (outcome.status !== "conflict") toast({ tone: "success", text: "Settings saved." });
+            });
+          }}
+          onCancel={form.dropConflict}
+        />
+      ) : null}
       <Switch
-        label="Sign-ups open"
+        label={LABELS.signups_open}
         hint="While it's off, the sign-up forms say sign-ups are closed."
         checked={form.values.signups_open !== false}
         onChange={(open) => {
@@ -30,7 +48,7 @@ export default function NewsletterSettings() {
         }}
       />
       <Field
-        label="Postal address"
+        label={LABELS.postal_address}
         hint="US law puts a postal address in every newsletter; a P.O. box will do. Nothing sends until it's set."
         error={form.errors.postal_address}
       >
@@ -44,7 +62,7 @@ export default function NewsletterSettings() {
         />
       </Field>
       <Field
-        label="Footer note"
+        label={LABELS.footer_note}
         hint="The first line under every newsletter. ${site_name} is the site's name."
         error={form.errors.footer_note}
       >
@@ -57,7 +75,7 @@ export default function NewsletterSettings() {
         />
       </Field>
       <Field
-        label="Emails an hour"
+        label={LABELS.send_per_hour}
         hint="How many newsletter copies go out in an hour, a sixtieth each minute. Lower it if your mail host has a sending limit."
         error={form.errors.send_per_hour}
       >

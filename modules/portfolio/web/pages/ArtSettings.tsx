@@ -1,13 +1,17 @@
 // The Settings section "Art page" (`admin.settings.section`;
 // `dev plans/contracts/portfolio.md` §2): the line under the Art page's title,
 // where "Commission work like this" goes (empty hides it), and how many pieces
-// a page holds. The Site tab's one Save sends it.
-import { Field, Input, LoadError, useSettings } from "@/kernel";
+// a page holds. The Site tab's one Save sends it; when someone else saved one of these
+// meanwhile, the question of which to keep is asked here.
+import { Field, Input, LoadError, SaveConflict, failureWords, useSettings, useToast } from "@/kernel";
 
 import "../portfolio.css";
 
+const LABELS = { lead: "Lead", commission_link: "Commission link", pieces_per_page: "Pieces a page" };
+
 export default function ArtSettings() {
   const form = useSettings("portfolio");
+  const toast = useToast();
   if (form.read === "failed") {
     return <LoadError what="The Art page's settings" error={form.problem} onRetry={form.retry} inline />;
   }
@@ -17,7 +21,21 @@ export default function ArtSettings() {
   const perPage = typeof form.values.pieces_per_page === "number" ? form.values.pieces_per_page : 24;
   return (
     <div className="mf-portfolio-settings">
-      <Field label="Lead" hint="The line under the Art page's title." error={form.errors.lead}>
+      {form.conflict ? (
+        <SaveConflict
+          conflict={form.conflict}
+          labels={LABELS}
+          saving={form.saving}
+          onResolve={(choices) => {
+            void form.resolve(choices).then((outcome) => {
+              if (outcome.status === "refused") toast({ tone: "danger", text: outcome.problem instanceof Error ? failureWords(outcome.problem) : "That didn't go through. Try again." });
+              else if (outcome.status !== "conflict") toast({ tone: "success", text: "Settings saved." });
+            });
+          }}
+          onCancel={form.dropConflict}
+        />
+      ) : null}
+      <Field label={LABELS.lead} hint="The line under the Art page's title." error={form.errors.lead}>
         <Input
           value={lead}
           maxLength={300}
@@ -26,7 +44,7 @@ export default function ArtSettings() {
           }}
         />
       </Field>
-      <Field label="Commission link" hint="Where Commission work like this goes: a page here, such as /contact, or an https address. Empty hides it." error={form.errors.commission_link}>
+      <Field label={LABELS.commission_link} hint="Where Commission work like this goes: a page here, such as /contact, or an https address. Empty hides it." error={form.errors.commission_link}>
         <Input
           value={link}
           maxLength={500}
@@ -35,7 +53,7 @@ export default function ArtSettings() {
           }}
         />
       </Field>
-      <Field label="Pieces a page" hint="From 6 to 60. Load more shows the next ones." error={form.errors.pieces_per_page}>
+      <Field label={LABELS.pieces_per_page} hint="From 6 to 60. Load more shows the next ones." error={form.errors.pieces_per_page}>
         <Input
           type="number"
           min={6}

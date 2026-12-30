@@ -146,6 +146,8 @@ describe("useSettings", () => {
       expect((await form().save()).status).toBe("conflict");
     });
     expect(form().conflict?.version).toBe(3);
+    // Beside the choice: the server's own sentence says to reload, for whoever can't show one.
+    expect(form().conflict?.detail).toBe("Your changes aren't saved yet. For each one below, choose theirs or yours.");
     await act(async () => {
       expect((await form().resolve({ title: "theirs" })).status).toBe("saved");
     });

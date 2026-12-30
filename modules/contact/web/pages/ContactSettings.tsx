@@ -1,14 +1,18 @@
 // The Settings section "Contact form" (`admin.settings.section`;
 // `dev plans/contracts/contact.md` §2): the Contact page's intro line, then the
 // topics a message can be about, in the form's order, each with First (its new
-// messages at the top of the Inbox). The Site tab's one Save sends it.
-import { Button, Field, Input, LoadError, Switch, useSettings } from "@/kernel";
+// messages at the top of the Inbox). The Site tab's one Save sends it; when someone else
+// saved one of these meanwhile, the question of which to keep is asked here.
+import type { ReactNode } from "react";
+
+import { Button, Field, Input, LoadError, SaveConflict, Switch, failureWords, useSettings, useToast } from "@/kernel";
 
 import "../contact.css";
 
 type Topic = { key: string; label: string; first: boolean };
 
 const MAX_TOPICS = 12;
+const LABELS = { intro: "Intro", topics: "What a message can be about" };
 
 function topicsOf(value: unknown): Topic[] {
   if (!Array.isArray(value)) return [];
@@ -26,8 +30,26 @@ function freshKey(topics: readonly Topic[]): string {
   return `topic-${String(number)}`;
 }
 
+/** A setting as the question says it: the topics by their names, in the form's order. */
+function said(field: string, value: unknown): ReactNode {
+  if (field === "topics") {
+    return (
+      <ul>
+        {topicsOf(value).map((topic) => (
+          <li key={topic.key}>
+            {topic.label || "Unnamed"}
+            {topic.first ? ", first in the Inbox" : ""}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return typeof value === "string" && value ? value : "Blank";
+}
+
 export default function ContactSettings() {
   const form = useSettings("contact");
+  const toast = useToast();
   const intro = typeof form.values.intro === "string" ? form.values.intro : "";
   const topics = topicsOf(form.values.topics);
   const put = (next: Topic[]) => {
@@ -53,11 +75,26 @@ export default function ContactSettings() {
   if (form.read === "loading") return <p className="mf-contact-hint">Loading…</p>;
   return (
     <div className="mf-contact-settings">
-      <Field label="Intro" hint="The line under the Contact page's heading." error={form.errors.intro}>
+      {form.conflict ? (
+        <SaveConflict
+          conflict={form.conflict}
+          labels={LABELS}
+          saving={form.saving}
+          format={said}
+          onResolve={(choices) => {
+            void form.resolve(choices).then((outcome) => {
+              if (outcome.status === "refused") toast({ tone: "danger", text: outcome.problem instanceof Error ? failureWords(outcome.problem) : "That didn't go through. Try again." });
+              else if (outcome.status !== "conflict") toast({ tone: "success", text: "Settings saved." });
+            });
+          }}
+          onCancel={form.dropConflict}
+        />
+      ) : null}
+      <Field label={LABELS.intro} hint="The line under the Contact page's heading." error={form.errors.intro}>
         <Input value={intro} maxLength={300} onChange={(event) => { form.set("intro", event.target.value); }} />
       </Field>
       <fieldset className="mf-contact-topics">
-        <legend>What a message can be about</legend>
+        <legend>{LABELS.topics}</legend>
         <p className="mf-contact-hint">In the form's order. A first topic&rsquo;s new messages come first in the Inbox.</p>
         {form.errors.topics ? <p className="mf-field-error">{form.errors.topics}</p> : null}
         <ol>

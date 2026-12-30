@@ -2,14 +2,22 @@
 // `dev plans/contracts/roster.md` §2): the Collective page's title and lead,
 // where "Book {name}" goes (empty hides it), and what each kind's tab is called
 // on a member's page (empty is the kind's own name; kinds given one name share a
-// tab). The Site tab's one Save sends it.
-import { Field, Input, LoadError, useSettings } from "@/kernel";
+// tab). The Site tab's one Save sends it; when someone else saved one of these
+// meanwhile, the question of which to keep is asked here.
+import type { ReactNode } from "react";
+
+import { Field, Input, LoadError, SaveConflict, failureWords, useSettings, useToast } from "@/kernel";
 
 import { KINDS, useApiQuery } from "../api";
 import "../roster.css";
 
+const LABELS = { title: "Title", lead: "Lead", booking_link: "Booking link", tab_names: "Tabs on a member’s page" };
+
+const namesOf = (value: unknown) => (typeof value === "object" && value !== null ? value : {}) as Record<string, string>;
+
 export default function CollectiveSettings() {
   const form = useSettings("roster");
+  const toast = useToast();
   const kinds = useApiQuery("get", KINDS);
   if (form.read === "failed") {
     return <LoadError what="The Collective page's settings" error={form.problem} onRetry={form.retry} inline />;
@@ -19,10 +27,40 @@ export default function CollectiveSettings() {
     const value = form.values[key];
     return typeof value === "string" ? value : fallback;
   };
-  const names = (typeof form.values.tab_names === "object" && form.values.tab_names !== null ? form.values.tab_names : {}) as Record<string, string>;
+  const names = namesOf(form.values.tab_names);
+  /** A setting as the question says it: each kind by its own name, then what its tab is called. */
+  const said = (field: string, value: unknown): ReactNode => {
+    if (field !== "tab_names") return typeof value === "string" && value ? value : "Blank";
+    const given = Object.entries(namesOf(value));
+    if (given.length === 0) return "Each kind’s own name";
+    return (
+      <ul>
+        {given.map(([type, name]) => (
+          <li key={type}>
+            {kinds.data?.items.find((kind) => kind.type === type)?.label ?? type}: {name}
+          </li>
+        ))}
+      </ul>
+    );
+  };
   return (
     <div className="mf-roster-settings">
-      <Field label="Title" hint="The Collective page's heading." error={form.errors.title}>
+      {form.conflict ? (
+        <SaveConflict
+          conflict={form.conflict}
+          labels={LABELS}
+          saving={form.saving}
+          format={said}
+          onResolve={(choices) => {
+            void form.resolve(choices).then((outcome) => {
+              if (outcome.status === "refused") toast({ tone: "danger", text: outcome.problem instanceof Error ? failureWords(outcome.problem) : "That didn't go through. Try again." });
+              else if (outcome.status !== "conflict") toast({ tone: "success", text: "Settings saved." });
+            });
+          }}
+          onCancel={form.dropConflict}
+        />
+      ) : null}
+      <Field label={LABELS.title} hint="The Collective page's heading." error={form.errors.title}>
         <Input
           value={text("title", "Members")}
           maxLength={60}
@@ -31,7 +69,7 @@ export default function CollectiveSettings() {
           }}
         />
       </Field>
-      <Field label="Lead" hint="The line under the title." error={form.errors.lead}>
+      <Field label={LABELS.lead} hint="The line under the title." error={form.errors.lead}>
         <Input
           value={text("lead")}
           maxLength={300}
@@ -40,7 +78,7 @@ export default function CollectiveSettings() {
           }}
         />
       </Field>
-      <Field label="Booking link" hint="Where Book on a member's page goes: a page here, such as /contact, or an https address. Empty hides it." error={form.errors.booking_link}>
+      <Field label={LABELS.booking_link} hint="Where Book on a member's page goes: a page here, such as /contact, or an https address. Empty hides it." error={form.errors.booking_link}>
         <Input
           value={text("booking_link")}
           maxLength={500}
@@ -50,7 +88,7 @@ export default function CollectiveSettings() {
         />
       </Field>
       <fieldset className="mf-roster-tab-names">
-        <legend>Tabs on a member&rsquo;s page</legend>
+        <legend>{LABELS.tab_names}</legend>
         <p className="mf-roster-hint">What each kind&rsquo;s tab is called. Empty is its own name; kinds with the same name share a tab.</p>
         {kinds.error ? <LoadError what="The kinds of thing" error={kinds.error} onRetry={() => void kinds.refetch()} inline /> : null}
         {(kinds.data?.items ?? []).map((kind) => (

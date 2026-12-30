@@ -63,6 +63,9 @@ const same = (one: unknown, other: unknown): boolean => JSON.stringify(one) === 
 
 const EMPTY: SettingsValues = {};
 
+/** The question's own sentence. The server's names the fields and says to reload, for a caller that can't show the choice. */
+const CHOOSE = "Your changes aren't saved yet. For each one below, choose theirs or yours.";
+
 /** The section's history, read in pages: the first hundred saves. */
 const HISTORY_LIMIT = 100;
 
@@ -166,8 +169,9 @@ export function useSettings(id: string): SettingsForm {
       } catch (caught) {
         const found = settingsConflict(caught);
         if (found) {
-          setConflict(found);
-          return { status: "conflict", conflict: found };
+          const asked = { ...found, detail: CHOOSE };
+          setConflict(asked);
+          return { status: "conflict", conflict: asked };
         }
         if (caught instanceof ApiProblem && caught.code === "kernel.invalid_request") setErrors(fieldErrors(caught));
         return { status: "refused", problem: caught };

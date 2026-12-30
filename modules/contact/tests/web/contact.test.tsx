@@ -618,4 +618,53 @@ describe("the Contact form's settings", () => {
       },
     });
   });
+
+  it("asks which to keep when someone else saved first, the topics by their names, and takes theirs", async () => {
+    const work = { key: "work", label: "Working together", first: true };
+    const theirs = [work, { key: "press", label: "Press", first: false }];
+    let saves = 0;
+    const sent = routed({
+      "GET /api/kernel/admin/settings/kernel.site": form(1, { description: "", kind: "Organization", logo: "", card_image: "", same_as: [], llms_summary: "", ai_crawlers: "allow" }),
+      "GET /api/kernel/admin/settings/kernel.auth": form(0, { sign_up_mode: "closed" }),
+      "GET /api/kernel/admin/settings/kernel.site/history": empty,
+      "GET /api/kernel/admin/settings/kernel.auth/history": empty,
+      "GET /api/kernel/admin/settings/contact": () => form(saves < 2 ? 3 : 5, { intro: saves < 2 ? "Write to us." : "Say hello.", topics: saves < 2 ? [work] : theirs }),
+      "PUT /api/kernel/admin/settings/contact": () => {
+        saves += 1;
+        if (saves > 1) return { status: 200, body: { version: 5, changed: ["intro"], merged: [] } };
+        return problem(409, "kernel.settings_conflict", {
+          version: 4,
+          at: null,
+          conflicts: [
+            { field: "intro", yours: "Say hello.", theirs: "" },
+            { field: "topics", yours: [{ ...work, label: "Work" }], theirs },
+          ],
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/settings", modules: [contact], session: reader });
+
+    const intro = await screen.findByRole("textbox", { name: "Intro" });
+    await user.clear(intro);
+    await user.type(intro, "Say hello.");
+    const topic = screen.getByRole("textbox", { name: "Topic 1" });
+    await user.clear(topic);
+    await user.type(topic, "Work");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    const line = within(asked).getByRole("group", { name: "Intro" });
+    expect(line).toHaveTextContent("Blank");
+    const topics = within(asked).getByRole("group", { name: "What a message can be about" });
+    expect(within(topics).getAllByRole("listitem").map((each) => each.textContent)).toEqual(["Working together, first in the Inbox", "Press", "Work, first in the Inbox"]);
+    await user.click(within(line).getByRole("radio", { name: "Keep mine" }));
+    await user.click(within(topics).getByRole("radio", { name: "Use theirs" }));
+    await user.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+
+    expect(await screen.findByText("Settings saved.")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Saved by someone else since you opened it" })).toBeNull();
+    expect(await json(sentTo(sent, "PUT", "/api/kernel/admin/settings/contact")[1] as Request)).toEqual({ version: 4, changes: { intro: "Say hello." } });
+    expect(await screen.findByRole("textbox", { name: "Topic 2" })).toHaveValue("Press");
+  });
 });

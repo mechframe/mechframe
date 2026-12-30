@@ -626,6 +626,41 @@ describe("the Newsletter settings", () => {
     const [put] = sentTo(sent, "PUT", "/api/kernel/admin/settings/campaigns");
     expect(put && (await json(put))).toEqual({ version: 2, changes: { send_per_hour: 200 } });
   });
+
+  it("asks which to keep when someone else saved first, and saves the choice", async () => {
+    const form = (version: number, values: Record<string, unknown>): Answer => ({ status: 200, body: { version, values } });
+    const empty = { status: 200, body: { items: [], next_cursor: null, people: {} } };
+    const sent = routed({
+      "GET /api/kernel/admin/settings/kernel.site": form(1, { description: "", kind: "Organization", logo: "", card_image: "", same_as: [], llms_summary: "", ai_crawlers: "allow" }),
+      "GET /api/kernel/admin/settings/kernel.auth": form(0, { sign_up_mode: "closed" }),
+      "GET /api/kernel/admin/settings/campaigns": form(2, { signups_open: true, postal_address: "P.O. Box 12", footer_note: "", send_per_hour: 400 }),
+      "GET /api/kernel/admin/settings/kernel.site/history": empty,
+      "GET /api/kernel/admin/settings/kernel.auth/history": empty,
+      "GET /api/kernel/admin/settings/campaigns/history": empty,
+      "PUT /api/kernel/admin/settings/campaigns": problem(409, "kernel.settings_conflict", {
+        version: 3,
+        at: null,
+        conflicts: [{ field: "send_per_hour", yours: 200, theirs: 100 }],
+      }),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/settings", modules: [campaigns], session: sender });
+    const pace = await screen.findByRole("spinbutton", { name: "Emails an hour" });
+    await user.clear(pace);
+    await user.type(pace, "200");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    const field = within(asked).getByRole("group", { name: "Emails an hour" });
+    expect(field).toHaveTextContent("100");
+    await user.click(within(field).getByRole("radio", { name: "Keep mine" }));
+    await user.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(sentTo(sent, "PUT", "/api/kernel/admin/settings/campaigns")).toHaveLength(2);
+    });
+    const again = sentTo(sent, "PUT", "/api/kernel/admin/settings/campaigns")[1] as Request;
+    expect(await json(again)).toEqual({ version: 3, changes: { send_per_hour: 200 } });
+  });
 });
 
 describe("the words", () => {

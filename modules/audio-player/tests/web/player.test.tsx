@@ -410,4 +410,42 @@ describe("the Settings section", () => {
     const put = sent.find((request) => request.method === "PUT");
     expect(await put?.json()).toEqual({ version: 2, changes: { autoplay_next: false, count_after_seconds: 45 } });
   });
+
+  it("asks which to keep when someone else saved first, and saves the choice", async () => {
+    const sent = routed({
+      "GET /api/kernel/admin/settings/kernel.site": form(1, { description: "", kind: "Organization", logo: "", card_image: "", same_as: [], llms_summary: "", ai_crawlers: "allow" }),
+      "GET /api/kernel/admin/settings/kernel.auth": form(0, { sign_up_mode: "closed" }),
+      "GET /api/kernel/admin/settings/kernel.site/history": empty,
+      "GET /api/kernel/admin/settings/kernel.auth/history": empty,
+      "GET /api/kernel/admin/settings/audio-player": form(2, { autoplay_next: true, count_after_seconds: 30 }),
+      "PUT /api/kernel/admin/settings/audio-player": {
+        status: 409,
+        body: {
+          status: 409,
+          title: "Refused",
+          detail: "Refused.",
+          code: "kernel.settings_conflict",
+          version: 3,
+          at: null,
+          conflicts: [{ field: "count_after_seconds", yours: 45, theirs: 60 }],
+        },
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/settings", modules: [audioPlayer], session: reader });
+    const seconds = await screen.findByRole("spinbutton", { name: "Count a play after (seconds)" });
+    await user.clear(seconds);
+    await user.type(seconds, "45");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    const field = within(asked).getByRole("group", { name: "Count a play after (seconds)" });
+    expect(field).toHaveTextContent("60");
+    await user.click(within(field).getByRole("radio", { name: "Keep mine" }));
+    await user.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(sent.filter((request) => request.method === "PUT")).toHaveLength(2);
+    });
+    expect(await sent.filter((request) => request.method === "PUT")[1]?.json()).toEqual({ version: 3, changes: { count_after_seconds: 45 } });
+  });
 });
