@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -66,6 +67,10 @@ TWICE = 2
 COPY = 600
 #: How long the host's CLI has to answer about the database.
 ANSWER = 120
+#: How many of its own copies a site keeps: the host never lets one go by itself.
+KEEP = 5
+#: The name of a copy this made, and of no other: a person's, the host's nightly ones.
+COPY_NAME = re.compile(r"mechframe-[0-9a-f]{12}")
 #: Why an update waits after one that went wrong, until its owner says yes to one.
 PUT_BACK = "The update before this one was put back after it went live."
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
@@ -287,6 +292,7 @@ def _by_hand(issues: Issues, tip: str, what: str, why: Sequence[str]) -> Taken:
 
 class Host(Protocol):
     def copy(self, name: str) -> None: ...
+    def tidy(self) -> None: ...
     def up(self, folder: Path) -> bool: ...
 
 
@@ -315,7 +321,10 @@ class Railway:
         except subprocess.TimeoutExpired:
             raise Stop("The host didn't answer when it was asked about the database.") from None
         if ran.returncode != 0:
-            raise Stop(f"The host wouldn't copy the database: {_refusal(ran)}")
+            asked = {"list": "list the copies of", "delete": "delete a copy of"}.get(
+                args[0], "copy"
+            )
+            raise Stop(f"The host wouldn't {asked} the database: {_refusal(ran)}")
         return ran.stdout
 
     def copy(self, name: str) -> None:
@@ -326,6 +335,16 @@ class Railway:
                 return
             self._sleep(10)
         raise Stop("The host was asked for a copy of the database and never listed one.")
+
+    def tidy(self) -> None:
+        """Lets go of the copies made here but for the newest KEEP. The site is live and well
+        by now, so one that can't go is said and stops nothing."""
+        try:
+            older = _older(self._backups("list"))
+            if older:
+                self._backups("delete", *older, "--yes")
+        except Stop as stopped:
+            print(f"The older copies of the database are still there. {stopped}")
 
     def up(self, folder: Path) -> bool:
         """Deploys `folder` and waits. False when it failed to build, migrate or answer its
@@ -362,6 +381,24 @@ def _names(listed: str, name: str) -> bool:
         return within(json.loads(listed))
     except ValueError:
         return False
+
+
+def _older(listed: str) -> list[str]:
+    """The ids of the copies made here past the newest KEEP, the oldest first."""
+    try:
+        copies = json.loads(listed)
+    except ValueError:
+        return []
+    if not isinstance(copies, list):
+        return []
+    made = sorted(
+        (str(each["createdAt"]), str(each["id"]))
+        for each in copies
+        if isinstance(each, dict)
+        and {"id", "createdAt"} <= each.keys()
+        and COPY_NAME.fullmatch(str(each.get("name")))
+    )
+    return [ident for _, ident in made[:-KEEP]]
 
 
 class Live:
@@ -479,6 +516,7 @@ class Live:
 
     def _well(self) -> bool:
         if self.own:
+            self.host.tidy()
             return True
         if not self._push(self.commit):
             self._say(
@@ -489,6 +527,7 @@ class Live:
             )
             return False
         self.issues.close(f"MechFrame {self.mechframe[:7]} is live, and the site's pages answer.")
+        self.host.tidy()
         return True
 
     def _remember(self, news: set[str]) -> str:

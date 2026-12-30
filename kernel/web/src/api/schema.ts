@@ -4113,6 +4113,8 @@ export interface components {
             link: string | null;
             /** Version */
             version: number | null;
+            /** Live */
+            live: boolean;
             /** Left Out */
             left_out: string[];
         };

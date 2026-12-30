@@ -60,7 +60,7 @@ describe("the Trash page", () => {
     const { sent } = answers(items, {
       [`POST ${TRASH}/${TOUR.id}/restore`]: () => {
         items.shift();
-        return { status: 200, body: { type: "blog.post", label: "Post", thing_id: id(51), title: "Spring tour", link: `/admin/blog/${id(51)}`, version: 2, left_out: ["the topic News"] } };
+        return { status: 200, body: { type: "blog.post", label: "Post", thing_id: id(51), title: "Spring tour", link: `/admin/blog/${id(51)}`, version: 2, live: false, left_out: ["the topic News"] } };
       },
     });
     const user = await opened();

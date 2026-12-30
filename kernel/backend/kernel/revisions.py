@@ -135,6 +135,9 @@ class Restored:
 
     version: int | None = None
     left_out: Sequence[str] = ()
+    #: Whether the site shows it already. The kernel fills it in for what comes out
+    #: of the trash: true only of what has no draft of its own.
+    live: bool = False
 
 
 class Source(ABC):
@@ -189,8 +192,10 @@ class Source(ABC):
         self, db: AsyncSession, id: uuid.UUID, fields: Fields, *, by: uuid.UUID
     ) -> Restored:
         """The deleted thing, made again under its old `id` as a draft, at the next
-        free address if its own was taken. `fields.values` may lack a field the
-        type has had only since."""
+        free address if its own was taken. One that has no draft of its own goes
+        back into what it was part of (a song on its album), and the note says so
+        when that's on the site. `fields.values` may lack a field the type has had
+        only since."""
 
     @abstractmethod
     async def let_go(self, db: AsyncSession, id: uuid.UUID, fields: Fields) -> None:
@@ -417,7 +422,7 @@ async def _add(
             live=now.live,
             owner_id=now.owner,
             by_id=by,
-            began_at=at,
+            began_at=None if _alone.get() else at,
             at=at,
         )
     )
@@ -470,8 +475,9 @@ async def before(db: AsyncSession, type: str, id: uuid.UUID) -> None:
 
 async def keep(db: AsyncSession, type: str, id: uuid.UUID, *, by: uuid.UUID | None) -> None:
     """Keeps the thing as this save, `by`'s, left it. Nothing when it changed
-    nothing; the same version again for one person's saves within 10 minutes. In
-    the caller's transaction, which its rollback takes with it."""
+    nothing; the same version again for one person's saves within 10 minutes, but
+    never one that was brought back, or that the site has shown or stopped showing
+    since. In the caller's transaction, which its rollback takes with it."""
     source = _source(type)
     now = await _read(db, source, id)
     if now is None:
@@ -479,6 +485,9 @@ async def keep(db: AsyncSession, type: str, id: uuid.UUID, *, by: uuid.UUID | No
     await _lock(db, type, id)
     newest = await _newest(db, type, id)
     if newest is not None and newest.fields is not None and newest.fields == now.values:
+        if _alone.get() or newest.live != now.live:
+            newest.began_at = None
+            await db.flush()
         return
     at = clock.now()
     if (
@@ -486,6 +495,7 @@ async def keep(db: AsyncSession, type: str, id: uuid.UUID, *, by: uuid.UUID | No
         and by is not None
         and newest.by_id == by
         and newest.live == now.live
+        and newest.began_at is not None
         and at - newest.began_at <= TOGETHER
         and not _alone.get()
     ):
@@ -497,6 +507,19 @@ async def keep(db: AsyncSession, type: str, id: uuid.UUID, *, by: uuid.UUID | No
         return
     number = newest.number + 1 if newest is not None else 1
     await _add(db, source, id, now, number=number, by=by, at=at)
+
+
+async def went_live(db: AsyncSession, type: str, id: uuid.UUID) -> None:
+    """The thing is on the site from now: `kernel.lifecycle` says so as it
+    publishes one, so no module has to. The version it reads as takes no later
+    save, so what visitors saw is still there once somebody takes it down and
+    writes over it. In the caller's transaction."""
+    if type not in _sources:
+        return
+    newest = await _newest(db, type, id)
+    if newest is not None:
+        newest.began_at = None
+        await db.flush()
 
 
 async def trash(db: AsyncSession, type: str, id: uuid.UUID, *, by: uuid.UUID | None) -> None:
@@ -853,8 +876,9 @@ async def restore(
         restored = await source.make_again(db, row.thing_id, _fields_of(row, source), by=person)
         await db.delete(row)
         await keep(db, row.type, row.thing_id, by=person)
+    now = await _read(db, source, row.thing_id)
     audit.record(db, "kernel.trash.restored", actor=person, target=(row.type, row.thing_id))
-    return row, source, restored
+    return row, source, replace(restored, live=now is not None and now.live)
 
 
 async def _drop_versions(db: AsyncSession, type: str, id: uuid.UUID) -> None:
