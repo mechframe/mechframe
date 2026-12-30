@@ -249,10 +249,15 @@ def test_the_start_refuses_pictures_that_arent_any(app_factory: AppFactory) -> N
 
 
 @pytest.mark.parametrize(
-    ("url", "width"), [("javascript:alert(1)", 1200), ("//host/a.png", 1200), ("/a.png", 0)]
+    ("url", "width", "why"),
+    [
+        ("javascript:alert(1)", 1200, "a path on this site"),
+        ("//host/a.png", 1200, "a path on this site"),
+        ("/a.png", 0, "whole numbers of pixels"),
+    ],
 )
-def test_a_picture_is_an_address_and_a_size(url: str, width: int) -> None:
-    with pytest.raises(ValueError, match="picture"):
+def test_a_picture_is_an_address_and_a_size(url: str, width: int, why: str) -> None:
+    with pytest.raises(ValueError, match=why):
         Picture(url, width, 630)
 
 
