@@ -222,7 +222,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `autoplay_next` | bool | `true` | Play the next track in the queue when one ends |
 | `count_after_seconds` | int | `30` | Seconds really heard before a play counts, from 5 to 120 (or the whole of a shorter track) |
 
-### `backups` 0.1.0 (experimental)
+### `backups` 0.1.1 (experimental)
 
 Copies the database and files to a second store each night, encrypted, and tests every week that they restore.
 

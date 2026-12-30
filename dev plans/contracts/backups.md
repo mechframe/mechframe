@@ -142,6 +142,7 @@ Made while building the module's backend (decision 0127 has each one's why):
 - **Two more answers:** 409 `backups.no_copy`, for a test of a copy that failed, and 404 `backups.copy_not_found`.
 - **Every copy stays two days,** beside the 7, 4 and 3. With one kept a day, Back up now pressed after a mistake would have cleared that morning's copy, the last good one.
 - **CI builds a new site's image,** with this module in it, on `main`'s pushes, weekly and by hand (`e2e.yml`'s `site-image`): nothing built it before a host did.
-- **The admin's page is 0.1.1,** in the third PR, as licensing's was.
+- **A test that died isn't running for good:** like a copy, it ends after seven hours. A copy that failed its test still counts as failed while it's tested again, so nobody hears that backups work before a test has said so.
+- **The admin's page is 0.1.1,** in the third PR, as licensing's was. Backups sits right under the Dashboard in the sidebar, since it's about the whole site.
 
 Tried by hand on a new site made with `mechframe new`, 2026-12-29, against an S3 server of its own (versitygw) and Postgres 16: 302 files, one of 2 GiB, copied and the copy tested in 24 seconds, the worker's memory 129 MB over its start at its highest (the limit in §7 is 200 MB). The database was then dropped and every file deleted. `restore` took 3 seconds and `files --to-storage` 17, every file's bytes were the same, the site started, and it made and tested its next copy.

@@ -44,7 +44,7 @@ After a restore, every session and one-time link is over, jobs that were waiting
 - **Email and notifications:** `backups.failing`, `backups.working`.
 - **Dashboard:** the setup step `backups.store`, and `backups.failing` and `backups.same_address` under Needs you.
 - **Audit log:** each copy or test asked for, each test's result, and each restore.
-- **Slots, events and pages:** none yet.
+- **Admin page:** `/admin/backups`, Backups under the Dashboard in the sidebar (slot `nav.admin`): how the copies are doing, the copies, Back up now and Test the newest copy. No events.
 - **Export and erase:** nothing to export. An erased account's id is noted, here and in the store, so a copy made before it is restored without that person. The id goes once no copy is older than the erasure.
 
 ## Settings and env vars
@@ -84,7 +84,7 @@ Six variables, typed into the host by the site's owner. All but the region are n
 
 2. **A second store,** with another company than the site's files. Any S3-type store works. On Backblaze B2, whose buckets keep every version unless told otherwise, set the bucket's lifecycle to "Keep only the last version of the file", or what the module clears stays there; the region is the middle of the address (`us-west-004` in `s3.us-west-004.backblazeb2.com`).
 3. **The variables above,** then a redeploy. In the shell of the service, `python -m backups list` says whether the store answers.
-4. **The first copy** comes that night, or now, by `POST /api/backups/admin/copies`.
+4. **The first copy** comes that night, or now, with Back up now on the Backups page.
 
 If the store can lock what's in it for a set time, a week's lock means that even someone holding the site's keys can't delete the newest copies.
 
@@ -105,7 +105,6 @@ Do it once before it's needed, into a second database beside the live one.
 
 ## Known limits
 
-- No page in 0.1.0: the links on the Dashboard and in the emails lead to it, so take 0.1.1 with it.
 - One hour of the night for every site, 08:15 UTC, and no going back to any minute between two copies.
 - The host's variables aren't copied.
 - An erased person is still in the copies made before, sealed, until those are past their keep: about 90 days with the defaults. The site's privacy page should say so. They don't come back with a restore.

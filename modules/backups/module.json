@@ -1,7 +1,7 @@
 {
   "id": "backups",
   "name": "Backups",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "admin",
   "summary": "Copies the database and files to a second store each night, encrypted, and tests every week that they restore.",
@@ -108,7 +108,9 @@
     "api": "/api/backups",
     "public": [],
     "member": [],
-    "admin": []
+    "admin": [
+      "/admin/backups"
+    ]
   },
   "tables": [
     "backups_copy",
@@ -120,7 +122,9 @@
     "emits": [],
     "listens": []
   },
-  "slots": [],
+  "slots": [
+    "nav.admin"
+  ],
   "bindings": [
     "web"
   ],
