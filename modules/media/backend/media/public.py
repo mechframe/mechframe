@@ -6,7 +6,7 @@ library shows where each image is and keeps it from being deleted while it's
 placed. `release` takes every image off one thing, such as a post deleted.
 `store` takes another module's own image, such as blog's generated cover, as
 an upload is taken, with its alt text, and `storage_on` says whether it can
-now (media 0.1.4, decision 0065).
+now (media 0.1.4, decision 0065). `names` says images in words (0.2.15).
 """
 
 from __future__ import annotations
@@ -63,6 +63,24 @@ async def pictures(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID
         return {}
     rows = await db.scalars(select(MediaImage).where(MediaImage.id.in_(wanted)))
     return {row.id: _picture(row) for row in rows}
+
+
+async def names(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Each image the library has of `ids` in words, for a place that can't draw
+    it, such as what changed between two versions of a post: its alt text and
+    its file's name, "A band on a stage (stage.png)", or the name alone."""
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    rows = await db.execute(
+        select(MediaImage.id, MediaImage.alt, MediaImage.decorative, MediaImage.filename).where(
+            MediaImage.id.in_(wanted)
+        )
+    )
+    return {
+        row.id: f"{row.alt} ({row.filename})" if row.alt and not row.decorative else row.filename
+        for row in rows
+    }
 
 
 #: What the alt text's column refuses besides control characters: NEL and the

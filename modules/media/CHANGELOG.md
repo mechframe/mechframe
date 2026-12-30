@@ -2,7 +2,7 @@
 
 ## 0.2.15
 
-- Added: an image that a deleted thing still uses waits with it. While a post is in Trash (the kernel's hook 15, decision 0134), its pictures can't be deleted, so a post brought back has them: the image's "Used in" says "Hello, in Trash" and goes there, and deleting it says to delete the post forever first, or wait its 30 days out. It requires the kernel `^0.1.0-dev.15`: run `mechframe upgrade kernel` first. No migration.
+- Added: an image that a deleted thing still uses waits with it. While a post is in Trash (the kernel's hook 15, decision 0134), its pictures can't be deleted, so a post brought back has them: the image's "Used in" says "Hello, in Trash" and goes there, and deleting it says to delete the post forever first, or wait its 30 days out. `media.public.names(db, ids)` says images in words, for what changed between two versions of a thing. It requires the kernel `^0.1.0-dev.15`: run `mechframe upgrade kernel` first. No migration.
 
 ## 0.2.14
 

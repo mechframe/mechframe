@@ -74,6 +74,15 @@ describe("an editor's History", () => {
     expect([asked.searchParams.get("type"), asked.searchParams.get("id")]).toEqual(["blog.post", POST]);
   });
 
+  it("says so when a field's words are the same and what they name isn't", async () => {
+    const cover = { key: "cover_id", label: "Cover picture", then: "cover.png", now: "cover.png" };
+    answers({ [`GET ${REVISIONS}/${id(1)}`]: { status: 200, body: shown({ changes: [cover] }) } });
+    const user = editor();
+    await user.click(screen.getByRole("button", { name: "History" }));
+    await user.click(await screen.findByRole("button", { name: /Dec 11, 2026/ }));
+    expect(await screen.findByRole("region", { name: "Cover picture" })).toHaveTextContent(/cover\.png.*It was a different one then, by the same name\./);
+  });
+
   it("says how a draft is now, not that it's live", async () => {
     answers({ [`GET ${REVISIONS}`]: { status: 200, body: { ...VERSIONS, live: false } } });
     const user = editor();

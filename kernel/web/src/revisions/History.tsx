@@ -96,8 +96,14 @@ function Change({ change }: { change: Difference }) {
           <Words key={at} piece={piece} />
         ))}
       </p>
-      {change.then === "" ? <p className="mf-versions-quiet">It was empty then.</p> : null}
-      {change.now === "" ? <p className="mf-versions-quiet">It's empty now.</p> : null}
+      {change.now === change.then ? (
+        // Two pictures, say, whose files have one name: the words can't show it.
+        <p className="mf-versions-quiet">It was a different one then, by the same name.</p>
+      ) : change.then === "" ? (
+        <p className="mf-versions-quiet">It was empty then.</p>
+      ) : change.now === "" ? (
+        <p className="mf-versions-quiet">It's empty now.</p>
+      ) : null}
     </section>
   );
 }

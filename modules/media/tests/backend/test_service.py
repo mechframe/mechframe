@@ -313,6 +313,8 @@ async def test_alt_text_is_one_line_and_each_change_takes_the_version(
     )
     await db.commit()
     assert (changed.alt, changed.version, changed.file_version) == ("A red door", 2, 1)
+    assert await public.names(db, [image_id]) == {image_id: "A red door (a.png)"}
+    assert await public.names(db, []) == {}
 
     stale = await _problem(
         service.change(db, image_id, version=1, alt="Other", decorative=False, by=None)
@@ -338,6 +340,7 @@ async def test_alt_text_is_one_line_and_each_change_takes_the_version(
     decor = await service.change(db, image_id, version=2, alt="", decorative=True, by=None)
     await db.commit()
     assert (decor.alt, decor.decorative) == (None, True)
+    assert await public.names(db, [image_id, uuid.uuid4()]) == {image_id: "a.png"}
     assert (await public.picture(db, image_id)) == public.Picture(
         id=image_id,
         url=service.url(decor),
