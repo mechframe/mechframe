@@ -109,6 +109,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/admin/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Go On
+         * @description Go on: newsletters may send again after a restore. No error when nothing is on hold.
+         */
+        delete: operations["go_on_api_campaigns_admin_hold_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaigns/admin/emails": {
         parameters: {
             query?: never;
@@ -203,7 +223,8 @@ export interface paths {
         put?: never;
         /**
          * Send Email
-         * @description Now, or scheduled for `at`; 409 without the postal address or anyone subscribed.
+         * @description Now, or scheduled for `at`; 409 on hold after a restore, without the
+         *     postal address or with nobody subscribed.
          */
         post: operations["send_email_api_campaigns_admin_emails__email_id__send_post"];
         delete?: never;
@@ -536,6 +557,8 @@ export interface components {
             has_address: boolean;
             /** Reads Bounces */
             reads_bounces: boolean;
+            /** Held From */
+            held_from: string | null;
         };
         /** NewsletterSubscriber */
         NewsletterSubscriber: {
@@ -893,6 +916,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CampaignWebhookTaken"];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    go_on_api_campaigns_admin_hold_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {

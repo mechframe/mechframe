@@ -98,6 +98,20 @@ def _says_when_a_ref_changed(code: str) -> bool:
     return bool(re.search(r"\b(?:\w+_)?ref\.changed\b", code))
 
 
+def _presses_an_attention(code: str) -> bool:
+    """Whether the code gives the kit's `Attention` a button (`onPress`, decision
+    0126): the tag is read to its own `>`, past an arrow function's in braces."""
+    for tag in re.finditer(r"<Attention\b", code):
+        depth, at = 0, tag.end()
+        for at in range(tag.end(), len(code)):
+            depth += {"{": 1, "}": -1}.get(code[at], 0)
+            if code[at] == ">" and depth == 0:
+                break
+        if re.search(r"\bonPress\b", code[tag.end() : at]):
+            return True
+    return False
+
+
 #: `uploads.begin` given `parts`, among arguments that may call something themselves.
 _BEGINS_IN_PARTS = r"\.begin\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?(?<!\w)parts="  # two calls deep
 #: `sendFile` imported from the web kernel, not a module's own of that name.
@@ -149,6 +163,14 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0125, a Ref's caution": r"\bcaution=|\b(?:\w+_)?ref\.caution\b",
         "decision 0125, when a Ref changed": _says_when_a_ref_changed,
     },
+    "0.1.0-dev.13": {
+        "decision 0126, a settle after a restore": r"\basync def settle\(\s*db\b",
+        "decision 0126, kernel.recovery": r"\brecovery\.(settle|Settled|SettleFailed)\b",
+        "decision 0126, a bucket as a whole": (
+            r"\bstorage\.(list_files|read_range|put_back|ListedFile)\b"
+        ),
+        "decision 0126, an Attention's button": _presses_an_attention,
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -161,6 +183,7 @@ BEFORE = {
     "0.1.0-dev.10": "0.1.0-dev.9",
     "0.1.0-dev.11": "0.1.0-dev.10",
     "0.1.0-dev.12": "0.1.0-dev.11",
+    "0.1.0-dev.13": "0.1.0-dev.12",
 }
 
 
@@ -311,3 +334,20 @@ def test_a_ref_told_or_asked_when_it_changed_is_found(code: str, says: bool) -> 
 
 def test_the_newest_build_named_is_this_kernel_or_older() -> None:
     assert all(satisfies(KERNEL, f">={build}") for build in ADDED)
+
+
+@pytest.mark.parametrize(
+    ("code", "presses"),
+    [
+        ('<Attention tone="info" action={{ label: "Go", onPress: () => { go(); } }} />', True),
+        ("<Attention\n  why={a > b ? x : y}\n  action={{ label, onPress }}\n/>", True),
+        (
+            '<Attention tone="info" action={{ label: "Go", to: "/x" }} /><Button onPress={go} />',
+            False,
+        ),
+        ("<AttentionList onPress={go} />", False),
+        ("action={{ label, onPress }}", False),
+    ],
+)
+def test_an_attention_with_a_button_is_found_by_its_own_tag(code: str, presses: bool) -> None:
+    assert _presses_an_attention(code) is presses

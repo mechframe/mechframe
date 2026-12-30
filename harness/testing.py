@@ -26,7 +26,8 @@ posted to the site's webhook, and its hosted page, `harness.stripe_fake`,
 decision 0086) and oauth (the fake `test` provider's codes made beforehand and its
 authorize page, `harness.oauth_fake`, decision 0095) and delete-hooks (the
 accounts the probe module's erasure took, `harness.probe.DELETED`, decision
-0096).
+0096) and restored (what a restore runs before the site starts,
+`kernel.recovery`, hook 13, decision 0126).
 """
 
 from __future__ import annotations
@@ -34,8 +35,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import uuid
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from dataclasses import asdict
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 import httpx
@@ -53,7 +57,7 @@ from harness.fake_youtube import FakeYouTube
 from harness.oauth_fake import FakeOAuth
 from harness.registry import discover
 from harness.stripe_fake import FakeStripe
-from kernel import ai, clock, create_app, crypto, jobs, seed, storage
+from kernel import ai, clock, create_app, crypto, jobs, recovery, seed, storage
 from kernel.access import needs_step_up, public, undeclared
 from kernel.auth import oauth
 from kernel.auth.accounts import normal_email
@@ -584,6 +588,25 @@ async def new_job(body: NewJob, request: Request) -> dict[str, str]:
             raise Problem("harness.job_waiting", 409, "A job of that name and key is waiting.")
         await db.commit()
     return {"id": str(made)}
+
+
+class Restored(BaseModel):
+    #: When the copy was made; an hour ago unless told.
+    copied_at: datetime | None = None
+    #: The accounts deleted since the copy, by id.
+    erased: list[uuid.UUID] = Field(default_factory=list)
+
+
+@router.post("/restored")
+async def restored(body: Restored, request: Request) -> dict[str, Any]:
+    """What a restore runs on the database it put back, before the site starts
+    on it (hook 13): 200 with what was done, in counts, the modules whose part
+    ran, and what's left for a person, in sentences."""
+    copied_at = body.copied_at or clock.now() - timedelta(hours=1)
+    async with request.app.state.database.sessions() as db:
+        settled = await recovery.settle(db, copied_at, erased=body.erased)
+        await db.commit()
+    return asdict(settled)
 
 
 class SeedNow(BaseModel):

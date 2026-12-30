@@ -9,8 +9,8 @@ Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 0 | 0 | 1 | 109 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 113) |
-| Everything | 58 | 0 | 2 | 110 | 0 | 5 | ███░░░░░░░ 33% (58 of 175) |
+| After v1.0 | 0 | 1 | 1 | 108 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 113) |
+| Everything | 58 | 1 | 2 | 109 | 0 | 5 | ███░░░░░░░ 33% (58 of 175) |
 
 ## MechFrame v1.0
 
@@ -176,7 +176,11 @@ The beat store and the apparel designer.
 
 docs/plans/module-roadmap.md
 
-To do: `backups`, `mail-log`, `revisions`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| backups | In review | [#335](https://github.com/mechframe/mechframe/pull/335), [#338](https://github.com/mechframe/mechframe/pull/338), [#339](https://github.com/mechframe/mechframe/pull/339) | [0126](decisions/0126-recovery-hook.md), [0127](decisions/0127-backups.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390 |
+| mail-log | To do |  |  |  |
+| revisions | To do |  |  |  |
 
 ### Wave 1: foundations every site uses · 0 of 19 done
 

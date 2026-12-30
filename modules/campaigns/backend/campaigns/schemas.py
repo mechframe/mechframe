@@ -195,6 +195,8 @@ class NewsletterSetup(Answer):
     signups_open: bool
     has_address: bool
     reads_bounces: bool
+    #: While a restore has sending on hold: when its copy was made.
+    held_from: When | None
 
 
 class CampaignEmailsPage(Answer):

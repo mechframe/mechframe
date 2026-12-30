@@ -151,6 +151,8 @@ KERNEL_ACTIONS = frozenset(
         "auth.invite.resent",
         "auth.invite.revoked",
         "auth.invite.accepted",
+        # A database restored from a copy, made safe to start on (decision 0126).
+        "kernel.recovery.settled",
     }
 )
 

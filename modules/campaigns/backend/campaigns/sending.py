@@ -18,7 +18,9 @@ Each run of `campaigns.send`:
    a run twice finds nothing left to send.
 5. **Finishes:** an email with every row queued is `sent`.
 
-Nothing sends while the postal address is missing: the rows wait for it.
+Nothing sends while the postal address is missing: the rows wait for it. And
+nothing sends on a site restored from a copy until staff press Go on
+(`service.held`, decision 0126).
 """
 
 from __future__ import annotations
@@ -57,7 +59,7 @@ async def run(db: AsyncSession) -> list[uuid.UUID]:
         return []
     now = clock.now()
     cfg = await service.current(db)
-    ready = bool(cfg.postal_address.strip())
+    ready = bool(cfg.postal_address.strip()) and await service.held(db) is None
     if ready:
         due = list(
             await db.scalars(

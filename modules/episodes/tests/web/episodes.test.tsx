@@ -439,6 +439,28 @@ describe("the editor", () => {
     });
   });
 
+  it("puts the question away and lets the fields go when theirs is kept and there's nothing left to save", async () => {
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: episode() },
+      [`PATCH ${ONE}`]: problem(409, "episodes.changed", { episode: episode({ version: 2, title: "Theirs" }) }),
+    });
+    renderApp({ path: `/admin/episodes/${ID}`, modules: [episodes], session: editor });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "Mine");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asking = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    await userEvent.click(within(asking).getByRole("radio", { name: "Use theirs" }));
+    await userEvent.click(within(asking).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("group", { name: "Saved by someone else since you opened it" })).toBeNull();
+    });
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Theirs");
+    expect(screen.getByRole("textbox", { name: "Title" })).toBeEnabled();
+    expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(1);
+  });
+
   it("saves yours on top of theirs with nothing to ask when you changed different fields", async () => {
     let calls = 0;
     const sent = routed({

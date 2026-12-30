@@ -1,6 +1,6 @@
 // The Newsletter page, /admin/campaigns (`dev plans/contracts/campaigns.md` §2; the
 // canvas's AdminNewsletter board): the intro and New email, the attention card for
-// addresses that bounced, the cards Subscribed, Scheduled and Set aside, and the tabs
+// addresses that bounced, Go on while a restore has sending on hold, the cards Subscribed, Scheduled and Set aside, and the tabs
 // Emails, Subscribers and Set aside with the board's columns and pills. The tabs of
 // people show to those who hold `campaigns.subscriber.manage`.
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
@@ -29,6 +29,7 @@ import {
 
 import {
   EMAILS,
+  HOLD,
   KIND_WORDS,
   SET_ASIDE,
   STATUS_TONE,
@@ -305,6 +306,52 @@ function SetAside() {
   );
 }
 
+/** Sending on hold since the site was put back from a copy (hook 13, decision 0126), and Go on. */
+function Held({ from }: { from: string }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const goOn = async () => {
+    setBusy(true);
+    try {
+      await api.DELETE(HOLD);
+      setAsking(false);
+      toast({ tone: "success", text: "Newsletters can go out again." });
+      await queryClient.invalidateQueries({ queryKey: LISTS });
+    } catch {
+      toast({ tone: "danger", text: "That didn't go through. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Attention
+        tone="warning"
+        what="Newsletters are on hold"
+        why={`The site was restored from a copy made on ${dayAndTime(from)}. Nothing sends until you press Go on.`}
+        action={{ label: "Go on", onPress: () => { setAsking(true); } }}
+      />
+      {asking ? (
+        <Dialog title="Let newsletters go out again?" onClose={() => { setAsking(false); }}>
+          <p>The site has forgotten what happened after {dayAndTime(from)}, so check two things first.</p>
+          <p>Anyone who unsubscribed after that is on the list again. Set aside the ones you know of.</p>
+          <p>A newsletter that went out after that may be a draft again. Delete it, so nobody gets it twice.</p>
+          <div className="mf-newsletter-actions">
+            <Button variant="primary" disabled={busy} onClick={() => void goOn()}>
+              Go on
+            </Button>
+            <Button onClick={() => { setAsking(false); }}>Not yet</Button>
+          </div>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
 export default function AdminNewsletter() {
   const session = useSession();
   const mayPeople = session.status === "signed-in" && session.can(SUBSCRIBER_PERMISSION);
@@ -334,6 +381,7 @@ export default function AdminNewsletter() {
       }
     >
       <div className="mf-newsletter-admin">
+        {head?.setup.held_from ? <Held from={head.setup.held_from} /> : null}
         {head && !head.setup.has_address ? (
           <Attention
             tone="warning"

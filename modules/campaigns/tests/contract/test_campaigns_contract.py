@@ -73,8 +73,11 @@ async def _pages(browser: Browser, path: str, **query: str) -> list[dict[str, An
 
 async def _fresh(browser: Browser, **settings: Any) -> None:
     """Signed in as an owner, with nobody on the list, nothing scheduled or
-    sending, a postal address and the default pace (unless told otherwise)."""
+    sending or on hold (another suite's restore leaves one), a postal address
+    and the default pace (unless told otherwise)."""
     await _owner(browser)
+    ended = await browser.http.delete(f"{ADMIN}/hold")
+    assert ended.status_code == 204, ended.text
     await _settings(
         browser,
         postal_address=settings.get("postal_address", ADDRESS),
@@ -161,6 +164,7 @@ ADMIN_ROUTES = [
     ("POST", f"{ADMIN}/emails/{NOBODY}/send", {}),
     ("POST", f"{ADMIN}/emails/{NOBODY}/cancel", None),
     ("DELETE", f"{ADMIN}/emails/{NOBODY}", None),
+    ("DELETE", f"{ADMIN}/hold", None),
     ("GET", f"{ADMIN}/subscribers", None),
     ("POST", f"{ADMIN}/subscribers/{NOBODY}/set-aside", {"why": "bounced"}),
     ("DELETE", f"{ADMIN}/subscribers/{NOBODY}", None),
@@ -168,8 +172,9 @@ ADMIN_ROUTES = [
 ]
 
 
-EMAIL_ROUTES = [route for route in ADMIN_ROUTES if "/admin/emails" in route[1]]
-PEOPLE_ROUTES = [route for route in ADMIN_ROUTES if "/admin/emails" not in route[1]]
+_SENDERS = ("/admin/emails", "/admin/hold")
+EMAIL_ROUTES = [route for route in ADMIN_ROUTES if any(each in route[1] for each in _SENDERS)]
+PEOPLE_ROUTES = [route for route in ADMIN_ROUTES if route not in EMAIL_ROUTES]
 
 
 async def test_each_permission_opens_its_own_routes_alone(browser: Browser) -> None:
@@ -461,6 +466,37 @@ async def test_a_scheduled_email_starts_at_its_time_and_cancel_stops_it(browser:
     await browser.run_job("campaigns.send")
     assert len(await _newsletters(browser, address, soon["subject"])) == 1
     assert await _newsletters(browser, address, later["subject"]) == []
+
+
+async def test_a_restored_site_sends_nothing_until_go_on(browser: Browser) -> None:
+    """Hook 13 (decision 0126): the copy has forgotten who left since."""
+    await _fresh(browser)
+    address = _address()
+    await _subscribed(browser, address)
+    subject = f"Held {uuid.uuid4().hex[:8]}"
+    draft = await _draft(browser, subject)
+    at = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    await _send(browser, draft["id"], at)
+    try:
+        done = await browser.http.post("/api/_test/restored", json={})
+        assert done.status_code == 200, done.text
+        assert "campaigns" in done.json()["modules"]
+        assert any("on hold" in line for line in done.json()["left"])
+        await _owner(browser)  # the restore signed everyone out
+        page = (await browser.http.get(f"{ADMIN}/emails")).json()
+        held_from = datetime.fromisoformat(page["setup"]["held_from"])
+        assert held_from == datetime.fromisoformat(done.json()["copied_at"])
+        now = (await browser.http.get(f"{ADMIN}/emails/{draft['id']}")).json()
+        assert (now["status"], now["send_at"]) == ("draft", None)
+        refused = await browser.http.post(f"{ADMIN}/emails/{draft['id']}/send", json={})
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "campaigns.held"
+    finally:
+        ended = await browser.http.delete(f"{ADMIN}/hold")
+    assert ended.status_code == 204, ended.text
+    assert (await browser.http.get(f"{ADMIN}/emails")).json()["setup"]["held_from"] is None
+    await _send(browser, draft["id"])
+    assert len(await _newsletters(browser, address, subject)) == 1
 
 
 async def test_a_test_goes_only_to_the_person_asking(browser: Browser) -> None:

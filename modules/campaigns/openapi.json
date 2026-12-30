@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Newsletter",
-    "version": "0.1.4"
+    "version": "0.1.6"
   },
   "paths": {
     "/api/campaigns/signup": {
@@ -249,6 +249,28 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/admin/hold": {
+      "delete": {
+        "summary": "Go On",
+        "description": "Go on: newsletters may send again after a restore. No error when nothing is on hold.",
+        "operationId": "go_on_api_campaigns_admin_hold_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "default": {
             "description": "A problem (RFC 9457)",
@@ -660,7 +682,7 @@
     "/api/campaigns/admin/emails/{email_id}/send": {
       "post": {
         "summary": "Send Email",
-        "description": "Now, or scheduled for `at`; 409 without the postal address or anyone subscribed.",
+        "description": "Now, or scheduled for `at`; 409 on hold after a restore, without the\npostal address or with nobody subscribed.",
         "operationId": "send_email_api_campaigns_admin_emails__email_id__send_post",
         "parameters": [
           {
@@ -1637,6 +1659,18 @@
           "reads_bounces": {
             "type": "boolean",
             "title": "Reads Bounces"
+          },
+          "held_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held From"
           }
         },
         "additionalProperties": false,
@@ -1644,7 +1678,8 @@
         "required": [
           "signups_open",
           "has_address",
-          "reads_bounces"
+          "reads_bounces",
+          "held_from"
         ],
         "title": "NewsletterSetup",
         "description": "What the page says before anything sends: sign-ups' pill, the address, the bounce reader."

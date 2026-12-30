@@ -15,6 +15,10 @@ name: E2E
 # The second job is the site template's smoke run (K5 contract §4 item 2): `mechframe new`
 # makes a kernel-only site, which installs its own pins, builds, migrates, passes its
 # tests and Playwright, and checks clean (`python -m tools.site_smoke`).
+#
+# The third builds the template's image from a new site with backups in it, and runs that
+# module's command and the Postgres tools it needs inside: nothing else builds the image
+# before a host does.
 
 on:
   pull_request:
@@ -130,3 +134,43 @@ jobs:
 
       - name: Make a site and run every step on it
         run: python -m tools.site_smoke
+
+  site-image:
+    name: A new site's image, built and tried
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: cli
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install Python dependencies (the CLI needs them)
+        run: >-
+          python -m pip install --require-hashes --only-binary=:all:
+          -r requirements.txt -r requirements-dev.txt
+
+      - name: Make a site with backups in it
+        run: |
+          python -m mechframe new "$RUNNER_TEMP/image-site" --name "Image Site"
+          python -m mechframe add backups --site "$RUNNER_TEMP/image-site"
+
+      - name: Build its image
+        run: docker build --tag image-site "$RUNNER_TEMP/image-site"
+
+      - name: Find Postgres's tools in it, and run backups' command
+        run: |
+          for major in 16 17 18; do
+            for tool in pg_dump pg_restore; do
+              docker run --rm image-site "/usr/lib/postgresql/$major/bin/$tool" --version
+            done
+          done
+          docker run --rm image-site python -m backups key > /dev/null

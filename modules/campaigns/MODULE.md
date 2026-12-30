@@ -20,6 +20,8 @@ The site's newsletter and release announcements. The contract is `dev plans/cont
 
 Either way, VybeSite's classifier decides: a permanent failure about the recipient's address (`5.1.x`) or a spam report sets it aside; a soft bounce, a block about the sender or the message (`x.7.x`, `5.1.7`, `5.1.8`, the words blocked, spam, policy, reputation…) and anything unclear don't. Only the newsletter's own addresses are set aside: a bounce about a sign-in link or a notice is left alone. A report from the mailbox counts only when it returns that address's own copy, its unsubscribe token in the returned copy's List-Unsubscribe header or in a link in its returned body, since anyone can mail the mailbox a forged one. Resend's webhook is signed, and its word stands for an address queued a newsletter copy with the subject its event names: its events carry the subject, not the headers. A Resend bounce with no status code is unclear, and sets nobody aside.
 
+**A site put back from a copy sends nothing by itself** (hook 13, decision 0126). An email scheduled or half sent when the copy was made is a draft again, and all sending is on hold, a post's email too: whoever unsubscribed after the copy reads as subscribed again. The Newsletter page and the Dashboard say so to whoever may send. Set aside anyone who left since, then press Go on. A half-sent email keeps who already had it, so sent again it skips them. Confirmations and tests to yourself still go.
+
 ## Use when / avoid when
 
 Use it when people should ask for the site's news by email and the site's people send it themselves, now or at a set time, and when a new blog post should go to the subscribers. Avoid it for segmented, A/B-tested or tracked mail (a marketing platform), for a person hearing about something they did (the kernel's notifications), and for members talking to each other (a chat or community module).
@@ -34,18 +36,18 @@ Use it when people should ask for the site's news by email and the site's people
     - `GET /unsubscribe?token=`: `{email_hint, subscribed}`, changing nothing.
     - `POST /unsubscribe?token=`: unsubscribes and sets aside; takes the page's button and RFC 8058's one-click POST alike; a second time answers the same.
     - `POST /webhooks/resend`: Resend's bounces and complaints, Svix-signed; 401 `campaigns.bad_signature` without the secret or with a bad signature; 409 `campaigns.replayed`.
-  - **With `campaigns.email.manage`:** `GET /admin/emails?status=&cursor=&limit=` (the Emails tab, the cards, the attention card and what the page warns of), `POST /admin/emails`, `GET`/`PATCH /admin/emails/{id}` (`version`; 409 `campaigns.changed` with the email now, 409 `campaigns.sent` once it's sending), `POST /admin/emails/{id}/preview` `{body}`, `POST /admin/emails/{id}/test` (10 an hour), `POST /admin/emails/{id}/send` `{at?}` (409 `campaigns.no_address`, `campaigns.nobody`, `campaigns.not_draft`), `POST /admin/emails/{id}/cancel`, `DELETE /admin/emails/{id}` (a draft only).
+  - **With `campaigns.email.manage`:** `GET /admin/emails?status=&cursor=&limit=` (the Emails tab, the cards, the attention card and what the page warns of), `POST /admin/emails`, `GET`/`PATCH /admin/emails/{id}` (`version`; 409 `campaigns.changed` with the email now, 409 `campaigns.sent` once it's sending), `POST /admin/emails/{id}/preview` `{body}`, `POST /admin/emails/{id}/test` (10 an hour), `POST /admin/emails/{id}/send` `{at?}` (409 `campaigns.no_address`, `campaigns.nobody`, `campaigns.not_draft`, `campaigns.held` after a restore), `POST /admin/emails/{id}/cancel`, `DELETE /admin/emails/{id}` (a draft only), `DELETE /admin/hold` (Go on after a restore; 204, and again if there's no hold).
   - **With `campaigns.subscriber.manage`:** `GET /admin/subscribers?status=&cursor=&limit=`, `POST /admin/subscribers/{id}/set-aside` `{why, detail?}`, `DELETE /admin/subscribers/{id}` (keeps the address set aside), `GET /admin/set-aside?cursor=&limit=`.
 - **Public pages:** `/newsletter/confirm` and `/newsletter/unsubscribe`, each with one button; the server copy answers both `noindex`, and neither is in the sitemap.
 - **For a site's own sections:** `NewsletterSignup` (`{heading?, words?, source?, button?}`), `useNewsletterOn()` and `useSubscribe()`, from `@/modules/campaigns/public` (decision 0057).
 - **Menus and pages:** Newsletter in `nav.admin` under Content (`/admin/campaigns`, the editor at `/admin/campaigns/new` and `/admin/campaigns/:id`); the Settings section "Newsletter".
-- **Tables:** `campaigns_subscriber`, `campaigns_set_aside`, `campaigns_email`, `campaigns_delivery` and `campaigns_webhook_seen`, migration `campaigns_0001` on the branch `campaigns`.
+- **Tables:** `campaigns_subscriber`, `campaigns_set_aside`, `campaigns_email`, `campaigns_delivery` and `campaigns_webhook_seen` (`campaigns_0001`), and `campaigns_hold`, one row while a restored site's sending waits (`campaigns_0002`), on the branch `campaigns`.
 - **Permissions:** `campaigns.email.manage` and `campaigns.subscriber.manage`, granted to admin in the migration; an owner holds every permission.
 - **On Create an account:** the news box, in the slot `auth.sign_up`.
 - **Events heard:** `contact.news.requested` v1, `auth.news.requested` v1 and `blog.post.published` v1, each delivery taken once.
-- **Jobs:** `campaigns.send` each minute, `campaigns.bounces` every 15 minutes, `campaigns.prune` daily at 03:40 UTC (unconfirmed sign-ups and a send's queued rows after 30 days; an email keeps its count; and every token sealed again with the newest of `ENCRYPTION_KEYS`, so the key before can leave the day after a new one goes in front).
+- **Jobs:** `campaigns.send` each minute, `campaigns.bounces` every 15 minutes, `campaigns.prune` daily at 03:40 UTC (unconfirmed sign-ups and a sent email's queued rows after 30 days; an email keeps its count; and every token sealed again with the newest of `ENCRYPTION_KEYS`, so the key before can leave the day after a new one goes in front).
 - **The email template:** `campaigns.confirm`.
-- **Hooks:** bot check `campaigns.subscribe`; export and erase by address or account, erasing the address from every send's rows and leaving a set-aside row; seed (subscribers in each state, two addresses set aside, a draft, a scheduled and a sent email, all `@example.com`); dashboard `campaigns.set_aside` and `campaigns.no_address`.
+- **Hooks:** bot check `campaigns.subscribe`; export and erase by address or account, erasing the address from every send's rows and leaving a set-aside row; seed (subscribers in each state, two addresses set aside, a draft, a scheduled and a sent email, all `@example.com`); dashboard `campaigns.set_aside`, `campaigns.no_address` and `campaigns.held`; recovery (`recovery.py`).
 
 ## Settings and env vars
 
@@ -61,7 +63,7 @@ Env vars, all optional, typed into the host's variables by the owner:
 
 ## Install notes
 
-`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.5` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
+`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.13` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
 
 ## Extension points
 

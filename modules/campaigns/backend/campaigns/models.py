@@ -11,6 +11,8 @@
 - `campaigns_delivery`: one row per recipient of a send, fixed when it starts,
   unique per email and address, so a job that runs twice sends nobody twice.
 - `campaigns_webhook_seen`: Resend's delivery ids, kept 7 days, against replays.
+- `campaigns_hold`: a row while a restored site's sending waits for staff to
+  press Go on (hook 13, decision 0126); none otherwise.
 """
 
 from __future__ import annotations
@@ -161,3 +163,15 @@ class WebhookSeen(Base):
 
     id: Mapped[str] = mapped_column(String(MAX_WEBHOOK_ID), primary_key=True)
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class Hold(Base):
+    __tablename__ = "campaigns_hold"
+    __table_args__ = (CheckConstraint("id = 1", name="one_row"),)
+
+    #: Always 1: a site is on hold or it isn't.
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    #: When the copy the site was restored from was made.
+    copied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: When the restore put sending on hold.
+    since: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.6 (2026-12-30)
+
+- Added: a site put back from a copy sends nothing by itself (`recovery.py`, hook 13, decision 0126). An email scheduled or half sent when the copy was made is a draft again, and all sending waits: the Newsletter page and the Dashboard say so, and Go on, asked twice, lets newsletters go out again. Anyone who unsubscribed after the copy reads as subscribed again, so there's time to set them aside first. A half-sent email keeps who already had it, however long the wait, so sent again it skips them. Confirmations and tests to yourself still go.
+- Added: `DELETE /api/campaigns/admin/hold`, 409 `campaigns.held` from Send while it's on, and `setup.held_from` in the emails' list. The table `campaigns_hold` (`campaigns_0002`).
+- Needs the kernel `0.1.0-dev.13`.
+
+## 0.1.5 (2026-12-29)
+
+- Fixed: in an email's editor, when someone else had saved first and "Use theirs" was picked for every field, the question stayed up until "Back to the form". It goes away now, with theirs in the fields.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.4 (2026-12-19)
 
 - Fixed: an address set aside while its sign-up was being written still got a row. Removed from the list meanwhile, it came back as pending with a confirmation queued; set aside by a bounce or a complaint meanwhile, it was sent the confirmation again. The address is looked at again once its row is held, as "Creating an account"'s yes is (0.1.3): a row the sign-up made is deleted again, one already there stays as it is, and no confirmation is queued.

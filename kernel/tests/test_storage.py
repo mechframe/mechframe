@@ -588,6 +588,123 @@ async def test_peek_reads_an_empty_file_as_no_bytes(s3: Any) -> None:
     assert await storage.peek("kernel/empty.txt", 8, public=True) == b""
 
 
+# --- a bucket as a whole (decision 0126) ----------------------------------------------
+
+
+async def _fill(s3: Any, keys: list[str], bucket: str = PRIVATE) -> None:
+    for key in keys:
+        s3.put_object(Bucket=bucket, Key=key, Body=key.encode())
+
+
+async def test_a_bucket_is_listed_a_page_at_a_time_in_order(s3: Any) -> None:
+    keys = [f"kernel/{n:03}.txt" for n in range(7)]
+    await _fill(s3, keys)
+    first = await storage.list_files(limit=3)
+    assert [file.key for file in first] == keys[:3]
+    rest = await storage.list_files(after=first[-1].key, limit=5)
+    # Fewer than asked for: that's the end.
+    assert [file.key for file in rest] == keys[3:]
+    assert await storage.list_files(after=keys[-1]) == []
+
+
+async def test_a_listed_file_says_its_size_its_time_and_a_tag_that_changes(s3: Any) -> None:
+    await storage.put("kernel/a.txt", b"one", content_type="text/plain")
+    [before] = await storage.list_files()
+    assert (before.key, before.size) == ("kernel/a.txt", 3)
+    assert before.changed_at.tzinfo is not None
+    await storage.put("kernel/a.txt", b"two", content_type="text/plain")
+    [after] = await storage.list_files()
+    assert after.etag != before.etag
+
+
+async def test_a_list_goes_past_the_stores_own_page(s3: Any) -> None:
+    # A store answers 1,000 keys at most at once.
+    keys = [f"kernel/{n:04}.txt" for n in range(1003)]
+    await _fill(s3, keys)
+    assert [file.key for file in await storage.list_files(limit=2000)] == keys
+    assert len(await storage.list_files(limit=1001)) == 1001
+
+
+async def test_the_two_buckets_are_listed_apart(s3: Any) -> None:
+    await _fill(s3, ["kernel/private.txt"])
+    await _fill(s3, ["kernel/public.txt"], PUBLIC)
+    assert [file.key for file in await storage.list_files()] == ["kernel/private.txt"]
+    assert [file.key for file in await storage.list_files(public=True)] == ["kernel/public.txt"]
+
+
+async def test_a_file_put_in_by_hand_is_listed_read_and_put_back(s3: Any) -> None:
+    key = "By hand/Été & co (1).txt"
+    s3.put_object(Bucket=PUBLIC, Key=key, Body=b"by hand", ContentType="text/plain")
+    [listed] = await storage.list_files(public=True)
+    assert listed.key == key
+    assert await storage.read_range(key, 0, 100, public=True) == b"by hand"
+    file = await storage.head(key, public=True)
+    assert file is not None
+    s3.delete_object(Bucket=PUBLIC, Key=key)
+    await storage.put_back(file, io.BytesIO(b"by hand"), public=True)
+    assert await storage.head(key, public=True) == file
+    # The rest of storage still takes its own keys only.
+    with pytest.raises(ValueError, match="storage key"):
+        await storage.get(key, public=True)
+
+
+async def test_a_range_is_its_bytes_fewer_at_the_end_and_none_past_it(s3: Any) -> None:
+    await storage.put("kernel/a.bin", bytes(range(10)), content_type="application/octet-stream")
+    assert await storage.read_range("kernel/a.bin", 0, 4) == bytes([0, 1, 2, 3])
+    assert await storage.read_range("kernel/a.bin", 8, 4) == bytes([8, 9])
+    assert await storage.read_range("kernel/a.bin", 10, 4) == b""
+    await storage.put("kernel/empty.bin", b"", content_type="application/octet-stream")
+    assert await storage.read_range("kernel/empty.bin", 0, 4) == b""
+    assert await storage.read_range("kernel/none.bin", 0, 4) is None
+
+
+async def test_a_file_replaced_halfway_is_never_read_as_half_of_each(s3: Any) -> None:
+    await storage.put("kernel/a.txt", b"first one", content_type="text/plain")
+    [listed] = await storage.list_files()
+    assert await storage.read_range("kernel/a.txt", 0, 5, etag=listed.etag) == b"first"
+    await storage.put("kernel/a.txt", b"other one", content_type="text/plain")
+    assert await storage.read_range("kernel/a.txt", 5, 4, etag=listed.etag) is None
+    assert await storage.read_range("kernel/a.txt", 5, 4) == b" one"
+
+
+async def test_a_file_goes_back_as_it_was(s3: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    await storage.put("kernel/a.png", PNG, content_type="image/png")
+    sent = await storage.signed_put(
+        "kernel/b.png", content_type="image/png", size=len(PNG), filename="B side.png"
+    )
+    await asyncio.to_thread(requests.put, sent.url, data=PNG, headers=sent.headers, timeout=10)
+    # A file bigger than the site takes today: it already held it.
+    _configure(monkeypatch, STORAGE_MAX_BYTES="8")
+    for key, inline in (("kernel/a.png", True), ("kernel/b.png", False)):
+        file = await storage.head(key)
+        assert file is not None
+        assert file.inline is inline
+        await storage.delete(key)
+        await storage.put_back(file, io.BytesIO(PNG))
+        assert await storage.head(key) == file
+
+
+async def test_a_page_never_goes_back_inline_as_an_image(s3: Any) -> None:
+    page = b"<script>alert(1)</script>"
+    file = storage.StoredFile("kernel/a.png", len(page), "image/png", inline=True)
+    await storage.put_back(file, io.BytesIO(page))
+    assert _head(s3, "kernel/a.png")["ContentDisposition"] == "attachment"
+
+
+async def test_a_list_or_range_that_cannot_be_is_refused(s3: Any) -> None:
+    for limit in (0, 10_001):
+        with pytest.raises(ValueError, match="limit"):
+            await storage.list_files(limit=limit)
+    for key in ("", "k" * 1025):
+        with pytest.raises(ValueError, match="1024 bytes"):
+            await storage.list_files(after=key)
+        with pytest.raises(ValueError, match="1024 bytes"):
+            await storage.read_range(key, 0, 1)
+    for start, length in ((-1, 1), (0, 0)):
+        with pytest.raises(ValueError, match="read_range"):
+            await storage.read_range("kernel/a.txt", start, length)
+
+
 # --- a file sent in parts (decision 0115) ---------------------------------------------
 
 #: The least any part but the last may be, at R2 and in moto.

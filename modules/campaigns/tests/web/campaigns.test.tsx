@@ -230,7 +230,7 @@ function emails(overrides: Record<string, unknown> = {}) {
         label: "See them",
         to: "/admin/campaigns?tab=set-aside",
       },
-      setup: { signups_open: true, has_address: true, reads_bounces: false },
+      setup: { signups_open: true, has_address: true, reads_bounces: false, held_from: null },
       ...overrides,
     },
   };
@@ -256,8 +256,53 @@ describe("the Newsletter page", () => {
     expect(screen.getByRole("link", { name: "New email" })).toHaveAttribute("href", "/admin/campaigns/new");
   });
 
+  it("is on hold after a restore until someone presses Go on, told what to look at first", async () => {
+    let held: string | null = "2026-12-28T08:15:00+00:00";
+    const sent = routed({
+      "GET /api/campaigns/admin/emails": () =>
+        emails({ setup: { signups_open: true, has_address: true, reads_bounces: true, held_from: held }, waiting: null }),
+      "DELETE /api/campaigns/admin/hold": () => {
+        held = null;
+        return { status: 204 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/campaigns", modules: [campaigns], session: sender });
+    expect(await screen.findByText("Newsletters are on hold")).toBeInTheDocument();
+    expect(screen.getByText(/restored from a copy made on December 28, 2026/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go on" }));
+    const dialog = screen.getByRole("dialog", { name: "Let newsletters go out again?" });
+    expect(dialog).toHaveTextContent("Anyone who unsubscribed after that is on the list again.");
+    expect(dialog).toHaveTextContent("may be a draft again");
+    expect(sentTo(sent, "DELETE", "/api/campaigns/admin/hold")).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Go on" }));
+    expect(await screen.findByText("Newsletters can go out again.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText("Newsletters are on hold")).toBeNull();
+    });
+  });
+
+  it("stays on hold when Go on doesn't go through", async () => {
+    routed({
+      "GET /api/campaigns/admin/emails": emails({
+        setup: { signups_open: true, has_address: true, reads_bounces: true, held_from: "2026-12-28T08:15:00+00:00" },
+        waiting: null,
+      }),
+      "DELETE /api/campaigns/admin/hold": problem(500, "kernel.internal_error"),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/admin/campaigns", modules: [campaigns], session: sender });
+    await user.click(await screen.findByRole("button", { name: "Go on" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Go on" }));
+    expect(await screen.findByText("That didn't go through. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Not yet" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Newsletters are on hold")).toBeInTheDocument();
+  });
+
   it("warns that nothing sends without the postal address", async () => {
-    routed({ "GET /api/campaigns/admin/emails": emails({ setup: { signups_open: false, has_address: false, reads_bounces: true }, waiting: null }) });
+    routed({ "GET /api/campaigns/admin/emails": emails({ setup: { signups_open: false, has_address: false, reads_bounces: true, held_from: null }, waiting: null }) });
     renderApp({ path: "/admin/campaigns", modules: [campaigns], session: sender });
     expect(await screen.findByText("The newsletter has no postal address")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Subscribed" })).toHaveTextContent("Sign-ups closed");
@@ -426,6 +471,30 @@ describe("the email editor", () => {
     });
     expect(retried).toMatchObject({ version: 3, subject: "My subject" });
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("puts the question away when theirs is kept and there's nothing left to save", async () => {
+    let saves = 0;
+    routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`PATCH ${ONE}`]: () => {
+        saves += 1;
+        return problem(409, "campaigns.changed", { email: full({ version: 3, subject: "Their subject" }) });
+      },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/admin/campaigns/${ID}`, modules: [campaigns], session: sender });
+    const subject = await screen.findByRole("textbox", { name: "Subject" });
+    await user.clear(subject);
+    await user.type(subject, "My subject");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(await screen.findByRole("radio", { name: /Use theirs/ }));
+    await user.click(screen.getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("group", { name: "Saved by someone else since you opened it" })).toBeNull();
+    });
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("Their subject");
+    expect(saves).toBe(1);
   });
 
   it("reads a sent email back, with whom it went to", async () => {
