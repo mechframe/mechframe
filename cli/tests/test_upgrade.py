@@ -502,6 +502,89 @@ def test_the_templates_files_follow_the_same_rule_with_the_name_and_theme_writte
     ) == "# CLAUDE.md: Vibrant Test\n\nOur own notes.\n"
 
 
+LISTED = "one\ntwo\nthree\nfour\nfive\n"
+
+
+@pytest.fixture
+def apart(repo: Path, tmp_path: Path) -> Path:
+    """A site that changed the first line of a template file whose last line the new one changes."""
+    edit(repo / "templates/site/web/package.json", LISTED)
+    commit(repo, "a file of five lines")
+    site = make_site(repo, tmp_path / "apart")
+    edit(site / "web/package.json", LISTED.replace("one", "ours"))
+    edit(repo / "templates/site/web/package.json", LISTED.replace("five", "theirs"))
+    commit(repo, "second")
+    return site
+
+
+BOTH = "ours\ntwo\nthree\nfour\ntheirs\n"
+
+
+def test_changes_to_a_template_file_in_places_apart_are_joined(
+    repo: Path, apart: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = tree(apart)
+    assert upgrade(repo, apart, "--dry-run") == 0
+    assert "join    web/package.json (both changes, in places apart)" in capsys.readouterr().out
+    assert tree(apart) == before
+    assert upgrade(repo, apart) == 0
+    assert (apart / "web/package.json").read_text("utf-8") == BOTH
+    out = capsys.readouterr().out
+    assert "so each has the two changes: web/package.json" in out
+    assert "npm ci" in out
+    # The next one is compared with the copy this one brought.
+    assert upgrade(repo, apart) == 0
+    assert (apart / "web/package.json").read_text("utf-8") == BOTH
+
+
+def test_a_joined_file_is_named_to_a_program(
+    repo: Path, apart: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    capsys.readouterr()
+    assert upgrade(repo, apart, "--json") == 0
+    said = json.loads(capsys.readouterr().out)
+    assert (said["files"]["joined"], said["conflicts"]) == (["web/package.json"], [])
+
+
+def test_a_file_with_windows_line_ends_is_joined_too(repo: Path, apart: Path) -> None:
+    here = apart / "web/package.json"
+    here.write_bytes(here.read_bytes().replace(b"\n", b"\r\n"))
+    assert upgrade(repo, apart) == 0
+    assert here.read_bytes() == BOTH.encode()
+
+
+def test_merged_keeps_the_sites_file_where_the_two_could_be_joined(repo: Path, apart: Path) -> None:
+    assert upgrade(repo, apart, "--merged", "web/package.json") == 0
+    assert (apart / "web/package.json").read_text("utf-8") == LISTED.replace("one", "ours")
+
+
+def test_a_conflict_elsewhere_leaves_a_joined_file_unwritten(repo: Path, apart: Path) -> None:
+    edit(apart / SITE_KERNEL_FILE, "SESSIONS = 'ours'\n")
+    edit(repo / KERNEL_FILE, "SESSIONS = 2\n")
+    commit(repo, "third")
+    assert upgrade(repo, apart) == 1
+    assert (apart / "web/package.json").read_text("utf-8") == LISTED.replace("one", "ours")
+    assert [path for path in tree(apart) if path.endswith(".patch")] == [
+        f"{PATCHES}/{SITE_KERNEL_FILE}.patch"
+    ]
+
+
+def test_a_file_of_the_kernels_is_never_joined(repo: Path, tmp_path: Path) -> None:
+    edit(repo / KERNEL_FILE, LISTED)
+    commit(repo, "a file of five lines")
+    site = make_site(repo, tmp_path / "edited")
+    edit(site / SITE_KERNEL_FILE, LISTED.replace("one", "ours"))
+    edit(repo / KERNEL_FILE, LISTED.replace("five", "theirs"))
+    commit(repo, "second")
+    assert upgrade(repo, site) == 1
+    assert (site / PATCHES / f"{SITE_KERNEL_FILE}.patch").is_file()
+
+
+def test_a_template_file_that_isnt_text_is_left_to_a_person(repo: Path, apart: Path) -> None:
+    (apart / "web/package.json").write_bytes(b"ours\0\n")
+    assert upgrade(repo, apart) == 1
+
+
 def test_the_sites_own_folders_and_files_are_never_touched(
     repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

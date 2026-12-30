@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Callable, Iterable
 from pathlib import Path, PurePosixPath
 
@@ -149,6 +150,25 @@ def clean(root: Path, paths: Iterable[str], skip: Callable[[PurePosixPath], bool
         if not skip(PurePosixPath(entry[3:].decode("utf-8").rstrip("/"))):
             return False
     return True
+
+
+def joined(ours: bytes, base: bytes, theirs: bytes) -> bytes | None:
+    """`ours` with the change from `base` to `theirs` in it, as `git merge` would join them, with
+    LF line ends. None where the two changes touch, or a copy isn't text."""
+    git = shutil.which("git")
+    if git is None:
+        raise GitError("Git isn't installed, or isn't on the PATH.")
+    with tempfile.TemporaryDirectory() as folder:
+        paths = []
+        for name, data in (("ours", ours), ("base", base), ("theirs", theirs)):
+            path = Path(folder) / name
+            path.write_bytes(data.replace(b"\r\n", b"\n"))
+            paths.append(str(path))
+        done = subprocess.run(  # noqa: S603 (Git itself, on three files written above)
+            [git, "merge-file", "--stdout", *paths], capture_output=True, check=False
+        )
+    # Its exit code is how many places are in conflict, or an error's.
+    return done.stdout if done.returncode == 0 else None
 
 
 def meeting(root: Path, one: str, other: str) -> str:
