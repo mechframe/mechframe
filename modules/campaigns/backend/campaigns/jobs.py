@@ -8,7 +8,7 @@
   aside each address whose own token the report returns, and moves each report
   to the folder of read ones, one it can't read too. A mailbox that can't be
   reached ends the run quietly, and the rest go on.
-- `campaigns.prune`, daily at 03:40 UTC: unconfirmed sign-ups and a send's
+- `campaigns.prune`, daily at 03:40 UTC: unconfirmed sign-ups and a sent email's
   queued rows after 30 days, replay ids after 7.
 """
 

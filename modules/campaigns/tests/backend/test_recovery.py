@@ -102,6 +102,34 @@ async def test_a_send_waits_for_go_on_then_skips_who_had_it(
     assert (row.status, row.sent_to) == ("sent", 2)
 
 
+async def test_who_had_a_half_sent_email_is_remembered_past_the_prune(
+    db: AsyncSession, queued: Queued, campaigns_settings: dict[str, Any]
+) -> None:
+    """The copy may be old, or the hold long: the daily prune would forget them."""
+    campaigns_settings["send_per_hour"] = 60
+    people = [_address("old-a"), _address("old-b")]
+    await _subscribed(db, queued, *people)
+    row = await _email(db, "Half sent, long ago")
+    await _send_now(db, row)
+    assert await _run(db) == 1
+    await _restored(db)
+    clock.advance(31 * 24 * 3600)
+    await service.prune(db)
+    await service.go_on(db, by=uuid.uuid4())
+    await db.commit()
+    await db.refresh(row)
+    await _send_now(db, row)
+    for _ in range(3):
+        clock.advance(61)
+        await _run(db)
+    for address in people:
+        copies = [each for each in queued.to(address) if each["subject"] == "Half sent, long ago"]
+        assert len(copies) == 1, address
+    # Its rows are dated a month ahead: the tests after this one would count them in the hour.
+    await db.delete(row)
+    await db.commit()
+
+
 async def test_a_post_s_email_waits_as_a_draft_while_on_hold(
     db: AsyncSession, queued: Queued
 ) -> None:
