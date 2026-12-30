@@ -1,0 +1,294 @@
+/* SEO's admin page (`dev plans/contracts/seo.md` §2), on the theme's tokens only. The
+   previews are the theme's too: they show what's said and how much room it has, not
+   Google's or an app's own colours. */
+
+.mf-seo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-5);
+}
+
+.mf-seo-ready,
+.mf-seo-aside,
+.mf-seo-why {
+  max-width: 70ch;
+  margin: 0;
+}
+
+.mf-seo-ready,
+.mf-seo-why {
+  color: var(--mf-color-text-strong);
+}
+
+.mf-seo-ready {
+  font-weight: 600;
+}
+
+.mf-seo-aside {
+  color: var(--mf-color-text-muted);
+}
+
+.mf-seo-aside:empty {
+  display: none;
+}
+
+.mf-seo .mf-card > .mf-seo-aside,
+.mf-seo .mf-card > .mf-attention {
+  margin-block-start: var(--mf-space-3);
+}
+
+.mf-seo-heading {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+}
+
+/* --- the whole site, and the pictures ------------------------------------------ */
+
+.mf-seo-pair {
+  display: grid;
+  align-items: start;
+  gap: var(--mf-space-5);
+}
+
+@media (min-width: 1280px) {
+  .mf-seo-pair {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+
+.mf-seo-lines {
+  display: grid;
+  gap: var(--mf-space-3);
+  margin: 0;
+}
+
+.mf-seo-line {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--mf-space-1) var(--mf-space-3);
+}
+
+.mf-seo-line dt {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-seo-line dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-1);
+  margin: 0;
+}
+
+.mf-seo-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1) var(--mf-space-4);
+  margin: var(--mf-space-5) 0 0;
+}
+
+.mf-seo-files a {
+  color: var(--mf-color-link);
+}
+
+.mf-seo-files a:hover {
+  color: var(--mf-color-link-hover);
+}
+
+.mf-seo-pictures {
+  display: grid;
+  gap: var(--mf-space-3);
+}
+
+/* --- the pages --------------------------------------------------------------------- */
+
+.mf-seo-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+}
+
+.mf-seo-list > .mf-card {
+  align-self: stretch;
+}
+
+.mf-seo-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-seo-empty {
+  margin: 0;
+  padding: var(--mf-space-5);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-seo-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
+  overflow-wrap: anywhere;
+}
+
+.mf-seo-page-path {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+  overflow-wrap: anywhere;
+}
+
+.mf-seo-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1);
+}
+
+@media (max-width: 600px) {
+  .mf-seo-search > * {
+    flex: 1 1 100%;
+  }
+
+  .mf-seo-line {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- a page opened -------------------------------------------------------------------- */
+
+.mf-seo-opened,
+.mf-seo-to-fix {
+  display: grid;
+  gap: var(--mf-space-4);
+  min-inline-size: 0;
+}
+
+.mf-seo-opened > .mf-seo-page-path {
+  margin-block-start: calc(-1 * var(--mf-space-3));
+}
+
+.mf-seo-previews {
+  display: grid;
+  align-items: start;
+  gap: var(--mf-space-5);
+}
+
+@media (min-width: 720px) {
+  .mf-seo-previews {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.mf-seo-preview {
+  display: grid;
+  gap: var(--mf-space-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.mf-seo-preview-name {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-seo-google,
+.mf-seo-shared {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-color-surface);
+  color: var(--mf-color-text);
+  overflow-wrap: anywhere;
+}
+
+.mf-seo-google {
+  gap: var(--mf-space-1);
+  padding: var(--mf-space-4);
+}
+
+.mf-seo-google-site {
+  color: var(--mf-color-text-strong);
+}
+
+.mf-seo-google-at,
+.mf-seo-shared-description {
+  color: var(--mf-color-text-muted);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-seo-google-title {
+  color: var(--mf-color-link);
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+}
+
+/* Two lines each, about what a result has room for. */
+.mf-seo-google-title,
+.mf-seo-google-words,
+.mf-seo-shared-title,
+.mf-seo-shared-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.mf-seo-google-words {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.mf-seo-shared-picture {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  background: var(--mf-color-well);
+}
+
+.mf-seo-shared-words {
+  display: grid;
+  gap: var(--mf-space-1);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-block-start: 1px solid var(--mf-color-border);
+}
+
+.mf-seo-shared-title {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-seo-none {
+  color: var(--mf-color-text-muted);
+  font-style: italic;
+}
+
+.mf-seo-faults {
+  display: grid;
+  gap: var(--mf-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-seo-faults:empty {
+  display: none;
+}
+
+.mf-seo-faults li {
+  display: grid;
+  justify-items: start;
+  gap: var(--mf-space-1);
+}
