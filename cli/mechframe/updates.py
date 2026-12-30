@@ -162,6 +162,11 @@ def named(each: Update) -> str:
     return f"{each.module} {each.version}"
 
 
+def touched(each: Update) -> Held:
+    """Why an entry that touches something waits."""
+    return Held("touches", f"{named(each)} touches {listed(each.touches)}: {_sentence(each.says)}")
+
+
 def held(
     *,
     conflicts: Sequence[str],
@@ -200,14 +205,7 @@ def held(
                     f"{step.revision} removes or rewrites data the site already has.",
                 )
             )
-    for each in updates:
-        if each.touches:
-            found.append(
-                Held(
-                    "touches",
-                    f"{named(each)} touches {listed(each.touches)}: {_sentence(each.says)}",
-                )
-            )
+    found += [touched(each) for each in updates if each.touches]
     if unsaid:
         copies = ["the kernel" if each == KERNEL else each for each in unsaid]
         found.append(

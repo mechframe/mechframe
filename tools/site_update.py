@@ -49,6 +49,7 @@ sys.path.insert(0, str(ROOT / "cli"))
 
 from mechframe import gitref, updates  # noqa: E402 (the CLI's own reading)
 from tools import site_pages  # noqa: E402
+from tools.release import HOURS  # noqa: E402
 from tools.site_issue import GitHub, Issues, Note  # noqa: E402
 
 if TYPE_CHECKING:
@@ -73,6 +74,10 @@ KEEP = 5
 COPY_NAME = re.compile(r"mechframe-[0-9a-f]{12}")
 #: Why an update waits after one that went wrong, until its owner says yes to one.
 PUT_BACK = "The update before this one was put back after it went live."
+#: The branch of MechFrame a test site takes from, and no other site: nothing there is real.
+NEWEST = "main"
+#: What a test site runs with nobody asked, so an owner is asked once, on their own site.
+TRIED = frozenset({"design", "money"})
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
 
 
@@ -183,8 +188,19 @@ def _how_to_say_yes(commit: str) -> str:
     )
 
 
-def take(site: Path, root: Path, issues: Issues, *, approve: str = "") -> Taken:
-    """Bring the site to `root`'s commit, or to `approve`, on a branch of its own."""
+def _having_its_day(site: Path) -> bool:
+    """Whether a test site took its last update too lately to take another by the clock.
+    GitHub starts a schedule hours late, so two could land in one day, and `released` moves
+    only to what the test site has run for HOURS."""
+    took = git(site, "log", "-1", "--format=%ct", "--", LOCK)
+    return bool(took) and time.time() - int(took) < HOURS * 3600
+
+
+def take(
+    site: Path, root: Path, issues: Issues, *, approve: str = "", tries: bool = False
+) -> Taken:
+    """Bring the site to `root`'s commit, or to `approve`, on a branch of its own. One that
+    `tries` is a test site: a change to the design or money goes on it with nobody asked."""
     from mechframe import upgrade  # it needs jsonschema, and `live` has nothing installed
 
     tip = gitref.commit_of(root, "HEAD")
@@ -216,12 +232,13 @@ def take(site: Path, root: Path, issues: Issues, *, approve: str = "") -> Taken:
     except upgrade.Refused as refused:
         return _by_hand(issues, tip, "", [str(refused)])
 
-    what = _what(outcome)
-    if papers:
-        what += (
-            "\n\n**Kept as this site has it,** though MechFrame's copy changed too: "
-            f"{updates.listed(papers)}."
-        )
+    kept = (
+        "\n\n**Kept as this site has it,** though MechFrame's copy changed too: "
+        f"{updates.listed(papers)}."
+        if papers
+        else ""
+    )
+    what = _what(outcome) + kept
     changed = _changed(site)
     if not outcome.conflicts and not changed:
         if note is not None:
@@ -237,7 +254,12 @@ def take(site: Path, root: Path, issues: Issues, *, approve: str = "") -> Taken:
     if by_hand:
         return _by_hand(issues, tip, what, by_hand)
     if not approve:
-        why = [each.says for each in held]
+        goes = [
+            updates.touched(each)
+            for each in outcome.updates
+            if tries and each.touches and TRIED.issuperset(each.touches)
+        ]
+        why = [each.says for each in held if each not in goes]
         if note is not None and (note.state == "unwell" or PUT_BACK in note.why):
             why.append(PUT_BACK)
         if why:
@@ -247,7 +269,7 @@ def take(site: Path, root: Path, issues: Issues, *, approve: str = "") -> Taken:
                     tip,
                     "MechFrame has an update for this site. It's waiting for your yes, and the "
                     f"site is running as it was.\n\n**Why it waits**\n\n{_bullets(why)}\n\n"
-                    f"{what}\n\n{_how_to_say_yes(tip)}",
+                    f"{_what(outcome, said=why)}{kept}\n\n{_how_to_say_yes(tip)}",
                     tuple(why),
                 )
             )
@@ -261,14 +283,15 @@ def take(site: Path, root: Path, issues: Issues, *, approve: str = "") -> Taken:
     return Taken(True, f"MechFrame {tip[:7]} goes to the site's checks.", commit, tip)
 
 
-def _what(outcome: Outcome) -> str:
-    """What the update brings, for the site's owner."""
+def _what(outcome: Outcome, *, said: Sequence[str] = ()) -> str:
+    """What the update brings, for the site's owner, but for what's `said` as a reason it
+    waits: that isn't said a second time."""
     was, now = outcome.from_version, outcome.to_version
     parts = [f"the kernel {was} to {now}" if was != now else f"small changes to the kernel ({now})"]
     parts += [
         f"{each.id} {each.was} to {each.now}" for each in outcome.modules if each.was != each.now
     ]
-    says = [each.says for each in outcome.updates]
+    says = [each.says for each in outcome.updates if updates.touched(each).says not in said]
     entries = f"\n\n{_bullets(says)}" if says else ""
     return f"**What's in it:** {updates.listed(parts)}.{entries}"
 
@@ -642,6 +665,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         site: Path = args.site.resolve()
         if args.verb == "take":
+            tries = os.environ.get("FOLLOWS") == NEWEST
             if args.own:
                 # Checked against the MechFrame this runs from, as an update is.
                 taken = Taken(
@@ -650,8 +674,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                     commit=git(site, "rev-parse", "HEAD"),
                     mechframe=git(ROOT, "rev-parse", "HEAD"),
                 )
+            elif (
+                tries
+                and os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+                and _having_its_day(site)
+            ):
+                taken = Taken(False, "The test site runs each version a day before the next.")
             else:
-                taken = take(site, ROOT, GitHub.here(), approve=args.approve.strip())
+                approve = args.approve.strip()
+                taken = take(site, ROOT, GitHub.here(), approve=approve, tries=tries)
             _summary(taken.says)
             _answer(go=str(taken.go).lower(), commit=taken.commit, mechframe=taken.mechframe)
             return 0
