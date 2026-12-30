@@ -165,8 +165,7 @@ class Download:
                         ) from None
                     self._again = time.time() + AGAIN
                     self._note = f"GitHub couldn't be asked for a newer MechFrame: {error}"
-            head = f"refs/heads/{branch}^{{commit}}"
-            commit = git("rev-parse", "--verify", head, cwd=self.repo).strip()
+            commit = self._head(branch)
             root = self._files(commit)
             self._tidy(commit)
             return Copy(root, commit, branch, self._note)
@@ -190,9 +189,19 @@ class Download:
         ref = f"refs/heads/{branch}"
         # With no `+`, Git refuses a branch that went back or was rewritten.
         git("fetch", "--no-tags", "--quiet", self.source, f"{ref}:{ref}", cwd=self.repo)
+        self._head(branch)  # Git answers well for some it didn't take, a shallow one's among them
         said = json.dumps({"branch": branch, "when": time.time()})
         self.asked.write_text(said + "\n", encoding="utf-8")
         return branch
+
+    def _head(self, branch: str) -> str:
+        """The branch's commit here."""
+        try:
+            return git(
+                "rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}", cwd=self.repo
+            ).strip()
+        except Unavailable:
+            raise Unavailable(f"Git took no commit for {branch}") from None
 
     def _make_repo(self) -> None:
         if self.repo.is_dir():

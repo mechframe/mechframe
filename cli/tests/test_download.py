@@ -102,6 +102,20 @@ def test_without_github_or_a_copy_it_says_why(tmp_path: Path) -> None:
         kept(tmp_path, tmp_path / "nowhere").copy()
 
 
+def test_a_branch_git_answers_well_for_but_didnt_take_is_no_download(
+    tmp_path: Path, github: Path
+) -> None:
+    """Git fetches from a shallow clone with a warning, exit 0 and no branch (the first trial)."""
+    write(github / "README.md", "two\n")
+    commit(github, "two")
+    shallow = tmp_path / "shallow"
+    git(tmp_path, "clone", "-q", "--depth", "1", github.as_uri(), str(shallow))
+    source = kept(tmp_path, shallow)
+    with pytest.raises(Unavailable, match="Git took no commit for main"):
+        source.copy()
+    assert not source.asked.exists()
+
+
 def test_a_branch_that_was_rewritten_is_refused(tmp_path: Path, github: Path) -> None:
     write(github / "README.md", "two\n")
     commit(github, "two")
