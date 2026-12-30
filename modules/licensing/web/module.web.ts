@@ -1,6 +1,6 @@
 // licensing's web binding (SPEC.md section 8; `dev plans/contracts/licensing.md`): the
 // staff's pages, under Beats in the admin's sidebar, and its line in Settings
-// (0.1.1). The public's come in 0.1.2.
+// (0.1.1). The public's come in 0.1.3.
 import { defineModule } from "@/kernel";
 
 import {

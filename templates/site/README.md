@@ -37,7 +37,7 @@ Copy `.env.example` to `.env`, set `DEBUG=true`, `SITE_URL=http://localhost:8000
 | Web tests, lint, types | `cd web; npm test; npm run lint; npm run typecheck` |
 | End-to-end tests | `cd web; npx playwright install chromium` once, then `npm run build; npm run e2e`, with `TEST_DATABASE_URL` set |
 | What this site edited, and what is behind | from MechFrame's checkout: `python -m mechframe check --site <this folder>` |
-| Take the kernel's changes | from MechFrame's checkout, after `git fetch` there: `python -m mechframe upgrade kernel --site <this folder>` (add `--dry-run` to see what it would do first). Where this site and the kernel both changed a file, it stops with nothing written but a diff for each in `.mechframe/upgrade/`: merge each, then run it again with `--merged <path>` for every one |
+| Take MechFrame's changes | from MechFrame's checkout, after `git fetch` there: `python -m mechframe upgrade all --site <this folder>` (add `--dry-run` to see what it would do first). It takes the kernel, the template and every module at once; name `kernel` or a module's id instead for one alone. Where this site and MechFrame both changed a file, it stops with nothing written but a diff for each in `.mechframe/upgrade/`: merge each, then run it again with `--merged <path>` for every one |
 
 The tests use their own databases on `TEST_DATABASE_URL`'s server (`postgresql://site:site@localhost:5432/postgres` by default, compose.yaml's).
 
@@ -54,10 +54,32 @@ railway config apply
 
 `railway init` makes the project and links this folder to it (`railway link` for one that exists). On Windows, from Git Bash, the SDK can't find the CLI through npm's shim: run each `railway config` command as `env "_=$RW" "$RW" config plan`, with `RW="$(cygpath -w "$(npm root -g)/@railway/cli/bin/railway.exe")"`.
 
-Then, in Railway's dashboard, connect the `web` service to this repo (Settings, Source) and type its secrets into Variables: `SITE_URL`, `SECRET_KEY`, `ENCRYPTION_KEYS`, and mail and storage if the site uses them. Every key is typed by the site's owner into the host, never committed.
+Then, in Railway's dashboard, type its secrets into Variables: `SITE_URL`, `SECRET_KEY`, `ENCRYPTION_KEYS`, and mail and storage if the site uses them. Every key is typed by the site's owner into the host, never committed.
 
 Once it's live, make the owner in the service's own shell, where its database and secrets are: `railway ssh`, then `python -m app.owner <email>`. Open the link it prints within 30 minutes and set the password.
 
 **A variable on the `web` service that `railway.ts` doesn't list is deleted by the next apply,** which the plan marks as destructive. Add a new setting to the file first, as `preserve()` when its value is typed into Railway.
 
 **A migration marked `destructive = True` stops the deploy** once its module is in the database: the pre-deploy step exits 2, names it and leaves the database as it was, and the live deploy keeps serving. Back the database up and read the migration. Then, from this folder at the new commit, with `DATABASE_URL` set to one that reaches the database from your machine (the `postgres` service's `DATABASE_PUBLIC_URL`, behind its TCP proxy), run the command it printed with this site's own Python: `$env:PYTHONPATH = "backend"`, then `.venv\Scripts\python.exe -m app.migrations upgrade --confirm-destructive <revision>`. Then redeploy. Never add the flag to the deploy command: it names each revision, so a later one would stop the deploy again.
+
+## Updates
+
+This site can take MechFrame's changes by itself. Each night `.github/workflows/update.yml` takes what's new, runs every check this site has on it, copies the database, puts it live and reads the site's pages for five minutes. If a page that answered before stops answering, the version before goes back, with everything people did in between. `main` is always what's live.
+
+**It asks first** for anything that touches the design, a setting or money, and for what it can't do by itself. It opens one issue in this repository that says what the update is, why it waits and how to say yes. Nothing goes live until then.
+
+It's off until the site's owner turns it on, in the repository's Settings, under Secrets and variables, then Actions:
+
+| Name | Kind | What it is |
+| --- | --- | --- |
+| `RAILWAY_TOKEN` | secret | A project token, for this site's environment alone (Railway, the project's Settings, Tokens) |
+| `SITE_URL` | variable | The site's address, `https://` and all |
+| `MECHFRAME_UPDATES` | variable | `on`. Anything else, and nothing runs |
+
+Four more are for a site that differs: `RAILWAY_SERVICE` and `RAILWAY_DATABASE`, the names of its two services when they aren't `web` and `postgres`; and for one behind a password, `WALL_PATH`, the path its form is sent to, with the secret `WALL_PASSWORD`. `MECHFRAME_FOLLOWS` is the MechFrame branch it takes from: `released`, what a test site ran well first, unless it says otherwise.
+
+Leave the `web` service unconnected to this repository in Railway: the job deploys, so a connected one would deploy everything twice.
+
+**To put this site's own change live** without a computer, merge it into `main`, then run the workflow by hand (Actions, Update from MechFrame, Run workflow) with *Put what's on main live* ticked. It works with updates off too. If the pages don't answer after that, it says so and leaves it: go back by reverting the change and running it again.
+
+**If an update was put back,** `backend/migrations/ahead.json` may be there. It says the database is ahead of the code on purpose, and the next update takes it away. Leave it alone until then.

@@ -7,8 +7,10 @@ What it checks:
 - every `modules/*/module.json` (the template included) against
   `module.schema.json`; every `recipes/*.json` against `recipe.schema.json`;
   `kernel/kernel.json` against `kernel.schema.json`; `advisories.json` against
-  `advisories.schema.json`; `catalog.json` parses (`mechframe catalog --check`
-  holds it current);
+  `advisories.schema.json`; `updates.json` against `updates.schema.json`, each
+  entry's id its own and its module, version and theme ones there are
+  (`tools.updates` says when a change needs an entry); `catalog.json` parses
+  (`mechframe catalog --check` holds it current);
 - a module's folder is named by its id (the template excepted), its backend
   package is the id with `-` turned into `_`, every table it owns starts with
   that package name and `_`, and every permission key with its id and `.`;
@@ -30,6 +32,8 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
+
+from tools import updates
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -230,6 +234,13 @@ def check(root: Path = ROOT) -> Report:
     data = _load(advisories_path, root, report)
     if data is not UNREAD:
         _against(_validator(root, "advisories.schema.json"), data, advisories_path, root, report)
+    updates_path = root / "updates.json"
+    data = _load(updates_path, root, report)
+    if data is not UNREAD and _against(
+        _validator(root, "updates.schema.json"), data, updates_path, root, report
+    ):
+        for problem in updates.problems(root, data):
+            report.problem(updates_path, root, problem)
     return report
 
 

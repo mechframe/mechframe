@@ -92,6 +92,7 @@ How the site sits behind Railway's proxy (or another host's), and what it tells 
 | `CORS_ORIGINS` | Optional | blank | Only if you change it | Other sites allowed to call this one's API from a browser, comma-separated. Blank for none, which suits a site whose web app it serves itself. |
 | `HSTS_MAX_AGE` | Optional | `0` | Only if you change it | Strict-Transport-Security's max-age, in seconds. `0` sends none. Set `31536000` once the domain is settled and every part of it is on https. |
 | `ROBOTS_NOINDEX` | Optional | `false` | Only if you change it | `true` on a copy no search engine should list, such as staging. Never on the live site. |
+| `HEALTH_SHOWS_BUILD` | Optional | `false` | Only if you change it | `true` on a test site that releases wait on: its health check says which commit of MechFrame it was made from, and how long it has been up. |
 | `MAX_BODY_BYTES` | Tuning | `1048576` | Only if you change it | The largest request body accepted, in bytes; larger is 413. Uploads go to storage and aren't held to it. At least 1024. |
 | `PORT` | The host gives it · Environment only | `8000` | Railway gives it | The port the site listens on. Railway and most hosts give it; the Dockerfile falls back to `8000`. |
 | `FORWARDED_ALLOW_IPS` | Recommended · Environment only | `127.0.0.1` | Set: `*` | Whose `X-Forwarded-*` headers the server trusts, for the request's scheme and the visitor's address. `*` on Railway, whose edge has no fixed addresses and is the only way in; the edge's addresses on a host where they're known; `127.0.0.1` locally. |
@@ -387,7 +388,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
-### `licensing` 0.1.1 (experimental)
+### `licensing` 0.1.2 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 
@@ -440,7 +441,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.5 (experimental)
+### `portfolio` 0.1.6 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -483,7 +484,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.10 (experimental)
+### `shop` 0.1.11 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

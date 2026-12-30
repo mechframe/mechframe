@@ -9,9 +9,12 @@ the site's consent categories (hook 6); and the modules' setup steps
 
 from __future__ import annotations
 
+import json
 import logging
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -59,10 +62,24 @@ router = APIRouter(tags=["kernel"])
 # --- what these routes answer (kernel.answers, decision 0042) ---------------------------
 
 
+#: A site's lock, at its root, two folders above this package; its Dockerfile puts it there.
+LOCK = Path(__file__).resolve().parents[2] / "mechframe.lock.json"
+
+
+class Build(Answer):
+    """Which commit of MechFrame a site was made from, and how long this process has been up."""
+
+    commit: str | None
+    up_seconds: int
+
+
 class Health(Answer):
+    """`build` is there only when HEALTH_SHOWS_BUILD is on: a test site's (decision 0132)."""
+
     status: Literal["ok", "unavailable"]
     version: str
     database: Literal["ok", "unreachable"]
+    build: Build | None = None
 
 
 class ModulesOn(Answer):
@@ -303,6 +320,10 @@ class ModerationLog(Answer):
 async def health(request: Request) -> Response:
     """For the host's health check: 200 while the database answers, else 503."""
     database = request.app.state.database
+    build: dict[str, Any] = {}
+    if request.app.state.config.health_shows_build:
+        up = int(time.monotonic() - request.app.state.started)
+        build = {"build": {"commit": _made_from(), "up_seconds": up}}
     try:
         async with database.sessions() as session:
             await session.execute(text("SELECT 1"))
@@ -310,10 +331,20 @@ async def health(request: Request) -> Response:
         log.error("health check: the database didn't answer (%s)", type(error).__name__)
         return answer(
             Health,
-            {"status": "unavailable", "version": __version__, "database": "unreachable"},
+            {"status": "unavailable", "version": __version__, "database": "unreachable", **build},
             status_code=503,
         )
-    return answer(Health, {"status": "ok", "version": __version__, "database": "ok"})
+    return answer(Health, {"status": "ok", "version": __version__, "database": "ok", **build})
+
+
+def _made_from() -> str | None:
+    """The MechFrame commit the lock beside the app names; None when there's no lock, or an
+    older one that doesn't say."""
+    try:
+        commit = json.loads(LOCK.read_text("utf-8"))["kernel"]["commit"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return commit if isinstance(commit, str) else None
 
 
 @router.get("/modules", dependencies=[Depends(public)], response_model=ModulesOn)

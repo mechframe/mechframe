@@ -1,6 +1,6 @@
-# MechFrame Spec v1.3
+# MechFrame Spec v1.6
 
-Version 1.3 · 2026-12-30 (decision 0128); 1.2 and 1.1, 2026-12-29 (decisions 0126 and 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
+Version 1.6 · 2026-12-30 (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
 
 ## 1. Purpose and scope
 
@@ -76,6 +76,7 @@ mechframe/
   AGENTS.md  CLAUDE.md    repo rules for agents (same content)
   SPEC.md                 this spec, versioned
   ADVISORIES.md           security advisories (section 13)
+  updates.json            what each change touches in a site (section 13)
   catalog.json            generated from every module.json
   schema/                 JSON Schemas: module, recipe, lock file, events
   kernel/
@@ -129,7 +130,7 @@ mechframe/
     src/modules.ts        written by mechframe add and remove
     src/site/             this site's own pages and overrides: site.ts lists them (defineSite)
     src/theme/tokens.css  copied: themes/<theme>/tokens.css
-  Dockerfile  .dockerignore  .github/workflows/ci.yml
+  Dockerfile  .dockerignore  .github/workflows/{ci,update}.yml
   .railway/railway.ts   the site on Railway as code; package.json pins Railway's SDK for it
 ```
 
@@ -494,6 +495,8 @@ Each module owns its own tables and its own migration branch. It links only to t
 - Each module's migrations form their own Alembic branch, labeled with the module id and depending on the kernel's branch.
 - Every migration MUST downgrade cleanly. CI runs upgrade, downgrade, upgrade on an empty database and on seeded data.
 - A migration that drops or rewrites data is marked `destructive = True` in its file. Once its branch is in the database, `python -m app.migrations upgrade` stops before anything runs and names it, until the owner names it back with `--confirm-destructive <revision>`: a deploy's pre-deploy step fails there, and the owner runs it by hand after a backup. On a database new to its branch (a new site, a module just added) it runs unasked, since the tables it could touch are made in the same upgrade (decision 0049).
+- Any other migration MUST leave the version before it working on the new tables (decision 0130). A host that goes back to the last version puts its code back, never its database, so nothing that code reads or writes may be gone, renamed, of another type or newly required. Add beside what's there, and take the old away in a later version, marked `destructive`. `tests/test_migrations_only_add.py` holds each migration to it.
+- A site that went back to the version before has a database ahead of its code. `backend/migrations/ahead.json`, `{"revisions": [...]}`, then names every revision of the version that was put back: while the database holds none but those, and the version there now has none that isn't named, `python -m app.migrations upgrade` runs nothing and exits 0. Without the file, a revision the code has no file for is refused and named, and nothing runs (decision 0131).
 - Removing a module keeps its tables unless the owner runs `mechframe remove <id> --drop-data`.
 
 **Personal data**
@@ -569,11 +572,13 @@ The CLI runs from a MechFrame checkout, with MechFrame's Python, and copies from
 
 **Upgrades**
 
-- `mechframe diff <id>` compares three versions: the copy recorded in the lock file, the site's current files, and the latest MechFrame version.
-- `mechframe upgrade <id>` applies the change when the site hasn't edited the module. Otherwise it writes a patch for an agent to merge.
+- **`mechframe upgrade all`** takes the kernel, the template and every module the site has from one commit, in one run, so a module and the kernel build it requires land together. `mechframe upgrade <id>...` takes the modules named, and leaves in what requires them (decision 0129). Each file of a module follows the kernel's rule below, with the hash in the lock as its base. Before anything is written, what the site would end up with is checked as `add` checks it: each module's `requires`, conflicts, and settings no one else sets. A module's new settings are written into `.env.example` and `.railway/railway.ts` and printed.
+- An upgrade never goes back to an older copy: the site's database can't.
+- **What it touches.** An upgrade ends with what the site's owner should see before it goes live, and `--json` answers the same for a program, in `held`, empty when the update can go by itself. It's held for a file both sides changed, a setting a module can't run without, a migration marked `destructive`, an entry of `updates.json` new to the site that touches anything (section 13), a copy from before there were entries, or a refusal (decision 0130).
+- **A site's own nightly update** (decision 0131) is `.github/workflows/update.yml`, off until the repository's variable `MECHFRAME_UPDATES` is `on`. It takes everything from the branch `MECHFRAME_FOLLOWS` names (`released` by default), on a branch of its own; runs every check in the site's `ci.yml` on that commit; copies the database; deploys; and reads the site's pages for five minutes. Well, the commit goes to `main`. If a page that answered before doesn't now, the version before is deployed again. What's held, or went wrong, is said in one issue in the site's repository. The owner's yes is a run of the workflow that names MechFrame's commit, and covers no other; a conflict, a destructive migration or a change to the repository's own workflows is taken by hand. After an update is put back, the next waits for a yes.
+- **`released`** (decision 0132) is the branch of MechFrame those sites take from: the commit of `main` that MechFrame's own test site has run well for a day, moved forward each night by `.github/workflows/release.yml` and never back. The test site takes from `main`. `HEALTH_SHOWS_BUILD=true`, for a test site alone, adds `build` to `GET /api/kernel/health`: the commit in its lock and the seconds it's been up.
 - **`mechframe upgrade kernel [--from <ref>] [--base <commit>] [--merged <path>]... [--dry-run]`** is built (decision 0053, `dev plans/contracts/mechframe-upgrade.md`). It reads the new kernel and template from a Git ref of the CLI's checkout, `main` by default, never its working tree. The base is the lock's `kernel.commit`; for an older lock, the commit whose kernel matches the lock's hashes, refused when such commits differ in the template's files until `--base` names one. Each file is compared three ways (the base, the site's, the new copy): a file the site left alone takes the new copy, one only the site changed stays the site's, and where both changed it's a conflict. It runs whole or not at all: with a conflict, nothing in the site changes but a diff for each in `.mechframe/upgrade/`, and the command exits 1; `--merged <path>` keeps the site's merged file. The template's files, the pins and the theme's `tokens.css` follow the same rule, with the site's name and theme written in; the site's own folders, the registries, `.env.example` and `.railway/railway.ts` are never compared, and the template's new settings are printed. A template file new in the site's own folders since the base is written where the site has none, named after the run, and the site's from then on. It prints the site's next steps.
 - `mechframe check` lists every edited, missing or added file in copied folders, every copy behind the checkout's version, every module whose `requires.kernel` the site's recorded kernel doesn't meet, and every open advisory. It exits 2 when the lock or a copied manifest doesn't validate, 1 on such a module or an open high or critical advisory, and 0 otherwise.
-- `diff`, and `upgrade <id>` for a module, wait for a module's second version (the owner, 2026-11-20); the kernel's upgrade reads its base from the lock's commit instead of a tag per version (decision 0053).
 
 **Customizing without editing.** Prefer settings, slots, event handlers and pages in `site/`. Edit copied files only when those can't do the job.
 
@@ -617,6 +622,16 @@ Paths are relative to the site, with `/`. A file's hash is `sha256:` of its byte
 - `severity` is `low`, `medium`, `high` or `critical`.
 
 A copy is affected from `introduced` up to, but not including, `fixed`, by semver precedence (`schema/advisories.schema.json`). `mechframe check` exits non-zero on any open advisory of high severity, so a site's CI fails until it is patched.
+
+**What a change touches** (decision 0130). `updates.json` in MechFrame says, for a site's owner, what each change to the kernel or a module touches. Each entry is `{id, module, version, theme, touches, says}` (`schema/updates.schema.json`):
+
+- `id` is the day and a few words, such as `2026-12-30-dimmed-fields`, so two branches never take the same one;
+- `module` is a module's id, or `kernel`, which the template and the themes come with;
+- `version`, for a module alone, is the one that brings the change; `theme`, for the kernel alone and optional, names the only theme it's for;
+- `touches` is any of `design`, `settings` and `money`, or empty;
+- `says` is one plain sentence.
+
+A pull request MUST add an entry when it changes a stylesheet a site gets, a theme's `tokens.css`, the names in the template's `.env.example`, or anything a site gets of a module that takes money (`payments`, and each that requires it). CI holds it to that (`python -m tools.updates --since <commit>`). `touches` stays empty when a site's owner wouldn't see the change: the entry says that someone looked. What the check can't see needs an entry all the same: a look that changes in a component's code, a new default, a new price rule. An entry stays once it's out, since a site that's behind still reads it. An entry is new to a site when its kernel's commit is from before the entry, or its copy of the module is older than `version`.
 
 Every module keeps a `CHANGELOG.md`. A change to this spec is recorded in `docs/decisions/` before it lands.
 
@@ -864,7 +879,7 @@ A module is `stable` only when it passes every row below in CI. `mechframe check
 | Types and lint | mypy strict, tsc strict, zero warnings from ruff and ESLint, Black formatting |  |
 | Accessibility | No serious or critical violations on any page | axe via Playwright |
 | Public pages | Server-copy test passes (section 9); title, description, one `h1`, canonical, JSON-LD | Playwright, the SEO gate |
-| Security | Auth contract tests (14.13) when auth is touched; gitleaks clean; pip-audit clean but for advisories with no fix, in a part of the package nothing here uses, each with the owner's yes, on the expiring allowlist (`tools/pip_audit_allow.json`, 90 days at most; decision 0116); npm audit clean but for advisories with no fix that reach only the build and test tools, nothing a visitor can drive, on the expiring allowlist (`tools/npm_audit_allow.json`, 90 days at most) |  |
+| Security | Auth contract tests (14.13) when auth is touched; gitleaks clean; pip-audit clean but for advisories with no fix, in a part of the package nothing here uses, each with the owner's yes, on the expiring allowlist (`tools/pip_audit_allow.json`, 90 days at most; a site's CI goes by the same list, `python -m tools.pip_audit --site <dir>`; decision 0116); npm audit clean but for advisories with no fix that reach only the build and test tools, nothing a visitor can drive, on the expiring allowlist (`tools/npm_audit_allow.json`, 90 days at most) |  |
 | Tokens | No hard-coded colors; every theme defines the required tokens, meets their contrast pairs and stops motion under reduced motion | ESLint's rule for TypeScript, `tests/test_themes.py` for CSS and the themes |
 | Docs | `module.json` validates; `MODULE.md` has every required section | `tools.validate_schemas` in CI, over the repo's modules (decision 0094) |
 
@@ -972,7 +987,10 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
-| 2026-12-30 | **v1.3** (decision 0128, `dev plans/contracts/mail-log.md`): hook 14, mail watch. A module's `mail.py`'s `WATCH` hears what became of each email the site sent, tried to send or chose not to, and never its words. Section 6's email rows gain a template's `label` and `lasts`, `queue_message`'s `kind`, and the rows for `email.skipped`, `email.outcome` and what a log is built on; its jobs row says a failed email's sealed words are held while a module watches; section 7 gains `mail.py`, `EMAIL_SKIPS` and the hooks index's row (title, 4, 6, 7). All of it adds: a module that names no kind sends as it did, as `other`. The kernel is `0.1.0-dev.14` |
+| 2026-12-30 | **v1.6** (decision 0128, `dev plans/contracts/mail-log.md`): hook 14, mail watch. A module's `mail.py`'s `WATCH` hears what became of each email the site sent, tried to send or chose not to, and never its words. Section 6's email rows gain a template's `label` and `lasts`, `queue_message`'s `kind`, and the rows for `email.skipped`, `email.outcome` and what a log is built on; its jobs row says a failed email's sealed words are held while a module watches; section 7 gains `mail.py`, `EMAIL_SKIPS` and the hooks index's row (title, 4, 6, 7). All of it adds: a module that names no kind sends as it did, as `other`. The kernel is `0.1.0-dev.14` |
+| 2026-12-30 | **v1.5** (decisions 0131 and 0132, `dev plans/contracts/site-updates.md`): a site's own nightly update, `.github/workflows/update.yml`, off until its owner turns it on, from the branch `released`, what a test site ran well for a day (section 12); `ahead.json`, so a site may go back a version on a database that stays ahead, and a database ahead with nothing to say so refused in words (section 10) |
+| 2026-12-30 | **v1.4** (decision 0130, `dev plans/contracts/site-updates.md`): `updates.json` says what each change touches, and CI asks for an entry where one could (section 13); an upgrade says what it touches and why it should wait, `--json` for a program (section 12); a migration not marked `destructive` leaves the version before it working (section 10) |
+| 2026-12-30 | **v1.3** (decision 0129, `dev plans/contracts/site-updates.md`): `mechframe upgrade <id>...` and `upgrade all`, a site's modules by the kernel's table, alone or with the kernel in one run; what the site would end up with is checked first; an upgrade never goes back; `mechframe diff` goes, since `--dry-run` says it (section 12) A site's CI holds its pins by MechFrame's own expiring list, by the same rules and until the same dates (decision 0116, amended; section 16). |
 | 2026-12-29 | **v1.2** (decision 0126, `dev plans/contracts/backups.md`): hook 13, recovery. A module's `recovery.py`'s `settle(db, copied_at)` and `kernel.recovery.settle`, which makes a database put back from a copy safe to start on: jobs held as `HeldByRestore`, sessions and links ended, accounts erased since erased again. Section 6's storage row gains `list_files`, `read_range` and `put_back`, for copying a bucket's files elsewhere and back; section 7 gains the file and the hooks index's row (title, 4, 6, 7). All of it adds: a module that gives no `settle` works as it did. The kernel is `0.1.0-dev.13` |
 | 2026-12-29 | **v1.1** (decision 0125): a `refs.Ref` may carry `caution`, words shown wherever the thing is offered, and `changed`, when its people last put it right (title, 6, 7). Both are optional, so a module and a site from before work as they did. The kernel is `0.1.0-dev.12` |
 | 2026-12-27 | **v1.0** (decision 0091): the spec is frozen, blog, community and payments having passed the quality gate. A change that breaks it is a new major version from here, and one that adds a new minor; the kernel stays `0.1.0-dev.N` until the first site's launch, then becomes `1.0.0` (title, 13, 19) |

@@ -186,6 +186,37 @@ def test_it_finds_a_name_in_the_code_a_site_runs(tmp_path: Path) -> None:
     ]
 
 
+def test_a_site_is_held_to_the_same_rules_over_its_own_code(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    site = tmp_path / "site"
+    own = site / "backend" / "app" / "site" / "pictures.py"
+    own.parent.mkdir(parents=True)
+    own.write_text("from PIL import Image\n", "utf-8")
+    ran = _Ran(json.dumps(HIT), 1)
+    code, _ = _main(monkeypatch, tmp_path, ran, _entry(), argv=("--site", str(site)))
+    assert (code, ran.cwd) == (0, site)
+    assert "2027-01-15" in capsys.readouterr().out
+
+    # Anything MechFrame doesn't list still fails, and so does a listed one past its date.
+    assert _main(monkeypatch, tmp_path, ran, argv=("--site", str(site)))[0] == 1
+    over = _entry(until="2026-12-01")
+    assert _main(monkeypatch, tmp_path, ran, over, argv=("--site", str(site)))[0] == 1
+    capsys.readouterr()
+
+    own.write_text("from PIL import ImageMath\n", "utf-8")
+    assert _main(monkeypatch, tmp_path, ran, _entry(), argv=("--site", str(site)))[0] == 1
+    assert "backend/app/site/pictures.py names it" in capsys.readouterr().err
+
+
+def test_a_site_whose_pins_lack_a_listed_advisory_passes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    clean = _Ran(json.dumps(_report()), 0)
+    assert _main(monkeypatch, tmp_path, clean, _entry(), argv=("--site", str(tmp_path)))[0] == 0
+    assert _main(monkeypatch, tmp_path, clean, _entry())[0] == 1  # MechFrame's own list is tidied
+
+
 def _listed() -> list[dict[str, Any]]:
     listed: list[dict[str, Any]] = json.loads(pip_audit.ALLOW.read_text("utf-8"))["allow"]
     return listed
@@ -213,6 +244,7 @@ def test_the_search_reads_the_real_code() -> None:
 class _Ran:
     def __init__(self, stdout: str, returncode: int, stderr: str = "") -> None:
         self.stdout, self.returncode, self.stderr = stdout, returncode, stderr
+        self.cwd: Path | None = None
 
 
 def _main(
@@ -221,11 +253,13 @@ def _main(
     ran: _Ran,
     *entries: dict[str, Any],
     newest: str = "13.0.0",
+    argv: tuple[str, ...] = (),
 ) -> tuple[int, list[list[str]]]:
     commands: list[list[str]] = []
 
     def run(command: list[str], **kwargs: Any) -> _Ran:
         commands.append(command)
+        ran.cwd = kwargs["cwd"]
         return ran
 
     allow = tmp_path / "pip_audit_allow.json"
@@ -233,7 +267,7 @@ def _main(
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setattr(pip_audit, "ALLOW", allow)
     monkeypatch.setattr(pip_audit, "_newest", lambda package: newest)
-    return pip_audit.main(today=TODAY), commands
+    return pip_audit.main(argv, today=TODAY), commands
 
 
 def test_main_audits_both_files_and_says_what_it_allowed(

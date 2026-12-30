@@ -21,4 +21,9 @@
   - CI goes red the day a newer Pillow is out, on purpose: raise the floor in `requirements.in`, compile the pins again and remove the entry.
   - The search covers MechFrame's own code, not its dependencies'. For this entry they were checked by hand: no pinned package needs Pillow.
   - A site takes these pins, Pillow included, and its template's CI runs plain pip-audit, which this list doesn't cover. That job stays red there until 13.1, or until the site's owner decides.
+- **Amended, 2026-12-30** (applied with its PR, on the owner's yes to it):
+  - A site's CI runs `python -m tools.pip_audit --site <dir>` from its clone of MechFrame, in place of plain pip-audit. The pins are MechFrame's, so what the owner accepted here is accepted there, by the same rules and until the same date: Pillow's until 2027-01-15.
+  - The site's own code is searched for the unused part too. A site can't add an entry, and a listed advisory its pins don't have is passed over.
+  - Why now: sites are to take updates by themselves, only when their own checks pass (`dev plans/contracts/site-updates.md`). A job that is red for a reason no update can clear would hold every one of them.
+  - A site whose workflow is its own copy keeps plain pip-audit until its owner changes it.
 - **See:** `tools/pip_audit.py`; `tests/test_pip_audit.py`; SPEC.md 15 and 16; decision 0015.

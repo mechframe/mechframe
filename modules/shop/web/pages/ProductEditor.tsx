@@ -139,14 +139,17 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
   const deliverTypes = useApiQuery("get", THING_TYPES, { params: { query: { for: "delivers" } } });
   const [saved, setSaved] = useState<AdminProduct | null>(product);
   const [form, setForm] = useState<Form>(() => (product ? formOf(product) : blank()));
+  const [newCategory, setNewCategory] = useState<string | null>(null);
+  // Both as they stand now, for a save's answer that comes after this was drawn.
   const formNow = useRef(form);
+  const newCategoryNow = useRef(newCategory);
   useLayoutEffect(() => {
     formNow.current = form;
+    newCategoryNow.current = newCategory;
   });
   const [slugTyped, setSlugTyped] = useState(false);
   const [tagWords, setTagWords] = useState(() => form.tags.map((tag) => tag.label).join(", "));
   const [seenTags, setSeenTags] = useState(form.tags);
-  const [newCategory, setNewCategory] = useState<string | null>(null);
   const [checked, setChecked] = useState<Problems>({});
   const [refused, setRefused] = useState<unknown>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -166,7 +169,9 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     if (typed.join(",") !== form.tags.map((tag) => tag.slug).join(",")) setTagWords(form.tags.map((tag) => tag.label).join(", "));
   }
   const names = new Map(categoryTerms.map((each) => [each.slug, each.label] as const));
-  const dirty = saved === null || changed(form, formOf(saved)).length > 0;
+  // A new category named in letters no slug can be made from is something typed, though the form has no category for it.
+  const unusable = form.category === "" && newCategory !== null && newCategory.trim() !== "";
+  const dirty = saved === null || changed(form, formOf(saved)).length > 0 || unusable;
   const live = saved?.status === "published";
   const delivering = (deliverTypes.data?.items.length ?? 0) > 0;
 
@@ -190,9 +195,10 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
   /** New categories and tags made first with the words as typed, for someone who may: else the server makes them from their slugs. */
   async function termsFirst(from: Form) {
     if (!mayTerms) return;
+    const naming = newCategoryNow.current;
     const wanted: { vocabulary: string; term: Term }[] = [
-      ...(from.category && newCategory !== null && !categoryTerms.some((each) => each.slug === from.category)
-        ? [{ vocabulary: CATEGORY, term: { slug: from.category, label: newCategory.trim() } }]
+      ...(from.category && naming !== null && !categoryTerms.some((each) => each.slug === from.category)
+        ? [{ vocabulary: CATEGORY, term: { slug: from.category, label: naming.trim() } }]
         : []),
       ...from.tags.filter((tag) => !tagTerms.some((each) => each.slug === tag.slug)).map((term) => ({ vocabulary: TAG, term })),
     ];
@@ -205,7 +211,8 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     }
   }
 
-  function took(data: AdminProduct, sent: Form) {
+  /** `naming` is the new category's box as it was sent, null where none was: one opened or typed in since is still yours. */
+  function took(data: AdminProduct, sent: Form, naming: string | null) {
     queryClient.setQueryData(["get", ADMIN_PRODUCT, { params: { path: { product_id: data.id } } }], data);
     setSaved(data);
     setForm((now) => {
@@ -213,13 +220,16 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
       for (const field of changed(now, sent)) (answer as Record<FormField, unknown>)[field] = now[field];
       return answer;
     });
-    setNewCategory(null);
+    if (newCategoryNow.current === naming) setNewCategory(null);
     setConflict(null);
     void refresh();
   }
 
   async function save(from: Form = form, onto: AdminProduct | null = saved, carried: readonly FormField[] = []): Promise<AdminProduct> {
     const found = problems(from, onto === null);
+    // Else "A new category…" with no name it can use would clear the one the product has.
+    const naming = newCategoryNow.current;
+    if (naming !== null && from.category === "") found.category = naming.trim() ? "Its name needs a letter from A to Z, or a digit." : "Name the new category, or pick None.";
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);
@@ -228,17 +238,21 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
       const { data } = await api.POST(ADMIN_PRODUCTS, { body: created(from, slugTyped) });
       if (!data) throw new Error("The site answered without the product.");
       guard.release();
-      took(data, from);
+      took(data, from, naming);
       onMade?.(data.id);
       void navigate(`${PRODUCTS_PAGE}/${data.id}`, { replace: true });
       return data;
     }
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      // Theirs kept for every field: nothing to send, and no question left.
+      setConflict(null);
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(ADMIN_PRODUCT, { params: { path: { product_id: onto.id } }, body: { version: onto.version, ...body(from, sent) } });
       if (!data) throw new Error("The site answered without the product.");
-      took(data, from);
+      took(data, from, naming);
       return data;
     } catch (error) {
       if (error instanceof ApiProblem && error.code === "shop.changed") {
@@ -279,7 +293,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     const current = dirty ? await save() : saved;
     const { data } = await api.POST("/api/shop/admin/products/{product_id}/publish", { params: { path: { product_id: current.id } }, body: {} });
     if (!data) throw new Error("The site answered without the product.");
-    took(data, formOf(current));
+    took(data, formOf(current), null);
   }
 
   async function unpublish() {
@@ -287,7 +301,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     const before = formOf(saved);
     const { data } = await api.POST("/api/shop/admin/products/{product_id}/unpublish", { params: { path: { product_id: saved.id } } });
     if (!data) throw new Error("The site answered without the product.");
-    took(data, before);
+    took(data, before, null);
   }
 
   async function remove() {
@@ -366,6 +380,11 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
             setSaved(conflict.theirs);
             setForm(next);
             formNow.current = next;
+            if (keep.has("category")) {
+              // The name goes with the choice, and now: the save below reads it before the page is drawn again.
+              setNewCategory(null);
+              newCategoryNow.current = null;
+            }
             void act(() => save(next, conflict.theirs, carried), "Saved.");
           }}
           onCancel={() => {
@@ -471,7 +490,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
                   }}
                 />
               </Field>
-              <Field label="Category" error={errorOf("category")}>
+              <Field label="Category" error={newCategory === null ? errorOf("category") : undefined}>
                 <Select
                   value={categoryChoice}
                   onChange={(event) => {
@@ -497,7 +516,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
                 </Select>
               </Field>
               {newCategory !== null ? (
-                <Field label="The new category's name" hint="Such as Poetry books.">
+                <Field label="The new category's name" hint="Such as Poetry books." error={errorOf("category")}>
                   <Input
                     value={newCategory}
                     maxLength={80}

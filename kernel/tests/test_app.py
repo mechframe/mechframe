@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, WebSocket
 
 import kernel
 from harness.layout import KERNEL
+from kernel import routes
 from kernel.access import ACCESS_MARK, public, undeclared
 from kernel.modules import InstalledModule
 
@@ -48,6 +49,28 @@ async def test_health(app_factory: AppFactory) -> None:
         response = await client.get("/api/kernel/health")
     assert response.json() == {"status": "ok", "version": kernel.__version__, "database": "ok"}
     assert response.headers["x-frame-options"] == "DENY"
+
+
+async def test_health_names_the_build_only_where_its_asked_to(
+    app_factory: AppFactory, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A test site's, which releases wait on (decision 0132): any other keeps it to itself."""
+    lock = tmp_path / "mechframe.lock.json"
+    lock.write_text(json.dumps({"kernel": {"version": "0.1.0", "commit": "a" * 40}}), "utf-8")
+    monkeypatch.setattr(routes, "LOCK", lock)
+    async with Client(app_factory()) as client:
+        assert "build" not in (await client.get("/api/kernel/health")).json()
+    app = app_factory(health_shows_build=True)
+    async with Client(app) as client:
+        app.state.started -= 90
+        build = (await client.get("/api/kernel/health")).json()["build"]
+        assert build["commit"] == "a" * 40
+        assert 90 <= build["up_seconds"] < 120
+        for text in ('{"kernel": {"version": "0.1.0"}}', "not JSON", '{"kernel": {"commit": 1}}'):
+            lock.write_text(text, "utf-8")
+            assert (await client.get("/api/kernel/health")).json()["build"]["commit"] is None
+        lock.unlink()
+        assert (await client.get("/api/kernel/health")).json()["build"]["commit"] is None
 
 
 async def test_health_without_a_database(app_factory: AppFactory) -> None:

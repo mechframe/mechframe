@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/updates.schema.json",
+  "title": "What MechFrame's changes touch (updates.json)",
+  "description": "SPEC.md section 13 and decision 0130: one entry for each change to the kernel or a module that a site's owner may want to see first, saying what it touches. An entry is new to a site when the site's kernel is from before it landed, or its module is older than `version`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "updates"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "$comment": {
+      "type": "string"
+    },
+    "updates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "module",
+          "touches",
+          "says"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The day it was written and a few words, so two branches never take the same one",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}(-[a-z0-9]+)+$"
+          },
+          "module": {
+            "type": "string",
+            "description": "kernel (the template and the themes too), or a module's id",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "version": {
+            "type": "string",
+            "description": "The module's version that brings it. The kernel's entries have none",
+            "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-(0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*))*)?$"
+          },
+          "theme": {
+            "type": "string",
+            "description": "Only a site with this theme: for a change to a theme's own values",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "touches": {
+            "type": "array",
+            "description": "What the site's owner would see or have to do; empty when none of them",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "design",
+                "settings",
+                "money"
+              ]
+            }
+          },
+          "says": {
+            "type": "string",
+            "description": "One plain sentence for the site's owner",
+            "minLength": 3
+          }
+        },
+        "if": {
+          "properties": {
+            "module": {
+              "const": "kernel"
+            }
+          }
+        },
+        "then": {
+          "not": {
+            "required": [
+              "version"
+            ]
+          }
+        },
+        "else": {
+          "required": [
+            "version"
+          ],
+          "not": {
+            "required": [
+              "theme"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

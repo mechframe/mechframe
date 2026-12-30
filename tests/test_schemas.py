@@ -42,7 +42,7 @@ def repo(tmp_path: Path) -> Path:
         shutil.copytree(ROOT / name, tmp_path / name)
     (tmp_path / "kernel").mkdir()
     shutil.copy(ROOT / "kernel" / "kernel.json", tmp_path / "kernel" / "kernel.json")
-    for name in ("catalog.json", "advisories.json"):
+    for name in ("catalog.json", "advisories.json", "updates.json"):
         shutil.copy(ROOT / name, tmp_path / name)
     manifest = json.loads((ROOT / "modules" / "_template" / "module.json").read_text("utf-8"))
     manifest["id"] = "print-on-demand"
