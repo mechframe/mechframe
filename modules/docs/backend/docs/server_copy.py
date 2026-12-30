@@ -54,7 +54,7 @@ def _part(part: Any) -> list[server_copy.Html]:
         case GuideWords():
             return [server_copy.cleaned(part.html)]
         case GuideHeading():
-            return [(server_copy.h2 if part.level == 2 else server_copy.h3)(part.title)]
+            return [(server_copy.h2 if part.level == 2 else server_copy.h3)(part.title, id=part.id)]
         case GuideCode():
             return [_code(part.code)]
         case GuidePicture():
@@ -75,7 +75,9 @@ def _part(part: Any) -> list[server_copy.Html]:
             ]
         case _:  # a choice's two lists
             return [
-                server_copy.section(server_copy.h2(each.title), server_copy.cleaned(each.html))
+                server_copy.section(
+                    server_copy.h2(each.title, id=each.id), server_copy.cleaned(each.html)
+                )
                 for each in (part.yes, part.no)
             ]
 

@@ -160,14 +160,14 @@ async def test_a_crawler_reads_every_part(db: AsyncSession, write: Write, give: 
     assert page.description == "What it's for."
     assert str(page.words) == (
         "<article><h1>One</h1><p>Stable · Version 0.1.14</p><p>What it&#x27;s for.</p>"
-        "<h2>Add it</h2><pre><code>a &lt; b</code></pre>"
+        '<h2 id="add-it">Add it</h2><pre><code>a &lt; b</code></pre>'
         '<figure><img src="/pictures/kettle.png" alt="A kettle" width="1200" height="785">'
         "<figcaption>On the hob.</figcaption></figure>"
         "<p>Boil &amp; pour.</p><p>Note</p><p>Hot.</p>"
         "<section><h3>Windows</h3><p>Left.</p></section>"
         "<section><h3>Mac</h3><p>Right.</p></section>"
-        "<section><h2>Yes</h2><ul>\n<li>Now</li>\n</ul></section>"
-        "<section><h2>No</h2><ul>\n<li>Later</li>\n</ul></section>"
+        '<section><h2 id="yes">Yes</h2><ul>\n<li>Now</li>\n</ul></section>'
+        '<section><h2 id="no">No</h2><ul>\n<li>Later</li>\n</ul></section>'
         "<section><h3>For you</h3><p>A cup.</p></section>"
         '<p><a href="/docs/two">Next: Two</a></p>'
         '<p><a href="https://git.test/edit/one.md">Suggest a change to this page</a></p>'

@@ -54,6 +54,9 @@ async def test_a_crawler_reads_the_same_and_follows_a_move(http: httpx.AsyncClie
     assert page.status_code == 200
     assert "<h1>Whistle</h1>" in page.text
     assert "kettle whistle --note a" in page.text
+    # A link to a place in a guide lands on it with no scripts too.
+    assert '<h2 id="use-it-when">Use it when</h2>' in page.text
+    assert '<h2 id="need">What you need</h2>' in (await http.get("/docs/install")).text
     (data,) = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page.text)
     assert json.loads(data)["@type"] == "TechArticle"
     for asked, status, now in (

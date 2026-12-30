@@ -13,7 +13,8 @@
   4. **The API answers typed parts** (words, code, tabs, a note), not one block of HTML. The page draws each with the kit, and a site draws its own with the same parts. Only words are HTML, made and cleaned by the kernel.
   5. **The words stay in the files.** The database keeps each guide's address, a mark that changes with its file, and when that was: what site search and the sitemap's dates need. The job `docs.sync` brings both up to date every five minutes.
   6. **`:::` blocks** for the five things Markdown has no words for: say, note (and careful), tabs, choose and rows. Any other is refused.
-  7. **`/docs` is the site's.** The kernel's API pages move to `/api/kernel/docs` and `/api/kernel/openapi.json`, still with `DEBUG` on only. `/redoc`, which said the same, goes.
+  7. **A heading's place is in the server copy too** (`h2(..., id=)`), so a link to it lands there for a reader with no scripts. What people write in Markdown still names none.
+  8. **`/docs` is the site's.** The kernel's API pages move to `/api/kernel/docs` and `/api/kernel/openapi.json`, still with `DEBUG` on only. `/redoc`, which said the same, goes.
 - **Alternatives:**
   - *Folders and a tree in `pages`:* its pages are the owner's words, with drafts and versions. Two ways to write one page, and neither simple.
   - *A static documentation tool beside the site (MkDocs, Docusaurus, Starlight):* a second build, look and search, off the site's own theme and out of its sitemap.
@@ -24,4 +25,4 @@
   - A guide that breaks stops the site's start. The site's tests, which every update and deploy runs first, make the same check.
   - MechFrame's own guides, a page for each module made from its `module.json`, and the public site's header, home page and dark theme are that site's work, on this.
   - The spec is 1.11, a minor. The kernel is `0.1.0-dev.16`: a module that takes `/docs` needs it.
-- **See:** SPEC 7; `modules/docs/`; `kernel/backend/kernel/app.py`; `harness/guides/`, one of everything a guide may have.
+- **See:** SPEC 7 and 9; `modules/docs/`; `kernel/backend/kernel/app.py` and `server_copy.py`; `harness/guides/`, one of everything a guide may have.

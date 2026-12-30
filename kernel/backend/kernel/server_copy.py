@@ -49,7 +49,9 @@ module's more fixed pattern still wins.
 their `Html` is text. `cleaned` passes HTML made elsewhere, such as a post's
 Markdown, through nh3 with no `h1` (the page has its own). Whatever the
 words hold, the finished words are cleaned again against a tight allowlist:
-no `style`, no `script`, no event attributes, no `javascript:` link.
+no `style`, no `script`, no event attributes, no `javascript:` link. An `h2`
+or an `h3` may name its place, `h2("Hours", id="hours")`, so a link to
+`/visit#hours` lands there; what people write never can.
 
 **The head** carries the title, description, an absolute canonical (the
 page's own `query`, never the request's), Open Graph and Twitter tags with an
@@ -216,12 +218,27 @@ def h1(*children: Any) -> Html:
     return _element("h1", children)
 
 
-def h2(*children: Any) -> Html:
-    return _element("h2", children)
+#: The place a heading is in its page, as a link names it: /docs/install#need.
+_PLACE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
-def h3(*children: Any) -> Html:
-    return _element("h3", children)
+def _heading(tag: str, children: Iterable[Any], place: str | None) -> Html:
+    if place is None:
+        return _element(tag, children)
+    if not _PLACE.fullmatch(place):
+        raise ValueError(
+            f"{place!r} isn't a heading's place: lowercase letters, digits and single hyphens."
+        )
+    return Html(f'<{tag} id="{place}">{_join(children)}</{tag}>')
+
+
+def h2(*children: Any, id: str | None = None) -> Html:
+    """`id` is the heading's place in the page, for the links that name it."""
+    return _heading("h2", children, id)
+
+
+def h3(*children: Any, id: str | None = None) -> Html:
+    return _heading("h3", children, id)
 
 
 def p(*children: Any) -> Html:
@@ -280,9 +297,13 @@ _POST_TAGS = {
     "tbody", "tr", "th", "td", "time", "section", "article",
 }  # fmt: skip
 _POSTS = nh3.Cleaner(tags=_POST_TAGS, attributes=_ATTRIBUTES, url_schemes=_SCHEMES, link_rel=None)
-#: What the finished words may hold: the same, with the page's h1.
+#: What the finished words may hold: the same, with the page's h1 and the places
+#: its headings are, which a post's never are.
 _WORDS = nh3.Cleaner(
-    tags=_POST_TAGS | {"h1"}, attributes=_ATTRIBUTES, url_schemes=_SCHEMES, link_rel=None
+    tags=_POST_TAGS | {"h1"},
+    attributes=_ATTRIBUTES | {"h2": {"id"}, "h3": {"id"}},
+    url_schemes=_SCHEMES,
+    link_rel=None,
 )
 
 
