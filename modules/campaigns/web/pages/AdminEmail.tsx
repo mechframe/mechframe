@@ -17,6 +17,7 @@ import {
   Card,
   Dialog,
   Field,
+  History,
   Input,
   LoadError,
   MarkdownEditor,
@@ -27,6 +28,7 @@ import {
   UnsavedDialog,
   failureWords,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   type Choices,
   type FieldConflict,
@@ -100,6 +102,7 @@ function Editor({ first, onCreated }: { first: CampaignEmail | null; onCreated: 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const [saved, setSaved] = useState<CampaignEmail | null>(first);
   const base = saved ? formOf(saved) : BLANK;
   const [form, setForm] = useState<Form>(base);
@@ -253,12 +256,24 @@ function Editor({ first, onCreated }: { first: CampaignEmail | null; onCreated: 
     remember(data);
   }
 
+  /** A version from the email's History is back: every field as the server has it now. */
+  async function reread() {
+    if (!saved) return;
+    const { data } = await api.GET(ONE, { params: { path: { email_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the email.");
+    remember(data);
+    setForm(formOf(data));
+    setConflict(null);
+    setUntitled(false);
+    refuse(null);
+  }
+
   async function remove() {
     if (!saved) return;
     await api.DELETE(ONE, { params: { path: { email_id: saved.id } } });
     await queryClient.invalidateQueries({ queryKey: LISTS });
     guard.release();
-    toast({ tone: "success", text: `${saved.subject} is deleted.` });
+    trashed({ type: "campaigns.email", id: saved.id, title: saved.subject });
     void navigate("/admin/campaigns");
   }
 
@@ -276,9 +291,12 @@ function Editor({ first, onCreated }: { first: CampaignEmail | null; onCreated: 
           : "A draft. Nothing is sent until you send it or schedule it."
       }
       actions={
-        <Button ref={saveButton} variant={dirty ? "primary" : "secondary"} disabled={busy || (!dirty && saved !== null)} onClick={() => void act(() => save(), "Saved.")}>
-          Save draft
-        </Button>
+        <>
+          {saved ? <History type="campaigns.email" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} /> : null}
+          <Button ref={saveButton} variant={dirty ? "primary" : "secondary"} disabled={busy || (!dirty && saved !== null)} onClick={() => void act(() => save(), "Saved.")}>
+            Save draft
+          </Button>
+        </>
       }
     >
       <div className="mf-newsletter-editor">
@@ -391,7 +409,7 @@ function Editor({ first, onCreated }: { first: CampaignEmail | null; onCreated: 
       ) : null}
       {asking === "delete" ? (
         <Dialog title="Delete this draft?" onClose={() => { setAsking(null); }}>
-          <p>It goes for good.</p>
+          <p>It goes to Trash for 30 days, and can be brought back from there.</p>
           <div className="mf-newsletter-actions">
             <Button variant="primary" disabled={busy} onClick={() => void act(remove)}>
               Delete it

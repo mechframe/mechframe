@@ -95,6 +95,13 @@
       "version": "0.1.1",
       "touches": ["design"],
       "says": "A nutrition panel's editor gains a History button, with earlier versions to look at and bring back. On a panel that's on the site, only someone who may put panels live can bring one back, and it then asks for another look at the numbers. A deleted panel waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-campaigns-versions-and-trash",
+      "module": "campaigns",
+      "version": "0.1.8",
+      "touches": ["design"],
+      "says": "An unsent newsletter's editor gains a History button, with earlier versions to look at and bring back. On a scheduled one, bringing a version back changes what goes out. A deleted draft waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
     }
   ]
 }

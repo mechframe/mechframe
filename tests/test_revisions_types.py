@@ -130,7 +130,7 @@ class Recipe:
     place: str | None = None
     #: How it goes on the site, to be deleted there: `<list>/<id>/publish`, or a save of `shown`;
     #: None for one that isn't: a song has no draft of its own, and only a draft of a dish, a
-    #: panel or a picker is deleted. Their modules' own tests have the rest.
+    #: newsletter, a panel or a picker is deleted. Their modules' own tests have the rest.
     shows: Literal["publish", "shown"] | None = "publish"
     #: Fields of its answer, at any depth, that a restored thing may read otherwise.
     also_moves: frozenset[str] = field(default_factory=frozenset)
@@ -437,6 +437,19 @@ async def _episode_changed(things: Things, now: Fields) -> Fields:
     }
 
 
+async def _email(things: Things) -> Fields:
+    return {
+        "kind": "release",
+        "subject": "Winter shows",
+        "preview": "Three nights in December",
+        "body": "Three nights in **December**.",
+    }
+
+
+async def _email_changed(things: Things, now: Fields) -> Fields:
+    return {"kind": "newsletter", "subject": "Spring shows", "preview": "", "body": ""}
+
+
 async def _picker(things: Things) -> Fields:
     return {
         "title": "Pick your base",
@@ -513,6 +526,9 @@ async def _panel_changed(things: Things, now: Fields) -> Fields:
 
 RECIPES: dict[str, Recipe] = {
     "blog.post": Recipe(list="/api/blog/admin/posts", made=_post, changed=_post_changed),
+    "campaigns.email": Recipe(
+        list="/api/campaigns/admin/emails", made=_email, changed=_email_changed, shows=None
+    ),
     "dishes.dish": Recipe(
         list="/api/dishes/admin/dishes",
         made=_dish,

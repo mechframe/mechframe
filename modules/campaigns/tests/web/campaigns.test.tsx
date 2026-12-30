@@ -506,6 +506,74 @@ describe("the email editor", () => {
     expect(await screen.findByText(/Sent to 3 people, /)).toBeInTheDocument();
     expect(await screen.findByText("December")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Subject" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  });
+
+  it("sends a deleted draft to the trash after asking, with Undo in the note (hook 15)", async () => {
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: full() },
+      [`DELETE ${ONE}`]: { status: 204 },
+      "GET /api/campaigns/admin/emails": emails(),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp({ path: `/admin/campaigns/${ID}`, modules: [campaigns], session: sender });
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const asking = await screen.findByRole("dialog", { name: "Delete this draft?" });
+    expect(within(asking).getByText("It goes to Trash for 30 days, and can be brought back from there.")).toBeInTheDocument();
+    await user.click(within(asking).getByRole("button", { name: "Delete it" }));
+    expect(await screen.findByText("“Winter shows” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(sentTo(sent, "DELETE", ONE)).toHaveLength(1);
+    expect(router.state.location.pathname).toBe("/admin/campaigns");
+  });
+
+  it("reads the email again once a version is back, the edits not saved gone (hook 15)", async () => {
+    const VERSION = "81111111-1111-4111-8111-111111111111";
+    const older = { id: VERSION, number: 1, at: "2026-12-01T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+    let back = false;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: back ? full({ version: 5, subject: "Autumn shows" }) : full() }),
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "82222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live: false, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: {
+        status: 200,
+        body: { ...older, live: false, changes: [{ key: "subject", label: "Subject", then: "Autumn shows", now: "Winter shows" }] },
+      },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 5, left_out: [] } };
+      },
+      [`PATCH ${ONE}`]: { status: 200, body: full({ version: 6, subject: "Autumn shows", preview: "Two nights" }) },
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/admin/campaigns/${ID}`, modules: [campaigns], session: sender });
+    const subject = await screen.findByRole("textbox", { name: "Subject" });
+    await user.type(subject, " and more");
+    await user.type(screen.getByRole("textbox", { name: "Email body" }), "More.");
+    await user.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await user.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await user.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/^The version from .* is back\.$/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(subject).toHaveValue("Autumn shows");
+    });
+    expect(screen.getByRole("textbox", { name: "Email body" })).toHaveValue(full().body);
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    expect(sentTo(sent, "PATCH", ONE)).toHaveLength(0);
+
+    const line = screen.getByRole("textbox", { name: "Preview text" });
+    await user.clear(line);
+    await user.type(line, "Two nights");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => {
+      expect(sentTo(sent, "PATCH", ONE)).toHaveLength(1);
+    });
+    expect(await json(sentTo(sent, "PATCH", ONE)[0] as Request)).toEqual({ version: 5, preview: "Two nights" });
   });
 });
 
