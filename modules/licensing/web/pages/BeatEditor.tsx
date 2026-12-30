@@ -145,14 +145,16 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   const formNow = useRef(form);
   const savedNow = useRef(saved);
   const inTurn = useTurns();
+  const [newGenre, setNewGenre] = useState<string | null>(null);
+  const newGenreNow = useRef(newGenre);
   useLayoutEffect(() => {
     formNow.current = form;
     savedNow.current = saved;
+    newGenreNow.current = newGenre;
   });
   const [slugTyped, setSlugTyped] = useState(false);
   const [moodWords, setMoodWords] = useState(() => form.moods.map((each) => each.label).join(", "));
   const [seenMoods, setSeenMoods] = useState(form.moods);
-  const [newGenre, setNewGenre] = useState<string | null>(null);
   const [checked, setChecked] = useState<Problems>({});
   const [refused, setRefused] = useState<unknown>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -230,9 +232,10 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   /** New genres and moods made first with the words as typed, for someone who may: else the server makes them from their slugs. */
   async function termsFirst(from: Form) {
     if (!mayTerms) return;
+    const naming = newGenreNow.current;
     const wanted: { vocabulary: string; term: Term }[] = [
-      ...(from.genre && newGenre !== null && !genreTerms.some((each) => each.slug === from.genre)
-        ? [{ vocabulary: GENRE, term: { slug: from.genre, label: newGenre.trim() } }]
+      ...(from.genre && naming !== null && !genreTerms.some((each) => each.slug === from.genre)
+        ? [{ vocabulary: GENRE, term: { slug: from.genre, label: naming.trim() } }]
         : []),
       ...from.moods.filter((mood) => !moodTerms.some((each) => each.slug === mood.slug)).map((term) => ({ vocabulary: MOOD, term })),
     ];
@@ -269,7 +272,9 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   async function send(from: Form, onto: Beat | null, carried: readonly FormField[]): Promise<Beat> {
     const found = problems(from, onto, sells, currency);
     // Else "A new genre…" with no name it can use would clear the one the beat has.
-    if (newGenre !== null && from.genre === "") found.genre = newGenre.trim() ? "Its name needs a letter from A to Z, or a digit." : "Name the new genre, or pick None.";
+    // As the box is now, not as it was drawn: it may have been opened while a save was on its way.
+    const naming = newGenreNow.current;
+    if (naming !== null && from.genre === "") found.genre = naming.trim() ? "Its name needs a letter from A to Z, or a digit." : "Name the new genre, or pick None.";
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);

@@ -397,6 +397,32 @@ describe("the beat editor", () => {
     expect(await json(calls(sent, "PATCH", ONE)[0])).toEqual({ version: 3, genre: null, moods: [] });
   });
 
+  it("clears no genre when a new one is begun while a save is on its way, and theirs is merged in", async () => {
+    // They changed only the tempo: theirs is taken, with yours on top, and saved again by itself.
+    const first = held(problem(409, "licensing.changed", "Someone saved this beat since you opened it."));
+    let reads = 0;
+    const sent = routed({
+      [`GET ${ONE}`]: () => {
+        reads += 1;
+        return { status: 200, body: reads === 1 ? beat() : beat({ version: 4, bpm: 99 }) };
+      },
+      [`PATCH ${ONE}`]: () => first.when(),
+    });
+    open(`/admin/licensing/beats/${B}`);
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.type(title, " (new)");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(calls(sent, "PATCH", ONE)).toHaveLength(1);
+    });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Genre" }), "A new genre…");
+    act(() => {
+      first.go();
+    });
+    expect(await screen.findByText(/Name the new genre, or pick None\./)).toBeInTheDocument();
+    expect(calls(sent, "PATCH", ONE)).toHaveLength(1);
+  });
+
   it("counts a name it can't use as something typed, on a beat with none saved", async () => {
     const bare = beat({ genre: null, moods: [] });
     const sent = routed({ [`GET ${ONE}`]: { status: 200, body: bare } });
