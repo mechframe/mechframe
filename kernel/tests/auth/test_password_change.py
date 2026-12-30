@@ -238,8 +238,8 @@ async def test_a_pending_email_change_dies_with_it(site: Site) -> None:
     new = f"moved.{uuid.uuid4().hex[:8]}@site.test"
     await person.browser.post("/api/auth/email/change", json={"email": new})
     [message] = site.mail.to(new)
-    link = next(w for w in message.text.split() if "/auth/email?" in w)
-    token = parse_qs(urlsplit(link).query)["token"][0]
+    link = next(w for w in message.text.split() if "/auth/email#" in w)
+    token = parse_qs(urlsplit(link).fragment)["token"][0]
     await _change(person.browser)
     refused = await site.browser().post("/api/auth/email/confirm", json={"token": token})
     assert (refused.status_code, refused.json()["code"]) == (400, "auth.token_invalid")
@@ -296,9 +296,9 @@ async def test_a_reset_landing_mid_change_wins(site: Site, monkeypatch: pytest.M
     changing = asyncio.create_task(_change(person.browser))
     await asyncio.wait_for(hashing.wait(), 10)
     await site.http.post("/api/auth/password/reset-request", json={"email": person.email})
-    reset_text = next(m.text for m in site.mail.to(person.email) if "/auth/reset?" in m.text)
-    link = next(w for w in reset_text.split() if "/auth/reset?" in w)
-    token = parse_qs(urlsplit(link).query)["token"][0]
+    reset_text = next(m.text for m in site.mail.to(person.email) if "/auth/reset#" in m.text)
+    link = next(w for w in reset_text.split() if "/auth/reset#" in w)
+    token = parse_qs(urlsplit(link).fragment)["token"][0]
     reset = await site.http.post(
         "/api/auth/password/reset", json={"token": token, "password": OTHER}
     )
@@ -363,9 +363,9 @@ async def test_a_reset_arriving_after_the_second_look_waits_for_the_change(
     owner's reset would seem to work and not."""
     person = await _person(site)
     await site.http.post("/api/auth/password/reset-request", json={"email": person.email})
-    reset_text = next(m.text for m in site.mail.to(person.email) if "/auth/reset?" in m.text)
-    link = next(w for w in reset_text.split() if "/auth/reset?" in w)
-    token = parse_qs(urlsplit(link).query)["token"][0]
+    reset_text = next(m.text for m in site.mail.to(person.email) if "/auth/reset#" in m.text)
+    link = next(w for w in reset_text.split() if "/auth/reset#" in w)
+    token = parse_qs(urlsplit(link).fragment)["token"][0]
     real_end = sessions.end_all_but
     paused, go_on = asyncio.Event(), asyncio.Event()
 
@@ -396,13 +396,13 @@ async def test_an_undo_landing_mid_change_ends_it(
     person = await _person(site)
     new = f"moved.{uuid.uuid4().hex[:8]}@site.test"
     await person.browser.post("/api/auth/email/change", json={"email": new})
-    link = next(w for w in site.mail.to(new)[-1].text.split() if "/auth/email?" in w)
+    link = next(w for w in site.mail.to(new)[-1].text.split() if "/auth/email#" in w)
     await site.browser().post(
-        "/api/auth/email/confirm", json={"token": parse_qs(urlsplit(link).query)["token"][0]}
+        "/api/auth/email/confirm", json={"token": parse_qs(urlsplit(link).fragment)["token"][0]}
     )
     undo_text = site.mail.to(person.email)[-1].text
-    undo_link = next(w for w in undo_text.split() if "/auth/email/undo?" in w)
-    undo = parse_qs(urlsplit(undo_link).query)["token"][0]
+    undo_link = next(w for w in undo_text.split() if "/auth/email/undo#" in w)
+    undo = parse_qs(urlsplit(undo_link).fragment)["token"][0]
     before = await _hash(site, person)
     passwords = site.app.state.passwords
     real_hash = passwords.hash

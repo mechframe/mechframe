@@ -760,11 +760,11 @@ async def test_one_link_confirms_a_new_account_and_subscribes_it(browser: Browse
             },
         )
         assert made.status_code == 202, made.text
-        [message] = [m for m in await browser.mail(address) if "/auth/verify?" in m["text"]]
+        [message] = [m for m in await browser.mail(address) if "/auth/verify" in m["text"]]
         assert ("Confirming also signs you up for our news." in message["text"]) is news
         rows = await _pages(browser, f"{ADMIN}/subscribers")
         assert [each for each in rows if each["email"] == wants and address == wants] == []
-        found = re.search(r"/auth/verify\?token=(\S+)", message["text"])
+        found = re.search(r"/auth/verify[?#]token=(\S+)", message["text"])
         assert found
         verified = await browser.stranger().http.post(
             "/api/auth/verify-email", json={"token": found.group(1)}

@@ -36,6 +36,15 @@ def token_hash(purpose: str, token: str) -> str:
     return keyed_hash(purpose, token)
 
 
+def link(site_url: str, path: str, token: str) -> str:
+    """The address a mail gives for `token`: the site's page at `path`, the
+    token after a `#`. A browser keeps that part to itself, so the token isn't
+    in the request the site's server, its host and anything between them see
+    and log, nor in the `Referer` of what the page loads (decision 0147). The
+    page reads it (`web/src/auth/token.ts`) and sends it in a POST's body."""
+    return f"{site_url.rstrip('/')}{path}#token={token}"
+
+
 async def issue(
     db: AsyncSession,
     purpose: str,

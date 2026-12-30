@@ -189,6 +189,10 @@ def test_url_credentials_run_in_linear_time(unit: str) -> None:
     [
         ("seen at 203.0.113.9.", f"seen at {REDACTED}."),
         ("url:https://site.test/a?token=abc", f"url:https://site.test/a?{REDACTED}"),
+        (
+            "https://site.test/auth/reset#token=abc",
+            f"https://site.test/auth/reset#token={REDACTED}",
+        ),
         ("login password=hunter2 ok", f"login password={REDACTED} ok"),
         ("Token=abc&next=1 secret=s3cr3t", f"Token={REDACTED}&next=1 secret={REDACTED}"),
         ("code=123456 sent", f"code={REDACTED} sent"),

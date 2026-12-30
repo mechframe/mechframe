@@ -307,7 +307,7 @@ def invite_mail(config: KernelConfig, token: str, *, role: str, sender: str | No
         "kernel.invite",
         sender=sender or f"The team at {config.site_name}",
         role=role,
-        link=f"{config.site_url.rstrip('/')}/auth/invite?token={token}",
+        link=tokens.link(config.site_url, "/auth/invite", token),
         days=LIFETIME.days,
     )
 

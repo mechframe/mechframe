@@ -32,7 +32,7 @@ from ..conftest import SITE, Client, Draining, make_config
 PASSWORD = "quiet orbit lantern 4471 marsh"
 UNDO = "/api/auth/second-factor/undo"
 _SAME_ORIGIN = {"Origin": SITE, "Sec-Fetch-Site": "same-origin"}
-_LINK = re.compile(r"/auth/second-factor/undo\?token=([A-Za-z0-9_-]{43})")
+_LINK = re.compile(r"/auth/second-factor/undo#token=([A-Za-z0-9_-]{43})")
 _TOKEN_ROW_FREE = "SELECT id FROM auth_token WHERE id = :id FOR UPDATE NOWAIT"
 _ENDED = ("sign_in_code", "magic_link", "reset_password", "second_factor")
 

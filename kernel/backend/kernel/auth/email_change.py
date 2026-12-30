@@ -3,7 +3,7 @@ docs/contracts/auth-api.md; decision 0024).
 
 **Asking** (`POST /email/change`, step-up) answers 202 `{"status":
 "check_email"}` for any address but the account's own. A free address is
-mailed a link to `/auth/email?token=…`, valid 24 hours; an address that has
+mailed a link to `/auth/email#token=…`, valid 24 hours; an address that has
 an account is sent a notice instead, so the answer says nothing about it.
 The account keeps its address until the link is used. 3 requests per
 account in 15 minutes; a request within 60 seconds of the last link (by
@@ -13,7 +13,7 @@ Every request answers no sooner than the floor (`floor.py`).
 
 **Confirming** (`POST /email/confirm`): the account takes the new address,
 marked verified, since the link proved the inbox, and the old address is
-mailed an undo link to `/auth/email/undo?token=…`, valid 7 days. The new
+mailed an undo link to `/auth/email/undo#token=…`, valid 7 days. The new
 address must still be free, and the account still able to sign in. It
 signs nobody in.
 
@@ -103,10 +103,6 @@ class EmailLink(BaseModel):
 
 def _token_invalid() -> Problem:
     return Problem("auth.token_invalid", 400, "This link has expired or has already been used.")
-
-
-def _site(config: KernelConfig) -> str:
-    return config.site_url.rstrip("/")
 
 
 async def _taken(db: AsyncSession, normal: str, user_id: uuid.UUID) -> bool:
@@ -340,7 +336,7 @@ async def undo_email_change(
 
 def _confirm_mail(config: KernelConfig, token: str) -> mails.Mail:
     return mails.rendered(
-        "kernel.email_change_confirm", link=f"{_site(config)}/auth/email?token={token}"
+        "kernel.email_change_confirm", link=tokens.link(config.site_url, "/auth/email", token)
     )
 
 
@@ -351,7 +347,7 @@ def _taken_notice(config: KernelConfig) -> mails.Mail:
 def _undo_mail(config: KernelConfig, token: str) -> mails.Mail:
     return mails.rendered(
         "kernel.email_change_undo",
-        link=f"{_site(config)}/auth/email/undo?token={token}",
+        link=tokens.link(config.site_url, "/auth/email/undo", token),
         days=UNDO_LIFETIME.days,
     )
 

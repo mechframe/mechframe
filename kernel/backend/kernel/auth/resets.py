@@ -3,7 +3,7 @@ docs/contracts/auth-api.md; decision 0022).
 
 **Asking** (`POST /password/reset-request`) answers 202 `{"status":
 "check_email"}` whatever the address. An account that can sign in is mailed
-a link to `/auth/reset?token=…`, valid 30 minutes and single use. Staff are
+a link to `/auth/reset#token=…`, valid 30 minutes and single use. Staff are
 mailed one too: a reset signs nobody in, so their second factor still guards
 the account. A suspended or deleted account, or an address with no account,
 is sent nothing. Limits as a code's (14.6): 10 asks per IP an hour, 3 per
@@ -136,7 +136,7 @@ async def _waiting(db: AsyncSession, normal: str) -> bool:
 def _reset_mail(config: KernelConfig, token: str) -> mails.Mail:
     return mails.rendered(
         "kernel.password_reset",
-        link=f"{config.site_url.rstrip('/')}/auth/reset?token={token}",
+        link=tokens.link(config.site_url, "/auth/reset", token),
         minutes=int(LIFETIME.total_seconds() // 60),
     )
 

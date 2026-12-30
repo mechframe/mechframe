@@ -3,7 +3,7 @@
 `mechframe create-owner`, which runs it.
 
 `create_owner(db, email)` answers a one-time link token to set the account's
-password: the reset's own (`/auth/reset?token=…`, valid 30 minutes, single
+password: the reset's own (`/auth/reset#token=…`, valid 30 minutes, single
 use), so the reset screen and its checks take it from there. Nothing is
 mailed and no password is typed into a terminal: whoever ran the command is
 shown the link. Using it marks the address verified (`resets.py`).
@@ -133,4 +133,4 @@ async def create_owner(db: AsyncSession, email: str) -> str:
 
 def link(site_url: str, token: str) -> str:
     """Where `token` is used: the reset screen, on `site_url` when it's set."""
-    return f"{site_url.rstrip('/')}/auth/reset?token={token}"
+    return tokens.link(site_url, "/auth/reset", token)

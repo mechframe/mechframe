@@ -123,10 +123,10 @@ def _code(text: str) -> str:
 
 
 def _link(text: str) -> str:
-    links = [word for word in text.split() if "/auth/link?" in word]
+    links = [word for word in text.split() if "/auth/link#" in word]
     assert len(links) == 1, text
-    assert links[0].startswith(f"{SITE}/auth/link?token="), links[0]
-    return parse_qs(urlsplit(links[0].rstrip(".,)")).query)["token"][0]
+    assert links[0].startswith(f"{SITE}/auth/link#token="), links[0]
+    return parse_qs(urlsplit(links[0].rstrip(".,)")).fragment)["token"][0]
 
 
 async def _mailed(site: Site, person: Person) -> tuple[str, str]:

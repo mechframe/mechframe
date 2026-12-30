@@ -541,5 +541,5 @@ async def test_the_owner_made_from_the_server_reaches_the_modules_listeners(
     assert migrated.returncode == 0, migrated.stdout + migrated.stderr
     made = _run(site_with_modules, "-m", "app.owner", "owner@site.test", env_extra=settings)
     assert made.returncode == 0, made.stdout + made.stderr
-    assert "https://site.test/auth/reset?token=" in made.stdout
+    assert "https://site.test/auth/reset#token=" in made.stdout
     assert await _jobs_named(empty_database_url, "fixture-notes.greet_account") == 1

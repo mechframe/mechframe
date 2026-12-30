@@ -2,7 +2,7 @@
 14.12; docs/contracts/auth-api.md; decision 0021).
 
 **Members only, and never a second factor.** `POST /code` mails one message
-holding a 6-digit code and a link to `/auth/link?token=…`, both valid 10
+holding a 6-digit code and a link to `/auth/link#token=…`, both valid 10
 minutes and single use. Staff, a suspended or deleted account, or an address
 with no account are sent nothing, with the same 202. The account is checked
 again when the code or link is used, so one made staff, suspended or moved to
@@ -196,7 +196,7 @@ def _message(config: KernelConfig, code: str, link: str) -> mails.Mail:
     return mails.rendered(
         "kernel.sign_in_code",
         code=code,
-        link=f"{config.site_url.rstrip('/')}/auth/link?token={link}",
+        link=tokens.link(config.site_url, "/auth/link", link),
         minutes=int(LIFETIME.total_seconds() // 60),
     )
 

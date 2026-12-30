@@ -150,10 +150,10 @@ def _address(name: str = "Sam") -> str:
 
 
 def _token(text: str) -> str:
-    links = [word for word in text.split() if "/auth/verify?" in word]
+    links = [word for word in text.split() if "/auth/verify#" in word]
     assert len(links) == 1, text
-    assert links[0].startswith(f"{SITE}/auth/verify?token="), links[0]
-    return parse_qs(urlsplit(links[0].rstrip(".,)")).query)["token"][0]
+    assert links[0].startswith(f"{SITE}/auth/verify#token="), links[0]
+    return parse_qs(urlsplit(links[0].rstrip(".,)")).fragment)["token"][0]
 
 
 async def _person(site: Site, email: str, password: str = PASSWORD) -> User:
@@ -349,7 +349,7 @@ async def test_sign_ups_at_once_for_one_address_make_one_account(site: Site) -> 
         )
     assert made == 1
     texts = [message.text for message in site.mail.to(email)]
-    assert sum("/auth/verify?token=" in text for text in texts) == 1
+    assert sum("/auth/verify#token=" in text for text in texts) == 1
     # The link, then notices to those that raced it, until the address's budget of 3 is spent;
     # one more when they spent it before the link went. One that came after the account was
     # made gave its own password, within 60 seconds of the link, so it was sent nothing.
@@ -517,7 +517,7 @@ async def _signed_up_and_in(site: Site) -> tuple[str, str]:
 
 
 def _verify_mails(site: Site, email: str) -> list[str]:
-    return [m.text for m in site.mail.to(email) if "/auth/verify?" in m.text]
+    return [m.text for m in site.mail.to(email) if "/auth/verify#" in m.text]
 
 
 def _last_link(site: Site, email: str) -> str:
@@ -786,7 +786,7 @@ async def test_a_site_s_html_wording_reaches_both_sign_up_mails(migrated_url: st
         verify, notice = site.mail.to(email)
     assert verify.html is not None
     assert verify.html.startswith('<p><a href="')
-    assert "/auth/verify?token=" in verify.html
+    assert "/auth/verify#token=" in verify.html
     assert notice.html == "<p>You have an account.</p>"
 
 
@@ -980,8 +980,8 @@ async def test_a_reset_confirms_the_address_without_the_news(site: Site, heard: 
     await site.sign_up(email, "a stranger's own words 77", news=True)
     link = _last_link(site, email)
     await site.http.post("/api/auth/password/reset-request", json={"email": email})
-    [word] = [w for w in site.mail.to(email)[-1].text.split() if "/auth/reset?" in w]
-    token = parse_qs(urlsplit(word).query)["token"][0]
+    [word] = [w for w in site.mail.to(email)[-1].text.split() if "/auth/reset#" in w]
+    token = parse_qs(urlsplit(word).fragment)["token"][0]
     answer = await site.http.post(
         "/api/auth/password/reset", json={"token": token, "password": PASSWORD}
     )

@@ -76,7 +76,7 @@ async def test_sign_up_answers_the_same_and_mails_a_notice_to_a_known_address(ap
     )
     unknown = await api.http.post("/api/auth/sign-up", json={"email": new, "password": PASSWORD})
     assert _shape(known) == _shape(unknown) == (202, {"status": "check_email"})
-    assert "/auth/verify?token=" not in (await api.last_mail(user.email))["text"]
+    assert "/auth/verify#token=" not in (await api.last_mail(user.email))["text"]
     assert token_in((await api.last_mail(new))["text"], "/auth/verify")
 
 
@@ -157,7 +157,7 @@ async def test_signing_up_again_sends_a_new_link_only_for_the_accounts_own_passw
     await again(PASSWORD)
     assert len(await api.mail(email)) == 1  # within 60 seconds of the last: nothing more
     await api.advance(61)
-    assert "/auth/verify?token=" not in (await again(OTHER_PASSWORD))["text"]
+    assert "/auth/verify#token=" not in (await again(OTHER_PASSWORD))["text"]
     second = token_in((await again(PASSWORD))["text"], "/auth/verify")
     assert second != first
     dead = await api.http.post("/api/auth/verify-email", json={"token": first})
@@ -1394,7 +1394,7 @@ async def test_a_change_to_an_address_with_an_account_sends_it_no_link(api: Api)
     asked = await api.http.post("/api/auth/email/change", json={"email": theirs.email})
     assert _shape(asked) == (202, {"status": "check_email"})
     notices = await api.mail(theirs.email, at_least=1)
-    assert all("/auth/email?token=" not in m["text"] for m in notices)
+    assert all("/auth/email#token=" not in m["text"] for m in notices)
 
 
 async def test_email_changes_3_per_account_per_15_minutes(api: Api) -> None:

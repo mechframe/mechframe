@@ -5,7 +5,7 @@ A reset leaves the second factors in place, and a passkey signs in on its own,
 so whoever stole the password and added one would keep a way in after the
 owner's reset. The mail sent when a passkey is registered or a TOTP is
 confirmed carries a link, valid 7 days, to the site's page
-`/auth/second-factor/undo?token=…`, whose POST is here.
+`/auth/second-factor/undo#token=…`, whose POST is here.
 
 **`POST /second-factor/undo {token}`**, public. The factor the link was mailed
 for goes if it is still there: a passkey by its id, a TOTP with its recovery
@@ -76,7 +76,7 @@ async def _issue(db: AsyncSession, user: User, data: dict[str, Any]) -> str:
 
 
 def link(config: KernelConfig, token: str) -> str:
-    return f"{config.site_url.rstrip('/')}/auth/second-factor/undo?token={token}"
+    return tokens.link(config.site_url, "/auth/second-factor/undo", token)
 
 
 def _token_invalid() -> Problem:

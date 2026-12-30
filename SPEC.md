@@ -1,6 +1,6 @@
-# MechFrame Spec v1.11
+# MechFrame Spec v1.12
 
-Version 1.11 · 2026-12-30 (decision 0146); 1.10 the same day (decision 0132, amended); 1.9 the same day (decision 0145); 1.8 the same day (decision 0134); 1.7 the same day (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
+Version 1.12 · 2026-12-30 (decision 0147); 1.11 the same day (decision 0146); 1.10 the same day (decision 0132, amended); 1.9 the same day (decision 0145); 1.8 the same day (decision 0134); 1.7 the same day (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
 
 ## 1. Purpose and scope
 
@@ -837,6 +837,7 @@ Both limits are site settings (Q6).
 
 - Random values come from Python's `secrets`, and every token check is a constant-time comparison.
 - Sign-in codes and recovery codes are kept as HMAC-SHA256 under SECRET_KEY, over their purpose, owner and value. A 32-byte one-time token, found by its hash, is keyed over its purpose and value, with its owner and address kept beside it and checked after the lookup (decision 0012, amended). Session tokens and API-key secrets, 32 random bytes each, keep a plain SHA-256.
+- **A one-time token in a mailed link follows a `#`,** never in the path or the query: `/auth/reset#token=…`. A browser keeps that part to itself, so the site's server, its host and their logs are never sent it. The page reads it, takes it out of the address bar and sends it in a POST's body when its button is pressed. It reads `?token=` too, for links mailed before. A link that only stops or starts one kind of email may keep its token in the query, where RFC 8058's one-click unsubscribe needs it (decision 0147).
 - Every foreign key has an index.
 - Secrets at rest (TOTP secrets, stored provider tokens) are sealed by kernel crypto with MultiFernet, so keys rotate without downtime.
 - Outside debug, the app refuses to start on a default, placeholder or short secret (VybeSite's check).
@@ -1018,6 +1019,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-30 | **v1.12** (decision 0147): the token in each of the account's mailed links follows a `#`, where it was in the query, so no server, host or log is sent it (14.12). The older form still opens. The routes and what they take are unchanged. The kernel is `0.1.0-dev.17` |
 | 2026-12-30 | **v1.11** (decision 0146, `dev plans/contracts/docs.md`): with `DEBUG` on, FastAPI's own pages of the API move from `/docs` and `/openapi.json` to `/api/kernel/docs` and `/api/kernel/openapi.json`, and `/redoc` goes, so `/docs` is a module's or the site's to use, as the module `docs` does (section 7). A live site never served them. The server copy's `h2` and `h3` take an `id`, a heading's place in its page (section 9). The kernel is `0.1.0-dev.16` |
 | 2026-12-30 | **v1.10** (decision 0132, amended, `dev plans/contracts/site-updates.md`): a site that follows `main` is a test site, so a change to the design or money alone goes on it with nobody asked, and it runs each version for a day before a scheduled run takes the next (section 12) |
 | 2026-12-30 | **v1.9** (decision 0145, `dev plans/contracts/mcp-server.md`): `mechframe mcp`, the MCP server: seven tools over the CLI, on a download of its own, each change planned first (section 17, which had it as "Later"); `add` brings in the modules its module requires, `--dry-run` and `--json` on `new`, `add` and `remove` too (section 12); `requirements-mcp.txt` (section 4) |

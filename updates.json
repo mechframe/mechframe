@@ -164,6 +164,12 @@
       "version": "0.1.4",
       "touches": [],
       "says": "When Load more fails in the beat store's admin lists, the rows stay and a note says what didn't come. Nothing about selling changes."
+    },
+    {
+      "id": "2026-12-30-link-codes-hidden",
+      "module": "kernel",
+      "touches": [],
+      "says": "The one-time code in an emailed account link, such as a password reset or an invite, no longer reaches the site's server or its host's logs. Links already in someone's inbox still work."
     }
   ]
 }

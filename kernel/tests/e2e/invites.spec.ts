@@ -22,7 +22,7 @@ async function links(request: APIRequestContext, to: string, count = 1): Promise
   await expect
     .poll(async () => {
       const answer = await request.get(`/api/_test/mail?to=${encodeURIComponent(to)}`);
-      found = [...(await answer.text()).matchAll(/\/auth\/invite\?token=[A-Za-z0-9_-]+/g)].map(([link]) => link);
+      found = [...(await answer.text()).matchAll(/\/auth\/invite#token=[A-Za-z0-9_-]+/g)].map(([link]) => link);
       found = [...new Set(found)];
       return found.length;
     })
@@ -255,7 +255,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     expect(await axe(visitor), "an address with an account").toEqual([]);
     expect.soft((await boxOf(visitor.getByRole("link", { name: "Sign in", exact: true }), "Sign in")).height).toBeGreaterThanOrEqual(44);
     await visitor.screenshot({ path: info.outputPath(`has-account-390-${name}.png`), fullPage: true });
-    await visitor.goto("/auth/invite?token=old");
+    await visitor.goto("/auth/invite#token=old");
     await expect(visitor.getByRole("heading", { level: 1, name: "This invite is over" })).toBeVisible();
     await theme(visitor, name, canvas);
     expect(await axe(visitor), "an invite that's over").toEqual([]);

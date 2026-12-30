@@ -9,7 +9,7 @@ import type { Lazy } from "../slots/types";
 const landing =
   (name: "VerifyEmail" | "SignInByLink" | "ResetPassword" | "AcceptInvite" | "ConfirmEmailChange" | "UndoEmailChange" | "UndoSecondFactor" | "Unsubscribe"): Lazy =>
   () =>
-    import("../auth/Landings").then((screens) => ({ default: screens[name] }));
+    import("../auth/Landings").then((screens) => ({ default: screens.fromMail(screens[name]) }));
 
 export const SCREENS: Readonly<Record<string, Lazy>> = {
   "/sign-in": () => import("../auth/SignIn"),

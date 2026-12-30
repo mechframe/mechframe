@@ -76,7 +76,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await page.getByRole("checkbox", { name: "Send me news and releases" }).check();
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
-    const mail = await mailedWith(page.request, address, /https?:\/\/[^/\s]+(\/auth\/verify\?token=\S+)/);
+    const mail = await mailedWith(page.request, address, /https?:\/\/[^/\s]+(\/auth\/verify[?#]token=\S+)/);
     expect(mail.text).toContain("Confirming also signs you up for our news.");
     await page.goto(mail.found);
     await page.getByRole("button", { name: "Confirm my email" }).click();

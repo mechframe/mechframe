@@ -146,15 +146,15 @@ async def _sign_in(http: httpx.AsyncClient, person: Person, password: str) -> ht
 
 
 def _link(text: str) -> str:
-    links = [word for word in text.split() if "/auth/reset?" in word]
+    links = [word for word in text.split() if "/auth/reset#" in word]
     assert len(links) == 1, text
-    assert links[0].startswith(f"{SITE}/auth/reset?token="), links[0]
-    return parse_qs(urlsplit(links[0].rstrip(".,)")).query)["token"][0]
+    assert links[0].startswith(f"{SITE}/auth/reset#token="), links[0]
+    return parse_qs(urlsplit(links[0].rstrip(".,)")).fragment)["token"][0]
 
 
 def _mailed(site: Site, person: Person) -> str:
     """The token of the last reset link mailed to the person."""
-    links = [m.text for m in site.mail.to(person.email) if "/auth/reset?" in m.text]
+    links = [m.text for m in site.mail.to(person.email) if "/auth/reset#" in m.text]
     assert links, site.mail.to(person.email)
     return _link(links[-1])
 

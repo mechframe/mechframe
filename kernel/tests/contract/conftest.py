@@ -386,10 +386,13 @@ def _links_to(text: str, path: str) -> list[str]:
 
 
 def token_in(text: str, path: str) -> str:
-    """The `token` of the one link to `path` a message holds."""
+    """The `token` of the one link to `path` a message holds, after its `#`
+    and nowhere a server would be sent it (decision 0147)."""
     links = _links_to(text, path)
     assert len(links) == 1, f"expected one {path} link in: {text!r}"
-    tokens = parse_qs(urlsplit(links[0].rstrip(".,)")).query).get("token")
+    link = urlsplit(links[0].rstrip(".,)"))
+    assert not link.query, f"a server is sent the query of {links[0]!r}"
+    tokens = parse_qs(link.fragment).get("token")
     assert tokens, f"no token in {links[0]!r}"
     return tokens[0]
 

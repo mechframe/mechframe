@@ -213,8 +213,8 @@ async def _mails(site: Site, email: str) -> list[Captured]:
 
 
 def _token_of(mail: Captured) -> str:
-    (link,) = [word for word in mail.text.split() if "/auth/invite?token=" in word]
-    return parse_qs(urlsplit(link).query)["token"][0]
+    (link,) = [word for word in mail.text.split() if "/auth/invite#token=" in word]
+    return parse_qs(urlsplit(link).fragment)["token"][0]
 
 
 async def _link(site: Site, email: str) -> str:
@@ -336,7 +336,7 @@ async def test_an_invite_is_mailed_and_listed_and_its_link_is_nowhere_else(site:
     assert "Editor" in mail.text
     assert "7 days" in mail.text
     assert owner.email not in mail.subject + mail.text
-    assert f"{SITE}/auth/invite?token={token}" in mail.text
+    assert f"{SITE}/auth/invite#token={token}" in mail.text
 
     listed = await browser.get(INVITES)
     assert made in listed.json()["items"]

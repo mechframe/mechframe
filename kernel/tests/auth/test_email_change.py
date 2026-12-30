@@ -140,8 +140,8 @@ def _links(site: Site, email: str, path: str) -> list[str]:
     for message in site.mail.to(email):
         for word in message.text.split():
             parts = urlsplit(word.rstrip(".,)"))
-            if parts.path == path and "token" in parse_qs(parts.query):
-                found.append(parse_qs(parts.query)["token"][0])
+            if parts.path == path and "token" in parse_qs(parts.fragment):
+                found.append(parse_qs(parts.fragment)["token"][0])
     return found
 
 

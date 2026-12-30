@@ -13,6 +13,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -82,6 +83,19 @@ def test_each_mail_says_what_it_said(name: str) -> None:
     assert html is None
 
 
+def test_a_link_s_token_is_after_its_hash() -> None:
+    """A browser keeps what follows a `#` to itself, so no server or log is
+    sent the token (decision 0147). `BUILDERS` has every kernel mail with a
+    link but the invite's, whose own tests hold it to the same."""
+    config = _site()
+    texts = [build(config)[1] for build in BUILDERS.values()]
+    links = [word for text in texts for word in text.split() if "TOKEN" in word]
+    assert len(links) == 10
+    for link in links:
+        parts = urlsplit(link)
+        assert (parts.query, parts.fragment.split("=")[0]) == ("", "token"), link
+
+
 @pytest.mark.parametrize("name", sorted(DEVICES))
 def test_the_new_device_mail_says_what_it_said(name: str) -> None:
     _site()
@@ -100,7 +114,7 @@ def test_a_site_rewords_a_kernel_mail() -> None:
     )
     assert codes._message(config, "123456", "LINKTOKEN") == (
         "Your code for Vibe Site",
-        "Code: 123456\nLink: https://vibe.test/auth/link?token=LINKTOKEN\n(10 min)\n",
+        "Code: 123456\nLink: https://vibe.test/auth/link#token=LINKTOKEN\n(10 min)\n",
         None,
     )
 

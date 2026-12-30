@@ -26,7 +26,7 @@ async def test_the_first_owner_gets_a_link_and_a_stranger_is_refused(
         assert await asyncio.to_thread(owner.main, ["owner@site.test"]) == 0
         out = capsys.readouterr().out
         assert "owner@site.test is the site's owner" in out
-        assert "  https://site.test/auth/reset?token=" in out
+        assert "  https://site.test/auth/reset#token=" in out
         assert await asyncio.to_thread(owner.main, ["someone@site.test"]) == 2
         assert "has an owner already" in capsys.readouterr().err
     finally:

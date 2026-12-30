@@ -12,7 +12,7 @@ plan). Closed answers 403 `auth.sign_up_closed`, invite-only 403
 **Nothing says whether an account exists.** The password is judged before the
 address is looked at, and either way one Argon2 run is spent (a hash for a new
 address, a check for one that has an account) and one audit row written. A new
-address gets an unverified account and a link to `/auth/verify?token=…`. An
+address gets an unverified account and a link to `/auth/verify#token=…`. An
 address that has an account gets a notice instead, at the address as the
 account keeps it, and its account is left exactly as it was, its name too.
 Both answer 202 `{"status": "check_email"}`, and the mail is queued with the
@@ -151,10 +151,6 @@ async def sign_up_mode(db: AsyncSession) -> Mode:
     """The site's sign-up mode as saved, else SIGN_UP_MODE."""
     found: Mode = cast(Any, await settings.for_module(db, SECTION)).sign_up_mode
     return found
-
-
-def _site(config: KernelConfig) -> str:
-    return config.site_url.rstrip("/")
 
 
 @router.post(
@@ -306,7 +302,7 @@ async def _asked_for_news(db: AsyncSession, user: User) -> bool:
 def _verify_mail(config: KernelConfig, token: str, *, news: bool = False) -> mails.Mail:
     return mails.rendered(
         "kernel.verify_email_news" if news else "kernel.verify_email",
-        link=f"{_site(config)}/auth/verify?token={token}",
+        link=tokens.link(config.site_url, "/auth/verify", token),
         hours=VERIFY_LIFETIME_HOURS,
     )
 
@@ -405,6 +401,6 @@ def _already_verified() -> Problem:
 def _resend_mail(config: KernelConfig, token: str, *, news: bool = False) -> mails.Mail:
     return mails.rendered(
         "kernel.verify_email_again_news" if news else "kernel.verify_email_again",
-        link=f"{_site(config)}/auth/verify?token={token}",
+        link=tokens.link(config.site_url, "/auth/verify", token),
         hours=VERIFY_LIFETIME_HOURS,
     )

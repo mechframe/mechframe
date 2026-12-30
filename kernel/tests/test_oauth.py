@@ -586,7 +586,7 @@ async def test_an_open_site_signs_up_a_member_verified_as_the_provider_says(site
     assert user.password_hash is None
     [signed_up] = await _audit(site, "auth.sign_up")
     assert signed_up.details == {"method": "oauth:test"}
-    assert not any("/auth/verify?token=" in message.text for message in site.mail.to(email))
+    assert not any("/auth/verify#token=" in message.text for message in site.mail.to(email))
 
 
 async def test_an_unverified_provider_address_makes_no_account(site: Site) -> None:

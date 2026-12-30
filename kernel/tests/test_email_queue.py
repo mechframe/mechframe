@@ -211,7 +211,7 @@ async def test_a_kernel_mail_waits_in_the_queue_until_the_worker_runs(build: Bui
     assert len(await _mail_jobs(app) - before) == 1
     await app.state.worker.run_due()
     [sent] = captured.to(address)
-    assert "/auth/reset?token=" in sent.text
+    assert "/auth/reset#token=" in sent.text
 
 
 def test_no_kernel_code_sends_mail_around_the_queue() -> None:

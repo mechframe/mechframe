@@ -48,10 +48,10 @@ async function mailed(request: APIRequestContext, to: string, pattern: RegExp): 
   return found;
 }
 
-/** A link's path and query, from a mail that names the site's address. */
+/** A link's path and what follows it, from a mail that names the site's address. */
 function pathOf(link: string): string {
   const url = new URL(link, "http://localhost");
-  return url.pathname + url.search;
+  return url.pathname + url.search + url.hash;
 }
 
 function base32(text: string): Buffer {
@@ -227,7 +227,7 @@ test.describe("signing in", () => {
     await page.getByLabel("Email").fill(user.email);
     await page.getByRole("button", { name: "Email me a code instead" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
-    const [link] = await mailed(page.request, user.email, /\S*\/auth\/link\?token=\S+/);
+    const [link] = await mailed(page.request, user.email, /\S*\/auth\/link#token=\S+/);
     await page.goto(pathOf(link));
     await expect(page.getByRole("heading", { level: 1, name: "Sign in here?" })).toBeVisible();
     await expect(page).toHaveURL(/\/auth\/link$/); // the token is out of the address bar
@@ -261,7 +261,7 @@ test("signing up, then confirming the address from its mail", async ({ page }) =
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
-  const [link] = await mailed(page.request, email, /\S*\/auth\/verify\?token=\S+/);
+  const [link] = await mailed(page.request, email, /\S*\/auth\/verify#token=\S+/);
   await page.goto(pathOf(link));
   await page.getByRole("button", { name: "Confirm my email" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Email confirmed" })).toBeVisible();
@@ -286,7 +286,7 @@ test("resetting a forgotten password, which signs every device out", async ({ pa
   await page.getByLabel("Email").fill(user.email);
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByText(`If ${user.email} belongs to an account`)).toBeVisible();
-  const [link] = await mailed(page.request, user.email, /\S*\/auth\/reset\?token=\S+/);
+  const [link] = await mailed(page.request, user.email, /\S*\/auth\/reset#token=\S+/);
   await page.goto(pathOf(link));
   await page.getByLabel("New password").fill(NEW_PASSWORD);
   await page.getByRole("button", { name: "Save password" }).click();
@@ -418,7 +418,7 @@ async function theme(page: Page, name: string, canvas: string): Promise<void> {
 for (const [name, canvas] of Object.entries(THEMES)) {
   test(`no sign-in page scrolls sideways at 320 px in ${name}, its title's longest word included (CodeRabbit on #83)`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
-    for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/notifications/unsubscribe?token=x", "/auth/second-factor/undo?token=x", "/auth/invite?token=x"]) {
+    for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/notifications/unsubscribe?token=x", "/auth/second-factor/undo#token=x", "/auth/invite#token=x"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await theme(page, name, canvas);

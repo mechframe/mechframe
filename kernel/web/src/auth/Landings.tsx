@@ -3,7 +3,7 @@
  * an address, signing in by link, choosing a new password, accepting an
  * invite (decision 0099), confirming or
  * undoing an email change, removing a second factor someone else added, and
- * unsubscribing. Each takes its `?token=` out of the address bar first, and
+ * unsubscribing. Each is given its link's token by `fromMail` (`token.ts`), and
  * acts only when the person presses its button, never on load: mail
  * scanners open links (auth-api.md). None of them signs anybody in but the
  * sign-in link, whose answer may still ask for the second step.
@@ -25,8 +25,10 @@ import { LoadError } from "../ui/LoadError";
 import { AuthPanel, FormError } from "./AuthFrame";
 import { PASSWORD_HINT } from "./SignUp";
 import { SecondStep, useSignedIn, type Method } from "./SignIn";
-import { useAddressToken } from "./token";
+import type { FromMail } from "./token";
 import { said } from "./words";
+
+export { fromMail } from "./token";
 
 const NO_TOKEN = "This link is missing its code. Open it from the email again.";
 
@@ -59,14 +61,14 @@ function useChecked(): { checked: boolean; check: () => Promise<void> } {
   return { checked, check };
 }
 
-type LandingProps = {
+type LandingProps = Pick<FromMail, "token"> & {
   /** The page's title in the tab (the kernel page's own). */
   page: string;
   title: string;
   lead: ReactNode;
   action: string;
   /** Sends the token; throws the API's refusal. */
-  run: (token: string) => Promise<unknown>;
+  run: () => Promise<unknown>;
   /** What the page says once it's done. */
   done: { title: string; lead: ReactNode; next?: ReactNode };
   /** The page's own words for its refusals. */
@@ -74,8 +76,7 @@ type LandingProps = {
   note?: ReactNode;
 };
 
-function Landing({ page, title, lead, action, run, done, refused, note }: LandingProps) {
-  const token = useAddressToken();
+function Landing({ token, page, title, lead, action, run, done, refused, note }: LandingProps) {
   const { checked, check } = useChecked();
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState("");
@@ -91,7 +92,7 @@ function Landing({ page, title, lead, action, run, done, refused, note }: Landin
     setError("");
     void (async () => {
       try {
-        await run(token);
+        await run();
         // Success changed the account (confirmed, changed, ended its sessions) and no
         // 401 will say so: read it again (Codex and CodeRabbit on #83).
         await check();
@@ -139,15 +140,16 @@ function SignInLink({ words = "Sign in" }: { words?: string }) {
 
 const SIGNED_OUT_EVERYWHERE = "Every device that was signed in to your account is signed out.";
 
-export function VerifyEmail() {
+export function VerifyEmail({ token }: FromMail) {
   const session = useSession();
   return (
     <Landing
+      token={token}
       page="Verify your email"
       title="Confirm your email"
       lead="Press the button to confirm this address is yours."
       action="Confirm my email"
-      run={(token) => api.POST("/api/auth/verify-email", { body: { token } })}
+      run={() => api.POST("/api/auth/verify-email", { body: { token } })}
       done={{
         title: "Email confirmed",
         lead: "Your address is confirmed.",
@@ -169,8 +171,7 @@ export function VerifyEmail() {
   );
 }
 
-export function ResetPassword() {
-  const token = useAddressToken();
+export function ResetPassword({ token }: FromMail) {
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [error, setError] = useState(token ? "" : NO_TOKEN);
@@ -287,8 +288,7 @@ const INVITE_OVER = "This invite was used already, was taken back, or is more th
  * changing anything, then a password in the sign-up page's look. The account
  * is made on the press and signed in nowhere, as a reset leaves it.
  */
-export function AcceptInvite() {
-  const token = useAddressToken();
+export function AcceptInvite({ token, opening }: FromMail) {
   const session = useSession();
   const site = useSite();
   const heading = useTitle("Accept your invite");
@@ -303,7 +303,8 @@ export function AcceptInvite() {
   const [finished, setFinished] = useState(false);
   const [there, setThere] = useState(false);
   const offer = useQuery({
-    queryKey: ["invite", token],
+    // A link opened again is read again: it may have been taken back since.
+    queryKey: ["invite", token, opening],
     enabled: Boolean(token) && !taken,
     staleTime: Infinity,
     queryFn: async () => {
@@ -399,14 +400,15 @@ export function AcceptInvite() {
   );
 }
 
-export function ConfirmEmailChange() {
+export function ConfirmEmailChange({ token }: FromMail) {
   return (
     <Landing
+      token={token}
       page="Confirm your new email"
       title="Confirm your new email"
       lead="Press the button to make this address your account's."
       action="Confirm new email"
-      run={(token) => api.POST("/api/auth/email/confirm", { body: { token } })}
+      run={() => api.POST("/api/auth/email/confirm", { body: { token } })}
       done={{
         title: "Email changed",
         lead: "Your account uses this address now. We've told your old address, in case this wasn't you.",
@@ -417,14 +419,15 @@ export function ConfirmEmailChange() {
   );
 }
 
-export function UndoEmailChange() {
+export function UndoEmailChange({ token }: FromMail) {
   return (
     <Landing
+      token={token}
       page="Undo the email change"
       title="Undo the email change"
       lead={`Your account's email was changed. If it wasn't you, put your old address back. ${SIGNED_OUT_EVERYWHERE.replace("is signed out", "will be signed out")}`}
       action="Put my old email back"
-      run={(token) => api.POST("/api/auth/email/undo", { body: { token } })}
+      run={() => api.POST("/api/auth/email/undo", { body: { token } })}
       done={{
         title: "Old email back",
         lead: `${SIGNED_OUT_EVERYWHERE} Sign in, then change your password if someone else may know it.`,
@@ -435,14 +438,15 @@ export function UndoEmailChange() {
   );
 }
 
-export function UndoSecondFactor() {
+export function UndoSecondFactor({ token }: FromMail) {
   return (
     <Landing
+      token={token}
       page="Remove the new sign-in step"
       title="Remove the new sign-in step"
       lead="A passkey or an authenticator app was added to your account. If you didn't add it, remove it here. Every device signed in to your account will be signed out."
       action="Remove it"
-      run={(token) => api.POST("/api/auth/second-factor/undo", { body: { token } })}
+      run={() => api.POST("/api/auth/second-factor/undo", { body: { token } })}
       done={{
         title: "Removed",
         lead: `${SIGNED_OUT_EVERYWHERE} Sign in, then change your password if someone else may know it.`,
@@ -454,8 +458,7 @@ export function UndoSecondFactor() {
 }
 
 /** `/auth/link`: the board's "Sign in here?", then the second step if the account has one. */
-export function SignInByLink() {
-  const token = useAddressToken();
+export function SignInByLink({ token }: FromMail) {
   const setUser = useSignedIn();
   const [second, setSecond] = useState<{ challenge: string; methods: Method[] } | null>(null);
   const [ended, setEnded] = useState(false);
@@ -524,8 +527,7 @@ export function SignInByLink() {
 }
 
 /** `/notifications/unsubscribe`: what the link turns off, read without changing it, then off on the press. */
-export function Unsubscribe() {
-  const token = useAddressToken();
+export function Unsubscribe({ token }: FromMail) {
   const heading = useTitle("Unsubscribe");
   const found = useApiQuery("get", "/api/kernel/notifications/unsubscribe", { params: { query: { token } } }, { enabled: Boolean(token) });
   const [done, setDone] = useState(false);

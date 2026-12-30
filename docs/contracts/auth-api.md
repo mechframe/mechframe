@@ -32,12 +32,14 @@ Options are the JSON form of WebAuthn's `PublicKeyCredentialCreationOptions` or 
 
 ## Mail the suite reads
 
-- **`POST /api/auth/code`:** one message holding both the 6-digit code and the link `/auth/link?token=…`.
-- **`POST /api/auth/password/reset-request`:** `/auth/reset?token=…`.
-- **Sign-up, and a new verification link:** `/auth/verify?token=…`.
-- **Email change:** `/auth/email?token=…` to the new address when it is asked for, and `/auth/email/undo?token=…` to the old one once it is confirmed.
-- **An invite:** `/auth/invite?token=…`, to the address staff invited.
-- **A passkey registered or a TOTP confirmed:** the security mail holds `/auth/second-factor/undo?token=…` (decision 0030).
+Each link's token follows a `#`, which a browser never sends (decision 0147). The pages still open a link in the older form, `?token=…`.
+
+- **`POST /api/auth/code`:** one message holding both the 6-digit code and the link `/auth/link#token=…`.
+- **`POST /api/auth/password/reset-request`:** `/auth/reset#token=…`.
+- **Sign-up, and a new verification link:** `/auth/verify#token=…`.
+- **Email change:** `/auth/email#token=…` to the new address when it is asked for, and `/auth/email/undo#token=…` to the old one once it is confirmed.
+- **An invite:** `/auth/invite#token=…`, to the address staff invited.
+- **A passkey registered or a TOTP confirmed:** the security mail holds `/auth/second-factor/undo#token=…` (decision 0030).
 
 ## Public
 
@@ -54,14 +56,14 @@ Options are the JSON form of WebAuthn's `PublicKeyCredentialCreationOptions` or 
 | `POST /api/auth/passkeys/sign-in/finish` | the credential | 200 `{"status": "signed_in", "user": {...}}` and the cookie, as sign-in answers, for anyone, staff included, and never a second-factor step. 401 `auth.invalid_passkey` for anything wrong, the same answer whatever it is |
 | `POST /api/auth/code` | `{email}` | 202 `{"status": "check_email"}`. Members only: a staff account is sent nothing, with the same answer |
 | `POST /api/auth/code/verify` | `{email, code}` | 200 signed in, or for an account with a second factor 200 `{"status": "second_factor", …}` as sign-in answers; 401 `auth.invalid_code` |
-| `POST /api/auth/link/confirm` | `{token}` | 200 signed in, or the second-factor answer as for a code; 401 `auth.invalid_link`. The emailed link opens the site's confirm page (`/auth/link?token=…`); only this POST signs in |
+| `POST /api/auth/link/confirm` | `{token}` | 200 signed in, or the second-factor answer as for a code; 401 `auth.invalid_link`. The emailed link opens the site's confirm page (`/auth/link#token=…`); only this POST signs in |
 | `POST /api/auth/password/reset-request` | `{email}` | 202 `{"status": "check_email"}` |
 | `POST /api/auth/password/reset` | `{token, password}` | 200 `{"status": "password_reset"}`; 400 `auth.token_invalid`; 422 `auth.password_rejected` with the reason, the link still working. Every session of the account ends, it signs nobody in, and the address counts as verified |
 | `POST /api/auth/invites/read` | `{token}` | 200 `{email, role, role_name, ends_at}`, what an invite's link offers (decision 0099); it changes nothing. 400 `auth.token_invalid`, the same answer for a link never issued, used, revoked or ended, and one whose sender could no longer send it. 10 a minute per IP |
 | `POST /api/auth/invites/accept` | `{token, password}` | 200 `{"status": "invite_accepted"}`: the account exists, its address confirmed, holding `member` and the invite's role, in every sign-up mode. It signs nobody in. 400 `auth.token_invalid` as above; 422 `auth.password_rejected` with the reason, the link still working; 409 `auth.invite_has_account` when the address has an account by now. An account there that never confirmed its address is claimed instead: the password is replaced, and its name, sessions, live links and codes go, unless it holds another role, a passkey, an authenticator or a provider, or isn't active. 10 a minute per IP |
-| `POST /api/auth/email/confirm` | `{token}` | 200 `{"status": "email_changed"}`: the account takes the new address, verified, and the old address is mailed an undo link valid 7 days. 400 `auth.token_invalid`. The emailed link opens the site's page (`/auth/email?token=…`); only this POST changes anything, and it signs nobody in |
+| `POST /api/auth/email/confirm` | `{token}` | 200 `{"status": "email_changed"}`: the account takes the new address, verified, and the old address is mailed an undo link valid 7 days. 400 `auth.token_invalid`. The emailed link opens the site's page (`/auth/email#token=…`); only this POST changes anything, and it signs nobody in |
 | `POST /api/auth/email/undo` | `{token}` | 200 `{"status": "email_restored"}`: the old address is back and every session of the account ends. 400 `auth.token_invalid` |
-| `POST /api/auth/second-factor/undo` | `{token}` | 200 `{"status": "second_factor_undone"}`: the passkey or TOTP the link was mailed for goes (a TOTP with its recovery codes) if it is still there; every session of the account ends; live sign-in codes and links, reset links and second-factor challenges stop working. 400 `auth.token_invalid`. The emailed link, valid 7 days and outliving resets and other undos, opens the site's page (`/auth/second-factor/undo?token=…`); only this POST changes anything, and it signs nobody in (decision 0030) |
+| `POST /api/auth/second-factor/undo` | `{token}` | 200 `{"status": "second_factor_undone"}`: the passkey or TOTP the link was mailed for goes (a TOTP with its recovery codes) if it is still there; every session of the account ends; live sign-in codes and links, reset links and second-factor challenges stop working. 400 `auth.token_invalid`. The emailed link, valid 7 days and outliving resets and other undos, opens the site's page (`/auth/second-factor/undo#token=…`); only this POST changes anything, and it signs nobody in (decision 0030) |
 | `GET /api/auth/session` | | Public. 200 `{"user": {"id", "email", "roles", "permissions", "verified", "second_factor", "name"}}`, `name` null until the account has one (the admin's person card); 200 `{"user": null}` with no session that counts: no cookie, an unknown one, or a session expired or ended, its cookie left as it is (decision 0063). `Cache-Control: no-store` on both |
 | `POST /api/auth/sign-out` | | 204, the cookie cleared |
 | `GET /api/auth/oauth/providers` | | 200 `{"providers": [{"id", "name"}]}`: the providers switched on, for the sign-in page's buttons (decision 0095) |

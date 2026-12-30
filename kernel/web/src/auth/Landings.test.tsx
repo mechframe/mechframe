@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +12,8 @@ beforeAll(async () => {
 });
 
 function at(router: ReturnType<typeof renderApp>["router"]) {
-  return router.state.location.pathname + router.state.location.search;
+  const { pathname, search, hash } = router.state.location;
+  return pathname + search + hash;
 }
 
 const LANDINGS = [
@@ -26,7 +27,7 @@ describe("a landing from mail", () => {
   for (const landing of LANDINGS) {
     it(`${landing.path} takes the token out of the address, acts only on the press, and says it's done`, async () => {
       const { fetch, sent } = routedFetch({ [`POST ${landing.api}`]: { status: 200, body: { status: "done" } } });
-      const { router } = renderApp({ path: `${landing.path}?token=t-123&from=mail` });
+      const { router } = renderApp({ path: `${landing.path}?from=mail#token=t-123` });
       expect(await screen.findByRole("heading", { level: 1, name: landing.heading })).toBeInTheDocument();
       await waitFor(() => {
         expect(at(router)).toBe(`${landing.path}?from=mail`);
@@ -38,13 +39,50 @@ describe("a landing from mail", () => {
     });
   }
 
+  it("reads a link mailed before decision 0147, its token in the query, and takes that out too", async () => {
+    for (const landing of LANDINGS) {
+      const { sent } = routedFetch({ [`POST ${landing.api}`]: { status: 200, body: { status: "done" } } });
+      const { router, unmount } = renderApp({ path: `${landing.path}?token=t-old&from=mail` });
+      await userEvent.click(await screen.findByRole("button", { name: landing.button }));
+      await screen.findByRole("heading", { level: 1, name: landing.done });
+      expect(await sent[0]?.clone().json()).toEqual({ token: "t-old" });
+      expect(at(router)).toBe(`${landing.path}?from=mail`);
+      unmount();
+    }
+  });
+
+  it("starts again for a newer link opened over it: a new `#` alone loads no page", async () => {
+    let tries = 0;
+    const { sent } = routedFetch({
+      "POST /api/auth/verify-email": () => {
+        tries += 1;
+        return tries === 1 ? problem(400, "auth.token_invalid") : { status: 200, body: { status: "verified" } };
+      },
+    });
+    const { router } = renderApp({ path: "/auth/verify#token=old" });
+    await userEvent.click(await screen.findByRole("button", { name: "Confirm my email" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This link was used already");
+    await act(() => router.navigate("/auth/verify#token=new"));
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+    expect(at(router)).toBe("/auth/verify");
+    await userEvent.click(screen.getByRole("button", { name: "Confirm my email" }));
+    await screen.findByRole("heading", { level: 1, name: "Email confirmed" });
+    const posts = sent.filter((request) => request.method === "POST");
+    expect(await Promise.all(posts.map((request) => request.clone().json()))).toEqual([{ token: "old" }, { token: "new" }]);
+    // And from its done page, a third link asks again.
+    await act(() => router.navigate("/auth/verify#token=newest"));
+    expect(await screen.findByRole("button", { name: "Confirm my email" })).toBeEnabled();
+  });
+
   it("reads the session again after a confirmation, so the account shows it as it is now (CodeRabbit on #83)", async () => {
     for (const landing of LANDINGS.slice(0, 2)) {
       const { sent } = routedFetch({
         [`POST ${landing.api}`]: { status: 200, body: { status: "done" } },
         "GET /api/auth/session": { status: 200, body: { user: testUser({ verified: true }) } },
       });
-      const { unmount } = renderApp({ path: `${landing.path}?token=t`, session: testUser({ verified: false }) });
+      const { unmount } = renderApp({ path: `${landing.path}#token=t`, session: testUser({ verified: false }) });
       await userEvent.click(await screen.findByRole("button", { name: landing.button }));
       await screen.findByRole("heading", { level: 1, name: landing.done });
       const paths = sent.map((request) => `${request.method} ${new URL(request.url).pathname}`);
@@ -72,7 +110,7 @@ describe("a landing from mail", () => {
       }
       return Promise.resolve(answer(true));
     });
-    const { queryClient } = renderApp({ path: "/auth/verify?token=t", session: testUser({ verified: false }) });
+    const { queryClient } = renderApp({ path: "/auth/verify#token=t", session: testUser({ verified: false }) });
     void queryClient.refetchQueries({ queryKey: SESSION_KEY }); // a read on its way, from before the confirmation
     await userEvent.click(await screen.findByRole("button", { name: "Confirm my email" }));
     await screen.findByRole("heading", { level: 1, name: "Email confirmed" });
@@ -86,7 +124,7 @@ describe("a landing from mail", () => {
       "POST /api/auth/verify-email": { status: 200, body: { status: "verified" } },
       "GET /api/auth/session": problem(503, "kernel.busy"),
     });
-    const { queryClient } = renderApp({ path: "/auth/verify?token=t", session: testUser({ verified: false }) });
+    const { queryClient } = renderApp({ path: "/auth/verify#token=t", session: testUser({ verified: false }) });
     await userEvent.click(await screen.findByRole("button", { name: "Confirm my email" }));
     await screen.findByRole("heading", { level: 1, name: "Email confirmed" });
     expect(queryClient.getQueryState(SESSION_KEY)?.isInvalidated).toBe(true);
@@ -94,7 +132,7 @@ describe("a landing from mail", () => {
 
   it("says a used or old link", async () => {
     routedFetch({ "POST /api/auth/verify-email": problem(400, "auth.token_invalid") });
-    renderApp({ path: "/auth/verify?token=old" });
+    renderApp({ path: "/auth/verify#token=old" });
     await userEvent.click(await screen.findByRole("button", { name: "Confirm my email" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This link was used already, or it's more than a day old.");
   });
@@ -110,7 +148,7 @@ describe("a landing from mail", () => {
       "POST /api/auth/verify-email": { status: 200, body: { status: "verified" } },
       "GET /api/auth/session": { status: 200, body: { user: testUser({ verified: true }) } },
     });
-    renderApp({ path: "/auth/verify?token=t", session: testUser({ verified: false }) });
+    renderApp({ path: "/auth/verify#token=t", session: testUser({ verified: false }) });
     await userEvent.click(await screen.findByRole("button", { name: "Confirm my email" }));
     expect(await screen.findByRole("link", { name: "Go to your account" })).toHaveAttribute("href", "/account");
   });
@@ -122,7 +160,7 @@ describe("choosing a new password", () => {
       "POST /api/auth/password/reset": { status: 200, body: { status: "password_reset" } },
       "GET /api/auth/session": { status: 200, body: { user: null } },
     });
-    renderApp({ path: "/auth/reset?token=r-1" });
+    renderApp({ path: "/auth/reset#token=r-1" });
     await userEvent.type(await screen.findByLabelText("New password"), "copper heron valley");
     await userEvent.click(screen.getByRole("button", { name: "Save password" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Password saved" })).toBeInTheDocument();
@@ -138,7 +176,7 @@ describe("choosing a new password", () => {
         return tries === 1 ? problem(422, "auth.password_rejected") : problem(400, "auth.token_invalid");
       },
     });
-    renderApp({ path: "/auth/reset?token=r-1" });
+    renderApp({ path: "/auth/reset#token=r-1" });
     await userEvent.type(await screen.findByLabelText("New password"), "short");
     await userEvent.click(screen.getByRole("button", { name: "Save password" }));
     expect(screen.getByLabelText("New password")).toHaveAccessibleDescription(expect.stringContaining("Use at least 12 characters.") as string);
@@ -155,11 +193,11 @@ describe("choosing a new password", () => {
 
 describe("a landing that ends every session", () => {
   for (const landing of [
-    { path: "/auth/reset?token=t", api: "/api/auth/password/reset", fill: true, button: "Save password" },
-    { path: "/auth/email/undo?token=t", api: "/api/auth/email/undo", fill: false, button: "Put my old email back" },
-    { path: "/auth/second-factor/undo?token=t", api: "/api/auth/second-factor/undo", fill: false, button: "Remove it" },
+    { path: "/auth/reset#token=t", api: "/api/auth/password/reset", fill: true, button: "Save password" },
+    { path: "/auth/email/undo#token=t", api: "/api/auth/email/undo", fill: false, button: "Put my old email back" },
+    { path: "/auth/second-factor/undo#token=t", api: "/api/auth/second-factor/undo", fill: false, button: "Remove it" },
   ]) {
-    it(`${landing.path.split("?")[0] ?? ""} shows this browser signed out too, so Sign in opens the form (Codex on #83)`, async () => {
+    it(`${landing.path.split("#")[0] ?? ""} shows this browser signed out too, so Sign in opens the form (Codex on #83)`, async () => {
       routedFetch({
         [`POST ${landing.api}`]: { status: 200, body: { status: "done" } },
         "GET /api/auth/session": { status: 200, body: { user: null } },
@@ -184,7 +222,7 @@ describe("a landing whose session check fails", () => {
         return reads === 1 ? problem(503, "kernel.busy") : { status: 200, body: { user: null } };
       },
     });
-    const { router } = renderApp({ path: "/auth/reset?token=t", session: testUser() });
+    const { router } = renderApp({ path: "/auth/reset#token=t", session: testUser() });
     await userEvent.type(await screen.findByLabelText("New password"), "copper heron valley");
     await userEvent.click(screen.getByRole("button", { name: "Save password" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Password saved" })).toBeInTheDocument();
@@ -205,7 +243,7 @@ describe("a landing whose session check fails", () => {
         return reads === 1 ? problem(503, "kernel.busy") : { status: 200, body: { user: testUser({ verified: true }) } };
       },
     });
-    const { queryClient } = renderApp({ path: "/auth/verify?token=t", session: testUser({ verified: false }) });
+    const { queryClient } = renderApp({ path: "/auth/verify#token=t", session: testUser({ verified: false }) });
     await userEvent.click(await screen.findByRole("button", { name: "Confirm my email" }));
     expect(await screen.findByText("This browser's sign-in couldn't be checked just now.")).toBeInTheDocument();
     expect(queryClient.getQueryData<SessionUser>(SESSION_KEY)?.verified).toBe(false);
@@ -220,7 +258,7 @@ describe("a landing whose session check fails", () => {
       "POST /api/auth/email/undo": { status: 200, body: { status: "email_restored" } },
       "GET /api/auth/session": { status: 200, body: { user: testUser({ email: "other@mechframe.test" }) } },
     });
-    const { queryClient } = renderApp({ path: "/auth/email/undo?token=t", session: testUser() });
+    const { queryClient } = renderApp({ path: "/auth/email/undo#token=t", session: testUser() });
     await userEvent.click(await screen.findByRole("button", { name: "Put my old email back" }));
     await screen.findByRole("heading", { level: 1, name: "Old email back" });
     expect(queryClient.getQueryData<SessionUser>(SESSION_KEY)?.email).toBe("other@mechframe.test");
@@ -231,7 +269,7 @@ describe("a landing whose session check fails", () => {
 describe("signing in by link", () => {
   it("signs in on the press and goes home", async () => {
     const { fetch } = routedFetch({ "POST /api/auth/link/confirm": { status: 200, body: { status: "signed_in", user: testUser() } } });
-    const { router } = renderApp({ path: "/auth/link?token=l-1" });
+    const { router } = renderApp({ path: "/auth/link#token=l-1" });
     expect(await screen.findByRole("heading", { level: 1, name: "Sign in here?" })).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Sign me in" }));
@@ -245,7 +283,7 @@ describe("signing in by link", () => {
       "POST /api/auth/link/confirm": { status: 200, body: { status: "second_factor", challenge: "c", methods: ["totp"] } },
       "POST /api/auth/sign-in/second-factor": problem(401, "auth.challenge_ended"),
     });
-    renderApp({ path: "/auth/link?token=l-1" });
+    renderApp({ path: "/auth/link#token=l-1" });
     await userEvent.click(await screen.findByRole("button", { name: "Sign me in" }));
     await userEvent.type(await screen.findByLabelText("Code from your app"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -254,7 +292,7 @@ describe("signing in by link", () => {
 
   it("says a used link", async () => {
     routedFetch({ "POST /api/auth/link/confirm": problem(401, "auth.invalid_link") });
-    renderApp({ path: "/auth/link?token=l-1" });
+    renderApp({ path: "/auth/link#token=l-1" });
     await userEvent.click(await screen.findByRole("button", { name: "Sign me in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This link was used already");
   });
@@ -296,7 +334,7 @@ describe("accepting an invite (decision 0099)", () => {
 
   it("shows whose it is and the role, takes a password, and hands the address to sign in", async () => {
     const { sent } = routedFetch({ ...SIGNED_OUT, [READ]: OFFER, [ACCEPT]: { status: 200, body: { status: "invite_accepted" } } });
-    const { router } = renderApp({ path: "/auth/invite?token=i-1" });
+    const { router } = renderApp({ path: "/auth/invite#token=i-1" });
     const address = await screen.findByLabelText("Email");
     // The page opening isn't a step the person took, so its heading is left unringed.
     expect(screen.getByRole("heading", { level: 1, name: "You're invited" })).not.toHaveFocus();
@@ -325,10 +363,24 @@ describe("accepting an invite (decision 0099)", () => {
 
   it("says one that's used, revoked or old is over, and asks for nothing", async () => {
     routedFetch({ [READ]: problem(400, "auth.token_invalid") });
-    renderApp({ path: "/auth/invite?token=old" });
+    renderApp({ path: "/auth/invite#token=old" });
     expect(await screen.findByRole("heading", { level: 1, name: "This invite is over" })).toBeInTheDocument();
     expect(screen.getByText(/Ask whoever invited you for a new one/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  it("reads the same link again when it's opened over itself, in case it was taken back since", async () => {
+    let reads = 0;
+    routedFetch({
+      [READ]: () => {
+        reads += 1;
+        return reads === 1 ? OFFER : problem(400, "auth.token_invalid");
+      },
+    });
+    const { router } = renderApp({ path: "/auth/invite#token=i-1" });
+    await screen.findByRole("heading", { level: 1, name: "You're invited" });
+    await act(() => router.navigate("/auth/invite#token=i-1"));
+    expect(await screen.findByRole("heading", { level: 1, name: "This invite is over" })).toBeInTheDocument();
   });
 
   it("says a link without its code, and asks the server nothing", async () => {
@@ -341,7 +393,7 @@ describe("accepting an invite (decision 0099)", () => {
   it("offers another try when it can't be read", async () => {
     let tries = 0;
     routedFetch({ [READ]: () => (++tries === 1 ? problem(503, "kernel.busy") : OFFER) });
-    renderApp({ path: "/auth/invite?token=i-1" });
+    renderApp({ path: "/auth/invite#token=i-1" });
     await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { level: 1, name: "You're invited" })).toBeInTheDocument();
   });
@@ -355,7 +407,7 @@ describe("accepting an invite (decision 0099)", () => {
         return tries === 1 ? problem(422, "auth.password_rejected") : problem(400, "auth.token_invalid");
       },
     });
-    renderApp({ path: "/auth/invite?token=i-1" });
+    renderApp({ path: "/auth/invite#token=i-1" });
     await userEvent.type(await screen.findByLabelText("Password"), "short");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(expect.stringContaining("Use at least 12 characters.") as string);
@@ -372,7 +424,7 @@ describe("accepting an invite (decision 0099)", () => {
   // The form goes: pressed again it could only fail again (VM Website's IV5).
   const taken = async (session?: ReturnType<typeof testUser>) => {
     routedFetch({ ...(session ? {} : SIGNED_OUT), [READ]: OFFER, [ACCEPT]: problem(409, "auth.invite_has_account") });
-    const { router } = renderApp({ path: "/auth/invite?token=i-1", ...(session ? { session } : {}) });
+    const { router } = renderApp({ path: "/auth/invite#token=i-1", ...(session ? { session } : {}) });
     await userEvent.type(await screen.findByLabelText("Password"), "copper heron valley");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByRole("heading", { level: 1, name: "You have an account" })).toHaveFocus();
@@ -413,7 +465,7 @@ describe("accepting an invite (decision 0099)", () => {
   it("tells someone signed in as another person to sign out first, as signing in would only send them home", async () => {
     const me = testUser({ email: "me@site.test" });
     routedFetch({ [READ]: OFFER, [ACCEPT]: { status: 200, body: { status: "invite_accepted" } }, "GET /api/auth/session": { status: 200, body: { user: me } } });
-    renderApp({ path: "/auth/invite?token=i-1", session: me });
+    renderApp({ path: "/auth/invite#token=i-1", session: me });
     await userEvent.type(await screen.findByLabelText("Password"), "copper heron valley");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByText(/You're signed in as me@site\.test in this browser/)).toBeInTheDocument();
