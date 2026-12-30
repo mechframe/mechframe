@@ -75,7 +75,8 @@ class Stop(Exception):
 
 
 def git(folder: Path, *args: str) -> str:
-    """A Git command's output in `folder`. Raises Stop with what Git said."""
+    """A Git command's output in `folder`, but for the line's end. The start is kept: a status
+    line opens with a space. Raises Stop with what Git said."""
     ran = subprocess.run(  # noqa: S603  (Git itself, on the site's own repository)
         ["git", "-C", str(folder), *args],  # noqa: S607
         capture_output=True,
@@ -83,7 +84,7 @@ def git(folder: Path, *args: str) -> str:
     )
     if ran.returncode != 0:
         raise Stop(f"git {args[0]} failed: {ran.stderr.strip() or ran.stdout.strip()}")
-    return ran.stdout.strip()
+    return ran.stdout.rstrip()
 
 
 def _commit(folder: Path, message: str) -> str:

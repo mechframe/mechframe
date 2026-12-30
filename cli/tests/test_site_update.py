@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from mechframe import upgrade
 from tools import site_update
 from tools.site_issue import Note
 from tools.site_pages import HEALTH, HOME, WallError
@@ -286,6 +287,22 @@ def test_a_migration_that_removes_data_is_taken_by_hand(
 def test_the_sites_own_workflows_are_changed_by_hand(site: Path, repo: Path, issue: Issue) -> None:
     write(repo / "templates/site/.github/workflows/ci.yml", "name: CI\n")
     commit(repo, "the site's checks")
+    assert not take(site, repo, issue).go
+    assert issue.state == "hand"
+    assert "GitHub doesn't let a workflow change those" in issue.says
+
+
+def test_a_workflow_the_site_already_has_is_changed_by_hand_too(
+    site: Path, repo: Path, issue: Issue
+) -> None:
+    write(repo / "templates/site/.github/workflows/ci.yml", "name: CI\n")
+    commit(repo, "the site's checks")
+    upgrade.run(site, (upgrade.ALL,), root=repo, ref="HEAD")
+    commit(site, "taken by hand")
+    git(site, "push", "-q", "origin", "main")
+    # The first thing Git lists, and a change to a file and not a new one: ` M .github/...`.
+    write(repo / "templates/site/.github/workflows/ci.yml", "name: Checks\n")
+    commit(repo, "the site's checks, renamed")
     assert not take(site, repo, issue).go
     assert issue.state == "hand"
     assert "GitHub doesn't let a workflow change those" in issue.says
