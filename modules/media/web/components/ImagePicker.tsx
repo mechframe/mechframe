@@ -92,8 +92,15 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
     >
       {leaving ? (
         <div role="alert" className="mf-media-describe">
-          <p>Your alt text isn&apos;t saved. Leave it?</p>
-          <div className="mf-media-actions">
+          <p className="mf-dialog-lead">Your alt text isn&apos;t saved. Leave it?</p>
+          <div className="mf-dialog-actions">
+            <Button
+              onClick={() => {
+                setLeaving(null);
+              }}
+            >
+              Keep writing
+            </Button>
             <Button
               variant="primary"
               onClick={() => {
@@ -104,13 +111,6 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
               }}
             >
               Leave it
-            </Button>
-            <Button
-              onClick={() => {
-                setLeaving(null);
-              }}
-            >
-              Keep writing
             </Button>
           </div>
         </div>
@@ -298,12 +298,12 @@ function DescribeFirst({ image, hidden, onDirty, onDone, onBack }: DescribeProps
           change({ decorative: on });
         }}
       />
-      <div className="mf-media-actions">
-        <Button variant="primary" type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Place it"}
-        </Button>
+      <div className="mf-dialog-actions">
         <Button onClick={onBack} disabled={saving}>
           Back to the library
+        </Button>
+        <Button variant="primary" type="submit" disabled={saving}>
+          {saving ? "Saving…" : "Place it"}
         </Button>
       </div>
     </form>

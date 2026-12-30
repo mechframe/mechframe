@@ -225,6 +225,10 @@ describe("the Moderation queue", () => {
     await userEvent.click(list.getByRole("button", { name: "Ban" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Ban Moya Brown?" }));
     expect(dialog.getByText("They're signed out everywhere and can't sign in again until an admin restores them.")).toBeInTheDocument();
+    // As every other dialog's: the way back first, then what it does, together at the right.
+    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    expect(cancel.nextElementSibling).toBe(dialog.getByRole("button", { name: "Ban" }));
+    expect(cancel.parentElement).toHaveClass("mf-dialog-actions");
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -305,6 +309,10 @@ describe("the Moderation queue", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Filters" }));
     const words = await dialog.findByRole("textbox", { name: /Blocked words/ });
     expect(words).toHaveValue("scam");
+    // As every other dialog's: the way back first, then what it does, together at the right.
+    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    expect(cancel.nextElementSibling).toBe(dialog.getByRole("button", { name: "Save" }));
+    expect(cancel.parentElement).toHaveClass("mf-dialog-actions");
     await userEvent.type(words, "{Enter}{Enter}  fake tickets ");
     await userEvent.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => {

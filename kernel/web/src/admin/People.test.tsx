@@ -228,6 +228,8 @@ describe("a person's roles", () => {
     expect(dialog.getByRole("switch", { name: /^Jobs crew/ })).toBeDisabled();
     expect(dialog.getByRole("switch", { name: /^Editor/ })).toBeChecked();
     expect(dialog.getByRole("button", { name: "Save roles" })).toBeDisabled();
+    // As every other dialog's: the way back first, then what it does, together at the right.
+    expect(dialog.getByRole("button", { name: "Cancel" }).nextElementSibling).toBe(dialog.getByRole("button", { name: "Save roles" }));
     await userEvent.click(dialog.getByRole("switch", { name: /^Member/ }));
     await userEvent.click(dialog.getByRole("button", { name: "Save roles" }));
     await waitFor(() => {

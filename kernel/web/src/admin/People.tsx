@@ -219,14 +219,14 @@ function PersonDialog({ person, roles, canAssign, onClose }: { person: Person; r
         </>
       ) : null}
       <div className="mf-dialog-actions">
+        <Button disabled={busy} onClick={close}>
+          {canAssign ? "Cancel" : "Close"}
+        </Button>
         {canAssign ? (
           <Button variant="primary" disabled={busy || same} onClick={() => void saveRoles()}>
             Save roles
           </Button>
         ) : null}
-        <Button disabled={busy} onClick={close}>
-          {canAssign ? "Cancel" : "Close"}
-        </Button>
       </div>
     </Dialog>
   );

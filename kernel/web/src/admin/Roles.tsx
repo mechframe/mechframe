@@ -270,11 +270,11 @@ function RoleEditor({
           </p>
         ) : null}
         <div className="mf-dialog-actions">
-          <Button type="submit" variant="primary" disabled={busy}>
-            {role ? "Save role" : "Make role"}
-          </Button>
           <Button disabled={busy} onClick={close}>
             Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {role ? "Save role" : "Make role"}
           </Button>
         </div>
         {role ? (
@@ -288,15 +288,15 @@ function RoleEditor({
               <>
                 <p className="mf-role-delete-note">Delete {role.name}? This can't be undone.</p>
                 <div className="mf-dialog-actions">
-                  <Button disabled={busy} onClick={() => void remove()}>
-                    Delete {role.name}
-                  </Button>
                   <Button
                     onClick={() => {
                       setDeleting(false);
                     }}
                   >
                     Keep it
+                  </Button>
+                  <Button disabled={busy} onClick={() => void remove()}>
+                    Delete {role.name}
                   </Button>
                 </div>
               </>

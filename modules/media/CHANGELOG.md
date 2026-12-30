@@ -1,5 +1,11 @@
 # Changelog: media
 
+## 0.2.19
+
+- Changed: the image picker's last two pairs of buttons stand as the other modules' dialogs do, at the right with the way back first: Back to the library, then Place it, and in "Your alt text isn't saved", Keep writing, then Leave it. They were at the left, the other way round.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: seen failing first.
+
 ## 0.2.18
 
 - Changed: "Your alt text isn't saved" and, on the Video tab, "Your changes aren't saved" have their buttons as the other modules' dialogs do: at the right, Keep editing first, then Leave it. They were at the left, the other way round.

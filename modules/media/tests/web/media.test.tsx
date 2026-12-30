@@ -327,8 +327,15 @@ describe("unsaved alt text (CodeRabbit on #116)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "door.png, 1000 × 600" }));
     await userEvent.type(screen.getByRole("textbox", { name: /Alt text/ }), "A red");
 
-    await userEvent.click(screen.getByRole("button", { name: "Back to the library" }));
+    // As the other modules' dialogs: the way back first, then what it does, together at the right.
+    const back = screen.getByRole("button", { name: "Back to the library" });
+    expect(back.nextElementSibling).toBe(screen.getByRole("button", { name: "Place it" }));
+    expect(back.parentElement).toHaveClass("mf-dialog-actions");
+    await userEvent.click(back);
     expect(screen.getByText("Your alt text isn't saved. Leave it?")).toBeInTheDocument();
+    const keep = screen.getByRole("button", { name: "Keep writing" });
+    expect(keep.nextElementSibling).toBe(screen.getByRole("button", { name: "Leave it" }));
+    expect(keep.parentElement).toHaveClass("mf-dialog-actions");
     await userEvent.click(screen.getByRole("button", { name: "Keep writing" }));
     expect(screen.getByRole("textbox", { name: /Alt text/ })).toHaveValue("A red");
 

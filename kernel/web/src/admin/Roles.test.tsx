@@ -98,6 +98,8 @@ describe("a new role", () => {
     expect(dialog.getByRole("switch", { name: /^Retry and discard/ })).toBeDisabled();
     expect(dialog.getByText("kernel.jobs.manage: you don't hold this one.")).toBeInTheDocument();
     await userEvent.click(dialog.getByRole("switch", { name: /^See and edit/ }));
+    // As every other dialog's: the way back first, then what it does, together at the right.
+    expect(dialog.getByRole("button", { name: "Cancel" }).nextElementSibling).toBe(dialog.getByRole("button", { name: "Make role" }));
     await userEvent.click(dialog.getByRole("button", { name: "Make role" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -207,6 +209,9 @@ describe("the site's own role", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Edit Crew" }));
     await userEvent.click(dialog.getByRole("button", { name: "Delete role" }));
     expect(dialog.getByText("Delete Crew? This can't be undone.")).toBeInTheDocument();
+    // Its two buttons stand as the dialog's own do: the way back first.
+    expect(dialog.getByRole("button", { name: "Keep it" }).nextElementSibling).toBe(dialog.getByRole("button", { name: "Delete Crew" }));
+    expect(dialog.getByRole("button", { name: "Cancel" }).nextElementSibling).toBe(dialog.getByRole("button", { name: "Save role" }));
     await userEvent.click(dialog.getByRole("button", { name: "Delete Crew" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();

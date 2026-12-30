@@ -129,13 +129,13 @@ type BanDialogProps = {
 function BanDialog({ name, onBan, onClose, busy, returnTo }: BanDialogProps) {
   return (
     <Dialog title={`Ban ${name}?`} onClose={onClose} returnTo={returnTo}>
-      <p className="mf-moderation-ask">They&apos;re signed out everywhere and can&apos;t sign in again until an admin restores them.</p>
-      <div className="mf-moderation-actions">
-        <Button variant="primary" disabled={busy} onClick={onBan}>
-          Ban
-        </Button>
+      <p className="mf-dialog-lead">They&apos;re signed out everywhere and can&apos;t sign in again until an admin restores them.</p>
+      <div className="mf-dialog-actions">
         <Button disabled={busy} onClick={onClose}>
           Cancel
+        </Button>
+        <Button variant="primary" disabled={busy} onClick={onBan}>
+          Ban
         </Button>
       </div>
     </Dialog>
@@ -380,11 +380,11 @@ function FiltersDialog({ onClose }: { onClose: () => void }) {
               }}
             />
           </Field>
-          <div className="mf-moderation-actions">
+          <div className="mf-dialog-actions">
+            <Button onClick={onClose}>Cancel</Button>
             <Button ref={save} type="submit" variant="primary" disabled={form.saving || !form.dirty}>
               Save
             </Button>
-            <Button onClick={onClose}>Cancel</Button>
           </div>
         </form>
       )}
