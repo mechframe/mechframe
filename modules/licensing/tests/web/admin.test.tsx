@@ -503,6 +503,44 @@ describe("Agreements", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
+  it("keeps what's typed since when the list can't be read again after a new one is made", async () => {
+    let made = false;
+    const saving = held({ status: 200, body: agreement({ key: "film-use", active: false, body: "Words." }) });
+    routed({
+      [`GET ${TEMPLATES}`]: () => (made ? problem(503, "kernel.unavailable", "The site is busy.") : templates()),
+      [`PUT ${TEMPLATES}/film-use`]: async () => {
+        const answer = await saving.when();
+        made = true;
+        return answer;
+      },
+    });
+    const { router } = open("/admin/licensing/agreements/new");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), "Film use");
+    const words = screen.getByRole("textbox", { name: "The agreement's words" });
+    await userEvent.type(words, "Words.");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.type(words, " More.");
+    act(() => {
+      saving.go();
+    });
+    // Said only once the page is drawn at its own address, from the list.
+    expect(await screen.findByText("Not in use", undefined, { timeout: 10_000 })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/licensing/agreements/film-use");
+    expect(screen.getByRole("textbox", { name: "The agreement's words" })).toHaveValue("Words. More.");
+  }, 20_000);
+
+  it("offers to put the newest in use again when someone went back to an older one", async () => {
+    let back = false;
+    routed({ [`GET ${TEMPLATES}`]: () => templates([agreement({ active: back }), agreement({ version: 2, active: !back })]) });
+    const { queryClient } = open("/admin/licensing/agreements/lease");
+    expect(await screen.findByText("Version 2 in use")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Put version 2 in use" })).not.toBeInTheDocument();
+    back = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: ["get", TEMPLATES] }));
+    expect(await screen.findByText("Version 1 in use")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Put version 2 in use" })).toBeEnabled();
+  });
+
   it("keeps yours beside someone else's version until you choose", async () => {
     let saves = 0;
     const theirs = agreement({ version: 2, active: false, body: "Theirs." });

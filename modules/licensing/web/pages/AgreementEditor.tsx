@@ -70,6 +70,7 @@ export default function AgreementEditor() {
   );
 }
 
+type TemplateList = { items: Agreement[]; fields: AgreementField[] };
 type EditorProps = { row: AgreementRow | null; taken: readonly string[]; fields: readonly AgreementField[]; onMade: (key: string) => void };
 
 function Editor({ row, taken, fields, onMade }: EditorProps) {
@@ -102,7 +103,17 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
   }
   const marks = lawyerMarks(body);
   const title = base ? agreementName(base.key) : "New agreement";
-  const ready = base !== null && !base.active;
+  // Whether it's in use is the list's to say: someone may have put another version in use since.
+  const ready = base !== null && row?.active?.version !== base.version;
+
+  /** A version just saved or put in use, in the list at once: the read after it may fail, and this page is drawn from the list. */
+  function keep(data: Agreement) {
+    queryClient.setQueryData<TemplateList>(["get", TEMPLATES, {}], (now) => {
+      if (!now) return now;
+      const others = now.items.filter((each) => !(each.key === data.key && each.version === data.version));
+      return { ...now, items: [...others.map((each) => (data.active && each.key === data.key ? { ...each, active: false } : each)), data] };
+    });
+  }
 
   async function refresh() {
     await Promise.all([queryClient.invalidateQueries({ queryKey: ["get", TEMPLATES] }), queryClient.invalidateQueries({ queryKey: ["get", STORE] })]);
@@ -134,6 +145,7 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
       typed.current = { ...typed.current, base: data, body: words };
       setBase(data);
       setBody(words);
+      keep(data);
       await refresh();
       return data;
     } catch (error) {
@@ -164,7 +176,7 @@ function Editor({ row, taken, fields, onMade }: EditorProps) {
   async function activate(version: Agreement) {
     try {
       const { data } = await api.POST("/api/licensing/admin/templates/{key}/{version}/activate", { params: { path: { key: version.key, version: version.version } } });
-      if (data) setBase((now) => (now && now.version === data.version ? data : now));
+      if (data) keep(data);
     } finally {
       setAsking((now) => (now === version ? null : now));
       await refresh();
