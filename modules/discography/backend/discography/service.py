@@ -234,22 +234,39 @@ async def _unique(db: AsyncSession, taken: Any, base: str, fallback: str) -> str
     return slug
 
 
-async def unique_release_slug(db: AsyncSession, base: str, exclude: uuid.UUID | None) -> str:
+async def unique_release_slug(
+    db: AsyncSession, base: str, exclude: uuid.UUID | None, *, moved: bool = False
+) -> str:
+    """The first no other release has; with `moved`, none that sends visitors on
+    to another either."""
+
     def taken(slug: str) -> Any:
         found = select(Release.id).where(Release.slug == slug)
-        return found if exclude is None else found.where(Release.id != exclude)
+        if exclude is not None:
+            found = found.where(Release.id != exclude)
+        return found.union_all(_leaving(slug)) if moved else found
 
     return await _unique(db, taken, base, "release")
 
 
 async def unique_track_slug(
-    db: AsyncSession, release_id: uuid.UUID, base: str, exclude: uuid.UUID | None
+    db: AsyncSession, release: Release, base: str, exclude: uuid.UUID | None, *, moved: bool = False
 ) -> str:
+    """The first no other track of the release has; with `moved`, none that sends
+    visitors on to another either."""
+
     def taken(slug: str) -> Any:
-        found = select(Track.id).where(Track.release_id == release_id, Track.slug == slug)
-        return found if exclude is None else found.where(Track.id != exclude)
+        found = select(Track.id).where(Track.release_id == release.id, Track.slug == slug)
+        if exclude is not None:
+            found = found.where(Track.id != exclude)
+        return found.union_all(_leaving(f"{release.slug}/{slug}")) if moved else found
 
     return await _unique(db, taken, base, "track")
+
+
+def _leaving(path: str) -> Any:
+    """What an address that something left leads to now."""
+    return select(Move.release_id).where(Move.old_path == path)
 
 
 def _taken(slug: str, title: str | None, what: str = "release") -> Problem:
@@ -1394,14 +1411,19 @@ async def publish(
     return release
 
 
+async def _leave_tracks_as_read(db: AsyncSession, release: Release) -> None:
+    """What visitors read of a live release's tracks takes no later save, as the
+    kernel sees to for the release: before it comes down, or is deleted."""
+    if release.status == lifecycle.PUBLISHED:
+        for track in (await tracks_of(db, [release.id]))[release.id]:
+            await revisions.went_live(db, TRACK_TYPE, track.id)
+
+
 async def unpublish(db: AsyncSession, release_id: uuid.UUID, *, by: uuid.UUID | None) -> Release:
     """Back to a draft, and kept one: a single waiting for its stream file stays a draft."""
     release = await get_release(db, release_id, lock=True)
     release.publish_when_ready = False
-    if release.status == lifecycle.PUBLISHED:
-        # What visitors read of its tracks takes no later save, as the kernel sees to for the release.
-        for track in (await tracks_of(db, [release.id]))[release.id]:
-            await revisions.went_live(db, TRACK_TYPE, track.id)
+    await _leave_tracks_as_read(db, release)
     await lifecycle.unpublish(db, release)
     audit.record(db, "discography.release.unpublished", actor=by, target=(CONTENT_TYPE, release.id))
     return release
@@ -1427,6 +1449,7 @@ async def remove_release(db: AsyncSession, release_id: uuid.UUID, *, by: uuid.UU
     gone wait until it's let go (`discography.revisions`)."""
     release = await get_release(db, release_id, lock=True)
     slug = release.slug
+    await _leave_tracks_as_read(db, release)
     await revisions.trash(db, CONTENT_TYPE, release_id, by=by)
     await db.delete(release)
     await db.flush()
@@ -1505,7 +1528,7 @@ async def create_track(
         release_id=release.id,
         position=await _next_position(db, release.id),
         title=title,
-        slug=await unique_track_slug(db, release.id, slug_for(title), None),
+        slug=await unique_track_slug(db, release, slug_for(title), None),
         soundcloud_url=link,
         soundcloud_kind=kind,
         audio_state="none",
@@ -1698,7 +1721,7 @@ async def _uploaded_track(
         release_id=release.id,
         position=await _next_position(db, release.id),
         title=title,
-        slug=await unique_track_slug(db, release.id, slug_for(title), None),
+        slug=await unique_track_slug(db, release, slug_for(title), None),
         audio_state="none",
         created_at=now,
         updated_at=now,
@@ -1729,7 +1752,7 @@ async def title_from_tags(
     track.title = said
     old_slug = track.slug
     if old_slug == named["slug"]:
-        track.slug = await unique_track_slug(db, release.id, slug_for(said), track.id)
+        track.slug = await unique_track_slug(db, release, slug_for(said), track.id)
     await _flushed(db, track.slug, "track")
     if track.slug != old_slug:
         await db.execute(delete(Move).where(Move.old_path == f"{release.slug}/{track.slug}"))
