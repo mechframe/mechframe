@@ -125,12 +125,19 @@ class Recipe:
     filled: Callable[[Things, Fields], Awaitable[Fields]] | None = None
     #: Where it's made, when that isn't its list.
     made_at: Callable[[Things], Awaitable[str]] | None = None
+    #: The place of the site's one is kept at, for a type that has one a place: `<list>/<place>`
+    #: saves it whole, the first time too, and deletes it, and its list reads it.
+    place: str | None = None
     #: How it goes on the site, to be deleted there: `<list>/<id>/publish`, or a save of `shown`;
     #: None for one that isn't: a song has no draft of its own, and only a draft of a dish is
     #: deleted. Their modules' own tests have the rest.
     shows: Literal["publish", "shown"] | None = "publish"
     #: Fields of its answer, at any depth, that a restored thing may read otherwise.
     also_moves: frozenset[str] = field(default_factory=frozenset)
+
+    def one(self, ident: str) -> str:
+        """Its address in the admin's API."""
+        return f"{self.list}/{self.place or ident}"
 
 
 def _word() -> str:
@@ -406,6 +413,74 @@ async def _on_a_release(things: Things) -> str:
     return f"/api/discography/admin/releases/{await things.release()}/tracks"
 
 
+async def _episode(things: Things) -> Fields:
+    return {
+        "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "title": "Banana bread",
+        "slug": f"episode-{_word()}",
+        "date": "2026-11-02",
+        "summary": "One bowl, one pan.",
+        "about": await things.file(),
+        "image_id": await things.image(),
+    }
+
+
+async def _episode_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "video_url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+        "title": "Banana bread, again",
+        "slug": f"episode-{_word()}",
+        "date": "2026-12-14",
+        "summary": "",
+        "about": None,
+        "image_id": None,
+    }
+
+
+async def _picker(things: Things) -> Fields:
+    return {
+        "title": "Pick your base",
+        "lead": "The filling stays the same.",
+        "choices": [
+            {
+                "name": "Oat base",
+                "picture": {"image_id": await things.image()},
+                "color": "mint",
+                "notes": [{"heading": "What changes", "text": "Oats in place of wheat."}],
+                "allergens": {"heading": "Allergens", "text": "Contains oats and sesame."},
+                "about": {**await things.file(), "seen": None},
+            },
+            {
+                "name": "Rye base",
+                "picture": {"render": "tart"},
+                "color": None,
+                "notes": [],
+                "allergens": {"heading": "", "text": "Contains rye."},
+                "about": None,
+            },
+        ],
+    }
+
+
+async def _picker_changed(things: Things, now: Fields) -> Fields:
+    """The first choice gone, the second changed throughout."""
+    return {
+        "title": "Which base?",
+        "lead": "",
+        "choices": [
+            {
+                "id": now["choices"][1]["id"],
+                "name": "Dark rye base",
+                "picture": {"render": "bowl"},
+                "color": "berry",
+                "notes": [{"heading": "", "text": "Denser."}],
+                "allergens": {"heading": "Allergens", "text": "Contains rye and nuts."},
+                "about": {**await things.file(), "seen": None},
+            }
+        ],
+    }
+
+
 RECIPES: dict[str, Recipe] = {
     "blog.post": Recipe(list="/api/blog/admin/posts", made=_post, changed=_post_changed),
     "dishes.dish": Recipe(
@@ -431,6 +506,12 @@ RECIPES: dict[str, Recipe] = {
         shows=None,
         also_moves=frozenset({"person_id"}),
     ),
+    "episodes.episode": Recipe(
+        list="/api/episodes/admin/episodes",
+        made=_episode,
+        changed=_episode_changed,
+        also_moves=frozenset({"path"}),  # none while it's a draft
+    ),
     "pages.page": Recipe(list="/api/pages/admin/pages", made=_page, changed=_page_changed),
     "portfolio.piece": Recipe(
         list="/api/portfolio/admin/pieces",
@@ -448,6 +529,13 @@ RECIPES: dict[str, Recipe] = {
     ),
     "shop.product": Recipe(
         list="/api/shop/admin/products", made=_product, changed=_product_changed
+    ),
+    "swap-picker.picker": Recipe(
+        list="/api/swap-picker/admin/pickers",
+        place="topping",
+        made=_picker,
+        changed=_picker_changed,
+        shows=None,
     ),
 }
 
@@ -554,23 +642,48 @@ async def _make(
     recipe: Recipe, things: Things, staff: httpx.AsyncClient
 ) -> tuple[str, dict[str, Any]]:
     """One of the type's things, made by `staff`: its id, and how it reads."""
+    if recipe.place is not None:
+        await _save(staff, recipe, recipe.place, 0, await recipe.made(things))
+        first = await _read(staff, recipe, recipe.place)
+        return first["id"], first
     where = await recipe.made_at(things) if recipe.made_at is not None else recipe.list
     made = await staff.post(where, json=await recipe.made(things))
     assert made.status_code == 201, made.text
     ident = made.json()["id"]
-    one = f"{recipe.list}/{ident}"
     if recipe.filled is not None:
         fields = await recipe.filled(things, made.json())
-        now = await _read(staff, one)
-        filled = await staff.patch(one, json={"version": now["version"], **fields})
-        assert filled.status_code == 200, filled.text
-    return ident, await _read(staff, one)
+        now = await _read(staff, recipe, ident)
+        await _save(staff, recipe, ident, now["version"], fields)
+    return ident, await _read(staff, recipe, ident)
 
 
-async def _read(browser: httpx.AsyncClient, one: str) -> dict[str, Any]:
-    found = await browser.get(one)
+async def _save(
+    browser: httpx.AsyncClient, recipe: Recipe, ident: str, version: int, fields: Fields
+) -> None:
+    send = browser.patch if recipe.place is None else browser.put
+    saved = await send(recipe.one(ident), json={"version": version, **fields})
+    assert saved.status_code == 200, saved.text
+
+
+async def _find(browser: httpx.AsyncClient, recipe: Recipe, ident: str) -> dict[str, Any] | None:
+    """The thing as the admin reads it, or None while there's none."""
+    if recipe.place is not None:
+        found = await browser.get(recipe.list)
+        assert found.status_code == 200, found.text
+        [at] = [each for each in found.json()["places"] if each["place"] == recipe.place]
+        kept: dict[str, Any] | None = at["picker"]
+        return kept
+    found = await browser.get(recipe.one(ident))
+    if found.status_code == 404:
+        return None
     assert found.status_code == 200, found.text
     thing: dict[str, Any] = found.json()
+    return thing
+
+
+async def _read(browser: httpx.AsyncClient, recipe: Recipe, ident: str) -> dict[str, Any]:
+    thing = await _find(browser, recipe, ident)
+    assert thing is not None
     return thing
 
 
@@ -604,13 +717,12 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     staff, other = await browsers.signed_in(), await browsers.signed_in()
     things = Things(database, staff)
     ident, first = await _make(recipe, things, staff)
-    one = f"{recipe.list}/{ident}"
+    one = recipe.one(ident)
 
     # Somebody else's save is a version of its own, and shows what it changed.
     change = await recipe.changed(things, first)
-    saved = await other.patch(one, json={"version": first["version"], **change})
-    assert saved.status_code == 200, saved.text
-    second = await _read(staff, one)
+    await _save(other, recipe, ident, first["version"], change)
+    second = await _read(staff, recipe, ident)
     params = {"type": kind, "id": ident}
     listed = (await staff.get(REVISIONS, params=params)).json()
     assert [each["now"] for each in listed["items"]] == [True, False]
@@ -626,7 +738,7 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     back = await staff.post(f"{REVISIONS}/{older}/restore", json={"version": second["version"]})
     assert back.status_code == 200, back.text
     assert back.json()["left_out"] == []
-    third = await _read(staff, one)
+    third = await _read(staff, recipe, ident)
     assert back.json()["version"] == third["version"] > second["version"]
     assert but(third) == but(first)
     undone = await staff.get(f"{REVISIONS}/{newer}")
@@ -642,16 +754,16 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
         state, on, off = ("shown",), True, False
         live = await staff.patch(one, json={"version": third["version"], "shown": True})
         assert live.status_code == 200, live.text
-    was = await _read(staff, one)
+    was = await _read(staff, recipe, ident)
     gone = await staff.delete(one)
     assert gone.status_code == 204, gone.text
-    assert (await staff.get(one)).status_code == 404
+    assert await _find(staff, recipe, ident) is None
     [held] = await _held(staff, kind, ident)
     restored = await staff.post(f"{TRASH}/{held['id']}/restore")
     assert restored.status_code == 200, restored.text
     assert restored.json()["left_out"] == []
     assert restored.json()["link"].endswith(ident)
-    now = await _read(staff, one)
+    now = await _read(staff, recipe, ident)
     assert now["version"] > was["version"], "an editor left open on it is asked about its save"
     assert but(now, *state) == but(was, *state)
     assert all((was[each], now[each]) == (on, off) for each in state)
@@ -674,7 +786,7 @@ async def test_a_member_sees_no_version_and_no_trash(
     ident, _ = await _make(recipe, Things(database, staff), staff)
     params = {"type": kind, "id": ident}
     [version] = (await staff.get(REVISIONS, params=params)).json()["items"]
-    assert (await staff.delete(f"{recipe.list}/{ident}")).status_code == 204
+    assert (await staff.delete(recipe.one(ident))).status_code == 204
     [held] = await _held(staff, kind, ident)
 
     member = await browsers.signed_in("member")

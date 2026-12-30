@@ -370,7 +370,7 @@ YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded onl
 
 No host variables of its own.
 
-### `episodes` 0.1.1 (experimental)
+### `episodes` 0.1.2 (experimental)
 
 A page for each video a site puts out: its YouTube player, date, summary and what it's about.
 
@@ -517,7 +517,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `buffer_token` | string | blank | A Buffer access token saved in Settings, sealed; it wins over the host's BUFFER_ACCESS_TOKEN |
 
-### `swap-picker` 0.1.1 (experimental)
+### `swap-picker` 0.1.2 (experimental)
 
 A section where a visitor picks a base or a swap; its picture, color, words and allergen line change with it.
 

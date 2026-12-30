@@ -182,6 +182,11 @@ export interface components {
          * @description A picker as its editor shows it.
          */
         AdminPicker: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Place */
             place: string;
             /** Title */

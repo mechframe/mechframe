@@ -314,11 +314,13 @@ async def _document(db: AsyncSession, episode: Episode) -> str | None:
     return found
 
 
-async def test_publishing_shows_it_a_save_updates_it_and_a_delete_leaves_nothing(
+async def test_publishing_shows_it_a_save_updates_it_and_a_delete_takes_it_down(
     db: AsyncSession,
 ) -> None:
     """The kernel indexes it as it's published and unpublished (the contract
-    suite's to see); a save and a delete are the module's."""
+    suite's to see); a save and a delete are the module's. A deleted one's
+    picture stays placed while it may come back from the trash (hook 15,
+    `test_revisions.py`)."""
     image = await make_image(db)
     episode = await make(db, title="Pie", image_id=str(image))
     by = await make_person(db)
@@ -336,7 +338,7 @@ async def test_publishing_shows_it_a_save_updates_it_and_a_delete_leaves_nothing
     await service.remove(db, episode.id, by=by)
     await db.commit()
     assert await _document(db, episode) is None
-    assert await _uses(db, episode) == []
+    assert [each[0] for each in await _uses(db, episode)] == [image]
     with pytest.raises(Problem) as caught:
         await service.get(db, episode.id)
     assert refused(caught) == (404, "episodes.episode_not_found")

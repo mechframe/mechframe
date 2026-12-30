@@ -1,13 +1,13 @@
 // An episode's editor (`dev plans/contracts/episodes.md` §2), one column: the
 // YouTube link with what it found under it, Title, Date, Summary, what it's
 // about, Picture and Address, then Save, Publish or Unpublish (with Schedule),
-// View on the site and Delete. A save someone else got to first asks which to
-// keep (the kit's SaveConflict); leaving with changes asks first (portfolio's
-// editor is the pattern).
+// View on the site, History and Delete, which goes to Trash. A save someone else
+// got to first asks which to keep (the kit's SaveConflict); leaving with changes
+// asks first (portfolio's editor is the pattern).
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { ApiProblem, Button, Dialog, Field, Input, SaveConflict, TextArea, UnsavedDialog, buttonClass, failureWords, useToast, useUnsavedGuard, when, type SettingsConflict } from "@/kernel";
+import { ApiProblem, Button, Dialog, Field, History, Input, SaveConflict, TextArea, UnsavedDialog, buttonClass, failureWords, useToast, useTrashNote, useUnsavedGuard, when, type SettingsConflict } from "@/kernel";
 import { ImagePicker, Picture as Shown, type Image } from "@/modules/media/public";
 
 import { ABOUT, LIST, ONE, PUBLIC_LIST, api, episodePath, useApiQuery, type AdminEpisode, type Picture } from "../api";
@@ -45,6 +45,7 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
   const id = useId();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const choices = useApiQuery("get", ABOUT);
   const [saved, setSaved] = useState<AdminEpisode | null>(episode);
   // A new episode's empty form, today's date in it: leaving it untouched asks nothing.
@@ -188,11 +189,24 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
     took(answered(data), formOf(now));
   }
 
+  /** A version from the episode's History is back: every field as the server has it now. */
+  async function reread(now: AdminEpisode) {
+    const { data } = await api.GET(ONE, { params: { path: { episode_id: now.id } } });
+    const back = answered(data);
+    queryClient.setQueryData(["get", ONE, { params: { path: { episode_id: back.id } } }], back);
+    setSaved(back);
+    setForm(formOf(back));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+    void refresh();
+  }
+
   async function remove(now: AdminEpisode) {
     await api.DELETE(ONE, { params: { path: { episode_id: now.id } } });
     guard.release();
     close();
-    toast({ tone: "success", text: `${now.title} is deleted.` });
+    trashed({ type: "episodes.episode", id: now.id, title: now.title });
     onDeleted();
     queryClient.removeQueries({ queryKey: ["get", ONE, { params: { path: { episode_id: now.id } } }] });
     await refresh();
@@ -398,6 +412,7 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
               View on the site
             </a>
           ) : null}
+          {saved ? <History type="episodes.episode" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(() => reread(saved))} /> : null}
           {saved ? (
             <Button
               disabled={busy}
@@ -449,7 +464,10 @@ export function EpisodeEditor({ episode, onSaved, onDeleted }: EpisodeEditorProp
       ) : null}
       {open === "delete" && saved ? (
         <Dialog title={`Delete ${saved.title}?`} onClose={close}>
-          <p className="mf-dialog-lead">Its page goes from the site and from here. The video stays on YouTube. This can&rsquo;t be undone.</p>
+          <p className="mf-dialog-lead">
+            {live ? "Its page goes from the site at once. " : ""}
+            The episode goes to Trash for 30 days, and can be brought back from there. The video stays on YouTube.
+          </p>
           <div className="mf-dialog-actions">
             <Button onClick={close}>Keep it</Button>
             <Button variant="primary" disabled={busy} onClick={() => void act(() => remove(saved))}>

@@ -1,5 +1,13 @@
 # Changelog: episodes
 
+## 0.1.2
+
+- Added: **History** in an episode's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the module's own save, so it's checked as any save is and can itself be undone. What can't come (an address another episode took, a picture deleted since, what it was about once that's deleted or its module is off) leaves the episode as it is now there, and the note names it.
+- Changed: a deleted episode goes to **Trash** for 30 days, and its delete dialog says so. The note after it has Undo. Restored, it's a draft with its id, its address, its picture and what it's about.
+- Changed: a deleted episode's picture stays "Used in" that episode until the episode is gone for good, so the library keeps the picture meanwhile.
+- It requires the kernel `^0.1.0-dev.15` and media `>=0.2.15`: run `mechframe upgrade kernel`, then upgrade media, first. No migration, and no route or answer of the module's own changes.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.1
 
 - Fixed: in an episode's editor, when someone else had saved first and "Use theirs" was picked for every field, the question stayed up and the fields stayed locked until "Back to the form". It goes away now, with theirs in the fields.

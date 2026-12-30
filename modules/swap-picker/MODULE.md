@@ -10,6 +10,7 @@ The site's code names each **place** a picker goes, since one of its pages draws
 - **A choice may be something else on the site,** such as a dish's version (item references). The editor and "Put it live" then show that thing's own allergen line beside the choice's. They compare nothing: a person does.
 - **When that thing changes later** (its module says when, as `dishes` does from 0.1.1), a live picker is flagged in its editor, in the list and under "Needs you" on the Dashboard. It stays up until someone who may put one live looks: "It's still right", or a save, clears it for the thing as it stood on their screen.
 - **No field holds an amount or a ratio,** and a body with one is refused.
+- **Earlier saves and the trash** (0.1.2, the kernel's hook 15): the editor's History lists the last 50 saves and brings one back, on the site only for someone who may put one live. A choice linked to a dish that comes back other than it is now is flagged for another look, since its allergen line was written for the dish as it was then. A deleted draft waits in Trash for 30 days, and comes back to its place unless the place has a new one.
 
 ## Use when / avoid when
 
@@ -25,14 +26,14 @@ The site's code names each **place** a picker goes, since one of its pages draws
 - **Routes**, under `/api/swap-picker`:
   - public: `GET /pickers/{place}`, the live picker, or `{empty: true}` while the place has none on the site (a draft included), so a page that asks logs no error in the browser; 404 `swap-picker.picker_not_found` for a place the code doesn't name. `picture` has `dishes`' shape, so one component draws both. A live picker is cached for a minute, an empty place not at all;
   - either permission: `GET /admin/pickers` (every place the code names with its picker or none, any picker whose place the code has dropped, and the site's renders and colors) and `POST /admin/pickers/{place}/unpublish`;
-  - `swap-picker.picker.manage`: `GET /admin/about?type=&q=&cursor=` (what a choice may be), `PUT /admin/pickers/{place}` (the whole picker, with `version`, 0 at its first save) and `DELETE /admin/pickers/{place}` (a draft);
+  - `swap-picker.picker.manage`: `GET /admin/about?type=&q=&cursor=` (what a choice may be), `PUT /admin/pickers/{place}` (the whole picker, with `version`, 0 at its first save) and `DELETE /admin/pickers/{place}` (a draft, into the trash);
   - `swap-picker.picker.publish`: `POST /admin/pickers/{place}/publish` and `/still-right` (`{version, seen}`, `seen` being each linked choice's thing's `changed` as it was read);
-  - refusals: 409 `swap-picker.changed` (with the picker as it is now, or null when it's gone), `swap-picker.live` and `swap-picker.not_live`; 403 `swap-picker.needs_publish`; 422 `swap-picker.not_ready` (each thing missing, by choice), `swap-picker.unknown_place`, `.unknown_color`, `.unknown_render`, `.unknown_choice`, `.image_not_found`, `.blink_size`, `.about_not_found` and the schema's own.
+  - refusals: 409 `swap-picker.changed` (with the picker as it is now, or null when it's gone), `swap-picker.live`, `swap-picker.not_live` and, for one restored from the trash, `swap-picker.place_taken`; 403 `swap-picker.needs_publish`; 422 `swap-picker.not_ready` (each thing missing, by choice), `swap-picker.unknown_place`, `.unknown_color`, `.unknown_render`, `.unknown_choice`, `.image_not_found`, `.blink_size`, `.about_not_found` and the schema's own.
 - **Public pages:** none. A site's page draws a picker ("Extension points", below).
-- **The admin pages**, under the sidebar's Content: `/admin/swap-picker` (each place, where it is and how it stands) and `/admin/swap-picker/:place`, the editor, with the kit's unsaved-changes guard and save conflict.
+- **The admin pages**, under the sidebar's Content: `/admin/swap-picker` (each place, where it is and how it stands) and `/admin/swap-picker/:place`, the editor, with the kit's unsaved-changes guard and save conflict. A picker's id in the place's stead goes on to its place, as the trash's links do.
 - **Tables:** `swap_picker_picker` and `swap_picker_choice` (migration `swap_picker_0001`, branch `swap-picker`). A choice's photos are placed with `media.use`, so media says where each is and won't delete one in use.
 - **Permissions:** `swap-picker.picker.manage` (admin, editor), every draft; `swap-picker.picker.publish`, what's on the site, for owners alone until an owner gives it to a role. Either takes a picker down.
-- **Hooks:** lifecycle (`swap-picker.picker`), item references (what a choice is), the site's options, the Dashboard's "Needs you" and the seed (one live picker with invented words, in the first place the code names, once it gives a render).
+- **Hooks:** lifecycle (`swap-picker.picker`), item references (what a choice is), the site's options, the Dashboard's "Needs you", versions and the trash (0.1.2, hook 15: `swap-picker.picker`, every save of what the editor saves; a deleted picker held for 30 days, its photos with it) and the seed (one live picker with invented words, in the first place the code names, once it gives a render).
 - **Events, jobs, notifications, search, server copy of its own:** none.
 
 ## Settings and env vars
@@ -58,7 +59,7 @@ With no `places` there's nothing to fill in. A render takes the fields `dishes` 
 
 ## Install notes
 
-`mechframe add swap-picker` (it needs the kernel's `0.1.0-dev.12`, and `media`), then the migrations, the options above and a page that draws each place. Give `swap-picker.picker.publish` to a role if someone besides an owner should put pickers live.
+`mechframe add swap-picker` (it needs the kernel's `0.1.0-dev.15`, and `media` 0.2.15 or later), then the migrations, the options above and a page that draws each place. Give `swap-picker.picker.publish` to a role if someone besides an owner should put pickers live.
 
 ## Extension points
 
@@ -96,6 +97,7 @@ With no `places` there's nothing to fill in. A render takes the fields `dishes` 
 - `SwapPicker` doesn't draw a picture's second frame (`blink`); a page of the site's own can.
 - A thing's module that doesn't say when it changed (`Ref.changed`) never flags a picker.
 - A new place is a deploy, since a page has to draw it.
+- A version is what the editor saves, so bringing one back never puts a picker up or takes it down.
 
 ## Source and license
 

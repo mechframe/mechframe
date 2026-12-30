@@ -34,16 +34,37 @@ def slug() -> str:
     return f"e-{uuid.uuid4().hex[:12]}"
 
 
-async def make_person(db: AsyncSession) -> uuid.UUID:
-    """An account, committed, with a unique address."""
+async def make_role(db: AsyncSession, *permissions: str) -> str:
+    """A site's own role holding `permissions`, committed."""
+    role = f"r-{uuid.uuid4().hex[:12]}"
+    await db.execute(
+        text("INSERT INTO auth_role (id, name) VALUES (:id, :name)"),
+        {"id": role, "name": f"Role {role}"},
+    )
+    for key in permissions:
+        await db.execute(
+            text("INSERT INTO auth_role_permission (role_id, permission) VALUES (:id, :key)"),
+            {"id": role, "key": key},
+        )
+    await db.commit()
+    return role
+
+
+async def make_person(db: AsyncSession, name: str = "Ed", *, role: str | None = None) -> uuid.UUID:
+    """An active account, committed, with a unique address, holding `role` when one is given."""
     person = uuid.uuid4()
     await db.execute(
         text(
-            "INSERT INTO auth_user (id, email, email_normal, display_name) "
-            "VALUES (:id, :email, :email, 'Ed')"
+            "INSERT INTO auth_user (id, email, email_normal, display_name, status) "
+            "VALUES (:id, :email, :email, :name, 'active')"
         ),
-        {"id": person, "email": f"episodes-{person.hex[:12]}@example.test"},
+        {"id": person, "email": f"episodes-{person.hex[:12]}@example.test", "name": name},
     )
+    if role is not None:
+        await db.execute(
+            text("INSERT INTO auth_user_role (user_id, role_id) VALUES (:id, :role)"),
+            {"id": person, "role": role},
+        )
     await db.commit()
     return person
 

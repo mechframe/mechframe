@@ -5,7 +5,7 @@
 // then changes the picture, the words and the allergen line by mouse and by the
 // arrow keys. Each screen has nothing serious for axe and no sideways scroll, in
 // both themes, at 1440 and a phone's 390, where each control is at least 44px
-// each way. Each theme has a place of its own (harness/options.py), since a
+// each way. Each test has a place of its own (harness/options.py), since a
 // place holds one picker, and starts by emptying it.
 import { randomBytes } from "node:crypto";
 
@@ -217,7 +217,96 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByRole("textbox", { name: "Title" })).toBeEnabled();
     await page.getByRole("button", { name: "Delete this picker" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-    await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("");
+    await expect(page).toHaveURL(/\/admin\/swap-picker$/);
+    await expect(page.getByRole("row", { name: new RegExp(`^${label}`) })).toContainText("Not set up");
     await theirs.close();
+  });
+}
+
+// What's written of a picker is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md`
+// §7): a choice removed, brought back from its History; then the picker deleted, and undone from the
+// note, back in its place.
+for (const [size, place, label] of [
+  [DESKTOP, "sauce", "Sauce"],
+  [PHONE, "side", "Side"],
+] as const) {
+  test(`an earlier version of a picker comes back, and so does the picker from the trash, at ${String(size.width)} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const owner = await makeUser(page.request, "swap-history", { totp: true, roles: ["member", "owner"] });
+    await signInTo(page, owner, "/admin/swap-picker");
+    await empty(page, place);
+    await page.goto(`/admin/swap-picker/${place}`);
+    const title = page.getByRole("textbox", { name: "Title" });
+    await expect(title).toHaveValue("");
+    await expect(page.getByRole("button", { name: "History" })).toHaveCount(0);
+    await title.fill("Pick yours");
+    for (const [name, render, allergens] of [
+      ["Oat", "Tomato tart", OAT],
+      ["Rye", "Bowl of broth", RYE],
+      ["Corn", "Tomato tart", "Nothing to warn about."],
+    ] as const) {
+      await page.getByRole("button", { name: "Add a choice" }).click();
+      await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+      await page.getByRole("textbox", { name: "Allergen line" }).fill(allergens);
+      await page.getByRole("button", { name: `Choose a picture of ${name}` }).click();
+      await page.getByRole("dialog", { name: `picture of ${name}` }).getByRole("button", { name: render }).click();
+      await page.getByRole("button", { name: `Close ${name}` }).click();
+    }
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("region", { name: "Changes not saved" })).toBeHidden();
+    await page.getByRole("button", { name: "Put it live" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Put it live" }).click();
+    await expect(page.getByText("Visitors see it now.")).toBeVisible();
+    await page.getByRole("button", { name: "Remove Corn" }).click();
+    await page.getByRole("button", { name: "Update the site" }).click();
+    await expect(page.getByText("Saved: the site shows it now.")).toBeVisible();
+    const names = async () => {
+      const shown = (await (await page.request.get(`/api/swap-picker/pickers/${place}`)).json()) as { choices: { name: string }[] };
+      return shown.choices.map((each) => each.name);
+    };
+    expect(await names()).toEqual(["Oat", "Rye"]);
+
+    // Live, and the owner's to bring back: it's on the site again at once.
+    await page.getByRole("button", { name: "History" }).click();
+    const list = page.getByRole("dialog", { name: "History" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    // The notes open over it have the kit's own Close.
+    const small = async (root: Locator) => (await tooSmall(page, root)).filter((each) => !each.startsWith("Close: "));
+    if (size === PHONE) expect(await small(list)).toEqual([]);
+    await page.setViewportSize(size);
+    await list.getByRole("listitem").nth(1).getByRole("button").click();
+    const version = page.getByRole("dialog", { name: /^Version from / });
+    await expect(version.getByRole("region", { name: "Choices" }).locator("ins")).toContainText(["Corn"]);
+    await expect(version.getByText("This is live on your site")).toBeVisible();
+    if (size === PHONE) expect(await small(version)).toEqual([]);
+    await page.setViewportSize(size);
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit Corn" })).toBeVisible();
+    expect(await names()).toEqual(["Oat", "Rye", "Corn"]);
+
+    await page.getByRole("button", { name: "Take it down" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Take it down" }).click();
+    await page.getByRole("button", { name: "Delete this picker" }).click();
+    const asked = page.getByRole("dialog", { name: `Delete the picker in ${label}?` });
+    await expect(asked).toContainText("The place is empty again. The picker goes to Trash for 30 days with its choices, and can be brought back from there.");
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete's question in ${name}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/swap-picker$/);
+    await expect(page.getByText(`“${label}” moved to Trash.`)).toBeVisible();
+    const row = page.getByRole("row", { name: new RegExp(`^${label}`) });
+    await expect(row).toContainText("Not set up");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“${label}” is back, as a draft.`)).toBeVisible();
+    await expect(row).toContainText("Draft");
+    await page.getByRole("button", { name: "Open" }).click();
+    // The trash knows it by its id: that address goes on to its place's.
+    await expect(page).toHaveURL(new RegExp(`/admin/swap-picker/${place}$`));
+    await expect(title).toHaveValue("Pick yours");
+    await expect(page.getByRole("button", { name: "Edit Corn" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Put it live" })).toBeEnabled();
   });
 }
