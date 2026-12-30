@@ -325,6 +325,37 @@ def test_a_file_both_changed_in_places_apart_goes_by_itself(
     assert joined == "ours\ntwo\nthree\nfour\ntheirs"
 
 
+def test_a_document_both_changed_stays_the_sites_and_holds_nothing_up(
+    site: Path, repo: Path, issue: Issue, update: Callable[..., str]
+) -> None:
+    write(site / "README.md", "# Our own words\n")
+    commit(site, "the site's own")
+    git(site, "push", "-q", "origin", "main")
+    write(repo / "templates/site/README.md", "# MechFrame's new words\n")
+    update()
+    found = take(site, repo, issue)
+    assert (found.go, issue.state) == (True, "")
+    assert git(site, "show", f"{found.commit}:README.md") == "# Our own words"
+    said = git(site, "log", "-1", "--format=%B", found.commit)
+    assert "**Kept as this site has it,** though MechFrame's copy changed too: README.md." in said
+
+
+def test_a_document_isnt_what_an_update_taken_by_hand_waits_for(
+    site: Path, repo: Path, issue: Issue
+) -> None:
+    write(site / "README.md", "# Our own words\n")
+    write(site / SITE_KERNEL_FILE, "SESSIONS = 'ours'\n")
+    commit(site, "the site's own")
+    write(repo / "templates/site/README.md", "# MechFrame's new words\n")
+    write(repo / KERNEL_FILE, "SESSIONS = 2\n")
+    commit(repo, "both")
+    assert not take(site, repo, issue).go
+    assert issue.state == "hand"
+    assert f"both changed a file, so the two have to be merged by hand: {SITE_KERNEL_FILE}." in (
+        issue.says
+    )
+
+
 def test_an_upgrade_that_is_refused_is_taken_by_hand(site: Path, repo: Path, issue: Issue) -> None:
     change(repo, "fixture-pins", requires={"kernel": ">=99.0", "modules": {}})
     commit(repo, "needs a kernel nobody has")

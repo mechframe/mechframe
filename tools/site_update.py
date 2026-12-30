@@ -10,8 +10,9 @@ A site's `.github/workflows/update.yml` runs these from a clone of MechFrame. Th
 and not in the site so a fault in them is mended once, for every site.
 
 **take** runs `mechframe upgrade all` and commits what it wrote to the branch `mechframe/update`,
-never to the site's `main`. It goes no further when there's nothing a visitor would get, when a
-file has to be merged by hand, or when the update is held (`mechframe.updates`): then the
+never to the site's `main`. A document both the site and MechFrame changed stays the site's
+(decision 0133). It goes no further when there's nothing a visitor would get, when a file has to
+be merged by hand, or when the update is held (`mechframe.updates`): then the
 site's one issue says why, and what its owner does to say yes. A yes names the commit it's for.
 
 **live** is given only what passed every check the site has. In order: the site's `main` hasn't
@@ -198,14 +199,24 @@ def take(site: Path, root: Path, issues: Issues, *, approve: str = "") -> Taken:
                 False, "This update was tried already: the site's issue says what happened."
             )
 
+    papers: list[str] = []
     try:
         outcome = upgrade.run(site, (upgrade.ALL,), root=root, ref=tip)
+        # A document both changed is no reason to leave a site behind: it keeps its own.
+        papers = [each.path for each in outcome.conflicts if each.path.endswith(".md")]
+        if papers:
+            outcome = upgrade.run(site, (upgrade.ALL,), root=root, ref=tip, merged=papers)
     except upgrade.Ahead as ahead:
         return Taken(False, str(ahead))
     except upgrade.Refused as refused:
         return _by_hand(issues, tip, "", [str(refused)])
 
     what = _what(outcome)
+    if papers:
+        what += (
+            "\n\n**Kept as this site has it,** though MechFrame's copy changed too: "
+            f"{updates.listed(papers)}."
+        )
     changed = _changed(site)
     if not outcome.conflicts and not changed:
         if note is not None:
