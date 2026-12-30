@@ -7,8 +7,6 @@ a site's seed's `link_member`, and the member search. The members are made-up
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -26,71 +24,10 @@ from kernel import Database, Problem, clock, refs, server_copy
 from kernel import events as kernel_events
 
 from ..conftest import slug
+from .conftest import PICTURE, Collective
 
 pytestmark = pytest.mark.db
 LINK = "https://soundcloud.com/petrodestroys/catalyst"
-PICTURE = "https://files.music.test/petro.jpg"
-
-
-@dataclass
-class Members(refs.Source):
-    """Members, in memory: `add` one, `hide` it or `drop` it."""
-
-    type: str = "roster.profile"
-    label: str = "Members"
-    items: dict[uuid.UUID, refs.Ref] = field(default_factory=dict)
-    asked: list[Any] = field(default_factory=list)
-
-    def add(self, name: str = "petroTHAdestroyer", *, shown: bool = True) -> uuid.UUID:
-        ident = uuid.uuid4()
-        path = f"/collective/m-{ident.hex[:8]}" if shown else None
-        self.items[ident] = refs.Ref(ident, name, "MC and producer", PICTURE, path, shown)
-        return ident
-
-    def hide(self, ident: uuid.UUID) -> None:
-        self.items[ident] = replace(self.items[ident], live=False, path=None)
-
-    def drop(self, ident: uuid.UUID) -> None:
-        del self.items[ident]
-
-    async def find(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref]:
-        self.asked.append(("find", sorted(ids)))
-        return {each: self.items[each] for each in ids if each in self.items}
-
-    async def pick(
-        self, db: AsyncSession, q: str | None, *, cursor: str | None, limit: int
-    ) -> refs.RefPage:
-        self.asked.append(("pick", q, cursor, limit))
-        found = [each for each in self.items.values() if not q or q.lower() in each.title.lower()]
-        if cursor is not None and not cursor.isdecimal():
-            raise ValueError(f"{cursor!r} isn't a page of these members.")
-        start = int(cursor) if cursor else 0
-        end = start + limit
-        return {"items": found[start:end], "next_cursor": str(end) if end < len(found) else None}
-
-
-class Switches:
-    """Whether roster is on: it is until a test turns it off."""
-
-    def __init__(self) -> None:
-        self.off = False
-
-    async def on(self, db: AsyncSession, *, fresh: bool = False) -> frozenset[str]:
-        return frozenset() if self.off else frozenset({"roster"})
-
-
-@dataclass
-class Collective:
-    members: Members
-    switches: Switches
-
-
-@pytest.fixture
-def collective() -> Iterator[Collective]:
-    found = Collective(Members(), Switches())
-    refs.install({"roster.profile": found.members}, found.switches)
-    yield found
-    refs.install({}, None)
 
 
 def _name(stem: str = "petro") -> str:

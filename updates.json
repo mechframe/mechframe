@@ -60,6 +60,13 @@
       "version": "0.1.6",
       "touches": ["design"],
       "says": "A member profile's editor gains a History button, with earlier versions to look at and bring back. A deleted profile waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-discography-versions-and-trash",
+      "module": "discography",
+      "version": "0.1.12",
+      "touches": ["design"],
+      "says": "The album editor and a track's panel gain a History button, with earlier versions to look at and bring back. A deleted album waits 30 days in Trash with its songs and their files, and a deleted song by itself, with Undo in the note, and their delete dialogs say so."
     }
   ]
 }

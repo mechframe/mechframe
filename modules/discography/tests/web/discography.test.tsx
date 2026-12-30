@@ -710,7 +710,7 @@ describe("the album editor", () => {
     await waitFor(() => {
       expect(put(1).aborted).toBe(true);
     });
-    expect(await screen.findByText("Unified Vibration is deleted.")).toBeInTheDocument();
+    expect(await screen.findByText("“Unified Vibration” moved to Trash.")).toBeInTheDocument();
     expect(Bucket.puts).toHaveLength(2);
     expect(sent.filter((each) => each.url.endsWith("/tracks/upload"))).toHaveLength(1);
   });
@@ -2368,5 +2368,147 @@ describe("leaving Music while a song is going up (the owner, 2026-12-24)", () =>
     expect(screen.queryByRole("button", { name: "Replace the file" })).toBeNull();
     saving.give({ status: 200, body: titled });
     expect(await screen.findByRole("button", { name: "Replace the file" })).toBeEnabled();
+  });
+});
+
+describe("versions and the trash (hook 15, decision 0134)", () => {
+  const LIST = "GET /api/discography/admin/tracks";
+  const TRACK = `/api/discography/admin/tracks/${T1}`;
+  const VERSION = "91111111-1111-4111-8111-111111111111";
+  const older = { id: VERSION, number: 1, at: "2026-11-21T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+
+  /** The hook's own answers: two saves, the first one's words, and its restore. */
+  function history(live: boolean, change: Record<string, string>, leftOut: string[], onBack: () => void): Answers {
+    return {
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "92222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: { status: 200, body: { ...older, live, changes: [change] } },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        onBack();
+        return { status: 200, body: { version: 4, left_out: leftOut } };
+      },
+    };
+  }
+
+  async function bringBack() {
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+  }
+
+  it("reads the release again once a version is back, its tracks in their old order and the changes not saved gone", async () => {
+    let back = false;
+    const [first, second] = full().tracks as [AdminTrack, AdminTrack];
+    const now = () => (back ? full({ summary: "Before.", version: 4 }) : full({ summary: "After.", version: 3, tracks: [second, first] }));
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: now() }),
+      ...history(false, { key: "summary", label: "Summary", then: "Before.", now: "After." }, ["the back cover"], () => {
+        back = true;
+      }),
+      [`PATCH ${ONE}`]: { status: 200, body: full({ summary: "Later.", version: 5 }) },
+    });
+    renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Artist line" }), " and friends");
+    await bringBack();
+
+    expect(await screen.findByText(/is back\. It came back without the back cover\.$/)).toBeInTheDocument();
+    const summary = screen.getByRole("textbox", { name: "Summary" });
+    await waitFor(() => {
+      expect(summary).toHaveValue("Before.");
+    });
+    expect(screen.getByRole("textbox", { name: "Artist line" })).toHaveValue("Vibrant Mindz");
+    expect(screen.getAllByRole("link", { name: /^(Gather Around|Pray For You)$/ }).map((each) => each.textContent)).toEqual(["Gather Around", "Pray For You"]);
+
+    await userEvent.clear(summary);
+    await userEvent.type(summary, "Later.");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 4, summary: "Later." });
+  });
+
+  it("reads the track again once a version is back, the changes not saved gone", async () => {
+    let back = false;
+    const now = () => fullTrack(back ? { lyrics: "Before", has_lyrics: true, version: 4 } : { lyrics: "After", has_lyrics: true, version: 3 });
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [track()], next_cursor: null, total: 1, releases: 1 } },
+      [`GET ${TRACK}`]: () => ({ status: 200, body: now() }),
+      ...history(false, { key: "lyrics", label: "Lyrics", then: "Before", now: "After" }, [], () => {
+        back = true;
+      }),
+      [`PATCH ${TRACK}`]: { status: 200, body: fullTrack({ lyrics: "Later", has_lyrics: true, version: 5 }) },
+    });
+    renderApp({ path: `/admin/music/tracks?track=${T1}`, modules: [discography], session: editor });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), " again");
+    await bringBack();
+
+    expect(await screen.findByText(/^The version from .* is back\.$/)).toBeInTheDocument();
+    const lyrics = screen.getByRole("textbox", { name: "Lyrics" });
+    await waitFor(() => {
+      expect(lyrics).toHaveValue("Before");
+    });
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Gather Around");
+
+    await userEvent.clear(lyrics);
+    await userEvent.type(lyrics, "Later");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 4, lyrics: "Later" });
+  });
+
+  it.each([
+    ["published", 2, "/music/unified-vibration stops working at once. The release goes to Trash for 30 days with its 2 tracks and their files, and can be brought back from there."],
+    ["draft", 1, "The release goes to Trash for 30 days with its track and that track's file, and can be brought back from there."],
+    ["draft", 0, "The release goes to Trash for 30 days, and can be brought back from there."],
+  ] as const)("says a release's delete goes to Trash, and has Undo after it (%s, %i tracks)", async (status, count, words) => {
+    const tracks = full().tracks.slice(0, count);
+    const sent = routed({
+      "GET /api/discography/admin/releases": { status: 200, body: { items: [] } },
+      [`GET ${ONE}`]: { status: 200, body: full({ status, tracks, track_count: count }) },
+      [`DELETE ${ONE}`]: { status: 204 },
+    });
+    const { router } = renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete release" }));
+    const asked = await screen.findByRole("dialog", { name: "Delete Unified Vibration?" });
+    expect(within(asked).getByText(words)).toBeInTheDocument();
+    await userEvent.click(within(asked).getByRole("button", { name: "Delete release" }));
+    expect(await screen.findByText("“Unified Vibration” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(sent.some((each) => each.method === "DELETE")).toBe(true);
+    expect(router.state.location.pathname).toBe("/admin/music");
+  });
+
+  it.each([
+    [
+      "published",
+      audio(),
+      "It goes from the site at once. The track goes to Trash for 30 days with its uploaded file, and can be brought back to Unified Vibration from there.",
+    ],
+    [
+      "draft",
+      audio({ state: "none", plays_from: null, stream_url: null, duration_ms: null, master_name: null }),
+      "The track goes to Trash for 30 days, and can be brought back to Unified Vibration from there.",
+    ],
+  ] as const)("says a track's delete goes to Trash, and has Undo after it (%s)", async (status, plays, words) => {
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [track({ audio: plays })], next_cursor: null, total: 1, releases: 1 } },
+      [`GET ${TRACK}`]: { status: 200, body: fullTrack({ release_status: status, audio: plays }) },
+      [`DELETE ${TRACK}`]: { status: 204 },
+    });
+    renderApp({ path: `/admin/music/tracks?track=${T1}`, modules: [discography], session: editor });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete track" }));
+    const asked = await screen.findByRole("dialog", { name: "Delete Gather Around?" });
+    expect(within(asked).getByText(words)).toBeInTheDocument();
+    await userEvent.click(within(asked).getByRole("button", { name: "Delete track" }));
+    expect(await screen.findByText("“Gather Around” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(sent.some((each) => each.method === "DELETE")).toBe(true);
   });
 });

@@ -16,7 +16,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import pyotp
@@ -74,6 +74,29 @@ class Things:
         assert made.status_code == 201, made.text
         return {"type": "probe-delivery.file", "id": made.json()["id"]}
 
+    async def release(self) -> str:
+        """A release to put songs on: its id."""
+        made = await self._staff.post(
+            "/api/discography/admin/releases",
+            json={"title": "Unified Vibration", "slug": f"release-{_word()}"},
+        )
+        assert made.status_code == 201, made.text
+        return str(made.json()["id"])
+
+    async def track(self, release: str) -> str:
+        """A song on `release`, by its link: its id."""
+        made = await self._staff.post(
+            f"/api/discography/admin/releases/{release}/tracks", json=_song()
+        )
+        assert made.status_code == 201, made.text
+        return str(made.json()["id"])
+
+    async def roles(self) -> list[str]:
+        """The ids of the roles a credit may give."""
+        found = await self._staff.get("/api/discography/admin/roles")
+        assert found.status_code == 200, found.text
+        return [each["id"] for each in found.json()["items"]]
+
     async def account(self) -> str:
         """Somebody's account, holding every permission a thing's person needs."""
         email = f"types-{_word()}@site.test"
@@ -97,11 +120,15 @@ class Recipe:
     made: Callable[[Things], Awaitable[Fields]]
     #: A second person's save, of every field the editor may change, given the thing as it is.
     changed: Callable[[Things, Fields], Awaitable[Fields]]
-    #: What the first person saves right after making it, for a type made with less than it holds.
-    filled: Callable[[Things], Awaitable[Fields]] | None = None
-    #: What puts it on the site, `<list>/<id>/<publish>`; None for `shown` instead.
-    publish: str | None = "publish"
-    #: Fields of its answer that a restored thing may read otherwise.
+    #: What the first person saves right after making it, given it as made, for a type made with
+    #: less than it holds.
+    filled: Callable[[Things, Fields], Awaitable[Fields]] | None = None
+    #: Where it's made, when that isn't its list.
+    made_at: Callable[[Things], Awaitable[str]] | None = None
+    #: How it goes on the site: `<list>/<id>/publish`, or a save of `shown`; None for a thing
+    #: with no draft of its own, there as long as what it's on is.
+    shows: Literal["publish", "shown"] | None = "publish"
+    #: Fields of its answer, at any depth, that a restored thing may read otherwise.
     also_moves: frozenset[str] = field(default_factory=frozenset)
 
 
@@ -185,7 +212,7 @@ async def _profile(things: Things) -> Fields:
     return {"name": "Petro", "slug": f"member-{_word()}", "line": "Painter"}
 
 
-async def _profile_filled(things: Things) -> Fields:
+async def _profile_filled(things: Things, now: Fields) -> Fields:
     return {
         "disciplines": [await things.term("roster_discipline")],
         "bio": "Paints boats.",
@@ -255,8 +282,109 @@ async def _product_changed(things: Things, now: Fields) -> Fields:
     }
 
 
+async def _release(things: Things) -> Fields:
+    return {
+        "title": "Catalyst",
+        "slug": f"release-{_word()}",
+        "kind": "album",
+        "year": 2024,
+        "artist_line": "Petro",
+        "credit_line": "Produced by Petro.",
+        "summary": "The first one.",
+        "cover_id": await things.image(),
+        "back_cover_id": await things.image(),
+        "tracklist_to_come": True,
+    }
+
+
+async def _release_filled(things: Things, now: Fields) -> Fields:
+    [role, *_] = await things.roles()
+    for _ in range(2):
+        await things.track(now["id"])
+    return {
+        "bandcamp_url": "https://petro.bandcamp.com/album/catalyst#bandcamp-album=11",
+        "credits": [{"role_id": role, "name": f"Petro {_word()}"}],
+        "links": ["https://open.spotify.com/album/1"],
+    }
+
+
+async def _release_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "title": "Catalyst, again",
+        "slug": f"release-{_word()}",
+        "kind": "ep",
+        "year": None,
+        "artist_line": "",
+        "credit_line": "",
+        "summary": "",
+        "cover_id": None,
+        "back_cover_id": None,
+        "tracklist_to_come": False,
+        "bandcamp_url": None,
+        "credits": [],
+        "links": [],
+        "track_ids": [each["id"] for each in reversed(now["tracks"])],
+    }
+
+
+def _song() -> Fields:
+    return {
+        "title": "Gather Around",
+        "soundcloud_url": f"https://soundcloud.com/petro/{_word()}",
+    }
+
+
+async def _track(things: Things) -> Fields:
+    return _song()
+
+
+async def _track_filled(things: Things, now: Fields) -> Fields:
+    [role, *_] = await things.roles()
+    return {
+        "slug": f"track-{_word()}",
+        "explicit": True,
+        "lyrics": "Gather around.",
+        "bandcamp_url": "https://petro.bandcamp.com/track/gather#bandcamp-track=22",
+        "duration_ms": 222_000,
+        "credits": [{"role_id": role, "name": f"Petro {_word()}"}],
+    }
+
+
+async def _track_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "title": "Gather Around, again",
+        "slug": f"track-{_word()}",
+        "explicit": False,
+        "lyrics": None,
+        "soundcloud_url": None,
+        "bandcamp_url": None,
+        "duration_ms": None,
+        "credits": [],
+    }
+
+
+async def _on_a_release(things: Things) -> str:
+    return f"/api/discography/admin/releases/{await things.release()}/tracks"
+
+
 RECIPES: dict[str, Recipe] = {
     "blog.post": Recipe(list="/api/blog/admin/posts", made=_post, changed=_post_changed),
+    "discography.release": Recipe(
+        list="/api/discography/admin/releases",
+        made=_release,
+        filled=_release_filled,
+        changed=_release_changed,
+        also_moves=frozenset({"person_id"}),  # a name nothing else credits goes, and is made again
+    ),
+    "discography.track": Recipe(
+        list="/api/discography/admin/tracks",
+        made=_track,
+        made_at=_on_a_release,
+        filled=_track_filled,
+        changed=_track_changed,
+        shows=None,
+        also_moves=frozenset({"person_id"}),
+    ),
     "pages.page": Recipe(list="/api/pages/admin/pages", made=_page, changed=_page_changed),
     "portfolio.piece": Recipe(
         list="/api/portfolio/admin/pieces",
@@ -269,7 +397,7 @@ RECIPES: dict[str, Recipe] = {
         made=_profile,
         filled=_profile_filled,
         changed=_profile_changed,
-        publish=None,
+        shows="shown",
         also_moves=frozenset({"path"}),  # none while it's off the site
     ),
     "shop.product": Recipe(
@@ -379,16 +507,17 @@ async def _make(
     recipe: Recipe, things: Things, staff: httpx.AsyncClient
 ) -> tuple[str, dict[str, Any]]:
     """One of the type's things, made by `staff`: its id, and how it reads."""
-    made = await staff.post(recipe.list, json=await recipe.made(things))
+    where = await recipe.made_at(things) if recipe.made_at is not None else recipe.list
+    made = await staff.post(where, json=await recipe.made(things))
     assert made.status_code == 201, made.text
     ident = made.json()["id"]
+    one = f"{recipe.list}/{ident}"
     if recipe.filled is not None:
-        filled = await staff.patch(
-            f"{recipe.list}/{ident}",
-            json={"version": made.json()["version"], **await recipe.filled(things)},
-        )
+        fields = await recipe.filled(things, made.json())
+        now = await _read(staff, one)
+        filled = await staff.patch(one, json={"version": now["version"], **fields})
         assert filled.status_code == 200, filled.text
-    return ident, await _read(staff, f"{recipe.list}/{ident}")
+    return ident, await _read(staff, one)
 
 
 async def _read(browser: httpx.AsyncClient, one: str) -> dict[str, Any]:
@@ -396,6 +525,15 @@ async def _read(browser: httpx.AsyncClient, one: str) -> dict[str, Any]:
     assert found.status_code == 200, found.text
     thing: dict[str, Any] = found.json()
     return thing
+
+
+def _but(value: Any, left_out: frozenset[str]) -> Any:
+    """`value` without these keys, at any depth."""
+    if isinstance(value, dict):
+        return {key: _but(each, left_out) for key, each in value.items() if key not in left_out}
+    if isinstance(value, list):
+        return [_but(each, left_out) for each in value]
+    return value
 
 
 async def _held(browser: httpx.AsyncClient, kind: str, thing: str) -> list[dict[str, Any]]:
@@ -413,8 +551,8 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     recipe = RECIPES[kind]
     same = MOVES | recipe.also_moves
 
-    def but(thing: dict[str, Any], *also: str) -> dict[str, Any]:
-        return {key: value for key, value in thing.items() if key not in same | set(also)}
+    def but(thing: dict[str, Any], *also: str) -> Any:
+        return _but(thing, same | set(also))
 
     staff, other = await browsers.signed_in(), await browsers.signed_in()
     things = Things(database, staff)
@@ -447,14 +585,16 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     undone = await staff.get(f"{REVISIONS}/{newer}")
     assert {each["key"] for each in undone.json()["changes"]} == set(change)
 
-    # Live, then deleted: gone from the admin and in the trash, and back as a draft.
-    if recipe.publish is not None:
-        state, on, off = "status", "published", "draft"
-        live = await staff.post(f"{one}/{recipe.publish}", json={})
-    else:
-        state, on, off = "shown", True, False
+    # Live, then deleted: gone from the admin and in the trash, and back as a draft where it has one.
+    state: tuple[str, ...] = ()
+    if recipe.shows == "publish":
+        state, on, off = ("status",), "published", "draft"
+        live = await staff.post(f"{one}/publish", json={})
+        assert live.status_code == 200, live.text
+    elif recipe.shows == "shown":
+        state, on, off = ("shown",), True, False
         live = await staff.patch(one, json={"version": third["version"], "shown": True})
-    assert live.status_code == 200, live.text
+        assert live.status_code == 200, live.text
     was = await _read(staff, one)
     gone = await staff.delete(one)
     assert gone.status_code == 204, gone.text
@@ -466,8 +606,8 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     assert restored.json()["link"].endswith(ident)
     now = await _read(staff, one)
     assert now["version"] > was["version"], "an editor left open on it is asked about its save"
-    assert but(now, state) == but(was, state)
-    assert (was[state], now[state]) == (on, off)
+    assert but(now, *state) == but(was, *state)
+    assert all((was[each], now[each]) == (on, off) for each in state)
     assert await _held(staff, kind, ident) == []
 
     # Deleted forever, nothing of it is left.

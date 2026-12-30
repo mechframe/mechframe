@@ -31,8 +31,13 @@ A deleted member sends their names back to unlinked.
 
 **Plays** are audio-player's (0.1.1, `dev plans/contracts/audio-player.md` §2):
 a live track that plays counts through `audio_player.public.count`, a deleted
-track's plays are forgotten in the transaction that deletes it, and the
-Dashboard's card reads its two weeks through `plays`.
+track's plays are forgotten once it's gone for good, and the Dashboard's card
+reads its two weeks through `plays`.
+
+**Every save is kept, and a delete goes to the trash** for 30 days (0.1.12, hook
+15, `discography.revisions`), a release with its tracks and a track on its own.
+What a delete can't take back waits until then: its files, its covers' uses, its
+plays, and the word to other modules that it's gone (`discography.*.deleted`).
 """
 
 from __future__ import annotations
@@ -73,11 +78,25 @@ from discography.models import (
     Track,
 )
 from discography.schemas import Settings
-from kernel import Problem, audit, clock, events, jobs, lifecycle, refs, search, storage, uploads
+from kernel import (
+    Problem,
+    audit,
+    clock,
+    events,
+    jobs,
+    lifecycle,
+    refs,
+    revisions,
+    search,
+    storage,
+    uploads,
+)
 from kernel import settings as module_settings
 
 MODULE = "discography"
 CONTENT_TYPE = "discography.release"
+TRACK_TYPE = "discography.track"
+MANAGE = "discography.release.manage"
 PREFIX = "/music/"
 PER_PAGE = 12
 ADMIN_PER_PAGE = 50
@@ -100,7 +119,7 @@ MASTER_TYPES: dict[str, tuple[str, str]] = {
 PROCESS = "discography.process_track"
 DELETE_FILES = "discography.delete_files"
 #: A track's plays, as audio-player keeps them.
-PLAYS = "discography.track"
+PLAYS = TRACK_TYPE
 #: What a credited name may link to (0.1.8): a member, as item references name it.
 MEMBER = "roster.profile"
 #: "Plays this week": today and the six days before.
@@ -1163,10 +1182,18 @@ async def full_release(db: AsyncSession, release: Release) -> dict[str, Any]:
     }
 
 
+async def taken_by(db: AsyncSession, slug: str, release_id: uuid.UUID | None) -> str | None:
+    """The title of the other release at `slug`, if there is one."""
+    found: str | None = await db.scalar(
+        select(Release.title).where(Release.slug == slug, Release.id != release_id)
+    )
+    return found
+
+
 async def _free(db: AsyncSession, slug: str, release_id: uuid.UUID | None) -> None:
-    other = await db.scalar(select(Release).where(Release.slug == slug, Release.id != release_id))
+    other = await taken_by(db, slug, release_id)
     if other is not None:
-        raise _taken(slug, other.title)
+        raise _taken(slug, other)
 
 
 async def create_release(
@@ -1206,6 +1233,7 @@ async def create_release(
     await _flushed(db, slug)
     await db.execute(delete(Move).where(Move.old_path == slug))
     await _place_covers(db, release)
+    await revisions.keep(db, CONTENT_TYPE, release.id, by=by)
     audit.record(db, "discography.release.created", actor=by, target=(CONTENT_TYPE, release.id))
     return release
 
@@ -1278,6 +1306,7 @@ async def change_release(
     release = await get_release(db, release_id, lock=True)
     if version != release.version:
         raise _changed("release", {"release": await full_release(db, release)})
+    await revisions.before(db, CONTENT_TYPE, release.id)
     old_slug = release.slug
     slug = fields.get("slug") or old_slug
     if slug != old_slug:
@@ -1315,6 +1344,7 @@ async def change_release(
         await _reorder(db, release, fields["track_ids"])
     await _place_covers(db, release)
     await _touched(db, release)
+    await revisions.keep(db, CONTENT_TYPE, release.id, by=by)
     audit.record(
         db,
         "discography.release.changed",
@@ -1368,6 +1398,10 @@ async def unpublish(db: AsyncSession, release_id: uuid.UUID, *, by: uuid.UUID | 
     """Back to a draft, and kept one: a single waiting for its stream file stays a draft."""
     release = await get_release(db, release_id, lock=True)
     release.publish_when_ready = False
+    if release.status == lifecycle.PUBLISHED:
+        # What visitors read of its tracks takes no later save, as the kernel sees to for the release.
+        for track in (await tracks_of(db, [release.id]))[release.id]:
+            await revisions.went_live(db, TRACK_TYPE, track.id)
     await lifecycle.unpublish(db, release)
     audit.record(db, "discography.release.unpublished", actor=by, target=(CONTENT_TYPE, release.id))
     return release
@@ -1388,25 +1422,16 @@ async def _delete_later(db: AsyncSession, files: list[dict[str, Any]]) -> None:
 
 
 async def remove_release(db: AsyncSession, release_id: uuid.UUID, *, by: uuid.UUID | None) -> None:
-    """The release gone, with its tracks, credits, links and moves; their files after the commit."""
-    from discography.events import ReleaseDeleted
-
+    """Off the site and into the trash for 30 days, with its tracks, credits, links
+    and moves. Its files, its covers' uses, its tracks' plays and the word that it's
+    gone wait until it's let go (`discography.revisions`)."""
     release = await get_release(db, release_id, lock=True)
-    tracks = (await tracks_of(db, [release.id]))[release.id]
-    files = [each for track in tracks for each in _files_of(track)]
     slug = release.slug
+    await revisions.trash(db, CONTENT_TYPE, release_id, by=by)
     await db.delete(release)
     await db.flush()
     await _prune_people(db)
-    await audio_player.forget(db, PLAYS, [track.id for track in tracks])
-    await media.release(db, owner=owner(release_id))
     await search.remove(db, CONTENT_TYPE, release_id)
-    await _delete_later(db, files)
-    await events.emit(
-        db,
-        "discography.release.deleted",
-        ReleaseDeleted(release_id=release_id, track_ids=[track.id for track in tracks]),
-    )
     audit.record(
         db,
         "discography.release.deleted",
@@ -1452,6 +1477,14 @@ async def _room_for_one(db: AsyncSession, release_id: uuid.UUID) -> None:
         )
 
 
+async def _keep_both(
+    db: AsyncSession, release: Release, track: Track, *, by: uuid.UUID | None
+) -> None:
+    """A new track's first version, and the release's with one track more."""
+    await revisions.keep(db, CONTENT_TYPE, release.id, by=by)
+    await revisions.keep(db, TRACK_TYPE, track.id, by=by)
+
+
 async def create_track(
     db: AsyncSession,
     release_id: uuid.UUID,
@@ -1463,6 +1496,7 @@ async def create_track(
     """A track at the end of the release: with a SoundCloud link, or no audio yet."""
     release = await get_release(db, release_id, lock=True)
     await _room_for_one(db, release.id)
+    await revisions.before(db, CONTENT_TYPE, release.id)
     link, kind = soundcloud_link(soundcloud_url) if soundcloud_url else (None, None)
     now = clock.now()
     track = Track(
@@ -1481,6 +1515,7 @@ async def create_track(
     db.add(track)
     await _flushed(db, track.slug, "track")
     await _touched(db, release)
+    await _keep_both(db, release, track, by=by)
     audit.record(db, "discography.track.created", actor=by, target=("discography.track", track.id))
     return track
 
@@ -1655,6 +1690,7 @@ async def _uploaded_track(
     """A track at the end of `release`, held by the caller, with the landed file
     its master."""
     await _room_for_one(db, release.id)
+    await revisions.before(db, CONTENT_TYPE, release.id)
     now = clock.now()
     track = Track(
         id=uuid.uuid4(),
@@ -1671,6 +1707,7 @@ async def _uploaded_track(
     await _flushed(db, track.slug, "track")
     named = {"title": track.title, "slug": track.slug} if from_tags else None
     await _take_master(db, track, landed, named)
+    await _keep_both(db, release, track, by=by)
     audit.record(db, "discography.track.uploaded", actor=by, target=("discography.track", track.id))
     return track
 
@@ -1698,6 +1735,7 @@ async def title_from_tags(
         await db.execute(delete(Move).where(Move.old_path == f"{release.slug}/{track.slug}"))
         if release.status == lifecycle.PUBLISHED:
             await _leave(db, f"{release.slug}/{old_slug}", release.id, track.id)
+    await revisions.keep(db, TRACK_TYPE, track.id, by=None)
 
 
 async def replace_audio(
@@ -1744,6 +1782,18 @@ async def retry(db: AsyncSession, track_id: uuid.UUID, *, by: uuid.UUID | None) 
     return track
 
 
+async def track_taken_by(
+    db: AsyncSession, release_id: uuid.UUID, slug: str, track_id: uuid.UUID
+) -> str | None:
+    """The title of the release's other track at `slug`, if there is one."""
+    found: str | None = await db.scalar(
+        select(Track.title).where(
+            Track.release_id == release_id, Track.slug == slug, Track.id != track_id
+        )
+    )
+    return found
+
+
 TRACK_FIELDS = ("title", "explicit", "lyrics", "duration_ms")
 
 
@@ -1758,6 +1808,7 @@ async def change_track(
     release, track = await _release_then_track(db, track_id)
     if version != track.version:
         raise _changed("track", {"track": await full_track(db, track)})
+    await revisions.before(db, TRACK_TYPE, track.id)
     old_slug = track.slug
     slug = fields.get("slug") or old_slug
     if "soundcloud_url" in fields:
@@ -1780,13 +1831,9 @@ async def change_track(
             continue  # the stream file's own length stands
         setattr(track, name, value)
     if slug != old_slug:
-        taken = await db.scalar(
-            select(Track).where(
-                Track.release_id == track.release_id, Track.slug == slug, Track.id != track.id
-            )
-        )
+        taken = await track_taken_by(db, release.id, slug, track.id)
         if taken is not None:
-            raise _taken(slug, taken.title, "track")
+            raise _taken(slug, taken, "track")
     track.slug = slug
     track.version += 1
     track.updated_at = clock.now()
@@ -1798,15 +1845,17 @@ async def change_track(
     if fields.get("credits") is not None:
         await _replace_credits(db, fields["credits"], track_id=track.id)
     await _touched(db, release)
+    await revisions.keep(db, TRACK_TYPE, track.id, by=by)
     audit.record(db, "discography.track.changed", actor=by, target=("discography.track", track.id))
     return track
 
 
 async def remove_track(db: AsyncSession, track_id: uuid.UUID, *, by: uuid.UUID | None) -> None:
-    from discography.events import TrackDeleted
-
+    """Off its release and into the trash for 30 days. Its files, its plays and the
+    word that it's gone wait until it's let go (`discography.revisions`)."""
     release, track = await _release_then_track(db, track_id)
-    files = _files_of(track)
+    await revisions.before(db, CONTENT_TYPE, release.id)
+    await revisions.trash(db, TRACK_TYPE, track_id, by=by)
     await db.delete(track)
     await db.flush()
     await db.execute(sa.text("SET CONSTRAINTS uq_discography_track_position DEFERRED"))
@@ -1814,12 +1863,8 @@ async def remove_track(db: AsyncSession, track_id: uuid.UUID, *, by: uuid.UUID |
         each.position = position
     await db.flush()
     await _prune_people(db)
-    await audio_player.forget(db, PLAYS, [track_id])
-    await _delete_later(db, files)
-    await events.emit(
-        db, "discography.track.deleted", TrackDeleted(track_id=track_id, release_id=release.id)
-    )
     await _touched(db, release)
+    await revisions.keep(db, CONTENT_TYPE, release.id, by=by)
     audit.record(db, "discography.track.deleted", actor=by, target=("discography.track", track_id))
 
 
