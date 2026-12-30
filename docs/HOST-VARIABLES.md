@@ -388,7 +388,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
-### `licensing` 0.1.2 (experimental)
+### `licensing` 0.1.3 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 
@@ -400,7 +400,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
 
-### `media` 0.2.14 (experimental)
+### `media` 0.2.15 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
