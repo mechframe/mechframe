@@ -932,8 +932,8 @@
    "gate": "",
    "step_order": 2,
    "step": "mail-log",
-   "status": "review",
-   "status_label": "In review",
+   "status": "done",
+   "status_label": "Done",
    "prs": "#343 #344",
    "decisions": "0128",
    "note": "Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390"
