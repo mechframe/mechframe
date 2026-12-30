@@ -6,11 +6,12 @@ deleted picker back in its place, a draft with its choices' own ids."""
 from __future__ import annotations
 
 import uuid
+from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from swap_picker import service
 from swap_picker.models import Picker
@@ -27,6 +28,16 @@ pytestmark = pytest.mark.db
 TYPE = service.CONTENT_TYPE
 #: What a save moves, so says nothing of what came back.
 MOVES = {"version", "updated_at"}
+
+
+@pytest.fixture(autouse=True)
+async def _no_picker_left(db: AsyncSession) -> AsyncIterator[None]:
+    """The admin's list is of every picker, and the contract tests read it on the
+    same database, where a photo has no address."""
+    yield
+    await db.rollback()
+    await db.execute(delete(Picker))
+    await db.commit()
 
 
 @pytest.fixture
