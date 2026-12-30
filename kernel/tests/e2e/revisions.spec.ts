@@ -121,6 +121,11 @@ for (const [where, size] of [
     await asks.getByRole("button", { name: "Delete forever" }).click();
     await expect(page.getByText(`“${gone.title}” is gone for good.`)).toBeVisible();
     await expect(page.getByText("Trash is empty")).toBeVisible();
+    // The words stand off the card's edge, where they touched it.
+    const card = await page.locator(".mf-card--flush").boundingBox();
+    const words = await page.getByText("Trash is empty").boundingBox();
+    expect.soft((words?.x ?? 0) - (card?.x ?? 0)).toBeGreaterThanOrEqual(20);
+    expect.soft((words?.y ?? 0) - (card?.y ?? 0)).toBeGreaterThanOrEqual(20);
 
     await page.getByRole("button", { name: "Open" }).click();
     await expect(page.getByRole("heading", { level: 1, name: kept.title })).toBeVisible();

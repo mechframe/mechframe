@@ -78,6 +78,11 @@ describe("Table", () => {
     expect(screen.getByText("No people")).toBeInTheDocument();
   });
 
+  it("puts words alone in a paragraph, so a flush card can keep them off its edge", () => {
+    render(<Table caption="People" columns={COLUMNS} rows={[]} rowKey={(person) => person.id} empty="No one has an account yet." />);
+    expect(screen.getByText("No one has an account yet.").tagName).toBe("P");
+  });
+
   it("scrolls a control that takes the focus into view, and not for the scroller's own focus (the owner, 2026-11-18)", () => {
     const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     const { container } = render(<Table caption="People" columns={COLUMNS} rows={PEOPLE} rowKey={(person) => person.id} />);
