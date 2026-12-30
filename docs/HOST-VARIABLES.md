@@ -412,7 +412,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.14 (experimental)
+### `media` 0.2.15 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
@@ -467,7 +467,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `lead` | string | blank | The line under the Art page's title |
 | `commission_link` | string | blank | Where "Commission work like this" goes: a path on the site or an https address; empty hides it |
 
-### `reactions` 0.2.1 (experimental)
+### `reactions` 0.2.2 (experimental)
 
 Reactions on posts, comments and messages
 

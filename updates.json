@@ -19,6 +19,12 @@
       "version": "0.1.12",
       "touches": [],
       "says": "On a site with the Email log, the shop's emails are listed by name, such as Order receipt. The emails themselves are the same."
+    },
+    {
+      "id": "2026-12-30-versions-and-trash",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "The admin's sidebar gains Trash, where what staff delete waits 30 days, for each kind of thing whose module keeps it. Activity's filter gains Versions and trash, and the kit's short notes can hold a button."
     }
   ]
 }
