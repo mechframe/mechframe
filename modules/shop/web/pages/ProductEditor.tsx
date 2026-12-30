@@ -139,14 +139,17 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
   const deliverTypes = useApiQuery("get", THING_TYPES, { params: { query: { for: "delivers" } } });
   const [saved, setSaved] = useState<AdminProduct | null>(product);
   const [form, setForm] = useState<Form>(() => (product ? formOf(product) : blank()));
+  const [newCategory, setNewCategory] = useState<string | null>(null);
+  // Both as they stand now, for a save's answer that comes after this was drawn.
   const formNow = useRef(form);
+  const newCategoryNow = useRef(newCategory);
   useLayoutEffect(() => {
     formNow.current = form;
+    newCategoryNow.current = newCategory;
   });
   const [slugTyped, setSlugTyped] = useState(false);
   const [tagWords, setTagWords] = useState(() => form.tags.map((tag) => tag.label).join(", "));
   const [seenTags, setSeenTags] = useState(form.tags);
-  const [newCategory, setNewCategory] = useState<string | null>(null);
   const [checked, setChecked] = useState<Problems>({});
   const [refused, setRefused] = useState<unknown>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -166,7 +169,9 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
     if (typed.join(",") !== form.tags.map((tag) => tag.slug).join(",")) setTagWords(form.tags.map((tag) => tag.label).join(", "));
   }
   const names = new Map(categoryTerms.map((each) => [each.slug, each.label] as const));
-  const dirty = saved === null || changed(form, formOf(saved)).length > 0;
+  // A new category named in letters no slug can be made from is something typed, though the form has no category for it.
+  const unusable = form.category === "" && newCategory !== null && newCategory.trim() !== "";
+  const dirty = saved === null || changed(form, formOf(saved)).length > 0 || unusable;
   const live = saved?.status === "published";
   const delivering = (deliverTypes.data?.items.length ?? 0) > 0;
 
@@ -190,9 +195,10 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
   /** New categories and tags made first with the words as typed, for someone who may: else the server makes them from their slugs. */
   async function termsFirst(from: Form) {
     if (!mayTerms) return;
+    const naming = newCategoryNow.current;
     const wanted: { vocabulary: string; term: Term }[] = [
-      ...(from.category && newCategory !== null && !categoryTerms.some((each) => each.slug === from.category)
-        ? [{ vocabulary: CATEGORY, term: { slug: from.category, label: newCategory.trim() } }]
+      ...(from.category && naming !== null && !categoryTerms.some((each) => each.slug === from.category)
+        ? [{ vocabulary: CATEGORY, term: { slug: from.category, label: naming.trim() } }]
         : []),
       ...from.tags.filter((tag) => !tagTerms.some((each) => each.slug === tag.slug)).map((term) => ({ vocabulary: TAG, term })),
     ];
@@ -220,6 +226,9 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
 
   async function save(from: Form = form, onto: AdminProduct | null = saved, carried: readonly FormField[] = []): Promise<AdminProduct> {
     const found = problems(from, onto === null);
+    // Else "A new category…" with no name it can use would clear the one the product has.
+    const naming = newCategoryNow.current;
+    if (naming !== null && from.category === "") found.category = naming.trim() ? "Its name needs a letter from A to Z, or a digit." : "Name the new category, or pick None.";
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);
@@ -234,7 +243,11 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
       return data;
     }
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      // Theirs kept for every field: nothing to send, and no question left.
+      setConflict(null);
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(ADMIN_PRODUCT, { params: { path: { product_id: onto.id } }, body: { version: onto.version, ...body(from, sent) } });
       if (!data) throw new Error("The site answered without the product.");
@@ -471,7 +484,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
                   }}
                 />
               </Field>
-              <Field label="Category" error={errorOf("category")}>
+              <Field label="Category" error={newCategory === null ? errorOf("category") : undefined}>
                 <Select
                   value={categoryChoice}
                   onChange={(event) => {
@@ -497,7 +510,7 @@ function Editor({ product, onMade }: { product: AdminProduct | null; onMade?: (i
                 </Select>
               </Field>
               {newCategory !== null ? (
-                <Field label="The new category's name" hint="Such as Poetry books.">
+                <Field label="The new category's name" hint="Such as Poetry books." error={errorOf("category")}>
                   <Input
                     value={newCategory}
                     maxLength={80}

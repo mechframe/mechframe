@@ -417,7 +417,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.5 (experimental)
+### `portfolio` 0.1.6 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -460,7 +460,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.10 (experimental)
+### `shop` 0.1.11 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

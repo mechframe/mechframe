@@ -396,6 +396,63 @@ describe("the product editor", () => {
     expect(within(asked).getByRole("group", { name: "Title" })).toHaveTextContent("Unified Vibration, signed");
   });
 
+  it("clears no category or tag for a name it can't use", async () => {
+    // The beat editor's fault (CodeRabbit on #327), here too: each was saved as none at all, and "Saved." was said.
+    const signed = { slug: "signed", label: "Signed" };
+    const filed = product({ category: { slug: "albums", label: "Albums" }, tags: [signed] });
+    const sent = routed({
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: filed },
+      [`PATCH /api/shop/admin/products/${P}`]: { status: 200, body: product({ version: 2, category: null, tags: [] }) },
+    });
+    renderApp({ path: `/admin/shop/products/${P}`, modules: [shop], session: owner });
+
+    const tags = await screen.findByRole("textbox", { name: /^Tags/ });
+    await userEvent.clear(tags);
+    await userEvent.type(tags, "夜");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Category" }), "A new category…");
+    const save = screen.getByRole("button", { name: "Save" });
+    await userEvent.click(save);
+    const category = await screen.findByRole("textbox", { name: "The new category's name" });
+    expect(category).toHaveAccessibleDescription(/Name the new category, or pick None\./);
+    expect(tags).toHaveAccessibleDescription(/A tag needs a letter from A to Z, or a digit\./);
+    await userEvent.type(category, "中文");
+    await userEvent.click(save);
+    expect(category).toHaveAccessibleDescription(/Its name needs a letter from A to Z, or a digit\./);
+    expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(0);
+
+    // An empty box, and None, still clear them.
+    await userEvent.clear(tags);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Category" }), "None");
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(1);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH"))).toEqual({ version: 1, category: null, tags: [] });
+  });
+
+  it("closes the question when theirs is kept and nothing is left to save", async () => {
+    // Portfolio's fault (CodeRabbit on #327), here too: "Saved." was said, and the question stayed.
+    const theirs = product({ version: 2, title: "Unified Vibration (CD)", updated_at: "2026-12-02T09:00:00+00:00" });
+    const sent = routed({
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product() },
+      [`PATCH /api/shop/admin/products/${P}`]: problem(409, "shop.changed", "Someone saved this product since you opened it. Here is how it reads now.", { product: theirs }),
+    });
+    renderApp({ path: `/admin/shop/products/${P}`, modules: [shop], session: owner });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "Unified Vibration, signed");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asked = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    await userEvent.click(within(asked).getByRole("radio", { name: "Use theirs" }));
+    await userEvent.click(within(asked).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("group", { name: "Saved by someone else since you opened it" })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Unified Vibration (CD)");
+    expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(1);
+  });
+
   it("shows the tags a merge brought in, keeping a title typed meanwhile", async () => {
     // They tagged it; you changed only the title: theirs, with yours on top, saved again (Codex on #222).
     const signed = { slug: "signed", label: "Signed" };

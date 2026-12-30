@@ -415,7 +415,7 @@
     {
       "id": "portfolio",
       "name": "Portfolio",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "status": "experimental",
       "category": "content",
       "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -486,7 +486,7 @@
     {
       "id": "shop",
       "name": "Shop",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "status": "experimental",
       "category": "commerce",
       "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
