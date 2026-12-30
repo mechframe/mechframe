@@ -15,7 +15,7 @@ Moved from CLAUDE.md on 2026-11-26, word for word, when it was leaned. CLAUDE.md
 | `recipes/` | Preset module bundles per kind of site |
 | `themes/` | Token sets, one folder each: `machined-light` (the default), `new-release` and `vibrant-mindz`; `README.md` lists the kernel's required tokens |
 | `templates/site/` | The empty site `mechframe new` starts every project from (#92; `templates/README.md`): the harness made into a site, its own pages in `backend/app/site/` and `web/src/site/`, Railway as code in `.railway/railway.ts` |
-| `cli/` | The `mechframe` CLI: `cli/mechframe/` and its tests in `cli/tests/` (`cli/README.md`; built in K5) |
+| `cli/` | The `mechframe` CLI: `cli/mechframe/` and its tests in `cli/tests/` (`cli/README.md`; built in K5), and the MCP server, `mechframe mcp` (decision 0145) |
 | `harness/` | Dev app that mounts the kernel and modules for tests and local runs; `harness/alembic/` is the one Alembic environment, `harness/migrations.py` drives it |
 | `tools/` | Repo tooling: `validate_schemas.py`, `link_skills.py`, `build_common_passwords.py` (rebuilds the bundled list; steps in NOTICE) |
 | `tests/` | Repo-level tests: schemas, migrations round trip, tools |

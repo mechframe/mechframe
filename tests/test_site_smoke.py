@@ -246,9 +246,10 @@ def test_the_venvs_python_on_each_platform(tmp_path: Path, monkeypatch: pytest.M
 def test_a_kernel_only_site_with_modules_is_a_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from mechframe import new
+    from mechframe import modules, new
 
-    made = new.Made(tmp_path, "Test Site", "machined-light", {"modules": {"shop": {}}})
+    shop = modules.Added(tmp_path, "shop", "0.1.0", 1, [], migrations=False)
+    made = new.Made(tmp_path, "Test Site", "machined-light", "0.1.0", added=(shop,))
     monkeypatch.setattr(new, "new", lambda *_args, **_kwargs: made)
     with pytest.raises(RuntimeError, match="came out with modules"):
         site_smoke.make(tmp_path / "test-site")

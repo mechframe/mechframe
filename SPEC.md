@@ -1,6 +1,6 @@
-# MechFrame Spec v1.7
+# MechFrame Spec v1.9
 
-Version 1.7 · 2026-12-30 (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
+Version 1.9 · 2026-12-30 (decision 0145); 1.7 the same day (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
 
 ## 1. Purpose and scope
 
@@ -101,7 +101,7 @@ mechframe/
   themes/<name>/          tokens.json tokens.css
   recipes/<name>.json
   templates/site/         the empty site every project starts from
-  cli/                    mechframe new | add | remove | check | diff | upgrade | catalog | create-owner | seed
+  cli/                    mechframe new | add | remove | check | upgrade | catalog | create-owner | seed | mcp
   docs/decisions/
 ```
 
@@ -111,7 +111,7 @@ mechframe/
 <site>/
   mechframe.lock.json
   CLAUDE.md  AGENTS.md  README.md  .env.example  compose.yaml
-  requirements.txt  requirements-dev.txt  pyproject.toml
+  requirements.txt  requirements-dev.txt  requirements-mcp.txt  pyproject.toml
   backend/
     app/main.py           builds the app from the kernel and the modules in app/modules.py
     app/modules.py        MODULE_IDS, written by mechframe add and remove
@@ -552,7 +552,7 @@ A module is copied in with `mechframe add` (the CLI is `mechframe`, with `mf` as
 
 **`mechframe add <id>`**
 
-1. Check `requires` and `conflicts` against the lock file: the kernel's and each required module's version against its range, a conflict declared by either module, and a setting the site sets already. Stop on any of them, writing nothing. A range is `^`, `~`, an exact or partial version, `>=`, `>`, `<=`, `<` or `*`, or several separated by spaces; a pre-release meets it from the lowest pre-release of each lower bound, so the kernel `0.1.0-dev.0` meets `^0.1` (decision 0050).
+1. Bring in each module it requires that the site doesn't have, first and by these same steps (decision 0145). Check `requires` and `conflicts` against the lock file: the kernel's and each required module's version against its range, a conflict declared by either module, and a setting the site sets already. Stop on any of them, writing nothing. A range is `^`, `~`, an exact or partial version, `>=`, `>`, `<=`, `<` or `*`, or several separated by spaces; a pre-release meets it from the lowest pre-release of each lower bound, so the kernel `0.1.0-dev.0` meets `^0.1` (decision 0050).
 2. Copy the module's backend, migrations and web folders into the site.
 3. Regenerate `backend/app/modules.py` and `web/src/modules.ts`, the two registries the app is built from.
 4. Append its env vars to `.env.example`, and to `.railway/railway.ts` as `preserve()` (an apply deletes a variable the file doesn't list: decision 0048), and print the ones still to set.
@@ -560,7 +560,9 @@ A module is copied in with `mechframe add` (the CLI is `mechframe`, with `mf` as
 6. Print the command for its migrations (`python -m app.migrations upgrade <id>@head`).
 7. Print the command for the site's tests.
 
-The CLI runs from a MechFrame checkout, with MechFrame's Python, and copies from that checkout; it fetches nothing. So the site runs steps 6 and 7 itself, in its own environment (decision 0047). `add` runs whole or not at all: a failure half-way puts every file back.
+The CLI runs from a MechFrame checkout, with MechFrame's Python, and copies from that checkout; it fetches nothing, but for `mechframe mcp`, which keeps a checkout of its own (section 17). So the site runs steps 6 and 7 itself, in its own environment (decision 0047). `add` runs whole or not at all: a failure half-way puts every file back.
+
+**The plan first.** `--dry-run` on `new`, `add`, `remove` and `upgrade` makes every check, says what the run would do and writes nothing. `--json` answers a program, a refusal among its answers. The commands they print to run next are the ones for the computer they run on (decision 0145).
 
 **`mechframe new <dir> --recipe <id>`** checks the recipe first (it validates, every module is built, each one's requirements are in it, no two conflict), makes the kernel's site, then runs `add` for each module after those it requires. The theme is the recipe's unless `--theme` is given. The recipe's settings are printed for Admin, Settings (decision 0050).
 
@@ -916,7 +918,19 @@ Any agent starts at `AGENT-GUIDE.md`, picks from `catalog.json` and recipes, and
 
 **`catalog.json`** is generated by `mechframe catalog` from every built module's manifest (scaffolds and `planned` modules left out) and holds only what picking needs: id, name, version, status, category, summary, `use_when`, `avoid_when`, `requires` and `conflicts`, in id order with no timestamp. An agent can read the whole library in one small file.
 
-**Later:** an MCP server exposing `list_modules`, `recommend(brief)`, `add(module)` and `check()`, so any MCP-capable AI can drive the CLI.
+**The MCP server** (decision 0145, `dev plans/contracts/mcp-server.md`). `python -m mechframe mcp` lets any AI tool that speaks the Model Context Protocol build and keep a site, on its user's own computer, over stdin and stdout.
+
+| Tool | Does |
+| --- | --- |
+| `how_to_start` | Answers `AGENT-GUIDE.md`, every module's `use_when` and `avoid_when`, the recipes and the themes |
+| `read_guide(name)` | A module's `MODULE.md`; `settings`, every variable; `themes`, how each looks |
+| `check_site(site)` | `mechframe check` |
+| `new_site`, `add_module`, `remove_module`, `update_site` | `mechframe new`, `add`, `remove` and `upgrade`, each with its plan first |
+
+- **It needs no checkout.** It downloads MechFrame from its repository, asks for a newer one at most hourly, and works from the last one when it can't. It takes the branch `released` (section 12), or `main` while there's no such branch, and each answer names the commit. The work is done by that download's own CLI, so code and files are always of one commit. `--checkout <dir>` uses a clone as it is.
+- **The plan first.** Called without `plan`, a tool that writes MUST write nothing, and answers with what it would do and a code. It writes only when called again with that code, and only while it would still do exactly that: a site, a MechFrame or an argument that changed since is refused.
+- **Its reach.** It MUST write only inside the folder it was started for (`--folder`), links followed, and never in a whole home folder or disk. It MUST refuse to change a site that isn't in Git or has a change not committed. It never runs a site's code, opens a database, deploys, makes an owner or asks for a key: it answers with the commands to run. It talks to MechFrame's repository alone and sends nothing about its user.
+- **Its library** is pinned in `requirements-mcp.txt`, which no site takes. Its tests run on Windows, macOS and Linux.
 
 ## 18. Platform bindings: desktop and mobile later
 
@@ -987,6 +1001,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-30 | **v1.9** (decision 0145, `dev plans/contracts/mcp-server.md`): `mechframe mcp`, the MCP server: seven tools over the CLI, on a download of its own, each change planned first (section 17, which had it as "Later"); `add` brings in the modules its module requires, `--dry-run` and `--json` on `new`, `add` and `remove` too (section 12); `requirements-mcp.txt` (section 4) |
 | 2026-12-30 | **v1.7** (decision 0133, `dev plans/contracts/site-updates.md`): an upgrade joins two changes to one of the template's files when they're in places apart, and a site's own nightly update keeps the site's document where they can't be (section 12) |
 | 2026-12-30 | **v1.6** (decision 0128, `dev plans/contracts/mail-log.md`): hook 14, mail watch. A module's `mail.py`'s `WATCH` hears what became of each email the site sent, tried to send or chose not to, and never its words. Section 6's email rows gain a template's `label` and `lasts`, `queue_message`'s `kind`, and the rows for `email.skipped`, `email.outcome` and what a log is built on; its jobs row says a failed email's sealed words are held while a module watches; section 7 gains `mail.py`, `EMAIL_SKIPS` and the hooks index's row (title, 4, 6, 7). All of it adds: a module that names no kind sends as it did, as `other`. The kernel is `0.1.0-dev.14` |
 | 2026-12-30 | **v1.5** (decisions 0131 and 0132, `dev plans/contracts/site-updates.md`): a site's own nightly update, `.github/workflows/update.yml`, off until its owner turns it on, from the branch `released`, what a test site ran well for a day (section 12); `ahead.json`, so a site may go back a version on a database that stays ahead, and a database ahead with nothing to say so refused in words (section 10) |
