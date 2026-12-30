@@ -12,12 +12,12 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 - **The main lane owns `modules/licensing/`** (0.1.1, its staff pages). ReportLab, its PDF maker, needs Pillow: after a Pillow change, run `modules/licensing/tests` too.
 - **Staging's Stripe takes real money:** never place an order or a refund there, and never open the shop.
 - A fault's test is seen failing before its fix. What changes how a page looks, or its words, lands only after VM Website measures it.
-- A kernel contract change steps the build (`0.1.0-dev.12` is next): agree it with the main lane first.
+- A kernel contract change steps the build (`0.1.0-dev.16` is next on 2026-12-30): agree it with the main lane first.
 - One end-to-end run at a time: tell the main lane before and after, and before you land.
 
-## 3. The state (2026-12-29, about noon Eastern: check it first)
+## 3. The state (2026-12-30: check it first)
 
-- `main` is f7f1fa54: your #320 (payments 0.1.10) landed on 2026-12-29. Open: #319, the main lane's (licensing and the handoff). VM Website has taken neither #318 nor #320 yet.
+- `main` was a0b4ec87 (#351); `docs/HANDOFF.md` says what has landed since M38. Pillow 13.0.0 was still the newest.
 - M38's Result is in `dev plans/done/2026-12-26-side-lane-m38-live-words-pillow.md`.
 
 ## 4. The job, in order, one PR each
