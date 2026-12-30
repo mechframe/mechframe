@@ -40,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import (
     Problem,
+    attention,
     audit,
     bot,
     client_address,
@@ -73,6 +74,8 @@ REFUND_WAITS = (
     *(timedelta(minutes=minutes) for minutes in (5, 20, 80, 320)),
     *(timedelta(days=1),) * 10,
 )
+#: A lost sale's refund has this long to go through before staff are told.
+OWED_AFTER = timedelta(days=1)
 LINK_SECONDS = 300
 LOCK_WAIT = "5s"
 _LOCK_NOT_AVAILABLE = "55P03"
@@ -751,6 +754,7 @@ def _admin_view(found: License, sale: Sale) -> dict[str, Any]:
         "artist_name": found.artist_name,
         "email": found.email,
         "status": found.status,
+        "files": held_files(found) if found.status == "active" else [],
         "test": not sale.live,
         "hash": found.body_hash,
         "issued_at": found.issued_at.isoformat(),
@@ -925,6 +929,66 @@ def request_view(row: Request) -> dict[str, Any]:
     }
 
 
+async def _waiting(db: AsyncSession) -> int:
+    """How many requests nobody has answered, those held as spam aside."""
+    query = select(func.count()).where(Request.status == "new", Request.held.is_(None))
+    return await db.scalar(query) or 0
+
+
+async def requests_item(db: AsyncSession) -> attention.Item | None:
+    """The Dashboard's card while someone waits for an answer."""
+    waiting = await _waiting(db)
+    if not waiting:
+        return None
+    return attention.Item(
+        "licensing.requests",
+        "info",
+        (
+            "1 license request is waiting for an answer"
+            if waiting == 1
+            else f"{waiting} license requests are waiting for an answer"
+        ),
+        "Someone wants a beat for a film, a show, an ad or a game.",
+        "Read them",
+        f"{service.ADMIN_REQUESTS}?status=new",
+        permission=MANAGE_REQUESTS,
+    )
+
+
+async def owed_item(db: AsyncSession) -> attention.Item | None:
+    """The Dashboard's card while a lost sale's money isn't back a day after it was paid."""
+    owed = await db.scalar(
+        select(func.count())
+        .select_from(Sale)
+        .where(Sale.status == "lost", Sale.accepted_at < clock.now() - OWED_AFTER)
+    )
+    if not owed:
+        return None
+    return attention.Item(
+        "licensing.owed",
+        "danger",
+        (
+            "A buyer is still owed a refund"
+            if owed == 1
+            else f"{owed} buyers are still owed a refund"
+        ),
+        (
+            "They paid for an exclusive someone else had first, and Stripe hasn't sent their "
+            "money back. Refund it in Stripe: the site emails them once it's done."
+        ),
+        "Open Payments",
+        "/admin/payments",
+        permission="payments.settings.manage",
+    )
+
+
+async def request(db: AsyncSession, request_id: uuid.UUID) -> dict[str, Any]:
+    row = await db.get(Request, request_id)
+    if row is None:
+        raise Problem("licensing.request_not_found", 404, "There's no such request.")
+    return request_view(row)
+
+
 async def requests(db: AsyncSession, *, status: str | None, cursor: str | None) -> dict[str, Any]:
     query = select(Request)
     if status is not None:
@@ -943,6 +1007,7 @@ async def requests(db: AsyncSession, *, status: str | None, cursor: str | None) 
     more = len(rows) > service.ADMIN_PER_PAGE
     return {
         "items": [request_view(each) for each in page],
+        "waiting": await _waiting(db),
         "next_cursor": service.cursor_of(page[-1].created_at, page[-1].id) if more else None,
     }
 

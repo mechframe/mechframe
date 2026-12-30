@@ -166,7 +166,10 @@ function Editor({ first, onCreated }: { first: CampaignEmail | null; onCreated: 
       return data;
     }
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      setConflict(null); // theirs kept for every field: nothing to send, and the question is answered
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(ONE, {
         params: { path: { email_id: onto.id } },

@@ -76,7 +76,7 @@
     {
       "id": "campaigns",
       "name": "Newsletter",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "status": "experimental",
       "category": "comms",
       "summary": "The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.",
@@ -265,7 +265,7 @@
     {
       "id": "episodes",
       "name": "Episodes",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "category": "content",
       "summary": "A page for each video a site puts out: its YouTube player, date, summary and what it's about.",
@@ -315,7 +315,7 @@
     {
       "id": "licensing",
       "name": "Licensing",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "category": "commerce",
       "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",

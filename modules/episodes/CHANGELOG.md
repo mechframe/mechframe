@@ -1,5 +1,10 @@
 # Changelog: episodes
 
+## 0.1.1
+
+- Fixed: in an episode's editor, when someone else had saved first and "Use theirs" was picked for every field, the question stayed up and the fields stayed locked until "Back to the form". It goes away now, with theirs in the fields.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.0
 
 - The first build (`dev plans/contracts/episodes.md`, decision 0121):
