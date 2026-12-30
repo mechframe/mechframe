@@ -249,18 +249,18 @@ function Subscribers() {
       <More list={list} what="The subscribers" next="The next subscribers" />
       {asking?.kind === "remove" ? (
         <Dialog title={`Remove ${asking.row.email}?`} onClose={() => { setAsking(null); }}>
-          <p>For a person who asks to be forgotten. Their details go, and their address stays set aside so it&rsquo;s never emailed again.</p>
-          <div className="mf-newsletter-actions">
+          <p className="mf-dialog-lead">For a person who asks to be forgotten. Their details go, and their address stays set aside so it&rsquo;s never emailed again.</p>
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(null); }}>Keep them</Button>
             <Button variant="primary" disabled={busy} onClick={() => void act()}>
               Remove them
             </Button>
-            <Button onClick={() => { setAsking(null); }}>Keep them</Button>
           </div>
         </Dialog>
       ) : null}
       {asking?.kind === "set-aside" ? (
         <Dialog title={`Set ${asking.row.email} aside?`} onClose={() => { setAsking(null); }}>
-          <p>The address won&rsquo;t be emailed again. There&rsquo;s no undoing it.</p>
+          <p className="mf-dialog-lead">The address won&rsquo;t be emailed again. There&rsquo;s no undoing it.</p>
           <Field label="Why">
             <Select value={why} onChange={(event) => { setWhy(event.target.value === "unsubscribed" ? "unsubscribed" : "bounced"); }}>
               <option value="bounced">It bounced</option>
@@ -270,11 +270,11 @@ function Subscribers() {
           <Field label="Note" hint="Optional: what happened, for whoever reads the list later.">
             <Input value={detail} maxLength={300} onChange={(event) => { setDetail(event.target.value); }} />
           </Field>
-          <div className="mf-newsletter-actions">
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(null); }}>Cancel</Button>
             <Button variant="primary" disabled={busy} onClick={() => void act()}>
               Set it aside
             </Button>
-            <Button onClick={() => { setAsking(null); }}>Cancel</Button>
           </div>
         </Dialog>
       ) : null}
@@ -347,14 +347,14 @@ function Held({ from }: { from: string }) {
       />
       {asking ? (
         <Dialog title="Let newsletters go out again?" onClose={() => { setAsking(false); }}>
-          <p>The site has forgotten what happened after {dayAndTime(from)}, so check two things first.</p>
-          <p>Anyone who unsubscribed after that is on the list again. Set aside the ones you know of.</p>
-          <p>A newsletter that went out after that may be a draft again. Delete it, so nobody gets it twice.</p>
-          <div className="mf-newsletter-actions">
+          <p className="mf-dialog-lead">The site has forgotten what happened after {dayAndTime(from)}, so check two things first.</p>
+          <p className="mf-dialog-lead">Anyone who unsubscribed after that is on the list again. Set aside the ones you know of.</p>
+          <p className="mf-dialog-lead">A newsletter that went out after that may be a draft again. Delete it, so nobody gets it twice.</p>
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(false); }}>Not yet</Button>
             <Button variant="primary" disabled={busy} onClick={() => void goOn()}>
               Go on
             </Button>
-            <Button onClick={() => { setAsking(false); }}>Not yet</Button>
           </div>
         </Dialog>
       ) : null}

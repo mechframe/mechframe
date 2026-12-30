@@ -539,6 +539,10 @@ describe("the email editor", () => {
     const { router } = renderApp({ path: `/admin/campaigns/${ID}`, modules: [campaigns], session: sender });
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     const asking = await screen.findByRole("dialog", { name: "Delete this draft?" });
+    // As every other dialog's: the way back first, then what it does, together at the right.
+    const keep = within(asking).getByRole("button", { name: "Keep it" });
+    expect(keep.nextElementSibling).toBe(within(asking).getByRole("button", { name: "Delete it" }));
+    expect(keep.parentElement).toHaveClass("mf-dialog-actions");
     expect(within(asking).getByText("It goes to Trash for 30 days, and can be brought back from there.")).toBeInTheDocument();
     await user.click(within(asking).getByRole("button", { name: "Delete it" }));
     expect(await screen.findByText("“Winter shows” moved to Trash.")).toBeInTheDocument();

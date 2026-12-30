@@ -398,23 +398,23 @@ function Editor({ first, onCreated }: { first: CampaignEmail | null; onCreated: 
       </div>
       {asking === "send" ? (
         <Dialog title="Send it now?" onClose={() => { setAsking(null); }}>
-          <p>{reach === undefined ? "It goes to everyone subscribed." : `It goes to ${people(reach)} now. There's no unsending it.`}</p>
-          <div className="mf-newsletter-actions">
+          <p className="mf-dialog-lead">{reach === undefined ? "It goes to everyone subscribed." : `It goes to ${people(reach)} now. There's no unsending it.`}</p>
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(null); }}>Not yet</Button>
             <Button variant="primary" disabled={busy} onClick={() => void act(() => send(null), "Sending now.")}>
               Send it
             </Button>
-            <Button onClick={() => { setAsking(null); }}>Not yet</Button>
           </div>
         </Dialog>
       ) : null}
       {asking === "delete" ? (
         <Dialog title="Delete this draft?" onClose={() => { setAsking(null); }}>
-          <p>It goes to Trash for 30 days, and can be brought back from there.</p>
-          <div className="mf-newsletter-actions">
+          <p className="mf-dialog-lead">It goes to Trash for 30 days, and can be brought back from there.</p>
+          <div className="mf-dialog-actions">
+            <Button onClick={() => { setAsking(null); }}>Keep it</Button>
             <Button variant="primary" disabled={busy} onClick={() => void act(remove)}>
               Delete it
             </Button>
-            <Button onClick={() => { setAsking(null); }}>Keep it</Button>
           </div>
         </Dialog>
       ) : null}
