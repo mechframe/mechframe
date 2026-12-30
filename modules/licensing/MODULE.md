@@ -52,6 +52,8 @@ Sells beats under license tiers. The contract is `dev plans/contracts/licensing.
 
 The site's option is `Options(path="/beats")` in `app/site/options.py` (hook 12). Stripe returns to `<path>/thanks` and `<path>/<slug>?back=<key>`, and the mailed link is `<path>/files/<key>`. A license's check page is always `/license/<number>`, since it's printed on agreements.
 
+A site whose header stays at the window's top gives its height in its own stylesheet, `--mf-beats-header: 79px`, so the licenses that stay beside a long list of beats stop under it. It's 0 without one.
+
 ## Install notes
 
 `mechframe add licensing`, with payments, media and audio-player. Before the first sale:

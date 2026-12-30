@@ -95,6 +95,12 @@ export function lineOf(beat: Pick<LiveBeat, "bpm" | "key" | "genre">): string {
   return [beat.genre?.label ?? "", tempoOf(beat)].filter(Boolean).join(", ");
 }
 
+/** The same line as a page draws it, the tempo and the key each kept whole where it wraps. */
+export function drawnLineOf(beat: Pick<LiveBeat, "bpm" | "key" | "genre">): string {
+  const whole = (words: string) => words.replaceAll(" ", "\u00A0");
+  return [beat.genre?.label ?? "", beat.bpm ? whole(`${String(beat.bpm)} BPM`) : "", whole(beat.key ?? "")].filter(Boolean).join(", ");
+}
+
 /** "Produced by Ada Keys and Bo Drums", or "" with no maker named. */
 export function makersOf(beat: Pick<LiveBeat, "producers">): string {
   return beat.producers.length ? `Produced by ${and(beat.producers)}` : "";

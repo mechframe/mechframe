@@ -113,6 +113,13 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     const panel = page.getByRole("complementary", { name: `Licenses for ${title}` });
     await panel.getByRole("radio", { name: new RegExp(tier) }).check();
     await clean(page, "The store");
+    // Beside a long list it stops under a header the site keeps at the window's top.
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty("--mf-beats-header", "79px");
+    });
+    await expect(panel).toHaveCSS("top", "103px");
+    // An empty radio is drawn for the theme: a light one's is white, picked to the eye on a dark panel.
+    if (name === "vibrant-mindz") await expect(panel.getByRole("radio").first()).toHaveCSS("color-scheme", "dark");
 
     // Its own page, the license still chosen.
     await panel.getByRole("link", { name: "Continue" }).click();

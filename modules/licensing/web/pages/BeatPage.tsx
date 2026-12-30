@@ -12,7 +12,7 @@ import { AskForLicense } from "../components/AskForLicense";
 import { BeatPlay, BeatWave } from "../components/BeatPlayer";
 import { BuyBeat } from "../components/BuyBeat";
 import { useBackFromBeatCheckout, useBeat } from "../reads";
-import { STORE_PAGE, beatPath, lineOf, makersOf, queueOf, type LiveBeat } from "../store";
+import { STORE_PAGE, beatPath, drawnLineOf, lineOf, makersOf, queueOf, type LiveBeat } from "../store";
 
 import "../store.css";
 
@@ -51,7 +51,7 @@ function Shown({ beat, came }: { beat: LiveBeat; came: boolean }) {
             ) : null}
             <div className="mf-beats-top-words">
               <h1>{beat.title}</h1>
-              {line ? <p className="mf-beats-lead">{line}</p> : null}
+              {line ? <p className="mf-beats-lead">{drawnLineOf(beat)}</p> : null}
               {beat.moods.length ? <p className="mf-beats-quiet">{beat.moods.map((each) => each.label).join(", ")}</p> : null}
               {makers ? <p className="mf-beats-quiet">{makers}</p> : null}
             </div>

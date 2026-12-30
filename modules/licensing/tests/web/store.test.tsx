@@ -14,6 +14,7 @@ import { browser } from "../../web/api";
 import licensing from "../../web/module.web";
 import {
   blocksOf,
+  drawnLineOf,
   findingFrom,
   lineOf,
   makersOf,
@@ -102,6 +103,9 @@ describe("the words", () => {
   it("says a beat, and what it's found by, as the store writes them", () => {
     expect(lineOf(live())).toBe("Trap, 92 BPM, A minor");
     expect(lineOf(live({ bpm: null, genre: null }))).toBe("A minor");
+    // Drawn, "92 BPM" and "A minor" each stay whole where the line wraps.
+    expect(drawnLineOf(live())).toBe("Trap, 92\u00A0BPM, A\u00A0minor");
+    expect(drawnLineOf(live({ bpm: null, key: null }))).toBe("Trap");
     expect([makersOf(live()), makersOf(live({ producers: [] }))]).toEqual(["Produced by Ada Keys and Bo Drums", ""]);
     expect(findingFrom(new URLSearchParams("genre=trap&tempo=80-99&key=A+minor"))).toEqual({ genre: "trap", mood: "", key: "A minor", tempo: "80-99" });
     // A tempo nobody offers is left out, not sent.
@@ -198,6 +202,39 @@ describe("the store", () => {
     expect(await screen.findByText("No beats are for sale yet.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Genre" })).toBeNull();
+  });
+
+  // Codex on #350: tempo, key and mood are optional, so one choice can still narrow the list.
+  it("offers a filter with one choice while there's more than one beat", async () => {
+    const some = ok({ genres: [], moods: [{ slug: "dark", label: "Dark" }], keys: ["A minor"], bpm_min: 92, bpm_max: 92 });
+    open("/beats", { [`GET ${WORKS}`]: page(live(), live({ slug: "bare", title: "Bare", bpm: null, key: null, genre: null, moods: [] })), "GET /api/licensing/filters": some });
+    expect(within(await screen.findByRole("combobox", { name: "Key" })).getAllByRole("option").map((each) => each.textContent)).toEqual(["Any key", "A minor"]);
+    expect(screen.getByRole("combobox", { name: "Tempo" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Mood" })).toBeInTheDocument();
+  });
+
+  it("offers none for a store of one beat", async () => {
+    open("/beats", { [`GET ${WORKS}`]: page(live()), "GET /api/licensing/filters": ok({ ...FILTERS, moods: FILTERS.moods.slice(0, 1), keys: ["A minor"], bpm_max: 92 }) });
+    expect(await screen.findByRole("list", { name: "Beats" })).toHaveTextContent("Night Drive");
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("says when the next page can't be read, the first still there, and reads it again", async () => {
+    let up = false;
+    const person = userEvent.setup();
+    open("/beats", {
+      [`GET ${WORKS}`]: (request) => {
+        if (!new URL(request.url).searchParams.get("cursor")) return ok({ items: [live()], next_cursor: "more" });
+        return up ? page(OTHER) : problem(500, "kernel.internal", "Broken.");
+      },
+    });
+    await person.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("The next beats couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Beats" })).toHaveTextContent("Night Drive");
+    up = true;
+    await person.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Low Tide" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("reads the next page after the first", async () => {
@@ -517,6 +554,22 @@ describe("the request form", () => {
     expect(await ask.findByRole("alert")).toHaveTextContent("Too many requests in a short time.");
     expect(ask.getByLabelText("Name")).toHaveValue("Grace");
   });
+
+  it("sends once however often it's pressed, and keeps the focus when it didn't send", async () => {
+    const person = userEvent.setup();
+    const wait = held(problem(500, "kernel.internal", "Broken."));
+    const { sent } = open("/beats/night-drive", { "POST /api/licensing/requests": wait.when });
+    const ask = within(await form());
+    fireEvent.change(ask.getByLabelText("Name"), { target: { value: "Grace" } });
+    fireEvent.change(ask.getByLabelText("Email"), { target: { value: "grace@example.test" } });
+    fireEvent.change(ask.getByLabelText("What it's for"), { target: { value: "game" } });
+    await person.click(ask.getByRole("button", { name: "Send request" }));
+    await person.click(await ask.findByRole("button", { name: "Sending…" }));
+    wait.go();
+    expect(await ask.findByRole("alert")).toHaveTextContent("Your request didn't send.");
+    expect(ask.getByRole("button", { name: "Send request" })).toHaveFocus();
+    expect(calls(sent, "POST", "/api/licensing/requests")).toHaveLength(1);
+  });
 });
 
 // --- a license's check ---------------------------------------------------------------------------
@@ -581,7 +634,8 @@ describe("a buyer's licenses", () => {
       },
       testUser(),
     );
-    const list = await screen.findByRole("list", { name: "Your licenses" });
+    // The account's page and its parts load on demand, slowly the first time on a busy machine.
+    const list = await screen.findByRole("list", { name: "Your licenses" }, { timeout: 10_000 });
     expect(within(list).getByRole("link", { name: NUMBER })).toHaveAttribute("href", `/license/${NUMBER}`);
     expect(within(list).getByText("Refunded or ended")).toBeInTheDocument();
     // The one that ended has nothing to download.
@@ -590,6 +644,14 @@ describe("a buyer's licenses", () => {
     await waitFor(() => {
       expect(went).toEqual(["https://files.example.test/signed"]);
     });
+  });
+
+  it("say when more of them can't be read, the first still there", async () => {
+    const person = userEvent.setup();
+    open("/account", { "GET /api/licensing/mine": (request) => (new URL(request.url).searchParams.get("cursor") ? problem(500, "kernel.internal", "Broken.") : ok({ items: [mine()], next_cursor: "more" })) }, testUser());
+    await person.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Your next licenses couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Your licenses" })).toHaveTextContent("Night Drive");
   });
 
   it("say so in the account while there are none", async () => {

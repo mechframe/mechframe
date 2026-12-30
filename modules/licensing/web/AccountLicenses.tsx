@@ -45,7 +45,9 @@ export default function AccountLicenses() {
           <Item key={each.id} license={each} />
         ))}
       </ul>
-      {mine.hasNextPage ? (
+      {mine.isFetchNextPageError ? (
+        <LoadError what="Your next licenses" error={mine.error} onRetry={() => void mine.fetchNextPage()} />
+      ) : mine.hasNextPage ? (
         <Button disabled={mine.isFetchingNextPage} onClick={() => void mine.fetchNextPage()}>
           Load more
         </Button>

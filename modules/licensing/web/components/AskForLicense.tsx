@@ -60,6 +60,7 @@ export function AskForLicense({ beat }: { beat: Pick<LiveBeat, "slug" | "title">
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (ask.isPending) return;
     const found = checked(values);
     setErrors(found);
     if (Object.keys(found).length) {
@@ -136,7 +137,8 @@ export function AskForLicense({ beat }: { beat: Pick<LiveBeat, "slug" | "title">
         </p>
       ) : null}
       <div className="mf-beats-wide">
-        <Button type="submit" disabled={ask.isPending}>
+        {/* Never disabled while it sends: a button that is loses the focus. */}
+        <Button type="submit">
           {ask.isPending ? "Sending…" : "Send request"}
         </Button>
       </div>

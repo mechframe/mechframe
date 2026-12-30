@@ -14,17 +14,19 @@ export type LicenseChoiceProps = {
   /** Whether this person may place the store's own test order while it isn't open. */
   tests?: boolean;
   legend: string;
+  /** Only read out, where a heading already says it. */
+  legendHidden?: boolean;
 };
 
 function priceWords(offer: BeatOffer, currency: string): string {
   return offer.price === null ? "Not offered" : money(offer.price, currency);
 }
 
-export function LicenseChoice({ beat, value, onChange, tests = false, legend }: LicenseChoiceProps) {
+export function LicenseChoice({ beat, value, onChange, tests = false, legend, legendHidden = false }: LicenseChoiceProps) {
   const id = useId();
   return (
     <fieldset className="mf-beats-choice">
-      <legend>{legend}</legend>
+      <legend className={legendHidden ? "mf-visually-hidden" : undefined}>{legend}</legend>
       {beat.tiers.map((offer) => {
         const buyable = sells(offer, tests);
         return (

@@ -1,7 +1,10 @@
 /* licensing's public pages (`dev plans/contracts/licensing.md` §2), laid out as VM
    Website's Beat store board (AudioBeats) draws it, on the theme's tokens only: a list
-   of beats with its panel beside it, 32px apart, the panel 400px wide. Every control is
-   at least 24px each way (WCAG 2.2's target size), save a link in a sentence. */
+   of beats with its panel beside it, 32px apart, the panel's words 400px wide. Every
+   control is at least 24px each way (WCAG 2.2's target size), save a link in a sentence.
+
+   A site with a header that stays at the window's top gives its height as
+   `--mf-beats-header`, so the panel that stays beside a long list stops under it. */
 
 .mf-beats {
   display: grid;
@@ -96,6 +99,29 @@
   color: var(--mf-color-canvas);
 }
 
+/* On a phone the selects fill their line: three share one, with less room at each one's
+   sides, and a narrower phone gives the last its own. */
+@media (max-width: 39.99rem) {
+  .mf-beats-selects {
+    width: 100%;
+  }
+
+  .mf-beats-selects > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .mf-beats-selects .mf-select {
+    padding-inline: var(--mf-space-2);
+  }
+}
+
+@media (min-width: 24rem) and (max-width: 39.99rem) {
+  .mf-beats-selects {
+    flex-wrap: nowrap;
+  }
+}
+
 /* The board's divider, between the genres and the rest. */
 @media (min-width: 60rem) {
   .mf-beats-chips + .mf-beats-selects {
@@ -133,6 +159,13 @@
 
 .mf-beats-panel-title {
   font-size: 1.625rem;
+}
+
+/* The panel's own label, above the beat's name. */
+.mf-beats-panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
 }
 
 .mf-beats-panel--side,
@@ -177,11 +210,18 @@
   }
 }
 
+/* The board's own width, once the list beside it still has room for its waveforms. */
+@media (min-width: 80rem) {
+  .mf-beats-columns {
+    grid-template-columns: minmax(0, 1fr) 28.625rem;
+  }
+}
+
 /* It stays beside a long list where all of it fits. */
 @media (min-width: 60rem) and (min-height: 45rem) {
   .mf-beats-panel--side {
     position: sticky;
-    top: var(--mf-space-6);
+    top: calc(var(--mf-beats-header, 0px) + var(--mf-space-6));
   }
 }
 
@@ -240,6 +280,11 @@
   height: 40px;
 }
 
+/* Not yet played, at a control's own contrast: it's pressed to move through the beat. */
+.mf-beats .mf-wave-rest {
+  fill: var(--mf-color-border-control);
+}
+
 /* The waveform where the list has room for it and the title, whatever is beside the list. */
 @container mf-beats (min-width: 42rem) {
   .mf-beats-row {
@@ -274,6 +319,13 @@
 }
 
 /* --- the licenses ------------------------------------------------------------- */
+
+/* Drawn for the theme's own scheme, as the kit's date fields are: a light one's empty
+   radio is solid white, so on a dark panel it reads as picked. */
+.mf-beats-option input,
+.mf-beats-accept input {
+  color-scheme: var(--mf-ext-color-scheme, inherit);
+}
 
 .mf-beats-buy {
   display: grid;
@@ -349,6 +401,8 @@
   font: var(--mf-type-small);
   color: var(--mf-color-text-muted);
   overflow-wrap: anywhere;
+  /* Two even lines, sooner than one word left alone. */
+  text-wrap: balance;
 }
 
 /* --- a beat's page ------------------------------------------------------------- */

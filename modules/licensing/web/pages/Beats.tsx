@@ -15,15 +15,18 @@ import { BeatPlay, BeatWave } from "../components/BeatPlayer";
 import { closedWords } from "../components/BuyBeat";
 import { LicenseChoice } from "../components/LicenseChoice";
 import { useBeatFilters, useBeats } from "../reads";
-import { NOTHING, STORE_PAGE, beatPath, findingFrom, lineOf, queueOf, searchOf, sells, temposOf, type BeatFilters, type Finding, type LiveBeat } from "../store";
+import { NOTHING, STORE_PAGE, beatPath, drawnLineOf, findingFrom, queueOf, searchOf, sells, temposOf, type BeatFilters, type Finding, type LiveBeat } from "../store";
 
 import "../store.css";
 
 const LEAD = "Preview a beat, then pick a license.";
 
-function Filters({ finding, filters, go }: { finding: Finding; filters: BeatFilters; go: (next: Finding) => void }) {
+function Filters({ finding, filters, several, go }: { finding: Finding; filters: BeatFilters; several: boolean; go: (next: Finding) => void }) {
   const tempos = temposOf(filters);
-  const selects = { tempo: tempos.length > 1 || finding.tempo !== "", key: filters.keys.length > 1 || finding.key !== "", mood: filters.moods.length > 1 || finding.mood !== "" };
+  // One choice can still narrow the list: a beat needn't have a tempo, a key or a mood.
+  // Only a store of one beat has nothing to narrow.
+  const offered = (choices: readonly unknown[], chosen: string) => chosen !== "" || (several && choices.length > 0);
+  const selects = { tempo: offered(tempos, finding.tempo), key: offered(filters.keys, finding.key), mood: offered(filters.moods, finding.mood) };
   const some = selects.tempo || selects.key || selects.mood;
   if (!filters.genres.length && !some) return null;
   const chip = (genre: string) => `${STORE_PAGE}${searchOf({ ...finding, genre })}`;
@@ -79,7 +82,7 @@ function Filters({ finding, filters, go }: { finding: Finding; filters: BeatFilt
 
 function Row({ beat, queue, picked, onPick }: { beat: LiveBeat; queue: readonly PlayerItem[]; picked: boolean; onPick: () => void }) {
   const page = beatPath(beat.slug);
-  const line = [lineOf(beat), ...beat.moods.map((each) => each.label)].filter(Boolean).join(", ");
+  const line = [drawnLineOf(beat), ...beat.moods.map((each) => each.label)].filter(Boolean).join(", ");
   return (
     <li className={picked ? "mf-beats-row mf-beats-row--picked" : "mf-beats-row"}>
       <BeatPlay beat={beat} queue={queue} />
@@ -109,8 +112,11 @@ function Panel({ beat, tests }: { beat: LiveBeat; tests: boolean }) {
   const offer = buyable.find((each) => each.key === tier) ?? buyable[0];
   return (
     <aside className="mf-beats-panel mf-beats-panel--side" aria-label={`Licenses for ${beat.title}`}>
-      <h2 className="mf-beats-panel-title">{beat.title}</h2>
-      <LicenseChoice beat={beat} value={offer?.key ?? ""} onChange={setTier} tests={tests} legend="License this beat" />
+      <div className="mf-beats-panel-head">
+        <p className="mf-beats-quiet">License this beat</p>
+        <h2 className="mf-beats-panel-title">{beat.title}</h2>
+      </div>
+      <LicenseChoice beat={beat} value={offer?.key ?? ""} onChange={setTier} tests={tests} legend="Pick a license" legendHidden />
       {offer ? (
         <Link to={`${beatPath(beat.slug)}?license=${encodeURIComponent(offer.key)}`} className={buttonClass({ variant: "primary" })}>
           Continue
@@ -146,6 +152,8 @@ export default function Beats() {
   const shown = found.find((each) => each.slug === picked) ?? found[0];
   const tests = session.status === "signed-in" && session.can(PAYMENTS_MANAGE);
   const narrowed = searchOf(finding) !== "";
+  // While another filter's beats are on their way, the ones drawn are the last filter's.
+  const several = narrowed || beats.isPlaceholderData || found.length > 1;
   return (
     <div className="mf-beats">
       <Seo title={site ? `Beat store · ${site.name}` : "Beat store"} description={LEAD} path={STORE_PAGE} />
@@ -153,7 +161,7 @@ export default function Beats() {
         <h1>Beat store</h1>
         <p className="mf-beats-lead">{LEAD}</p>
       </header>
-      {filters.data ? <Filters finding={finding} filters={filters.data} go={go} /> : null}
+      {filters.data ? <Filters finding={finding} filters={filters.data} several={several} go={go} /> : null}
       {filters.error ? <LoadError what="The filters" error={filters.error} onRetry={() => void filters.refetch()} /> : null}
       {beats.error && !found.length ? (
         <LoadError what="The beats" error={beats.error} onRetry={() => void beats.refetch()} />
@@ -173,7 +181,9 @@ export default function Beats() {
                 />
               ))}
             </ul>
-            {beats.hasNextPage ? (
+            {beats.isFetchNextPageError ? (
+              <LoadError what="The next beats" error={beats.error} onRetry={() => void beats.fetchNextPage()} />
+            ) : beats.hasNextPage ? (
               <Button disabled={beats.isFetchingNextPage} onClick={() => void beats.fetchNextPage()}>
                 Load more
               </Button>
