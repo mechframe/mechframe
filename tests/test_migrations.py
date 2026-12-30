@@ -193,6 +193,15 @@ _SEED = [
     "INSERT INTO kernel_upload (id, module, key, content_type, size, public, uploaded_by, "
     "created_at, expires_at) VALUES (gen_random_uuid(), 'media', 'media/videos/x.mp4', "
     "'video/mp4', 524288000, true, :user, now(), now() + interval '1 day')",
+    "INSERT INTO kernel_revision (id, type, thing_id, number, title, fields, live, owner_id, by_id, "
+    "began_at, at) VALUES (gen_random_uuid(), 'blog.post', "
+    "'00000000-0000-0000-0000-0000000000a1', 1, 'A post', "
+    '\'{"title": "A post", "body": "Words"}\', true, :user, :user, now(), now())',
+    "INSERT INTO kernel_trash (id, type, thing_id, title, fields, aside, holds, live, owner_id, "
+    "by_id, at, until) VALUES (gen_random_uuid(), 'blog.post', "
+    "'00000000-0000-0000-0000-0000000000a2', 'A post', '{\"title\": \"A post\"}', '{}', "
+    "ARRAY['blog.post:00000000-0000-0000-0000-0000000000a2'], false, :user, :user, now(), "
+    "now() + interval '30 days')",
     "INSERT INTO media_image (id, version, file_version, content_type, sha256, width, height, "
     "bytes, filename, "
     "alt, uploaded_by, created_at, updated_at) VALUES ('00000000-0000-0000-0000-000000000006', 1, 1, "

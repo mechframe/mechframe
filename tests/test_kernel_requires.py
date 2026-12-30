@@ -127,6 +127,10 @@ def _presses_an_attention(code: str) -> bool:
 _BEGINS_IN_PARTS = r"\.begin\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?(?<!\w)parts="  # two calls deep
 #: `sendFile` imported from the web kernel, not a module's own of that name.
 _TAKES_SEND_FILE = r"\bimport\s*\{[^}]*\bsendFile\b[^}]*\}\s*from\s*[\"']@/kernel[\"']"
+#: The web kernel's `<History>`, told whose versions they are; a module's own of that name isn't.
+_DRAWS_HISTORY = r"<History\s(?:[^<>]|=>)*?\btype="
+#: A note's `action` runs something; the kit's other `action`s take `to` or `onPress`.
+_GIVES_A_NOTE_A_BUTTON = r"\baction:\s*\{[^{}]*\brun\b|\buseTrashNote\b"
 
 #: What each dev build added that a module may call, found in its code by a
 #: pattern, or by a reader where a pattern can't tell.
@@ -193,8 +197,8 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     },
     "0.1.0-dev.15": {
         "decision 0134, versions and the trash": r"\bkernel import [^\n]*\brevisions\b|\brevisions\.\w+\(",
-        "decision 0134, the versions in an editor": r"<History\b",
-        "decision 0134, a note's Undo": r"\baction:\s*\{\s*label\b|\buseTrashNote\b",
+        "decision 0134, the versions in an editor": _DRAWS_HISTORY,
+        "decision 0134, a note's button": _GIVES_A_NOTE_A_BUTTON,
     },
 }
 #: The build before each, which the module's range must refuse.
@@ -357,6 +361,34 @@ def test_an_uploader_told_of_drops_is_found_by_its_fourth_argument(code: str, te
 )
 def test_a_ref_told_or_asked_when_it_changed_is_found(code: str, says: bool) -> None:
     assert _says_when_a_ref_changed(code) is says
+
+
+@pytest.mark.parametrize(
+    ("code", "draws"),
+    [
+        ('<History type="blog.post" id={post.id} version={post.version} />', True),
+        ("<History\n  onRestored={() => read()}\n  type={KIND}\n/>", True),
+        ("<History shares={state.history} busy={busy} />", False),
+        ('<History shares={shares} />\n<Button type="submit">', False),
+        ("<HistoryList type={kind} />", False),
+    ],
+)
+def test_only_the_web_kernels_own_history_is_found(code: str, draws: bool) -> None:
+    assert bool(re.search(_DRAWS_HISTORY, code)) is draws
+
+
+@pytest.mark.parametrize(
+    ("code", "gives"),
+    [
+        ('toast({ text, action: { label: "Undo", run: () => void undo() } });', True),
+        ("toast({\n  text,\n  action: {\n    label,\n    run,\n  },\n});", True),
+        ("const trashed = useTrashNote();", True),
+        ('const toTiers = { action: { label: "Go", to: TIERS } };\nrun();', False),
+        ('<Attention action={{ label: "Go on", onPress: () => { run(); } }} />', False),
+    ],
+)
+def test_a_note_with_a_button_is_found(code: str, gives: bool) -> None:
+    assert bool(re.search(_GIVES_A_NOTE_A_BUTTON, code)) is gives
 
 
 def test_the_newest_build_named_is_this_kernel_or_older() -> None:
