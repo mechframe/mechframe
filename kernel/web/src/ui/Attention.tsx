@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from "react";
 
-import { LinkButton } from "./Button";
+import { Button, LinkButton } from "./Button";
 import { Icon } from "./Icon";
 
 export type AttentionProps = {
@@ -17,8 +17,8 @@ export type AttentionProps = {
   what: ReactNode;
   /** Why it matters: "Search engines show the first words of the home page instead." */
   why: ReactNode;
-  /** Where it's fixed. */
-  action?: { label: string; to: string };
+  /** Where it's fixed, or, with `onPress`, the button that fixes it here. */
+  action?: { label: string; to: string } | { label: string; onPress: () => void };
 };
 
 const LABEL = { info: "Note", warning: "Warning", danger: "Problem" } as const;
@@ -31,10 +31,15 @@ export function Attention({ tone, what, why, action }: AttentionProps) {
         <span className="mf-attention-what">{what}</span>
         <span className="mf-attention-why">{why}</span>
       </div>
-      {action ? (
+      {action && "to" in action ? (
         <LinkButton to={action.to} size="small">
           {action.label}
         </LinkButton>
+      ) : null}
+      {action && "onPress" in action ? (
+        <Button size="small" onClick={action.onPress}>
+          {action.label}
+        </Button>
       ) : null}
     </div>
   );

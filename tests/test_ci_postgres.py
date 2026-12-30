@@ -172,3 +172,13 @@ def test_every_job_with_a_database_starts_it_this_way(path: str, command: str, j
     assert workflow.count(f"run: {command}\n") == jobs
     starts = re.findall(r"^\s*run: python .*ci_postgres(?:\.py)?$", workflow, re.MULTILINE)
     assert workflow.count("TEST_DATABASE_URL: postgresql://") == len(starts)
+
+
+def test_the_tests_have_the_client_tools_of_that_databases_version() -> None:
+    """backups runs `pg_dump` of the database's own version, and GitHub's machine has whichever
+    came with it: 18's on 2026-12-30, with the tests' database at 16."""
+    (major,) = {image.rpartition(":")[2] for image in ci_postgres.IMAGES}
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")
+    assert f"--no-install-recommends postgresql-client-{major}\n" in workflow
+    assert f"/usr/lib/postgresql/{major}/bin/pg_dump --version\n" in workflow
+    assert workflow.index("postgresql-client-") < workflow.index("python -m pytest --cov")

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import re
+from pathlib import Path
 
 import pytest
 from licensing import service, terms
@@ -176,6 +177,21 @@ def test_a_heading_may_still_hold_a_fact() -> None:
     assert made == "## #1\n\nWords."
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["Words.\n\n  ## Grant\nTerms.", "Words.\n## Grant\nTerms.", "## Grant\n## Term\nTerms."],
+    ids=["indented", "right under a line", "two in a row"],
+)
+def test_the_pdf_draws_every_heading_the_template_marks(text: str) -> None:
+    """What `render` takes for a heading, the PDF does too, or it prints the marks (#319 review)."""
+    made = _words(
+        terms.pdf(text, license_id="LIC-A", issued="today", check_url="https://site.test/x")
+    )
+    assert "Grant" in made
+    assert "Terms." in made
+    assert "##" not in made
+
+
 def test_the_words_are_kept_composed_the_templates_own_too() -> None:
     # The font has the letter, not the loose accent, so what's stored is what's drawn.
     loose = "Cafe" + chr(0x301)
@@ -212,3 +228,11 @@ def test_a_name_that_joins_the_templates_words_is_still_printable() -> None:
 def test_a_price_is_said_in_its_currencys_own_units(amount: int, currency: str, said: str) -> None:
     # CodeRabbit on #319: an agreement for 4,999 yen said 49.99 JPY.
     assert service.money(amount, currency) == said
+
+
+def test_the_staff_pages_know_the_same_currencies_without_hundredths() -> None:
+    # CodeRabbit on #327: the pages saved 500 yen as 50,000. They keep their own list.
+    web = (Path(__file__).parents[2] / "web" / "admin.ts").read_text(encoding="utf-8")
+    listed = re.search(r"WHOLE_CURRENCIES[^=]*= new Set\(\[(.*?)\]\)", web, re.S)
+    assert listed is not None
+    assert set(re.findall(r'"([a-z]{3})"', listed[1])) == service.WHOLE_CURRENCIES

@@ -107,6 +107,14 @@ describe("Attention", () => {
     expect(screen.getByRole("link", { name: "See them" })).toHaveAttribute("href", "/admin/settings/system");
   });
 
+  it("can be fixed where it stands, by a button (decision 0126)", async () => {
+    const pressed = vi.fn();
+    render(<Attention tone="warning" what="On hold" why="Nothing sends." action={{ label: "Go on", onPress: pressed }} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Go on" }));
+    expect(pressed).toHaveBeenCalledOnce();
+  });
+
   it("is a warning without an action too, drawn as a notice (VM Website Dev 17's B10)", () => {
     const { container } = render(<Attention tone="warning" what="No description" why="Search shows the first words instead." />);
     expect(screen.getByRole("img", { name: "Warning" })).toBeInTheDocument();

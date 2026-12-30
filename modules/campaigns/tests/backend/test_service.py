@@ -17,7 +17,7 @@ import pytest
 import pytest_asyncio
 from campaigns import privacy, sending, service
 from campaigns import seed as campaigns_seed
-from campaigns.models import Delivery, Email, SetAside, Subscriber
+from campaigns.models import Delivery, Email, Hold, SetAside, Subscriber
 from campaigns.schemas import CampaignEmailChange, NewCampaignEmail
 from cryptography.fernet import Fernet
 from sqlalchemy import delete, func, select, text, update
@@ -68,7 +68,9 @@ def queued(monkeypatch: pytest.MonkeyPatch) -> Iterator[Queued]:
 
 @pytest_asyncio.fixture(loop_scope="session", autouse=True)
 async def quiet(db: AsyncSession) -> None:
-    """No other test's subscribers or sends: each test has the list to itself."""
+    """No other test's subscribers or sends, and no restore's hold: each test has
+    the list to itself."""
+    await db.execute(delete(Hold))
     await db.execute(update(Email).where(Email.status == "sending").values(status="sent"))
     await db.execute(
         update(Email).where(Email.status == "scheduled").values(status="draft", send_at=None)

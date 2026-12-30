@@ -177,7 +177,7 @@
       "name": "Vibrant Mindz site, after launch",
       "goal": "The beat store and the apparel designer.",
       "items": [
-        {"name": "Step 6: licensing, the beat store", "status": "next", "prs": [319], "decisions": ["0118"], "note": "The owner, 2026-12-28: three licenses with no limits on use. 0.1.0 is the backend; the admin's pages (0.1.1) and the public's (0.1.2) follow, and nothing sells until a lawyer's agreements are in"},
+        {"name": "Step 6: licensing, the beat store", "status": "next", "prs": [319, 327], "decisions": ["0118"], "note": "The owner, 2026-12-28: three licenses with no limits on use. 0.1.0 is the backend and 0.1.1 the admin's pages; the public's (0.1.2) follow, and nothing sells until a lawyer's agreements are in"},
         {"name": "Step 7: print on demand, the apparel designer", "status": "todo"},
         {"name": "pages: VybeSite's builder, its sections, designs and layout", "status": "todo", "note": "the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md)"}
       ]
@@ -188,7 +188,7 @@
       "name": "Care: keep live sites safe",
       "goal": "docs/plans/module-roadmap.md",
       "items": [
-        {"name": "backups", "status": "todo"},
+        {"name": "backups", "status": "review", "prs": [335, 338, 339], "decisions": ["0126", "0127"], "note": "Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390"},
         {"name": "mail-log", "status": "todo"},
         {"name": "revisions", "status": "todo"}
       ]

@@ -207,6 +207,39 @@ async def _delete_due(ctx: jobs.Context) -> None:
             return
 
 
+async def erase_account(db: AsyncSession, user: User, *, again: bool = False) -> list[uuid.UUID]:
+    """The account whose row the caller holds, and everything the site keeps
+    about it, gone in the caller's transaction, with its audit entry and its
+    event. Answers its export files, for `exports.drop_files` once the caller
+    commits. `again` is a restored database's (`kernel.recovery`): the person
+    was told when it happened, so no second mail, and the entry says so.
+    Raises `privacy.EraseFailed` for a module's part, or whatever the kernel's
+    own raised: the caller rolls back."""
+    # Plain values: the caller's rollback expires the row (decision 0021's order).
+    user_id, email, confirmed = user.id, user.email, user.email_verified_at is not None
+    subject = privacy.Subject(user_id, email) if confirmed else privacy.by_account(user_id)
+    await privacy.erase(db, subject)
+    ready = await exports.forget(db, user_id)
+    await moderation.forget(db, user_id)
+    if confirmed:
+        # Invites sent to the address: it was theirs (decision 0099).
+        await db.execute(
+            delete(Token).where(
+                Token.purpose == "invite",
+                Token.email_normal == accounts.normal_email(email),
+            )
+        )
+        if not again:
+            await queue_message(db, email, *deleted_mail())
+    await db.execute(delete(User).where(User.id == user_id))
+    details: dict[str, str | bool] = {"by": "address" if confirmed else "account"}
+    if again:
+        details["again"] = True
+    audit.record_by_kernel(db, ACTION, "success", subject=user_id, details=details)
+    await events.emit(db, "auth.user.deleted", events.UserDeleted(user_id=user_id))
+    return ready
+
+
 async def _delete_one(ctx: jobs.Context, user_id: uuid.UUID) -> None:
     """One account, in a transaction of its own; it waits for the next hour
     if a request holds it or anything raises."""
@@ -220,31 +253,8 @@ async def _delete_one(ctx: jobs.Context, user_id: uuid.UUID) -> None:
         if user is None:  # cancelled meanwhile, or held by a request
             await db.rollback()
             return
-        # Plain values: a rollback below expires the row (decision 0021's order).
-        email, confirmed = user.email, user.email_verified_at is not None
-        subject = privacy.Subject(user_id, email) if confirmed else privacy.by_account(user_id)
         try:
-            await privacy.erase(db, subject)
-            ready = await exports.forget(db, user_id)
-            await moderation.forget(db, user_id)
-            if confirmed:
-                # Invites sent to the address: it was theirs (decision 0099).
-                await db.execute(
-                    delete(Token).where(
-                        Token.purpose == "invite",
-                        Token.email_normal == accounts.normal_email(email),
-                    )
-                )
-                await queue_message(db, email, *deleted_mail())
-            await db.execute(delete(User).where(User.id == user_id))
-            audit.record_by_kernel(
-                db,
-                ACTION,
-                "success",
-                subject=user_id,
-                details={"by": "address" if confirmed else "account"},
-            )
-            await events.emit(db, "auth.user.deleted", events.UserDeleted(user_id=user_id))
+            ready = await erase_account(db, user)
             await db.commit()
         except privacy.EraseFailed as failed:
             await db.rollback()

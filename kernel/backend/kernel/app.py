@@ -104,6 +104,7 @@ from kernel import (
     notifications,
     openapi,
     privacy,
+    recovery,
     refs,
     search,
     server_copy,
@@ -304,6 +305,7 @@ def assemble(
         providers = bot.build(installed)
         asked = consent.build(installed)
         data_hooks = privacy.build(installed)
+        settling = recovery.build(installed)
         needs = attention.build(installed)
         steps = setup.build(installed)
         given = build_site_options(installed, options or {})
@@ -353,6 +355,7 @@ def assemble(
     bot.install(providers)
     consent.install(asked)
     privacy.install(data_hooks)
+    recovery.install(settling)
     attention.install(needs)
     setup.install(steps)
     install_site_options(given)

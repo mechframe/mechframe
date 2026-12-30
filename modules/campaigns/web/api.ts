@@ -24,6 +24,7 @@ export const EMAILS = "/api/campaigns/admin/emails";
 export const ONE = "/api/campaigns/admin/emails/{email_id}";
 export const SUBSCRIBERS = "/api/campaigns/admin/subscribers";
 export const SET_ASIDE = "/api/campaigns/admin/set-aside";
+export const HOLD = "/api/campaigns/admin/hold";
 export const EMAIL_PERMISSION = "campaigns.email.manage";
 export const SUBSCRIBER_PERMISSION = "campaigns.subscriber.manage";
 

@@ -1,0 +1,165 @@
+{
+  "id": "backups",
+  "name": "Backups",
+  "version": "0.1.1",
+  "status": "experimental",
+  "category": "admin",
+  "summary": "Copies the database and files to a second store each night, encrypted, and tests every week that they restore.",
+  "use_when": [
+    "The site holds anything its owner can't lose: accounts, orders, songs, pictures",
+    "The host's own backups sit in the same account as the site, or leave out its files",
+    "Someone has to be able to say the copies work, and not only that they ran"
+  ],
+  "avoid_when": [
+    "One deleted post or an older version of a page has to come back: a copy brings back the whole site, not one thing",
+    "The site has to go back to any minute of the day: use the host's point-in-time recovery, beside this"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.13",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "backups.backup.read",
+      "description": "See the copies, and whether they work",
+      "default_roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "backups.backup.manage",
+      "description": "Make a copy now, test one, and hear when copying fails",
+      "default_roles": [
+        "admin"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "daily",
+      "type": "int",
+      "default": 7,
+      "secret": false,
+      "description": "How many days' copies are kept, one a day"
+    },
+    {
+      "key": "weekly",
+      "type": "int",
+      "default": 4,
+      "secret": false,
+      "description": "How many weeks' copies are kept, one a week"
+    },
+    {
+      "key": "monthly",
+      "type": "int",
+      "default": 3,
+      "secret": false,
+      "description": "How many months' copies are kept, one a month"
+    },
+    {
+      "key": "files_days",
+      "type": "int",
+      "default": 30,
+      "secret": false,
+      "description": "How many days a file's copy stays after the site deleted or replaced the file"
+    },
+    {
+      "key": "test_max_mb",
+      "type": "int",
+      "default": 2048,
+      "secret": false,
+      "description": "The largest database the weekly test restores, in MB: a test needs that much room again"
+    }
+  ],
+  "env": [
+    {
+      "name": "BACKUPS_ENDPOINT_URL",
+      "required": false,
+      "description": "The second store's S3 address, with another company than the site's files; backups are off until all six but the region are set"
+    },
+    {
+      "name": "BACKUPS_REGION",
+      "required": false,
+      "description": "The second store's region, as its provider writes it; auto when blank"
+    },
+    {
+      "name": "BACKUPS_BUCKET",
+      "required": false,
+      "description": "The bucket the copies go in, private and used for nothing else; the site won't start on one of its own"
+    },
+    {
+      "name": "BACKUPS_ACCESS_KEY_ID",
+      "required": false,
+      "description": "A key for that bucket alone, able to read, write, list and delete"
+    },
+    {
+      "name": "BACKUPS_SECRET_ACCESS_KEY",
+      "required": false,
+      "description": "That key's secret half"
+    },
+    {
+      "name": "BACKUPS_KEY",
+      "required": false,
+      "description": "What the copies are encrypted with: made by python -m backups key, and kept somewhere besides the host, since no copy opens without it"
+    }
+  ],
+  "routes": {
+    "api": "/api/backups",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/backups"
+    ]
+  },
+  "tables": [
+    "backups_copy",
+    "backups_file",
+    "backups_erased",
+    "backups_health"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "nightly",
+      "schedule": "15 8 * * *"
+    },
+    {
+      "name": "watch",
+      "schedule": "37 * * * *"
+    }
+  ],
+  "notifications": [
+    {
+      "key": "backups.failing",
+      "description": "The site's backups stopped working",
+      "default": "both"
+    },
+    {
+      "key": "backups.working",
+      "description": "The site's backups work again",
+      "default": "both"
+    }
+  ],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": false,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/backups.md, 2026-12-29)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

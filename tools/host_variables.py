@@ -624,7 +624,7 @@ _SECRET_WORDS = ("PASSWORD", "SECRET", "TOKEN", "API_KEY", "PRIVATE_KEY")
 
 
 def _is_secret(name: str) -> bool:
-    return any(word in name for word in _SECRET_WORDS)
+    return name.endswith("_KEY") or any(word in name for word in _SECRET_WORDS)
 
 
 @dataclass(frozen=True)
