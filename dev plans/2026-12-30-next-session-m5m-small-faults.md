@@ -15,14 +15,14 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 
 ## 3. The state (2026-12-30: check it first)
 
-- **`main`:** b3afe0bd (#350) when this was written. Kernel `0.1.0-dev.15`. #351 (an MCP server) was open, in its own thread.
+- **`main`:** a0b4ec87 (#351) when this was written. Kernel `0.1.0-dev.15`, SPEC 1.9.
 - **The beat store is built** (licensing 0.1.3). It waits for a lawyer's agreements and for the owner to put it on vybesite.com.
 - **Staging** runs `main` at 33546a01.
 
 ## 4. The job, in order
 
 1. **What VM Website sends,** whenever it comes: a failing test first.
-2. **Small faults,** read in the code on 2026-12-30, none reproduced yet. See each fail in a test, then fix them in small PRs, one subject each:
+2. **Small faults, if the owner said yes** (asked in the project chat, 2026-12-30: look there first). Each was read in the code that day, none reproduced yet. See each fail in a test, then fix them in small PRs, one subject each:
    - "Use theirs" for every field leaves the question open: `if (sent.length === 0) return onto;` in blog's `AdminPost.tsx`, discography's `AdminRelease.tsx` and `AdminTracks.tsx`, and pages' `AdminPage.tsx` never calls `setConflict(null)`, as the other nine editors do (#337, #342);
    - Settings says "Choose which values to keep", and audio-player, campaigns, contact, portfolio, roster and social draw no choice. Licensing's section does (`LicensingSettings.tsx`);
    - shop drops a product's tags past `MAX_TAGS` without a word (`tagsFrom` in `editing.ts`);

@@ -3,9 +3,8 @@
 Overwritten every session. This one: 2026-12-29 to 2026-12-30, Claude Code on the owner's machine, the main lane, M5l: the beat store's staff pages and its public ones. Since 2026-12-29 the owner works from one claude.ai project, a thread for each piece, and its coordinator asks for each merge.
 
 - **Landed:** #327 (licensing 0.1.1), #342 (portfolio 0.1.6, shop 0.1.11, licensing 0.1.2, dimmed text boxes) and #350 (licensing 0.1.3, media 0.2.16).
-- **Landed in other threads:** Backups (#335, #338, #339), the Email log (#343, #344, #346), Undo and trash (#347, #349, #352 to #355), sites that update themselves (#341, #345, #348), and episodes, dishes, nutrition-facts and swap-picker.
-- **Open when this was written:** #351, an MCP server for AI tools (decision 0145), in its own thread. This file lands after it.
-- **`main`** was b3afe0bd (#350). The kernel is `0.1.0-dev.15`, SPEC 1.8. Progress: 58 of 62 steps to v1.0 (93%).
+- **Landed in other threads:** Backups (#335, #338, #339), the Email log (#343, #344, #346), Undo and trash (#347, #349, #352 to #355), sites that update themselves (#341, #345, #348), the MCP server (#351, decision 0145), and episodes, dishes, nutrition-facts and swap-picker.
+- **`main`** was a0b4ec87 (#351). The kernel is `0.1.0-dev.15`, SPEC 1.9. Progress: 58 of 62 steps to v1.0 (93%).
 
 ## State
 
@@ -17,7 +16,7 @@ Overwritten every session. This one: 2026-12-29 to 2026-12-30, Claude Code on th
 
 ## Next
 
-**Main lane** (`dev plans/2026-12-30-next-session-m5m-small-faults.md`): the small faults seen while building 0.1.3, then the owner's pick.
+**Main lane** (`dev plans/2026-12-30-next-session-m5m-small-faults.md`): the small faults seen while building 0.1.3, once the owner says yes to them (asked 2026-12-30), then the owner's pick.
 
 **Side lane** (`dev plans/2026-12-29-side-lane-m39-pillow.md`): Pillow 13.1 once it's out.
 
@@ -41,13 +40,15 @@ Overwritten every session. This one: 2026-12-29 to 2026-12-30, Claude Code on th
 
 ## Notes
 
-- **IDs:** decisions 0119 and 0120 are free; past them, read `docs/decisions/` on `main` and in the open PRs (0145 is #351's). A migration takes the next number in its module's folder. The next kernel build is `dev.16`.
+- **IDs:** decisions 0119 and 0120 are free; past them, read `docs/decisions/` on `main` and in the open PRs (0145 is the newest). A migration takes the next number in its module's folder. The next kernel build is `dev.16`.
 - **Pillow** (decision 0116): pip-audit lets CVE-2026-137940 pass until **2027-01-15, and CI fails on every PR after that.** 13.1 is planned for 2027-01-02; 13.0.0 was the newest on 2026-12-30.
 - **`updates.json`** (decision 0130): CSS, a theme's tokens, a new name in the template's `.env.example` or a module that takes money needs an entry, or CI fails. `python -m tools.updates --since origin/main` says so before a push.
 - **Traps met in M5l:**
   - The price beside an agreement comes from the agreement's own answer, never the page's: they are two reads, and a price can change between them.
   - An answer that comes after its dialog was closed opened it again: count each turn, and drop a late one.
   - CodeRabbit gives a few free reviews a day here, and cubic skips a merge commit: read which commit a review names before calling a PR reviewed.
+- **The Python environment has a third file since #351:** `python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt`. The owner's `.venv` didn't have it on 2026-12-30.
+- **"CI result" can go green while a macOS job never ran,** until the MCP server's thread lands its fix: read the job lines too.
 - **Still true:** no full local suite before a push; CI's full suite gates landing (about 25 minutes). A message to a VM Website session waits until the owner lets it through.
 
 ## Warnings

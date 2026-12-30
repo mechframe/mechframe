@@ -111,7 +111,7 @@ def test_a_failure_in_an_add_takes_the_whole_site_away(
     real = modules.add
     calls: list[str] = []
 
-    def failing(site: Path, module_id: str, **kwargs: object) -> modules.Added:
+    def failing(site: Path, module_id: str, **kwargs: object) -> list[modules.Added]:
         calls.append(module_id)
         if len(calls) == 2:
             raise OSError("the disk is full")

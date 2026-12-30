@@ -531,7 +531,7 @@ def test_changes_to_a_template_file_in_places_apart_are_joined(
     assert (apart / "web/package.json").read_text("utf-8") == BOTH
     out = capsys.readouterr().out
     assert "so each has the two changes: web/package.json" in out
-    assert "npm ci" in out
+    assert "npm --prefix web ci" in out
     # The next one is compared with the copy this one brought.
     assert upgrade(repo, apart) == 0
     assert (apart / "web/package.json").read_text("utf-8") == BOTH
@@ -732,6 +732,21 @@ def test_a_site_whose_name_isnt_in_its_env_example_keeps_the_files_that_carry_it
     assert "SITE_NAME" in out
 
 
+def test_what_was_merged_or_deleted_is_checked_too(
+    repo: Path, site: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The site's folder has new pins and a page fewer, whoever wrote them (PR 351's review)."""
+    edit(site / "requirements.txt", "# requirements.txt, the site's\n")
+    edit(repo / "requirements.txt", "# requirements.txt, pinned again\n")
+    (repo / "kernel/web/index.ts").unlink()
+    commit(repo, "second")
+    capsys.readouterr()
+    assert upgrade(repo, site, "--merged", "requirements.txt") == 0
+    out = capsys.readouterr().out
+    assert "pip install --require-hashes" in out
+    assert "npm --prefix web run build" in out
+
+
 def test_it_says_what_to_run_next(
     repo: Path, site: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -743,7 +758,7 @@ def test_it_says_what_to_run_next(
     assert upgrade(repo, site) == 0
     out = capsys.readouterr().out
     assert "pip install --require-hashes" in out
-    assert "npm ci" in out
+    assert "npm --prefix web ci" in out
     assert "-m app.migrations upgrade" in out
     assert "pytest" in out
     assert "mechframe check" in out

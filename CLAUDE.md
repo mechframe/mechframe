@@ -14,9 +14,10 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 - **v1.0 is at 93%** (58 of 62 steps). The first site's staging is VM Website's (https://vybesite.com). Work runs in the owner's claude.ai project since 2026-12-29, a thread for each piece.
   - **The kernel is done**, K0 to K5 (#1 to #96). K2's step 9, outside sign-in, closed on staging in M5h: Google, Discord and GitHub each signed in there with the owner's keys (#235, #272, #275, #280, #285, #287; decisions 0095, 0111 to 0113; `dev plans/contracts/k2-oauth.md`); GitHub's keys were then cleared, the owner's call. Apple and Microsoft are set aside (decision 0114). Step 11, deleting an account after a 14-day grace, is in (#241, decision 0096; `dev plans/contracts/k2-lifecycle.md`). Step 10's invites are in (#251, #253, decision 0099; `dev plans/contracts/k2-invites-and-keys.md`); its API keys wait for the first thing that needs one, after v1.0.
-  - **The kernel is `0.1.0-dev.15`** and SPEC 1.8 (decision 0102): a change to the kernel's contract steps the build in its own PR, and a module names the build it needs.
+  - **The kernel is `0.1.0-dev.15`** and SPEC 1.9 (decision 0102): a change to the kernel's contract steps the build in its own PR, and a module names the build it needs.
   - Modules read accounts and roles through `kernel.people`, and none names a kernel table (#252, #254, decision 0105; `tests/test_private_tables.py` holds it).
   - `mechframe upgrade kernel` is in (#111, #114; decision 0053), and one command takes the kernel and every module (#341, decision 0129). **A site can update itself at night** once its owner turns that on (#341, #345, #348; decisions 0130 to 0133; `dev plans/contracts/site-updates.md`): it holds what touches its design, settings or money, as `updates.json` says.
+  - **An MCP server, `mechframe mcp`,** lets an AI tool make and keep sites through the CLI (#351, decision 0145; `dev plans/contracts/mcp-server.md`), for the owner's own sites first: nothing is published.
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080), a file over 16 MB in parts, each sent again when the line drops (#291, decision 0115; `dev plans/contracts/uploads-in-parts.md`).
   - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
   - `events.listeners(name)` names the modules that hear an event (#219, decision 0087).
@@ -69,7 +70,7 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 2026-12-30, Eastern (Claude Code, the owner's machine): M5l built the beat store's staff pages and its public ones.
 
 - **Landed:** #327 (licensing 0.1.1), #342 (portfolio 0.1.6, shop 0.1.11, licensing 0.1.2, and text boxes dimmed when they're off) and #350 (licensing 0.1.3, media 0.2.16), each on the owner's yes.
-- **Beside it,** in threads of their own: Backups, the Email log, Undo and trash, sites that update themselves, and four food modules.
+- **Beside it,** in threads of their own: Backups, the Email log, Undo and trash, sites that update themselves, the MCP server, and four food modules.
 - **VM Website** has `main` at 33546a01 on staging: the beat store's staff pages and the Email log, not yet Undo and trash or the public's beats.
 
 ## Read order
@@ -99,7 +100,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form. Eve
 | What | Command |
 | --- | --- |
 | Python environment, first time | `py -3.12 -m venv .venv`, then `.venv\Scripts\Activate.ps1` |
-| Install Python dependencies | `python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt` |
+| Install Python dependencies | `python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt` |
 | Test Postgres | `docker compose up -d db`; or any local Postgres 16+ with a role that has CREATEDB and `TEST_DATABASE_URL` pointing at it (compose and CI call it `mechframe`; the owner's machine keeps its `devkit` role on port 55432) |
 | Python tests | `python -m pytest` (add `-m "not db"` to run without Postgres) |
 | Lint, format, types | `python -m ruff check .`, `python -m black .`, `python -m mypy` |

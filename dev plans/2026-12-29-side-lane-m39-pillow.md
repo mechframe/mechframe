@@ -17,7 +17,7 @@ MechFrame: website modules an agent copies into a site (`CLAUDE.md`). VM Website
 
 ## 3. The state (2026-12-30: check it first)
 
-- `main` was b3afe0bd (#350); `docs/HANDOFF.md` says what has landed since M38. Pillow 13.0.0 was still the newest.
+- `main` was a0b4ec87 (#351); `docs/HANDOFF.md` says what has landed since M38. Pillow 13.0.0 was still the newest.
 - M38's Result is in `dev plans/done/2026-12-26-side-lane-m38-live-words-pillow.md`.
 
 ## 4. The job, in order, one PR each

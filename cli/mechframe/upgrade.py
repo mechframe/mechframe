@@ -77,6 +77,7 @@ from mechframe import (
     ranges,
     registries,
     settings,
+    steps,
     updates,
     versions,
 )
@@ -96,6 +97,8 @@ KERNEL, ALL = "kernel", "all"
 OWN_ADDED = "the site's own from now on"
 #: The kinds of verdict that change a file in the site.
 WRITES = ("add", "write", "join", "delete")
+#: What the site has differently once the run is over, whoever wrote it.
+TAKEN = (*WRITES, "merged", "same")
 _SETTING = re.compile(r"^([A-Z][A-Z0-9_]*)=", re.MULTILINE)
 
 
@@ -1026,23 +1029,23 @@ def _verdict_line(each: Verdict) -> str:
     return f"{line} ({each.why})" if each.why else line
 
 
+def next_commands(outcome: Outcome) -> list[str]:
+    """What the site's folder runs once the files are in, for its own Python and Node."""
+    taken = {each.path for each in outcome.verdicts if each.kind in TAKEN}
+    found = []
+    if taken & set(new.REQUIREMENTS):
+        found.append(steps.install())
+    if taken & {"web/package.json", "web/package-lock.json"}:
+        found += steps.in_web("ci")
+    found += [steps.on_the_path(), steps.migrate(), steps.test_server(), steps.tests()]
+    if any(path.startswith("web/") for path in taken):
+        found += steps.in_web("run typecheck", "test", "run build")
+    return found
+
+
 def _next_steps(outcome: Outcome) -> list[str]:
-    written = {each.path for each in outcome.verdicts if each.kind in ("add", "write", "join")}
-    steps = ["", "Next, in the site's folder:"]
-    if written & set(new.REQUIREMENTS):
-        steps.append(
-            "  .venv/Scripts/python.exe -m pip install --require-hashes "
-            "-r requirements.txt -r requirements-dev.txt"
-        )
-    if written & {"web/package.json", "web/package-lock.json"}:
-        steps.append("  cd web; npm ci; cd ..")
-    return [
-        *steps,
-        '  $env:PYTHONPATH = "backend"',
-        "  .venv/Scripts/python.exe -m app.migrations upgrade",
-        "  .venv/Scripts/python.exe -m pytest backend/tests",
-        f'  and from MechFrame\'s checkout: python -m mechframe check --site "{outcome.site}"',
-    ]
+    found = [*next_commands(outcome), steps.check(outcome.site)]
+    return ["", "Next, in the site's folder:", *(f"  {each}" for each in found)]
 
 
 def _span(outcome: Outcome) -> str:
@@ -1142,6 +1145,8 @@ def as_json(outcome: Outcome) -> dict[str, Any]:
         "joined": "join",
         "deleted": "delete",
         "kept": "keep",
+        "merged": "merged",
+        "same": "same",
     }
     return {
         "what": list(outcome.what),
@@ -1173,6 +1178,7 @@ def as_json(outcome: Outcome) -> dict[str, Any]:
         "migrations": [each.as_json() for each in outcome.migrations],
         "updates": [each.as_json() for each in outcome.updates],
         "held": [each.as_json() for each in outcome.held],
+        "next": next_commands(outcome),
     }
 
 

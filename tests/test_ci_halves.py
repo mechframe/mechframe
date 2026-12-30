@@ -75,4 +75,4 @@ def test_what_runs_once_runs_in_the_half_that_can_answer_it() -> None:
 def test_the_required_check_waits_for_both_halves() -> None:
     result = WORKFLOW.split("\n  result:\n", 1)[1]
     assert "\n    name: CI result\n" in result
-    assert "needs: [changes, touches, python, web, secrets]" in result
+    assert "needs: [changes, touches, python, web, mcp, secrets]" in result

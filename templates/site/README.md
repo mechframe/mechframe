@@ -14,7 +14,7 @@ A website made with [MechFrame](https://github.com/mechframe/mechframe): its ker
 
 ## Working on it
 
-In PowerShell, from this folder. Every Python command runs with `backend` on the path: set it once per terminal.
+In PowerShell, from this folder. On a Mac or Linux, write `python3.12` (or a newer one) for `py -3.12`, `.venv/bin/python` for `.venv\Scripts\python.exe`, `export NAME=value` for `$env:NAME = "value"` and `&&` for `;`. Every Python command runs with `backend` on the path: set it once per terminal.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -32,12 +32,12 @@ Copy `.env.example` to `.env`, set `DEBUG=true`, `SITE_URL=http://localhost:8000
 | Install and run the web app (another terminal) | `cd web; npm ci; npm run dev` (http://localhost:5173) |
 | Build the web app the backend serves | `cd web; npm run build` |
 | The first owner | `.venv\Scripts\python.exe -m app.owner <email>`, or `mechframe create-owner <email> --site <this site's folder>` from MechFrame's checkout: it prints a one-time link to set the owner's password, valid 30 minutes. Run it again for a new one |
-| Seed data, for a demo or a review, never the live site | `$env:MECHFRAME_ALLOW_SEED = "1"; try { .venv\Scripts\python.exe -m app.seed } finally { Remove-Item Env:MECHFRAME_ALLOW_SEED }`, so the permission ends with the run; or the same around `mechframe seed --site <this site's folder>` from MechFrame's checkout: every module's seed data, then the site's own (`backend/app/site/seed.py`). A second run leaves the same rows; it records another `kernel.seed.ran` audit entry and stores the images again, the same bytes over whatever is at a seed key (`<id>/seed/`). The variable is read from the environment only, never `.env`, and `.railway/railway.ts` never sets it |
+| Seed data, for a demo or a review, never the live site | `$env:MECHFRAME_ALLOW_SEED = "1"; try { .venv\Scripts\python.exe -m app.seed } finally { Remove-Item Env:MECHFRAME_ALLOW_SEED }` (on a Mac or Linux, `MECHFRAME_ALLOW_SEED=1 .venv/bin/python -m app.seed`), so the permission ends with the run; or the same around `mechframe seed --site <this site's folder>` from MechFrame's checkout: every module's seed data, then the site's own (`backend/app/site/seed.py`). A second run leaves the same rows; it records another `kernel.seed.ran` audit entry and stores the images again, the same bytes over whatever is at a seed key (`<id>/seed/`). The variable is read from the environment only, never `.env`, and `.railway/railway.ts` never sets it |
 | Python tests, lint, types | `.venv\Scripts\python.exe -m pytest`, `-m ruff check .`, `-m black --check .`, `-m mypy` |
 | Web tests, lint, types | `cd web; npm test; npm run lint; npm run typecheck` |
 | End-to-end tests | `cd web; npx playwright install chromium` once, then `npm run build; npm run e2e`, with `TEST_DATABASE_URL` set |
-| What this site edited, and what is behind | from MechFrame's checkout: `python -m mechframe check --site <this folder>` |
-| Take MechFrame's changes | from MechFrame's checkout, after `git fetch` there: `python -m mechframe upgrade all --site <this folder>` (add `--dry-run` to see what it would do first). It takes the kernel, the template and every module at once; name `kernel` or a module's id instead for one alone. Where this site and MechFrame changed the same lines of a file, or this site edited a copied one, it stops with nothing written but a diff for each in `.mechframe/upgrade/`: merge each, then run it again with `--merged <path>` for every one |
+| What this site edited, and what is behind | with MechFrame's MCP server, `check_site`; or from MechFrame's checkout: `python -m mechframe check --site <this folder>` |
+| Take MechFrame's changes | with MechFrame's MCP server, `update_site`; or from MechFrame's checkout, after `git fetch` there: `python -m mechframe upgrade all --site <this folder>` (add `--dry-run` to see what it would do first). It takes the kernel, the template and every module at once; name `kernel` or a module's id instead for one alone. Where this site and MechFrame changed the same lines of a file, or this site edited a copied one, it stops with nothing written but a diff for each in `.mechframe/upgrade/`: merge each, then run it again with `--merged <path>` for every one |
 
 The tests use their own databases on `TEST_DATABASE_URL`'s server (`postgresql://site:site@localhost:5432/postgres` by default, compose.yaml's).
 

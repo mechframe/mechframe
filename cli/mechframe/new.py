@@ -6,7 +6,8 @@ In one go, or not at all:
 1. Refuses a folder that isn't empty, an unknown theme, a name that can't
    be a site's, and a recipe that can't make one from this checkout (one
    that doesn't validate, a module not built, a requirement it lacks, two
-   that conflict), before writing anything.
+   that conflict), before writing anything. A folder is empty when all it holds
+   is Git's, an editor's or an AI tool's own settings (`ALREADY`), which stay.
 2. Copies `templates/site/` (its build output left behind: `node_modules`,
    `dist`, caches, a `.venv`), then this checkout's pinned requirements.
 3. Writes the site's name and theme in: `__SITE_NAME__` in every text file
@@ -19,6 +20,8 @@ In one go, or not at all:
 5. With a recipe, runs `add` for each of its modules, each after those it
    requires (`mechframe.modules`). The theme is the recipe's unless one is
    given, and the recipe's settings are printed for Admin, Settings.
+
+`--dry-run` makes every check, says what it would do and writes nothing.
 
 A run holds its folder from its first write (a folder it makes, or a claim
 file in an empty one), so two runs never write to one site. A failure
@@ -34,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from mechframe import __version__, gitref, layout, lock, modules
+from mechframe import __version__, gitref, layout, lock, modules, steps
 from mechframe.source import ROOT, kernel_manifest, schema_problems
 
 TEMPLATE = "templates/site"
@@ -51,6 +54,11 @@ THEME_MARK = "__THEME__"
 MAX_NAME = 100
 #: The file a run holds an empty folder by while it writes the site there.
 CLAIM = ".mechframe-new"
+#: What an empty folder may hold: the tools' own settings that someone opening it with Git, an
+#: editor or an AI brings in before there's a site. The template has none of these.
+ALREADY = frozenset(
+    {".git", ".claude", ".mcp.json", ".cursor", ".codex", ".vscode", ".idea", ".DS_Store"}
+)
 #: What a copy of the template leaves behind wherever it is: build output and caches.
 LEFT_OUT = frozenset(
     {
@@ -86,9 +94,11 @@ class Made:
     site: Path
     name: str
     theme: str
-    lock: dict[str, Any]
+    kernel: str
     recipe: Recipe | None = None
     added: tuple[modules.Added, ...] = ()
+    #: False on a dry run
+    wrote: bool = True
 
 
 def themes(root: Path = ROOT) -> list[str]:
@@ -182,10 +192,15 @@ def load_recipe(recipe_id: str, root: Path = ROOT) -> Recipe:
     return Recipe(recipe_id, data["theme"], dict(data["settings"]), ordered)
 
 
+def _holds(site: Path) -> set[str]:
+    """What's in the folder besides the tools' own settings an empty one may hold."""
+    return {path.name for path in site.iterdir()} - ALREADY
+
+
 def _refusals(site: Path, theme: str, root: Path) -> None:
     if site.exists() and not site.is_dir():
         raise Refused(f"{site} is a file: give a folder that's empty or not there yet.")
-    if site.is_dir() and any(site.iterdir()):
+    if site.is_dir() and _holds(site):
         raise Refused(f"{site} isn't empty: give a folder that's empty or not there yet.")
     known = themes(root)
     if theme not in known:
@@ -263,6 +278,8 @@ def _undo(site: Path, made_folder: bool) -> None:
         shutil.rmtree(site, ignore_errors=True)
         return
     for path in site.iterdir():
+        if path.name in ALREADY:
+            continue
         if path.is_dir() and not path.is_symlink():
             shutil.rmtree(path, ignore_errors=True)
         else:
@@ -281,7 +298,7 @@ def _claim(site: Path, made_folder: bool) -> Path:
     except FileExistsError:
         raise Refused(taken) from None
     try:
-        alone = [path.name for path in site.iterdir()] == [CLAIM]
+        alone = _holds(site) == {CLAIM}
     except BaseException:
         # Only what this call made goes: its claim, and the folder if it made it,
         # so a retry isn't refused (CodeRabbit on #92).
@@ -302,17 +319,26 @@ def new(
     theme: str | None = None,
     recipe: str | None = None,
     root: Path = ROOT,
+    dry_run: bool = False,
 ) -> Made:
     """Make the site in `site`. Raises Refused before writing anything."""
     name = checked_name(name)
     chosen = load_recipe(recipe, root) if recipe is not None else None
     theme = theme or (chosen.theme if chosen else DEFAULT_THEME)
     _refusals(site, theme, root)
+    manifest = kernel_manifest(root)
+    if chosen is not None:
+        try:
+            modules.check_recipe(root / TEMPLATE, manifest["version"], chosen.modules, root)
+        except modules.Refused as refusal:
+            raise Refused(str(refusal)) from None
+    if dry_run:
+        coming = tuple(_coming(site, each, root) for each in (chosen.modules if chosen else []))
+        return Made(site, name, theme, manifest["version"], chosen, coming, wrote=False)
     made_folder = not site.exists()
     claim = _claim(site, made_folder)
     try:
         _copy_template(site, name, theme, root)
-        manifest = kernel_manifest(root)
         files = layout.copy(root, site, layout.kernel_copies())
         kernel: dict[str, Any] = {"version": manifest["version"], "files": files}
         commit = source_commit(root, theme)
@@ -328,24 +354,61 @@ def new(
         }
         lock.write(site, data, root=root)
         added = tuple(
-            modules.add(site, each, root=root) for each in (chosen.modules if chosen else [])
+            one
+            for each in (chosen.modules if chosen else [])
+            for one in modules.add(site, each, root=root)
         )
         claim.unlink()
     except BaseException:
         _undo(site, made_folder)
         raise
-    return Made(site, name, theme, lock.read(site, root), chosen, added)
+    return Made(site, name, theme, manifest["version"], chosen, added)
+
+
+def _coming(site: Path, module_id: str, root: Path) -> modules.Added:
+    """A recipe's module as `add` would bring it to a site that isn't there yet."""
+    manifest = modules.checked_manifest(module_id, root)
+    files = layout.files(root, layout.module_copies(module_id))
+    migrations = any(target.startswith(f"backend/migrations/{module_id}/") for _, target in files)
+    return modules.Added(
+        site,
+        module_id,
+        manifest["version"],
+        len(files),
+        list(manifest["env"]),
+        migrations,
+        wrote=False,
+    )
+
+
+def commands(made: Made) -> list[str]:
+    """What to run next, in the site's folder (its README.md has the rest)."""
+    return [
+        steps.make_venv(),
+        steps.install(),
+        "start a Postgres: docker compose up -d db, or make an empty database on one you have",
+        "copy .env.example to .env: DEBUG=true, SITE_URL=http://localhost:8000, a blank "
+        "CLIENT_IP_HEADER=, the database's DATABASE_URL, and SECRET_KEY and ENCRYPTION_KEYS made "
+        "as the file says",
+        steps.on_the_path(),
+        steps.migrate(),
+        *steps.in_web("ci", "run build", "test"),
+        steps.test_server(),
+        steps.tests(),
+    ]
 
 
 def next_steps(made: Made) -> list[str]:
-    """What to run next, in the site's folder (its README.md has the rest)."""
+    """What `new` prints: what it made, its settings, and what to run next."""
+    did = "Made" if made.wrote else "Would make"
     found = [
-        f"Made {made.name} in {made.site}, with the kernel {made.lock['kernel']['version']} "
+        f"{did} {made.name} in {made.site}, with the kernel {made.kernel} "
         f"and the theme {made.theme}."
     ]
     if made.recipe is not None:
         versions = ", ".join(f"{each.id} {each.version}" for each in made.added)
-        found.append(f"The recipe {made.recipe.id} added its modules, with {versions}.")
+        adds = "added" if made.wrote else "would add"
+        found.append(f"The recipe {made.recipe.id} {adds} its modules, with {versions}.")
         needed = [setting for each in made.added for setting in each.settings]
         if needed:
             found += ["", "Their settings, to set in .env and in Railway's variables:"]
@@ -353,17 +416,30 @@ def next_steps(made: Made) -> list[str]:
         if made.recipe.settings:
             found += ["", "The recipe's settings, for Admin, Settings once the site runs:"]
             found += [f"  {key}: {value}" for key, value in sorted(made.recipe.settings.items())]
+    if not made.wrote:
+        return [*found, "", "Nothing was written."]
     return [
         *found,
         "",
         "Next, in that folder (README.md has the rest):",
-        "  py -3.12 -m venv .venv",
-        "  .venv/Scripts/python.exe -m pip install --require-hashes "
-        "-r requirements.txt -r requirements-dev.txt",
-        "  copy .env.example to .env, and fill in DATABASE_URL, SECRET_KEY and ENCRYPTION_KEYS",
-        '  $env:PYTHONPATH = "backend"',
-        "  .venv/Scripts/python.exe -m app.migrations upgrade",
-        "  cd web; npm ci; npm run build; cd ..",
-        "  .venv/Scripts/python.exe -m pytest backend/tests",
-        f"  and from MechFrame's checkout: python -m mechframe check --site {made.site}",
+        *(f"  {each}" for each in commands(made)),
+        f"  {steps.check(made.site)}",
     ]
+
+
+def as_json(made: Made) -> dict[str, Any]:
+    """The run for a program."""
+    return {
+        "site": str(made.site),
+        "name": made.name,
+        "theme": made.theme,
+        "kernel": made.kernel,
+        "recipe": made.recipe.id if made.recipe else None,
+        "recipe_settings": made.recipe.settings if made.recipe else {},
+        "wrote": made.wrote,
+        "added": [
+            {"id": each.id, "version": each.version, "settings": each.settings}
+            for each in made.added
+        ],
+        "next": commands(made),
+    }
