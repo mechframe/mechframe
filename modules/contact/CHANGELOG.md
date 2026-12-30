@@ -1,5 +1,11 @@
 # Changelog: contact
 
+## 0.1.4
+
+- Fixed: when someone else saved the contact form's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.3
 
 - Added: its notice to staff carries a name for staff, shown by a site's Email log: New contact message, for staff (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.

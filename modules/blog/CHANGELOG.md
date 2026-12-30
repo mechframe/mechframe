@@ -1,5 +1,12 @@
 # Changelog: blog
 
+## 0.1.15
+
+- Fixed: with the question about someone else's save open, typing their words into the post and pressing Save said "Saved." and left the question open. It closes.
+- Fixed: when **Older posts** fails, in Posts and on the Blog page, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.14
 
 - Added: **History** in a post's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the blog's own save, so it's checked as any save is and can itself be undone. What can't come back leaves the post as it is now there, and the note names it: an address another post took, a cover or a category deleted since, an author who may not write any more, a related post that isn't live, and what already went out when the post first went live.

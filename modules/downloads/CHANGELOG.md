@@ -1,5 +1,13 @@
 # Changelog: downloads
 
+## 0.1.12
+
+- Fixed: the account's Downloads says "Loading your downloads…" while it's read. Its heading had nothing under it.
+- Fixed: the page an emailed key opens drew a `<main>` inside the frame's own, so a screen reader found two. It's a `<div>` now, with the same class.
+- Fixed: when **Show older purchases or Show more files** fails, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.11
 
 - Added: its two emails carry names for staff, shown by a site's Email log: Download links, and Download links, by email only (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.

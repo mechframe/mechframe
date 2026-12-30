@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.7
+
+- Fixed: **Earlier messages** in a conversation says when they can't be read, with Try again. It said nothing: the button came back as it was.
+- Fixed: when **More conversations** fails, the note under the list says so and tries that page again. It said "Your conversations couldn't be loaded." over the ones that were there.
+- Fixed: the light themes, which name no `color.wash` and no `shadow.lifted`, have something behind a hovered action (`color.neutral-tint`), and Machined Light a shadow under the cards and pickers drawn over the page. In Vibrant Mindz nothing changes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.4.6
 
 - Added: its three notices carry names for staff, shown by a site's Email log: Reply in a channel, Mention in a channel, and New direct message (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.

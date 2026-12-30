@@ -210,7 +210,7 @@ The kernel's defaults suit a small site on one service. Change these only with a
 
 Each module's own host variables, from its `module.json`, and the settings its admin page holds. A planned module's are as its scaffold has them so far; they grow as it's built.
 
-### `audio-player` 0.1.2 (experimental)
+### `audio-player` 0.1.3 (experimental)
 
 One player for the site's own audio: waveforms, a queue, one thing at a time, and plays counted with no personal data.
 
@@ -223,7 +223,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `autoplay_next` | bool | `true` | Play the next track in the queue when one ends |
 | `count_after_seconds` | int | `30` | Seconds really heard before a play counts, from 5 to 120 (or the whole of a shorter track) |
 
-### `backups` 0.1.2 (experimental)
+### `backups` 0.1.3 (experimental)
 
 Copies the database and files to a second store each night, encrypted, and tests every week that they restore.
 
@@ -246,7 +246,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
 | `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
 
-### `blog` 0.1.14 (stable)
+### `blog` 0.1.15 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -254,7 +254,7 @@ No host variables of its own.
 
 **From the kernel:** Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `campaigns` 0.1.8 (experimental)
+### `campaigns` 0.1.9 (experimental)
 
 The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.
 
@@ -293,7 +293,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.6 (stable)
+### `community` 0.4.7 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -312,7 +312,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `member_badge` | string | `Fan` | The badge of a member who holds none of those roles |
 | `direct_messages` | bool | `true` | Members can message each other; off, the inbox leaves the page and its conversations are kept |
 
-### `contact` 0.1.3 (experimental)
+### `contact` 0.1.4 (experimental)
 
 The site's contact form, and an Inbox where its people read each message, reply from their own email and set spam aside.
 
@@ -327,7 +327,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `intro` | string | `Send a message and we'll reply by email.` | The line under the Contact page's heading |
 | `topics` | json | a list (see the module's MODULE.md) | What a message can be about, in the form's order; a first topic's new messages come first in the Inbox |
 
-### `discography` 0.1.12 (experimental)
+### `discography` 0.1.13 (experimental)
 
 Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload, SoundCloud or Bandcamp.
 
@@ -349,7 +349,7 @@ Dishes with their parts, versions and allergens, private until signed off; no am
 
 No host variables of its own.
 
-### `downloads` 0.1.11 (experimental)
+### `downloads` 0.1.12 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 
@@ -364,19 +364,19 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `email_guests` | bool | `true` | Guests get their download links by email |
 | `in_account` | bool | `true` | Members also find their downloads in their account |
 
-### `embeds` 0.1.3 (experimental)
+### `embeds` 0.1.4 (experimental)
 
 YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded only once a visitor plays.
 
 No host variables of its own.
 
-### `episodes` 0.1.2 (experimental)
+### `episodes` 0.1.3 (experimental)
 
 A page for each video a site puts out: its YouTube player, date, summary and what it's about.
 
 No host variables of its own.
 
-### `featured` 0.2.8 (experimental)
+### `featured` 0.2.9 (experimental)
 
 Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.
 
@@ -388,7 +388,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
-### `licensing` 0.1.3 (experimental)
+### `licensing` 0.1.4 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 
@@ -400,7 +400,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
 
-### `mail-log` 0.1.0 (experimental)
+### `mail-log` 0.1.1 (experimental)
 
 Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.
 
@@ -412,7 +412,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.16 (experimental)
+### `media` 0.2.17 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
@@ -420,13 +420,13 @@ No host variables of its own.
 
 **From the kernel:** Uploads need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and `STORAGE_PUBLIC_URL`; until they're set, uploads answer 503 `media.storage_off`.
 
-### `nutrition-facts` 0.1.1 (experimental)
+### `nutrition-facts` 0.1.2 (experimental)
 
 What's in one serving, in the US label's format: typed in, rounded for visitors, each source and estimate marked.
 
 No host variables of its own.
 
-### `pages` 0.1.4 (experimental)
+### `pages` 0.1.5 (experimental)
 
 The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.
 
@@ -453,7 +453,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.7 (experimental)
+### `portfolio` 0.1.8 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -481,7 +481,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
 
-### `roster` 0.1.6 (experimental)
+### `roster` 0.1.7 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 
@@ -496,7 +496,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.13 (experimental)
+### `shop` 0.1.14 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 
@@ -517,7 +517,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `buffer_token` | string | blank | A Buffer access token saved in Settings, sealed; it wins over the host's BUFFER_ACCESS_TOKEN |
 
-### `swap-picker` 0.1.2 (experimental)
+### `swap-picker` 0.1.3 (experimental)
 
 A section where a visitor picks a base or a swap; its picture, color, words and allergen line change with it.
 

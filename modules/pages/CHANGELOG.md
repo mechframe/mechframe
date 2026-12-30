@@ -1,5 +1,11 @@
 # Changelog: pages
 
+## 0.1.5
+
+- Fixed: with the question about someone else's save open, typing their words into the page and pressing Save said "Saved." and left the question open. It closes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.4
 
 - Added: **History** in a page's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the module's own save, so it's checked as any save is and can itself be undone. A page whose old address is another page's now, or the site's own, keeps the one it has, and the note says so.

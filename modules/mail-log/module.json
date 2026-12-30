@@ -1,7 +1,7 @@
 {
   "id": "mail-log",
   "name": "Email log",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "admin",
   "summary": "Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.",

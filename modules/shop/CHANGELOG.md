@@ -1,5 +1,12 @@
 # Changelog: shop
 
+## 0.1.14
+
+- Fixed: a product's tags past the twentieth were dropped without a word, and "Saved." was said. The box says how many to take off now, and nothing is saved until they are.
+- Fixed: when **Load more** fails, in Products, Orders and What it's about, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.13
 
 - Added: **History** in a product's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version, which can itself be undone. A version holds what the editor saves, each variant's price included. It never holds the stock: each variant keeps the stock it has today, and one taken off since comes back with none, which the note says. A variant that orders name stays, and what else can't come (an address another product took, a category, tag or picture deleted since, a file a variant delivered) leaves the product as it is now there, named in the note.

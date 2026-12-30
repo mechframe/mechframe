@@ -1,5 +1,11 @@
 # Changelog: featured
 
+## 0.2.9
+
+- Fixed: when **Load more** fails, in Add track, Add video and Add album, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.2.8
 
 - Fixed (the owner's upload test on staging): Add track (Add video, Add album) said "Added" on a thing's row, and nothing in the window said the list still had to be saved, so it was closed with the player left empty on the site. It says now, from the start: "What you add isn't in the site's player until you press Done, then Save and go live." The words are at the window's top, under its Upload, as a long list or a phone puts its foot out of view (VM Website's UP9).

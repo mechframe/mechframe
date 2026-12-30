@@ -1,5 +1,12 @@
 # Changelog: portfolio
 
+## 0.1.8
+
+- Fixed: when someone else saved the Art page's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.
+- Fixed: when **Load more** fails, in Portfolio and on the Art page, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.7
 
 - Added: **History** in a piece's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the portfolio's own save, so it's checked as any save is and can itself be undone. What can't come (an address another piece took, a picture or a discipline deleted since, an artist who may not add pieces any more) leaves the piece as it is now there, and the note names it. An artist sees and brings back versions of their own pieces, but never changes who one is by.
