@@ -87,17 +87,26 @@ jobs:
           } | tee -a "$GITHUB_OUTPUT"
 
   python:
-    name: Python (kernel, modules, tools; ${{ matrix.python-version }})
+    name: Python (${{ matrix.part }}; ${{ matrix.python-version }})
     needs: changes
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
-    # Green runs take 13 to 18 minutes; 20 cut off pip-audit after the tests passed (the owner, 2026-11-24).
-    # By 2026-12-08 pytest alone took 19 to 25 minutes, and a slow runner passed 30 three times.
+    # Two halves side by side: one job took 39 to 44 minutes by 2026-12-30, and this limit cut off two
+    # runs with nothing failed. Halved, about 24 and 19. The kernel's half has the tools and the CLI.
+    # tests/test_ci_halves.py holds every test folder and every measured one to one of the halves.
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
+        part: [kernel, modules]
+        include:
+          - part: kernel
+            tests: kernel/tests tests cli/tests
+            measures: --cov=kernel/backend/kernel --cov=harness --cov=tools --cov=cli/mechframe
+          - part: modules
+            tests: modules
+            measures: --cov=modules
     env:
       TEST_DATABASE_URL: postgresql://mechframe:mechframe@localhost:5432/postgres
       MECHFRAME_REQUIRE_DB: "1"
@@ -124,24 +133,32 @@ jobs:
           -r requirements.txt -r requirements-dev.txt
 
       - name: Lint (ruff)
+        # This and the next three read files, so one half runs them: the shorter one.
+        if: matrix.part == 'modules'
         run: python -m ruff check .
 
       - name: Format (Black)
+        if: matrix.part == 'modules'
         run: python -m black --check .
 
       - name: Types (mypy strict on the kernel, module backends, harness and tools)
+        if: matrix.part == 'modules'
         run: python -m mypy
 
       - name: Manifests against the schemas
+        if: matrix.part == 'modules'
         run: python -m tools.validate_schemas
 
       - name: Tests, with Postgres, and coverage (85% floor, SPEC.md section 16)
+        # Each half is held to the floor over its own code, by its own tests.
         # The 30 slowest tests in each run, to choose which run only in CI and once a session (the owner, 2026-11-30).
         run: >-
-          python -m pytest --cov --cov-report=term --cov-report=json
+          python -m pytest --cov-report=term --cov-report=json
           --cov-fail-under=85 --durations=30
+          ${{ matrix.measures }} ${{ matrix.tests }}
 
       - name: Each module's coverage (85% floor for each, SPEC.md section 16)
+        if: matrix.part == 'modules'
         run: python -m tools.module_coverage coverage.json
 
       - name: Audit the pinned dependencies (pip-audit, with the expiring allowlist)

@@ -1,0 +1,78 @@
+"""CI runs the Python tests as two jobs side by side, and neither half may drop anything.
+
+One job took 39 to 44 minutes by 2026-12-30, and its limit of 45 cut two green runs off. A folder
+named in neither half would never be tested again, and CI would stay green, so the halves are held
+here to pyproject.toml's own lists: every test folder and every measured folder, each in one half.
+"""
+
+from __future__ import annotations
+
+import re
+import tomllib
+
+from tools.module_coverage import ROOT
+
+PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["tool"]
+WORKFLOW = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")
+PYTHON_JOB = WORKFLOW.split("\n  python:\n", 1)[1].split("\n  web:\n", 1)[0]
+
+
+def _halves(key: str) -> dict[str, list[str]]:
+    """Each half's `key`, word by word, from the job's `include` list."""
+    found = re.findall(r"^ {10}- part: (\w+)\n((?: {12}\S.*\n)+)", PYTHON_JOB, re.MULTILINE)
+    lines = {part: re.search(rf"^ {{12}}{key}: (.+)$", rest, re.MULTILINE) for part, rest in found}
+    return {part: line[1].split() if line else [] for part, line in lines.items()}
+
+
+def _step(name: str) -> str:
+    """One step of the job, by the start of its name."""
+    (step,) = [
+        each
+        for each in re.split(r"^ {6}- ", PYTHON_JOB, flags=re.MULTILINE)
+        if each.startswith(f"name: {name}")
+    ]
+    return step
+
+
+def test_each_half_is_run_and_each_is_described() -> None:
+    parts = re.search(r"^ {8}part: \[(.+)\]$", PYTHON_JOB, re.MULTILINE)
+    assert parts
+    assert parts[1].split(", ") == list(_halves("tests")) == ["kernel", "modules"]
+
+
+def test_every_test_folder_is_in_one_half() -> None:
+    halves = _halves("tests")
+    assert all(halves.values())
+    folders = [folder for half in halves.values() for folder in half]
+    assert sorted(folders) == sorted(PYPROJECT["pytest"]["ini_options"]["testpaths"])
+
+
+def test_every_measured_folder_is_held_to_the_floor_in_one_half() -> None:
+    """Both halves at 85 % means the whole is too: the floor is no lower than it was."""
+    measured = [
+        folder.removeprefix("--cov=") for half in _halves("measures").values() for folder in half
+    ]
+    assert sorted(measured) == sorted(PYPROJECT["coverage"]["run"]["source"])
+
+
+def test_the_tests_step_runs_its_half_and_measures_it() -> None:
+    step = _step("Tests, with Postgres")
+    assert "--cov-fail-under=85" in step
+    assert "${{ matrix.measures }} ${{ matrix.tests }}" in step
+    # A bare `--cov` measures everything in both halves, whatever else is named.
+    assert not re.search(r"--cov(?![-=])", step)
+    assert " if:" not in step
+
+
+def test_what_runs_once_runs_in_the_half_that_can_answer_it() -> None:
+    """Each module's floor is read from the modules' half; the checks that read files need
+    only one half, and the gate can't go green without it (`CI result` needs both)."""
+    for name in ("Lint", "Format", "Types", "Manifests", "Each module's coverage"):
+        assert "\n        if: matrix.part == 'modules'\n" in _step(name), name
+    assert "--cov=modules" in _halves("measures")["modules"]
+
+
+def test_the_required_check_waits_for_both_halves() -> None:
+    result = WORKFLOW.split("\n  result:\n", 1)[1]
+    assert "\n    name: CI result\n" in result
+    assert "needs: [changes, python, web, secrets]" in result
