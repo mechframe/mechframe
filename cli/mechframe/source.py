@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from jsonschema import Draft202012Validator
+if TYPE_CHECKING:
+    from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -55,6 +56,9 @@ def module_manifest(module_id: str, root: Path = ROOT) -> dict[str, Any] | None:
 
 def validator(name: str, root: Path = ROOT) -> Draft202012Validator:
     """The validator for `schema/<name>.schema.json` in the checkout."""
+    # Here, not at the top: `tools.updates` reads this package with nothing installed.
+    from jsonschema import Draft202012Validator
+
     schema = load_json(root / "schema" / f"{name}.schema.json")
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema)

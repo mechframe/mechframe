@@ -66,6 +66,7 @@ export default defineRailway((ctx) => {
       CORS_ORIGINS: preserve(),
       HSTS_MAX_AGE: preserve(),
       ROBOTS_NOINDEX: preserve(),
+      HEALTH_SHOWS_BUILD: preserve(),
       SENTRY_ENVIRONMENT: preserve(),
       LOG_LEVEL: preserve(),
       // The kernel's defaults while unset (.env.example's tuning); WEB_DIST is the Dockerfile's.

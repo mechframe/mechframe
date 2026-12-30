@@ -61,6 +61,21 @@ def history(root: Path, commit: str) -> list[str]:
     return _run(root, "rev-list", commit).decode("utf-8").split()
 
 
+def touching(root: Path, commit: str, path: str) -> list[str]:
+    """Every commit `commit` reaches that changed `path`, newest first. A merge that took one
+    side's file whole isn't one: the commit that wrote it is."""
+    return _run(root, "rev-list", "--full-history", commit, "--", path).decode("utf-8").split()
+
+
+def is_ancestor(root: Path, old: str, new: str) -> bool:
+    """Whether `new` holds `old` in its history. False where either isn't here."""
+    try:
+        _run(root, "merge-base", "--is-ancestor", old, new)
+    except GitError:
+        return False
+    return True
+
+
 def files(root: Path, commit: str, paths: Iterable[str]) -> dict[str, str]:
     """Every file under `paths` at `commit`, by its path in the checkout, with its blob's id."""
     wanted = list(paths)
@@ -135,3 +150,17 @@ def clean(root: Path, paths: Iterable[str], skip: Callable[[PurePosixPath], bool
         if not skip(PurePosixPath(entry[3:].decode("utf-8").rstrip("/"))):
             return False
     return True
+
+
+def meeting(root: Path, one: str, other: str) -> str:
+    """The commit two branches part from. In a clone too shallow to hold it, `one` itself."""
+    try:
+        return _run(root, "merge-base", one, other).decode("utf-8").split()[0]
+    except GitError:
+        return one
+
+
+def changed(root: Path, old: str, new: str) -> list[str]:
+    """Every path that differs between two commits; a move is both of its paths."""
+    listed = _run(root, "diff", "--name-only", "--no-renames", "-z", old, new)
+    return sorted(path.decode("utf-8") for path in listed.split(b"\0") if path)

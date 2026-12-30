@@ -145,14 +145,16 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   const formNow = useRef(form);
   const savedNow = useRef(saved);
   const inTurn = useTurns();
+  const [newGenre, setNewGenre] = useState<string | null>(null);
+  const newGenreNow = useRef(newGenre);
   useLayoutEffect(() => {
     formNow.current = form;
     savedNow.current = saved;
+    newGenreNow.current = newGenre;
   });
   const [slugTyped, setSlugTyped] = useState(false);
   const [moodWords, setMoodWords] = useState(() => form.moods.map((each) => each.label).join(", "));
   const [seenMoods, setSeenMoods] = useState(form.moods);
-  const [newGenre, setNewGenre] = useState<string | null>(null);
   const [checked, setChecked] = useState<Problems>({});
   const [refused, setRefused] = useState<unknown>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -230,9 +232,10 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   /** New genres and moods made first with the words as typed, for someone who may: else the server makes them from their slugs. */
   async function termsFirst(from: Form) {
     if (!mayTerms) return;
+    const naming = newGenreNow.current;
     const wanted: { vocabulary: string; term: Term }[] = [
-      ...(from.genre && newGenre !== null && !genreTerms.some((each) => each.slug === from.genre)
-        ? [{ vocabulary: GENRE, term: { slug: from.genre, label: newGenre.trim() } }]
+      ...(from.genre && naming !== null && !genreTerms.some((each) => each.slug === from.genre)
+        ? [{ vocabulary: GENRE, term: { slug: from.genre, label: naming.trim() } }]
         : []),
       ...from.moods.filter((mood) => !moodTerms.some((each) => each.slug === mood.slug)).map((term) => ({ vocabulary: MOOD, term })),
     ];
@@ -245,11 +248,11 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     }
   }
 
-  /** A save's answer. A file kept while it was on its way may have brought a newer read, which stays. */
-  function took(data: Beat, sent: Form) {
+  /** A save's answer. A file kept while it was on its way may have brought a newer read, which stays; so does a new genre's box (`naming`, as it was sent) opened or typed in since. */
+  function took(data: Beat, sent: Form, naming: string | null) {
     const next = absorbed(keep(data), data, formNow.current, sent);
     stand(next.beat, next.form);
-    if (!next.mine.includes("genre")) setNewGenre(null);
+    if (newGenreNow.current === naming) setNewGenre(null);
     setConflict(null);
     void refresh();
   }
@@ -269,7 +272,9 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
   async function send(from: Form, onto: Beat | null, carried: readonly FormField[]): Promise<Beat> {
     const found = problems(from, onto, sells, currency);
     // Else "A new genre…" with no name it can use would clear the one the beat has.
-    if (newGenre !== null && from.genre === "") found.genre = newGenre.trim() ? "Its name needs a letter from A to Z, or a digit." : "Name the new genre, or pick None.";
+    // As the box is now, not as it was drawn: it may have been opened while a save was on its way.
+    const naming = newGenreNow.current;
+    if (naming !== null && from.genre === "") found.genre = naming.trim() ? "Its name needs a letter from A to Z, or a digit." : "Name the new genre, or pick None.";
     setChecked(found);
     if (Object.keys(found).length > 0) throw new Error("Some fields need fixing first: they're marked.");
     setRefused(null);
@@ -277,7 +282,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     if (onto === null) {
       const { data } = await api.POST(WORKS, { body: created(from, slugTyped, sells, currency) });
       if (!data) throw new Error("The site answered without the beat.");
-      took(data, from);
+      took(data, from, naming);
       onMade?.(data.id);
       return data;
     }
@@ -290,7 +295,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
     try {
       const { data } = await api.PATCH(WORK, { params: { path: { work_id: onto.id } }, body: { version: onto.version, ...body(from, sent, sells, currency) } });
       if (!data) throw new Error("The site answered without the beat.");
-      took(data, from);
+      took(data, from, naming);
       return data;
     } catch (error) {
       if (!(error instanceof ApiProblem && error.code === "licensing.changed")) throw error;
@@ -427,7 +432,11 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
             const fields = [...new Set([...conflict.fields, ...changed(mine, conflict.mine)])];
             const next = merged(mine, conflict.theirs, theirs, fields);
             stand(conflict.theirs, next);
-            if (theirs.has("genre")) setNewGenre(null);
+            if (theirs.has("genre")) {
+              // The name goes with the choice, and now: the save below reads it before the page is drawn again.
+              setNewGenre(null);
+              newGenreNow.current = null;
+            }
             void act(() => save(fields.filter((field) => !theirs.has(field))), "Saved.");
           }}
           onCancel={() => {

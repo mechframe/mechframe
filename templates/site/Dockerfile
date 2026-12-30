@@ -29,6 +29,8 @@ COPY requirements.txt ./
 # Hash-pinned, wheels only (SPEC.md section 15).
 RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.txt
 COPY backend/ backend/
+# Which MechFrame commit the site was made from, for a test site's health check to say.
+COPY mechframe.lock.json ./
 COPY --from=web /app/web/dist web/dist
 RUN useradd --create-home --uid 10001 site
 USER site

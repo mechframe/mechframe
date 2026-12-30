@@ -1,9 +1,9 @@
 """`python -m mechframe <command>` (K5 contract §2; cli/README.md).
 
 Built: `new` (with `--recipe`, a recipe's modules too), `add`, `remove`,
-`create-owner`, `seed`, `catalog`, `check` and `upgrade kernel` (decision
-0053). `diff`, and `upgrade <id>` for a module, wait for a module's second
-version (the owner, 2026-11-20).
+`create-owner`, `seed`, `catalog`, `check`, and `upgrade` for the kernel, a
+module or everything at once (decisions 0053 and 0129; `--dry-run` says what
+it would do, so there's no `diff`).
 """
 
 from __future__ import annotations
@@ -68,9 +68,13 @@ def _parser() -> argparse.ArgumentParser:
     _root(made)
 
     upgrading = commands.add_parser(
-        "upgrade", help="take the kernel's changes from a Git ref of this checkout"
+        "upgrade", help="take the kernel's changes, the modules' or both from a Git ref"
     )
-    upgrading.add_argument("what", help="kernel (a module's upgrade waits for its second version)")
+    upgrading.add_argument(
+        "what",
+        nargs="+",
+        help="kernel, a module's id (or several), or all: the kernel and every module it has",
+    )
     upgrading.add_argument("--site", type=Path, default=Path(), help="the site (default: here)")
     upgrading.add_argument(
         "--from",
@@ -90,6 +94,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     upgrading.add_argument(
         "--dry-run", action="store_true", help="say what it would do, and write nothing"
+    )
+    upgrading.add_argument(
+        "--json",
+        action="store_true",
+        help="answer in JSON: what it brings, what it touches, and why it should wait",
     )
     _root(upgrading)
 
@@ -135,16 +144,10 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(lines))
         return 0
     if args.command == "upgrade":
-        if args.what != "kernel":
-            print(
-                f"Only the kernel can be upgraded yet: mechframe upgrade kernel. {args.what}'s "
-                "upgrade waits for a module's second version (SPEC 12).",
-                file=sys.stderr,
-            )
-            return 2
         try:
             outcome = upgrade.run(
                 args.site.resolve(),
+                args.what,
                 root=args.root,
                 ref=args.ref,
                 base=args.base,
@@ -152,9 +155,14 @@ def main(argv: list[str] | None = None) -> int:
                 dry_run=args.dry_run,
             )
         except upgrade.Refused as refusal:
+            if args.json:
+                print(json.dumps(upgrade.refusal_json(refusal), indent=2))
             print(refusal, file=sys.stderr)
             return 2
-        print("\n".join(upgrade.lines(outcome)))
+        if args.json:
+            print(json.dumps(upgrade.as_json(outcome), indent=2))
+        else:
+            print("\n".join(upgrade.lines(outcome)))
         return outcome.exit_code
     if args.command == "catalog":
         if args.check:

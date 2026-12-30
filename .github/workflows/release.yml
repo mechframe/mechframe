@@ -1,0 +1,51 @@
+name: Release
+
+# Moves the branch `released`, which sites that update themselves take from, to the commit
+# the test site has run well for a day (tools/release.py, decision 0132). Before the test
+# site takes that night's changes, at 09:15 (templates/site/.github/workflows/update.yml).
+#
+# It does nothing until the repository's variable TEST_SITE_URL names the test site. By hand,
+# with a commit of main, for a fix that can't wait a day.
+
+on:
+  schedule:
+    - cron: "45 8 * * *"
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "A commit of main to release now. Empty asks the test site."
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Move released
+    if: vars.TEST_SITE_URL != '' || inputs.commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the branch
+    steps:
+      - name: Checkout, with every branch's history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Release
+        env:
+          COMMIT: ${{ inputs.commit }}
+          SITE: ${{ vars.TEST_SITE_URL }}
+        run: |
+          if [ -n "$COMMIT" ]; then
+            python3 -m tools.release --commit="$COMMIT"
+          else
+            python3 -m tools.release --site="$SITE"
+          fi

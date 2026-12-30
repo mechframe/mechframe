@@ -16,7 +16,7 @@
   7. **`email.skipped`** says a module chose to send nothing, for a reason that is a key of its `emails.py`'s `EMAIL_SKIPS`: a fixed sentence, never free text. **`email.outcome`** is for whoever reads what the provider says later. **`email.standing`, `retry` and `forget`** work over the kernel's own jobs, so a module names no kernel table (decision 0105).
   8. **An adapter may answer the message's id** at the provider: the Message-ID the SMTP adapter makes, or Resend's own. One that answers None is still right. `MailError` gains `reason`.
   9. **campaigns 0.1.7** gives its five reasons and reports every bounce, complaint and delivery its bounce mailbox and Resend's webhook bring, whichever part of the site sent the email. The public form still answers every sign-up alike. **comments 0.1.7** names its two kinds.
-  10. **The kernel is `0.1.0-dev.14` and the spec is 1.3,** a minor: it adds, and breaks nothing. A module that uses any of this requires `^0.1.0-dev.14` (`tests/test_kernel_requires.py`).
+  10. **The kernel is `0.1.0-dev.14` and the spec is 1.6,** a minor: it adds, and breaks nothing. A module that uses any of this requires `^0.1.0-dev.14` (`tests/test_kernel_requires.py`).
 - **Alternatives:**
   - **An event for each email.** Rejected: an event is a job, so each email would queue another, a newsletter of 5,000 another 5,000, and its payload would hold an address.
   - **The kernel keeping the log itself.** Rejected: a list of who was emailed what is private, and a site that doesn't want one shouldn't hold one.

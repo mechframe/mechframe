@@ -1,5 +1,10 @@
 # Changelog: portfolio
 
+## 0.1.6
+
+- Fixed: in a piece's editor, "Use theirs" with nothing else changed said "Saved." and left every field off until "Back to the form" was pressed. The question closes and the fields come back.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.5
 
 - Fixed: in a piece's editor, what was typed while a new piece's first save was on the way, or while it asked which of two versions to keep, was lost. The fields hold still for both, and come back as they were typed if the save doesn't go through.

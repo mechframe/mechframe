@@ -303,6 +303,22 @@ for (const [theme, canvas] of Object.entries(THEMES)) {
       expect(search).toEqual({ fill: "rgba(0, 0, 0, 0)", size: small });
     });
 
+    test("a text box that's off is dimmed in the admin as a select that's off is", async ({ page }) => {
+      // The owner, 2026-12-29: a locked box looked open beside the locked select and buttons.
+      await open(page, theme, canvas);
+      const drawn = await page.locator('[data-kit="locked"]').evaluate((locked) =>
+        ["input", "textarea", "select"].map((kind) => {
+          const box = locked.querySelector(kind);
+          if (!box) throw new Error(`no locked ${kind} in the admin look`);
+          const { opacity, cursor } = getComputedStyle(box);
+          return { kind, opacity, cursor };
+        }),
+      );
+      expect(drawn).toEqual(["input", "textarea", "select"].map((kind) => ({ kind, opacity: "0.55", cursor: "not-allowed" })));
+      const open_ = page.locator('.mf-admin-look [data-kit-boundary="field"]').first();
+      expect(await open_.evaluate((box) => getComputedStyle(box).opacity)).toBe("1");
+    });
+
     test("the search box's hint is as bright as its magnifier, as the boards draw it (V8)", async ({ page }) => {
       await open(page, theme, canvas);
       const drawn = await page.evaluate(() => {

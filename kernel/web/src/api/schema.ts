@@ -2241,6 +2241,16 @@ export interface components {
             /** Userverification */
             userVerification?: string | null;
         };
+        /**
+         * Build
+         * @description Which commit of MechFrame a site was made from, and how long this process has been up.
+         */
+        Build: {
+            /** Commit */
+            commit: string | null;
+            /** Up Seconds */
+            up_seconds: number;
+        };
         /** Case */
         Case: {
             /**
@@ -2657,7 +2667,10 @@ export interface components {
              */
             status: "queued";
         };
-        /** Health */
+        /**
+         * Health
+         * @description `build` is there only when HEALTH_SHOWS_BUILD is on: a test site's (decision 0132).
+         */
         Health: {
             /**
              * Status
@@ -2671,6 +2684,7 @@ export interface components {
              * @enum {string}
              */
             database: "ok" | "unreachable";
+            build?: components["schemas"]["Build"] | null;
         };
         /** Identities */
         Identities: {
