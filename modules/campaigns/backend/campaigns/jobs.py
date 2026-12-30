@@ -5,8 +5,9 @@
   more run at once.
 - `campaigns.bounces`, every 15 minutes while the bounce mailbox's three
   variables are set: reads its bounce and spam reports (`bounces.py`), sets
-  aside each address whose own token the report returns, and moves each report
-  to the folder of read ones, one it can't read too. A mailbox that can't be
+  aside each address whose own token the report returns, tells the kernel which
+  email bounced or was marked as spam (hook 14), and moves each report to the
+  folder of read ones, one it can't read too. A mailbox that can't be
   reached ends the run quietly, and the rest go on.
 - `campaigns.prune`, daily at 03:40 UTC: unconfirmed sign-ups and a sent email's
   queued rows after 30 days, replay ids after 7.
@@ -22,7 +23,7 @@ from contextlib import AbstractAsyncContextManager
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from campaigns import bounces, sending, service
-from kernel import jobs
+from kernel import email, jobs
 
 log = logging.getLogger(__name__)
 
@@ -61,18 +62,21 @@ async def read_mailbox(
             try:
                 verdicts = bounces.read_report(raw)
                 tokens = bounces.tokens_in(raw)
+                became = bounces.outcome(raw)
             except Exception as error:  # a report malformed past the parser's care
                 # Moved all the same: left, it would be read again every run.
                 log.warning(
                     "A bounce report couldn't be read.", extra={"error": type(error).__name__}
                 )
-                verdicts, tokens = [], set()
+                verdicts, tokens, became = [], set(), None
             if verdicts is None:
                 continue  # not a bounce or spam report: left where it is
-            if verdicts:
+            if verdicts or became is not None:
                 async with sessions() as db:
                     vouched = await service.vouched_by_tokens(db, tokens)
                     await service.apply(db, verdicts, vouched)
+                    if became is not None:
+                        await email.outcome(db, *became)
                     await db.commit()
             try:
                 await asyncio.to_thread(mailbox.done, uid)

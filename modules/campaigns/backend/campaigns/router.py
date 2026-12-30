@@ -34,7 +34,16 @@ from campaigns.schemas import (
     SubscriberTab,
     SubscriptionLink,
 )
-from kernel import Problem, clock, get_db, optional_user, public, rate_limit, require_permission
+from kernel import (
+    Problem,
+    clock,
+    email,
+    get_db,
+    optional_user,
+    public,
+    rate_limit,
+    require_permission,
+)
 
 router = APIRouter()
 
@@ -103,7 +112,8 @@ async def unsubscribe(token: Token, db: AsyncSession = Depends(get_db)) -> dict[
     "/webhooks/resend", response_model=CampaignWebhookTaken, dependencies=[Depends(public)]
 )
 async def resend_webhook(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, bool]:
-    """Resend's bounces and complaints, signed; refused without the secret, or replayed."""
+    """Resend's bounces and complaints, signed; refused without the secret, or
+    replayed. What it says of any email the site sent goes to the kernel too."""
     body = await request.body()
     delivery = webhooks.verified(webhooks.secret_from(), request.headers, body, clock.now())
     if delivery is None:
@@ -116,6 +126,9 @@ async def resend_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
         db, webhooks.subject_of(event), [address for address, _ in found]
     )
     await service.apply(db, found, copies)
+    became = webhooks.outcome(event)
+    if became is not None:
+        await email.outcome(db, *became)
     await db.commit()
     return {"received": True}
 

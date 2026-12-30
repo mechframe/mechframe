@@ -16,7 +16,7 @@ address gets an unverified account and a link to `/auth/verify?token=…`. An
 address that has an account gets a notice instead, at the address as the
 account keeps it, and its account is left exactly as it was, its name too.
 Both answer 202 `{"status": "check_email"}`, and the mail is queued with the
-change (`kernel.email.queue_message`), for the worker to send. Two sign-ups
+change (`mails.queue`), for the worker to send. Two sign-ups
 for one new address at once make one account: the insert skips a taken
 address, and the later one is sent the notice.
 
@@ -74,7 +74,7 @@ from kernel.auth.names import MAX_SENT, clean_name
 from kernel.auth.passwords import Passwords, refusal, site_context
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import MAX_ADDRESS, is_address, queue_message
+from kernel.email import MAX_ADDRESS, is_address
 from kernel.errors import Problem
 from kernel.ratelimit import RateLimiter, rate_limit, too_many
 from kernel.settings import settings
@@ -216,7 +216,7 @@ async def sign_up(
             "existing",
             subject=existing.id if existing is not None else None,
         )
-        subject, text, html = _notice(config)
+        mail = _notice(config)
         if existing is not None:
             to = existing.email  # the owner's own form of it
     else:
@@ -224,11 +224,11 @@ async def sign_up(
         await events.emit(db, "auth.user.created", events.UserCreated(user_id=made))
         token = await _issue(db, made, normal, news=news)
         audit.record(db, request, "auth.sign_up", "success", actor=made, subject=made)
-        subject, text, html = _verify_mail(config, token, news=news)
+        mail = _verify_mail(config, token, news=news)
     limiter = cast(RateLimiter, request.app.state.limiter)
     allowed = await limiter.hit(SIGN_UP_MAILS, _MAIL_SCOPE, normal)
     if allowed or made is not None:
-        await queue_message(db, to, subject, text, html)
+        await mails.queue(db, to, mail)
     await db.commit()
     return {"status": "check_email"}
 
@@ -260,7 +260,7 @@ async def _send_again(
         await tokens.void(db, user.id, (_VERIFY,))
         token = await _issue(db, user.id, user.email_normal, news=news)
         mail = _resend_mail(request.app.state.config, token, news=news)
-        await queue_message(db, user.email, *mail)
+        await mails.queue(db, user.email, mail)
     audit.record(db, request, "auth.sign_up", result, subject=user.id)
     await db.commit()
     return True
@@ -393,7 +393,7 @@ async def resend_verification(
         db, request, "auth.verification_resent", "success", actor=fresh.id, subject=fresh.id
     )
     to = fresh.email
-    await queue_message(db, to, *_resend_mail(request.app.state.config, token, news=news))
+    await mails.queue(db, to, _resend_mail(request.app.state.config, token, news=news))
     await db.commit()
     return {"status": "check_email"}
 

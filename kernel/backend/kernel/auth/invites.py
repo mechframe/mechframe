@@ -70,7 +70,7 @@ from kernel.auth.permissions import OWNER, roles_of
 from kernel.auth.routes import forget_sign_in_failures
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import MAX_ADDRESS, Checked, LogMailer, is_address, queue_message
+from kernel.email import MAX_ADDRESS, is_address, sends
 from kernel.errors import Problem
 from kernel.ratelimit import RateLimiter, rate_limit, too_many
 
@@ -272,9 +272,7 @@ async def _no_account(db: AsyncSession, normal: str) -> None:
 async def _count(db: AsyncSession, request: Request, sender: uuid.UUID, normal: str) -> None:
     """503 when the site sends no mail, then 429 past either limit, a refusal
     counting toward neither. Called once nothing else can refuse the send."""
-    mailer = request.app.state.mailer
-    inner = mailer.inner if isinstance(mailer, Checked) else mailer
-    if isinstance(inner, LogMailer) and not request.app.state.config.debug:
+    if not sends(request.app.state.mailer) and not request.app.state.config.debug:
         await db.rollback()
         raise Problem(
             "kernel.mail_off",
@@ -300,7 +298,7 @@ async def _mail(
 ) -> None:
     name = await db.scalar(select(Role.name).where(Role.id == role))
     message = invite_mail(config, token, role=name or role, sender=sender.display_name)
-    await queue_message(db, to, *message)
+    await mails.queue(db, to, message)
 
 
 def invite_mail(config: KernelConfig, token: str, *, role: str, sender: str | None) -> mails.Mail:

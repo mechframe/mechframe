@@ -107,8 +107,16 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> Sent:
         )()
 
     async def queue_message(
-        db: AsyncSession, to: str, subject: str, text: str, html: Any = None, headers: Any = None
+        db: AsyncSession,
+        to: str,
+        subject: str,
+        text: str,
+        html: Any = None,
+        headers: Any = None,
+        *,
+        kind: str | None = None,
     ) -> None:
+        assert kind == subject, "an email's kind is its template's name"
         found.mails.append(
             {"to": to, "template": subject, "values": text, "headers": dict(headers or {})}
         )

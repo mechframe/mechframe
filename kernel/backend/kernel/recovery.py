@@ -55,9 +55,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import audit, clock, jobs
-from kernel.auth import deletion
+from kernel.auth import deletion, mails
 from kernel.auth.models import Session, Token, User
-from kernel.email import queue_message
 
 if TYPE_CHECKING:
     from kernel.modules import InstalledModule
@@ -168,7 +167,7 @@ async def _restart_waits(db: AsyncSession) -> int:
     for user in leaving:
         user.deletion_due_at = due
         if user.email_verified_at is not None:
-            await queue_message(db, user.email, *deletion.scheduled_mail(due))
+            await mails.queue(db, user.email, deletion.scheduled_mail(due))
     await db.flush()
     await db.execute(
         update(User)

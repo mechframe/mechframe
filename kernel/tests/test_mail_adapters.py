@@ -107,13 +107,14 @@ def smtp(port: int = 587, username: str = "postmaster") -> SmtpMailer:
 
 
 async def test_smtp_on_587_starts_tls_logs_in_and_sends(fake_smtp: type[FakeSMTP]) -> None:
-    await smtp().send("reader@vibe.test", "Hello", "the body text", "<p>hi</p>")
+    answered = await smtp().send("reader@vibe.test", "Hello", "the body text", "<p>hi</p>")
     names = [name for name, _ in fake_smtp.calls]
     assert names == ["connect", "starttls", "login", "send", "quit"]
     assert fake_smtp.calls[0][1] == ("FakeSMTP", "smtp.vibe.test", 587, 15, False)
     assert fake_smtp.calls[1][1] is True  # certificates checked
     assert fake_smtp.calls[2][1] == ("postmaster", True)
     message = fake_smtp.calls[3][1]
+    assert answered == message["Message-ID"]  # what a bounce names it by
     assert message["From"] == "Vibe Site <hello@vibe.test>"
     assert message["To"] == "reader@vibe.test"
     assert message["Subject"] == "Hello"
@@ -144,36 +145,67 @@ async def test_smtp_sends_to_an_international_domain(fake_smtp: type[FakeSMTP]) 
 async def test_smtp_refuses_an_address_it_cannot_carry(fake_smtp: type[FakeSMTP]) -> None:
     with pytest.raises(MailError) as caught:
         await smtp().send("rëader@vibe.test", "Hello", "the body text")
-    assert caught.value.retryable is False
+    assert (caught.value.retryable, caught.value.reason) == (False, "bad_address")
     assert fake_smtp.calls == []
 
 
 @pytest.mark.parametrize(
-    ("step", "error", "retryable"),
+    ("step", "error", "retryable", "reason"),
     [
-        ("login", smtplib.SMTPAuthenticationError(535, b"bad credentials"), False),
+        (
+            "login",
+            smtplib.SMTPAuthenticationError(535, b"bad credentials"),
+            False,
+            "sign_in_refused",
+        ),
         (
             "send",
-            smtplib.SMTPRecipientsRefused({"reader@vibe.test": (550, b"no such user")}),
+            smtplib.SMTPRecipientsRefused({"reader@vibe.test": (550, b"5.1.1 no such user")}),
             False,
+            "no_such_address",
         ),
-        ("send", smtplib.SMTPRecipientsRefused({"reader@vibe.test": (451, b"try later")}), True),
-        ("send", smtplib.SMTPSenderRefused(553, b"not yours", "hello@vibe.test"), False),
-        ("send", smtplib.SMTPDataError(452, b"mailbox full for now"), True),
-        ("send", smtplib.SMTPServerDisconnected("gone"), True),
-        ("starttls", smtplib.SMTPNotSupportedError("no STARTTLS"), False),
-        ("connect", ConnectionRefusedError("refused"), True),
-        ("connect", TimeoutError("slow"), True),
+        (
+            "send",
+            smtplib.SMTPRecipientsRefused({"reader@vibe.test": (550, b"5.7.1 on a blocklist")}),
+            False,
+            "address_refused",
+        ),
+        (
+            "send",
+            # Not the code 5.1.1: an address and a version that hold those numbers.
+            smtplib.SMTPRecipientsRefused({"reader@vibe.test": (550, b"from 5.1.1.3 v4.5.1.1")}),
+            False,
+            "address_refused",
+        ),
+        (
+            "send",
+            smtplib.SMTPRecipientsRefused({"reader@vibe.test": (451, b"try later")}),
+            True,
+            "too_many",
+        ),
+        (
+            "send",
+            smtplib.SMTPSenderRefused(553, b"not yours", "hello@vibe.test"),
+            False,
+            "sender_refused",
+        ),
+        ("send", smtplib.SMTPDataError(452, b"mailbox full for now"), True, "too_many"),
+        ("send", smtplib.SMTPDataError(554, b"looks like spam"), False, "message_refused"),
+        ("send", smtplib.SMTPServerDisconnected("gone"), True, "unreachable"),
+        ("starttls", smtplib.SMTPNotSupportedError("no STARTTLS"), False, "not_secure"),
+        ("connect", smtplib.SMTPConnectError(554, b"no service"), False, "unreachable"),
+        ("connect", ConnectionRefusedError("refused"), True, "unreachable"),
+        ("connect", TimeoutError("slow"), True, "timed_out"),
     ],
 )
-async def test_smtp_failures_say_whether_to_try_again(
-    fake_smtp: type[FakeSMTP], step: str, error: BaseException, retryable: bool
+async def test_smtp_failures_say_whether_to_try_again_and_why(
+    fake_smtp: type[FakeSMTP], step: str, error: BaseException, retryable: bool, reason: str
 ) -> None:
     fake_smtp.fail_on = step
     fake_smtp.error = error
     with pytest.raises(MailError) as caught:
         await smtp().send("reader@vibe.test", "Hello", "the body text")
-    assert caught.value.retryable is retryable
+    assert (caught.value.retryable, caught.value.reason) == (retryable, reason)
     assert _clean(caught.value)
 
 
@@ -197,7 +229,10 @@ async def test_resend_posts_the_message_with_its_key() -> None:
         seen.append(request)
         return httpx.Response(200, json={"id": "4ef9a417"})
 
-    await resend(handler).send("reader@exämple.test", "Hello", "the body text", "<p>hi</p>")
+    answered = await resend(handler).send(
+        "reader@exämple.test", "Hello", "the body text", "<p>hi</p>"
+    )
+    assert answered == "4ef9a417"  # what its webhook calls `email_id`
     [request] = seen
     assert request.method == "POST"
     assert str(request.url) == "https://api.resend.com/emails"
@@ -253,6 +288,35 @@ async def test_resend_failures_say_whether_to_try_again(
     assert caught.value.retry_after == retry_after
     assert str(status) in str(caught.value)
     assert _clean(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("status", "name", "reason"),
+    [
+        (400, "validation_error", "message_refused"),
+        (401, "missing_api_key", "sign_in_refused"),
+        (403, "invalid_api_key", "sign_in_refused"),
+        (403, "validation_error", "sender_refused"),
+        (422, "invalid_from_address", "sender_refused"),
+        (422, "validation_error", "message_refused"),
+        (429, "daily_quota_exceeded", "too_many"),
+        (429, "rate_limit_exceeded", "too_many"),
+        (500, "application_error", "server_error"),
+    ],
+)
+async def test_resend_failures_say_why(status: int, name: str, reason: str) -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json={"name": name, "message": "reader@vibe.test"})
+
+    with pytest.raises(MailError) as caught:
+        await resend(handler).send("reader@vibe.test", "Hello", "the body text")
+    assert caught.value.reason == reason
+
+
+@pytest.mark.parametrize("answer", [b"", b"[]", b'{"id": 7}', b"{}"])
+async def test_resend_taking_a_message_without_an_id_is_still_taken(answer: bytes) -> None:
+    mailer = resend(lambda _: httpx.Response(200, content=answer))
+    assert await mailer.send("reader@vibe.test", "Hello", "the body text") is None
 
 
 async def test_resend_names_its_error_but_not_its_message() -> None:

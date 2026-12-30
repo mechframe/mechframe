@@ -91,7 +91,6 @@ from kernel.auth.routes import open_session
 from kernel.auth.sessions import Resumed
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 from kernel.ratelimit import rate_limit
 from kernel.settings import settings
@@ -380,10 +379,10 @@ async def _linked(
         subject=user.id,
         details={"provider": provider.id, "how": how},
     )
-    await queue_message(
+    await mails.queue(
         db,
         user.email,
-        *mails.rendered(
+        mails.rendered(
             "kernel.identity_linked", provider=provider.name, when=mails.when(clock.now())
         ),
     )
@@ -618,10 +617,10 @@ async def unlink(
         subject=user.id,
         details={"provider": identity.provider},
     )
-    await queue_message(
+    await mails.queue(
         db,
         user.email,
-        *mails.rendered("kernel.identity_unlinked", provider=name, when=mails.when(clock.now())),
+        mails.rendered("kernel.identity_unlinked", provider=name, when=mails.when(clock.now())),
     )
     await db.commit()
     return Response(status_code=204)

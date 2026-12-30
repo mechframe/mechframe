@@ -918,8 +918,8 @@
    "gate": "",
    "step_order": 1,
    "step": "backups",
-   "status": "review",
-   "status_label": "In review",
+   "status": "done",
+   "status_label": "Done",
    "prs": "#335 #338 #339",
    "decisions": "0126 0127",
    "note": "Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390"
@@ -932,11 +932,11 @@
    "gate": "",
    "step_order": 2,
    "step": "mail-log",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "review",
+   "status_label": "In review",
+   "prs": "#343",
+   "decisions": "0128",
+   "note": "Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email; the module and its admin page follow"
   },
   {
    "milestone": "After v1.0",

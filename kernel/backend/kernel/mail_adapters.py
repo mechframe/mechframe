@@ -4,9 +4,10 @@ SMTP comes first: SMTP_HOST set means SMTP, and Resend is only for a host
 that blocks SMTP, where RESEND_API_KEY is set without SMTP_HOST
 (`KernelConfig.mail_adapter`, the owner's rule). `create_app` puts it behind
 `kernel.email.Checked`. Each is a `kernel.email.Mailer`: it delivers one
-message or raises `MailError`, which says whether trying again can help, and
-never holds the address, the subject, the body or a credential. Neither logs
-anything of a message.
+message and answers its id at the provider, or raises `MailError`, which says
+whether trying again can help and why it failed, one of `kernel.email.REASONS`,
+and never holds the address, the subject, the body or a credential. Neither
+logs anything of a message.
 
 - `SmtpMailer`, lifted from VybeSite `services/email_service.py`: the standard
   library's `smtplib` in `asyncio.to_thread`, implicit TLS on port 465 and
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import smtplib
 import ssl
 from collections.abc import Mapping
@@ -96,7 +98,33 @@ def _recipient(to: str) -> str:
     try:
         return header_address(to)
     except ValueError as error:
-        raise MailError(f"{error} The message wasn't sent.", retryable=False) from None
+        raise MailError(
+            f"{error} The message wasn't sent.", retryable=False, reason="bad_address"
+        ) from None
+
+
+#: RFC 3463's codes for an address nobody has: no such mailbox, no such domain,
+#: a malformed one, a domain that takes no mail.
+_NO_SUCH = re.compile(rb"(?<![\d.])5\.1\.(?:1|2|3|10)(?![\d.])")
+
+
+def _refused_recipient(code: int, words: object) -> str:
+    """Why a recipient was refused, from the server's reply: its words are read
+    for their code alone, and never kept."""
+    if 400 <= code < 500:
+        return "too_many"
+    text = words if isinstance(words, bytes) else str(words).encode("utf-8", "replace")
+    return "no_such_address" if _NO_SUCH.search(text) else "address_refused"
+
+
+def _refused_message(error: smtplib.SMTPResponseException) -> str:
+    if isinstance(error, smtplib.SMTPAuthenticationError):
+        return "sign_in_refused"
+    if isinstance(error, smtplib.SMTPConnectError | smtplib.SMTPHeloError):
+        return "unreachable"
+    if 400 <= error.smtp_code < 500:
+        return "too_many"
+    return "sender_refused" if isinstance(error, smtplib.SMTPSenderRefused) else "message_refused"
 
 
 @dataclass(frozen=True)
@@ -114,7 +142,7 @@ class SmtpMailer:
         text: str,
         html: str | None = None,
         headers: Mapping[str, str] | None = None,
-    ) -> None:
+    ) -> str | None:
         message = EmailMessage(policy=_POLICY)
         message["From"] = self.from_header
         message["To"] = _recipient(to)
@@ -131,22 +159,31 @@ class SmtpMailer:
         except smtplib.SMTPRecipientsRefused as refused:
             codes = [code for code, _ in refused.recipients.values()]
             code = codes[0] if codes else 550
+            words = next((said for _, said in refused.recipients.values()), b"")
             raise MailError(
-                f"The SMTP server refused the recipient ({code}).", retryable=400 <= code < 500
+                f"The SMTP server refused the recipient ({code}).",
+                retryable=400 <= code < 500,
+                reason=_refused_recipient(code, words),
             ) from None
         except smtplib.SMTPResponseException as error:
             raise MailError(
                 f"The SMTP server refused the message ({error.smtp_code}).",
                 retryable=400 <= error.smtp_code < 500,
+                reason=_refused_message(error),
             ) from None
         except smtplib.SMTPNotSupportedError:
             raise MailError(
-                "The SMTP server doesn't offer STARTTLS, so nothing was sent.", retryable=False
+                "The SMTP server doesn't offer STARTTLS, so nothing was sent.",
+                retryable=False,
+                reason="not_secure",
             ) from None
         except (smtplib.SMTPException, OSError) as error:
             raise MailError(
-                f"Couldn't reach the SMTP server ({type(error).__name__}).", retryable=True
+                f"Couldn't reach the SMTP server ({type(error).__name__}).",
+                retryable=True,
+                reason="timed_out" if isinstance(error, TimeoutError) else "unreachable",
             ) from None
+        return str(message["Message-ID"])
 
     def _deliver(self, message: EmailMessage) -> None:
         context = ssl.create_default_context()
@@ -187,7 +224,7 @@ class ResendMailer:
         text: str,
         html: str | None = None,
         headers: Mapping[str, str] | None = None,
-    ) -> None:
+    ) -> str | None:
         payload: dict[str, object] = {
             "from": self.from_header,
             "to": [_recipient(to)],
@@ -209,19 +246,25 @@ class ResendMailer:
                 )
         except httpx.TimeoutException:
             raise MailError(
-                "Resend didn't answer in time; the message may have gone.", retryable=True
+                "Resend didn't answer in time; the message may have gone.",
+                retryable=True,
+                reason="timed_out",
             ) from None
         except httpx.HTTPError as error:
             raise MailError(
-                f"Couldn't reach Resend ({type(error).__name__}).", retryable=True
+                f"Couldn't reach Resend ({type(error).__name__}).",
+                retryable=True,
+                reason="unreachable",
             ) from None
         if response.is_success:
-            return
+            return _resend_id(response)
         status = response.status_code
         retryable = status == 429 or status >= 500
+        name = _error_name(response)
         raise MailError(
-            f"Resend refused the message ({status} {_error_name(response)}).",
+            f"Resend refused the message ({status} {name}).",
             retryable=retryable,
+            reason=_resend_reason(status, name),
             retry_after=_seconds(response.headers.get("retry-after")) if status == 429 else None,
         )
 
@@ -234,6 +277,28 @@ def _error_name(response: httpx.Response) -> str:
     except (ValueError, AttributeError):
         return "error"
     return name if isinstance(name, str) and name.replace("_", "").isalnum() else "error"
+
+
+def _resend_id(response: httpx.Response) -> str | None:
+    """The id Resend gave the message, which its webhook calls `email_id`."""
+    try:
+        found = response.json().get("id")
+    except (ValueError, AttributeError):
+        return None
+    return found if isinstance(found, str) else None
+
+
+def _resend_reason(status: int, name: str) -> str:
+    """Resend's documented errors as the kernel's reasons: 401 and an
+    `invalid_api_key` are the key; any other 403 is a domain that isn't
+    verified; the rest of its 4xx are about the message."""
+    if status == 401 or name.endswith("_api_key"):
+        return "sign_in_refused"
+    if status == 403 or name == "invalid_from_address":
+        return "sender_refused"
+    if status == 429:
+        return "too_many"
+    return "server_error" if status >= 500 else "message_refused"
 
 
 def _seconds(value: str | None) -> float | None:

@@ -306,6 +306,8 @@ def assemble(
         asked = consent.build(installed)
         data_hooks = privacy.build(installed)
         settling = recovery.build(installed)
+        skips = email.build_skips(installed)
+        watches = email.build_watches(installed)
         needs = attention.build(installed)
         steps = setup.build(installed)
         given = build_site_options(installed, options or {})
@@ -342,7 +344,15 @@ def assemble(
     except ValueError as error:
         raise RuntimeError(f"Refusing to start: {error}") from error
     checked = Checked(mailer if mailer is not None else mailer_from_config(config))
-    email.install(checked, templates, site_name=config.site_name, site_url=config.site_url)
+    email.install(
+        checked,
+        templates,
+        site_name=config.site_name,
+        site_url=config.site_url,
+        skips=skips,
+        watches=watches,
+        switches=registry,
+    )
     events.install(catalog)
     audit.install((module.id for module in installed), keep_days=config.audit_keep_days)
     notifications.install(kinds)
@@ -502,6 +512,7 @@ def create_app(
 
     owns_database = database is None
     db = database or built.database()
+    email.use_sessions(db.sessions)
     worker = Worker(
         built.jobs,
         registry=registry,

@@ -55,10 +55,19 @@ def queued(monkeypatch: pytest.MonkeyPatch) -> Iterator[Queued]:
         text: str,
         html: str | None = None,
         headers: dict[str, str] | None = None,
+        *,
+        kind: str | None = None,
     ) -> None:
         email.check(to, subject, text, html, headers)
         found.messages.append(
-            {"to": to, "subject": subject, "text": text, "html": html, "headers": headers or {}}
+            {
+                "to": to,
+                "subject": subject,
+                "text": text,
+                "html": html,
+                "headers": headers or {},
+                "kind": kind,
+            }
         )
 
     monkeypatch.setattr(email, "queue_message", record)

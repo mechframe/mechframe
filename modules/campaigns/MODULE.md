@@ -16,7 +16,7 @@ The site's newsletter and release announcements. The contract is `dev plans/cont
 
 **An address that bounces, complains or unsubscribes is set aside** for good: never emailed again, and the row is never deleted, even when the person is erased. Bounces reach the site one of two ways:
 - **By SMTP** (the default, decision 0033): the job `campaigns.bounces` reads the bounce mailbox over IMAP every 15 minutes while its variables are set. It asks the server for messages whose Content-Type is `multipart/report`, peeks at each one's header, opens only bounce reports (RFC 3464) and spam reports (RFC 5965), and moves each to a folder of read ones. Nothing else is opened, marked read or moved.
-- **By Resend**, only where the host blocks SMTP: its signed webhook.
+- **By Resend**, only where the host blocks SMTP: its signed webhook, for `email.bounced` and `email.complained`.
 
 Either way, VybeSite's classifier decides: a permanent failure about the recipient's address (`5.1.x`) or a spam report sets it aside; a soft bounce, a block about the sender or the message (`x.7.x`, `5.1.7`, `5.1.8`, the words blocked, spam, policy, reputation…) and anything unclear don't. Only the newsletter's own addresses are set aside: a bounce about a sign-in link or a notice is left alone. A report from the mailbox counts only when it returns that address's own copy, its unsubscribe token in the returned copy's List-Unsubscribe header or in a link in its returned body, since anyone can mail the mailbox a forged one. Resend's webhook is signed, and its word stands for an address queued a newsletter copy with the subject its event names: its events carry the subject, not the headers. A Resend bounce with no status code is unclear, and sets nobody aside.
 
@@ -35,7 +35,7 @@ Use it when people should ask for the site's news by email and the site's people
     - `POST /confirm` `{token}`: `{email_hint, subscribed}`; 404 `campaigns.unknown_link`.
     - `GET /unsubscribe?token=`: `{email_hint, subscribed}`, changing nothing.
     - `POST /unsubscribe?token=`: unsubscribes and sets aside; takes the page's button and RFC 8058's one-click POST alike; a second time answers the same.
-    - `POST /webhooks/resend`: Resend's bounces and complaints, Svix-signed; 401 `campaigns.bad_signature` without the secret or with a bad signature; 409 `campaigns.replayed`.
+    - `POST /webhooks/resend`: Resend's bounces and complaints, and what became of any email the site sent, Svix-signed; 401 `campaigns.bad_signature` without the secret or with a bad signature; 409 `campaigns.replayed`.
   - **With `campaigns.email.manage`:** `GET /admin/emails?status=&cursor=&limit=` (the Emails tab, the cards, the attention card and what the page warns of), `POST /admin/emails`, `GET`/`PATCH /admin/emails/{id}` (`version`; 409 `campaigns.changed` with the email now, 409 `campaigns.sent` once it's sending), `POST /admin/emails/{id}/preview` `{body}`, `POST /admin/emails/{id}/test` (10 an hour), `POST /admin/emails/{id}/send` `{at?}` (409 `campaigns.no_address`, `campaigns.nobody`, `campaigns.not_draft`, `campaigns.held` after a restore), `POST /admin/emails/{id}/cancel`, `DELETE /admin/emails/{id}` (a draft only), `DELETE /admin/hold` (Go on after a restore; 204, and again if there's no hold).
   - **With `campaigns.subscriber.manage`:** `GET /admin/subscribers?status=&cursor=&limit=`, `POST /admin/subscribers/{id}/set-aside` `{why, detail?}`, `DELETE /admin/subscribers/{id}` (keeps the address set aside), `GET /admin/set-aside?cursor=&limit=`.
 - **Public pages:** `/newsletter/confirm` and `/newsletter/unsubscribe`, each with one button; the server copy answers both `noindex`, and neither is in the sitemap.
@@ -46,8 +46,8 @@ Use it when people should ask for the site's news by email and the site's people
 - **On Create an account:** the news box, in the slot `auth.sign_up`.
 - **Events heard:** `contact.news.requested` v1, `auth.news.requested` v1 and `blog.post.published` v1, each delivery taken once.
 - **Jobs:** `campaigns.send` each minute, `campaigns.bounces` every 15 minutes, `campaigns.prune` daily at 03:40 UTC (unconfirmed sign-ups and a sent email's queued rows after 30 days; an email keeps its count; and every token sealed again with the newest of `ENCRYPTION_KEYS`, so the key before can leave the day after a new one goes in front).
-- **The email template:** `campaigns.confirm`.
-- **Hooks:** bot check `campaigns.subscribe`; export and erase by address or account, erasing the address from every send's rows and leaving a set-aside row; seed (subscribers in each state, two addresses set aside, a draft, a scheduled and a sent email, all `@example.com`); dashboard `campaigns.set_aside`, `campaigns.no_address` and `campaigns.held`; recovery (`recovery.py`).
+- **The emails:** `campaigns.confirm`, a template whose link works for 30 days; `campaigns.newsletter` and `campaigns.newsletter_test`, rendered by the module.
+- **Hooks:** bot check `campaigns.subscribe`; export and erase by address or account, erasing the address from every send's rows and leaving a set-aside row; seed (subscribers in each state, two addresses set aside, a draft, a scheduled and a sent email, all `@example.com`); dashboard `campaigns.set_aside`, `campaigns.no_address` and `campaigns.held`; recovery (`recovery.py`); mail watch: it says why a sign-up was sent nothing (`EMAIL_SKIPS`) and passes on every bounce, spam report and delivery it reads, whichever part of the site sent the email.
 
 ## Settings and env vars
 
@@ -59,11 +59,11 @@ Use it when people should ask for the site's news by email and the site's people
 Env vars, all optional, typed into the host's variables by the owner:
 - `CAMPAIGNS_BOUNCE_IMAP_HOST` (`host` or `host:port`, 993 by default), `CAMPAIGNS_BOUNCE_IMAP_USERNAME`, `CAMPAIGNS_BOUNCE_IMAP_PASSWORD`: the bounce mailbox. On Spacemail and most mailbox hosts it's the sending mailbox itself. Without all three, the Set aside tab says bounces aren't being read.
 - `CAMPAIGNS_BOUNCE_IMAP_FOLDER`: where a read report goes, "Newsletter bounces" by default (a server that wants folders under the inbox takes `INBOX.Newsletter bounces`).
-- `CAMPAIGNS_RESEND_WEBHOOK_SECRET`: only for a site sending by Resend; the webhook's `whsec_…` secret.
+- `CAMPAIGNS_RESEND_WEBHOOK_SECRET`: only for a site sending by Resend; the webhook's `whsec_…` secret. Its events: `email.bounced` and `email.complained`; add `email.delivered`, `email.failed` and `email.suppressed` for a site with an email log.
 
 ## Install notes
 
-`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.13` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
+`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.14` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
 
 ## Extension points
 

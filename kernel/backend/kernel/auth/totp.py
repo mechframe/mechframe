@@ -69,7 +69,6 @@ from kernel.auth.routes import failed_step_up
 from kernel.auth.sessions import Resumed
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 
 log = logging.getLogger(__name__)
@@ -157,7 +156,7 @@ async def confirm_totp(
     undo = await factor_undo.for_totp(db, user, now)  # for whoever didn't add it (0030)
     audit.record(db, request, "auth.totp_confirmed", "success", actor=user.id, subject=user.id)
     to = user.email
-    await queue_message(db, to, *_added(_config(request), now, undo))
+    await mails.queue(db, to, _added(_config(request), now, undo))
     await db.commit()
     return answer(RecoveryCodes, {"recovery_codes": codes}, headers=_NO_STORE)
 
@@ -193,7 +192,7 @@ async def remove_totp(
     await sessions.end_all_but(db, user, resumed.session)  # the second-factor reset
     await tokens.void(db, user.id, _ENDED)
     to, now = user.email, clock.now()
-    await queue_message(db, to, *_removed(_config(request), now))
+    await mails.queue(db, to, _removed(_config(request), now))
     await db.commit()
     sessions.set_device_cookie(response, user)  # signed over the new epoch
     return response
@@ -218,7 +217,7 @@ async def replace_recovery_codes(
         db, request, "auth.recovery_codes_replaced", "success", actor=user.id, subject=user.id
     )
     to, now = user.email, clock.now()
-    await queue_message(db, to, *_replaced(_config(request), now))
+    await mails.queue(db, to, _replaced(_config(request), now))
     await db.commit()
     return answer(RecoveryCodes, {"recovery_codes": codes}, headers=_NO_STORE)
 
