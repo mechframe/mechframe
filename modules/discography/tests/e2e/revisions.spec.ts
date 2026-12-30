@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
+import { THEMES, axe, closeNotes, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
 const SONG = "One more time";
 
@@ -62,19 +62,24 @@ for (const [where, size] of [
     const address = await album(page, title);
     const editing = page.url();
     const summary = page.getByRole("textbox", { name: "Summary" });
+    await closeNotes(page);
     await summary.fill("Pressed two times.");
     await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+    await closeNotes(page);
     await publish(page);
+    await closeNotes(page);
     await summary.fill("Pressed three times.");
     await page.getByRole("button", { name: "Update", exact: true }).first().click();
     await expect(page.getByText("The release is updated on the site.")).toBeVisible();
+    await closeNotes(page);
 
     await bringBack(page, "Summary", "two");
     await expect(summary).toHaveValue("Pressed two times.");
     await expect(page.getByRole("button", { name: "History" })).toBeFocused();
     expect((await page.request.get(address)).status()).toBe(200);
 
+    await closeNotes(page);
     await page.getByRole("button", { name: "Delete release" }).click();
     const asked = page.getByRole("dialog", { name: `Delete ${title}?` });
     await expect(asked).toContainText(
