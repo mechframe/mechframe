@@ -3,7 +3,7 @@
     python -m uvicorn app.main:app --reload     (with PYTHONPATH=backend)
 
 Run `python -m app.migrations upgrade` first. With DEBUG=true in .env the API
-docs are at http://localhost:8000/docs.
+docs are at http://localhost:8000/api/kernel/docs.
 """
 
 from __future__ import annotations

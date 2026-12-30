@@ -101,7 +101,8 @@ def document(app: FastAPI) -> dict[str, Any]:
 
 
 def install(app: FastAPI) -> None:
-    """Serves `document` as the app's OpenAPI (with DEBUG on, at /openapi.json)."""
+    """Serves `document` as the app's OpenAPI (with DEBUG on, at
+    /api/kernel/openapi.json)."""
 
     def openapi() -> dict[str, Any]:
         if app.openapi_schema is None:

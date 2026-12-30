@@ -202,6 +202,10 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0134, the versions in an editor": _DRAWS_HISTORY,
         "decision 0134, a note's button": _GIVES_A_NOTE_A_BUTTON,
     },
+    "0.1.0-dev.16": {
+        # FastAPI's own page took the address with DEBUG on, ahead of any module's.
+        "decision 0146, /docs left to the site": r"[\"']/docs[\"'/]",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -217,6 +221,7 @@ BEFORE = {
     "0.1.0-dev.13": "0.1.0-dev.12",
     "0.1.0-dev.14": "0.1.0-dev.13",
     "0.1.0-dev.15": "0.1.0-dev.14",
+    "0.1.0-dev.16": "0.1.0-dev.15",
 }
 
 

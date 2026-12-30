@@ -2,7 +2,8 @@
 
     python -m uvicorn harness.main:app --reload
 
-With DEBUG=true in .env, the API docs are at http://localhost:8000/docs.
+With DEBUG=true in .env, the API docs are at
+http://localhost:8000/api/kernel/docs.
 Run `python -m harness.migrations upgrade` first. Sign-up is open here, as
 the contract suite expects of the harness (docs/contracts/auth-api.md).
 """
