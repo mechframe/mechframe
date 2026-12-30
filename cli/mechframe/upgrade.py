@@ -22,6 +22,11 @@ but `.mechframe/upgrade/`: a diff per conflict, the base to N, for an agent to
 apply to the site's file, and `README.txt`. `--merged <path>` keeps the site's
 file once it's merged, and the lock takes N's hash.
 
+The template's files are a site's to edit (its README, `web/package.json` and that one's
+lockfile), so there a change on both sides is a conflict only where the two touch: where
+Git can join them (`gitref.joined`), the site's file takes N's change and keeps its own
+(decision 0133). A copied file of the kernel's or a module's is never joined.
+
 The base is the lock's `kernel.commit`. An older lock has none, so its base
 is found among `--from`'s commits by the lock's hashes, and refused when those
 that match differ in the template's files; `--base` names one instead.
@@ -90,7 +95,7 @@ KERNEL, ALL = "kernel", "all"
 #: The reason an add gives for a template file new in the site's own folders.
 OWN_ADDED = "the site's own from now on"
 #: The kinds of verdict that change a file in the site.
-WRITES = ("add", "write", "delete")
+WRITES = ("add", "write", "join", "delete")
 _SETTING = re.compile(r"^([A-Z][A-Z0-9_]*)=", re.MULTILINE)
 
 
@@ -118,6 +123,8 @@ class Entry:
     of: str = KERNEL
     #: a module's file's path in the checkout, for its history
     source: str = ""
+    #: one of the template's, which a site may edit: both sides' changes are joined if they can be
+    template: bool = False
 
     @property
     def owner(self) -> str:
@@ -431,6 +438,7 @@ def _entries(
                 new=None if coming is None else digest_bytes(coming),
                 new_data=coming,
                 site=digest(here) if here.is_file() else None,
+                template=True,
             )
         )
     # New in the site's own folders since the base: a template file may import it.
@@ -664,6 +672,17 @@ def judge(entry: Entry) -> Verdict:
     return Verdict(entry.path, "conflict", "changed on both sides")
 
 
+def _join(entry: Entry, site: Path) -> bytes | None:
+    """The site's copy of a template's file with the new copy's change in it, when both changed
+    it and in places apart; None when someone has to put them together."""
+    if not entry.template or entry.base_data is None or entry.new_data is None:
+        return None
+    here = site / entry.path
+    if not here.is_file():
+        return None
+    return gitref.joined(here.read_bytes(), entry.base_data, entry.new_data)
+
+
 def _patch(entry: Entry, base: bytes | None, was: str, tip: str) -> bytes:
     """The new copy's change to the file since the site's copy, as a unified diff.
     `was` says where that copy is from; `base` is None where there was none."""
@@ -893,6 +912,12 @@ def _run(
         Verdict(each.path, "merged") if each.kind == "conflict" and each.path in merged else each
         for each in verdicts
     ]
+    joined: dict[str, bytes] = {}
+    for at, each in enumerate(verdicts):
+        both = _join(by_path[each.path], site) if each.kind == "conflict" else None
+        if both is not None:
+            joined[each.path] = both
+            verdicts[at] = Verdict(each.path, "join", "both changes, in places apart")
     fresh: set[str] = set()
     if base is not None:
         env = [
@@ -964,7 +989,7 @@ def _run(
             if each.kind == "delete":
                 journal.delete(target)
             else:
-                written = by_path[each.path].new_data
+                written = joined.get(each.path, by_path[each.path].new_data)
                 if written is None:  # never: an add or a write has a new copy
                     raise RuntimeError(f"{each.path} has no new copy to write.")
                 journal.write(target, written)
@@ -1002,7 +1027,7 @@ def _verdict_line(each: Verdict) -> str:
 
 
 def _next_steps(outcome: Outcome) -> list[str]:
-    written = {each.path for each in outcome.verdicts if each.kind in ("add", "write")}
+    written = {each.path for each in outcome.verdicts if each.kind in ("add", "write", "join")}
     steps = ["", "Next, in the site's folder:"]
     if written & set(new.REQUIREMENTS):
         steps.append(
@@ -1063,6 +1088,12 @@ def lines(outcome: Outcome) -> list[str]:
             f"{outcome.count('delete')} deleted; {outcome.count('keep')} kept as the site's edits, "
             f"{outcome.count('merged')} merged."
         )
+        both = [each.path for each in outcome.verdicts if each.kind == "join"]
+        if both:
+            found.append(
+                "Changed on both sides in places apart, so each has the two changes: "
+                + ", ".join(both)
+            )
     if outcome.absent:
         found.append(
             f"Left as they are, since {outcome.ref} has no such module: "
@@ -1105,7 +1136,13 @@ def lines(outcome: Outcome) -> list[str]:
 def as_json(outcome: Outcome) -> dict[str, Any]:
     """The run for a program: what it brings, and why it should wait (`held`, empty when it
     needn't)."""
-    kinds = {"added": "add", "written": "write", "deleted": "delete", "kept": "keep"}
+    kinds = {
+        "added": "add",
+        "written": "write",
+        "joined": "join",
+        "deleted": "delete",
+        "kept": "keep",
+    }
     return {
         "what": list(outcome.what),
         "from": outcome.ref,
