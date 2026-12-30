@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `a0b4ec87`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 6 | 2 | 0 | 105 | 0 | 3 | ░░░░░░░░░░ 5% (6 of 116) |
-| Everything | 64 | 2 | 1 | 106 | 0 | 5 | ███░░░░░░░ 35% (64 of 178) |
+| After v1.0 | 6 | 2 | 0 | 150 | 0 | 3 | ░░░░░░░░░░ 3% (6 of 161) |
+| Everything | 64 | 2 | 1 | 151 | 0 | 5 | ██░░░░░░░░ 28% (64 of 223) |
 
 ## MechFrame v1.0
 
@@ -172,7 +172,7 @@ The beat store and the apparel designer.
 | Step 7: print on demand, the apparel designer | To do |  |  |  |
 | pages: VybeSite's builder, its sections, designs and layout | To do |  |  | the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md) |
 
-### Care: keep live sites safe · 3 of 3 done
+### Care: keep live sites safe · 3 of 7 done
 
 docs/plans/module-roadmap.md
 
@@ -181,38 +181,66 @@ docs/plans/module-roadmap.md
 | backups | Done | [#335](https://github.com/mechframe/mechframe/pull/335), [#338](https://github.com/mechframe/mechframe/pull/338), [#339](https://github.com/mechframe/mechframe/pull/339) | [0126](decisions/0126-recovery-hook.md), [0127](decisions/0127-backups.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390 |
 | mail-log | Done | [#343](https://github.com/mechframe/mechframe/pull/343), [#344](https://github.com/mechframe/mechframe/pull/344) | [0128](decisions/0128-mail-watch.md) | Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390 |
 | revisions | Done | [#347](https://github.com/mechframe/mechframe/pull/347), [#349](https://github.com/mechframe/mechframe/pull/349), [#352](https://github.com/mechframe/mechframe/pull/352), [#353](https://github.com/mechframe/mechframe/pull/353), [#354](https://github.com/mechframe/mechframe/pull/354), [#355](https://github.com/mechframe/mechframe/pull/355) | [0134](decisions/0134-versions-and-a-trash.md) | Approved by the owner, 2026-12-29: every save keeps the version before it, and a delete waits 30 days in a trash with Undo. Six PRs: the kernel's part (#347), blog and pages (#349), shop, portfolio and roster (#352), discography and dishes (#353), episodes, swap-picker, nutrition-facts and campaigns (#354), and the module template (#355) |
+| snag-list | To do |  |  |  |
+| site-watch | To do |  |  |  |
+| test-copy | To do |  |  |  |
+| error-desk | To do |  |  |  |
 
-### Wave 1: foundations every site uses · 0 of 19 done
-
-docs/plans/module-roadmap.md
-
-To do: `forms`, `bot-shield`, `consent`, `analytics-adapters`, `privacy-center`, `legal`, `security-center`, `account-center`, `site-search`, `redirects`, `data-grid`, `import-export`, `command-palette`, `setup-wizard`, `image-pipeline`, `ai-gateway`, `seo`, `link-check`, `site-remote`.
-
-### Food: beside wave 1 · 0 of 2 done
+### Kit: the parts modules share · 0 of 16 done
 
 docs/plans/module-roadmap.md
 
-To do: `allergy-filter`, `pantry`.
+To do: `item-picker`, `sort-list`, `upload-box`, `date-picker`, `menus-tips`, `charts`, `calendar-view`, `visual-editor`, `motion`, `shelf`, `zoom-viewer`, `moving-backgrounds`, `countdown`, `waveform-editor`, `bracket`, `print-view`.
 
-### Wave 2a: sell more · 0 of 13 done
-
-docs/plans/module-roadmap.md
-
-To do: `memberships`, `credits`, `discounts`, `drops`, `tips`, `shipping`, `pricing-table`, `waitlist`, `bundles`, `returns`, `gift-cards`, `loyalty`, `product-feeds`.
-
-### Wave 2b: fans and community · 0 of 13 done
+### Wave 1: foundations every site uses · 0 of 23 done
 
 docs/plans/module-roadmap.md
 
-To do: `profiles`, `follows`, `feed`, `groups`, `polls`, `bookmarks`, `reviews`, `submissions`, `open-calls`, `galleries`, `contests`, `live`, `rooms`.
+To do: `forms`, `bot-shield`, `consent`, `analytics-adapters`, `privacy-center`, `legal`, `security-center`, `account-center`, `site-search`, `redirects`, `data-grid`, `import-export`, `command-palette`, `setup-wizard`, `image-pipeline`, `ai-gateway`, `seo`, `link-check`, `site-remote`, `feeds`, `content-collector`, `phone-app`, `glossary`.
 
-### Wave 2c: music and media · 0 of 12 done
+### Food: beside wave 1 · 0 of 5 done
 
 docs/plans/module-roadmap.md
 
-To do: `video`, `radio`, `podcast`, `music-import`, `press-kit`, `short-links`, `social-feeds`, `transfer`, `listening-party`, `stem-player`, `visualizer`, `splits`.
+To do: `allergy-filter`, `pantry`, `label-check`, `made-it`, `kitchen-converter`.
 
-### Wave 3a: agency handoff · 0 of 12 done
+### Wave 2a: sell more · 0 of 17 done
+
+docs/plans/module-roadmap.md
+
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| chargebacks | To do |  |  | Ahead of its wave: payments does not hear a dispute |
+| memberships | To do |  |  |  |
+| credits | To do |  |  |  |
+| discounts | To do |  |  |  |
+| drops | To do |  |  |  |
+| tips | To do |  |  |  |
+| shipping | To do |  |  |  |
+| pricing-table | To do |  |  |  |
+| waitlist | To do |  |  |  |
+| bundles | To do |  |  |  |
+| returns | To do |  |  |  |
+| gift-cards | To do |  |  |  |
+| loyalty | To do |  |  |  |
+| product-feeds | To do |  |  |  |
+| download-codes | To do |  |  |  |
+| stock-room | To do |  |  |  |
+| auctions | To do |  |  |  |
+
+### Wave 2b: fans and community · 0 of 15 done
+
+docs/plans/module-roadmap.md
+
+To do: `profiles`, `follows`, `feed`, `groups`, `polls`, `bookmarks`, `reviews`, `submissions`, `open-calls`, `galleries`, `contests`, `live`, `rooms`, `giveaways`, `find-a-time`.
+
+### Wave 2c: music and media · 0 of 20 done
+
+docs/plans/module-roadmap.md
+
+To do: `video`, `radio`, `podcast`, `music-import`, `press-kit`, `short-links`, `social-feeds`, `transfer`, `listening-party`, `stem-player`, `visualizer`, `splits`, `flyer-maker`, `mix-notes`, `release-planner`, `sample-pads`, `transcripts`, `certificates`, `screens`, `site-widgets`.
+
+### Wave 3a: agency handoff · 0 of 14 done
 
 docs/plans/module-roadmap.md
 
@@ -230,8 +258,10 @@ docs/plans/module-roadmap.md
 | editorial-calendar | To do |  |  |  |
 | API keys (K2 step 10, part B) | To do | [#251](https://github.com/mechframe/mechframe/pull/251) |  | Wait for the first thing that needs one, the roadmap's zapier, public-api or agent-ready (the owner, 2026-12-12). Their design is the contract's part B; the contract suite keeps its 3 API-key cases as expected failures at v1.0 |
 | zapier | To do |  |  |  |
+| approvals | To do |  |  |  |
+| claims-check | To do |  |  |  |
 
-### Wave 3b: service businesses · 0 of 10 done
+### Wave 3b: service businesses · 0 of 12 done
 
 docs/plans/module-roadmap.md
 
@@ -247,6 +277,8 @@ docs/plans/module-roadmap.md
 | estimator | To do |  |  |  |
 | review-requests | To do |  |  |  |
 | cook-mode | To do |  |  |  |
+| hours | To do |  |  |  |
+| services | To do |  |  |  |
 
 ### Wave 4: software products · 1 of 14 done
 
