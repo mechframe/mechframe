@@ -41,6 +41,15 @@ def migrate(module_id: str | None = None) -> str:
     return python(f"-m app.migrations upgrade{head}")
 
 
+def test_server() -> str:
+    """Where the tests make their databases. Without one they skip most of what they check, and
+    still pass, so it's asked for."""
+    url = "postgresql://<user>:<password>@localhost:5432/postgres"
+    if _windows():
+        return f'$env:TEST_DATABASE_URL = "{url}"; $env:MECHFRAME_REQUIRE_DB = "1"'
+    return f"export TEST_DATABASE_URL='{url}' MECHFRAME_REQUIRE_DB=1"
+
+
 def tests() -> str:
     return python("-m pytest backend/tests")
 

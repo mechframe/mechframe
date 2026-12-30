@@ -471,8 +471,9 @@ def added_next(made: Sequence[Added]) -> list[str]:
     return [
         steps.on_the_path(),
         *(steps.migrate(each.id) for each in made if each.migrations),
+        steps.test_server(),
         steps.tests(),
-        steps.in_web("npm run typecheck", "npm test"),
+        steps.in_web("npm run typecheck", "npm test", "npm run build"),
     ]
 
 

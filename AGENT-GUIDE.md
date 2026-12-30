@@ -1,6 +1,6 @@
 # AGENT-GUIDE: building a site with MechFrame
 
-You are an AI agent asked to build a website with MechFrame. This page is your front door. It follows `SPEC.md` section 17; if they ever differ, the spec wins. The `mechframe-site-picker` skill (in `skills/`) holds the same flow in more detail.
+You are an AI agent asked to build a website with MechFrame. This page is your front door. With a checkout, `SPEC.md` section 17 holds the same flow, and wins where they differ.
 
 **Two ways in, one flow:**
 
@@ -33,7 +33,7 @@ The four tools that write answer with a plan first and write only when called ag
 
 1. **Read the brief.** Fill the brief card: purpose, visitors, content, accounts, money, interaction, integrations, sensitive areas, launch vs later. If the site replaces an existing one, read that site; its pages are requirements too.
 2. **Ask, if needed** (at most 3): do visitors get accounts? does money change hands, and for what? do visitors talk to each other or under content?
-3. **Match a recipe** whose `fits` lines describe the site. If none is close, or it names a module that isn't built yet, start from `minimal` or the closest that's ready.
+3. **Match a recipe** whose `fits` lines describe the site. If none is close, or it names a module that isn't built yet, start from `minimal` and add the others.
 4. **Pick modules.** Test each catalog entry's `use_when` and `avoid_when` against the card. Add every `requires`, check `conflicts`, prefer fewer modules, and mark each `launch` or `later`.
 5. **Name the gaps:** needs no module covers. Each is either site code (in `site/` folders) or a module candidate.
 6. **Present the plan** and wait for a yes:
@@ -42,7 +42,8 @@ The four tools that write answer with a plan first and write only when called ag
    | --- | --- | --- | --- |
 
    Then list the modules considered and dropped (with the `avoid_when` reason), the gaps, and the settings to decide.
-7. **Build:** start the site with its recipe, put it in Git, then add or remove a module for each change to the recipe. Run the commands each step answers with, in the site's folder. Set the theme, each module's settings and the env vars it names. Write the brief card and the confirmed list into the site's `CLAUDE.md`, and build the site's own pages in its `site/` folders, as that file says.
+7. **Build:** start the site with its recipe, put it in Git, then add or remove a module for each change to the recipe. Run the commands each step answers with, in the site's folder. Set the theme, each module's settings and the env vars it names. Write the brief card (one line for each of its headings) and the confirmed list into the site's `CLAUDE.md` and `AGENTS.md`, and build the site's own pages in its `site/` folders, as those files say.
+   - **Whose words go where:** what the owner will change themselves is content, typed in the admin once the site runs: pages such as About or Visiting (`pages`), posts, photos. Code only the home page and what no module draws. Give the owner the list of pages to write, each with its address, and draft the words for them if they like.
 8. **Check:** check the site and run its tests. Report what ran and what it returned.
 
 ## Picking: distinctions agents get wrong

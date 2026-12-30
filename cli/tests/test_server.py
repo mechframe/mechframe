@@ -21,7 +21,7 @@ from mechframe import catalog, lock, runs, server, source
 from mechframe.__main__ import main
 from mechframe.download import Checkout, Copy, Download
 
-from .conftest import REPO, tree, write
+from .conftest import REPO, set_updates, tree, write
 from .test_upgrade import commit, git
 
 READING = {"how_to_start", "read_guide", "check_site"}
@@ -38,7 +38,10 @@ def github(site_maker: Path) -> Path:
     )
     write(site_maker / ".gitignore", "__pycache__/\n")
     write(site_maker / "AGENT-GUIDE.md", "# Building a site\n")
-    write(site_maker / "docs" / "HOST-VARIABLES.md", "# Every variable\n")
+    write(
+        site_maker / "docs" / "HOST-VARIABLES.md",
+        "# Every variable\n\n## The modules' variables\n\n### `demo-shop`\n\n## Every secret\n",
+    )
     write(site_maker / "themes" / "README.md", "# Themes\n")
     write(
         site_maker / "templates" / "site" / ".gitignore",
@@ -137,6 +140,7 @@ async def test_how_to_start_has_the_guide_every_module_and_every_recipe(ask: Ask
     assert "Brings fixture-notes." in said
     assert "**fixture-notebook**" in said
     assert "machined-light, vibrant-mindz" in said
+    assert "fixture-notebook" in said.split("# Recipes")[1]
     assert "planned-thing" not in said
 
 
@@ -154,7 +158,10 @@ def test_the_real_guide_fits_in_one_answer() -> None:
 
 async def test_read_guide_reads_one_guide_and_nothing_else(ask: Ask) -> None:
     assert (await ask("read_guide", name="demo-shop")).startswith("# demo-shop")
-    assert "Every variable" in await ask("read_guide", name="settings")
+    settings = await ask("read_guide", name="settings")
+    assert "Every variable" in settings
+    assert "Every secret" in settings
+    assert "demo-shop" not in settings  # that one's own guide has them
     assert "Themes" in await ask("read_guide", name="themes")
     for name in ("nothing", "../kernel", "planned-thing-2", ""):
         with pytest.raises(Refusal, match="There's no module called"):
@@ -168,10 +175,14 @@ async def test_a_new_site_is_planned_then_made(ask: Ask, work: Path) -> None:
     given = {"site": "shop", "name": "The Shop", "recipe": "fixture-notebook"}
     plan = await ask("new_site", **given)
     assert "Nothing is written yet" in plan
+    assert "needs from the site's host" in plan
     assert '"fixture-pins"' in plan
     assert tree(work) == {}
     said = await ask("new_site", **given, plan=code_in(plan))
-    assert "Put it in Git" in said
+    assert "git init -b main" in said
+    assert "app.owner" in said
+    for needed in ("DATABASE_URL", "SITE_URL=http://localhost:8000", "TEST_DATABASE_URL"):
+        assert needed in said
     made = lock.read(work / "shop")
     assert sorted(made["modules"]) == ["fixture-notes", "fixture-pins"]
     assert "The Shop" in (work / "shop" / "README.md").read_text("utf-8")
@@ -247,12 +258,21 @@ async def test_an_update_brings_the_newest(
 ) -> None:
     assert "Nothing to do" in await ask("update_site", site="shop")
     write(github / "kernel" / "backend" / "kernel" / "auth" / "sessions.py", "SESSIONS = 2\n")
+    says = "Sign-in looks new."
+    set_updates(
+        github,
+        {"id": "2026-12-31-new-look", "module": "kernel", "touches": ["design"], "says": says},
+    )
     commit(github, "second")
     downloaded.asked.unlink()
     plan = await ask("update_site", site="shop")
     assert "backend/kernel/auth/sessions.py" in plan
+    assert "tell the person" in plan.split("Nothing is written yet")[0]
+    assert says in plan
     said = await ask("update_site", site="shop", plan=code_in(plan))
     assert "Nothing is live until" in said
+    assert "pytest" in said
+    assert "npm run" not in said  # nothing of the web app's changed
     held = site / "backend" / "kernel" / "auth" / "sessions.py"
     assert held.read_text("utf-8") == "SESSIONS = 2\n"
 
@@ -280,13 +300,14 @@ async def test_an_update_in_conflict_is_merged_by_hand_then_taken(
         await ask("update_site", site="shop")
     said = await done(ask, "update_site", site="shop", merged=[relative])
     assert "Updated" in said
+    assert "npm run build" in said
     assert (site / relative).read_text("utf-8") == "SESSIONS = 2\nMINE = 1\n"
     assert "two = 2" in (site / "web" / "src" / "kernel" / "index.ts").read_text("utf-8")
 
 
 async def test_check_says_what_was_edited_and_changes_nothing(ask: Ask, site: Path) -> None:
     before = tree(site)
-    assert "Nothing is wrong" in await ask("check_site", site="shop")
+    assert "files are sound" in await ask("check_site", site="shop")
     assert tree(site) == before
     write(site / "backend" / "kernel" / "auth" / "sessions.py", "SESSIONS = 9\n")
     said = await ask("check_site", site="shop")

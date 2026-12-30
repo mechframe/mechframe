@@ -14,7 +14,7 @@ A website made with [MechFrame](https://github.com/mechframe/mechframe): its ker
 
 ## Working on it
 
-In PowerShell, from this folder. Every Python command runs with `backend` on the path: set it once per terminal.
+In PowerShell, from this folder. On a Mac or Linux, write `.venv/bin/python` for `.venv\Scripts\python.exe`, `export NAME=value` for `$env:NAME = "value"` and `&&` for `;`. Every Python command runs with `backend` on the path: set it once per terminal.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -36,8 +36,8 @@ Copy `.env.example` to `.env`, set `DEBUG=true`, `SITE_URL=http://localhost:8000
 | Python tests, lint, types | `.venv\Scripts\python.exe -m pytest`, `-m ruff check .`, `-m black --check .`, `-m mypy` |
 | Web tests, lint, types | `cd web; npm test; npm run lint; npm run typecheck` |
 | End-to-end tests | `cd web; npx playwright install chromium` once, then `npm run build; npm run e2e`, with `TEST_DATABASE_URL` set |
-| What this site edited, and what is behind | from MechFrame's checkout: `python -m mechframe check --site <this folder>` |
-| Take MechFrame's changes | from MechFrame's checkout, after `git fetch` there: `python -m mechframe upgrade all --site <this folder>` (add `--dry-run` to see what it would do first). It takes the kernel, the template and every module at once; name `kernel` or a module's id instead for one alone. Where this site and MechFrame changed the same lines of a file, or this site edited a copied one, it stops with nothing written but a diff for each in `.mechframe/upgrade/`: merge each, then run it again with `--merged <path>` for every one |
+| What this site edited, and what is behind | with MechFrame's MCP server, `check_site`; or from MechFrame's checkout: `python -m mechframe check --site <this folder>` |
+| Take MechFrame's changes | with MechFrame's MCP server, `update_site`; or from MechFrame's checkout, after `git fetch` there: `python -m mechframe upgrade all --site <this folder>` (add `--dry-run` to see what it would do first). It takes the kernel, the template and every module at once; name `kernel` or a module's id instead for one alone. Where this site and MechFrame changed the same lines of a file, or this site edited a copied one, it stops with nothing written but a diff for each in `.mechframe/upgrade/`: merge each, then run it again with `--merged <path>` for every one |
 
 The tests use their own databases on `TEST_DATABASE_URL`'s server (`postgresql://site:site@localhost:5432/postgres` by default, compose.yaml's).
 

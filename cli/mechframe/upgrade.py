@@ -1035,7 +1035,10 @@ def next_commands(outcome: Outcome) -> list[str]:
         found.append(steps.install())
     if written & {"web/package.json", "web/package-lock.json"}:
         found.append(steps.in_web("npm ci"))
-    return [*found, steps.on_the_path(), steps.migrate(), steps.tests()]
+    found += [steps.on_the_path(), steps.migrate(), steps.test_server(), steps.tests()]
+    if any(path.startswith("web/") for path in written):
+        found.append(steps.in_web("npm run typecheck", "npm test", "npm run build"))
+    return found
 
 
 def _next_steps(outcome: Outcome) -> list[str]:

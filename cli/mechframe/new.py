@@ -381,10 +381,14 @@ def commands(made: Made) -> list[str]:
     return [
         steps.make_venv(),
         steps.install(),
-        "copy .env.example to .env, and fill in DATABASE_URL, SECRET_KEY and ENCRYPTION_KEYS",
+        "start a Postgres: docker compose up -d db, or make an empty database on one you have",
+        "copy .env.example to .env: DEBUG=true, SITE_URL=http://localhost:8000, a blank "
+        "CLIENT_IP_HEADER=, the database's DATABASE_URL, and SECRET_KEY and ENCRYPTION_KEYS made "
+        "as the file says",
         steps.on_the_path(),
         steps.migrate(),
-        steps.in_web("npm ci", "npm run build"),
+        steps.in_web("npm ci", "npm run build", "npm test"),
+        steps.test_server(),
         steps.tests(),
     ]
 

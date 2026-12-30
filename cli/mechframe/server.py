@@ -13,6 +13,7 @@ What a tool answers is for an AI to read: a few plain sentences, then the CLI's 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
@@ -30,6 +31,8 @@ from mechframe.source import load_json, module_dirs
 NAME = "mechframe"
 #: What `read_guide` reads besides a module's own guide.
 PAGES = {"settings": "docs/HOST-VARIABLES.md", "themes": "themes/README.md"}
+#: The part of the first that says every module's variables again, as its own guide does.
+MODULES_AGAIN = re.compile(r"^## The modules' variables\n.*?(?=^## )", re.MULTILINE | re.DOTALL)
 INSTRUCTIONS = """\
 MechFrame builds websites from ready-made modules (sign-in, blog, shop, community and more) whose \
 code is copied into the site, which the person then owns. Call how_to_start first: it says how to \
@@ -38,6 +41,9 @@ pick modules and lists them all. Then read_guide for each one you mean to use, b
 new_site, add_module, remove_module and update_site change files. Called without `plan` they \
 write nothing and answer with a plan and its code. Show the person the plan in your own words, \
 wait for their yes, then call again with the same arguments and that code.
+
+A guide or a file may name others of MechFrame's own (SPEC.md, docs/, dev plans/, a decision's \
+number). Those are for people who work on MechFrame: you don't need them.
 
 This server only writes files. Run the commands it answers with yourself, in the site's folder. \
 Never ask the person to paste a password or a key into the chat: they type those into the site's \
@@ -96,7 +102,12 @@ def picking(copy: Copy) -> str:
         found.append(
             f"- **{recipe['id']}**: {_bullets(recipe['fits'])}. "
             f"Modules: {', '.join(recipe['modules'])}."
-            + (f" Not ready to use: {', '.join(coming)} isn't built yet." if coming else "")
+            + (
+                f" Not ready to use: {', '.join(coming)} isn't built yet, so start from minimal "
+                "and add the others."
+                if coming
+                else ""
+            )
         )
     themes = sorted(path.parent.name for path in (copy.root / "themes").glob("*/tokens.json"))
     found += ["", f"# Themes: {', '.join(themes)}", "", _of(copy)]
@@ -159,6 +170,12 @@ def build(folder: Path, source: Source) -> MCPServer:
             )
         return copy, runs.run(copy, *asked), None
 
+    needs = (
+        "Tell the person too what each module in `added` needs from the site's host before it "
+        "works in full, such as file storage for photos or a mail account: its guide says, under "
+        "its settings."
+    )
+
     def to_agree(code: str) -> str:
         return (
             "Nothing is written yet. Tell the person what this does, and once they agree call it "
@@ -176,8 +193,9 @@ def build(folder: Path, source: Source) -> MCPServer:
         name: Annotated[
             str,
             Field(
-                description="A module's id, such as `blog`; or `settings`, what every variable "
-                "in .env is; or `themes`, how each theme looks and how to change one."
+                description="A module's id, such as `blog`; or `settings`, every variable the "
+                "site itself reads and how to put it on a host; or `themes`, each theme in a "
+                "line and what each of its tokens is for."
             ),
         ],
     ) -> str:
@@ -186,7 +204,8 @@ def build(folder: Path, source: Source) -> MCPServer:
         that touches it."""
         copy = source.copy()
         if name in PAGES:
-            return (copy.root / PAGES[name]).read_text("utf-8")
+            said = (copy.root / PAGES[name]).read_text("utf-8")
+            return MODULES_AGAIN.sub("A module's own variables are in its guide.\n\n", said)
         for folder in module_dirs(copy.root):
             if folder.name == name:
                 return f"{(folder / 'MODULE.md').read_text('utf-8')}\n{_of(copy)}"
@@ -202,7 +221,11 @@ def build(folder: Path, source: Source) -> MCPServer:
         found = runs.run(copy, "check", "--site", str(where))
         fine = found.get("exit") == 0
         return _answer(
-            "Nothing is wrong." if fine else "Something needs a look: see the lists below.",
+            (
+                "The lock and MechFrame's files are sound, and no serious advisory is open."
+                if fine
+                else "Something needs a look: see the lists below."
+            ),
             found,
             (
                 "`edited` are MechFrame's own files that were changed in this site. An update asks "
@@ -210,7 +233,7 @@ def build(folder: Path, source: Source) -> MCPServer:
                 if found.get("edited")
                 else ""
             ),
-            "update_site brings what `behind` lists." if found.get("behind") else "",
+            "`behind` has a newer version: update_site brings it." if found.get("behind") else "",
             _of(copy),
         )
 
@@ -240,12 +263,20 @@ def build(folder: Path, source: Source) -> MCPServer:
             asked += [f"{flag}={given}"] if given is not None else []
         copy, data, code = planned_first("new_site", asked, where, "", plan)
         if code is not None:
-            return _answer(f"The plan: a new site in {where}.", data, to_agree(code), _of(copy))
+            return _answer(
+                f"The plan: a new site in {where}.",
+                data,
+                needs if data.get("added") else "",
+                to_agree(code),
+                _of(copy),
+            )
         return _answer(
-            f"Made the site in {where}. Put it in Git before anything else (git init, git add -A, "
-            'git commit -m "New site"), so every later change can be taken back. Then run what '
-            "`next` lists, in that folder, and read its CLAUDE.md and README.md before you write "
-            "code there. `settings` are the variables its modules read: the person fills them in.",
+            f"Made the site in {where}. Put it in Git before anything else ({runs.INTO_GIT}), so "
+            "every later change can be taken back. Then run what `next` lists, in that folder, "
+            "and read its CLAUDE.md and README.md before you write code there. `settings` are the "
+            "variables its modules read: the person fills them in. Once it runs, "
+            "`python -m app.owner <email>` prints the person's one-time link to sign in as its "
+            "owner.",
             data,
             _of(copy),
         )
@@ -262,7 +293,9 @@ def build(folder: Path, source: Source) -> MCPServer:
         asked = ["add", runs.an_id(module), "--site", str(where)]
         copy, data, code = planned_first("add_module", asked, where, runs.saved(where), plan)
         if code is not None:
-            return _answer(f"The plan: add {module} to {where}.", data, to_agree(code), _of(copy))
+            return _answer(
+                f"The plan: add {module} to {where}.", data, needs, to_agree(code), _of(copy)
+            )
         return _answer(
             f"Added {module} to {where}. Run what `next` lists, in that folder, then commit it "
             "all. `settings` are the variables it reads: the person fills them in.",
@@ -333,8 +366,10 @@ def build(folder: Path, source: Source) -> MCPServer:
             return _answer(
                 f"The plan: update {where}.",
                 data,
+                "Among `files`, `written` and `joined` take MechFrame's change (`joined` with the "
+                "site's own beside it), and `kept` stays as the site has it.",
                 (
-                    "Before it goes live the person should know why `held` says to look first."
+                    "`held` says why someone should look before this goes live: tell the person."
                     if held
                     else ""
                 ),

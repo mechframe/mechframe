@@ -27,6 +27,8 @@ from mechframe.download import Copy
 
 #: How long one command of the CLI's has, in seconds.
 ENOUGH = 300
+#: What puts a new site in Git. `main` is the branch its CI and its updates know.
+INTO_GIT = 'git init -b main, git add -A, git commit -m "New site"'
 #: Folders of a site no tool writes to and no one looks through.
 SKIPPED = frozenset({".git", ".venv", "node_modules"})
 _ID = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
@@ -93,7 +95,7 @@ def saved(site: Path, merged: Iterable[str] = ()) -> str:
     if not tracked:
         raise Refused(
             f"{site} isn't in Git yet{why}, so a change couldn't be taken back. In that folder: "
-            'git init, git add -A, git commit -m "New site".'
+            f"{INTO_GIT}."
         )
     listed = ("status", "--porcelain", "--no-renames", "-z", "-uall", "--", ".")
     inside = download.git(*ask, "rev-parse", "--show-prefix", cwd=site).strip()
