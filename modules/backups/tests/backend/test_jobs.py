@@ -24,7 +24,7 @@ from kernel.email import LogMailer
 from kernel.models import Job
 from kernel.privacy import Subject
 
-from ..conftest import SECOND, SITE_S3, names
+from ..conftest import SECOND, SITE_S3, VERSION, names
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -543,7 +543,7 @@ async def test_after_a_restore_nothing_is_being_made_and_every_file_is_copied_ag
 
 def test_the_versions_are_the_modules_beside_this_one(tmp_path: Any) -> None:
     here = copying.module_versions()
-    assert here["backups"] == "0.1.0"
+    assert here["backups"] == VERSION
     assert "_template" not in here
     package = tmp_path / "modules" / "backups"  # as a site has it
     package.mkdir(parents=True)
