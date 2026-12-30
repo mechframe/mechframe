@@ -50,7 +50,7 @@ AGAIN = 300
 #: The files as MechFrame has them, on Windows too, and none of this computer's own hooks.
 PLAIN = ("core.autocrlf=false", "core.longpaths=true", "core.hooksPath=/dev/null")
 #: Where a site's files are copied from.
-COPIED = ("kernel/", "modules/", "templates/")
+COPIED = ("kernel/", "modules/", "templates/", "themes/")
 #: What would send Git to another repository than the one it's given.
 ELSEWHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
 
