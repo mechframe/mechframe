@@ -1,5 +1,14 @@
 # Changelog: dishes
 
+## 0.1.2
+
+- Added: **History** in a dish's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the dish's own save, so it's checked as any save is and can itself be undone. A version of the dish taken off since comes back with the id it had, so what pointed at it finds it again. What can't come (a picture the library or the site no longer has, a color or a home page place the site no longer names, an address another dish took, or any other address once the dish has been on the site) leaves the dish as it is now there, and the note names it.
+- **On the site, bringing one back is a sign-off.** Only someone who may sign off can do it, it's recorded as theirs, and one without a summary, a picture or an allergen line is refused.
+- Changed: a deleted dish goes to **Trash** for 30 days, and its delete dialog says so. The note after it has Undo. Restored, it's a draft with its parts, its versions, its pictures and its place in the order, and it waits for a sign-off as any draft does.
+- Changed: a deleted dish's photos stay "Used in" that dish until it's gone for good, so the library keeps them meanwhile. `dishes.dish.deleted`, and `dishes.version.deleted` for each of its versions, go out then, not at the delete. A version taken off by a save still says so at once.
+- It requires the kernel `^0.1.0-dev.15` and media `>=0.2.15`: run `mechframe upgrade kernel`, then upgrade media, first. No migration, and no route or answer of dishes' own changes.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.1
 
 - A dish and each of its versions, as other modules point at them (`dishes.dish`, `dishes.version`), carry the dish's own allergen line and when it was last signed off (the kernel's `Ref.caution` and `Ref.changed`, decision 0125). swap-picker and nutrition-facts show the line beside their own words and ask for another look once the dish is signed off anew. It needs the kernel's `0.1.0-dev.12`; nothing else changes.

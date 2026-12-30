@@ -511,6 +511,7 @@ describe("a dish's editor", () => {
     expect(screen.getByRole("textbox", { name: "Name" })).toBeDisabled();
     expect(screen.getByRole("combobox", { name: "Its place" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Delete this dish" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Mark as perfected" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mark as perfected" }));
     expect(await screen.findByText("Perfected by Ana Ruiz, December 14, 2026.")).toBeInTheDocument();
@@ -598,7 +599,7 @@ describe("a dish's editor", () => {
     expect(await screen.findByText("Another dish is at /dishes/broth.")).toBeInTheDocument();
   });
 
-  it("deletes a draft once asked twice, and goes back to the list", async () => {
+  it("sends a draft to Trash once asked twice, and goes back to the list with Undo in the note", async () => {
     const sent = routed({
       [`GET ${ONE}`]: { status: 200, body: dish() },
       [`DELETE ${ONE}`]: { status: 204 },
@@ -606,9 +607,62 @@ describe("a dish's editor", () => {
     });
     open();
     await userEvent.click(await screen.findByRole("button", { name: "Delete this dish" }));
-    await userEvent.click(within(screen.getByRole("dialog", { name: "Delete Tomato tart?" })).getByRole("button", { name: "Delete" }));
+    const asked = screen.getByRole("dialog", { name: "Delete Tomato tart?" });
+    expect(within(asked).getByText("The dish goes to Trash for 30 days with its parts and versions, and can be brought back from there.")).toBeInTheDocument();
+    await userEvent.click(within(asked).getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("No dishes yet")).toBeInTheDocument();
+    expect(screen.getByText("“Tomato tart” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
     expect(sent.filter((each) => each.method === "DELETE")).toHaveLength(1);
+  });
+
+  it("reads the dish again once an earlier save is back, the changes not saved gone (hook 15)", async () => {
+    const SAVE = "91111111-1111-4111-8111-111111111111";
+    const older = { id: SAVE, number: 1, at: "2026-12-01T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+    const taken = { id: MADE, name: "Small plates", change: "Made four to a tray" };
+    let back = false;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({
+        status: 200,
+        body: back ? dish({ ...perfected, version: 4, versions: [...dish().versions, taken] }) : dish({ ...perfected, version: 3, allergens: "Contains wheat." }),
+      }),
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "92222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live: true, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${SAVE}`]: {
+        status: 200,
+        body: { ...older, live: true, changes: [{ key: "allergens", label: "Allergens", then: ALLERGENS, now: "Contains wheat." }] },
+      },
+      [`POST /api/kernel/admin/revisions/${SAVE}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 4, left_out: ["the picture of Crust"] } };
+      },
+      [`PATCH ${ONE}`]: { status: 200, body: dish({ ...perfected, version: 5, tagline: "Later." }) },
+    });
+    open();
+    await userEvent.type(await screen.findByRole("textbox", { name: "Tagline" }), " Not saved.");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/is back\. It came back without the picture of Crust\.$/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Allergen line" })).toHaveValue(ALLERGENS);
+    });
+    const tagline = screen.getByRole("textbox", { name: "Tagline" });
+    expect(tagline).toHaveValue("Late summer, on a plate.");
+    expect(screen.getAllByRole("textbox", { name: "Version" }).map((each) => (each as HTMLInputElement).value)).toEqual(["Dairy-free", "Small plates"]);
+
+    await userEvent.clear(tagline);
+    await userEvent.type(tagline, "Later.");
+    await userEvent.click(screen.getByRole("button", { name: "Save and sign off" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await (sent.find((each) => each.method === "PATCH") as Request).json()).toEqual({ version: 4, tagline: "Later." });
   });
 
   it("leaves out the color and the home page where the site's code names none", async () => {

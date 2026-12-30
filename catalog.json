@@ -195,7 +195,7 @@
     {
       "id": "dishes",
       "name": "Dishes",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "content",
       "summary": "Dishes with their parts, versions and allergens, private until signed off; no amounts, ever.",
@@ -210,9 +210,9 @@
         "The work is art, design or video; use portfolio"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.12",
+        "kernel": "^0.1.0-dev.15",
         "modules": {
-          "media": ">=0.1.4 <0.3"
+          "media": ">=0.2.15 <0.3"
         }
       },
       "conflicts": []

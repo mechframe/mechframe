@@ -125,8 +125,9 @@ class Recipe:
     filled: Callable[[Things, Fields], Awaitable[Fields]] | None = None
     #: Where it's made, when that isn't its list.
     made_at: Callable[[Things], Awaitable[str]] | None = None
-    #: How it goes on the site: `<list>/<id>/publish`, or a save of `shown`; None for a thing
-    #: with no draft of its own, there as long as what it's on is.
+    #: How it goes on the site, to be deleted there: `<list>/<id>/publish`, or a save of `shown`;
+    #: None for one that isn't: a song has no draft of its own, and only a draft of a dish is
+    #: deleted. Their modules' own tests have the rest.
     shows: Literal["publish", "shown"] | None = "publish"
     #: Fields of its answer, at any depth, that a restored thing may read otherwise.
     also_moves: frozenset[str] = field(default_factory=frozenset)
@@ -282,6 +283,44 @@ async def _product_changed(things: Things, now: Fields) -> Fields:
     }
 
 
+async def _dish(things: Things) -> Fields:
+    return {"name": "Tomato tart", "slug": f"dish-{_word()}"}
+
+
+async def _dish_filled(things: Things, now: Fields) -> Fields:
+    return {
+        "tagline": "Late summer.",
+        "summary": "A crisp open tart.",
+        "allergens": "Contains wheat.",
+        "picture": {"image_id": await things.image(), "blink_image_id": await things.image()},
+        "parts": [
+            {"name": "Crust", "job": "Stays crisp", "picture": {"image_id": await things.image()}},
+            {"name": "Tomatoes", "job": "", "picture": None},
+        ],
+        "versions": [
+            {"name": "Dairy-free", "change": "Almond cheese"},
+            {"name": "Small plates", "change": ""},
+        ],
+        "color": "mint",
+        "home": "wide",
+    }
+
+
+async def _dish_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "name": "Plum tart",
+        "slug": f"dish-{_word()}",
+        "tagline": "",
+        "summary": "",
+        "allergens": "",
+        "picture": None,
+        "parts": [],
+        "versions": [{"id": now["versions"][1]["id"], "name": "For a crowd", "change": "Four"}],
+        "color": None,
+        "home": None,
+    }
+
+
 async def _release(things: Things) -> Fields:
     return {
         "title": "Catalyst",
@@ -369,6 +408,13 @@ async def _on_a_release(things: Things) -> str:
 
 RECIPES: dict[str, Recipe] = {
     "blog.post": Recipe(list="/api/blog/admin/posts", made=_post, changed=_post_changed),
+    "dishes.dish": Recipe(
+        list="/api/dishes/admin/dishes",
+        made=_dish,
+        filled=_dish_filled,
+        changed=_dish_changed,
+        shows=None,
+    ),
     "discography.release": Recipe(
         list="/api/discography/admin/releases",
         made=_release,
@@ -428,12 +474,13 @@ def test_every_type_has_its_recipe() -> None:
 @pytest_asyncio.fixture(scope="module", loop_scope="session")
 async def server(migrated_url: str) -> AsyncIterator[httpx.AsyncBaseTransport]:
     """The harness's test app, every module in it, on the migrated database."""
+    from harness.options import OPTIONS
     from harness.testing import build_test_app
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setitem(os.environ, "HARNESS_TEST_SUPPORT", "1")
         reset_config()
-        app = build_test_app(migrated_url)
+        app = build_test_app(migrated_url, options=OPTIONS)
         patch.undo()
         reset_config()
         # The media library's files have addresses, as on a site with storage.

@@ -219,3 +219,85 @@ test("a photo takes a blink of its own size alone, and an editor who can't sign 
   await expect(page.getByRole("textbox", { name: "Allergen line" })).toHaveValue("Contains soy and celery.");
   await expect(page.getByRole("button", { name: "Mark as perfected" })).toBeEnabled();
 });
+
+// What an editor writes is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md` §7): on the
+// site, only who may sign a dish off brings its words from before back, and that signs it off; taken
+// down and deleted, it's undone from the note, a draft with everything on it.
+for (const [where, size] of [
+  ["a desktop", DESKTOP],
+  ["a phone", PHONE],
+] as const) {
+  test(`an earlier version of a dish comes back, and so does the dish from the trash, on ${where}`, async ({ page, browser }) => {
+    await page.setViewportSize(size);
+    const owner = await makeUser(page.request, "dishes-history", { totp: true, roles: ["member", "owner"] });
+    const tag = randomBytes(4).toString("hex");
+    const dish = `Plum cake ${tag}`;
+    const address = `/dishes/plum-cake-${tag}`;
+    await signInTo(page, owner, "/admin/dishes");
+    await add(page, dish);
+    await page.getByRole("button", { name: "Choose a picture of the dish" }).click();
+    await page.getByRole("dialog", { name: "Choose a picture of the dish" }).getByRole("button", { name: "Tomato tart" }).click();
+    await page.getByRole("textbox", { name: "Summary" }).fill("A cake with plums on top.");
+    await page.getByRole("button", { name: "Add a version" }).click();
+    await page.getByRole("textbox", { name: "Version", exact: true }).fill("Dairy-free");
+    const allergens = page.getByRole("textbox", { name: "Allergen line" });
+    await allergens.fill("Contains wheat and milk.");
+    await save(page);
+    await page.getByRole("button", { name: "Mark as perfected" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Mark as perfected" }).click();
+    await expect(page.getByRole("link", { name: "View on the site" })).toBeVisible();
+    await allergens.fill("Contains wheat and nuts.");
+    await page.getByRole("button", { name: "Remove Dairy-free" }).click();
+    await save(page, "Save and sign off");
+    await expect(page.getByText("Saved: the site shows it now.")).toBeVisible();
+    const editing = page.url();
+
+    // An editor who can't sign off may look, and is told why it stays as it is.
+    const other = await browser.newContext({ viewport: size });
+    const desk = await other.newPage();
+    const editor = await makeUser(desk.request, "dishes-looks", { totp: true, roles: ["member", "editor"] });
+    await signInTo(desk, editor, new URL(editing).pathname);
+    const opened = async (on: Page) => {
+      await on.getByRole("button", { name: "History" }).click();
+      // Measured where no note is open: the notes' own Close is the kit's.
+      if (size === PHONE && on === desk) expect(await tooSmall(on)).toEqual([]);
+      await on.getByRole("dialog", { name: "History" }).getByRole("listitem").nth(1).getByRole("button").click();
+      const version = on.getByRole("dialog", { name: /^Version from / });
+      await expect(version.getByRole("region", { name: "Allergens" }).locator("ins")).toHaveText("milk.");
+      await expect(version.getByText("This is live on your site")).toBeVisible();
+      return version;
+    };
+    const looked = await opened(desk);
+    if (size === PHONE) expect(await tooSmall(desk)).toEqual([]);
+    await looked.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(looked.getByText(/This dish is signed off and on the site\. Take it down to change it/)).toBeVisible();
+    await other.close();
+
+    const version = await opened(page);
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(allergens).toHaveValue("Contains wheat and milk.");
+    await expect(page.getByRole("textbox", { name: "Version", exact: true })).toHaveValue("Dairy-free");
+    expect(await (await page.request.get(address)).text()).toContain("Contains wheat and milk.");
+
+    await page.getByRole("button", { name: "Take it down" }).click();
+    await page.getByRole("dialog", { name: `Take ${dish} down?` }).getByRole("button", { name: "Take it down" }).click();
+    await page.getByRole("button", { name: "Delete this dish" }).click();
+    const asked = page.getByRole("dialog", { name: `Delete ${dish}?` });
+    await expect(asked).toContainText("The dish goes to Trash for 30 days with its parts and versions, and can be brought back from there.");
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete's question in ${name}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/dishes$/);
+    await expect(page.getByText(`“${dish}” moved to Trash.`)).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“${dish}” is back, as a draft.`)).toBeVisible();
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(page).toHaveURL(editing);
+    await expect(allergens).toHaveValue("Contains wheat and milk.");
+    await expect(page.getByRole("textbox", { name: "Version", exact: true })).toHaveValue("Dairy-free");
+    await expect(page.getByRole("button", { name: "Mark as perfected" })).toBeEnabled();
+  });
+}

@@ -343,7 +343,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `show_explicit_badge` | bool | `true` | The Parental Advisory label on explicit releases and tracks |
 | `show_lyrics` | bool | `true` | Lyrics on a track's page, for tracks that have them |
 
-### `dishes` 0.1.1 (experimental)
+### `dishes` 0.1.2 (experimental)
 
 Dishes with their parts, versions and allergens, private until signed off; no amounts, ever.
 
