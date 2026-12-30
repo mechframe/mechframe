@@ -99,6 +99,13 @@ export type { SeoProps } from "./src/seo/Seo";
 export { UploadStopped, sendFile } from "./src/uploads/send";
 export type { PartLink, SendOptions, SendTicket } from "./src/uploads/send";
 
+// An editor's versions and the trash (hook 15, decision 0134): the History button, and the
+// note after a delete, with its Undo.
+export { History } from "./src/revisions/History";
+export type { HistoryProps, VersionBack } from "./src/revisions/History";
+export { useTrashNote } from "./src/revisions/useTrashNote";
+export type { TrashedThing } from "./src/revisions/useTrashNote";
+
 // The admin's page header, for a module's admin pages too (K4.6, decision 0044).
 export { AdminPage } from "./src/admin/AdminPage";
 export type { AdminPageProps } from "./src/admin/AdminPage";

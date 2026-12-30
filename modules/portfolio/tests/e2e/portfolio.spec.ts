@@ -226,3 +226,68 @@ test("a new photo, described as it's placed, leaves what's typed in the editor a
   expect(loads).toBe(0);
   expect(saved).toEqual([]);
 });
+
+// What's written of a piece is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md`
+// §7), every read the server's own and the photo really in the library: the words before the last
+// save, brought back from its History; then the piece deleted, and undone from the note with its
+// picture.
+for (const size of WIDTHS) {
+  test(`an earlier version of a piece comes back, and so does the piece from the trash, at ${String(size.width)} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const editor = await makeUser(page.request, "portfolio-history", { totp: true, roles: ["member", "editor"] });
+    const tag = randomBytes(4).toString("hex");
+    const title = `Harbour at night ${tag}`;
+    const alt = `Boats at night ${tag}`;
+    await signInTo(page, editor, "/admin/portfolio");
+    await page.getByRole("button", { name: "Disciplines" }).click();
+    const disciplines = page.getByRole("dialog", { name: "Edit disciplines" });
+    await disciplines.getByRole("textbox", { name: "New discipline" }).fill(`Nights ${tag}`);
+    await disciplines.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(disciplines.getByRole("textbox", { name: `Name of Nights ${tag}` })).toBeVisible();
+    await disciplines.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Add a piece" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose the new piece's picture" });
+    await picker.getByLabel("Upload an image").setInputFiles({ name: "night.png", mimeType: "image/png", buffer: await drawPng(page, 64) });
+    await picker.getByRole("textbox", { name: "Alt text: what's in the picture, for screen readers" }).fill(alt);
+    await picker.getByRole("button", { name: "Place it" }).click();
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+    await page.getByLabel("Discipline").selectOption({ label: `Nights ${tag}` });
+    const about = page.getByRole("textbox", { name: "About the piece" });
+    await about.fill("Oil on canvas.");
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/portfolio\/[0-9a-f-]{36}$/);
+    const editing = page.url();
+    const path = (await page.getByRole("link", { name: "View on the site" }).getAttribute("href")) ?? "";
+    await about.fill("Acrylic on board.");
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(page.getByText("The piece is updated on the Art page.")).toBeVisible();
+
+    await page.getByRole("button", { name: "History" }).click();
+    const list = page.getByRole("dialog", { name: "History" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await list.getByRole("listitem").nth(1).getByRole("button").click();
+    const version = page.getByRole("dialog", { name: /^Version from / });
+    await expect(version.getByRole("region", { name: "About the piece" }).locator("ins")).toHaveText(["Oil", "canvas."]);
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(about).toHaveValue("Oil on canvas.");
+    expect((await page.request.get(path)).status()).toBe(200);
+
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const asked = page.getByRole("dialog", { name: `Delete ${title}?` });
+    await expect(asked).toContainText("It goes from the Art page at once. The piece goes to Trash for 30 days, and can be brought back from there.");
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete's question in ${name}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText(`“${title}” moved to Trash.`)).toBeVisible();
+    expect((await page.request.get(path)).status()).toBe(404);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“${title}” is back, as a draft.`)).toBeVisible();
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(page).toHaveURL(editing);
+    await expect(about).toHaveValue("Oil on canvas.");
+    await expect(page.getByRole("img", { name: alt }).first()).toBeVisible();
+  });
+}

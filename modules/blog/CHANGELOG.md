@@ -1,5 +1,12 @@
 # Changelog: blog
 
+## 0.1.14
+
+- Added: **History** in a post's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the blog's own save, so it's checked as any save is and can itself be undone. What can't come back leaves the post as it is now there, and the note names it: an address another post took, a cover or a category deleted since, an author who may not write any more, a related post that isn't live, and what already went out when the post first went live.
+- Changed: a deleted post goes to **Trash** for 30 days, and its delete dialog says so. The note after it has Undo. Restored, it's a draft with its address, its cover, its category, its related posts, the addresses that led to it and its place in the posts that listed it, wherever nobody has taken them since. Publishing it again posts it and emails it to nobody twice.
+- Changed: a deleted post's cover stays "Used in" that post until the post is gone for good, so the library keeps the picture meanwhile.
+- It requires the kernel `^0.1.0-dev.15` and media `>=0.2.15`: run `mechframe upgrade kernel`, then upgrade media, first. No migration, and no route or answer of the blog's own changes.
+
 ## 0.1.13
 
 - **Stable** (decision 0091): it passes every row of SPEC 16's quality gate in CI, and SPEC is v1.0. Only its status and version change: no code, no answer and no migration.

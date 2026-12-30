@@ -1081,6 +1081,18 @@ async def test_no_preview_from_another_modules_page(
     assert other.asked == []
 
 
+async def test_the_route_table_is_the_one_the_app_serves(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(server_copy, "_served", server_copy._Served())
+    assert server_copy.routes() is None
+    routes = server_copy.build([public_module("notes", public=["/notes"], pages=FakePages())])
+
+    async def switched_on(db: object) -> frozenset[str]:
+        return frozenset({"notes"})
+
+    server_copy.serve(routes, switched_on)
+    assert server_copy.routes() is routes
+
+
 async def test_no_preview_before_the_app_serves_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(server_copy, "_served", server_copy._Served())
     assert await server_copy.preview(_DB, "notes.note", uuid.uuid4()) is None

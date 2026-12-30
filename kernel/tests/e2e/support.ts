@@ -85,18 +85,31 @@ export async function saveAiKey(page: Page, key: string, fresh = true): Promise<
 
 /** axe's serious and critical findings, once every fade running has landed: a button just enabled
  * fades to its colour, and axe measured it halfway (campaigns' Save draft at 1.7 to 1, 10 of 41 CI
- * runs). An animation that never ends or is paused would never finish, so it isn't waited for. */
+ * runs). An animation that never ends or is paused would never finish, so it isn't waited for. Nor is
+ * one inside a closed `<details>`: a new theme starts its colours fading, and Chromium never says
+ * they're done while it's shut, which hung discography's in CI on #353. axe skips what isn't shown. */
 export async function axe(page: Page): Promise<string[]> {
   await page.evaluate(async () => {
+    const shown = ({ effect }: Animation) => !(effect instanceof KeyframeEffect) || effect.target?.checkVisibility() !== false;
     const landing = document
       .getAnimations()
-      .filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().endTime !== Infinity);
+      .filter((each) => each.playState === "running" && each.effect?.getComputedTiming().endTime !== Infinity && shown(each));
     await Promise.all(landing.map((animation) => animation.finished.catch(() => undefined)));
   });
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return violations
     .filter((each) => each.impact === "serious" || each.impact === "critical")
     .map((each) => `${each.id}: ${each.help}${each.nodes[0] ? ` (${each.nodes[0].target.join(" ")})` : ""}`);
+}
+
+/** Closes the notes open now. One lies over an editor's top buttons for as long as it's up, and
+ * longer with the mouse left on it, and a press on one of those waits it out. */
+export async function closeNotes(page: Page): Promise<void> {
+  const closes = page.locator(".mf-toasts").getByRole("button", { name: /^Close: / });
+  await closes.evaluateAll((each) => {
+    for (const close of each) (close as HTMLElement).click();
+  });
+  await expect(closes).toHaveCount(0);
 }
 
 /** A PNG of random pixels, drawn in the page: media keeps one image for the same bytes, so a test

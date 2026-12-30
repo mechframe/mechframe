@@ -110,7 +110,7 @@ With this, `featured` can feature art and roster can point at pieces, and neithe
 - No Dashboard card and no job.
 
 **Events:**
-- It emits `portfolio.piece.deleted` (v1 `{id}`). Publishing is the kernel's `kernel.content.published`.
+- It emits `portfolio.piece.deleted` (v1 `{id}`), since 0.1.7 once a deleted piece leaves the trash for good (hook 15, `revisions.md`). Publishing is the kernel's `kernel.content.published`.
 - It listens to nothing: the scaffold's `auth.user.deleted` goes, since the foreign key and hook 7 cover a deleted account.
 
 **Web:**

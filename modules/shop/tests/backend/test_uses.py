@@ -18,6 +18,8 @@ from sqlalchemy import text
 from harness import probe_delivery
 from kernel import Database, clock, refs
 
+from ..conftest import make_person
+
 pytestmark = pytest.mark.db
 
 TYPE = "probe-delivery.file"
@@ -111,7 +113,7 @@ async def test_a_save_pins_what_a_product_is_about_and_delivers_until_it_ends(
     }
     try:
         async with database.sessions() as db:
-            await service.create(db, sent, by=uuid.uuid4())
+            await service.create(db, sent, by=await make_person(db))
             assert not await _deletable(database, about)
             assert not await _deletable(database, delivered)
             await db.rollback()

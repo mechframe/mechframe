@@ -78,6 +78,67 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
+// What's written about a member is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md`
+// §7): the bio before the last save, brought back from History; then the profile deleted, and
+// undone from the note, hidden until it's shown again.
+for (const size of WIDTHS) {
+  test(`an earlier version of a profile comes back, and so does the profile from the trash, at ${String(size.width)} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const editor = await makeUser(page.request, "roster-history", { totp: true, roles: ["member", "editor"] });
+    const name = `Moya ${randomBytes(4).toString("hex")}`;
+    await signInTo(page, editor, "/admin/roster");
+    await page.getByRole("button", { name: "Add a member" }).click();
+    const adding = page.getByRole("dialog", { name: "Add a member" });
+    await adding.getByRole("textbox", { name: "Name" }).fill(name);
+    await adding.getByRole("button", { name: "Add", exact: true }).click();
+    const bio = page.getByRole("textbox", { name: "Bio" });
+    await bio.fill("Two albums and counting.");
+    await page.getByRole("switch", { name: "Show on the Collective page" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const view = page.getByRole("link", { name: "View profile" });
+    const path = (await view.getAttribute("href")) ?? "";
+    await bio.fill("Three albums and counting.");
+    // Its note reads as the last save's does, so the answer itself is waited for.
+    const saved = page.waitForResponse((answer) => answer.request().method() === "PATCH");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    expect((await saved).status()).toBe(200);
+
+    // Made hidden, shown, and saved again within ten minutes by one person: two versions.
+    await page.getByRole("button", { name: "History" }).click();
+    const list = page.getByRole("dialog", { name: "History" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(page.getByRole("button", { name: "History" })).toBeFocused();
+
+    await page.getByRole("button", { name: "Delete this profile" }).click();
+    const asked = page.getByRole("dialog", { name: `Delete ${name}?` });
+    await expect(asked).toContainText("Their page goes from the site at once. The profile goes to Trash for 30 days, and can be brought back from there.");
+    for (const [look, canvas] of Object.entries(THEMES)) {
+      await theme(page, look, canvas);
+      expect(await axe(page), `the delete's question in ${look}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText(`“${name}” moved to Trash.`)).toBeVisible();
+    expect((await page.request.get(path)).status()).toBe(404);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“${name}” is back, as a draft.`)).toBeVisible();
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(bio).toHaveValue("Three albums and counting.");
+    await expect(page.getByText("Hidden: nothing of it shows on the site until it's shown.")).toBeVisible();
+    expect((await page.request.get(path)).status()).toBe(404);
+
+    // The version from before it was ever shown: no bio yet, and still hidden.
+    await page.getByRole("button", { name: "History" }).click();
+    await list.getByRole("listitem").last().getByRole("button").click();
+    const version = page.getByRole("dialog", { name: /^Version from / });
+    await expect(version.getByRole("region", { name: "Bio" })).toBeVisible();
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(bio).toHaveValue("");
+  });
+}
+
 type Box = { x: number; y: number; width: number; height: number };
 
 async function boxOf(locator: Locator, what: string): Promise<Box> {

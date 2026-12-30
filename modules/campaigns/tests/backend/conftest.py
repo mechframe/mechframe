@@ -1,6 +1,6 @@
 """The backend tests' own fixture: what an app with campaigns on gives the
 service, for tests that call it without one. The kernel's audit log takes
-campaigns' actions; the settings are the defaults with a postal address (a
+campaigns' actions, and its versions and trash keep the emails; the settings are the defaults with a postal address (a
 test changes `campaigns_settings` before the service reads them); the footer
 names a test site; and mail goes to a capturing mailer, installed for the test
 and put back after, with a watch that remembers what it hears (`heard`). The contract suite, which runs the app, never has it.
@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, email
+from kernel import audit, email, revisions
 
 
 class Heard(email.Watch):
@@ -46,6 +46,7 @@ def mailbox(
     monkeypatch: pytest.MonkeyPatch, campaigns_settings: dict[str, Any], heard: Heard
 ) -> Iterator[email.CapturingMailer]:
     from campaigns import emails, render, service
+    from campaigns.revisions import REVISIONS
     from campaigns.schemas import Settings
 
     async def chosen(db: object) -> Settings:
@@ -58,6 +59,8 @@ def mailbox(
         )
 
     monkeypatch.setattr(audit, "_owners", audit._owners | {"campaigns"})
+    monkeypatch.setattr(revisions, "_sources", {"campaigns.email": REVISIONS[0]})
+    monkeypatch.setattr(revisions, "_switches", None)
     monkeypatch.setattr(service, "current", chosen)
     monkeypatch.setattr(service, "footer", footer)
     before = email._postbox

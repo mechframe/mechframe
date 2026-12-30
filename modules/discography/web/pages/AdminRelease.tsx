@@ -4,7 +4,9 @@
 // moved up and down), its credits and streaming links, and Publish beside them. A
 // live release's save changes the site at once. A save someone else got to first
 // asks field by field (the kit's SaveConflict), and leaving with changes asks
-// first. Tracks being made into stream files are read again until they're done.
+// first. History brings an earlier save back, and Delete goes to Trash with the
+// tracks (hook 15). Tracks being made into stream files are read again until they're
+// done.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -18,6 +20,7 @@ import {
   Card,
   Dialog,
   Field,
+  History,
   Input,
   LoadError,
   Pill,
@@ -30,6 +33,7 @@ import {
   buttonClass,
   failureWords,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   when,
   type SettingsConflict,
@@ -125,6 +129,12 @@ function withTracks(form: ReleaseForm, server: FullRelease): ReleaseForm {
   return { ...form, track_ids: [...kept, ...ids.filter((each) => !kept.includes(each))] };
 }
 
+/** What goes to Trash with the release: " with its 12 tracks and their files", or nothing. */
+function withTheirFiles(tracks: number): string {
+  if (tracks === 0) return "";
+  return tracks === 1 ? " with its track and that track's file" : ` with its ${String(tracks)} tracks and their files`;
+}
+
 function coverOf(image: { id: string; url: string; srcset: string; width: number; height: number; alt?: string | null; decorative: boolean }): MusicCover {
   return { id: image.id, url: image.url, srcset: image.srcset, width: image.width, height: image.height, alt: image.decorative ? "" : (image.alt ?? null), decorative: image.decorative };
 }
@@ -133,6 +143,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const roles = useApiQuery("get", ROLES);
   const [saved, setSaved] = useState<FullRelease>(server);
   const base = useMemo(() => releaseFormOf(saved), [saved]);
@@ -378,6 +389,18 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     await takeStatus(api.POST("/api/discography/admin/releases/{release_id}/unpublish", { params: { path: { release_id: saved.id } } }), saved);
   }
 
+  /** A version from the release's History is back: every field as the server has it now. */
+  async function takeBack() {
+    const { data } = await api.GET(RELEASE, { params: { path: { release_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the release.");
+    remember(data);
+    keep(data);
+    setForm(releaseFormOf(data));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+  }
+
   async function remove() {
     await api.DELETE(RELEASE, { params: { path: { release_id: saved.id } } });
     stopUploads();
@@ -386,7 +409,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
     void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
     void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_RELEASES] });
     guard.release();
-    toast({ tone: "success", text: `${saved.title} is deleted.` });
+    trashed({ type: "discography.release", id: saved.id, title: saved.title });
     void navigate("/admin/music");
   }
 
@@ -487,6 +510,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
       lead={lead}
       actions={
         <>
+          <History type="discography.release" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(takeBack)} />
           {live ? (
             <a className={buttonClass({})} href={pathOf(saved.slug)} target="_blank" rel="noreferrer">
               View on the site
@@ -913,7 +937,8 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
           }}
         >
           <p className="mf-dialog-lead">
-            {live ? `${pathOf(saved.slug)} stops working at once` : "It's gone for good"}, with its {count} and their uploaded files. This can't be undone.
+            {live ? `${pathOf(saved.slug)} stops working at once. ` : ""}
+            The release goes to Trash for 30 days{withTheirFiles(server.tracks.length)}, and can be brought back from there.
           </p>
           <div className="mf-dialog-actions">
             <Button

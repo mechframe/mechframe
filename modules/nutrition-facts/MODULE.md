@@ -10,6 +10,7 @@ Staff pick a thing (a dish's version, a product: whatever the modules on offer t
 - **Every number is an estimate until someone says it was measured.** While a food database is a source, every number is one and the mark can't be taken off.
 - **It holds facts only.** The serving and the sources are the only words staff type. No field holds a claim ("low in", "good source of"), an ingredient, an amount of one, a yield or a method, and a body with one is refused.
 - **When the thing changes later** (its module says when, as `dishes` does from 0.1.1), a live panel is flagged in its editor, in the list and under "Needs you" on the Dashboard. It stays up until someone who may put one live looks: "The numbers are still right", or a save, clears it for the thing as it stood on their screen.
+- **Earlier saves and the trash** (0.1.1, the kernel's hook 15): the editor's History lists the last 50 saves and brings one back, on the site only for someone who may put one live, and flagged there for another look, since its numbers were typed for the thing as it was then. A deleted draft waits in Trash for 30 days, and comes back unless what it's for has a new panel.
 
 A panel shows only while its thing does: one for a draft or something deleted is answered to nobody.
 
@@ -27,14 +28,14 @@ A panel shows only while its thing does: one for a draft or something deleted is
 - **Routes**, under `/api/nutrition-facts`:
   - public: `GET /panels?type=&ids=` (`ids` repeated, 1 to 20): the live panels among those things, in the order asked, each `{about, serving, sources, rows, any_estimated}`; a row's `amount` is ready to print ("12 g", "less than 1 g");
   - either permission: `GET /admin/nutrients`, `GET /admin/panels?type=&q=` (every panel, by what it's for), `GET /admin/panels/{id}` (amounts as typed, and the rows as visitors would see them) and `POST /admin/panels/{id}/unpublish`;
-  - `nutrition-facts.panel.manage`: `GET /admin/about?type=&q=&cursor=`, `POST /admin/panels` (`{about}`, 201, an empty draft), `PATCH /admin/panels/{id}` (with `version`; `sources` and `values` sent whole) and `DELETE /admin/panels/{id}` (a draft);
+  - `nutrition-facts.panel.manage`: `GET /admin/about?type=&q=&cursor=`, `POST /admin/panels` (`{about}`, 201, an empty draft), `PATCH /admin/panels/{id}` (with `version`; `sources` and `values` sent whole) and `DELETE /admin/panels/{id}` (a draft, into the trash);
   - `nutrition-facts.panel.publish`: `POST /admin/panels/{id}/publish` and `/still-right` (`{version, seen}`, `seen` being the thing's `changed` as it was read);
   - refusals: 409 `nutrition-facts.exists` (with the panel it has), `nutrition-facts.changed` (with the panel as it is now), `nutrition-facts.live` and `nutrition-facts.not_live`; 403 `nutrition-facts.needs_publish`; 422 `nutrition-facts.not_ready` (a field for each thing missing), `nutrition-facts.doesnt_add_up` (both nutrients), `nutrition-facts.unknown_nutrient`, `nutrition-facts.about_not_found`, `nutrition-facts.about_not_allowed`, `nutrition-facts.too_many` and the schema's own.
 - **Public pages:** none. A site's page draws a panel ("Extension points", below).
 - **The admin pages**, under the sidebar's Content: `/admin/nutrition-facts` (every panel, how it stands, search by name, Add a panel) and `/admin/nutrition-facts/:id`, the editor, with the panel as visitors see it beside the form, the kit's unsaved-changes guard and a save conflict that merges two people's numbers row by row.
 - **Table:** `nutrition_facts_panel` (migration `nutrition_facts_0001`, branch `nutrition-facts`).
 - **Permissions:** `nutrition-facts.panel.manage` (admin, editor), every draft; `nutrition-facts.panel.publish`, what's on the site, for owners alone until an owner gives it to a role. Either takes a panel down.
-- **Hooks:** lifecycle (`nutrition-facts.panel`), item references (what a panel is for), the Dashboard's "Needs you", the site's options and the seed (one live panel, its numbers invented and saying so, for the first live thing it finds).
+- **Hooks:** lifecycle (`nutrition-facts.panel`), item references (what a panel is for), the Dashboard's "Needs you", the site's options, versions and the trash (0.1.1, hook 15: `nutrition-facts.panel`, every save of what the editor saves) and the seed (one live panel, its numbers invented and saying so, for the first live thing it finds).
 - **Events, jobs, notifications, search, server copy of its own:** none.
 
 ## Settings and env vars
@@ -51,7 +52,7 @@ Left out, staff choose among everything the modules on offer.
 
 ## Install notes
 
-`mechframe add nutrition-facts` (it needs the kernel's `0.1.0-dev.12`, and no other module), then the migrations. Give `nutrition-facts.panel.publish` to a role if someone besides an owner should put panels live.
+`mechframe add nutrition-facts` (it needs the kernel's `0.1.0-dev.15`, and no other module), then the migrations. Give `nutrition-facts.panel.publish` to a role if someone besides an owner should put panels live.
 
 ## Extension points
 
@@ -74,6 +75,7 @@ Left out, staff choose among everything the modules on offer.
 - Nothing goes in the page's JSON-LD: schema.org has no way to say a number is an estimate.
 - A thing's module that doesn't say when it changed (`Ref.changed`) never flags a panel.
 - A site holds 1,000 panels at most.
+- A version is what the editor saves, so bringing one back never puts a panel up or takes it down.
 
 ## Source and license
 

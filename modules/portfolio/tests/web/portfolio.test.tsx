@@ -410,10 +410,60 @@ describe("Collective › Portfolio", () => {
     expect(screen.getByRole("button", { name: "Unpublish" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Harbour at dusk?" });
+    expect(within(dialog).getByText("It goes from the Art page at once. The piece goes to Trash for 30 days, and can be brought back from there.")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => {
       expect(sent.some((each) => each.method === "DELETE")).toBe(true);
     });
+    expect(await screen.findByText("“Harbour at dusk” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+  });
+
+  it("reads the piece again once a version is back, the edits not saved gone (hook 15)", async () => {
+    const VERSION = "81111111-1111-4111-8111-111111111111";
+    const older = { id: VERSION, number: 1, at: "2026-11-21T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+    let back = false;
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [piece()], next_cursor: null, no_artist: 0 } },
+      [`GET ${ONE}`]: () => ({ status: 200, body: piece(back ? { about: "Before.", version: 4 } : { version: 3 }) }),
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "82222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live: false, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: {
+        status: 200,
+        body: { ...older, live: false, changes: [{ key: "about", label: "About the piece", then: "Before.", now: "Oil on canvas." }] },
+      },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 4, left_out: ["the picture"] } };
+      },
+      [`PATCH ${ONE}`]: { status: 200, body: piece({ about: "After.", version: 5 }) },
+    });
+    renderApp({ path: `/admin/portfolio/${ID}`, modules: [portfolio], session: editor });
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.type(title, " and more");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/is back\. It came back without the picture\.$/)).toBeInTheDocument();
+    const about = screen.getByRole("textbox", { name: "About the piece" });
+    await waitFor(() => {
+      expect(about).toHaveValue("Before.");
+    });
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Harbour at dusk");
+    expect(sent.some((each) => each.method === "PATCH"), "the picker's and History's buttons never send the form").toBe(false);
+
+    await userEvent.clear(about);
+    await userEvent.type(about, "After.");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 4, about: "After." });
   });
 
   it("takes a photo described on the way in, and neither saves the piece nor loses what's typed", async () => {

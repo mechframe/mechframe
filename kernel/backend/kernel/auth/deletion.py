@@ -49,7 +49,7 @@ from sqlalchemy import ColumnElement, delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import Response
 
-from kernel import clock, events, jobs, moderation, privacy
+from kernel import clock, events, jobs, moderation, privacy, revisions
 from kernel.answers import Answer, When, answer
 from kernel.auth import accounts, audit, exports, mails, roles, sessions, tokens
 from kernel.auth.dependencies import require_recent_auth, signed_in, supersede
@@ -220,6 +220,8 @@ async def erase_account(db: AsyncSession, user: User, *, again: bool = False) ->
     await privacy.erase(db, subject)
     ready = await exports.forget(db, user_id)
     await moderation.forget(db, user_id)
+    # After the modules' own part: what they had in the trash, a module can't find.
+    await revisions.forget_person(db, user_id)
     if confirmed:
         # Invites sent to the address: it was theirs (decision 0099).
         await db.execute(

@@ -195,8 +195,9 @@ async def test_the_alt_text_is_trimmed_or_taken_from_the_drawings_title(
     assert (await _draw()).alt == "A test cover"
 
 
-def test_blog_needs_the_media_whose_store_it_calls() -> None:
-    """Codex on #147: media 0.1.3 has neither `public.store` nor `public.storage_on`."""
+def test_blog_needs_the_media_whose_store_and_names_it_calls() -> None:
+    """Codex on #147: media 0.1.3 has neither `public.store` nor `public.storage_on`;
+    and 0.2.14 has no `public.names`, which a post's versions show a cover by."""
     import json
     from pathlib import Path
 
@@ -205,7 +206,8 @@ def test_blog_needs_the_media_whose_store_it_calls() -> None:
     manifest = json.loads((Path(covers.__file__).parents[2] / "module.json").read_text("utf-8"))
     needed = manifest["requires"]["modules"]["media"]
     assert not satisfies("0.1.3", needed)
-    assert satisfies("0.1.4", needed)
+    assert not satisfies("0.2.14", needed)
+    assert satisfies("0.2.15", needed)
 
 
 # --- CodeRabbit on #147 ----------------------------------------------------------------------

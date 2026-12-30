@@ -9,8 +9,8 @@ Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 2 | 2 | 1 | 107 | 0 | 3 | ░░░░░░░░░░ 1% (2 of 115) |
-| Everything | 60 | 2 | 2 | 108 | 0 | 5 | ███░░░░░░░ 33% (60 of 177) |
+| After v1.0 | 3 | 2 | 1 | 106 | 0 | 3 | ░░░░░░░░░░ 2% (3 of 115) |
+| Everything | 61 | 2 | 2 | 107 | 0 | 5 | ███░░░░░░░ 34% (61 of 177) |
 
 ## MechFrame v1.0
 
@@ -172,7 +172,7 @@ The beat store and the apparel designer.
 | Step 7: print on demand, the apparel designer | To do |  |  |  |
 | pages: VybeSite's builder, its sections, designs and layout | To do |  |  | the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md) |
 
-### Care: keep live sites safe · 2 of 3 done
+### Care: keep live sites safe · 3 of 3 done
 
 docs/plans/module-roadmap.md
 
@@ -180,7 +180,7 @@ docs/plans/module-roadmap.md
 | --- | --- | --- | --- | --- |
 | backups | Done | [#335](https://github.com/mechframe/mechframe/pull/335), [#338](https://github.com/mechframe/mechframe/pull/338), [#339](https://github.com/mechframe/mechframe/pull/339) | [0126](decisions/0126-recovery-hook.md), [0127](decisions/0127-backups.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390 |
 | mail-log | Done | [#343](https://github.com/mechframe/mechframe/pull/343), [#344](https://github.com/mechframe/mechframe/pull/344) | [0128](decisions/0128-mail-watch.md) | Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390 |
-| revisions | To do |  |  |  |
+| revisions | Done | [#347](https://github.com/mechframe/mechframe/pull/347), [#349](https://github.com/mechframe/mechframe/pull/349), [#352](https://github.com/mechframe/mechframe/pull/352), [#353](https://github.com/mechframe/mechframe/pull/353), [#354](https://github.com/mechframe/mechframe/pull/354), [#355](https://github.com/mechframe/mechframe/pull/355) | [0134](decisions/0134-versions-and-a-trash.md) | Approved by the owner, 2026-12-29: every save keeps the version before it, and a delete waits 30 days in a trash with Undo. Six PRs: the kernel's part (#347), blog and pages (#349), shop, portfolio and roster (#352), discography and dishes (#353), episodes, swap-picker, nutrition-facts and campaigns (#354), and the module template (#355) |
 
 ### Wave 1: foundations every site uses · 0 of 19 done
 

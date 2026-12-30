@@ -1,5 +1,5 @@
 """The backend tests' own fixtures: the kernel's registries hold episodes'
-type, as an app with episodes on does, for tests that call the service without
+type and its versions, as an app with episodes on does, for tests that call the service without
 an app; the media library's files have addresses; and a made-up `pantry`
 module gives things for an episode to be about, dishes and jars, so these
 tests need no other module."""
@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, lifecycle, options, refs, search, server_copy, storage
+from kernel import audit, lifecycle, options, refs, revisions, search, server_copy, storage
 from kernel.modules import InstalledModule, Manifest
 from kernel.settings import settings
 
@@ -114,10 +114,13 @@ def site_options() -> Iterator[Any]:
 @pytest.fixture(autouse=True)
 def episodes_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     from episodes.lifecycle import PUBLISHABLE
+    from episodes.revisions import REVISIONS
     from episodes.search import SEARCH
 
     monkeypatch.setattr(audit, "_owners", audit._owners | {"episodes", "media"})
     monkeypatch.setattr(lifecycle, "_publishable", {"episodes.episode": PUBLISHABLE[0]})
     monkeypatch.setattr(search, "_sources", {"episodes.episode": SEARCH[0]})
+    monkeypatch.setattr(revisions, "_sources", {"episodes.episode": REVISIONS[0]})
+    monkeypatch.setattr(revisions, "_switches", None)
     monkeypatch.setattr(storage, "public_url", lambda key: f"{FILES}/{key}")
     monkeypatch.setitem(settings.models, server_copy.SECTION, server_copy.SiteSettings)

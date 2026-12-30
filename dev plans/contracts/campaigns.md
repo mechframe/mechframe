@@ -51,7 +51,7 @@ They're edited in the Settings section "Newsletter".
 | `POST /admin/emails/{id}/test` | email.manage | Sends it to the person asking, marked [Test], counted nowhere. `rate_limit("10/1h")` |
 | `POST /admin/emails/{id}/send` `{at?}` | email.manage | Now, or `scheduled` for `at` in the site's time zone. 409 `campaigns.no_address` without the postal address; 409 `campaigns.nobody` with no subscriber. Audited `campaigns.email.sent` or `.scheduled` with the count |
 | `POST /admin/emails/{id}/cancel` | email.manage | Back to a draft while it's `scheduled`; once it's sending, it stops queueing the rest. Audited |
-| `DELETE /admin/emails/{id}` | email.manage | A draft only. 204, audited |
+| `DELETE /admin/emails/{id}` | email.manage | A draft only. 204, audited. Since 0.1.8 it goes to Trash for 30 days, and the editor's History brings an earlier save back (hook 15, `revisions.md`) |
 | `GET /admin/subscribers?status=&cursor=` | subscriber.manage | The Subscribers tab: `{items: [{id, email, name, source, status, since}], next_cursor, counts}` |
 | `POST /admin/subscribers/{id}/set-aside` `{why, detail?}` | subscriber.manage | Sets an address aside by hand: an address that bounced where nothing reads bounces, or one a person asked to stop by other means. Audited |
 | `DELETE /admin/subscribers/{id}` | subscriber.manage | Removes a person who asks to be forgotten, keeping a set-aside row so they're never emailed again. Audited with no address |

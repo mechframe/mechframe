@@ -1,7 +1,7 @@
 {
   "id": "swap-picker",
   "name": "Swap picker",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "status": "experimental",
   "category": "content",
   "summary": "A section where a visitor picks a base or a swap; its picture, color, words and allergen line change with it.",
@@ -16,9 +16,9 @@
     "It's a dish's own versions, on that dish's page: use dishes"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.12",
+    "kernel": "^0.1.0-dev.15",
     "modules": {
-      "media": ">=0.1.4 <0.3"
+      "media": ">=0.2.15 <0.3"
     }
   },
   "conflicts": [],
@@ -71,7 +71,8 @@
       "label": "Swap picker",
       "lifecycle": true,
       "search": false,
-      "taxonomy": []
+      "taxonomy": [],
+      "revisions": true
     }
   ],
   "data_hooks": {

@@ -71,7 +71,7 @@ Refusals: 409 `episodes.changed` and `episodes.slug_taken`; 422 `episodes.not_yo
 
 **Admin screens**, one column at 390 px, under the sidebar's Content:
 - **`/admin/episodes`:** each episode's picture, title, date, what it's about and a pill (Draft or Scheduled; none when live). Search, and Add an episode.
-- **`/admin/episodes/<id>`:** YouTube link (the line under it says what it found: "A video on YouTube"), Title, Date, Summary, About (pick a thing, or Clear), Picture, Address; then Save, Publish or Schedule, View on the site, Unpublish and Delete, with the kit's unsaved-changes guard and save conflict. A thing that's gone or hidden says so beside its name.
+- **`/admin/episodes/<id>`:** YouTube link (the line under it says what it found: "A video on YouTube"), Title, Date, Summary, About (pick a thing, or Clear), Picture, Address; then Save, Publish or Schedule, View on the site, Unpublish and Delete, with the kit's unsaved-changes guard and save conflict. A thing that's gone or hidden says so beside its name. Since 0.1.2, History brings an earlier save back and Delete goes to Trash for 30 days (hook 15, `revisions.md`).
 
 ## 3. Data
 

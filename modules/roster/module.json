@@ -1,7 +1,7 @@
 {
   "id": "roster",
   "name": "Roster",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "status": "experimental",
   "category": "community",
   "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
@@ -15,9 +15,9 @@
     "It's a single artist with one about page; use pages"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.2",
+    "kernel": "^0.1.0-dev.15",
     "modules": {
-      "media": ">=0.1.4 <0.3"
+      "media": ">=0.2.15 <0.3"
     }
   },
   "conflicts": [],
@@ -118,7 +118,8 @@
       "search": true,
       "taxonomy": [
         "roster_discipline"
-      ]
+      ],
+      "revisions": true
     }
   ],
   "data_hooks": {

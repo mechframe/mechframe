@@ -21,14 +21,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem, load_module, privacy, refs, server_copy
 
-from ..conftest import make_image, make_person, make_role, new_discipline, slug
+from ..conftest import STAFF, make_image, make_person, make_role, new_discipline, slug
 from .conftest import Things
 
 pytestmark = pytest.mark.db
 
 (MEMBERS,) = roster_refs.REFS
 (ACCOUNT_PAGES,) = roster_refs.PAGES
-STAFF = uuid.UUID("00000000-0000-0000-0000-00000000aaaa")
 
 
 async def _profile(db: AsyncSession, *, shown: bool = True, **fields: Any) -> Profile:

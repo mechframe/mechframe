@@ -48,16 +48,23 @@ def master(seconds: float = 3.0, rate: int = 44100, channels: int = 2, fmt: str 
     return out.getvalue()
 
 
-async def make_person(db: AsyncSession) -> uuid.UUID:
-    """An account, committed: whose upload a ticket is."""
+async def make_person(
+    db: AsyncSession, name: str = "An editor", *, role: str | None = None
+) -> uuid.UUID:
+    """An account, committed: whose upload a ticket is, or who saved a version."""
     person = uuid.uuid4()
     await db.execute(
         text(
             "INSERT INTO auth_user (id, email, email_normal, display_name) "
-            "VALUES (:id, :email, :email, 'An editor')"
+            "VALUES (:id, :email, :email, :name)"
         ),
-        {"id": person, "email": f"music-{person.hex[:12]}@example.test"},
+        {"id": person, "email": f"music-{person.hex[:12]}@example.test", "name": name},
     )
+    if role is not None:
+        await db.execute(
+            text("INSERT INTO auth_user_role (user_id, role_id) VALUES (:id, :role)"),
+            {"id": person, "role": role},
+        )
     await db.commit()
     return person
 

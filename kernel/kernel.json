@@ -1,6 +1,6 @@
 {
   "id": "kernel",
-  "version": "0.1.0-dev.14",
+  "version": "0.1.0-dev.15",
   "spec": "1.9",
   "status": "experimental",
   "services": [
@@ -225,6 +225,11 @@
     {
       "path": "/admin/moderation/log",
       "title": "Moderation log",
+      "access": "admin"
+    },
+    {
+      "path": "/admin/trash",
+      "title": "Trash",
       "access": "admin"
     },
     {

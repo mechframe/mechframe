@@ -4,9 +4,10 @@
 // the account linked to it and whether it shows on the Collective page and the
 // homepage ring. A member holding `roster.profile.edit` changes their own photo,
 // line, disciplines, bio, links and work, and sees the rest without changing it
-// (decision 0076). A save someone else got to first asks which to keep (the
-// kit's SaveConflict); leaving with changes asks first (portfolio's editor is
-// the pattern), and the editor has its own address for that.
+// (decision 0076). History brings an earlier save back, and Delete goes to Trash
+// (hook 15). A save someone else got to first asks which to keep (the kit's
+// SaveConflict); leaving with changes asks first (portfolio's editor is the
+// pattern), and the editor has its own address for that.
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -19,6 +20,7 @@ import {
   Chip,
   Dialog,
   Field,
+  History,
   Input,
   LoadError,
   SaveConflict,
@@ -30,6 +32,7 @@ import {
   failureWords,
   useSession,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   type SettingsConflict,
 } from "@/kernel";
@@ -99,6 +102,7 @@ function Editor({ profile, disciplines, manages, count }: EditorProps) {
   const id = useId();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const navigate = useNavigate();
   const accounts = useApiQuery("get", ACCOUNTS, {}, { enabled: manages });
   const [saved, setSaved] = useState<AdminProfile>(profile);
@@ -203,13 +207,26 @@ function Editor({ profile, disciplines, manages, count }: EditorProps) {
     }
   }
 
+  /** A version from the profile's History is back: every field as the server has it now. */
+  async function reread() {
+    const { data } = await api.GET(ONE, { params: { path: { profile_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the profile.");
+    queryClient.setQueryData(["get", ONE, { params: { path: { profile_id: data.id } } }], data);
+    setSaved(data);
+    setForm(formOf(data));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+    void refresh();
+  }
+
   async function remove() {
     await api.DELETE(ONE, { params: { path: { profile_id: saved.id } } });
     queryClient.removeQueries({ queryKey: ["get", ONE, { params: { path: { profile_id: saved.id } } }] });
     await refresh();
     guard.release();
     setDeleting(false);
-    toast({ tone: "success", text: `${saved.name} is deleted.` });
+    trashed({ type: "roster.profile", id: saved.id, title: saved.name });
     void navigate("/admin/roster");
   }
 
@@ -235,6 +252,7 @@ function Editor({ profile, disciplines, manages, count }: EditorProps) {
       lead={where}
       actions={
         <>
+          <History type="roster.profile" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} />
           {saved.path ? (
             <a className={buttonClass({})} href={saved.path} target="_blank" rel="noreferrer">
               View profile
@@ -489,7 +507,10 @@ function Editor({ profile, disciplines, manages, count }: EditorProps) {
             setDeleting(false);
           }}
         >
-          <p className="mf-dialog-lead">Their page goes from the site, and from here. This can&rsquo;t be undone.</p>
+          <p className="mf-dialog-lead">
+            {saved.shown ? "Their page goes from the site at once. " : ""}
+            The profile goes to Trash for 30 days, and can be brought back from there.
+          </p>
           <div className="mf-dialog-actions">
             <Button
               onClick={() => {

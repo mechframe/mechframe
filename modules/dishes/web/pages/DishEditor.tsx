@@ -3,9 +3,10 @@
 // on the home page, then the sign-off. One column on a phone, with Save on the
 // kit's bar at the window's foot while there's something to save. What a
 // published dish says is changed only by someone who may sign it off, and
-// everyone else reads it here and is told why. A save someone else got to first
-// asks which to keep (the kit's SaveConflict); leaving with changes asks first
-// (roster's editor is the pattern).
+// everyone else reads it here and is told why. History brings an earlier save back,
+// and Delete goes to Trash (hook 15). A save someone else got to first asks which to
+// keep (the kit's SaveConflict); leaving with changes asks first (roster's editor is
+// the pattern).
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -18,6 +19,7 @@ import {
   Card,
   Dialog,
   Field,
+  History,
   Input,
   LoadError,
   SaveBar,
@@ -28,6 +30,7 @@ import {
   failureWords,
   useSession,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   type SettingsConflict,
 } from "@/kernel";
@@ -69,6 +72,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
   const id = useId();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const navigate = useNavigate();
   const [saved, setSaved] = useState<AdminDish>(dish);
   const [form, setForm] = useState<Form>(() => formOf(dish));
@@ -111,6 +115,17 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
     queryClient.setQueryData(["get", ONE, { params: { path: { dish_id: data.id } } }], data);
     setSaved(data);
     void refresh();
+  }
+
+  /** A version from the dish's History is back: every field as the server has it now. */
+  async function reread() {
+    const { data } = await api.GET(ONE, { params: { path: { dish_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the dish.");
+    keep(data);
+    setForm(formOf(data));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
   }
 
   /**
@@ -166,11 +181,12 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
     }
   }
 
-  async function act<T>(what: () => Promise<T>, done: string | ((answer: T) => string)) {
+  /** `what`, then its note; none where `what` says what happened itself. */
+  async function act<T>(what: () => Promise<T>, done?: string | ((answer: T) => string)) {
     setBusy(true);
     try {
       const answer = await what();
-      toast({ tone: "success", text: typeof done === "string" ? done : done(answer) });
+      if (done !== undefined) toast({ tone: "success", text: typeof done === "string" ? done : done(answer) });
     } catch (error) {
       setRefused(error);
       if (!(error instanceof ApiProblem && error.code === "dishes.changed" && error.extra.dish !== undefined && dirty)) {
@@ -217,6 +233,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
     await refresh();
     guard.release();
     setDeleting(false);
+    trashed({ type: "dishes.dish", id: saved.id, title: saved.name });
     void navigate(ADMIN);
   }
 
@@ -241,6 +258,14 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
       crumb={saved.name}
       title={saved.name}
       lead={live ? `On the site at ${dishPath(saved.slug)}.` : "A draft: nobody sees it until it's marked as perfected."}
+      actions={
+        manages ? (
+          // Under the editor's own class: its buttons, and its dialogs', are a thumb's size on a phone.
+          <div className="mf-dishes">
+            <History type="dishes.dish" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} />
+          </div>
+        ) : undefined
+      }
     >
       <div className="mf-dishes mf-dishes-editor">
         {!edits ? (
@@ -453,7 +478,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
               setDeleting(false);
             }}
           >
-            <p className="mf-dialog-lead">Its words, parts and versions go for good. Its photos stay in the media library.</p>
+            <p className="mf-dialog-lead">The dish goes to Trash for 30 days with its parts and versions, and can be brought back from there.</p>
             <div className="mf-dialog-actions">
               <Button
                 onClick={() => {
@@ -462,7 +487,7 @@ function Editor({ dish, choices, manages, signs }: { dish: AdminDish; choices: C
               >
                 Keep it
               </Button>
-              <Button variant="primary" disabled={busy} onClick={() => void act(remove, `${saved.name} is deleted.`)}>
+              <Button variant="primary" disabled={busy} onClick={() => void act(remove)}>
                 Delete
               </Button>
             </div>

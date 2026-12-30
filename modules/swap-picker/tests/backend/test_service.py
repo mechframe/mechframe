@@ -423,7 +423,7 @@ async def test_a_photo_answers_a_renders_shape_and_the_library_knows_its_use(
     await service.save(db, place, body(*choices, version=picker.version), by=by, publishes=False)
     assert await used() == {image}
     await service.remove(db, place, by=by)
-    assert await used() == set()
+    assert await used() == {image}  # until it's gone from the trash (test_revisions.py)
 
 
 # --- the dish a choice is ------------------------------------------------------------------------

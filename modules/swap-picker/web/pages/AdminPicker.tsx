@@ -4,12 +4,14 @@
 // at the window's foot while there's something to save. A live one is changed
 // only by someone who may put one live, and everyone else reads it here and is
 // told why. When a dish a choice is has changed since the picker was last
-// approved, it says so, with "It's still right". A save someone else got to
-// first asks which to keep (the kit's SaveConflict); leaving with changes asks
-// first (dishes' editor is the pattern).
+// approved, it says so, with "It's still right". History brings an earlier save
+// back, and Delete goes to Trash (hook 15), whose links know the picker by its
+// id: that address goes on to its place's. A save someone else got to first asks
+// which to keep (the kit's SaveConflict); leaving with changes asks first
+// (dishes' editor is the pattern).
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
-import { useParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
 
 import {
   AdminPage,
@@ -19,6 +21,7 @@ import {
   Card,
   Dialog,
   Field,
+  History,
   Input,
   LoadError,
   SaveBar,
@@ -28,11 +31,12 @@ import {
   failureWords,
   useSession,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   type SettingsConflict,
 } from "@/kernel";
 
-import { ABOUT, GO_LIVE, LIST, MANAGE, ONE, PUBLIC_ONE, PUBLISH, STILL_RIGHT, TAKE_DOWN, api, useApiQuery, type AdminPicker, type AdminPickers, type PickerPlace, type SwapThingType } from "../api";
+import { ABOUT, ADMIN, GO_LIVE, LIST, MANAGE, ONE, PUBLIC_ONE, PUBLISH, STILL_RIGHT, TAKE_DOWN, api, editorPath, useApiQuery, type AdminPicker, type AdminPickers, type PickerPlace, type SwapThingType } from "../api";
 import { Choices } from "../components/Choices";
 import { GoLive } from "../components/GoLive";
 import {
@@ -71,6 +75,8 @@ function Editor({ at, offers, types, manages, publishes }: EditorProps) {
   const { place } = at;
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
+  const navigate = useNavigate();
   const [saved, setSaved] = useState<AdminPicker | null>(at.picker);
   const [form, setForm] = useState<Form>(() => formOf(at.picker));
   // The fields as they stand now, for an answer that lands after more typing.
@@ -172,11 +178,11 @@ function Editor({ at, offers, types, manages, publishes }: EditorProps) {
     }
   }
 
-  async function act<T>(what: () => Promise<T>, done: string | ((answer: T) => string)) {
+  async function act<T>(what: () => Promise<T>, done?: string | ((answer: T) => string)) {
     setBusy(true);
     try {
       const answer = await what();
-      toast({ tone: "success", text: typeof done === "string" ? done : done(answer) });
+      if (done !== undefined) toast({ tone: "success", text: typeof done === "string" ? done : done(answer) });
     } catch (error) {
       // SaveConflict asks about this one itself.
       if (!(error instanceof ApiProblem && error.code === "swap-picker.changed" && dirty)) {
@@ -218,12 +224,24 @@ function Editor({ at, offers, types, manages, publishes }: EditorProps) {
     keep(data);
   }
 
-  async function remove() {
-    await api.DELETE(ONE, { params: { path: { place } } });
-    keep(null);
-    setForm(formOf(null));
+  /** A version from the picker's History is back: every field as the server has it now. */
+  async function reread() {
+    const { data } = await api.GET(LIST);
+    const now = data?.places.find((each) => each.place === place)?.picker;
+    if (!now) throw new Error("The site answered without the picker.");
+    keep(now);
+    setForm(formOf(now));
     setWrong(NO_PROBLEMS);
+    setConflict(null);
+  }
+
+  async function remove(now: AdminPicker) {
+    await api.DELETE(ONE, { params: { path: { place } } });
+    guard.release();
     setDeleting(false);
+    keep(null);
+    trashed({ type: "swap-picker.picker", id: now.id, title: at.name });
+    void navigate(ADMIN);
   }
 
   const guard = useUnsavedGuard(dirty, async () => {
@@ -236,7 +254,20 @@ function Editor({ at, offers, types, manages, publishes }: EditorProps) {
   });
 
   return (
-    <AdminPage page="Swap picker" crumb={at.name} title={at.name} lead={at.where === null ? "No page of the site has this place any more." : `On ${at.where}.`}>
+    <AdminPage
+      page="Swap picker"
+      crumb={at.name}
+      title={at.name}
+      lead={at.where === null ? "No page of the site has this place any more." : `On ${at.where}.`}
+      actions={
+        manages && saved ? (
+          // Under the editor's own class: its buttons, and its dialogs', are a thumb's size on a phone.
+          <div className="mf-swap-admin">
+            <History type="swap-picker.picker" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} />
+          </div>
+        ) : undefined
+      }
+    >
       <div className="mf-swap-admin mf-swap-editor">
         {!named ? (
           <Attention tone="warning" what="The site's code no longer has this place" why={live ? "Nobody sees this picker. Take it down, then delete it." : "Nobody can see this picker. Delete it, or have the site's code name its place again."} />
@@ -384,7 +415,7 @@ function Editor({ at, offers, types, manages, publishes }: EditorProps) {
             }}
           />
         ) : null}
-        {deleting ? (
+        {deleting && saved ? (
           <Dialog
             title={`Delete the picker in ${at.name}?`}
             onClose={() => {
@@ -392,7 +423,7 @@ function Editor({ at, offers, types, manages, publishes }: EditorProps) {
             }}
             returnTo={words}
           >
-            <p className="mf-dialog-lead">Its words and choices go for good, and the place is empty again. Its photos stay in the media library.</p>
+            <p className="mf-dialog-lead">The place is empty again. The picker goes to Trash for 30 days with its choices, and can be brought back from there.</p>
             <div className="mf-dialog-actions">
               <Button
                 onClick={() => {
@@ -401,7 +432,7 @@ function Editor({ at, offers, types, manages, publishes }: EditorProps) {
               >
                 Keep it
               </Button>
-              <Button variant="primary" disabled={busy} onClick={() => void act(remove, "The picker is deleted.")}>
+              <Button variant="primary" disabled={busy} onClick={() => void act(() => remove(saved))}>
                 Delete
               </Button>
             </div>
@@ -421,14 +452,18 @@ export default function AdminPickerPage() {
   const pickers = useApiQuery("get", LIST);
   const things = useApiQuery("get", ABOUT, {}, { enabled: manages });
   const at = pickers.data?.places.find((each) => each.place === place);
-  if (pickers.error || (pickers.data && !at)) {
+  // The trash's Open and a version's own links know a picker by its id.
+  const moved = at ? undefined : pickers.data?.places.find((each) => each.picker?.id === place);
+  if (pickers.error || (pickers.data && !at && !moved)) {
     return (
       <AdminPage page="Swap picker" title="Swap picker">
         {pickers.error ? <LoadError what="The picker" error={pickers.error} onRetry={() => void pickers.refetch()} /> : <p>The site has no place of that name for a picker.</p>}
       </AdminPage>
     );
   }
-  if (!pickers.data || !at) return null;
+  if (!pickers.data) return null;
+  if (moved) return <Navigate to={editorPath(moved.place)} replace />;
+  if (!at) return null;
   // Without the types a choice links to nothing new; everything else still works.
   return <Editor key={place} at={at} offers={pickers.data} types={things.data?.types ?? []} manages={manages} publishes={can(PUBLISH)} />;
 }

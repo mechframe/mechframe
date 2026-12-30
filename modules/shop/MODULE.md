@@ -4,7 +4,7 @@ Sells things: products with variants and stock, paid on Stripe's page through pa
 
 ## What it does
 
-**Products.** A product has a title, a line, words in Markdown, pictures from the media library, a category and tags, and one to 50 variants. A variant has a label, a price in minor units, its stock (none set: unlimited), whether it's a pre-order, whether it ships, and what it delivers once paid. A limit set on a variant with none counts the checkouts under way as holds, and can't go below them. A product is a draft, scheduled or live, as every publishable thing is; a live one is at `<the shop's path>/product/<slug>`. A product may be about another module's thing (the release behind "Listen first", a painting in portfolio), and a site lists "in the shop" beside it with `?about=<type>:<id>`.
+**Products.** A product has a title, a line, words in Markdown, pictures from the media library, a category and tags, and one to 50 variants. A variant has a label, a price in minor units, its stock (none set: unlimited), whether it's a pre-order, whether it ships, and what it delivers once paid. A limit set on a variant with none counts the checkouts under way as holds, and can't go below them. A product is a draft, scheduled or live, as every publishable thing is; a live one is at `<the shop's path>/product/<slug>`. A product may be about another module's thing (the release behind "Listen first", a painting in portfolio), and a site lists "in the shop" beside it with `?about=<type>:<id>`. The editor's History (0.1.13) lists the last 50 saves and brings one back, never the stock, and a deleted product waits in Trash for 30 days: both through the kernel's hook 15.
 
 **Delivers.** A variant may deliver things of another module's (downloads' files now; licensing's and print-on-demand's later) without shop importing it: Delivers offers only the types of modules that hear `shop.order.paid` (the kernel's `events.listeners`), and that module acts on the event. Ten things a variant at most.
 
@@ -37,10 +37,10 @@ Sells things: products with variants and stock, paid on Stripe's page through pa
 - **Events:** emits `shop.order.paid` (v1 `{order_id, number, user_id, email, name, lines: [{line_id, title, quantity, delivers}]}`) and `shop.order.refunded` (v1 `{order_id, line_ids}`); listens to `payments.checkout.completed`, `.expired` and `payments.refund.issued`.
 - **Email:** `shop.receipt`, `shop.shipped`, and `shop.order_paid`, the notice to holders of `shop.order.manage`.
 - **Dashboard:** the item `shop.to_ship` ("2 orders are waiting to ship"); the setup steps `shop.product` and `shop.publish`.
-- **Hooks:** lifecycle (`shop.product`), taxonomy (`shop_category`, `shop_tag`), search, hook 11's `USES` ("<product> in the shop", "Sold as <product>"), server copy, and the site's options (`SITE_OPTIONS`).
+- **Hooks:** lifecycle (`shop.product`), taxonomy (`shop_category`, `shop_tag`), search, hook 11's `USES` ("<product> in the shop", "Sold as <product>"), server copy, the site's options (`SITE_OPTIONS`), and versions and the trash (0.1.13, hook 15: `shop.product`, every save of what the editor saves, prices included and stock left out, for staff holding `shop.product.manage`; a deleted product held for 30 days with its variants, their stock and its pictures).
 - **Web:**
   - **Marketplace › Products** (`/admin/shop/products`, `shop.product.manage`), drawn to VM Website's AdminProducts board: the note while the Marketplace isn't open, the chips by category, and the table with each product's picture, category, who handles it, price, stock and state.
-  - **The product editor** (`/admin/shop/products/<id>`, `/new` for a new one), drawn on the kit as blog's post editor is (no board draws it): title, one line, the description in Markdown with its Preview, the variants (price, stock, Ships, Pre-order, Delivers), Publish and Unpublish, Delete (refused while orders name it), the address, category and tags (new ones made with the words typed, for someone holding `kernel.taxonomy.manage`), the pictures from media's picker, and About. A save someone else got to first asks which to keep.
+  - **The product editor** (`/admin/shop/products/<id>`, `/new` for a new one), drawn on the kit as blog's post editor is (no board draws it): title, one line, the description in Markdown with its Preview, the variants (price, stock, Ships, Pre-order, Delivers), Publish and Unpublish, Delete (to Trash; refused while orders name it), the address, category and tags (new ones made with the words typed, for someone holding `kernel.taxonomy.manage`), the pictures from media's picker, and About. A save someone else got to first asks which to keep. History, beside Save, lists earlier versions.
   - **Marketplace › Orders** (`/admin/shop/orders`, `shop.order.manage`), drawn to the AdminOrders board: "2 orders are waiting to ship" with Ship the oldest, a search, the chips All, To ship, Shipped, Digital and Refunded, the table, and the order chosen beside it at `/admin/shop/orders/<id>`: ship with a tracking number, refund before shipping (asked first), resend the receipt, and other modules' actions on an order with nothing to ship (the kernel's slot `shop.order.actions`, decision 0089: downloads' "Resend download links"). Export saves what the view shows as CSV. The shipping rates are folded under the list (no board draws them).
   - `public.ts`: `useShopStatus`, `useProducts`, `useProduct`, `useCategories`, `useCart`, `useQuote`, `useCheckout`, `useBackFromCheckout`, `useMyOrders`, `useOrderView`, with `money`, `productPath` and the answers' types.
 - **Permissions:** `shop.product.manage` (admin, editor), `shop.order.manage` (admin).
@@ -54,7 +54,7 @@ None. The money settings (currency, Stripe Tax, the seller's details, the Open s
 
 ## Install notes
 
-`mechframe add shop` (it adds payments and media). Connect Stripe on Payments first. Then set the shipping rates, add a product and publish it, make the owner's order that checks it (a test order; with a live key, a real one), and open the Marketplace on Payments. The site draws its own shop, product, cart and thank-you pages from `@/modules/shop/public`.
+`mechframe add shop` (it adds payments and media, 0.2.15 or later, since a product's versions name its pictures with `names`). Connect Stripe on Payments first. Then set the shipping rates, add a product and publish it, make the owner's order that checks it (a test order; with a live key, a real one), and open the Marketplace on Payments. The site draws its own shop, product, cart and thank-you pages from `@/modules/shop/public`.
 
 The rates are under Marketplace › Orders, Shipping rates; Add product on Marketplace › Products makes the first product, and Publish puts it in the shop.
 
@@ -67,6 +67,7 @@ The rates are under Marketplace › Orders, Shipping rates; Add product on Marke
 ## Known limits
 
 - The board's Import (WooCommerce) isn't built (the contract's §6). A product isn't scheduled from its editor: Publish is now.
+- A version is what the editor saves, so bringing one back never puts a product on sale or takes it off, and brings its prices back with it: History shows them before it does. A variant taken off and brought back has no stock until staff set it.
 - Refunds are of the whole order, before it ships. No discounts, gift cards or tips; no weight- or carrier-priced shipping; no cart on the server.
 - Every currency payments offers has two decimals; `money` assumes it.
 - Erasure finds a person's orders by their account and address. A guest's checkout still pending has neither until Stripe's notice names the buyer, so once paid it's kept as a guest's order, with what its receipt and shipping need.

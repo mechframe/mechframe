@@ -1124,6 +1124,7 @@ def test_create_worker_builds_what_create_app_would() -> None:
         "kernel.prune_exports",
         "kernel.prune_uploads",
         "kernel.prune_invites",
+        "kernel.empty_trash",
     } == (worker.names)
     assert (worker.concurrency, worker.poll, worker.drain) == (7, 0.5, 20.0)
 

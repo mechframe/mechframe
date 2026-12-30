@@ -1,5 +1,5 @@
 """The backend tests' own fixtures: the kernel's registries know dishes as an
-app with it on does, for tests that call the service without an app; the
+app with it on does, its versions with it, for tests that call the service without an app; the
 site's code gives it two renders, a colour and two home page places; the
 media library's files have addresses; and events said are kept for the test
 to read. The contract suite, which runs the app, never has them."""
@@ -12,10 +12,10 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, events, lifecycle, refs, search, server_copy, storage
+from kernel import audit, events, lifecycle, refs, revisions, search, server_copy, storage
 from kernel.settings import settings
 
-from ..conftest import make_image, make_person, slug
+from ..conftest import make_image, make_person, make_role, slug
 
 FILES = "https://files.dishes.test"
 
@@ -39,6 +39,7 @@ def dishes_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     from dishes.lifecycle import PUBLISHABLE
     from dishes.options import Color, Options, Place, Render
     from dishes.refs import REFS
+    from dishes.revisions import REVISIONS
     from dishes.search import SEARCH
 
     given = Options(
@@ -63,6 +64,8 @@ def dishes_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(search, "_sources", {"dishes.dish": SEARCH[0]})
     monkeypatch.setattr(refs, "_sources", {each.type: each for each in REFS})
     monkeypatch.setattr(refs, "_switches", None)
+    monkeypatch.setattr(revisions, "_sources", {each.type: each for each in REVISIONS})
+    monkeypatch.setattr(revisions, "_switches", None)
     monkeypatch.setattr(storage, "public_url", lambda key: f"{FILES}/{key}")
     monkeypatch.setitem(settings.models, server_copy.SECTION, server_copy.SiteSettings)
 
@@ -101,4 +104,4 @@ async def new_dish(
     return dish
 
 
-__all__ = ["FILES", "READY", "make_image", "make_person", "new_dish", "slug"]
+__all__ = ["FILES", "READY", "make_image", "make_person", "make_role", "new_dish", "slug"]

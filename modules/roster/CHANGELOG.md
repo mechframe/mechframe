@@ -1,5 +1,14 @@
 # Changelog: roster
 
+## 0.1.6
+
+- Added: **History** in a profile's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through roster's own save, so it's checked as any save is and can itself be undone. What can't come (an address another member took, a photo, a discipline or a thing of their work that's gone, an account that's somebody else's now) leaves the profile as it is now there, and the note names it. A member sees and brings back versions of their own profile; the name, the address, the badge, the account and the ring stay as staff left them. Showing and hiding a page is never part of a version.
+- Changed: a deleted profile goes to **Trash** for 30 days, and its delete dialog says so. The note after it has Undo. Restored, it's hidden, with its address, the addresses that led to it, its photo, its work, its account and its place in the order.
+- Changed: `roster.profile.deleted` goes out once a deleted profile is gone for good, 30 days later or at Delete forever, not at the delete. So a name in the credits linked to a member stays linked if the profile comes back; until then the Credits board says the member is gone.
+- Changed: a deleted profile's photo stays "Used in" that profile until then, so the library keeps the picture.
+- It requires the kernel `^0.1.0-dev.15` and media `>=0.2.15`: run `mechframe upgrade kernel`, then upgrade media, first. No migration, and no route or answer of roster's own changes.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.5
 
 - Changed (decision 0105, `dev plans/contracts/kernel-people.md`): accounts' names and who may edit a profile are read through the kernel's public `kernel.people`, not the kernel's own account and role tables, so the kernel may change them without breaking this module. It requires the kernel `^0.1.0-dev.2`, the first build with `kernel.people`: run `mechframe upgrade kernel` first. No answer changes.

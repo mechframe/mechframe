@@ -55,13 +55,13 @@ An upload over 64 MB (the kernel's route ceiling, decision 0054) answers 413 `di
 **Events:**
 - `discography.release.published` `{release_id, slug, title, kind, path}`: once a release, the first time it goes live, as blog's is.
 - `discography.release.changed` `{release_id}`: a live release or one of its tracks was saved (for the homepage's cache).
-- `discography.release.deleted` `{release_id, track_ids}`.
+- `discography.release.deleted` `{release_id, track_ids}`: once it's gone for good, since 0.1.12 (hook 15, `revisions.md`): a deleted release waits in the trash for 30 days first.
 - `discography.track.processed` `{track_id, release_id, duration_ms}`.
-- `discography.track.deleted` `{track_id, release_id}`.
+- `discography.track.deleted` `{track_id, release_id}`: the same, for a track deleted by itself.
 
 The scaffold's `album.*` and `track.published` events are gone (§8, 5a).
 
-**Hooks** (§8, 4): lifecycle, search, seed, server copy, dashboard; no export or erase.
+**Hooks** (§8, 4): lifecycle, search, seed, server copy, dashboard, and since 0.1.12 versions and the trash (hook 15, `revisions.md`) for releases and tracks; no export or erase.
 
 ## 3. Data
 

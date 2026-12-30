@@ -1,0 +1,132 @@
+/*
+ * An editor's versions (`<History>`, decision 0134), on the theme's tokens
+ * alone. A change is never said by its colour only: what would go is struck
+ * through, what would come back underlined, and each is said in words too.
+ */
+@layer mf.base, mf.kit;
+
+@layer mf.kit {
+  .mf-versions-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--mf-color-border);
+    border-radius: var(--mf-radius-card);
+    overflow: hidden;
+    list-style: none;
+  }
+
+  .mf-versions-list > li + li {
+    border-top: 1px solid var(--mf-color-border);
+  }
+
+  .mf-versions-row {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 0;
+    background: transparent;
+    color: var(--mf-color-text);
+    font: var(--mf-type-small);
+    text-align: start;
+  }
+
+  .mf-versions-row--opens {
+    cursor: pointer;
+  }
+
+  .mf-versions-row--opens:hover {
+    background: var(--mf-color-surface);
+  }
+
+  .mf-versions-row .mf-icon {
+    flex: none;
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-versions-row-words {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .mf-versions-when {
+    font-weight: 600;
+    color: var(--mf-color-text-strong);
+  }
+
+  .mf-versions-who {
+    color: var(--mf-color-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .mf-versions-quiet {
+    margin: 0;
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-versions-change {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+
+  .mf-versions-field {
+    margin: 0;
+    font: var(--mf-type-small);
+    font-weight: 600;
+    color: var(--mf-color-text-muted);
+  }
+
+  /* As it was typed: its lines and spaces are part of what differs. */
+  .mf-versions-words {
+    margin: 0;
+    color: var(--mf-color-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .mf-versions-goes,
+  .mf-versions-comes {
+    padding: 0.0625rem 0.125rem;
+    border-radius: 0.1875rem;
+    color: var(--mf-color-text-strong);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .mf-versions-goes {
+    background: color-mix(in srgb, var(--mf-color-danger) 18%, transparent);
+    text-decoration: line-through;
+  }
+
+  .mf-versions-comes {
+    background: color-mix(in srgb, var(--mf-color-success) 18%, transparent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .mf-versions-skipped {
+    color: var(--mf-color-text-muted);
+  }
+
+  /* The way to bring it back stays in reach under a long text, over the dialog's own padding. */
+  .mf-versions-foot {
+    position: sticky;
+    bottom: -1.375rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0 -1.375rem -1.375rem;
+    padding: 0.875rem 1.375rem 1.375rem;
+    border-top: 1px solid var(--mf-color-border);
+    background: var(--mf-color-surface-raised);
+  }
+}

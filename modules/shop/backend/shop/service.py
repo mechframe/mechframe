@@ -8,7 +8,10 @@ checkouts hold. A variant that doesn't ship sells one at a time. What a
 variant delivers must be a thing of a module that hears `shop.order.paid`
 (`events.listeners`), so shop imports none of them. A variant sold in an
 order kept can't be taken off its product, and a product an order names
-can't be deleted: unpublish it, or set the stock to 0.
+can't be deleted: unpublish it, or set the stock to 0. Every save keeps the
+version before it, and a delete goes to the trash (hook 15, `shop.revisions`):
+`kernel.revisions` is told in each one's own transaction, once it holds the
+product's row.
 
 **The cart** lives in the browser. `quote` prices it from the rows as they
 are now; `checkout` does the same, then in one transaction holds the stock
@@ -38,6 +41,7 @@ import secrets
 import unicodedata
 import uuid
 from collections.abc import Iterable, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -60,6 +64,7 @@ from kernel import (
     markdown,
     notifications,
     refs,
+    revisions,
     search,
     setup,
     taxonomy,
@@ -182,11 +187,16 @@ def _taken(slug: str) -> Problem:
     )
 
 
-async def _free(db: AsyncSession, slug: str, product_id: uuid.UUID | None) -> None:
-    other = await db.scalar(
+async def taken_by(db: AsyncSession, slug: str, product_id: uuid.UUID | None) -> uuid.UUID | None:
+    """The other product at `slug`, if there is one."""
+    found: uuid.UUID | None = await db.scalar(
         select(Product.id).where(Product.slug == slug, Product.id != product_id)
     )
-    if other is not None:
+    return found
+
+
+async def _free(db: AsyncSession, slug: str, product_id: uuid.UUID | None) -> None:
+    if await taken_by(db, slug, product_id) is not None:
         raise _taken(slug)
 
 
@@ -217,9 +227,7 @@ def picture_of(picture: media.Picture | None) -> dict[str, Any] | None:
     }
 
 
-async def _image_ids(
-    db: AsyncSession, ids: Sequence[uuid.UUID]
-) -> dict[uuid.UUID, list[uuid.UUID]]:
+async def image_ids(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
     found: dict[uuid.UUID, list[uuid.UUID]] = {each: [] for each in ids}
     if not ids:
         return found
@@ -237,7 +245,7 @@ async def _pictures(
     db: AsyncSession, ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, list[dict[str, Any]]]:
     """Each product's pictures in order, those the library still has."""
-    held = await _image_ids(db, ids)
+    held = await image_ids(db, ids)
     shown = await media.pictures(db, [image for images in held.values() for image in images])
     return {
         product: [
@@ -255,7 +263,7 @@ async def _check_images(db: AsyncSession, sent: Sequence[str]) -> list[uuid.UUID
     return ids
 
 
-async def _place_images(db: AsyncSession, product: Product, images: Sequence[uuid.UUID]) -> None:
+async def place_images(db: AsyncSession, product: Product, images: Sequence[uuid.UUID]) -> None:
     await db.execute(delete(ProductImage).where(ProductImage.product_id == product.id))
     for position, image in enumerate(images):
         db.add(ProductImage(product_id=product.id, image_id=image, position=position))
@@ -314,7 +322,7 @@ def _thing(ref: refs.Ref, kind: str) -> dict[str, Any]:
     }
 
 
-async def _found(
+async def things_found(
     db: AsyncSession, wanted: Iterable[tuple[str, uuid.UUID]], *, pin: bool = False
 ) -> dict[tuple[str, uuid.UUID], refs.Ref]:
     """The things among `wanted` there are, by (type, id); a type no module on gives finds none.
@@ -339,7 +347,7 @@ async def _check_about(
     if sent is None:
         return None
     wanted = (sent["type"], _uuid(sent["id"], "about"))
-    if wanted not in await _found(db, [wanted], pin=True):
+    if wanted not in await things_found(db, [wanted], pin=True):
         raise _invalid("about", "shop.no_such_thing", "There's no such thing to be about.")
     return wanted
 
@@ -367,7 +375,7 @@ async def _check_delivers(db: AsyncSession, variants: Sequence[dict[str, Any]]) 
                     f"Nothing on this site delivers {thing['type']} when an order is paid.",
                 )
             wanted.append((thing["type"], _uuid(thing["id"], "variants")))
-    found = await _found(db, wanted, pin=True)
+    found = await things_found(db, wanted, pin=True)
     if any(each not in found for each in wanted):
         raise _invalid("variants", "shop.cant_deliver", "A thing it delivers is gone.")
 
@@ -385,9 +393,7 @@ def available(variant: Variant, own: int = 0) -> int | None:
     return left
 
 
-async def _variants_of(
-    db: AsyncSession, ids: Sequence[uuid.UUID]
-) -> dict[uuid.UUID, list[Variant]]:
+async def variants_of(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[Variant]]:
     found: dict[uuid.UUID, list[Variant]] = {each: [] for each in ids}
     if not ids:
         return found
@@ -402,7 +408,7 @@ async def _variants_of(
     return found
 
 
-async def _sold(db: AsyncSession, variant_ids: Iterable[uuid.UUID]) -> set[uuid.UUID]:
+async def sold_variants(db: AsyncSession, variant_ids: Iterable[uuid.UUID]) -> set[uuid.UUID]:
     """The variants an order kept names."""
     wanted = set(variant_ids)
     if not wanted:
@@ -431,7 +437,7 @@ def _variant_sold() -> Problem:
     )
 
 
-async def _locked_variants(db: AsyncSession, product_id: uuid.UUID) -> list[Variant]:
+async def locked_variants(db: AsyncSession, product_id: uuid.UUID) -> list[Variant]:
     """The product's variants read again and locked, in id order as every lock on
     variants is taken: a save sees the holds as they are, and waits for a
     checkout still writing a line that names one (the line's key holds it)."""
@@ -468,11 +474,18 @@ async def _hold_unlimited(db: AsyncSession, variant: Variant) -> None:
 
 
 async def _set_variants(
-    db: AsyncSession, product: Product, sent: Sequence[dict[str, Any]], *, new: bool
+    db: AsyncSession,
+    product: Product,
+    sent: Sequence[dict[str, Any]],
+    *,
+    new: bool,
+    again: AbstractSet[uuid.UUID] = frozenset(),
 ) -> list[str]:
-    """The product's variants made `sent`, in its order; answers what changed."""
+    """The product's variants made `sent`, in its order; answers what changed.
+    `again` are the ids of those taken off since that a version brings back, each
+    made again with the id it had (`shop.revisions`)."""
     await _check_delivers(db, sent)
-    existing = {} if new else {v.id: v for v in await _locked_variants(db, product.id)}
+    existing = {} if new else {v.id: v for v in await locked_variants(db, product.id)}
     keep: set[uuid.UUID] = set()
     changed: list[str] = []
     for position, each in enumerate(sent):
@@ -488,13 +501,13 @@ async def _set_variants(
         if not fields["label"]:
             raise _invalid("variants", "kernel.invalid_request", "A variant needs a label.")
         ident = _uuid(each["id"], "variants") if each.get("id") else None
-        if ident is not None and ident not in existing:
+        if ident is not None and ident not in existing and ident not in again:
             raise _invalid(
                 "variants", "kernel.invalid_request", "That variant isn't this product's."
             )
         row = existing.get(ident) if ident is not None else None
         if row is None:
-            db.add(Variant(id=uuid.uuid4(), product_id=product.id, held=0, **fields))
+            db.add(Variant(id=ident or uuid.uuid4(), product_id=product.id, held=0, **fields))
             changed.append("variants")
             continue
         if ident in keep:
@@ -515,7 +528,7 @@ async def _set_variants(
                 changed.append("variants")
     dropped = [row for ident, row in existing.items() if ident not in keep]
     if dropped:
-        if await _sold(db, [row.id for row in dropped]):
+        if await sold_variants(db, [row.id for row in dropped]):
             raise _variant_sold()
         try:
             async with db.begin_nested():
@@ -588,15 +601,23 @@ async def create(db: AsyncSession, fields: dict[str, Any], *, by: uuid.UUID) -> 
     await _flushed(db, slug)
     await _set_variants(db, product, fields["variants"], new=True)
     await _file(db, product.id, fields.get("category"), tags)
-    await _place_images(db, product, images)
+    await place_images(db, product, images)
+    await revisions.keep(db, CONTENT_TYPE, product.id, by=by)
     audit.record(db, "shop.product.created", actor=by, target=(CONTENT_TYPE, product.id))
     return product
 
 
 async def change(
-    db: AsyncSession, product_id: uuid.UUID, version: int, fields: dict[str, Any], *, by: uuid.UUID
+    db: AsyncSession,
+    product_id: uuid.UUID,
+    version: int,
+    fields: dict[str, Any],
+    *,
+    by: uuid.UUID,
+    again: AbstractSet[uuid.UUID] = frozenset(),
 ) -> Product:
-    """Saves the fields sent; 409 `shop.changed` on a stale `version`, with the product now."""
+    """Saves the fields sent; 409 `shop.changed` on a stale `version`, with the
+    product now. `again` is `_set_variants`'."""
     product = await get(db, product_id, lock=True)
     if version != product.version:
         raise Problem(
@@ -605,6 +626,7 @@ async def change(
             "Someone saved this product since you opened it. Here is how it reads now.",
             extra={"product": await admin_view(db, product)},
         )
+    await revisions.before(db, CONTENT_TYPE, product.id)
     changed: list[str] = []
     old_title = product.title
     if fields.get("title") is not None:
@@ -646,7 +668,7 @@ async def change(
         await _file(db, product.id, wanted_category, wanted_tags)
         changed.append("terms")
     if fields.get("variants") is not None:
-        changed += await _set_variants(db, product, fields["variants"], new=False)
+        changed += await _set_variants(db, product, fields["variants"], new=False, again=again)
     images = None
     if fields.get("images") is not None:
         images = await _check_images(db, fields["images"])
@@ -656,10 +678,11 @@ async def change(
     await _flushed(db, product.slug)
     if images is not None or product.title != old_title:
         if images is None:
-            images = (await _image_ids(db, [product.id]))[product.id]
-        await _place_images(db, product, images)
+            images = (await image_ids(db, [product.id]))[product.id]
+        await place_images(db, product, images)
     if product.status == lifecycle.PUBLISHED:
         await search.index(db, await document(db, product))
+    await revisions.keep(db, CONTENT_TYPE, product.id, by=by)
     audit.record(
         db,
         "shop.product.changed",
@@ -721,14 +744,16 @@ def _in_use() -> Problem:
 
 
 async def remove(db: AsyncSession, product_id: uuid.UUID, *, by: uuid.UUID) -> None:
-    """Gone, with its terms, pictures' uses and search document; 409
-    `shop.in_use` while an order names it."""
+    """Off the site and into the trash for 30 days, with its terms and its search
+    document; 409 `shop.in_use` while an order names it. Its pictures stay placed
+    until it's let go (`shop.revisions`), so they're there if it comes back."""
     product = await get(db, product_id, lock=True)
     if await _sold_products(db, [product.id]):
         raise _in_use()
     slug = product.slug
     try:
         async with db.begin_nested():
+            await revisions.trash(db, CONTENT_TYPE, product_id, by=by)
             await db.delete(product)
             await db.flush()
     except IntegrityError as error:
@@ -737,7 +762,6 @@ async def remove(db: AsyncSession, product_id: uuid.UUID, *, by: uuid.UUID) -> N
             raise _in_use() from None
         raise
     await taxonomy.untag_all(db, CONTENT_TYPE, product_id)
-    await media.release(db, owner=owner(product_id))
     await search.remove(db, CONTENT_TYPE, product_id)
     audit.record(
         db,
@@ -750,8 +774,8 @@ async def remove(db: AsyncSession, product_id: uuid.UUID, *, by: uuid.UUID) -> N
 
 async def _variant_views(db: AsyncSession, variants: Sequence[Variant]) -> list[dict[str, Any]]:
     wanted = [(thing["type"], uuid.UUID(thing["id"])) for row in variants for thing in row.delivers]
-    found = await _found(db, wanted)
-    sold = await _sold(db, [row.id for row in variants])
+    found = await things_found(db, wanted)
+    sold = await sold_variants(db, [row.id for row in variants])
     shown: list[dict[str, Any]] = []
     for row in variants:
         things = []
@@ -792,7 +816,7 @@ async def _abouts(db: AsyncSession, products: Sequence[Product]) -> dict[uuid.UU
         for product in products
         if product.about_type is not None and product.about_id is not None
     }
-    found = await _found(db, wanted.values())
+    found = await things_found(db, wanted.values())
     return {
         product_id: _thing(found[key], key[0]) for product_id, key in wanted.items() if key in found
     }
@@ -800,7 +824,7 @@ async def _abouts(db: AsyncSession, products: Sequence[Product]) -> dict[uuid.UU
 
 async def admin_view(db: AsyncSession, product: Product) -> dict[str, Any]:
     category, tags = (await terms_of(db, [product.id]))[product.id]
-    variants = (await _variants_of(db, [product.id]))[product.id]
+    variants = (await variants_of(db, [product.id]))[product.id]
     return {
         "id": str(product.id),
         "version": product.version,
@@ -892,7 +916,7 @@ async def admin_list(
     )
     page = rows[:limit]
     ids = [row.id for row in page]
-    variants = await _variants_of(db, ids)
+    variants = await variants_of(db, ids)
     terms = await terms_of(db, ids)
     pictures = await _pictures(db, ids)
     items = [
@@ -976,7 +1000,7 @@ async def cards(
 ) -> list[dict[str, Any]]:
     ids = [row.id for row in products]
     if variants is None:
-        variants = await _variants_of(db, ids)
+        variants = await variants_of(db, ids)
     terms = await terms_of(db, ids)
     pictures = await _pictures(db, ids)
     money = await payments.currency(db)
@@ -1009,7 +1033,7 @@ async def cards(
 
 async def shown(db: AsyncSession, product: Product) -> dict[str, Any]:
     """A live product as its page draws it."""
-    read = await _variants_of(db, [product.id])
+    read = await variants_of(db, [product.id])
     # The card's and the variants' sold out from one read of the rows (CodeRabbit).
     (card,) = await cards(db, [product], read)
     variants = read[product.id]

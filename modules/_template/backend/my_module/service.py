@@ -5,4 +5,7 @@ Slow work (over about a second) goes to kernel jobs, never into a request.
 If any table references a user, this file also holds export_user_data(user_id) and
 delete_user_data(user_id), which the kernel calls for account export and deletion
 (SPEC.md section 10).
+
+A save of what staff write calls `revisions.before` and `revisions.keep`, and a delete
+`revisions.trash`: revisions.py says how.
 """

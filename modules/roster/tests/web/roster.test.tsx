@@ -289,6 +289,73 @@ describe("a profile's editor", () => {
   });
 });
 
+describe("versions and the trash (hook 15, decision 0134)", () => {
+  const VERSION = "91111111-1111-4111-8111-111111111111";
+  const older = { id: VERSION, number: 1, at: "2026-11-21T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+
+  it("reads the profile again once a member's own version is back, the changes not saved gone", async () => {
+    let back = false;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: profile(back ? { bio: "Before.", version: 4 } : { version: 3 }) }),
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "92222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live: true, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: {
+        status: 200,
+        body: { ...older, live: true, changes: [{ key: "bio", label: "Bio", then: "Before.", now: "In my own words." }] },
+      },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 4, left_out: ["the badge"] } };
+      },
+      [`PATCH ${ONE}`]: { status: 200, body: profile({ bio: "After.", version: 5 }) },
+    });
+    renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: member });
+    await userEvent.type(await screen.findByRole("textbox", { name: "What they do" }), " and poet");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/is back\. It came back without the badge\.$/)).toBeInTheDocument();
+    const bio = screen.getByRole("textbox", { name: "Bio" });
+    await waitFor(() => {
+      expect(bio).toHaveValue("Before.");
+    });
+    expect(screen.getByRole("textbox", { name: "What they do" })).toHaveValue("MC and producer");
+
+    await userEvent.clear(bio);
+    await userEvent.type(bio, "After.");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 4, bio: "After." });
+  });
+
+  it.each([
+    [true, "Their page goes from the site at once. The profile goes to Trash for 30 days, and can be brought back from there."],
+    [false, "The profile goes to Trash for 30 days, and can be brought back from there."],
+  ])("says a delete goes to Trash, and has Undo after it (shown: %s)", async (shown, words) => {
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [], no_photo: 0, no_words: 0 } },
+      [`GET ${ONE}`]: { status: 200, body: profile({ shown, path: shown ? "/collective/j-tone" : null }) },
+      [`DELETE ${ONE}`]: { status: 204 },
+    });
+    const { router } = renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: staff });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete this profile" }));
+    const asked = screen.getByRole("dialog", { name: "Delete J Tone?" });
+    expect(within(asked).getByText(words)).toBeInTheDocument();
+    await userEvent.click(within(asked).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("“J Tone” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(sent.some((each) => each.method === "DELETE")).toBe(true);
+    expect(router.state.location.pathname).toBe("/admin/roster");
+  });
+});
+
 describe("the work picker", () => {
   it("follows its cursor with Load more (Codex on #177)", async () => {
     const thing = (id: string, title: string) => ({ type: "blog.post", id, title, line: "", image: null, live: true, gone: false });

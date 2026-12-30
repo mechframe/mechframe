@@ -439,7 +439,7 @@ async def test_a_live_panel_is_taken_down_before_it_can_go(
         text("SELECT action FROM kernel_audit_event WHERE target_id = :id"),
         {"id": str(panel.id)},
     )
-    assert {row.action for row in rows} == {
+    assert {row.action for row in rows} - {"kernel.trash.added"} == {
         f"nutrition-facts.panel.{each}"
         for each in ("created", "changed", "published", "unpublished", "deleted")
     }

@@ -65,7 +65,7 @@ A page shows what's in one serving, laid out the way people know from US packagi
 
 **Hooks:** lifecycle, item references (what a panel is for), the Dashboard's "Needs you" and the seed. No public pages, search, settings, events, jobs or host variables, and nothing about a person.
 
-**Admin screens**, one column at 390 px, under Content: **`/admin/nutrition-facts`** lists the panels by what they're for, with a pill (Draft, Live, or Check the numbers) and what each still needs; Add a panel picks the thing. **`/admin/nutrition-facts/<id>`** is the editor: the serving, the sources, the label's 15 values with their units and an Estimate box each, "More nutrients" closed below; the panel as visitors see it beside them, and "Put it on the site".
+**Admin screens**, one column at 390 px, under Content: **`/admin/nutrition-facts`** lists the panels by what they're for, with a pill (Draft, Live, or Check the numbers) and what each still needs; Add a panel picks the thing. **`/admin/nutrition-facts/<id>`** is the editor: the serving, the sources, the label's 15 values with their units and an Estimate box each, "More nutrients" closed below; the panel as visitors see it beside them, and "Put it on the site". Since 0.1.1, History brings an earlier save back and Delete goes to Trash for 30 days (hook 15, `revisions.md`).
 
 ## 3. Data
 

@@ -28,8 +28,14 @@ Its things, `probe.thing`, are locked (hook 9, `GRANTS`): `GET /api/probe/things
 opens for whoever `PUT /api/probe/things/{id}/grants` named by account or by address, an owner
 too; `GET /api/probe/previews/{thing}` also for a holder of `kernel.settings.manage`. The id
 `explode` makes its source raise. It hears what becomes of each email (hook 14, `WATCH`),
-kept in `HEARD_MAIL`, and raises after for an address that starts with `explode`. Their table, `probe_note`, lives on a metadata of its own (`TABLES`), which
-the test support makes when its app starts, so the migrations never see it.
+kept in `HEARD_MAIL`, and raises after for an address that starts with `explode`.
+Every save of a note is kept, and a deleted one is held in the trash (hook 15, `REVISIONS`):
+`PUT /api/probe/notes/{id}` saves one, whoever holds `kernel.ai.write` sees its versions, and
+`kernel.settings.manage` deletes any while its author may delete their own. A note's delete
+puts off removing the ways in to `note-<its id>` (hook 9), so `GET /api/probe/things/note-<id>`
+says whether it was let go; a note titled `explode` raises there. Its restore leaves out a
+topic or a tag that's gone. The notes' table, `probe_note`, lives on a metadata of its own
+(`TABLES`), which the test support makes when its app starts, so the migrations never see it.
 """
 
 from __future__ import annotations
@@ -37,7 +43,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator, Mapping, Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -69,6 +75,7 @@ from kernel import (
     privacy,
     refs,
     require_access,
+    revisions,
     search,
     seed,
     server_copy,
@@ -78,7 +85,7 @@ from kernel import (
 )
 from kernel.access import public
 from kernel.answers import Answer, Id, When
-from kernel.auth.dependencies import optional_user
+from kernel.auth.dependencies import optional_user, require_permission
 from kernel.auth.models import User
 from kernel.db import NAMING, get_db
 from kernel.errors import Problem
@@ -151,6 +158,13 @@ class ProbeNote(lifecycle.Publishable, _Tables):
     edited_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=clock.now, onupdate=clock.now
     )
+    #: One more each save, so two people never write over each other.
+    version: Mapped[int] = mapped_column(default=1)
+
+
+#: The notes' type, and the vocabularies they take terms from.
+NOTE = ProbeNote.__content_type__
+VOCABULARIES = ("topics", "tags")
 
 
 class NewNote(BaseModel):
@@ -159,6 +173,25 @@ class NewNote(BaseModel):
     slug: str = Field(pattern=r"^[a-z0-9-]{1,80}$")
     title: str = Field(min_length=1, max_length=200)
     body: str = Field(default="", max_length=10_000)
+
+
+class SaveNote(NewNote):
+    #: The note's version as its editor has it.
+    version: int = Field(ge=1)
+
+
+class NoteSaved(Answer):
+    version: int
+
+
+class NoteDraft(Answer):
+    id: Id
+    slug: str
+    title: str
+    body: str
+    version: int
+    #: The site shows it.
+    live: bool
 
 
 class Schedule(BaseModel):
@@ -229,8 +262,60 @@ async def new_note(
         slug=body.slug, title=body.title, body=body.body, author_id=user.id if user else None
     )
     db.add(note)
+    await db.flush()
+    await revisions.keep(db, NOTE, note.id, by=note.author_id)
     await db.commit()
     return {"id": str(note.id)}
+
+
+async def _save(
+    db: AsyncSession, note_id: uuid.UUID, values: Mapping[str, Any], *, version: int, by: Any
+) -> ProbeNote:
+    """A note's save: its words, and its terms when they're given (hook 15)."""
+    note = await _note(db, note_id, lock=True)
+    if note.version != version:
+        raise Problem("probe.note_changed", 409, "Someone saved this note since you opened it.")
+    await revisions.before(db, NOTE, note.id)
+    note.slug, note.title, note.body = values["slug"], values["title"], values["body"]
+    note.version += 1
+    for vocabulary in VOCABULARIES:
+        if vocabulary in values:
+            await taxonomy.tag(db, NOTE, note.id, vocabulary, values[vocabulary])
+    await revisions.keep(db, NOTE, note.id, by=by)
+    return note
+
+
+@router.get(
+    "/admin/notes/{note_id}",
+    dependencies=[Depends(require_permission("kernel.ai.write"))],
+    response_model=NoteDraft,
+)
+async def draft_note(note_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """The note as its editor reads it (`harness/web/src/probe.tsx`)."""
+    note = await _note(db, note_id)
+    return {
+        "id": str(note.id),
+        "slug": note.slug,
+        "title": note.title,
+        "body": note.body,
+        "version": note.version,
+        "live": note.status == lifecycle.PUBLISHED,
+    }
+
+
+@router.put("/notes/{note_id}", response_model=NoteSaved)
+async def save_note(
+    note_id: uuid.UUID,
+    body: SaveNote,
+    user: User | None = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    by = user.id if user else None
+    note = await _save(
+        db, note_id, body.model_dump(exclude={"version"}), version=body.version, by=by
+    )
+    await db.commit()
+    return {"version": note.version}
 
 
 @router.post("/notes/{note_id}/publish", dependencies=[Depends(public)], status_code=204)
@@ -262,24 +347,34 @@ async def unpublish_note(note_id: uuid.UUID, db: AsyncSession = Depends(get_db))
     return Response(status_code=204)
 
 
-@router.put("/notes/{note_id}/terms", dependencies=[Depends(public)], response_model=NoteTerms)
+@router.put("/notes/{note_id}/terms", response_model=NoteTerms)
 async def tag_note(
-    note_id: uuid.UUID, body: TermsOf, db: AsyncSession = Depends(get_db)
+    note_id: uuid.UUID,
+    body: TermsOf,
+    user: User | None = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     note = await _note(db, note_id, lock=True)
+    await revisions.before(db, NOTE, note.id)
     try:
         found = await taxonomy.tag(
             db, ProbeNote.__content_type__, note.id, body.vocabulary, body.slugs
         )
     except ValueError as error:
         raise Problem("probe.bad_vocabulary", 422, str(error)) from None
+    await revisions.keep(db, NOTE, note.id, by=user.id if user else None)
     await db.commit()
     return {"terms": _terms(found)}
 
 
-@router.delete("/notes/{note_id}", dependencies=[Depends(public)], status_code=204)
-async def delete_note(note_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> Response:
+@router.delete("/notes/{note_id}", status_code=204)
+async def delete_note(
+    note_id: uuid.UUID,
+    user: User | None = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
     note = await _note(db, note_id, lock=True)
+    await revisions.trash(db, NOTE, note.id, by=user.id if user else None)
     await taxonomy.untag_all(db, ProbeNote.__content_type__, note.id)
     await db.execute(delete(ProbeNote).where(ProbeNote.id == note.id))
     await db.commit()
@@ -402,6 +497,130 @@ class ProbeRefs(refs.Source):
 
 
 REFS = (ProbeRefs(),)
+
+
+# --- hook 15, versions and a trash: the probe's notes ------------------------------------
+
+
+def _ways_in(note_id: uuid.UUID) -> str:
+    """The thing a note's delete puts off closing: who may open `note-<id>` (hook 9)."""
+    return f"note-{note_id}"
+
+
+async def _labels(db: AsyncSession, key: str) -> dict[str, str]:
+    """The terms there are now in one of the probe's vocabularies, slug to label."""
+    found, cursor = taxonomy.vocabulary(key), None
+    labels: dict[str, str] = {}
+    while found is not None:
+        page = await taxonomy.listed(db, found, cursor=cursor, limit=200)
+        labels.update((term["slug"], term["label"]) for term in page["items"])
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    return labels
+
+
+class ProbeRevisions(revisions.Source):
+    """The probe's notes as staff keep them: their words and their terms."""
+
+    type = NOTE
+    label = "Note"
+    edit = "kernel.ai.write"
+    delete = "kernel.settings.manage"
+    delete_own = "kernel.ai.write"
+    link = "/admin/probe/{id}"
+    labels: ClassVar[Mapping[str, str]] = {
+        "title": "Title",
+        "slug": "Address",
+        "body": "Note",
+        "topics": "Topics",
+        "tags": "Tags",
+    }
+
+    async def fields(self, db: AsyncSession, id: uuid.UUID) -> revisions.Fields | None:
+        note = await db.get(ProbeNote, id)
+        if note is None:
+            return None
+        terms = (await taxonomy.terms_for(db, NOTE, [id]))[id]
+        return revisions.Fields(
+            title=note.title,
+            live=note.status == lifecycle.PUBLISHED,
+            values={
+                "title": note.title,
+                "slug": note.slug,
+                "body": note.body,
+                **{
+                    each: sorted(term.slug for term in terms if term.vocabulary == each)
+                    for each in VOCABULARIES
+                },
+            },
+            aside={"published_at": note.published_at.isoformat() if note.published_at else None},
+            owner=note.author_id,
+            saved_at=note.edited_at,
+        )
+
+    async def words(self, db: AsyncSession, values: Mapping[str, Any]) -> Mapping[str, str]:
+        found: dict[str, str] = {}
+        for each in VOCABULARIES:
+            labels = await _labels(db, each)
+            found[each] = ", ".join(labels.get(slug, slug) for slug in values.get(each, ()))
+        return found
+
+    async def _still_there(
+        self, db: AsyncSession, values: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[str]]:
+        """The values without the terms that are gone, and the words for those."""
+        kept, gone = dict(values), []
+        for each in VOCABULARIES:
+            there = await _labels(db, each)
+            asked = values.get(each, ())
+            kept[each] = [slug for slug in asked if slug in there]
+            gone += [f"the {each[:-1]} {slug}" for slug in asked if slug not in there]
+        return kept, gone
+
+    async def put_back(
+        self,
+        db: AsyncSession,
+        id: uuid.UUID,
+        values: Mapping[str, Any],
+        *,
+        version: int,
+        by: uuid.UUID,
+    ) -> revisions.Restored:
+        kept, gone = await self._still_there(db, values)
+        note = await _save(db, id, kept, version=version, by=by)
+        return revisions.Restored(note.version, gone)
+
+    async def make_again(
+        self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields, *, by: uuid.UUID
+    ) -> revisions.Restored:
+        kept, gone = await self._still_there(db, fields.values)
+        first = fields.aside.get("published_at")
+        slug, number = kept["slug"], 1
+        while await db.scalar(select(ProbeNote.id).where(ProbeNote.slug == slug)) is not None:
+            number += 1
+            slug = f"{kept['slug']}-{number}"
+        note = ProbeNote(
+            id=id,
+            slug=slug,
+            title=kept["title"],
+            body=kept.get("body", ""),
+            author_id=fields.owner,
+            published_at=datetime.fromisoformat(first) if first else None,
+        )
+        db.add(note)
+        await db.flush()
+        for each in VOCABULARIES:
+            await taxonomy.tag(db, NOTE, id, each, kept[each])
+        return revisions.Restored(note.version, gone)
+
+    async def let_go(self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields) -> None:
+        await db.execute(delete(ProbeGrant).where(ProbeGrant.thing == _ways_in(id)))
+        if fields.title.startswith("explode"):
+            raise ProbeFailure("a let_go that raises")
+
+
+REVISIONS = (ProbeRevisions(),)
 
 
 # --- hook 4, seed data: notes a demo can start from ---------------------------------------
@@ -757,6 +976,7 @@ MODULES = (
                     "lifecycle": True,
                     "taxonomy": ["topics", "tags"],
                     "search": True,
+                    "revisions": True,
                 }
             ],
             data_hooks={"export": True, "delete": True},
@@ -769,6 +989,7 @@ MODULES = (
         publishable=(ProbeNote,),
         searchable=SEARCH,
         referable=REFS,
+        revisable=REVISIONS,
         entitlements=GRANTS,
         seed=seed_notes,
         bot_provider=BOT_PROVIDER,

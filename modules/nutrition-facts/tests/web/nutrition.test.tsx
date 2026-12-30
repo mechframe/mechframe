@@ -445,6 +445,7 @@ describe("the editor", () => {
     expect(screen.getByRole("button", { name: "Put it on the site" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
     checker.unmount();
 
     routed({ [`GET ${ONE}`]: { status: 200, body: panel({ status: "published", needs_look: true }) } });
@@ -544,6 +545,72 @@ describe("the editor", () => {
       expect(screen.getByRole("textbox", { name: "Serving size" })).toHaveValue("Theirs");
     });
     expect(screen.getByText("Draft")).toBeInTheDocument();
+  });
+
+  it("sends a deleted draft to the trash after asking, with Undo in the note (hook 15)", async () => {
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: panel() },
+      [`DELETE ${ONE}`]: { status: 204 },
+    });
+    const { router } = edit();
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    const asking = await screen.findByRole("dialog", { name: "Delete this panel?" });
+    expect(
+      within(asking).getByText("The panel goes to Trash for 30 days with its numbers, and can be brought back from there. What it’s for stays as it is."),
+    ).toBeInTheDocument();
+    await userEvent.click(within(asking).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("“Chocolate tart” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(called(sent, "DELETE", ONE)).toHaveLength(1);
+    expect(router.state.location.pathname).toBe("/admin/nutrition-facts");
+  });
+
+  it("reads the panel again once a version is back, the edits not saved gone (hook 15)", async () => {
+    const VERSION = "81111111-1111-4111-8111-111111111111";
+    const older = { id: VERSION, number: 1, at: "2026-12-01T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+    let back = false;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: back ? panel({ status: "published", needs_look: true, version: 4, serving: "1 bar (40 g)" }) : panel({ status: "published" }) }),
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "82222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live: true, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: {
+        status: 200,
+        body: { ...older, live: true, changes: [{ key: "serving", label: "Serving size", then: "1 bar (40 g)", now: "1 slice (55 g)" }] },
+      },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 4, left_out: [] } };
+      },
+      [`PATCH ${ONE}`]: { status: 200, body: panel({ status: "published", version: 5, serving: "1 cup" }) },
+    });
+    edit();
+    const serving = await screen.findByRole("textbox", { name: "Serving size" });
+    await userEvent.type(serving, " or so");
+    await userEvent.type(screen.getByRole("textbox", { name: "Calories" }), "9");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/^The version from .* is back\.$/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(serving).toHaveValue("1 bar (40 g)");
+    });
+    expect(screen.getByRole("textbox", { name: "Calories" })).toHaveValue("231.4");
+    // The numbers were typed for the dish as it was then: the panel asks for a look.
+    expect(screen.getByRole("button", { name: "The numbers are still right" })).toBeInTheDocument();
+    expect(called(sent, "PATCH", ONE), "History's buttons never send the form").toHaveLength(0);
+
+    await userEvent.clear(serving);
+    await userEvent.type(serving, "1 cup");
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    await waitFor(() => {
+      expect(called(sent, "PATCH", ONE)).toHaveLength(1);
+    });
+    expect(await json(called(sent, "PATCH", ONE)[0])).toEqual({ version: 4, serving: "1 cup", seen: SIGNED });
   });
 
   it("deletes a draft after asking, and warns when what it's for has gone", async () => {

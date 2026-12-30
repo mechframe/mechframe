@@ -1,5 +1,13 @@
 # Changelog: nutrition-facts
 
+## 0.1.1
+
+- Added: **History** in a panel's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the module's own save, so it's checked as any save is and can itself be undone. On a panel that's on the site it takes `nutrition-facts.panel.publish`, as a save there does, and one that lacks what a panel there needs is refused.
+- Numbers brought back onto a panel that's on the site were typed for the dish as it was then, so the panel is flagged until someone says they're right.
+- Changed: a deleted panel goes to **Trash** for 30 days with its numbers, and its delete dialog says so. The note after it has Undo. Restored, it's a draft with its id, for the same thing. While that thing has a new panel, restoring is refused: 409 `nutrition-facts.exists`.
+- It requires the kernel `^0.1.0-dev.15`: run `mechframe upgrade kernel` first. No migration, and no route or answer of the module's own changes.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.0
 
 - The first build (`dev plans/contracts/nutrition-facts.md`, decision 0123):

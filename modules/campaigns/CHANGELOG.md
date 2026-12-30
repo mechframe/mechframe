@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.8 (2026-12-30)
+
+- Added: **History** in an unsent email's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the module's own save, so it's checked as any save is and can itself be undone. On a scheduled email it changes what goes out, as a save there does; one that's sending or sent takes none back.
+- Changed: a deleted draft goes to **Trash** for 30 days, and its delete dialog says so. The note after it has Undo. Restored, it's a draft with its id. One that a copy of the site was restored halfway through still knows who had it, so sent again it skips them; the trash keeps those subscribers' ids, never an address.
+- It requires the kernel `^0.1.0-dev.15`: run `mechframe upgrade kernel` first. No migration, and no route or answer of the module's own changes.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.7 (2026-12-30)
 
 - Added: a sign-up that's sent no confirmation says why, to a module that keeps the site's email log (the kernel's hook 14, decision 0128): already on the list, unsubscribed, set aside, asked again within 10 minutes, or held by the bot check (`emails.py`'s `EMAIL_SKIPS`). The form answers everyone alike, as before.

@@ -34,6 +34,31 @@ def unique(prefix: str = "c") -> str:
     return f"{prefix}-{uuid.uuid4().hex[:12]}"
 
 
+async def make_staff(db: AsyncSession, name: str, *permissions: str) -> uuid.UUID:
+    """An active account holding `permissions` by a role of its own, committed."""
+    person, _email = await make_person(db)
+    role = unique("r")
+    await db.execute(
+        text("UPDATE auth_user SET display_name = :name, status = 'active' WHERE id = :id"),
+        {"id": person, "name": name},
+    )
+    await db.execute(
+        text("INSERT INTO auth_role (id, name) VALUES (:id, :id)"),
+        {"id": role},
+    )
+    for key in permissions:
+        await db.execute(
+            text("INSERT INTO auth_role_permission (role_id, permission) VALUES (:id, :key)"),
+            {"id": role, "key": key},
+        )
+    await db.execute(
+        text("INSERT INTO auth_user_role (user_id, role_id) VALUES (:id, :role)"),
+        {"id": person, "role": role},
+    )
+    await db.commit()
+    return person
+
+
 async def make_person(db: AsyncSession) -> tuple[uuid.UUID, str]:
     """An account, committed, with a unique address: its id and address."""
     person = uuid.uuid4()

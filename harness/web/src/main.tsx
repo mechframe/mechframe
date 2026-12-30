@@ -10,6 +10,8 @@ import "../../../themes/vibrant-mindz/tokens.css";
 
 import { defineSite, mountApp, type ModuleDefinition } from "@/kernel";
 
+import probe from "./probe.web";
+
 const bindings = import.meta.glob<{ default: ModuleDefinition }>(
   ["../../../modules/*/web/module.web.ts", "!../../../modules/_*/**"],
   { eager: true },
@@ -25,4 +27,5 @@ const site = defineSite({
   },
 });
 
-void mountApp({ modules: Object.values(bindings).map((binding) => binding.default), site });
+// The probe's pages are there while the test support mounts it (harness/probe.py), and only then.
+void mountApp({ modules: [...Object.values(bindings).map((binding) => binding.default), probe], site });

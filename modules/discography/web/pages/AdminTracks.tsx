@@ -2,7 +2,8 @@
 // discography.md` §2; the canvas's AdminTracks board): Search tracks, the four
 // filters, the table, and the picked track's panel beside it, where its audio is
 // uploaded, replaced, removed or tried again, and its title, address, Explicit,
-// SoundCloud link, lyrics and credits are saved. `?track=` picks one and `?show=`
+// SoundCloud link, lyrics and credits are saved, an earlier save brought back from
+// its History, and the track deleted, into Trash (hook 15). `?track=` picks one and `?show=`
 // a filter, so the album editor and the dashboard can send someone straight there.
 import { useInfiniteQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -17,6 +18,7 @@ import {
   Chip,
   Dialog,
   Field,
+  History,
   Input,
   LoadError,
   Pill,
@@ -29,6 +31,7 @@ import {
   UnsavedDialog,
   failureWords,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   type Column,
   type SettingsConflict,
@@ -360,6 +363,7 @@ function TrackEditor({
 }: { server: FullTrack; notice: ReactNode; onGone: () => void } & Switching & Uploading) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const roles = useApiQuery("get", ROLES);
   const [saved, setSaved] = useState<FullTrack>(server);
   const base = useMemo(() => trackFormOf(saved), [saved]);
@@ -579,13 +583,26 @@ function TrackEditor({
     adopt(data);
   }
 
+  /** A version from the track's History is back: every field as the server has it now. */
+  async function takeBack() {
+    const { data } = await api.GET(TRACK, { params: { path: { track_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the track.");
+    remember(queryClient, data);
+    keep(data);
+    setForm(trackFormOf(data));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+  }
+
   async function remove() {
     await api.DELETE(TRACK, { params: { path: { track_id: saved.id } } });
     queryClient.removeQueries({ queryKey: ["get", TRACK, { params: { path: { track_id: saved.id } } }] });
     void queryClient.invalidateQueries({ queryKey: ["get", TRACKS] });
     void queryClient.invalidateQueries({ queryKey: ["get", RELEASE, { params: { path: { release_id: saved.release_id } } }] });
     void queryClient.invalidateQueries({ queryKey: ["get", RELEASES] });
-    toast({ tone: "success", text: `${saved.title} is deleted.` });
+    void queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_RELEASES] });
+    trashed({ type: "discography.track", id: saved.id, title: saved.title });
     onGone();
   }
 
@@ -808,7 +825,8 @@ function TrackEditor({
           {/* The kit's quiet link, as the board draws it (0.1.4, VM Website's K11). */}
           <QuietLink to={`/admin/music/${saved.release_id}`}>Open the release</QuietLink>
         </div>
-        <div>
+        <div className="mf-music-row">
+          <History type="discography.track" id={saved.id} version={saved.version} unsaved={dirty} size="small" onRestored={() => act(takeBack)} />
           <Button
             size="small"
             disabled={busy}
@@ -829,7 +847,10 @@ function TrackEditor({
             setDeleting(false);
           }}
         >
-          <p className="mf-dialog-lead">It goes from {saved.release_title}, with its uploaded file. This can't be undone.</p>
+          <p className="mf-dialog-lead">
+            {saved.release_status === "published" ? "It goes from the site at once. " : ""}
+            The track goes to Trash for 30 days{hasUpload ? " with its uploaded file" : ""}, and can be brought back to {saved.release_title} from there.
+          </p>
           <div className="mf-dialog-actions">
             <Button
               onClick={() => {

@@ -417,6 +417,11 @@
             "type": "boolean",
             "default": false,
             "description": "Found by site search, from a source in the module's search.py (kernel.search, decision 0052)"
+          },
+          "revisions": {
+            "type": "boolean",
+            "default": false,
+            "description": "Every save is kept and a delete held in the trash, by a source in the module's revisions.py (kernel.revisions, decision 0134)"
           }
         }
       }

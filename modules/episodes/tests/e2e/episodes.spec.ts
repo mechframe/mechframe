@@ -142,3 +142,56 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await visitor.close();
   });
 }
+
+// What's written of an episode is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md`
+// §7): the words before the last save, brought back from its History; then the episode deleted, and
+// undone from the note.
+for (const size of WIDTHS) {
+  test(`an earlier version of an episode comes back, and so does the episode from the trash, at ${String(size.width)} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const editor = await makeUser(page.request, "episodes-history", { totp: true, roles: ["member", "editor"] });
+    const tag = randomBytes(4).toString("hex");
+    const title = `Rye bread ${tag}`;
+    await signInTo(page, editor, "/admin/episodes/new");
+    await page.getByRole("textbox", { name: "YouTube link" }).fill(VIDEO);
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+    const summary = page.getByRole("textbox", { name: "Summary" });
+    await summary.fill("Slow rise, dark crust.");
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/episodes\/[0-9a-f-]{36}$/);
+    const editing = page.url();
+    const path = (await page.getByRole("link", { name: "View on the site" }).getAttribute("href")) ?? "";
+    await summary.fill("Slow rise, pale crust.");
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
+    await expect(page.getByText("The episode is updated on the site.")).toBeVisible();
+
+    await page.getByRole("button", { name: "History" }).click();
+    const list = page.getByRole("dialog", { name: "History" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await list.getByRole("listitem").nth(1).getByRole("button").click();
+    const version = page.getByRole("dialog", { name: /^Version from / });
+    await expect(version.getByRole("region", { name: "Summary" }).locator("ins")).toHaveText(["dark"]);
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(summary).toHaveValue("Slow rise, dark crust.");
+    expect((await page.request.get(path)).status()).toBe(200);
+
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const asked = page.getByRole("dialog", { name: `Delete ${title}?` });
+    await expect(asked).toContainText("Its page goes from the site at once. The episode goes to Trash for 30 days, and can be brought back from there. The video stays on YouTube.");
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete's question in ${name}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText(`“${title}” moved to Trash.`)).toBeVisible();
+    expect((await page.request.get(path)).status()).toBe(404);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“${title}” is back, as a draft.`)).toBeVisible();
+    await expect(page.getByRole("link", { name: `Edit ${title}` })).toBeVisible();
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(page).toHaveURL(editing);
+    await expect(summary).toHaveValue("Slow rise, dark crust.");
+  });
+}

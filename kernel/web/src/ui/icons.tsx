@@ -118,6 +118,21 @@ export const ICONS = {
     </>,
     14,
   ),
+  history: line(
+    <>
+      <path d="M3.5 4v5h5" />
+      <path d="M4 9a8.5 8.5 0 1 1-.4 4.6" />
+      <path d="M12 7.5V12l3.2 2" />
+    </>,
+  ),
+  trash: line(
+    <>
+      <path d="M4 7h16" />
+      <path d="M9 7V4h6v3" />
+      <path d="M6 7l1 13h10l1-13" />
+      <path d="M10 11v5M14 11v5" />
+    </>,
+  ),
   upload: line(
     <>
       <path d="M12 16V4" />

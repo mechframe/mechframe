@@ -28,7 +28,7 @@ Use it for dated writing with an author, a category and a cover, drafted and sch
   - generated covers (0.1.4, decision 0065): `GET /admin/covers` (`{storage}`, whether a cover could be kept now; `blog.post.write`); `POST /admin/covers/draw` (`{title, summary, body, style, description?, colours?, wordmark, current?, changes?}`, answering `{svg, alt, preview}`: the SVG cleaned, and `preview` the kernel's own PNG of it at 1200 × 630, which the dialog shows; `blog.post.write` and `kernel.ai.write`, one call against the kernel's AI_RATE_LIMIT, 503 and 502 as the AI's routes); `POST /admin/covers` (`{svg, alt}`, cleaned again, kept as a 2400 × 1260 PNG through `media.public.store`, answering 201 `{cover}`; `blog.post.write` and `media.image.upload`; 422 `blog.cover_refused`, 503 `media.storage_off`).
 - **Public pages:** `/blog`, the latest post first and larger, the rest as cards, filtered by category; `/blog/:slug`, the post. The server copy answers both, and lists every live post in the sitemap and `llms.txt`.
 - **Menus:** Blog in `nav.public`.
-- **The admin pages:** `/admin/blog`, the board (the note for a scheduled post with no cover, Search posts, All, Live, Scheduled and Drafts, the table, Categories), and `/admin/blog/:id` (`new` for a new post), the editor: Title, the kit's `MarkdownEditor`, Publish, Details (Category, Author, Address, Summary, Cover image through media's `ImagePicker`, or Draw a cover's dialog: Style, What to draw for Custom, In the site's colours, With the site's name, then the cover drawn with its Alt text, What to change, Draw again and Use this cover), Related posts, Search and sharing (`SearchFields`) and After publishing. Under Content in the sidebar.
+- **The admin pages:** `/admin/blog`, the board (the note for a scheduled post with no cover, Search posts, All, Live, Scheduled and Drafts, the table, Categories), and `/admin/blog/:id` (`new` for a new post), the editor: History (0.1.14), Title, the kit's `MarkdownEditor`, Publish, Details (Category, Author, Address, Summary, Cover image through media's `ImagePicker`, or Draw a cover's dialog: Style, What to draw for Custom, In the site's colours, With the site's name, then the cover drawn with its Alt text, What to change, Draw again and Use this cover), Related posts, Search and sharing (`SearchFields`) and After publishing. Under Content in the sidebar.
 - **Tables:** `blog_post`, `blog_slug_move` and `blog_post_related` (migration `blog_0001`, after the kernel's `kernel_0014` and media's `media_0001`; its downgrade takes the posts' terms, search documents and covers' uses with it).
 - **Permissions:**
   - `blog.post.write` (list, write, save, preview) and `blog.post.publish` (publish, schedule, unpublish, delete);
@@ -36,6 +36,7 @@ Use it for dated writing with an author, a category and a cover, drafted and sch
 - **Events:** emits `blog.post.published` v2 (`{post_id, slug, title, summary, path, post_to_community, email_subscribers}`; v2, blog 0.1.3, added `summary`), heard from the kernel's `kernel.content.published`.
 - **Hooks:**
   - lifecycle: `blog.post`, drafted, scheduled and published;
+  - versions and the trash (0.1.14, hook 15): `blog.post`, every save of what the editor saves, brought back by whoever may write; a deleted post held for 30 days, restored or let go by whoever may delete. When it first went live and whether it was announced are kept beside it in the trash, never in a version;
   - taxonomy: `blog_category`, flat, one term a post;
   - search: each live post by its title, summary and body; a live post's save indexes it again;
   - seed: News, Poetry and Rap battles, a live post in each, one scheduled a week out with no cover and one draft;
@@ -48,7 +49,7 @@ None of its own. Draw a cover (0.1.4) shows while the AI has a key, the host's `
 
 ## Install notes
 
-`mechframe add media` first (0.1.4 or later: covers call its `store` and `storage_on`), then `mechframe add blog`, then the migrations. Its web binding imports media's `ImagePicker` and `Picture` as `@/modules/media/public` (decision 0057): a site made before that takes the alias with `mechframe upgrade kernel`. A site that draws its own header places `SlotOutlet name="nav.public"` in it for the Blog link.
+`mechframe add media` first (0.2.15 or later: a post's versions name its cover with `names`), then `mechframe add blog`, then the migrations. Its web binding imports media's `ImagePicker` and `Picture` as `@/modules/media/public` (decision 0057): a site made before that takes the alias with `mechframe upgrade kernel`. A site that draws its own header places `SlotOutlet name="nav.public"` in it for the Blog link.
 
 ## Extension points
 
@@ -70,7 +71,8 @@ None of its own. Draw a cover (0.1.4) shows while the AI has a key, the host's `
 - No embeds in a body (`embeds`, M5): an image in the body is Markdown's `![alt](address)`.
 - A generated cover is a vector drawing in Inter, made a PNG: no photograph, no image model, and no logo file inside it (the site's name is set in Inter). It's drawn when asked, never on publishing, and only for posts. The AI reads the theme's colours where the editor is drawn, so a token that isn't `#rrggbb` leaves the default theme's.
 - No social posting yet: it comes as a `social` module any module can share through, blog first, its Buffer token on the host or in Settings (the owner, 2026-11-24; `dev plans/contracts/blog.md` §8, 7).
-- No revision history, and no redirect from a deleted post.
+- No redirect from a deleted post, though one in Trash is a draft again with its address once it's restored.
+- A version is what the editor saves, so bringing one back never publishes or unpublishes a post.
 
 ## Source and license
 

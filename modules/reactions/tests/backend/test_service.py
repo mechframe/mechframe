@@ -8,8 +8,9 @@ from __future__ import annotations
 import asyncio
 import re
 import uuid
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from pydantic import ValidationError
@@ -19,7 +20,7 @@ from reactions.schemas import BUILT_IN, Settings
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Database, Problem
+from kernel import Database, Problem, revisions
 from kernel import privacy as kernel_privacy
 
 from .conftest import Sources, member
@@ -247,6 +248,65 @@ async def test_the_sweep_deletes_only_the_reactions_of_things_that_are_gone(
     await db.commit()
     assert [await _rows(db, each) for each in (kept, hidden, gone)] == [1, 1, 0]
     assert await service.sweep(db) == 0
+
+
+class KeptTracks(revisions.Source):
+    """The made-up tracks, which may be in the trash (the kernel's hook 15)."""
+
+    type = "music.track"
+    label = "Track"
+    edit = delete = "kernel.settings.manage"
+    labels: ClassVar[Mapping[str, str]] = {"title": "Title"}
+
+    async def fields(self, db: AsyncSession, id: uuid.UUID) -> revisions.Fields:
+        return revisions.Fields("Track", True, {"title": "Track"})
+
+    async def put_back(
+        self,
+        db: AsyncSession,
+        id: uuid.UUID,
+        values: Mapping[str, Any],
+        *,
+        version: int,
+        by: uuid.UUID,
+    ) -> revisions.Restored:
+        raise NotImplementedError
+
+    async def make_again(
+        self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields, *, by: uuid.UUID
+    ) -> revisions.Restored:
+        raise NotImplementedError
+
+    async def let_go(self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields) -> None:
+        """Nothing of its own."""
+
+
+@pytest.fixture
+def kept_tracks() -> Iterator[None]:
+    before = (revisions._sources, revisions._switches)
+    revisions.install({"music.track": KeptTracks()}, None)
+    yield
+    revisions.install(*before)
+
+
+async def test_a_thing_in_the_trash_keeps_its_reactions(
+    db: AsyncSession, sources: Sources, kept_tracks: None
+) -> None:
+    trashed, gone = sources.tracks.add(), sources.tracks.add()
+    ana = await member(db)
+    for thing in (trashed, gone):
+        await service.react(db, ana, "music.track", thing, "fire")
+    await revisions.trash(db, "music.track", trashed, by=None)
+    for thing in (trashed, gone):
+        sources.tracks.drop(thing)
+    await db.commit()
+    await service.sweep(db)
+    await db.commit()
+    assert [await _rows(db, each) for each in (trashed, gone)] == [1, 0]
+    await revisions.forget(db, "music.track", trashed)
+    await service.sweep(db)
+    await db.commit()
+    assert await _rows(db, trashed) == 0, "let go, it's gone like the other"
 
 
 async def test_the_sweep_skips_a_type_thats_off(db: AsyncSession, sources: Sources) -> None:

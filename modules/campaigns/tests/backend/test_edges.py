@@ -113,8 +113,9 @@ async def test_an_email_that_isn_t_there_is_404_and_only_a_draft_is_deleted(
     with pytest.raises(Problem) as nobody:
         await service.subscriber(db, uuid.uuid4())
     assert nobody.value.code == "campaigns.subscriber_not_found"
+    person, _email = await make_person(db)
     row = await service.create(db, NewCampaignEmail(subject="Gone"), by=None)
-    await service.remove(db, row.id, by=uuid.uuid4())
+    await service.remove(db, row.id, by=person)
     await db.commit()
     assert await db.scalar(select(Email.id).where(Email.id == row.id)) is None
     with pytest.raises(Problem) as stuck:

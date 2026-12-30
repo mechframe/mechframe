@@ -177,6 +177,7 @@ class PickerLack(Answer):
 class AdminPicker(Answer):
     """A picker as its editor shows it."""
 
+    id: Id
     place: str
     title: str
     lead: str

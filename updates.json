@@ -19,6 +19,89 @@
       "version": "0.1.12",
       "touches": [],
       "says": "On a site with the Email log, the shop's emails are listed by name, such as Order receipt. The emails themselves are the same."
+    },
+    {
+      "id": "2026-12-30-versions-and-trash",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "The admin's sidebar gains Trash, where what staff delete waits 30 days, for each kind of thing whose module keeps it. Activity's filter gains Versions and trash, and the kit's short notes can hold a button."
+    },
+    {
+      "id": "2026-12-30-blog-versions-and-trash",
+      "module": "blog",
+      "version": "0.1.14",
+      "touches": ["design"],
+      "says": "A post's editor gains a History button, with earlier versions to look at and bring back. A deleted post waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-pages-versions-and-trash",
+      "module": "pages",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "A page's editor gains a History button, with earlier versions to look at and bring back. A deleted page waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-shop-versions-and-trash",
+      "module": "shop",
+      "version": "0.1.13",
+      "touches": ["design", "money"],
+      "says": "A product's editor gains a History button. Bringing an earlier version back brings its prices back too, at once on a product that's on sale, and never changes the stock. A deleted product waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-portfolio-versions-and-trash",
+      "module": "portfolio",
+      "version": "0.1.7",
+      "touches": ["design"],
+      "says": "A piece's editor gains a History button, with earlier versions to look at and bring back. A deleted piece waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-roster-versions-and-trash",
+      "module": "roster",
+      "version": "0.1.6",
+      "touches": ["design"],
+      "says": "A member profile's editor gains a History button, with earlier versions to look at and bring back. A deleted profile waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-discography-versions-and-trash",
+      "module": "discography",
+      "version": "0.1.12",
+      "touches": ["design"],
+      "says": "The album editor and a track's panel gain a History button, with earlier versions to look at and bring back. A deleted album waits 30 days in Trash with its songs and their files, and a deleted song by itself, with Undo in the note, and their delete dialogs say so."
+    },
+    {
+      "id": "2026-12-30-dishes-versions-and-trash",
+      "module": "dishes",
+      "version": "0.1.2",
+      "touches": ["design"],
+      "says": "A dish's editor gains a History button, with earlier versions to look at and bring back. On a dish that's on the site, only someone who may sign it off can bring one back, and it counts as their sign-off. A deleted dish waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-episodes-versions-and-trash",
+      "module": "episodes",
+      "version": "0.1.2",
+      "touches": ["design"],
+      "says": "An episode's editor gains a History button, with earlier versions to look at and bring back. A deleted episode waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-swap-picker-versions-and-trash",
+      "module": "swap-picker",
+      "version": "0.1.2",
+      "touches": ["design"],
+      "says": "A swap picker's editor gains a History button, with earlier versions to look at and bring back. On a picker that's on the site, only someone who may put pickers live can bring one back, and a choice linked to a dish may ask for another look at its allergen line. A deleted picker waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-nutrition-facts-versions-and-trash",
+      "module": "nutrition-facts",
+      "version": "0.1.1",
+      "touches": ["design"],
+      "says": "A nutrition panel's editor gains a History button, with earlier versions to look at and bring back. On a panel that's on the site, only someone who may put panels live can bring one back, and it then asks for another look at the numbers. A deleted panel waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-campaigns-versions-and-trash",
+      "module": "campaigns",
+      "version": "0.1.8",
+      "touches": ["design"],
+      "says": "An unsent newsletter's editor gains a History button, with earlier versions to look at and bring back. On a scheduled one, bringing a version back changes what goes out. A deleted draft waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
     }
   ]
 }

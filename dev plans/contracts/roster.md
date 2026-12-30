@@ -93,7 +93,7 @@ async def page(db: AsyncSession) -> CollectivePage                              
 
 **Hooks:** refs, taxonomy, search, server copy; export and erase (hook 7): an export gives the profile linked to the person, and an erase keeps the page and removes the link (§8, 4). No seed (a site's own seed makes its members and disciplines), no Dashboard card, no job.
 
-**Events:** it emits `roster.profile.deleted` (v1 `{id}`), so a module pointing at a member can let go. It listens to nothing: the foreign key and hook 7 cover a deleted account, so the scaffold's `auth.user.deleted` and `roster.profile.published` go.
+**Events:** it emits `roster.profile.deleted` (v1 `{id}`), so a module pointing at a member can let go; since 0.1.6, once a deleted profile leaves the trash for good (hook 15, `revisions.md`). It listens to nothing: the foreign key and hook 7 cover a deleted account, so the scaffold's `auth.user.deleted` and `roster.profile.published` go.
 
 **Web:**
 - **`/admin/roster`** (`roster.profile.edit`) is "Members" in the sidebar's Collective section, drawn as the AdminMembers board.

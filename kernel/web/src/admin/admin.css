@@ -1169,4 +1169,38 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
+  /* --- Trash (decision 0134) --------------------------------------------- */
+
+  .mf-trash-when {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .mf-trash-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  /* Its column's head says it; on a phone, where a row is a block, the row does. */
+  .mf-trash-until {
+    display: none;
+  }
+
+  @media (max-width: 600px) {
+    .mf-trash .mf-people-who {
+      min-width: 0;
+    }
+
+    .mf-trash-until {
+      display: inline;
+    }
+
+    .mf-trash-actions {
+      justify-content: flex-start;
+    }
+  }
 }

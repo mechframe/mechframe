@@ -23,7 +23,8 @@ sent from the browser straight to the bucket. Hook 12 (decision 0082):
 granted the way in opens, and `require_access`, the route dependency for it.
 `people` (decision 0105): accounts and roles as a module may read them.
 Hook 13 (decision 0126): `recovery`, what makes a database restored from a
-copy safe to start the site on.
+copy safe to start the site on. Hook 15 (decision 0134): `revisions`, every save
+of what staff write, and a trash for what they delete.
 """
 
 from kernel import (
@@ -44,6 +45,7 @@ from kernel import (
     privacy,
     recovery,
     refs,
+    revisions,
     search,
     seed,
     server_copy,
@@ -120,6 +122,7 @@ __all__ = [
     "require_owner_or",
     "require_permission",
     "require_recent_auth",
+    "revisions",
     "search",
     "seed",
     "server_copy",

@@ -1,7 +1,7 @@
 """discography 0.1.1's plays (`dev plans/contracts/audio-player.md` §2, "discography
 0.1.1", and §7): a play counts only for a live track that plays, through
-audio-player; deleting a track or a release forgets its plays in the same
-transaction; the Dashboard card's figures; and the seed's two weeks of plays."""
+audio-player; a track or a release gone for good forgets its plays; the Dashboard card's figures; and the seed's two weeks of plays.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Database, clock, load_module
+from kernel import Database, clock, load_module, revisions
 from kernel import seed as seeding
 
 from ..conftest import slug
@@ -167,7 +167,7 @@ async def test_a_track_of_a_release_taken_down_counts_nothing(db: AsyncSession) 
 # --- deleting forgets ------------------------------------------------------------------------
 
 
-async def test_deleting_a_track_forgets_its_plays_and_no_other(db: AsyncSession) -> None:
+async def test_a_track_gone_for_good_forgets_its_plays_and_no_other(db: AsyncSession) -> None:
     release = await _release(db)
     gone, kept = await _track(db, release, "Gone"), await _track(db, release, "Kept")
     day = far_day()
@@ -177,10 +177,14 @@ async def test_deleting_a_track_forgets_its_plays_and_no_other(db: AsyncSession)
     await service.remove_track(db, gone.id, by=None)
     await db.commit()
     found = await audio_player.plays(db, SOURCE, since=day, until=day)
+    assert found == {gone.id: 5, kept.id: 5}, "in the trash, it keeps them"
+    await revisions.forget(db, service.TRACK_TYPE, gone.id)
+    await db.commit()
+    found = await audio_player.plays(db, SOURCE, since=day, until=day)
     assert found == {kept.id: 5}
 
 
-async def test_deleting_a_release_forgets_every_track_s_plays(db: AsyncSession) -> None:
+async def test_a_release_gone_for_good_forgets_every_track_s_plays(db: AsyncSession) -> None:
     release = await _release(db)
     tracks = [await _track(db, release, f"Track {each}") for each in range(3)]
     day = far_day()
@@ -188,6 +192,9 @@ async def test_deleting_a_release_forgets_every_track_s_plays(db: AsyncSession) 
         await audio_player.add_daily(db, SOURCE, each.id, day, 3)
     await db.commit()
     await service.remove_release(db, release.id, by=None)
+    await db.commit()
+    assert len(await audio_player.plays(db, SOURCE, since=day, until=day)) == 3
+    await revisions.forget(db, service.CONTENT_TYPE, release.id)
     await db.commit()
     assert await audio_player.plays(db, SOURCE, since=day, until=day) == {}
 
@@ -264,6 +271,7 @@ async def test_the_seed_gives_its_tracks_two_weeks_of_plays_rising(
     for each in RELEASES:
         if await db.get(Release, uuid.uuid5(_NAMESPACE, each[0])) is not None:
             await service.remove_release(db, uuid.uuid5(_NAMESPACE, each[0]), by=None)
+            await revisions.forget(db, service.CONTENT_TYPE, uuid.uuid5(_NAMESPACE, each[0]))
     await db.commit()
     await seeding.run(db, [discography], environ={"MECHFRAME_ALLOW_SEED": "1"})
     await db.commit()
