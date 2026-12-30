@@ -5,3 +5,10 @@ import { createApiClient } from "@/kernel";
 import type { paths } from "./schema";
 
 export const { api, useApiQuery, useApiMutation } = createApiClient<paths>();
+
+/** How the browser leaves for a signed link: a test replaces `go`, as jsdom navigates nowhere. */
+export const browser = {
+  go: (url: string): void => {
+    window.location.assign(url);
+  },
+};

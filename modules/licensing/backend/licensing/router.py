@@ -65,6 +65,7 @@ from licensing.schemas import (
     RequestIn,
     RequestReceived,
     RequestStatus,
+    Store,
     TemplateIn,
     TierIn,
     WorkChange,
@@ -74,6 +75,7 @@ router = APIRouter()
 
 _MANAGER = require_owner_or(service.MANAGE)
 _ADDER = require_owner_or(service.ADD)
+_PRICER = require_owner_or(service.MANAGE_TIERS)
 TIERS = require_permission(service.MANAGE_TIERS)
 READ = require_permission(sales.READ)
 MANAGE = require_permission(sales.MANAGE)
@@ -121,6 +123,16 @@ async def who(manager: OwnerOr = Depends(_MANAGER), adder: OwnerOr = Depends(_AD
     if not (manages or await _holds(adder)):
         raise _forbidden()
     return Who(manager.user.id, manages)
+
+
+async def seller(
+    manager: OwnerOr = Depends(_MANAGER),
+    adder: OwnerOr = Depends(_ADDER),
+    pricer: OwnerOr = Depends(_PRICER),
+) -> None:
+    """403 unless the person edits beats or the licenses they sell under."""
+    if not (await _holds(manager) or await _holds(adder) or await _holds(pricer)):
+        raise _forbidden()
 
 
 async def _theirs(db: AsyncSession, work_id: uuid.UUID, person: Who, *, lock: bool = True) -> Work:
@@ -293,6 +305,12 @@ async def key_link(key: Key, format: Held, db: AsyncSession = Depends(get_db)) -
 
 
 # --- beats, the admin's ------------------------------------------------------------------------
+
+
+@router.get("/admin/store", response_model=Store, dependencies=[Depends(seller)])
+async def read_store(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """What stops a beat from selling, if anything does, and the licenses on sale."""
+    return await service.store(db)
 
 
 @router.get("/admin/works", response_model=AdminBeats)
@@ -512,6 +530,13 @@ async def list_licenses(
     return await sales.admin_list(db, q=q, cursor=cursor)
 
 
+@router.get(
+    "/admin/licenses/{license_id}", response_model=AdminLicense, dependencies=[Depends(READ)]
+)
+async def read_license(license_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    return await sales.admin_view(db, await sales.get(db, license_id))
+
+
 @router.post("/admin/licenses/{license_id}/resend", response_model=LicenseResent)
 async def resend_license(
     license_id: uuid.UUID, user: Any = Depends(MANAGE), db: AsyncSession = Depends(get_db)
@@ -557,6 +582,13 @@ async def list_requests(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     return await sales.requests(db, status=status, cursor=cursor)
+
+
+@router.get(
+    "/admin/requests/{request_id}", response_model=AdminRequest, dependencies=[Depends(REQUESTS)]
+)
+async def read_request(request_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    return await sales.request(db, request_id)
 
 
 @router.post("/admin/requests/{request_id}/status", response_model=AdminRequest)

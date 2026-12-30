@@ -229,12 +229,16 @@ def pdf(text: str, *, license_id: str, issued: str, check_url: str) -> bytes:
         Paragraph(f"Check it at {escape(check_url)}", small),
         Spacer(1, 12),
     ]
-    for block in re.split(r"\n{2,}", text.strip()):
-        if block.startswith(HEADING):
-            first, _, block = block.partition("\n")
-            story.append(Paragraph(escape(first.removeprefix(HEADING)), heading))
-        if block.strip():
-            story.append(Paragraph(escape(block).replace("\n", "<br/>"), body))
+    # A paragraph runs until an empty line or the next heading, as `_heading` knows one.
+    words: list[str] = []
+    for line in [*text.strip().split("\n"), ""]:
+        if words and (_heading(line) or not line.strip()):
+            story.append(Paragraph("<br/>".join(words), body))
+            words = []
+        if _heading(line):
+            story.append(Paragraph(escape(line.lstrip().removeprefix(HEADING)), heading))
+        elif line.strip():
+            words.append(escape(line))
     story += [
         Spacer(1, 12),
         Paragraph(f"SHA-256 of these words: {digest(text)}", small),
