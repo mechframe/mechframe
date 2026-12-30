@@ -11,9 +11,14 @@ from __future__ import annotations
 
 import ast
 import json
+import runpy
+import textwrap
 from pathlib import Path
 
 import pytest
+
+from kernel import revisions
+from kernel.modules import InstalledModule, Manifest
 
 ROOT = Path(__file__).resolve().parent.parent
 #: What a service says of a thing: all three, or the hook does half its work.
@@ -84,3 +89,38 @@ def test_a_modules_service_and_its_manifest_agree(module: Path) -> None:
         f"{module.name}'s module.json says it keeps versions, but its code never calls "
         f"revisions.{', '.join(sorted(missing))}."
     )
+
+
+def test_the_templates_example_is_a_whole_source(tmp_path: Path) -> None:
+    """A new module is written from it: what a source must give, and what the start checks of
+    one, stay in the example as the hook changes."""
+    template = ROOT / "modules" / "_template"
+    code = (template / "backend" / "my_module" / "revisions.py").read_text(encoding="utf-8")
+    lines = (ast.get_docstring(ast.parse(code)) or "").splitlines()
+    first = lines.index("    class Items(revisions.Source):")
+    last = lines.index("    REVISIONS = (Items(),)")
+    example = tmp_path / "example.py"
+    example.write_text(textwrap.dedent("\n".join(lines[first : last + 1])), encoding="utf-8")
+    given = runpy.run_path(str(example), init_globals={"revisions": revisions})
+    manifest = json.loads((template / "module.json").read_text(encoding="utf-8"))
+    manifest["content_types"] = [{"key": "my-module.item", "label": "Item", "revisions": True}]
+    module = InstalledModule(Manifest.from_dict(manifest), revisable=given["REVISIONS"])
+    assert set(revisions.build([module])) == {"my-module.item"}
+    [source] = given["REVISIONS"]
+    written = {
+        name
+        for name, each in vars(revisions.Source).items()
+        if getattr(each, "__isabstractmethod__", False)
+    }
+    assert written <= set(vars(type(source)))
+    said = calls_in("from kernel import revisions\n" + "\n".join(_calls_shown(lines[last:])))
+    assert said == SAID
+
+
+def _calls_shown(lines: list[str]) -> list[str]:
+    """The example's own lines that call the hook, as code."""
+    return [
+        line.strip().removeprefix("await ")
+        for line in lines
+        if line.strip().startswith("await revisions.")
+    ]

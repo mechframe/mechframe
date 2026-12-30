@@ -118,6 +118,17 @@ describe("an editor's History", () => {
     expect(await post?.json()).toEqual({ version: 4 });
   });
 
+  it("marks the words of paragraphs that would come back, and not the blank lines between them", async () => {
+    const changes = [{ key: "body", label: "Post", then: "Hello.\n\nTwelve nights.\n\nCome along.\n", now: "Hello.\n" }];
+    answers({ [`GET ${REVISIONS}/${id(1)}`]: { status: 200, body: shown({ changes }) } });
+    const user = editor();
+    await user.click(screen.getByRole("button", { name: "History" }));
+    await user.click(await screen.findByRole("button", { name: /Dec 11, 2026/ }));
+    const post = await screen.findByRole("region", { name: "Post" });
+    expect([...post.querySelectorAll("ins")].map((each) => each.textContent)).toEqual(["Twelve nights.", "Come along."]);
+    expect(within(post).getAllByText("Would come back:")).toHaveLength(1);
+  });
+
   it("stays until the editor has read the thing again, so nothing typed meanwhile is lost", async () => {
     answers();
     let read: () => void = () => undefined;

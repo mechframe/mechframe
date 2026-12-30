@@ -132,3 +132,14 @@ Made while building the kernel's part, each inside what's above:
 - **What differs** is worked out in the browser, by lines and then by words, from the two versions the server sends as plain words. An id reads as its name (`Source.words`).
 - **A site put back from a backup** gives what's in the trash its 30 days again (hook 13), so a copy made three weeks ago doesn't empty it on its first night.
 - **The audit log** has four entries more: a thing trashed, restored and let go, and a version brought back. Activity's filter names them "Versions and trash".
+
+Made while the modules took it on:
+
+- **What a delete put off is all of it:** freeing pictures, deleting audio files, and the module's own "deleted" events, since each tells others to let go of what they keep (comments, reactions, what a version of a dish was linked to). They go out from `let_go`, 30 days later.
+- **On the site, a version comes back only for someone who may save there.** A dish's needs its signer and counts as their sign-off; a swap picker's and a nutrition panel's need the permission that puts one live, and ask for another look, since they were read beside the dish as it was then.
+- **A place with a new thing in it keeps that one.** Restoring a swap picker or a panel whose place or thing has another is refused, and says so, rather than taking either away.
+- **Stock isn't in a version.** A product's prices and words come back, and its counts stay as they are.
+- **A song has no draft of its own:** restored onto a release that's live, it's on the site again at once, and the note says so.
+- **An unsent email a restored site found half sent** still knows who had it when it's back from the trash. The trash keeps those subscribers' ids and no address.
+- **`closeNotes` in the browser tests:** the notes lie over an editor's top buttons for some seconds, so a test closes them, as a person would, instead of waiting.
+- **`modules/_template` has it** as every hook: `revisions.py` with an example, which `tests/test_revisions_calls.py` holds to what the start checks.

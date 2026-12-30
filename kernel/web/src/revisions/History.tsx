@@ -79,7 +79,10 @@ function Words({ piece }: { piece: Piece }) {
     <>
       {piece.text.slice(0, at)}
       <span className="mf-visually-hidden"> {SPOKEN[piece.kind]} </span>
-      <Mark className={`mf-versions-${piece.kind}`}>{words === "" ? piece.text : words}</Mark>
+      {/* A blank line inside it stays outside too, or it draws a mark of its own with no words in it. */}
+      {(words === "" ? [piece.text] : words.split(/(\n\s*\n)/)).map((part, place) =>
+        place % 2 === 1 ? part : <Mark key={place} className={`mf-versions-${piece.kind}`}>{part}</Mark>,
+      )}
       {words === "" ? "" : piece.text.slice(at + words.length)}
     </>
   );
