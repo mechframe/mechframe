@@ -6,7 +6,7 @@
  * the refund it asks about first and other modules' actions; and the rates.
  * Every answer comes from a fetch that answers by method and path.
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -666,6 +666,31 @@ describe("the product editor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Orders name this product: unpublish it instead.")).toBeInTheDocument();
+  });
+
+  it("says a product has too many tags, and saves none of them short", async () => {
+    // Every tag past the twentieth was dropped without a word, and "Saved." was said.
+    const sent = routed({
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product() },
+      [`PATCH /api/shop/admin/products/${P}`]: { status: 200, body: product({ version: 2 }) },
+      "POST /api/kernel/admin/terms": { status: 201, body: { id: "t1", vocabulary: "shop_tag", slug: "tag-1", label: "Tag 1", parent_id: null, position: 0 } },
+    });
+    renderApp({ path: `/admin/shop/products/${P}`, modules: [shop], session: owner });
+
+    const tags = await screen.findByRole("textbox", { name: /^Tags/ });
+    const twenty = Array.from({ length: 20 }, (_, at) => `Tag ${String(at + 1)}`);
+    fireEvent.change(tags, { target: { value: [...twenty, "Signed", "Rare"].join(", ") } });
+    const save = screen.getByRole("button", { name: "Save" });
+    await userEvent.click(save);
+    expect(tags).toHaveAccessibleDescription(/A product has 20 tags at most: take 2 off\./);
+    expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(0);
+
+    fireEvent.change(tags, { target: { value: twenty.join(", ") } });
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(1);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH"))).toEqual({ version: 1, tags: twenty.map((tag) => tag.toLowerCase().replace(" ", "-")) });
   });
 
   it("sends a deleted product to Trash, with Undo in the note (hook 15)", async () => {
