@@ -100,7 +100,8 @@ export interface paths {
         put?: never;
         /**
          * Resend Webhook
-         * @description Resend's bounces and complaints, signed; refused without the secret, or replayed.
+         * @description Resend's bounces and complaints, signed; refused without the secret, or
+         *     replayed. What it says of any email the site sent goes to the kernel too.
          */
         post: operations["resend_webhook_api_campaigns_webhooks_resend_post"];
         delete?: never;

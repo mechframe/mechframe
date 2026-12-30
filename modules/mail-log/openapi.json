@@ -1,0 +1,552 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Email log",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/mail-log/admin/mail": {
+      "get": {
+        "summary": "Mails",
+        "description": "The emails, newest first, 50 a page. `q` is an address or part of one.\nNewsletters are left out unless `kind` names one, or is `all`.",
+        "operationId": "mails_api_mail_log_admin_mail_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 254
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 130
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waiting",
+                    "sent",
+                    "delivered",
+                    "bounced",
+                    "complained",
+                    "failed",
+                    "skipped",
+                    "unset"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mail-log/admin/summary": {
+      "get": {
+        "summary": "Summary",
+        "description": "The last 7 days and each month in counts, whether the site has mail set up,\nand the kinds in the log.",
+        "operationId": "summary_api_mail_log_admin_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mail-log/admin/mail/{mail_id}/retry": {
+      "post": {
+        "summary": "Retry",
+        "description": "Sends a failed email again, as System's Retry does: 404\n`mail-log.mail_not_found`; 409 `mail-log.not_failed`, `mail-log.run_out` once\nits code or link has, and `mail-log.gone` once its words aren't kept.",
+        "operationId": "retry_api_mail_log_admin_mail__mail_id__retry_post",
+        "parameters": [
+          {
+            "name": "mail_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Mail Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "MailKind": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "newsletter": {
+            "type": "boolean",
+            "title": "Newsletter"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "newsletter"
+        ],
+        "title": "MailKind"
+      },
+      "MailMonth": {
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "not_delivered": {
+            "type": "integer",
+            "title": "Not Delivered"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "stopped": {
+            "type": "integer",
+            "title": "Stopped"
+          },
+          "newsletters": {
+            "type": "integer",
+            "title": "Newsletters"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sent",
+          "not_delivered",
+          "skipped",
+          "stopped",
+          "newsletters",
+          "month"
+        ],
+        "title": "MailMonth"
+      },
+      "MailSummary": {
+        "properties": {
+          "set_up": {
+            "type": "boolean",
+            "title": "Set Up"
+          },
+          "week": {
+            "$ref": "#/components/schemas/MailTally"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MailMonth"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/MailKind"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "keep_days": {
+            "type": "integer",
+            "title": "Keep Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "set_up",
+          "week",
+          "waiting",
+          "months",
+          "kinds",
+          "keep_days"
+        ],
+        "title": "MailSummary"
+      },
+      "MailTally": {
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "not_delivered": {
+            "type": "integer",
+            "title": "Not Delivered"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "stopped": {
+            "type": "integer",
+            "title": "Stopped"
+          },
+          "newsletters": {
+            "type": "integer",
+            "title": "Newsletters"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sent",
+          "not_delivered",
+          "skipped",
+          "stopped",
+          "newsletters"
+        ],
+        "title": "MailTally",
+        "description": "How many emails went each way, newsletters counted apart from the rest."
+      },
+      "MailView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "sent",
+              "delivered",
+              "bounced",
+              "complained",
+              "failed",
+              "skipped",
+              "unset"
+            ],
+            "title": "State"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "tries": {
+            "type": "integer",
+            "title": "Tries"
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Asked At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "outcome_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome At"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "again": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "run_out",
+                  "gone"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Again"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "address",
+          "state",
+          "why",
+          "tries",
+          "asked_at",
+          "ended_at",
+          "outcome_at",
+          "next_at",
+          "again"
+        ],
+        "title": "MailView"
+      },
+      "Mails": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Mails"
+      },
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

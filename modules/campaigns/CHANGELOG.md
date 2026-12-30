@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7 (2026-12-30)
+
+- Added: a sign-up that's sent no confirmation says why, to a module that keeps the site's email log (the kernel's hook 14, decision 0128): already on the list, unsubscribed, set aside, asked again within 10 minutes, or held by the bot check (`emails.py`'s `EMAIL_SKIPS`). The form answers everyone alike, as before.
+- Added: a bounce, a spam report or, by Resend, a delivery is passed on for every email the site sent, a receipt or a sign-in link too, by the id its mail server or Resend knows it by. What sets an address aside is as it was.
+- Added: each newsletter goes out as the kind `campaigns.newsletter` and a test as `campaigns.newsletter_test`.
+- Needs the kernel `0.1.0-dev.14`. No migration.
+- **By Resend:** add the events `email.delivered`, `email.failed` and `email.suppressed` to the webhook to see them in the log; without them nothing else changes.
+
 ## 0.1.6 (2026-12-30)
 
 - Added: a site put back from a copy sends nothing by itself (`recovery.py`, hook 13, decision 0126). An email scheduled or half sent when the copy was made is a draft again, and all sending waits: the Newsletter page and the Dashboard say so, and Go on, asked twice, lets newsletters go out again. Anyone who unsubscribed after the copy reads as subscribed again, so there's time to set them aside first. A half-sent email keeps who already had it, however long the wait, so sent again it skips them. Confirmations and tests to yourself still go.

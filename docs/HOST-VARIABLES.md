@@ -254,7 +254,7 @@ No host variables of its own.
 
 **From the kernel:** Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `campaigns` 0.1.6 (experimental)
+### `campaigns` 0.1.7 (experimental)
 
 The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.
 
@@ -277,7 +277,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `footer_note` | string | `You're getting this because you asked for news from ${site_name}.` | The footer's first line; ${site_name} is the site's name |
 | `send_per_hour` | int | `400` | How many newsletter copies may go out in an hour, 1 to 10,000: a sixtieth each minute. 400 by default, under a Spacemail mailbox's 500 with room for the site's own mail |
 
-### `comments` 0.1.6 (experimental)
+### `comments` 0.1.7 (experimental)
 
 Discussions under posts and work
 
@@ -399,6 +399,18 @@ Set in the site's admin (Admin → Settings), not on the host:
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |
 | `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
+
+### `mail-log` 0.1.0 (experimental)
+
+Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.
+
+No host variables of its own.
+
+Set in the site's admin (Admin → Settings), not on the host:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
 ### `media` 0.2.14 (experimental)
 

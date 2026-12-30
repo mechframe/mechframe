@@ -21,7 +21,9 @@ same transaction as the change they follow:
   returns, retrying a failure, so a handler MUST be safe to run twice.
 - **Payloads** are JSON objects of at most 64 KiB, holding ids rather than
   rows. `sealed=True` keeps one `crypto.seal`ed and wipes it when the job ends:
-  for anything a database dump shouldn't give away, such as a mail's link.
+  for anything a database dump shouldn't give away, such as a mail's link. The
+  one exception is a mail that failed for good while a module watches the mail
+  (`Job.holds`, decision 0128): it stays, sealed, so staff can try it again.
 - **`key`** makes an enqueue a no-op while a job of that name and key is
   queued or running; once it has ended, the key is free again.
 - **Outcomes.** A handler that returns is done. `Retry(after)` or any other
@@ -52,10 +54,11 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import clock, crypto
@@ -123,8 +126,21 @@ class Context:
         return self._database.sessions()
 
 
-Handler = Callable[[Context, dict[str, Any]], Awaitable[None]]
+@dataclass(frozen=True)
+class Result:
+    """How a job ended, as `Job.told` hears it."""
+
+    state: Literal["done", "dead"]
+    #: What the handler answered, once done.
+    answered: object = None
+    #: What it raised on its last try, or None.
+    error: BaseException | None = None
+
+
+Handler = Callable[[Context, dict[str, Any]], Awaitable[object]]
 ScheduledHandler = Callable[[Context], Awaitable[None]]
+#: Told that a job ended, once its outcome is written.
+Told = Callable[[Context, dict[str, Any], Result], Awaitable[None]]
 
 
 @dataclass(frozen=True)
@@ -136,6 +152,12 @@ class Job:
     tries: int
     timeout: float
     schedule: Cron | None = None
+    #: The kernel's own two, for its mail job (decision 0128). `told` hears that
+    #: the job ended, after its outcome is written and outside its timeout, so
+    #: nothing it does can run the job again; an error in it is logged and dropped.
+    told: Told | None = field(default=None, repr=False, compare=False)
+    #: Whether a sealed payload is kept when the job fails for good, for a retry.
+    holds: Callable[[], bool] | None = field(default=None, repr=False, compare=False)
 
     @property
     def owner(self) -> str:
@@ -371,6 +393,37 @@ async def hold(db: AsyncSession) -> int:
         .execution_options(synchronize_session=False)
     )
     return len(held.all())
+
+
+async def run_again(db: AsyncSession, job: JobRow) -> uuid.UUID | None:
+    """Queues the dead `job`, whose row the caller holds, again in the caller's
+    transaction, due now with all its tries: as a new job with the old one's
+    name, module, payload and key, the old one removed. Answers the new one's
+    id, or None, with nothing changed, when another of its name and key is
+    already waiting. The worker knows a claim by its job's id and try, so a
+    worker that lost the old job's lease and wakes late can never write over the
+    new run, as resetting the old row's tries would let it (CodeRabbit on #87).
+    It keeps when the old one was enqueued, which `oldest` reads (decision
+    0100): a delivery from before an erasure stays older than it (Codex on
+    #247)."""
+    values = {
+        "id": uuid.uuid4(),
+        "name": job.name,
+        "module": job.module,
+        "payload": job.payload,
+        "sealed": job.sealed,
+        "key": job.key,
+        "run_at": clock.now(),
+        "created_at": job.created_at,
+    }
+    try:
+        async with db.begin_nested():
+            await db.execute(delete(JobRow).where(JobRow.id == job.id))
+            # The live-key index refuses a second waiting run of one name and key.
+            await db.execute(insert(JobRow).values(**values))
+    except IntegrityError:
+        return None
+    return cast(uuid.UUID, values["id"])
 
 
 # --- the kernel's own job: pruning -------------------------------------------------------

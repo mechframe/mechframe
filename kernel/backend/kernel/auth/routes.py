@@ -77,7 +77,6 @@ from kernel.auth.models import Passkey, Session, User
 from kernel.auth.passwords import Passwords
 from kernel.auth.sessions import Resumed
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 from kernel.models import AuditEvent
 from kernel.ratelimit import RateLimiter, rate_limit, too_many
@@ -328,7 +327,7 @@ async def open_session(
         audit.record(
             db, request, "auth.deletion_cancelled", "success", actor=user.id, subject=user.id
         )
-        await queue_message(db, user.email, *cancelled_mail(now))
+        await mails.queue(db, user.email, cancelled_mail(now))
     user.last_sign_in_at = now
     token, session = await sessions.start(
         db,
@@ -347,7 +346,7 @@ async def open_session(
         details={"method": method, "second_factor": second_factor, "new_device": not known},
     )
     if not known:
-        await queue_message(db, user.email, *new_device_mail(session.device_label, now))
+        await mails.queue(db, user.email, new_device_mail(session.device_label, now))
     return token, session
 
 

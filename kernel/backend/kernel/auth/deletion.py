@@ -57,7 +57,6 @@ from kernel.auth.models import Role, Token, User, UserRole
 from kernel.auth.permissions import OWNER
 from kernel.auth.sessions import Resumed
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 
 log = logging.getLogger(__name__)
@@ -155,7 +154,7 @@ async def ask_for_deletion(
         subject=user.id,
         details={"at": due.isoformat()},
     )
-    await queue_message(db, user.email, *scheduled_mail(due))
+    await mails.queue(db, user.email, scheduled_mail(due))
     await db.commit()
     response = answer(
         DeletionScheduled,
@@ -230,7 +229,7 @@ async def erase_account(db: AsyncSession, user: User, *, again: bool = False) ->
             )
         )
         if not again:
-            await queue_message(db, email, *deleted_mail())
+            await mails.queue(db, email, deleted_mail())
     await db.execute(delete(User).where(User.id == user_id))
     details: dict[str, str | bool] = {"by": "address" if confirmed else "account"}
     if again:

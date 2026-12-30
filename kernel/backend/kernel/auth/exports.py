@@ -43,7 +43,6 @@ from kernel.auth.models import User
 from kernel.auth.permissions import roles_of
 from kernel.config import KernelConfig, get_config, storage_missing
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 from kernel.models import AuditEvent
 from kernel.models import Export as ExportRow
@@ -225,8 +224,7 @@ async def own_data(db: AsyncSession, user: User) -> privacy.Exported:
 
 
 async def _mail(db: AsyncSession, user: User, name: str, **context: str | int) -> None:
-    subject, text, html = mails.rendered(name, **context)
-    await queue_message(db, user.email, subject, text, html)
+    await mails.queue(db, user.email, mails.rendered(name, **context))
 
 
 async def _made(ctx: jobs.Context, export_id: uuid.UUID) -> None:

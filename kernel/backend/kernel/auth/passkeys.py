@@ -89,7 +89,6 @@ from kernel.auth.routes import finish_sign_in
 from kernel.auth.sessions import Resumed
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 from kernel.ratelimit import rate_limit
 
@@ -308,7 +307,7 @@ async def finish_registration(
         details={"passkey": str(passkey.id)},
     )
     shown, to = view(passkey), user.email
-    await queue_message(db, to, *_added(_config(request), now, undo))
+    await mails.queue(db, to, _added(_config(request), now, undo))
     await db.commit()
     return answer(PasskeyView, shown, status_code=201)
 
@@ -372,7 +371,7 @@ async def remove_passkey(
     await sessions.end_all_but(db, user, resumed.session)  # the second-factor reset
     await tokens.void(db, user.id, _ENDED)
     to, now = user.email, clock.now()
-    await queue_message(db, to, *_removed(_config(request), now))
+    await mails.queue(db, to, _removed(_config(request), now))
     await db.commit()
     response = Response(status_code=204)
     sessions.set_device_cookie(response, user)  # signed over the new epoch

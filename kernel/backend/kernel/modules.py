@@ -116,6 +116,12 @@ class InstalledModule:
     #: The module's email templates, each named `<id>.<name>` (kernel.email).
     #: A site may reword them through create_app(emails=...).
     emails: Mapping[str, Template] = field(default_factory=dict)
+    #: Why the module sends nothing on purpose, a key and its words, for
+    #: `email.skipped` (decision 0128): its `emails.py`'s `EMAIL_SKIPS`.
+    email_skips: Mapping[str, str] = field(default_factory=dict)
+    #: What hears what became of every email the site sends (kernel.email,
+    #: decision 0128, hook 14): its `mail.py`'s `WATCH`, an `email.Watch`, or None.
+    mail_watch: Any = None
     #: The module's jobs, each named `<id>.<name>` (kernel.jobs): what its
     #: `jobs.py` declares with `@jobs.handler` and `@jobs.scheduled`.
     jobs: tuple[Job, ...] = ()
@@ -261,7 +267,9 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/__init__.py`'s `CSP`, the hosts it adds while it's on, as
       (directive, https origin) pairs, or with a third item, the consent
       category (kernel.consent);
-    - `<id_>/emails.py`'s `EMAILS`, its email templates (kernel.email);
+    - `<id_>/emails.py`'s `EMAILS`, its email templates, and `EMAIL_SKIPS`,
+      why it sends nothing on purpose (kernel.email);
+    - `<id_>/mail.py`'s `WATCH`, told what became of every email (kernel.email);
     - `<id_>/jobs.py`'s jobs (kernel.jobs);
     - `<id_>/events.py`'s event payloads and listeners (kernel.events);
     - `<id_>/moderation.py`'s kinds (kernel.moderation);
@@ -301,6 +309,8 @@ def load_module(manifest: Path) -> InstalledModule:
         csp=tuple(_attribute(package, "CSP") or ()),
         body_limits=tuple(_attribute(package, "BODY_LIMITS") or ()),
         emails=dict(_attribute(f"{package}.emails", "EMAILS") or {}),
+        email_skips=dict(_attribute(f"{package}.emails", "EMAIL_SKIPS") or {}),
+        mail_watch=_attribute(f"{package}.mail", "WATCH"),
         jobs=module_jobs(f"{package}.jobs"),
         payloads=payloads,
         listeners=listeners,

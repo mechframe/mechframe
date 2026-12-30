@@ -9,8 +9,8 @@ Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 1 | 1 | 1 | 108 | 0 | 3 | ░░░░░░░░░░ 0% (1 of 114) |
-| Everything | 59 | 1 | 2 | 109 | 0 | 5 | ███░░░░░░░ 33% (59 of 176) |
+| After v1.0 | 1 | 2 | 1 | 107 | 0 | 3 | ░░░░░░░░░░ 0% (1 of 114) |
+| Everything | 59 | 2 | 2 | 108 | 0 | 5 | ███░░░░░░░ 33% (59 of 176) |
 
 ## MechFrame v1.0
 
@@ -179,7 +179,7 @@ docs/plans/module-roadmap.md
 | Step | Status | PRs | Decisions | Note |
 | --- | --- | --- | --- | --- |
 | backups | Done | [#335](https://github.com/mechframe/mechframe/pull/335), [#338](https://github.com/mechframe/mechframe/pull/338), [#339](https://github.com/mechframe/mechframe/pull/339) | [0126](decisions/0126-recovery-hook.md), [0127](decisions/0127-backups.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390 |
-| mail-log | To do |  |  |  |
+| mail-log | In review | [#343](https://github.com/mechframe/mechframe/pull/343), [#344](https://github.com/mechframe/mechframe/pull/344) | [0128](decisions/0128-mail-watch.md) | Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390 |
 | revisions | To do |  |  |  |
 
 ### Wave 1: foundations every site uses · 0 of 19 done

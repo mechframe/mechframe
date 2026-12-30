@@ -38,6 +38,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from campaigns import bounces, render
+from campaigns.emails import CONFIRM_WITHIN
 from campaigns.models import (
     MAX_SUBJECT,
     Delivery,
@@ -71,7 +72,7 @@ CONFIRM = "campaigns.confirm"
 SEND_JOB = "campaigns.send"
 PAGE = 50
 #: An unconfirmed sign-up is deleted after this (the daily prune).
-KEEP_PENDING = timedelta(days=30)
+KEEP_PENDING = CONFIRM_WITHIN
 #: Resend's delivery ids and the events heard, kept against replays.
 KEEP_SEEN = timedelta(days=7)
 #: A send's rows once queued: they keep a send from reaching anyone twice, and
@@ -171,6 +172,12 @@ async def is_set_aside(db: AsyncSession, address: str) -> bool:
         select(SetAside.email_normal).where(SetAside.email_normal == normal(address))
     )
     return found is not None
+
+
+async def _why_aside(db: AsyncSession, address: str) -> str:
+    """Why a set-aside address is sent nothing: a key of `EMAIL_SKIPS`."""
+    why = await db.scalar(select(SetAside.why).where(SetAside.email_normal == normal(address)))
+    return "unsubscribed" if why == "unsubscribed" else "set_aside"
 
 
 async def set_aside(db: AsyncSession, address: str, why: Why, detail: str = "") -> bool:
@@ -297,9 +304,16 @@ async def request_news(
     confirm: bool = True,
 ) -> None:
     """A new or pending address asks for the news: pending, with the
-    confirmation email. A subscribed, unsubscribed or set-aside one gets nothing."""
+    confirmation email. A subscribed, unsubscribed or set-aside one gets nothing.
+    Each time nothing goes, the kernel is told why (`email.skipped`), for the
+    site's email log: whoever asked is never told."""
     key = normal(address)
+
+    async def nothing(why: str) -> None:
+        await email.skipped(db, CONFIRM, address.strip(), why)
+
     if await is_set_aside(db, key):
+        await nothing(await _why_aside(db, key))
         return
     now = clock.now()
     token, hashed, sealed = _token()
@@ -330,16 +344,22 @@ async def request_news(
     if await is_set_aside(db, key):
         if made is not None:
             await db.execute(delete(Subscriber).where(Subscriber.id == made))
+        await nothing(await _why_aside(db, key))
         return
-    if row is None or row.status != "pending":
+    if row is None:
+        return  # erased as it asked: no trace of the address is made again
+    if row.status != "pending":
+        await nothing("already_on_list" if row.status == "subscribed" else "unsubscribed")
         return
     if name and not row.name:
         row.name = name
     if user_id is not None and row.user_id is None:
         row.user_id = user_id
     if not confirm:
+        await nothing("bot_check")
         return
     if row.confirm_sent_at is not None and now - row.confirm_sent_at < RESEND_AFTER:
+        await nothing("asked_again")
         return
     row.confirm_sent_at = now
     try:
@@ -696,7 +716,12 @@ async def send_test(db: AsyncSession, email_id: uuid.UUID, *, to: str) -> None:
     link = render.unsubscribe_page(made.site_url, None)
     try:
         await email.queue_message(
-            db, to, made.subject, render.text(made, link), render.html(made, link)
+            db,
+            to,
+            made.subject,
+            render.text(made, link),
+            render.html(made, link),
+            kind="campaigns.newsletter_test",
         )
     except ValueError:
         # The kernel's checks refused it: a 422 that says so, never a 500 (CodeRabbit on #134).

@@ -48,7 +48,6 @@ from kernel.auth.passwords import Passwords, refusal, site_context
 from kernel.auth.routes import forget_sign_in_failures
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 from kernel.ratelimit import RateLimiter, rate_limit, too_many
 
@@ -106,7 +105,7 @@ async def ask_for_reset(
     user: User | None = await db.scalar(
         select(User).where(User.email_normal == normal).with_for_update()
     )
-    mail: tuple[str, str, str, str | None] | None = None  # to, subject, text, html
+    mail: tuple[str, mails.Mail] | None = None  # to whom, and what
     action = "auth.password_reset_requested"
     if user is None or user.status not in accounts.SIGNS_IN:
         audit.record(db, request, action, "refused", subject=user.id if user else None)
@@ -116,9 +115,9 @@ async def ask_for_reset(
         await tokens.void(db, user.id, (_RESET,))
         token = await tokens.issue(db, _RESET, user.id, normal, lifetime=LIFETIME)
         audit.record(db, request, action, "success", subject=user.id)
-        mail = (user.email, *_reset_mail(request.app.state.config, token))
+        mail = (user.email, _reset_mail(request.app.state.config, token))
     if mail is not None:
-        await queue_message(db, *mail)
+        await mails.queue(db, *mail)
     await db.commit()
     await floor.wait_out(started)
     return {"status": "check_email"}
@@ -190,7 +189,7 @@ async def reset_password(
     await sessions.end_all(db, user)
     await tokens.void(db, user.id, _ENDED)
     audit.record(db, request, "auth.password_reset", "success", actor=user.id, subject=user.id)
-    await queue_message(db, user.email, *_notice(config, now))
+    await mails.queue(db, user.email, _notice(config, now))
     await db.commit()
     await forget_sign_in_failures(cast(RateLimiter, request.app.state.limiter), user.email_normal)
     return {"status": "password_reset"}

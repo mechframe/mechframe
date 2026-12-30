@@ -1,0 +1,89 @@
+{
+  "id": "mail-log",
+  "name": "Email log",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "admin",
+  "summary": "Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.",
+  "use_when": [
+    "People say an email never came, and someone has to be able to see why",
+    "The site sends mail it can't afford to lose: codes, receipts, invites, download links",
+    "Mail is being set up, and each kind has to be seen going out"
+  ],
+  "avoid_when": [
+    "You want to know who opened or clicked an email: nothing here tracks people",
+    "You need to read or resend an old email's words: they're never kept"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.14",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "mail-log.mail.read",
+      "description": "See who was emailed what, and what became of each",
+      "default_roles": []
+    },
+    {
+      "key": "mail-log.mail.retry",
+      "description": "Send an email that failed again",
+      "default_roles": []
+    }
+  ],
+  "settings": [
+    {
+      "key": "keep_days",
+      "type": "int",
+      "default": 30,
+      "secret": false,
+      "description": "How many days an email stays in the log; the counts by day stay 13 months, with nobody's address"
+    }
+  ],
+  "env": [],
+  "routes": {
+    "api": "/api/mail-log",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/mail"
+    ]
+  },
+  "tables": [
+    "mail_log_mail",
+    "mail_log_day"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "prune",
+      "schedule": "25 9 * * *"
+    },
+    {
+      "name": "settle",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/mail-log.md, 2026-12-29)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

@@ -57,7 +57,7 @@ from kernel.auth.dependencies import require_recent_auth
 from kernel.auth.models import Token, User
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import MAX_ADDRESS, is_address, queue_message
+from kernel.email import MAX_ADDRESS, is_address
 from kernel.errors import Problem
 from kernel.ratelimit import RateLimiter, too_many
 
@@ -186,7 +186,7 @@ async def change_email(
     await accounts.lock(db, user.id)  # before its token rows, as every route does
     config = cast(KernelConfig, request.app.state.config)
     action = "auth.email_change_requested"
-    mail: tuple[str, str, str, str | None] | None = None  # to, subject, text, html
+    mail: tuple[str, mails.Mail] | None = None  # to whom, and what
     if await _waiting(db, user.id):
         audit.record(db, request, action, "waiting", actor=user.id, subject=user.id)
     elif (existing := await accounts.by_email(db, normal)) is not None:
@@ -199,7 +199,7 @@ async def change_email(
             db, _CHANGE, user.id, normal, lifetime=CHANGE_LIFETIME, data={"kind": "notice"}
         )
         audit.record(db, request, action, "taken", actor=user.id, subject=user.id)
-        mail = (existing.email, *_taken_notice(config))
+        mail = (existing.email, _taken_notice(config))
     else:
         await _void_confirms(db, user.id)
         token = await tokens.issue(
@@ -211,11 +211,11 @@ async def change_email(
             data={"kind": "confirm", "email": new, "epoch": user.session_epoch},
         )
         audit.record(db, request, action, "success", actor=user.id, subject=user.id)
-        mail = (new, *_confirm_mail(config, token))
+        mail = (new, _confirm_mail(config, token))
     if mail is not None and await limiter.hit(
         MAILS_PER_ADDRESS, _MAIL_SCOPE, accounts.normal_email(mail[0])
     ):
-        await queue_message(db, *mail)
+        await mails.queue(db, *mail)
     await db.commit()
     await floor.wait_out(started)
     return {"status": "check_email"}
@@ -286,7 +286,7 @@ async def confirm_email_change(
     )
     audit.record(db, request, "auth.email_changed", "success", actor=user.id, subject=user.id)
     config = cast(KernelConfig, request.app.state.config)
-    await queue_message(db, old_email, *_undo_mail(config, undo))
+    await mails.queue(db, old_email, _undo_mail(config, undo))
     await db.commit()
     return {"status": "email_changed"}
 
@@ -330,7 +330,7 @@ async def undo_email_change(
     audit.record(db, request, "auth.email_restored", "success", actor=user.id, subject=user.id)
     restored = user.email
     config = cast(KernelConfig, request.app.state.config)
-    await queue_message(db, restored, *_restored_notice(config))
+    await mails.queue(db, restored, _restored_notice(config))
     await db.commit()
     return {"status": "email_restored"}
 

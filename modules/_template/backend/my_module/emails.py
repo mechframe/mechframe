@@ -16,8 +16,20 @@ placeholders this one uses. For example:
         "my-module.welcome": email.Template(
             subject="Welcome to $site_name, $name",
             text="Hi $name,\n\nYou're in. Start at $site_url.\n",
+            label="Welcome",
         ),
     }
+
+`label` is what staff call it where the site's emails are listed, and `lasts`
+(a timedelta) is how long a code or a link in it works, so a late one isn't
+sent again: give it whenever one runs out (decision 0128). A message rendered
+elsewhere and queued by `email.queue_message` gives `kind="my-module.<name>"`.
+
+When the module decides to send someone nothing, in silence, it says why with
+`await email.skipped(db, "my-module.welcome", address, "already_in")`, each
+reason a key of `EMAIL_SKIPS`:
+
+    EMAIL_SKIPS = {"already_in": "They had joined already."}
 
 A notification key in module.json's `notifications` needs a template of the
 same name (kernel.notifications): its subject is the notice's title in the
@@ -34,5 +46,6 @@ EMAILS: dict[str, email.Template] = {
         subject="Something happened to $thing",
         text="Something happened to $thing on $site_name.\n\nSee it: $link\n",
         html='<p>Something happened to <a href="$link">$thing</a> on $site_name.</p>',
+        label="Something happened",
     ),
 }

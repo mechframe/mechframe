@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+- Changed: the two emails to a guest carry their own names, `comments.guest_confirm` and `comments.guest_reply`, so a site's email log can say what they were (the kernel's hook 14, decision 0128). Their words are as they were. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.
+
 ## 0.1.6
 
 - Fixed: a comment that fails with nothing the site worded still says "Your comment didn't post. Try again in a moment." The kernel's client words those failures itself now (the connection dropped, or a host's page came back instead of the site's answer), and its words don't say that the comment, still in its box, didn't post (VM Website's KS17, the owner's pick, 2026-12-25). A refusal the site words itself shows as it did. Copy the module's files again, with the kernel's; on an older kernel nothing changes, and there's no migration.

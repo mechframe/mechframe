@@ -27,7 +27,8 @@ decision 0086) and oauth (the fake `test` provider's codes made beforehand and i
 authorize page, `harness.oauth_fake`, decision 0095) and delete-hooks (the
 accounts the probe module's erasure took, `harness.probe.DELETED`, decision
 0096) and restored (what a restore runs before the site starts,
-`kernel.recovery`, hook 13, decision 0126).
+`kernel.recovery`, hook 13, decision 0126) and watched (what the probe module heard
+of each email, `harness.probe.HEARD_MAIL`, hook 14, decision 0128).
 """
 
 from __future__ import annotations
@@ -113,6 +114,7 @@ async def reset(request: Request, body: Reset | None = None) -> Response:
     probe_payments.HEARD.clear()
     probe_delivery.forget()
     probe.DELETED.clear()
+    probe.HEARD_MAIL.clear()
     return Response(status_code=204)
 
 
@@ -122,6 +124,13 @@ async def delete_hooks() -> dict[str, list[str]]:
     the last reset: an erasure rolled back with its account isn't listed
     (K2 step 11, decision 0096)."""
     return {"deleted": list(probe.DELETED)}
+
+
+@router.get("/watched")
+async def watched(to: str) -> dict[str, list[dict[str, Any]]]:
+    """What the probe module's `WATCH` heard of the emails to `to`, in order,
+    since the last reset (hook 14, decision 0128)."""
+    return {"heard": [each for each in probe.HEARD_MAIL if each["to"] == to]}
 
 
 def _fake_oauth(request: Request) -> FakeOAuth:

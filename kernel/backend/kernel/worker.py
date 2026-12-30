@@ -57,6 +57,7 @@ from kernel.jobs import (
     Abandon,
     Context,
     Job,
+    Result,
     Retry,
     backoff,
 )
@@ -174,12 +175,16 @@ class Worker:
             await db.commit()
         return [_Claimed(*row) for row in rows]
 
-    async def _finish(self, claimed: _Claimed, state: str, **values: Any) -> None:
-        """Writes the outcome, only while the claim is still this worker's."""
+    async def _finish(
+        self, claimed: _Claimed, state: str, *, wipe: bool = False, **values: Any
+    ) -> bool:
+        """Writes the outcome, only while the claim is still this worker's:
+        whether it was. A sealed payload is wiped when the job ends, but for a
+        failed one its job `holds` (decision 0128); `wipe` takes that one too."""
         values = {"state": state, "locked_until": None, **values}
         if state != "queued":
             values["finished_at"] = clock.now()
-            if claimed.sealed:
+            if claimed.sealed and not (state == "dead" and not wipe and self._holds(claimed)):
                 values["payload"] = None
         statement = (
             update(JobRow)
@@ -189,8 +194,13 @@ class Worker:
             .values(**values)
         )
         async with self.database.sessions() as db:
-            await db.execute(statement)
+            written = await db.execute(statement)
             await db.commit()
+        return getattr(written, "rowcount", 0) == 1
+
+    def _holds(self, claimed: _Claimed) -> bool:
+        holds = self.jobs[claimed.name].holds
+        return holds is not None and holds()
 
     def _payload(self, claimed: _Claimed) -> dict[str, Any]:
         if claimed.payload is None:
@@ -218,24 +228,28 @@ class Worker:
             return
         try:
             payload = self._payload(claimed)
-        except Exception as error:
-            await self._finish(claimed, "dead", last_error=type(error).__name__)
+        except Exception as error:  # it can't be read, so nobody can run it again
+            await self._finish(claimed, "dead", wipe=True, last_error=type(error).__name__)
             return
         context = Context(claimed.id, claimed.name, claimed.tries, self.database, self.mailer)
         self._running[claimed.id] = claimed.tries
+        #: How it ended, once that's written as this worker's own.
+        ended: Result | None = None
         try:
-            await asyncio.wait_for(job.run(context, payload), timeout=job.timeout)
+            answered = await asyncio.wait_for(job.run(context, payload), timeout=job.timeout)
         except asyncio.CancelledError:
             raise  # stopped mid-job: left to its lease
-        except Abandon:
-            await self._finish(claimed, "dead", last_error="Abandon")
+        except Abandon as error:
+            if await self._finish(claimed, "dead", last_error="Abandon"):
+                ended = Result("dead", error=error)
         except Exception as error:
             reason = type(error).__name__
             if claimed.tries >= job.tries:
                 log.warning(
                     "Job %s is dead after %d tries (%s).", claimed.name, claimed.tries, reason
                 )
-                await self._finish(claimed, "dead", last_error=reason)
+                if await self._finish(claimed, "dead", last_error=reason):
+                    ended = Result("dead", error=error)
             else:
                 wait = backoff(claimed.tries)
                 if isinstance(error, Retry) and error.after is not None:
@@ -254,12 +268,22 @@ class Worker:
                     run_at=clock.now() + timedelta(seconds=wait),
                 )
         else:
-            await self._finish(claimed, "done", last_error=None)
+            if await self._finish(claimed, "done", last_error=None):
+                ended = Result("done", answered=answered)
         finally:
             # Only this try's: a newer try of the same job, claimed again here
             # once this one's lease lapsed, keeps its renewal (CodeRabbit on #63).
             if self._running.get(claimed.id) == claimed.tries:
                 del self._running[claimed.id]
+        if ended is not None and job.told is not None:
+            try:
+                await job.told(context, payload, ended)
+            except Exception as error:  # the job has ended either way
+                log.warning(
+                    "Job %s ended, but telling of it failed (%s).",
+                    claimed.name,
+                    type(error).__name__,
+                )
 
     async def _renew(self) -> None:
         if not self._running:
@@ -551,6 +575,7 @@ def create_worker(
     """A worker for a process of its own, built as `create_app` builds the
     site: the same modules, config checks, mail and templates, and the site's
     options for its modules (`kernel.site_options`), which a job reads too."""
+    from kernel import email
     from kernel.app import assemble
 
     built = assemble(
@@ -561,10 +586,12 @@ def create_worker(
         role="worker",
         options=options,
     )
+    database = database or built.database()
+    email.use_sessions(database.sessions)
     return Worker(
         built.jobs,
         registry=built.registry,
-        database=database or built.database(),
+        database=database,
         mailer=built.mailer,
         concurrency=built.config.jobs_concurrency,
         poll=built.config.jobs_poll_seconds,

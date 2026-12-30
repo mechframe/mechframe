@@ -136,6 +136,7 @@ TEMPLATES = {
             "Something you posted on $site_name was removed by the site's moderators, "
             "for $reason.\n\n" + _REPLY
         ),
+        label="Something they posted was removed",
     ),
     TIMED_OUT_MAIL: email.Template(
         subject="You can't post for a while",
@@ -143,6 +144,7 @@ TEMPLATES = {
             "The moderators of $site_name have stopped your account posting until $until, "
             "for $reason. You can still sign in and read.\n\n" + _REPLY
         ),
+        label="Posting stopped for a while",
     ),
     SUSPENDED_MAIL: email.Template(
         subject="Your account is suspended",
@@ -150,6 +152,7 @@ TEMPLATES = {
             "Your $site_name account is suspended, for $reason, and every device was "
             "signed out.\n\n" + _REPLY
         ),
+        label="Account suspended",
     ),
 }
 
