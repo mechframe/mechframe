@@ -1,9 +1,9 @@
 // A piece's editor, the board's panel beside the grid (`dev plans/contracts/portfolio.md`
 // §2; VM Website's AdminPortfolio board): the picture with Change picture, Title,
 // Discipline, By, Year, About the piece, Video and Address, then Save, Publish
-// or Unpublish (with Schedule), View on the site and Delete. A save someone else
-// got to first asks which to keep (the kit's SaveConflict); leaving with changes
-// asks first (blog's editor is the pattern).
+// or Unpublish (with Schedule), View on the site, History and Delete, which goes to
+// Trash. A save someone else got to first asks which to keep (the kit's SaveConflict);
+// leaving with changes asks first (blog's editor is the pattern).
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
@@ -12,6 +12,7 @@ import {
   Button,
   Dialog,
   Field,
+  History,
   Input,
   SaveConflict,
   Select,
@@ -20,6 +21,7 @@ import {
   buttonClass,
   failureWords,
   useToast,
+  useTrashNote,
   useUnsavedGuard,
   when,
   type SettingsConflict,
@@ -91,6 +93,7 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
   const id = useId();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const artists = useApiQuery("get", ARTISTS, {}, { enabled: manages });
   const [saved, setSaved] = useState<AdminPiece | null>(piece);
   const [form, setForm] = useState<Form>(() => (piece ? formOf(piece) : blank(picked, me.id)));
@@ -250,6 +253,20 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
     took(data, before);
   }
 
+  /** A version from the piece's History is back: every field as the server has it now. */
+  async function reread() {
+    if (!saved) return;
+    const { data } = await api.GET(ONE, { params: { path: { piece_id: saved.id } } });
+    if (!data) throw new Error("The site answered without the piece.");
+    queryClient.setQueryData(["get", ONE, { params: { path: { piece_id: data.id } } }], data);
+    setSaved(data);
+    setForm(formOf(data));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+    void refresh();
+  }
+
   async function remove() {
     if (!saved) return;
     await api.DELETE(ONE, { params: { path: { piece_id: saved.id } } });
@@ -257,7 +274,7 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
     await refresh();
     guard.release();
     setDeleting(false);
-    toast({ tone: "success", text: `${saved.title} is deleted.` });
+    trashed({ type: "portfolio.piece", id: saved.id, title: saved.title });
     onDeleted();
   }
 
@@ -454,6 +471,7 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
               View on the site
             </a>
           ) : null}
+          {saved ? <History type="portfolio.piece" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} /> : null}
           {saved ? (
             <Button
               disabled={busy}
@@ -488,7 +506,10 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
               setDeleting(false);
             }}
           >
-            <p className="mf-dialog-lead">It goes from the Art page and from here. This can&rsquo;t be undone.</p>
+            <p className="mf-dialog-lead">
+              {live ? "It goes from the Art page at once. " : ""}
+              The piece goes to Trash for 30 days, and can be brought back from there.
+            </p>
             <div className="mf-dialog-actions">
               <Button
                 onClick={() => {

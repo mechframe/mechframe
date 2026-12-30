@@ -17,7 +17,11 @@ media's images, answered in one shape. A save records the dish as each
 image's use (`media.public.use`) and lets go of the ones it no longer has.
 
 **A version keeps its id** from save to save: other modules point at it
-(`refs.py`), so its row is changed in place, never deleted and made again.
+(`refs.py`), so its row is changed in place, never deleted and made again. An
+earlier version of the dish brings one taken off since back with the id it had.
+
+**Every save of a dish is kept** (`revisions.py`, the kernel's hook 15), and a
+deleted one waits in the trash for 30 days: its photos stay in use until then.
 """
 
 from __future__ import annotations
@@ -25,7 +29,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
-from collections.abc import Container, Iterable, Mapping, Sequence
+from collections.abc import Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,10 +40,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dishes import options
-from dishes.events import DishDeleted, VersionDeleted
+from dishes.events import VersionDeleted
 from dishes.models import MAX_SLUG, SLUG_PATTERN, Dish, Part, Version
 from dishes.schemas import MAX_DISHES
-from kernel import Problem, audit, clock, events, lifecycle, search
+from kernel import Problem, audit, clock, events, lifecycle, revisions, search
 from kernel import people as kernel_people
 
 CONTENT_TYPE = "dishes.dish"
@@ -136,9 +140,16 @@ def _taken(slug: str) -> Problem:
     )
 
 
+async def taken_by(db: AsyncSession, slug: str, dish_id: uuid.UUID | None) -> uuid.UUID | None:
+    """The other dish at `slug`, or None."""
+    other: uuid.UUID | None = await db.scalar(
+        select(Dish.id).where(Dish.slug == slug, Dish.id != dish_id)
+    )
+    return other
+
+
 async def _free(db: AsyncSession, slug: str, dish_id: uuid.UUID | None) -> None:
-    other = await db.scalar(select(Dish.id).where(Dish.slug == slug, Dish.id != dish_id))
-    if other is not None:
+    if await taken_by(db, slug, dish_id) is not None:
         raise _taken(slug)
 
 
@@ -157,11 +168,11 @@ async def _flushed(db: AsyncSession, slug: str) -> None:
 # --- pictures --------------------------------------------------------------------------------
 
 
-def _held(row: Dish | Part) -> Held:
+def held_of(row: Dish | Part) -> Held:
     return (row.render, row.image_id, row.blink_image_id)
 
 
-def _hold(row: Dish | Part, held: Held) -> None:
+def hold(row: Dish | Part, held: Held) -> None:
     row.render, row.image_id, row.blink_image_id = held
 
 
@@ -218,7 +229,7 @@ def picture_of(held: Held, library: Mapping[uuid.UUID, media.Picture]) -> dict[s
     return _photographed(library[image], library.get(blink) if blink is not None else None)
 
 
-def _choice(held: Held) -> dict[str, Any] | None:
+def choice_of(held: Held) -> dict[str, Any] | None:
     render, image, blink = held
     if render is None and image is None:
         return None
@@ -262,7 +273,7 @@ async def _checked(
     return held
 
 
-async def _place_images(db: AsyncSession, dish: Dish, held: Iterable[Held]) -> None:
+async def place_images(db: AsyncSession, dish: Dish, held: Iterable[Held]) -> None:
     """Each image recorded as the dish's use, and every other one it placed let go."""
     images = _images(held)
     for image in images:
@@ -288,7 +299,7 @@ class Whole:
     library: dict[uuid.UUID, media.Picture]
 
 
-async def _parts(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[Part]]:
+async def parts_of(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[Part]]:
     found: dict[uuid.UUID, list[Part]] = {each: [] for each in ids}
     if ids:
         for part in await db.scalars(
@@ -298,7 +309,7 @@ async def _parts(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, 
     return found
 
 
-async def _versions(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[Version]]:
+async def versions_of(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[Version]]:
     found: dict[uuid.UUID, list[Version]] = {each: [] for each in ids}
     if ids:
         for version in await db.scalars(
@@ -312,10 +323,10 @@ async def _versions(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUI
 
 async def whole(db: AsyncSession, dishes: Sequence[Dish]) -> Whole:
     ids = [dish.id for dish in dishes]
-    parts = await _parts(db, ids)
-    held = [_held(dish) for dish in dishes]
-    held += [_held(part) for each in parts.values() for part in each]
-    return Whole(parts, await _versions(db, ids), await media.pictures(db, _images(held)))
+    parts = await parts_of(db, ids)
+    held = [held_of(dish) for dish in dishes]
+    held += [held_of(part) for each in parts.values() for part in each]
+    return Whole(parts, await versions_of(db, ids), await media.pictures(db, _images(held)))
 
 
 def _version_shown(version: Version) -> dict[str, Any]:
@@ -336,14 +347,14 @@ def _card(dish: Dish, library: Mapping[uuid.UUID, media.Picture]) -> dict[str, A
         # A key the site's code no longer names is none: its pages have nothing for it.
         "color": dish.color if site.color(dish.color) else None,
         "home": dish.home if site.place(dish.home) else None,
-        "picture": picture_of(_held(dish), library),
+        "picture": picture_of(held_of(dish), library),
         "path": path(dish),
     }
 
 
 async def cards(db: AsyncSession, dishes: Sequence[Dish]) -> list[dict[str, Any]]:
     """Dishes as a list shows them, in the order given."""
-    library = await media.pictures(db, _images(_held(dish) for dish in dishes))
+    library = await media.pictures(db, _images(held_of(dish) for dish in dishes))
     return [_card(dish, library) for dish in dishes]
 
 
@@ -383,7 +394,7 @@ async def shown(db: AsyncSession, dish: Dish) -> dict[str, Any]:
             {
                 "name": part.name,
                 "job": part.job,
-                "picture": picture_of(_held(part), held.library),
+                "picture": picture_of(held_of(part), held.library),
             }
             for part in held.parts[dish.id]
         ],
@@ -395,7 +406,7 @@ async def shown(db: AsyncSession, dish: Dish) -> dict[str, Any]:
 async def documents(db: AsyncSession, dishes: Sequence[Dish]) -> list[search.Document]:
     """Dishes as site search finds them: every word on their pages."""
     ids = [dish.id for dish in dishes]
-    parts, versions = await _parts(db, ids), await _versions(db, ids)
+    parts, versions = await parts_of(db, ids), await versions_of(db, ids)
     found = []
     for dish in dishes:
         said = [dish.tagline, dish.summary]
@@ -419,7 +430,7 @@ def _missing(dish: Dish, library: Mapping[uuid.UUID, media.Picture]) -> list[str
     """What a sign-off still needs, in the editor's order."""
     needs = {
         "summary": bool(dish.summary),
-        "picture": picture_of(_held(dish), library) is not None,
+        "picture": picture_of(held_of(dish), library) is not None,
         "allergens": bool(dish.allergens),
     }
     return [name for name, there in needs.items() if not there]
@@ -447,15 +458,15 @@ async def full(db: AsyncSession, dishes: Sequence[Dish]) -> list[dict[str, Any]]
                     {
                         "name": part.name,
                         "job": part.job,
-                        "picture": picture_of(_held(part), held.library),
-                        "choice": _choice(_held(part)),
+                        "picture": picture_of(held_of(part), held.library),
+                        "choice": choice_of(held_of(part)),
                     }
                     for part in held.parts[dish.id]
                 ],
                 "versions": [_version_shown(each) for each in held.versions[dish.id]],
                 "allergens": dish.allergens,
-                "picture": picture_of(_held(dish), held.library),
-                "choice": _choice(_held(dish)),
+                "picture": picture_of(held_of(dish), held.library),
+                "choice": choice_of(held_of(dish)),
                 "color": dish.color,
                 "home": dish.home,
                 "status": dish.status,
@@ -508,7 +519,7 @@ def choices() -> dict[str, Any]:
 # --- changing --------------------------------------------------------------------------------
 
 
-async def _one_at_a_time(db: AsyncSession) -> None:
+async def one_at_a_time(db: AsyncSession) -> None:
     """Adds, orders and deletes queue until each one's transaction ends, so two
     never take one place, or both count the last one free (roster's)."""
     await db.execute(sa.text("SELECT pg_advisory_xact_lock(hashtext('dishes.dish.order'))"))
@@ -516,7 +527,7 @@ async def _one_at_a_time(db: AsyncSession) -> None:
 
 async def create(db: AsyncSession, name: str, slug: str | None, *, by: uuid.UUID) -> Dish:
     """A new dish, a draft, last in the order. Its slug, left out, is made from its name."""
-    await _one_at_a_time(db)  # before a slug is made, so two at once don't make the same one
+    await one_at_a_time(db)  # before a slug is made, so two at once don't make the same one
     if slug:
         await _free(db, slug, None)
     else:
@@ -539,6 +550,7 @@ async def create(db: AsyncSession, name: str, slug: str | None, *, by: uuid.UUID
     )
     db.add(dish)
     await _flushed(db, slug)
+    await revisions.keep(db, CONTENT_TYPE, dish.id, by=by)
     audit.record(db, "dishes.dish.created", actor=by, target=(CONTENT_TYPE, dish.id))
     return dish
 
@@ -568,7 +580,7 @@ def _not_ready(missing: Sequence[str]) -> Problem:
 
 async def _still_ready(db: AsyncSession, dish: Dish, among: Container[str] | None = None) -> None:
     """422 while it lacks what a dish on the site needs; with `among`, only for those fields."""
-    missing = _missing(dish, await media.pictures(db, _images([_held(dish)])))
+    missing = _missing(dish, await media.pictures(db, _images([held_of(dish)])))
     if among is not None:
         missing = [each for each in missing if each in among]
     if missing:
@@ -588,10 +600,11 @@ async def _sent_parts(
 
 
 def _sent_versions(
-    sent: Sequence[Mapping[str, Any]], had: Sequence[Version]
+    sent: Sequence[Mapping[str, Any]], had: Sequence[Version], again: Collection[uuid.UUID]
 ) -> list[tuple[uuid.UUID | None, str, str]]:
-    """The versions sent, each naming one the dish has (once) or none; else 422."""
-    mine = {each.id for each in had}
+    """The versions sent, each naming one the dish has or had (`again`), once,
+    or none; else 422."""
+    mine = {each.id for each in had} | set(again)
     out = [
         (_uuid(each["id"], "versions") if each.get("id") else None, each["name"], each["change"])
         for each in sent
@@ -614,7 +627,7 @@ async def _keep_parts(db: AsyncSession, dish: Dish, parts: Sequence[PartKept]) -
     )
     for number, (name, job, held) in enumerate(parts):
         part = Part(dish_id=dish.id, position=number, name=name, job=job)
-        _hold(part, held)
+        hold(part, held)
         db.add(part)
 
 
@@ -631,13 +644,11 @@ async def _keep_versions(
         await db.delete(gone)
         await events.emit(db, "dishes.version.deleted", VersionDeleted(id=gone.id))
     for number, (ident, name, change) in enumerate(sent):
-        if ident is None:
-            db.add(
-                Version(id=uuid.uuid4(), dish_id=dish.id, position=number, name=name, change=change)
-            )
-        else:
-            row = rows[ident]
-            row.position, row.name, row.change = number, name, change
+        row = rows.get(ident) if ident is not None else None
+        if row is None:  # a new one, or one taken off that comes back with its id
+            row = Version(id=ident or uuid.uuid4(), dish_id=dish.id)
+            db.add(row)
+        row.position, row.name, row.change = number, name, change
 
 
 def _key_of(value: str | None, now: str | None, field: str) -> str | None:
@@ -659,16 +670,20 @@ async def change(
     *,
     by: uuid.UUID,
     signs: bool,
+    again: Collection[uuid.UUID] = (),
 ) -> Dish:
     """Saves the fields sent; 409 `dishes.changed` on a stale `version`, with
     the dish now. What a published dish shows changes only for someone who may
-    sign off (`signs`), and their save signs it off again."""
+    sign off (`signs`), and their save signs it off again. `again` names the
+    versions taken off before that an earlier save of the dish brings back,
+    each with the id it had."""
     dish = await get(db, dish_id, lock=True)
     if version != dish.version:
         raise _changed_since(await one(db, dish))
-    parts_had = (await _parts(db, [dish.id]))[dish.id]
-    versions_had = (await _versions(db, [dish.id]))[dish.id]
-    held_had = [_held(dish), *(_held(part) for part in parts_had)]
+    await revisions.before(db, CONTENT_TYPE, dish.id)
+    parts_had = (await parts_of(db, [dish.id]))[dish.id]
+    versions_had = (await versions_of(db, [dish.id]))[dish.id]
+    held_had = [held_of(dish), *(held_of(part) for part in parts_had)]
 
     wanted: dict[str, Any] = {}
     for name in _PLAIN:
@@ -684,14 +699,14 @@ async def change(
                 wanted[name] = key
     if "picture" in fields:
         held = await _checked(db, fields["picture"], "picture", held_had)
-        if held != _held(dish):
+        if held != held_of(dish):
             wanted["picture"] = held
     if fields.get("parts") is not None:
         parts = await _sent_parts(db, fields["parts"], held_had)
-        if parts != [(each.name, each.job, _held(each)) for each in parts_had]:
+        if parts != [(each.name, each.job, held_of(each)) for each in parts_had]:
             wanted["parts"] = parts
     if fields.get("versions") is not None:
-        versions = _sent_versions(fields["versions"], versions_had)
+        versions = _sent_versions(fields["versions"], versions_had, again)
         if versions != [(each.id, each.name, each.change) for each in versions_had]:
             wanted["versions"] = versions
     if not wanted:
@@ -716,7 +731,7 @@ async def change(
         if name in wanted:
             setattr(dish, name, wanted[name])
     if "picture" in wanted:
-        _hold(dish, wanted["picture"])
+        hold(dish, wanted["picture"])
     if live_now and content:
         # Only what this save changes: a picture the site has dropped since doesn't
         # hold up a corrected allergen line.
@@ -732,10 +747,11 @@ async def change(
         await _keep_versions(db, dish, wanted["versions"], versions_had)
     await db.flush()
     if {"picture", "parts", "name"} & set(wanted):
-        now = (await _parts(db, [dish.id]))[dish.id]
-        await _place_images(db, dish, [_held(dish), *(_held(part) for part in now)])
+        now = (await parts_of(db, [dish.id]))[dish.id]
+        await place_images(db, dish, [held_of(dish), *(held_of(part) for part in now)])
     if live_now and content:
         await search.index(db, await document(db, dish))
+    await revisions.keep(db, CONTENT_TYPE, dish.id, by=by)
     audit.record(
         db,
         "dishes.dish.changed",
@@ -785,7 +801,7 @@ async def take_down(db: AsyncSession, dish_id: uuid.UUID, *, by: uuid.UUID) -> D
 async def reorder(db: AsyncSession, ids: Sequence[str], *, by: uuid.UUID) -> None:
     """Every dish at its place in `ids`, which names each one once; 422 otherwise."""
     wanted = [_uuid(each, "ids") for each in ids]
-    await _one_at_a_time(db)
+    await one_at_a_time(db)
     found = {
         each.id: each for each in await db.scalars(select(Dish).order_by(Dish.id).with_for_update())
     }
@@ -800,23 +816,20 @@ async def reorder(db: AsyncSession, ids: Sequence[str], *, by: uuid.UUID) -> Non
 
 
 async def remove(db: AsyncSession, dish_id: uuid.UUID, *, by: uuid.UUID) -> None:
-    """A draft gone, with its parts, its versions, its pictures' uses and its
-    search document. A published one is 409: take it down first."""
-    await _one_at_a_time(db)
+    """A draft into the trash (`revisions.py`), with its parts and its versions;
+    its photos stay in use, and other modules aren't told, until it's gone for
+    good. A published one is 409: take it down first."""
+    await one_at_a_time(db)
     dish = await get(db, dish_id, lock=True)
     if dish.status == lifecycle.PUBLISHED:
         raise Problem(
             "dishes.published", 409, "This dish is on the site. Take it down, then delete it."
         )
     slug = dish.slug
-    versions = (await _versions(db, [dish.id]))[dish.id]
-    for each in versions:
-        await events.emit(db, "dishes.version.deleted", VersionDeleted(id=each.id))
+    await revisions.trash(db, CONTENT_TYPE, dish_id, by=by)
     await db.delete(dish)  # its parts and versions go by their foreign keys
     await db.flush()
-    await media.release(db, owner=owner(dish_id))
     await search.remove(db, CONTENT_TYPE, dish_id)
-    await events.emit(db, "dishes.dish.deleted", DishDeleted(id=dish_id))
     audit.record(
         db,
         "dishes.dish.deleted",

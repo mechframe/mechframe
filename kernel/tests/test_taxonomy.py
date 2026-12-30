@@ -9,7 +9,7 @@ import uuid
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from harness.probe import MODULES as PROBES
 from kernel import taxonomy
@@ -151,6 +151,24 @@ async def test_terms_for_answers_every_id_asked(database: Database) -> None:
         found = await taxonomy.terms_for(db, "notes.note", [tagged, bare])
     assert [term.slug for term in found[tagged]] == [word]
     assert found[bare] == []
+
+
+@pytest.mark.db
+async def test_a_term_kept_by_its_id_is_found_whatever_staff_call_it_now(
+    database: Database,
+) -> None:
+    first, second = _slug("soul"), _slug("dub")
+    async with database.sessions() as db:
+        (topic,) = await taxonomy.tag(db, "notes.note", uuid.uuid4(), "topics", [first])
+        (word,) = await taxonomy.tag(db, "notes.note", uuid.uuid4(), "tags", [second])
+        await db.execute(
+            update(TaxonomyTerm).where(TaxonomyTerm.id == topic.id).values(label="Renamed")
+        )
+        found = await taxonomy.by_ids(db, [topic.id, word.id, uuid.uuid4()])
+        assert await taxonomy.by_ids(db, []) == {}
+    assert set(found) == {topic.id, word.id}
+    assert (found[topic.id].vocabulary, found[topic.id].label) == ("topics", "Renamed")
+    assert found[word.id] == word
 
 
 @pytest.mark.db

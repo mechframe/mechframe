@@ -42,9 +42,10 @@ What it does, in order:
    (`kernel.notifications`, decision 0038); checks what each module lets
    people report and installs it, with the filters' settings section
    (`kernel.moderation`, decision 0039); checks each module's publishable
-   models, vocabularies and search sources against its manifest and installs
-   them (`kernel.lifecycle`, `kernel.taxonomy` and `kernel.search`, decision
-   0052), the kernel's search listening to its own content events; checks the
+   models, vocabularies, search sources and the sources of what its staff
+   write against its manifest and installs them (`kernel.lifecycle`,
+   `kernel.taxonomy` and `kernel.search`, decision 0052, and
+   `kernel.revisions`, decision 0134), the kernel's search listening to its own content events; checks the
    kernel's jobs and every module's, their listeners' deliveries among them
    (`kernel.jobs.build`), and builds the site's worker as `app.state.worker`.
    With JOBS_IN_WEB on (the default) the lifespan runs it in this process; a
@@ -107,6 +108,7 @@ from kernel import (
     privacy,
     recovery,
     refs,
+    revisions,
     search,
     server_copy,
     setup,
@@ -161,6 +163,7 @@ from kernel.modules import InstalledModule, ModuleRegistry, require_module
 from kernel.options import build as build_site_options
 from kernel.options import install as install_site_options
 from kernel.ratelimit import RateLimiter
+from kernel.revisions_routes import router as revisions_router
 from kernel.routes import router as kernel_router
 from kernel.security import (
     ContentSecurityPolicy,
@@ -182,7 +185,8 @@ log = logging.getLogger(__name__)
 #: (decision 0039), publishing what's due, rebuilding site search on
 #: demand, making and pruning the account's exports (decision 0052), and
 #: pruning the uploads nobody finished (decision 0080) and the invites long
-#: over (decision 0099).
+#: over (decision 0099), and letting go of what's been in the trash for 30 days
+#: (decision 0134).
 KERNEL_JOBS: tuple[jobs.Job, ...] = (
     email.SEND_MAIL,
     jobs.PRUNE,
@@ -197,6 +201,7 @@ KERNEL_JOBS: tuple[jobs.Job, ...] = (
     PRUNE_EXPORTS,
     uploads.PRUNE,
     PRUNE_INVITES,
+    revisions.EMPTY,
 )
 
 #: The kernel's own listeners: site search hearing content published and
@@ -302,6 +307,7 @@ def assemble(
         referable = refs.build(installed)
         pointing = refs.build_pointers(installed)
         people = refs.build_pages(installed)
+        revisable = revisions.build(installed)
         granting = entitlements.build(installed)
         providers = bot.build(installed)
         asked = consent.build(installed)
@@ -362,6 +368,7 @@ def assemble(
     taxonomy.install(vocabularies)
     search.install(sources, language=config.search_language)
     refs.install(referable, registry, pointers=pointing, pages=people)
+    revisions.install(revisable, registry)
     entitlements.install(granting, registry)
     bot.install(providers)
     consent.install(asked)
@@ -573,6 +580,7 @@ def create_app(
     app.include_router(kernel_router, prefix="/api/kernel")
     app.include_router(admin_router, prefix="/api/kernel")
     app.include_router(ai_router, prefix="/api/kernel")
+    app.include_router(revisions_router, prefix="/api/kernel")
     app.include_router(oauth_admin_router, prefix="/api/kernel")
     app.include_router(auth_router, prefix="/api/auth")
     app.include_router(sign_up_router, prefix="/api/auth")

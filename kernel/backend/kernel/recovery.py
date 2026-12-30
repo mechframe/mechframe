@@ -26,6 +26,8 @@ the site starts on it:
    a mail saying so: its person may have signed in since to keep it, which the
    copy can't know. An account whose address wasn't confirmed at the copy gets
    its 7 days again, for the same reason.
+5. Everything in the trash gets its 30 days again: the copy may be older than
+   they are, and the first night would let go of all of it.
 
 **A module's part** is its `recovery.py`:
 
@@ -54,7 +56,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, clock, jobs
+from kernel import audit, clock, jobs, revisions
 from kernel.auth import deletion, mails
 from kernel.auth.models import Session, Token, User
 
@@ -220,6 +222,7 @@ async def settle(
     sessions, links = await _end_ways_in(db)
     again = await _erase_again(db, erased)
     restarted = await _restart_waits(db)
+    await revisions.hold_again(db)
     left = _left(held, restarted)
     for module in sorted(_parts):
         try:

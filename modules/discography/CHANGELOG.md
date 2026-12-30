@@ -1,5 +1,13 @@
 # Changelog: discography
 
+## 0.1.12
+
+- Added: **History** in the album editor and in a track's panel (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version, which can itself be undone. A track's words are its own, so its versions are too; a release's hold its tracks' order. Bringing one back never adds a track or takes one off: tracks added since go last. An uploaded file, a release day and whether it's live are in no version. What can't come (an address another took, or that leads to another now, a cover or a role deleted since, a track taken off) leaves the release or the track as it is now there, named in the note.
+- Changed: a deleted release goes to **Trash** for 30 days with its tracks, and a deleted track by itself, and their delete dialogs say so. The note after it has Undo. A release restored is a draft with its tracks, their files, their plays, the addresses that led to it and its names' links to members. A track has no draft of its own: it goes back on its release where it was, so on a live one it's on the site at once. One whose release is in the trash too waits for that to be restored first.
+- Changed: a deleted release's covers stay "Used in" it, and its files stay in the bucket and its plays in audio-player, until it's gone for good. `discography.release.deleted` and `discography.track.deleted` go out then, not at the delete. An upload replaced, or removed from its track, is still gone at once.
+- It requires the kernel `^0.1.0-dev.15` and media `>=0.2.15`: run `mechframe upgrade kernel`, then upgrade media, first. No migration, and no route or answer of discography's own changes.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.11
 
 - Added: closing or reloading the tab while a song is going up gets the browser's own question, on any of the site's pages (the owner, 2026-12-24). An album's songs and a track's new file went on when their page was left, and still do, the songs after the one on its way too; the album's hint says "Keep this tab open until they're up". A song whose track is being made isn't asked about, as it's made either way.

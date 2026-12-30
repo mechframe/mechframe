@@ -1,6 +1,6 @@
 """The backend tests' own fixtures: the kernel's registries hold
-swap-picker's type, as an app with the module on does, for tests that call
-the service without an app; the site's code gives it places, two renders and
+swap-picker's type and its versions, as an app with the module on does, for
+tests that call the service without an app; the site's code gives it places, two renders and
 a colour; the media library's files have addresses; and a made-up `pantry`
 module gives dishes for a choice to be, each with an allergen line of its own,
 so these tests need no other module (nutrition-facts')."""
@@ -17,11 +17,11 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from swap_picker.options import Color, Options, Place, Render, given
 
-from kernel import audit, lifecycle, options, refs, server_copy, storage
+from kernel import audit, lifecycle, options, refs, revisions, server_copy, storage
 from kernel.modules import InstalledModule, Manifest
 from kernel.settings import settings
 
-from ..conftest import make_image, make_person
+from ..conftest import make_image, make_person, make_role
 
 FILES = "https://files.swap.test"
 CAUTION = "Contains wheat, milk and oats."
@@ -144,11 +144,23 @@ def place(site_options: Any) -> str:
 @pytest.fixture(autouse=True)
 def swap_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     from swap_picker.lifecycle import PUBLISHABLE
+    from swap_picker.revisions import REVISIONS
 
     monkeypatch.setattr(audit, "_owners", audit._owners | {"media", "swap-picker"})
     monkeypatch.setattr(lifecycle, "_publishable", {"swap-picker.picker": PUBLISHABLE[0]})
+    monkeypatch.setattr(revisions, "_sources", {"swap-picker.picker": REVISIONS[0]})
+    monkeypatch.setattr(revisions, "_switches", None)
     monkeypatch.setattr(storage, "public_url", lambda key: f"{FILES}/{key}")
     monkeypatch.setitem(settings.models, server_copy.SECTION, server_copy.SiteSettings)
 
 
-__all__ = ["CAUTION", "FILES", "SIGNED", "Pantry", "make_image", "make_person", "some_options"]
+__all__ = [
+    "CAUTION",
+    "FILES",
+    "SIGNED",
+    "Pantry",
+    "make_image",
+    "make_person",
+    "make_role",
+    "some_options",
+]

@@ -4,11 +4,12 @@
 // drafts; someone who may put one live does, or says a live one's numbers are
 // still right after what it's for has changed. A save someone else got to first
 // asks which to keep (the kit's SaveConflict); leaving with changes asks first
-// (portfolio's editor is the pattern).
+// (portfolio's editor is the pattern). History brings an earlier save back, and
+// Delete goes to Trash (hook 15).
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { Accordion, ApiProblem, Attention, Button, Card, Dialog, Field, Input, Pill, SaveConflict, UnsavedDialog, buttonClass, failureWords, useToast, useUnsavedGuard, type SettingsConflict } from "@/kernel";
+import { Accordion, ApiProblem, Attention, Button, Card, Dialog, Field, History, Input, Pill, SaveConflict, UnsavedDialog, buttonClass, failureWords, useToast, useTrashNote, useUnsavedGuard, type SettingsConflict } from "@/kernel";
 
 import { GO_LIVE, LIST, ONE, PUBLIC_LIST, STILL_RIGHT, TAKE_DOWN, aboutWords, api, missingWords, type AdminPanel, type Nutrient } from "../api";
 import { MAX_SERVING, allEstimated, body, changed, conflictOf, fieldOf, formOf, labelsOf, merged, problems, type Form, type FormField } from "../editing";
@@ -45,6 +46,7 @@ function refusals(error: unknown): Partial<Record<FormField | "about", string>> 
 export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }: PanelEditorProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const trashed = useTrashNote();
   const [saved, setSaved] = useState(panel);
   const [form, setForm] = useState<Form>(() => formOf(panel));
   // The fields as they stand now, for an answer that lands after more typing.
@@ -186,11 +188,24 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
     took(answered(data), formOf(saved));
   }
 
+  /** A version from the panel's History is back: every field as the server has it now. */
+  async function reread() {
+    const { data } = await api.GET(ONE, { params: { path: { panel_id: saved.id } } });
+    const now = answered(data);
+    queryClient.setQueryData(["get", ONE, { params: { path: { panel_id: now.id } } }], now);
+    setSaved(now);
+    setForm(formOf(now));
+    setChecked({});
+    setRefused(null);
+    setConflict(null);
+    await refresh();
+  }
+
   async function remove() {
     await api.DELETE(ONE, { params: { path: { panel_id: saved.id } } });
     guard.release();
     setDeleting(false);
-    toast({ tone: "success", text: "The panel is deleted." });
+    trashed({ type: "nutrition-facts.panel", id: saved.id, title: name });
     onDeleted();
     queryClient.removeQueries({ queryKey: ["get", ONE, { params: { path: { panel_id: saved.id } } }] });
     await refresh();
@@ -328,6 +343,7 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
               See the page
             </a>
           ) : null}
+          {manages ? <History type="nutrition-facts.panel" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} /> : null}
           {manages && !live ? (
             <Button
               disabled={busy}
@@ -355,7 +371,7 @@ export function PanelEditor({ panel, nutrients, manages, publishes, onDeleted }:
             setDeleting(false);
           }}
         >
-          <p className="mf-dialog-lead">Its numbers go for good. What it&rsquo;s for stays as it is. This can&rsquo;t be undone.</p>
+          <p className="mf-dialog-lead">The panel goes to Trash for 30 days with its numbers, and can be brought back from there. What it&rsquo;s for stays as it is.</p>
           <div className="mf-dialog-actions">
             <Button
               onClick={() => {

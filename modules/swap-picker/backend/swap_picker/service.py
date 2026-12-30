@@ -17,12 +17,15 @@ permission takes one down.
 
 **A choice keeps its id** from save to save, and its pictures are renders the
 site's code names (`options`) or media's images, answered in `dishes`' shape.
+
+**Every save of a picker is kept** (`revisions.py`, the kernel's hook 15), and a
+deleted one waits in the trash for 30 days: its photos stay in use until then.
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -31,7 +34,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, clock, lifecycle, refs
+from kernel import Problem, audit, clock, lifecycle, refs, revisions
 from swap_picker import options
 from swap_picker.models import MIN_CHOICES, Choice, Picker
 
@@ -105,7 +108,7 @@ async def get(db: AsyncSession, place: str) -> Picker:
     return found
 
 
-async def _choices(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[Choice]]:
+async def choices_of(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[Choice]]:
     found: dict[uuid.UUID, list[Choice]] = {each: [] for each in ids}
     if ids:
         for choice in await db.scalars(
@@ -120,7 +123,7 @@ async def _choices(db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID
 # --- pictures (dishes') ----------------------------------------------------------------------
 
 
-def _held(choice: Choice) -> Held:
+def held_of(choice: Choice) -> Held:
     return (choice.render, choice.image_id, choice.blink_image_id)
 
 
@@ -178,7 +181,7 @@ def picture_of(held: Held, library: Mapping[uuid.UUID, media.Picture]) -> dict[s
 
 
 async def _library(db: AsyncSession, choices: Iterable[Choice]) -> dict[uuid.UUID, media.Picture]:
-    return await media.pictures(db, _images(_held(each) for each in choices))
+    return await media.pictures(db, _images(held_of(each) for each in choices))
 
 
 async def _checked_picture(
@@ -252,7 +255,7 @@ async def things(
     }
 
 
-async def _things_of(db: AsyncSession, wanted: Iterable[Thing]) -> dict[Thing, Found]:
+async def things_of(db: AsyncSession, wanted: Iterable[Thing]) -> dict[Thing, Found]:
     """The things named, one read a type: each one's Ref, OFF while no module
     on gives its type, or None once it's gone (nutrition-facts')."""
     by_kind: dict[str, list[uuid.UUID]] = {}
@@ -271,14 +274,14 @@ async def _things_of(db: AsyncSession, wanted: Iterable[Thing]) -> dict[Thing, F
     return out
 
 
-def _thing(choice: Choice) -> Thing | None:
+def thing_of(choice: Choice) -> Thing | None:
     if choice.about_type is None or choice.about_id is None:
         return None
     return choice.about_type, choice.about_id
 
 
 async def _abouts(db: AsyncSession, choices: Iterable[Choice]) -> dict[Thing, Found]:
-    return await _things_of(db, [each for each in map(_thing, choices) if each is not None])
+    return await things_of(db, [each for each in map(thing_of, choices) if each is not None])
 
 
 def _when(at: datetime | None) -> str | None:
@@ -288,7 +291,7 @@ def _when(at: datetime | None) -> str | None:
 def _changed_since(picker: Picker, choice: Choice, found: Mapping[Thing, Found]) -> bool:
     """Whether a live picker's choice is something that isn't as it was when
     someone last approved it."""
-    thing = _thing(choice)
+    thing = thing_of(choice)
     now = found.get(thing) if thing is not None else None
     return (
         picker.status == lifecycle.PUBLISHED
@@ -299,7 +302,7 @@ def _changed_since(picker: Picker, choice: Choice, found: Mapping[Thing, Found])
 
 
 def _about(picker: Picker, choice: Choice, found: Mapping[Thing, Found]) -> dict[str, Any] | None:
-    thing = _thing(choice)
+    thing = thing_of(choice)
     if thing is None:
         return None
     now = found.get(thing)
@@ -339,7 +342,7 @@ async def live(db: AsyncSession, place: str) -> dict[str, Any] | None:
     picker = await db.scalar(select(Picker).where(Picker.place == place, lifecycle.visible(Picker)))
     if picker is None:
         return None
-    choices = (await _choices(db, [picker.id]))[picker.id]
+    choices = (await choices_of(db, [picker.id]))[picker.id]
     library = await _library(db, choices)
     abouts = await _abouts(db, choices)
     site = options.given()
@@ -350,7 +353,7 @@ async def live(db: AsyncSession, place: str) -> dict[str, Any] | None:
             {
                 "id": str(choice.id),
                 "name": choice.name,
-                "picture": picture_of(_held(choice), library),
+                "picture": picture_of(held_of(choice), library),
                 # A key the site's code no longer names is none: its pages have nothing for it.
                 "color": choice.color if site.color(choice.color) else None,
                 **_said(choice),
@@ -380,7 +383,7 @@ def _missing(
     if len(choices) < MIN_CHOICES:
         lacks.append({"choice": None, "what": "choices"})
     for choice in choices:
-        held = _held(choice)
+        held = held_of(choice)
         there = held != NO_PICTURE if library is None else picture_of(held, library) is not None
         if not there:
             lacks.append({"choice": str(choice.id), "what": "picture"})
@@ -389,7 +392,8 @@ def _missing(
     return lacks
 
 
-def _held_shown(held: Held) -> dict[str, Any] | None:
+def kept_picture(held: Held) -> dict[str, Any] | None:
+    """A picture as the editor sends it back."""
     if held == NO_PICTURE:
         return None
     render, image, blink = held
@@ -402,12 +406,13 @@ def _held_shown(held: Held) -> dict[str, Any] | None:
 
 async def _full(db: AsyncSession, pickers: Sequence[Picker]) -> list[dict[str, Any]]:
     """Pickers as their editor shows them, in the order given."""
-    by_picker = await _choices(db, [each.id for each in pickers])
+    by_picker = await choices_of(db, [each.id for each in pickers])
     every_choice = [choice for each in by_picker.values() for choice in each]
     library = await _library(db, every_choice)
     abouts = await _abouts(db, every_choice)
     return [
         {
+            "id": str(picker.id),
             "place": picker.place,
             "title": picker.title,
             "lead": picker.lead,
@@ -415,8 +420,8 @@ async def _full(db: AsyncSession, pickers: Sequence[Picker]) -> list[dict[str, A
                 {
                     "id": str(choice.id),
                     "name": choice.name,
-                    "picture": picture_of(_held(choice), library),
-                    "held": _held_shown(_held(choice)),
+                    "picture": picture_of(held_of(choice), library),
+                    "held": kept_picture(held_of(choice)),
                     "color": choice.color,
                     **_said(choice),
                     "about": _about(picker, choice, abouts),
@@ -475,7 +480,7 @@ async def every(db: AsyncSession) -> dict[str, Any]:
 async def to_look_at(db: AsyncSession) -> int:
     """The live pickers with a choice whose thing has changed since they were approved."""
     pickers = list(await db.scalars(select(Picker).where(lifecycle.visible(Picker))))
-    by_picker = await _choices(db, [each.id for each in pickers])
+    by_picker = await choices_of(db, [each.id for each in pickers])
     abouts = await _abouts(db, [choice for each in by_picker.values() for choice in each])
     return sum(
         any(_changed_since(picker, choice, abouts) for choice in by_picker[picker.id])
@@ -551,14 +556,18 @@ def _color(value: str | None, field: str, had: Iterable[str | None]) -> str | No
 
 
 async def _checked(
-    db: AsyncSession, sent: Sequence[Mapping[str, Any]], had: Sequence[Choice]
+    db: AsyncSession,
+    sent: Sequence[Mapping[str, Any]],
+    had: Sequence[Choice],
+    again: Collection[uuid.UUID],
 ) -> list[tuple[uuid.UUID | None, dict[str, Any]]]:
     """The choices sent, each as its row keeps it, with the id of the one it
-    changes or None for a new one; 422 for what the site doesn't have."""
-    mine = {each.id for each in had}
-    pictures = [_held(each) for each in had]
+    changes or had (`again`), or None for a new one; 422 for what the site
+    doesn't have."""
+    mine = {each.id for each in had} | set(again)
+    pictures = [held_of(each) for each in had]
     colors = [each.color for each in had]
-    linked = {_thing(each) for each in had}
+    linked = {thing_of(each) for each in had}
     out: list[tuple[uuid.UUID | None, dict[str, Any]]] = []
     new: dict[Thing, str] = {}
     for number, each in enumerate(sent):
@@ -597,7 +606,7 @@ async def _checked(
             "swap-picker.unknown_choice",
             "A choice is one this picker has, named once, or a new one without an id.",
         )
-    found = await _things_of(db, new)
+    found = await things_of(db, new)
     for thing, field in new.items():
         if not isinstance(found[thing], refs.Ref):
             raise invalid(field, "swap-picker.about_not_found", "That isn't there any more.")
@@ -618,20 +627,20 @@ async def _keep(
             await db.delete(gone)
     now = []
     for ident, row in rows:
-        if ident is None:
-            choice = Choice(id=uuid.uuid4(), picker_id=picker.id, **row)
+        choice = mine.get(ident) if ident is not None else None
+        if choice is None:  # a new one, or one removed that comes back with its id
+            choice = Choice(id=ident or uuid.uuid4(), picker_id=picker.id, **row)
             db.add(choice)
         else:
-            choice = mine[ident]
             for name, value in row.items():
                 setattr(choice, name, value)
         now.append(choice)
     return now
 
 
-async def _place_images(db: AsyncSession, picker: Picker, choices: Sequence[Choice]) -> None:
+async def place_images(db: AsyncSession, picker: Picker, choices: Sequence[Choice]) -> None:
     """Each image recorded as the picker's use, and every other one it placed let go."""
-    images = _images(_held(each) for each in choices)
+    images = _images(held_of(each) for each in choices)
     for image in images:
         await media.use(
             db,
@@ -644,12 +653,20 @@ async def _place_images(db: AsyncSession, picker: Picker, choices: Sequence[Choi
 
 
 async def save(
-    db: AsyncSession, place: str, body: Mapping[str, Any], *, by: uuid.UUID, publishes: bool
+    db: AsyncSession,
+    place: str,
+    body: Mapping[str, Any],
+    *,
+    by: uuid.UUID,
+    publishes: bool,
+    again: Collection[uuid.UUID] = (),
 ) -> Picker:
     """Saves the whole picker, made at its first save. 409 `swap-picker.changed`
     on a stale `version`, with the picker now. A live one changes on the site
     at once, only for someone who may put one live, and their save approves it
-    again: each thing's `seen` is what was on their screen."""
+    again: each thing's `seen` is what was on their screen. `again` names the
+    choices removed before that an earlier save of the picker brings back, each
+    with the id it had."""
     _named(place)
     picker = await at(db, place, lock=True)
     version = body["version"]
@@ -660,7 +677,8 @@ async def save(
         had: list[Choice] = []
     else:
         await _stale(db, picker, version)
-        had = (await _choices(db, [picker.id]))[picker.id]
+        await revisions.before(db, CONTENT_TYPE, picker.id)
+        had = (await choices_of(db, [picker.id]))[picker.id]
     is_live = picker.status == lifecycle.PUBLISHED
     if is_live and not publishes:
         raise Problem(
@@ -669,7 +687,7 @@ async def save(
             "This picker is on the site. Take it down to change it, "
             "or ask someone who may put one live.",
         )
-    rows = await _checked(db, body["choices"], had)
+    rows = await _checked(db, body["choices"], had, again)
     picker.title, picker.lead = body["title"], body["lead"]
     choices = await _keep(db, picker, rows, had)
     if is_live:
@@ -682,7 +700,8 @@ async def save(
         picker.version += 1
     picker.updated_at = clock.now()
     await db.flush()
-    await _place_images(db, picker, choices)
+    await place_images(db, picker, choices)
+    await revisions.keep(db, CONTENT_TYPE, picker.id, by=by)
     audit.record(
         db,
         "swap-picker.picker.created" if version == 0 else "swap-picker.picker.changed",
@@ -717,7 +736,7 @@ def _approve(choices: Sequence[Choice], seen: Mapping[str, str | None]) -> None:
     if not set(seen) <= mine:
         raise invalid("seen", "swap-picker.unknown_choice", "This picker has no such choice.")
     for each in choices:
-        if _thing(each) is not None:
+        if thing_of(each) is not None:
             each.about_seen = _seen(seen.get(str(each.id)), "seen")
 
 
@@ -739,7 +758,7 @@ async def publish(
     if picker.status == lifecycle.PUBLISHED:
         return picker
     await _stale(db, picker, version)
-    choices = (await _choices(db, [picker.id]))[picker.id]
+    choices = (await choices_of(db, [picker.id]))[picker.id]
     lacks = _missing(picker, choices, await _library(db, choices))
     if lacks:
         raise _not_ready(lacks, choices)
@@ -763,7 +782,7 @@ async def still_right(
     await _stale(db, picker, version)
     if picker.status != lifecycle.PUBLISHED:
         raise Problem("swap-picker.not_live", 409, "This picker isn't on the site.")
-    _approve((await _choices(db, [picker.id]))[picker.id], seen)
+    _approve((await choices_of(db, [picker.id]))[picker.id], seen)
     await db.flush()
     audit.record(db, "swap-picker.picker.checked", actor=by, target=(CONTENT_TYPE, picker.id))
     return picker
@@ -783,12 +802,13 @@ async def unpublish(db: AsyncSession, place: str, *, by: uuid.UUID) -> Picker:
 
 
 async def remove(db: AsyncSession, place: str, *, by: uuid.UUID) -> None:
-    """A draft gone, its photos let go; 409 `swap-picker.live` for one on the site."""
+    """A draft into the trash (`revisions.py`), its photos in use until it's gone
+    for good; 409 `swap-picker.live` for one on the site."""
     picker = await get(db, place)
     if picker.status == lifecycle.PUBLISHED:
         raise Problem("swap-picker.live", 409, "This picker is on the site. Take it down first.")
-    await media.release(db, owner=owner(picker.id))
     ident = picker.id
+    await revisions.trash(db, CONTENT_TYPE, ident, by=by)
     await db.delete(picker)
     await db.flush()
     audit.record(

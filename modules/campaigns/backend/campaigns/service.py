@@ -17,6 +17,9 @@ wanted, so it's done once and answers the same.
 row per address subscribed and not set aside, unique per email and address.
 `sending.run` queues them at the send pace.
 
+**What's written is kept** (hook 15, decision 0134): each save of an unsent
+email is a version, and a deleted draft waits in the trash (`revisions.py`).
+
 **On hold** (`held`): a site restored from a copy sends nothing until staff
 press Go on (`go_on`), since the copy has forgotten who left (decision 0126).
 """
@@ -59,7 +62,18 @@ from campaigns.schemas import (
     Why,
     one_line,
 )
-from kernel import Problem, attention, audit, bot, clock, crypto, email, jobs, server_copy
+from kernel import (
+    Problem,
+    attention,
+    audit,
+    bot,
+    clock,
+    crypto,
+    email,
+    jobs,
+    revisions,
+    server_copy,
+)
 from kernel import settings as module_settings
 
 MODULE = "campaigns"
@@ -641,6 +655,7 @@ async def create(
     db.add(row)
     await db.flush()
     audit.record(db, "campaigns.email.created", actor=by, target=(EMAIL_TYPE, row.id))
+    await revisions.keep(db, EMAIL_TYPE, row.id, by=by)
     return row
 
 
@@ -662,6 +677,8 @@ async def change(
             extra={"email": await full(db, row)},
         )
     fields = [name for name in EDITABLE if getattr(body, name) is not None]
+    if fields:
+        await revisions.before(db, EMAIL_TYPE, row.id)
     for name in fields:
         setattr(row, name, getattr(body, name))
     if row.status == "scheduled" and fields:
@@ -676,15 +693,18 @@ async def change(
             target=(EMAIL_TYPE, row.id),
             details={"fields": fields},
         )
+        await revisions.keep(db, EMAIL_TYPE, row.id, by=by)
     return row
 
 
 async def remove(db: AsyncSession, email_id: uuid.UUID, *, by: uuid.UUID) -> None:
+    """A draft into the trash for 30 days (hook 15)."""
     row = await get(db, email_id, lock=True)
     if row.status != "draft":
         raise Problem(
             "campaigns.not_draft", 409, "Only a draft can be deleted: cancel a scheduled one first."
         )
+    await revisions.trash(db, EMAIL_TYPE, email_id, by=by)
     await db.delete(row)
     audit.record(db, "campaigns.email.deleted", actor=by, target=(EMAIL_TYPE, email_id))
 
@@ -798,7 +818,7 @@ def check_subject(subject: str) -> None:
         ) from None
 
 
-def _plain_line(words: str) -> str:
+def plain_line(words: str) -> str:
     """Another module's words as one line the mailer takes: control characters and
     line separators made spaces, the spaces run together (CodeRabbit on #134)."""
     cleaned = "".join(" " if unicodedata.category(each) in REFUSED else each for each in words)
@@ -902,8 +922,8 @@ async def from_post(
         db,
         NewCampaignEmail(
             kind="newsletter",
-            subject=_plain_line(title)[:MAX_SUBJECT] or "A new post",
-            preview=_plain_line(summary)[:150],
+            subject=plain_line(title)[:MAX_SUBJECT] or "A new post",
+            preview=plain_line(summary)[:150],
             body="\n\n".join(words),
         ),
         by=None,

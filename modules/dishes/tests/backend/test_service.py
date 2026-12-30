@@ -426,7 +426,7 @@ async def test_an_order_names_every_dish_once(db: AsyncSession) -> None:
     assert [each["id"] for each in await service.every(db)][:2] == swapped[:2]
 
 
-async def test_a_published_dish_isnt_deleted_and_a_draft_leaves_nothing(
+async def test_a_published_dish_isnt_deleted_and_a_draft_takes_its_rows_with_it(
     db: AsyncSession, said: list[tuple[str, Any]]
 ) -> None:
     dish = await new_dish(db, picture={"image_id": str(await make_image(db))})
@@ -434,7 +434,7 @@ async def test_a_published_dish_isnt_deleted_and_a_draft_leaves_nothing(
     assert (await _refused(service.remove(db, dish.id, by=by))).code == "dishes.published"
     await db.rollback()
     await db.refresh(dish)
-    dish_id, versions = dish.id, (await service.one(db, dish))["versions"]
+    dish_id = dish.id
     await service.take_down(db, dish_id, by=by)
     await service.remove(db, dish_id, by=by)
     await db.commit()
@@ -446,10 +446,9 @@ async def test_a_published_dish_isnt_deleted_and_a_draft_leaves_nothing(
             text("SELECT count(*) FROM media_use WHERE owner = :owner"),
             {"owner": service.owner(dish_id)},
         )
-        == 0
-    )
-    assert [name for name, _ in said].count("dishes.version.deleted") == len(versions)
-    assert ("dishes.dish.deleted", dish_id) in [(name, payload.id) for name, payload in said]
+        == 1
+    ), "its photo stays in use while it may come back from the trash (`test_revisions.py`)"
+    assert not [name for name, _ in said if name.startswith("dishes.")]
     actions = await db.scalars(
         text(
             "SELECT action FROM kernel_audit_event WHERE target_id = :id AND action LIKE 'dishes.%' "

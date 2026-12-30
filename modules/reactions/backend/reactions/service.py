@@ -20,7 +20,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, refs
+from kernel import Problem, refs, revisions
 from kernel import settings as module_settings
 from reactions.models import Reaction
 from reactions.schemas import BUILT_IN, Settings
@@ -159,8 +159,9 @@ async def unreact(
 
 async def sweep(db: AsyncSession) -> int:
     """The reactions of things that are gone deleted: how many. A thing that's
-    only hidden keeps them, and a type whose module is off, or that no module
-    gives, is skipped, so switching a module off never loses its reactions."""
+    only hidden, or in the trash and may come back, keeps them, and a type whose
+    module is off, or that no module gives, is skipped, so switching a module off
+    never loses its reactions."""
     on = await refs.types(db)
     gone = 0
     kinds = list(await db.scalars(select(Reaction.target_type).distinct()))
@@ -182,6 +183,8 @@ async def sweep(db: AsyncSession) -> int:
             except refs.UnknownType:  # switched off since it was listed
                 break
             missing = [each for each in batch if each not in there]
+            held = await revisions.trashed(db, kind, missing)
+            missing = [each for each in missing if each not in held]
             if missing:
                 result = await db.execute(
                     delete(Reaction).where(

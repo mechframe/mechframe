@@ -37,6 +37,8 @@ export const KERNEL_PAGES: readonly KernelPage[] = [
   { path: "/admin/activity", title: "Activity", access: "admin", permission: "auth.audit.read" },
   { path: "/admin/moderation", title: "Moderation queue", access: "admin", permission: "kernel.moderation.act" },
   { path: "/admin/moderation/log", title: "Moderation log", access: "admin", permission: "kernel.moderation.act" },
+  // No permission of its own: it shows the kinds this person may delete, and the no-access page when there are none.
+  { path: "/admin/trash", title: "Trash", access: "admin" },
   { path: "/admin/settings", title: "Settings", access: "admin", permission: "kernel.settings.manage" },
   { path: "/admin/settings/features", title: "Features", access: "admin", permission: "kernel.module.manage" },
   { path: "/admin/settings/system", title: "System", access: "admin", permission: "kernel.settings.manage" },

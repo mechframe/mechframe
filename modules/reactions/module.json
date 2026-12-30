@@ -1,7 +1,7 @@
 {
   "id": "reactions",
   "name": "Reactions",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "status": "experimental",
   "category": "community",
   "summary": "Reactions on posts, comments and messages",
@@ -14,7 +14,7 @@
     "The site has no accounts for its readers: a reaction needs a signed-in member"
   ],
   "requires": {
-    "kernel": "^0.1",
+    "kernel": "^0.1.0-dev.15",
     "modules": {}
   },
   "conflicts": [],

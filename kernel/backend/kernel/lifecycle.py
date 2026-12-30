@@ -56,7 +56,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 from sqlalchemy.sql.elements import ColumnElement
 
-from kernel import clock, events, jobs
+from kernel import clock, events, jobs, revisions
 from kernel.errors import Problem
 
 if TYPE_CHECKING:
@@ -145,8 +145,9 @@ async def _published(db: AsyncSession, row: Publishable, kind: str, at: datetime
     row.status = PUBLISHED
     if row.published_at is None:
         row.published_at = at
-    payload = events.ContentPublished(type=kind, id=await _id(db, row))
-    await events.emit(db, "kernel.content.published", payload)
+    ident = await _id(db, row)
+    await revisions.went_live(db, kind, ident)
+    await events.emit(db, "kernel.content.published", events.ContentPublished(type=kind, id=ident))
 
 
 async def publish(db: AsyncSession, row: Publishable) -> None:

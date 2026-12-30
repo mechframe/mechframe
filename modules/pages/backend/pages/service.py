@@ -10,6 +10,10 @@ kernel's to index, through the lifecycle's events.
 **A move** follows the page, not an address: it names the page, so a page
 moved twice sends both old addresses to where it is now, and none chains.
 Only a live page leaves one, since nobody could have found a draft.
+
+**Every save keeps the version before it, and a delete goes to the trash**
+(hook 15, `pages.revisions`): `kernel.revisions` is told in each one's own
+transaction, once it holds the page's row.
 """
 
 from __future__ import annotations
@@ -23,10 +27,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, clock, lifecycle, markdown, search, server_copy
+from kernel import Problem, audit, clock, lifecycle, markdown, revisions, search, server_copy
 from kernel import people as kernel_people
 from pages import addresses
-from pages.models import MAX_SEARCH_DESCRIPTION, Move, Page
+from pages.models import MAX_ADDRESS, MAX_SEARCH_DESCRIPTION, Move, Page
 
 CONTENT_TYPE = "pages.page"
 #: What a save may change.
@@ -174,11 +178,41 @@ def document(page: Page) -> search.Document:
 # --- changing -------------------------------------------------------------------------------
 
 
+async def _other_at(db: AsyncSession, address: str, page_id: uuid.UUID | None) -> Page | None:
+    found: Page | None = await db.scalar(
+        select(Page).where(Page.address == address, Page.id != page_id)
+    )
+    return found
+
+
+async def free(
+    db: AsyncSession, address: str, routes: server_copy.Routes | None, page_id: uuid.UUID | None
+) -> bool:
+    """Whether the page may have `address`: no other page does, nor the site otherwise."""
+    return (
+        addresses.answered_by(address, routes) is None
+        and await _other_at(db, address, page_id) is None
+    )
+
+
+async def next_free(db: AsyncSession, base: str, routes: server_copy.Routes | None) -> str:
+    """`base`, or `base-2`, `base-3` and on: the first that's free and sends
+    visitors on to no page."""
+    address, number = base, 2
+    while not await free(db, address, routes, None) or (
+        await db.scalar(select(Move.address).where(Move.address == address)) is not None
+    ):
+        suffix = f"-{number}"
+        address = f"{base[: MAX_ADDRESS - len(suffix)].rstrip('-')}{suffix}"
+        number += 1
+    return address
+
+
 async def _free(
     db: AsyncSession, address: str, routes: server_copy.Routes | None, page_id: uuid.UUID | None
 ) -> None:
     """Refuses an address another page has, or that the site answers otherwise."""
-    other = await db.scalar(select(Page).where(Page.address == address, Page.id != page_id))
+    other = await _other_at(db, address, page_id)
     if other is not None:
         raise Problem(
             "pages.address_taken",
@@ -246,6 +280,7 @@ async def create(
         raise _taken(fields["address"]) from None
     # The address a page holds is its own, live or not: a move there ends (CodeRabbit on #121).
     await db.execute(delete(Move).where(Move.address == page.address))
+    await revisions.keep(db, CONTENT_TYPE, page.id, by=by)
     audit.record(db, "pages.page.created", actor=by, target=(CONTENT_TYPE, page.id))
     return page
 
@@ -282,6 +317,7 @@ async def change(
             "Someone saved this page since you opened it. Here is how it reads now.",
             extra={"page": await full(db, page)},
         )
+    await revisions.before(db, CONTENT_TYPE, page.id)
     old = page.address
     address = fields.get("address") or old  # null leaves it as it is
     if address != old:
@@ -311,6 +347,7 @@ async def change(
             await _leave(db, page, old)
     if page.status == lifecycle.PUBLISHED:
         await search.index(db, document(page))
+    await revisions.keep(db, CONTENT_TYPE, page.id, by=by)
     audit.record(
         db,
         "pages.page.changed",
@@ -366,8 +403,10 @@ async def unpublish(db: AsyncSession, page_id: uuid.UUID, *, by: uuid.UUID | Non
 
 
 async def remove(db: AsyncSession, page_id: uuid.UUID, *, by: uuid.UUID | None) -> None:
-    """The page gone, with its moves; out of search."""
+    """The page off the site and into the trash for 30 days, with its moves; out
+    of search."""
     page = await get(db, page_id, lock=True)
+    await revisions.trash(db, CONTENT_TYPE, page_id, by=by)
     await db.delete(page)
     await db.flush()
     await search.remove(db, CONTENT_TYPE, page_id)

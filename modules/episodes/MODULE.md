@@ -10,6 +10,8 @@ An editor pastes a YouTube link, types a title and publishes, now or at a time t
 
 The thing an episode is about shows on the site only while its own module shows it. The admin says why it doesn't: "Banana bread (not on the site yet)", "Something that's been deleted", "Something from a feature that's off". Deleting the thing keeps the episode.
 
+The editor's History (0.1.2) lists the last 50 saves and brings one back, and a deleted episode waits in Trash for 30 days: both through the kernel's hook 15.
+
 ## Use when / avoid when
 
 - Use when: the site puts out videos on YouTube and wants a page and an address for each.
@@ -29,7 +31,7 @@ The thing an episode is about shows on the site only while its own module shows 
 - **The admin pages**, under the sidebar's Content: `/admin/episodes` (each episode's picture, title, state, date and what it's about; search by title) and `/admin/episodes/:id` (`new` for a new one), the editor, with the kit's unsaved-changes guard and save conflict.
 - **Table:** `episodes_episode` (migration `episodes_0001`, branch `episodes`).
 - **Permission:** `episodes.episode.manage` (admin, editor).
-- **Hooks:** lifecycle and search (`episodes.episode`: title and summary), item references (`refs.py`, "Episodes", so `featured` can show one), server copy, and the seed (two live episodes and a draft, on the Blender Foundation's open films).
+- **Hooks:** lifecycle and search (`episodes.episode`: title and summary), item references (`refs.py`, "Episodes", so `featured` can show one), server copy, versions and the trash (0.1.2, hook 15: `episodes.episode`, every save of what the editor saves; a deleted episode held for 30 days, its picture with it), and the seed (two live episodes and a draft, on the Blender Foundation's open films).
 - **Events, jobs, notifications:** none.
 
 ## Settings and env vars
@@ -46,7 +48,7 @@ Left out, staff choose among everything the modules on offer; `about=()` means a
 
 ## Install notes
 
-`mechframe add episodes` (it needs `media` and `embeds` 0.1.3), then the migrations. The site's CSP already allows `youtube-nocookie.com`'s player, which embeds declares.
+`mechframe add episodes` (it needs `media`, 0.2.15 or later, since an episode's versions name its picture with `names`, and `embeds` 0.1.3), then the migrations. The site's CSP already allows `youtube-nocookie.com`'s player, which embeds declares.
 
 ## Extension points
 
@@ -67,6 +69,7 @@ Left out, staff choose among everything the modules on offer; `about=()` means a
 - An episode is about one thing at most.
 - With no picture of its own, an episode's JSON-LD names YouTube's thumbnail, since a search engine asks for one; no page draws it.
 - A changed address leaves the old one a 404: no moves are kept.
+- A version is what the editor saves, so bringing one back never publishes or unpublishes an episode.
 
 ## Source and license
 

@@ -298,3 +298,70 @@ for (const [width, height] of [
     expect(await page.evaluate(() => (window as unknown as { __shifts: number }).__shifts)).toBeLessThanOrEqual(0.001);
   });
 }
+
+// What an editor writes is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md` §7): a
+// live post's words before its last save, brought back from its History; then the post deleted
+// and undone from the note, and restored from Trash.
+for (const [where, size] of [
+  ["a desktop", { width: 1440, height: 900 }],
+  ["a phone", { width: 390, height: 844 }],
+] as const) {
+  test(`an earlier version of a post comes back, and so does the post from the trash, on ${where}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const editor = await makeUser(page.request, "blog-history", { totp: true, roles: ["member", "editor"] });
+    const tag = randomBytes(4).toString("hex");
+    const title = `Studio notes ${tag}`;
+    const address = `/blog/studio-notes-${tag}`;
+    await signInTo(page, editor, "/admin/blog/new");
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
+    const words = page.getByRole("textbox", { name: "Post body" });
+    await words.fill("The room has two windows.");
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.getByText("Live. Saving changes the post on the site at once.")).toBeVisible();
+    await words.fill("The room has three windows.");
+    await page.getByRole("button", { name: "Update", exact: true }).first().click();
+    await expect(page.getByText("The post is updated on the site.")).toBeVisible();
+    const editing = page.url();
+
+    await page.getByRole("button", { name: "History" }).click();
+    const list = page.getByRole("dialog", { name: "History" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await list.getByRole("listitem").nth(1).getByRole("button").click();
+    const version = page.getByRole("dialog", { name: /^Version from / });
+    await expect(version.getByRole("region", { name: "Post" }).locator("ins")).toHaveText("two");
+    await expect(version.getByText("This is live on your site")).toBeVisible();
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(words).toHaveValue("The room has two windows.");
+    await expect(page.getByRole("button", { name: "History" })).toBeFocused();
+    expect((await page.request.get(address)).status()).toBe(200);
+
+    await page.getByRole("button", { name: "Delete post" }).click();
+    const asked = page.getByRole("dialog", { name: `Delete ${title}?` });
+    await expect(asked).toContainText(`${address} stops working at once. The post goes to Trash for 30 days, and can be brought back from there.`);
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete's question in ${name}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete post" }).click();
+    await expect(page).toHaveURL(/\/admin\/blog$/);
+    await expect(page.getByText(`“${title}” moved to Trash.`)).toBeVisible();
+    expect((await page.request.get(address)).status()).toBe(404);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“${title}” is back, as a draft.`)).toBeVisible();
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(page).toHaveURL(editing);
+    await expect(words).toHaveValue("The room has two windows.");
+    await expect(page.getByText("Saved as a draft. Nothing changes on the site until you publish.")).toBeVisible();
+
+    // Deleted again, it's in Trash with the day it goes, and Restore brings it back.
+    await page.getByRole("button", { name: "Delete post" }).click();
+    await asked.getByRole("button", { name: "Delete post" }).click();
+    await expect(page.getByText(`“${title}” moved to Trash.`)).toBeVisible();
+    await page.goto("/admin/trash");
+    await page.getByRole("button", { name: `Restore “${title}”` }).click();
+    await expect(page.getByText(`“${title}” is back, as a draft.`)).toBeVisible();
+    await page.goto(editing);
+    await expect(words).toHaveValue("The room has two windows.");
+  });
+}

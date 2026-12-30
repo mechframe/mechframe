@@ -1,5 +1,5 @@
 """The backend tests' own fixtures: the kernel's registries hold roster's
-type, its vocabulary and its settings, as an app with roster on does, for
+type, its versions, its vocabulary and its settings, as an app with roster on does, for
 tests that call the service without an app; the media library's files have
 addresses; `kernel.refs` holds roster's members and a stand-in module's
 things (`probe.thing` and `probe.other`) to point at; and events said are
@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, events, refs, search, server_copy, storage, taxonomy
+from kernel import audit, events, refs, revisions, search, server_copy, storage, taxonomy
 from kernel.settings import settings
 
 FILES = "https://files.roster.test"
@@ -86,11 +86,14 @@ def roster_installed(monkeypatch: pytest.MonkeyPatch, things: Things, others: Th
     """The audit log takes roster's actions, and search, taxonomy, refs and
     settings know it, as an app with roster on does."""
     from roster.refs import REFS
+    from roster.revisions import REVISIONS
     from roster.schemas import Settings
     from roster.search import SEARCH
 
     monkeypatch.setattr(audit, "_owners", audit._owners | {"roster", "media"})
     monkeypatch.setattr(search, "_sources", {"roster.profile": SEARCH[0]})
+    monkeypatch.setattr(revisions, "_sources", {"roster.profile": REVISIONS[0]})
+    monkeypatch.setattr(revisions, "_switches", None)
     discipline = taxonomy.Vocabulary("roster_discipline", "Disciplines", False, ("roster",))
     monkeypatch.setattr(
         taxonomy,

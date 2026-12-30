@@ -265,6 +265,70 @@ describe("Content › Episodes", () => {
 });
 
 describe("the editor", () => {
+  it("sends a deleted episode to the trash, with Undo in the note (hook 15)", async () => {
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [], next_cursor: null } },
+      [`GET ${ONE}`]: { status: 200, body: episode({ status: "published", path: "/episodes/banana-bread" }) },
+      [`DELETE ${ONE}`]: { status: 204 },
+    });
+    const { router } = renderApp({ path: `/admin/episodes/${ID}`, modules: [episodes], session: editor });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete Banana bread, start to finish?" });
+    expect(
+      within(dialog).getByText("Its page goes from the site at once. The episode goes to Trash for 30 days, and can be brought back from there. The video stays on YouTube."),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("“Banana bread, start to finish” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(called(sent, "DELETE", ONE)).toBeDefined();
+    expect(router.state.location.pathname).toBe("/admin/episodes");
+  });
+
+  it("reads the episode again once a version is back, the edits not saved gone (hook 15)", async () => {
+    const VERSION = "81111111-1111-4111-8111-111111111111";
+    const older = { id: VERSION, number: 1, at: "2026-11-21T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+    let back = false;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: episode(back ? { summary: "Before.", version: 4 } : { version: 3 }) }),
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "82222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live: false, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: {
+        status: 200,
+        body: { ...older, live: false, changes: [{ key: "summary", label: "Summary", then: "Before.", now: "One bowl, one pan." }] },
+      },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 4, left_out: ["what it's about"] } };
+      },
+      [`PATCH ${ONE}`]: { status: 200, body: episode({ summary: "After.", version: 5 }) },
+    });
+    renderApp({ path: `/admin/episodes/${ID}`, modules: [episodes], session: editor });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), " and more");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/is back\. It came back without what it's about\.$/)).toBeInTheDocument();
+    const summary = screen.getByRole("textbox", { name: "Summary" });
+    await waitFor(() => {
+      expect(summary).toHaveValue("Before.");
+    });
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Banana bread, start to finish");
+    expect(called(sent, "PATCH", ONE), "History's buttons never send the form").toBeUndefined();
+
+    await userEvent.clear(summary);
+    await userEvent.type(summary, "After.");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(called(sent, "PATCH", ONE)).toBeDefined();
+    });
+    expect(await json(called(sent, "PATCH", ONE))).toEqual({ version: 4, summary: "After." });
+  });
+
   it("adds an episode from a pasted link, and publishes it in one go", async () => {
     const published = episode({ status: "published", path: "/episodes/banana-bread", version: 2 });
     let up = false;

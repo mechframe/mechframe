@@ -78,7 +78,7 @@ The first choice is the one picked when the page opens.
 - `POST /admin/pickers/{place}/publish` (`publish`) `{version, seen}`: what the signer read, or 409; `seen` is `{<choice id>: <its thing's changed, or null>}`. `POST …/still-right` (`publish`), the same body, clears the flag. `POST …/unpublish` (either). `DELETE /admin/pickers/{place}` (`manage`), for a draft.
 - `GET /admin/about?type=&q=&cursor=` → things a choice may be.
 
-Refusals: 409 `swap-picker.changed` (with the picker as it is now, or null once it's deleted), `swap-picker.live` and `swap-picker.not_live`; 403 `swap-picker.needs_publish`; 422 `swap-picker.not_ready`, `.unknown_place`, `.unknown_color`, `.unknown_render`, `.image_not_found`, `.blink_size`, `.about_not_found`, `.unknown_choice`, and the schema's own.
+Refusals: 409 `swap-picker.changed` (with the picker as it is now, or null once it's deleted), `swap-picker.live`, `swap-picker.not_live` and, since 0.1.2, `swap-picker.place_taken` (one restored to a place with a new picker); 403 `swap-picker.needs_publish`; 422 `swap-picker.not_ready`, `.unknown_place`, `.unknown_color`, `.unknown_render`, `.image_not_found`, `.blink_size`, `.about_not_found`, `.unknown_choice`, and the schema's own.
 
 **For the site's pages:**
 - **Web**, `@/modules/swap-picker/public`:
@@ -88,7 +88,7 @@ Refusals: 409 `swap-picker.changed` (with the picker as it is now, or null once 
 
 **Hooks:** lifecycle, item references (a choice's `about` is asked of `kernel.refs`; the module offers no type of its own, since a picker has no page), the Dashboard's "Needs you" and the seed. No public pages, search, settings, events, jobs or host variables, and nothing about a person.
 
-**Admin screens**, one column at 390 px, under Content: **`/admin/swap-picker`** lists the places ("Base, on the home page, under Pick your base") with a pill: Not set up, Draft or Live. **`/admin/swap-picker/<place>`** is the editor: the title and lead; the choices, each opened to edit, added, moved up or down and removed; then what's still missing, and "Put it live", which shows every choice's name and allergen line once more. Someone without `publish` reads a live picker and is told why it can't be edited.
+**Admin screens**, one column at 390 px, under Content: **`/admin/swap-picker`** lists the places ("Base, on the home page, under Pick your base") with a pill: Not set up, Draft or Live. **`/admin/swap-picker/<place>`** is the editor: the title and lead; the choices, each opened to edit, added, moved up or down and removed; then what's still missing, and "Put it live", which shows every choice's name and allergen line once more. Someone without `publish` reads a live picker and is told why it can't be edited. Since 0.1.2, History brings an earlier save back and Delete goes to Trash for 30 days (hook 15, `revisions.md`).
 
 ## 3. Data
 

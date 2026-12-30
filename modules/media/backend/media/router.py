@@ -47,7 +47,7 @@ async def _read(file: UploadFile) -> bytes:
 
 async def _shown(db: AsyncSession, image: Any, *, uses: bool = False) -> dict[str, Any]:
     named = await service.names(db, {image.uploaded_by} if image.uploaded_by else set())
-    placed = await service.uses_of(db, image.id) if uses else None
+    placed = await service.places_of(db, image.id) if uses else None
     return service.as_answer(image, named, placed)
 
 

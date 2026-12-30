@@ -421,7 +421,7 @@ async def test_a_live_piece_saved_is_found_by_its_new_words(db: AsyncSession) ->
     assert "petro" in body
 
 
-async def test_a_deleted_piece_takes_its_use_terms_and_document_and_says_so(
+async def test_a_deleted_piece_takes_its_terms_and_document(
     db: AsyncSession, said: list[tuple[str, Any]]
 ) -> None:
     artist = await _artist(db)
@@ -438,9 +438,10 @@ async def test_a_deleted_piece_takes_its_use_terms_and_document_and_says_so(
             "SELECT count(*) FROM kernel_search_document WHERE content_id = :id",
         )
     ]
-    assert left == [0, 0, 0, 0]
-    ours = [(name, payload.id) for name, payload in said if name.startswith("portfolio.")]
-    assert ours == [("portfolio.piece.deleted", piece.id)]
+    # Its picture stays placed, and nobody is told it's gone, while it may come
+    # back from the trash (hook 15, `test_revisions.py`).
+    assert left == [0, 1, 0, 0]
+    assert [name for name, _ in said if name.startswith("portfolio.")] == []
 
 
 async def test_two_saves_of_one_piece_make_one_version(database: Any) -> None:

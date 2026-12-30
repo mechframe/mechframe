@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mechframe.local/schema/events/discography.track.deleted.v1.schema.json",
   "additionalProperties": false,
+  "description": "A track deleted by itself is gone for good; one gone with its release is in that's.",
   "properties": {
     "track_id": {
       "format": "uuid",

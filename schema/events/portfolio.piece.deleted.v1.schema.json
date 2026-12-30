@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mechframe.local/schema/events/portfolio.piece.deleted.v1.schema.json",
   "additionalProperties": false,
-  "description": "A piece is gone.",
+  "description": "A piece is gone for good.",
   "properties": {
     "id": {
       "format": "uuid",

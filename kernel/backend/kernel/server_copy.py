@@ -161,6 +161,7 @@ KERNEL_PAGES: tuple[KernelPage, ...] = (
     KernelPage("/admin/activity", "Activity", "admin"),
     KernelPage("/admin/moderation", "Moderation queue", "admin"),
     KernelPage("/admin/moderation/log", "Moderation log", "admin"),
+    KernelPage("/admin/trash", "Trash", "admin"),
     KernelPage("/admin/settings", "Settings", "admin"),
     KernelPage("/admin/settings/features", "Features", "admin"),
     KernelPage("/admin/settings/system", "System", "admin"),
@@ -1062,6 +1063,13 @@ def serve(routes: Routes, on: Callable[[AsyncSession], Awaitable[frozenset[str]]
     answers them (`shell.install`)."""
     _served.routes = routes
     _served.on = on
+
+
+def routes() -> Routes | None:
+    """The route table the app was started with, `app.state.public_routes`, for
+    code no request reaches: a page back from the trash asks who has its address
+    now (`kernel.revisions`). None in a process that serves no pages."""
+    return _served.routes
 
 
 async def preview(db: AsyncSession, content_type: str, content_id: uuid.UUID) -> Preview | None:

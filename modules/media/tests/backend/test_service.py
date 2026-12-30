@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, ClassVar
 
 import pytest
 from media import dashboard, public, service
@@ -16,7 +18,7 @@ from media.seed import _NAMESPACE, IMAGES
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Database, Problem, load_module, privacy
+from kernel import Database, Problem, load_module, privacy, revisions
 from kernel import seed as seeding
 
 from ..conftest import Bucket, make_person, unique_image
@@ -311,6 +313,8 @@ async def test_alt_text_is_one_line_and_each_change_takes_the_version(
     )
     await db.commit()
     assert (changed.alt, changed.version, changed.file_version) == ("A red door", 2, 1)
+    assert await public.names(db, [image_id]) == {image_id: "A red door (a.png)"}
+    assert await public.names(db, []) == {}
 
     stale = await _problem(
         service.change(db, image_id, version=1, alt="Other", decorative=False, by=None)
@@ -336,6 +340,7 @@ async def test_alt_text_is_one_line_and_each_change_takes_the_version(
     decor = await service.change(db, image_id, version=2, alt="", decorative=True, by=None)
     await db.commit()
     assert (decor.alt, decor.decorative) == (None, True)
+    assert await public.names(db, [image_id, uuid.uuid4()]) == {image_id: "a.png"}
     assert (await public.picture(db, image_id)) == public.Picture(
         id=image_id,
         url=service.url(decor),
@@ -348,6 +353,81 @@ async def test_alt_text_is_one_line_and_each_change_takes_the_version(
 
 
 # --- uses and delete -------------------------------------------------------------------
+
+
+class Posts(revisions.Source):
+    """Another module's things, which may be in the trash (the kernel's hook 15)."""
+
+    type = "blog.post"
+    label = "Post"
+    edit = delete = "kernel.settings.manage"
+    labels: ClassVar[Mapping[str, str]] = {"title": "Title"}
+
+    async def fields(self, db: AsyncSession, id: uuid.UUID) -> revisions.Fields:
+        return revisions.Fields("Post", True, {"title": "Post"})
+
+    async def put_back(
+        self,
+        db: AsyncSession,
+        id: uuid.UUID,
+        values: Mapping[str, Any],
+        *,
+        version: int,
+        by: uuid.UUID,
+    ) -> revisions.Restored:
+        raise NotImplementedError
+
+    async def make_again(
+        self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields, *, by: uuid.UUID
+    ) -> revisions.Restored:
+        raise NotImplementedError
+
+    async def let_go(self, db: AsyncSession, id: uuid.UUID, fields: revisions.Fields) -> None:
+        """Nothing of its own."""
+
+
+@pytest.fixture
+def posts() -> Iterator[None]:
+    before = (revisions._sources, revisions._switches)
+    revisions.install({"blog.post": Posts()}, None)
+    yield
+    revisions.install(*before)
+
+
+async def test_an_image_only_a_trashed_thing_uses_waits_for_it(
+    db: AsyncSession, bucket: Bucket, posts: None
+) -> None:
+    image, _ = await service.upload(db, unique_image(), filename="a.png", by=None)
+    await db.commit()
+    image_id, post = image.id, uuid.uuid4()
+    link = f"/admin/blog/{post}"
+    await public.use(db, image_id, owner=f"blog.post:{post}", label="Hello", link=link)
+    await public.use(db, image_id, owner="site.logo:1", label="The site's logo", link="/admin")
+    await revisions.trash(db, "blog.post", post, by=None)
+    await db.commit()
+
+    held = await _problem(service.delete(db, image_id, by=None))
+    assert held.extra == {
+        "uses": [
+            {"label": "Hello, in Trash", "link": "/admin/trash"},
+            {"label": "The site's logo", "link": "/admin"},
+        ]
+    }
+    assert "Take it off those pages" in held.detail
+    await db.rollback()
+
+    await public.release(db, owner="site.logo:1")
+    await db.commit()
+    held = await _problem(service.delete(db, image_id, by=None))
+    assert (held.code, held.status) == ("media.in_use", 409)
+    assert "Something in Trash still uses that image" in held.detail
+    await db.rollback()
+
+    await public.release(db, owner=f"blog.post:{post}")
+    await revisions.forget(db, "blog.post", post)
+    await db.commit()
+    await service.delete(db, image_id, by=None)
+    await db.commit()
 
 
 async def test_an_image_in_use_waits_to_be_deleted(db: AsyncSession, bucket: Bucket) -> None:

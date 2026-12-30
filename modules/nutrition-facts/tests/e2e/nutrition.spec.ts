@@ -129,3 +129,68 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await visitor.close();
   });
 }
+
+// What's written of a panel is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md` §7):
+// its numbers from before the last save, brought back from its History on the site, and flagged for a
+// look; then the panel deleted, and undone from the note.
+for (const size of WIDTHS) {
+  test(`an earlier version of a panel comes back, and so does the panel from the trash, at ${String(size.width)} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const owner = await makeUser(page.request, "nutrition-history", { totp: true, roles: ["member", "owner"] });
+    const tag = randomBytes(4).toString("hex");
+    const thing = `Rye crackers ${tag}`;
+    await signInTo(page, owner, "/admin/nutrition-facts");
+    const id = await note(page, thing, `crackers-${tag}`);
+    await page.getByRole("button", { name: "Add a panel" }).click();
+    const picker = page.getByRole("dialog", { name: "What's the panel for?" });
+    const kind = picker.getByRole("combobox", { name: "Show" });
+    if (await kind.count()) await kind.selectOption({ label: "Notes" });
+    await picker.getByRole("searchbox", { name: "Search notes" }).fill(tag);
+    await picker.getByRole("button", { name: "Search" }).click();
+    await picker.getByRole("button", { name: `Choose ${thing}` }).click();
+    await expect(page.getByRole("heading", { level: 1, name: thing })).toBeVisible();
+    const editing = page.url();
+    await page.getByRole("textbox", { name: "Serving size" }).fill("4 crackers (30 g)");
+    await page.getByRole("button", { name: "Add a source" }).click();
+    await page.getByRole("group", { name: "Source" }).getByRole("textbox", { name: "Name" }).fill("Acme Labs, report 9");
+    const calories = page.getByRole("textbox", { name: "Calories", exact: true });
+    await calories.fill("121.5");
+    await page.getByRole("button", { name: "Put it on the site" }).click();
+    await expect(page.getByText("On the site. Saving changes it there at once.")).toBeVisible();
+    await calories.fill("187");
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(page.getByText("The panel is updated on the site.")).toBeVisible();
+    const shown = async () => (await page.request.get(`/api/nutrition-facts/panels?type=probe.note&ids=${id}`)).text();
+    expect(await shown()).toContain("190");
+
+    await page.getByRole("button", { name: "History" }).click();
+    const list = page.getByRole("dialog", { name: "History" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await list.getByRole("listitem").nth(1).getByRole("button").click();
+    const version = page.getByRole("dialog", { name: /^Version from / });
+    await expect(version.getByRole("region", { name: "Amounts in one serving" }).locator("ins")).toHaveText(["121.5,"]);
+    await expect(version.getByText("This is live on your site")).toBeVisible();
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(calories).toHaveValue("121.5");
+    expect(await shown()).toContain('"120"');
+
+    await page.getByRole("button", { name: "Take it down" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const asked = page.getByRole("dialog", { name: "Delete this panel?" });
+    await expect(asked).toContainText("The panel goes to Trash for 30 days with its numbers, and can be brought back from there.");
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete's question in ${name}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/nutrition-facts$/);
+    await expect(page.getByText(`“${thing}” moved to Trash.`)).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“${thing}” is back, as a draft.`)).toBeVisible();
+    await expect(page.getByRole("row", { name: new RegExp(thing) })).toContainText("Draft");
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(page).toHaveURL(editing);
+    await expect(calories).toHaveValue("121.5");
+  });
+}

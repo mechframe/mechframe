@@ -360,6 +360,21 @@ async def terms_for(
     return found
 
 
+async def by_ids(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, Term]:
+    """The terms with these ids, of any vocabulary; one that's gone is left out.
+    For what was kept while a thing was tagged (`kernel.revisions`): a term keeps
+    its id when staff rename it."""
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    rows = await db.execute(
+        select(_Vocabulary.key, *_COLUMNS)
+        .join(_Vocabulary, _Vocabulary.id == _Term.vocabulary_id)
+        .where(_Term.id.in_(wanted))
+    )
+    return {row.id: _term(row.key, row) for row in rows}
+
+
 def tagged(content_type: str, vocabulary: str, slug: str) -> Select[uuid.UUID]:
     """The ids of the `content_type` things holding the term: a select for
     `Model.id.in_(...)`."""

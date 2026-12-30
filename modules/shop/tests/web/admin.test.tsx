@@ -667,6 +667,83 @@ describe("the product editor", () => {
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Orders name this product: unpublish it instead.")).toBeInTheDocument();
   });
+
+  it("sends a deleted product to Trash, with Undo in the note (hook 15)", async () => {
+    const sent = routed({
+      "GET /api/shop/admin/products": { status: 200, body: { items: [], next_cursor: null } },
+      [`GET /api/shop/admin/products/${P}`]: { status: 200, body: product({ status: "published" }) },
+      [`DELETE /api/shop/admin/products/${P}`]: { status: 204 },
+    });
+    renderApp({ path: `/admin/shop/products/${P}`, modules: [shop], session: owner });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete Unified Vibration?" });
+    expect(within(dialog).getByText("It goes from the shop at once. The product goes to Trash for 30 days, and can be brought back from there.")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("“Unified Vibration” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(sent.some((each) => each.method === "DELETE")).toBe(true);
+  });
+
+  it("reads the product again once a version is back, the edits not saved gone (hook 15)", async () => {
+    const VERSION = "81111111-1111-4111-8111-111111111111";
+    const older = { id: VERSION, number: 1, at: "2026-12-01T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+    const variant = product().variants[0] as AdminProduct["variants"][number];
+    let back = false;
+    const signed = { id: "t1", vocabulary: "shop_tag", slug: "signed", label: "Signed", parent_id: null, position: 0 };
+    const sent = routed({
+      "GET /api/kernel/terms": (request) => ({
+        status: 200,
+        body: new URL(request.url).searchParams.get("vocabulary") === "shop_tag" ? { ...TAGS, items: [signed] } : CATEGORIES,
+      }),
+      [`GET /api/shop/admin/products/${P}`]: () => ({
+        status: 200,
+        body: product(
+          back
+            ? { version: 4, tags: [{ slug: "signed", label: "Signed" }], variants: [{ ...variant, price: 1200, stock: 3 }] }
+            : { version: 3, line: "300 pressed", variants: [{ ...variant, stock: 3 }] },
+        ),
+      }),
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "82222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live: false, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: {
+        status: 200,
+        body: { ...older, live: false, changes: [{ key: "variants", label: "Variants", then: "CD at $12.00, ships", now: "CD at $15.00, ships" }] },
+      },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 4, left_out: ["the category"] } };
+      },
+      [`PATCH /api/shop/admin/products/${P}`]: { status: 200, body: product({ version: 5 }) },
+    });
+    renderApp({ path: `/admin/shop/products/${P}`, modules: [shop], session: owner });
+
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), " and more");
+    await userEvent.type(screen.getByRole("textbox", { name: /^Tags/ }), "Rare");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/is back\. It came back without the category\.$/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: /^Price/ })).toHaveValue("12.00");
+    });
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Unified Vibration");
+    expect(screen.getByRole("textbox", { name: /^Tags/ })).toHaveValue("Signed");
+    expect(screen.getByRole("textbox", { name: /^Stock/ })).toHaveValue("3");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await userEvent.type(screen.getByRole("textbox", { name: /^One line/ }), "Signed");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH"))).toEqual({ version: 4, line: "Signed" });
+  });
 });
 
 // --- Orders ------------------------------------------------------------------------------------

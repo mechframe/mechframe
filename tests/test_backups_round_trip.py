@@ -39,6 +39,7 @@ SETTLED = {
     "campaigns_send",
     "kernel_audit_event",
     "kernel_job",
+    "kernel_trash",
 }
 
 

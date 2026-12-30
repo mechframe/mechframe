@@ -1,5 +1,15 @@
 # Changelog: swap-picker
 
+## 0.1.2
+
+- Added: **History** in a picker's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the module's own save, so it's checked as any save is and can itself be undone. On a picker that's on the site it takes `swap-picker.picker.publish`, as a save there does. A choice removed since comes back with the id it had. What can't come (a picture deleted since, a render or a color the site's code dropped, what a choice was on the site) leaves the choice as it is now there, and the note names it.
+- A choice linked to a dish that comes back other than it is now counts as not read beside its dish: a picker on the site is flagged until someone looks.
+- Changed: a deleted picker goes to **Trash** for 30 days, and its delete dialog says so. After a delete the editor goes to the list, with Undo in the note. Restored, it's a draft in its place, with its id and its choices' ids. While the place has a new picker, restoring is refused: 409 `swap-picker.place_taken`.
+- Changed: a deleted picker's photos stay "Used in" it until it's gone for good, so the library keeps them meanwhile.
+- `AdminPicker` answers the picker's `id` too, and `/admin/swap-picker/<id>` goes on to its place's address.
+- It requires the kernel `^0.1.0-dev.15` and media `>=0.2.15`: run `mechframe upgrade kernel`, then upgrade media, first. No migration.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.1
 
 - Fixed: a page whose place has no picker on the site yet logged a 404 in the browser's console at every visit. `GET /pickers/{place}` now answers 200 with `{empty: true}` for a place the site's code names with no picker live, a draft's included; a place it doesn't name is still 404. `useSwapPicker` gives `picker: null` as before, with `error` null too, and `SwapPicker` still draws nothing.

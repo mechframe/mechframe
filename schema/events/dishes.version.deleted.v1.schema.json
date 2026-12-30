@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mechframe.local/schema/events/dishes.version.deleted.v1.schema.json",
   "additionalProperties": false,
-  "description": "One version of a dish is gone, by a save or with its dish.",
+  "description": "One version of a dish is gone: by a save, or for good with its dish.",
   "properties": {
     "id": {
       "format": "uuid",

@@ -1,18 +1,34 @@
 """The backend tests' own fixtures: the kernel's registries hold
 discography's type, actions and settings, as an app with it on does, for
-tests that call the service without an app; storage is a dict in memory; and
-events said are kept for the test to read."""
+tests that call the service without an app; storage is a dict in memory; events
+said are kept for the test to read; and `collective` gives members to link a
+name to."""
 
 from __future__ import annotations
 
+import uuid
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, events, lifecycle, search, server_copy, storage, uploads
+from kernel import (
+    audit,
+    events,
+    lifecycle,
+    refs,
+    revisions,
+    search,
+    server_copy,
+    storage,
+    uploads,
+)
 from kernel.settings import settings
 
 FILES = "https://files.music.test"
+PICTURE = f"{FILES}/petro.jpg"
 
 
 class Store:
@@ -110,15 +126,79 @@ def said(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any]]:
 
 @pytest.fixture(autouse=True)
 def discography_installed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The audit log takes discography's actions; the lifecycle, search and
+    """The audit log takes discography's actions; the lifecycle, search, versions and
     settings know it, as an app with it on does; files have addresses."""
     from discography.lifecycle import PUBLISHABLE
+    from discography.revisions import REVISIONS
     from discography.schemas import Settings
     from discography.search import SEARCH
 
     monkeypatch.setattr(audit, "_owners", audit._owners | {"discography", "media"})
     monkeypatch.setattr(lifecycle, "_publishable", {"discography.release": PUBLISHABLE[0]})
     monkeypatch.setattr(search, "_sources", {"discography.release": SEARCH[0]})
+    monkeypatch.setattr(revisions, "_sources", {each.type: each for each in REVISIONS})
+    monkeypatch.setattr(revisions, "_switches", None)
     monkeypatch.setattr(storage, "public_url", lambda key: f"{FILES}/{key}")
     monkeypatch.setitem(settings.models, "discography", Settings)
     monkeypatch.setitem(settings.models, server_copy.SECTION, server_copy.SiteSettings)
+
+
+@dataclass
+class Members(refs.Source):
+    """Members, in memory: `add` one, `hide` it or `drop` it."""
+
+    type: str = "roster.profile"
+    label: str = "Members"
+    items: dict[uuid.UUID, refs.Ref] = field(default_factory=dict)
+    asked: list[Any] = field(default_factory=list)
+
+    def add(self, name: str = "petroTHAdestroyer", *, shown: bool = True) -> uuid.UUID:
+        ident = uuid.uuid4()
+        path = f"/collective/m-{ident.hex[:8]}" if shown else None
+        self.items[ident] = refs.Ref(ident, name, "MC and producer", PICTURE, path, shown)
+        return ident
+
+    def hide(self, ident: uuid.UUID) -> None:
+        self.items[ident] = replace(self.items[ident], live=False, path=None)
+
+    def drop(self, ident: uuid.UUID) -> None:
+        del self.items[ident]
+
+    async def find(self, db: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, refs.Ref]:
+        self.asked.append(("find", sorted(ids)))
+        return {each: self.items[each] for each in ids if each in self.items}
+
+    async def pick(
+        self, db: AsyncSession, q: str | None, *, cursor: str | None, limit: int
+    ) -> refs.RefPage:
+        self.asked.append(("pick", q, cursor, limit))
+        found = [each for each in self.items.values() if not q or q.lower() in each.title.lower()]
+        if cursor is not None and not cursor.isdecimal():
+            raise ValueError(f"{cursor!r} isn't a page of these members.")
+        start = int(cursor) if cursor else 0
+        end = start + limit
+        return {"items": found[start:end], "next_cursor": str(end) if end < len(found) else None}
+
+
+class Switches:
+    """Whether roster is on: it is until a test turns it off."""
+
+    def __init__(self) -> None:
+        self.off = False
+
+    async def on(self, db: AsyncSession, *, fresh: bool = False) -> frozenset[str]:
+        return frozenset() if self.off else frozenset({"roster"})
+
+
+@dataclass
+class Collective:
+    members: Members
+    switches: Switches
+
+
+@pytest.fixture
+def collective() -> Iterator[Collective]:
+    found = Collective(Members(), Switches())
+    refs.install({"roster.profile": found.members}, found.switches)
+    yield found
+    refs.install({}, None)

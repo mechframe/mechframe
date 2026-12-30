@@ -25,6 +25,7 @@ const LIST = `${BASE}/admin/pickers`;
 const ONE = `${LIST}/base`;
 const ABOUT = `${BASE}/admin/about`;
 const OAT = "11111111-1111-4111-8111-111111111111";
+const PICK = "51111111-1111-4111-8111-111111111111";
 const RYE = "22222222-2222-4222-8222-222222222222";
 const TART = "91111111-1111-4111-8111-111111111111";
 const SIGNED = "2026-12-01T15:30:00+00:00";
@@ -81,7 +82,7 @@ function rye(overrides: Partial<AdminChoice> = {}): AdminChoice {
 }
 
 function picker(overrides: Partial<AdminPicker> = {}): AdminPicker {
-  return { place: "base", title: "Pick your base", lead: "", choices: [choice(), rye()], status: "draft", missing: [], needs_look: false, version: 3, updated_at: "2026-12-14T12:00:00+00:00", ...overrides };
+  return { id: PICK, place: "base", title: "Pick your base", lead: "", choices: [choice(), rye()], status: "draft", missing: [], needs_look: false, version: 3, updated_at: "2026-12-14T12:00:00+00:00", ...overrides };
 }
 
 function pickers(now: AdminPicker | null, where: string | null = "the home page, under Pick your base"): AdminPickers {
@@ -482,7 +483,7 @@ describe("the editor", () => {
     expect(JSON.stringify(again)).not.toContain(OAT);
   });
 
-  it("deletes a draft and leaves the place empty, and says when a place has gone", async () => {
+  it("sends a deleted draft to the trash, with Undo in the note (hook 15), and the place is empty", async () => {
     let deleted = false;
     const sent = routed({
       [`GET ${LIST}`]: () => ({ status: 200, body: pickers(deleted ? null : picker()) }),
@@ -491,13 +492,83 @@ describe("the editor", () => {
         return { status: 204 };
       },
     });
-    edit();
-    await userEvent.click(await screen.findByRole("button", { name: "Delete this picker" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
-    await waitFor(() => {
-      expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("");
-    });
+    const { router } = edit();
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Delete this picker" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete the picker in Base?" });
+    expect(
+      within(dialog).getByText("The place is empty again. The picker goes to Trash for 30 days with its choices, and can be brought back from there."),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("“Base” moved to Trash.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
     expect(called(sent, "DELETE", ONE)).toHaveLength(1);
+    expect(router.state.location.pathname).toBe("/admin/swap-picker");
+    expect(await screen.findByRole("link", { name: "Set up Base" })).toBeInTheDocument();
+  });
+
+  it("goes on to its place's address from a link by its id, as the trash gives one (hook 15)", async () => {
+    routed({ [`GET ${LIST}`]: { status: 200, body: pickers(picker()) } });
+    const { router } = renderApp({ path: `/admin/swap-picker/${PICK}`, modules: [swap], session: both });
+    expect(await screen.findByRole("textbox", { name: "Title" })).toHaveValue("Pick your base");
+    expect(router.state.location.pathname).toBe("/admin/swap-picker/base");
+  });
+
+  it("reads the picker again once a version is back, the edits not saved gone (hook 15)", async () => {
+    const VERSION = "81111111-1111-4111-8111-111111111111";
+    const older = { id: VERSION, number: 1, at: "2026-12-01T12:00:00+00:00", by: "Pat", too_big: false, now: false };
+    let back = false;
+    const sent = routed({
+      [`GET ${LIST}`]: () => ({ status: 200, body: pickers(back ? picker({ version: 4, choices: [rye(), choice()] }) : picker({ choices: [rye()] })) }),
+      "GET /api/kernel/admin/revisions": {
+        status: 200,
+        body: { items: [{ ...older, id: "82222222-2222-4222-8222-222222222222", number: 2, now: true }, older], live: false, next_cursor: null },
+      },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: {
+        status: 200,
+        body: { ...older, live: false, changes: [{ key: "choices", label: "Choices", then: "Rye base\n\nOat base", now: "Rye base" }] },
+      },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 4, left_out: ["the picture of Oat base"] } };
+      },
+      [`PUT ${ONE}`]: { status: 200, body: picker({ version: 5, title: "Pick yours" }) },
+    });
+    edit();
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.type(title, " now");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/is back\. It came back without the picture of Oat base\.$/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Edit Oat base" })).toBeInTheDocument();
+    expect(title).toHaveValue("Pick your base");
+    expect(called(sent, "PUT", ONE)).toHaveLength(0);
+
+    await userEvent.clear(title);
+    await userEvent.type(title, "Pick yours");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(called(sent, "PUT", ONE)).toHaveLength(1);
+    });
+    const next = await json(called(sent, "PUT", ONE)[0]);
+    expect(next).toMatchObject({ version: 4, title: "Pick yours" });
+    expect((next.choices as { id: string }[]).map((each) => each.id)).toEqual([RYE, OAT]);
+  });
+
+  it("has no History where there's no picker yet, nor for someone who may only put one live", async () => {
+    routed({ [`GET ${LIST}`]: { status: 200, body: pickers(null) } });
+    const first = edit();
+    expect(await screen.findByRole("textbox", { name: "Title" })).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
+    first.unmount();
+    routed({ [`GET ${LIST}`]: { status: 200, body: pickers(picker()) } });
+    edit(staff(PUBLISH));
+    expect(await screen.findByRole("textbox", { name: "Title" })).toHaveValue("Pick your base");
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
   });
 
   it("says what to do with a picker whose place the site's code has dropped", async () => {

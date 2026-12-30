@@ -156,6 +156,10 @@ class InstalledModule:
     #: The pages the site shows for people (kernel.refs, decision 0090): its
     #: `refs.py`'s `PAGES`, a `refs.Pages` answering an account's page.
     account_pages: tuple[Any, ...] = ()
+    #: What the module's staff write and delete, kept version by version and
+    #: held in the trash (kernel.revisions, decision 0134, hook 15): its
+    #: `revisions.py`'s `REVISIONS`, a `revisions.Source` for each type of thing.
+    revisable: tuple[Any, ...] = ()
     #: The module's seed data (kernel.seed, decision 0052): its `seed.py`'s
     #: `async def seed(db, ctx: kernel.seed.Context) -> None`, or None.
     seed: Callable[[Any, Any], Awaitable[None]] | None = None
@@ -280,6 +284,8 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/refs.py`'s `REFS`, what another module may point at (kernel.refs);
     - `<id_>/refs.py`'s `USES`, where it places other modules' things (kernel.refs);
     - `<id_>/refs.py`'s `PAGES`, the page it shows for an account (kernel.refs);
+    - `<id_>/revisions.py`'s `REVISIONS`, what its staff write, whose versions
+      are kept and whose deletes go to the trash (kernel.revisions);
     - `<id_>/seed.py`'s `seed`, its seed data (kernel.seed);
     - `<id_>/__init__.py`'s `BOT_PROVIDER`, a bot check for public forms
       (kernel.bot);
@@ -322,6 +328,7 @@ def load_module(manifest: Path) -> InstalledModule:
         referable=tuple(_attribute(f"{package}.refs", "REFS") or ()),
         pointers=tuple(_attribute(f"{package}.refs", "USES") or ()),
         account_pages=tuple(_attribute(f"{package}.refs", "PAGES") or ()),
+        revisable=tuple(_attribute(f"{package}.revisions", "REVISIONS") or ()),
         seed=_attribute(f"{package}.seed", "seed"),
         bot_provider=_attribute(package, "BOT_PROVIDER"),
         export_user_data=_attribute(f"{package}.privacy", "export_user_data"),

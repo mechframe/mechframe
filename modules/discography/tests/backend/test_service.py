@@ -615,9 +615,7 @@ async def test_a_failed_track_tried_again_keeps_what_someone_chose(
     assert (single.title, retitled.title) == (name, other)
 
 
-async def test_removing_a_track_renumbers_the_rest_and_lets_its_files_go(
-    db: AsyncSession, store: Store
-) -> None:
+async def test_removing_a_track_renumbers_the_rest(db: AsyncSession, store: Store) -> None:
     release = await _release(db)
     first = await _uploaded(db, release)
     second = await _linked(db, release, "Second")
@@ -625,14 +623,6 @@ async def test_removing_a_track_renumbers_the_rest_and_lets_its_files_go(
     await db.commit()
     await db.refresh(second)
     assert second.position == 0
-    queued = await db.scalar(
-        text(
-            "SELECT count(*) FROM kernel_job WHERE name = 'discography.delete_files' "
-            "AND payload::text LIKE :key"
-        ),
-        {"key": f"%{first.master_key}%"},
-    )
-    assert queued == 1
 
 
 async def test_tracks_take_the_order_a_save_sends(db: AsyncSession) -> None:

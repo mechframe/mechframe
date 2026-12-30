@@ -19,6 +19,10 @@ save names existing terms: a member never makes one, staff holding
 records the profile as the image's use (`media.public.use`). **Its work** is
 item references (hook 11): any module's things through `kernel.refs`, kept
 as `{ref_type, ref_id}`, shown on the member's page while they're live.
+
+**Every save keeps the version before it, and a delete goes to the trash**
+(hook 15, `roster.revisions`): `kernel.revisions` is told in each one's own
+transaction, once it holds the profile's row.
 """
 
 from __future__ import annotations
@@ -37,9 +41,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, clock, events, refs, search, settings, taxonomy
+from kernel import Problem, audit, clock, refs, revisions, search, settings, taxonomy
 from kernel import people as kernel_people
-from roster.events import ProfileDeleted
 from roster.models import (
     MAX_LINK,
     MAX_LINKS,
@@ -164,15 +167,20 @@ def slug_for(text: str) -> str:
     return "-".join(parts)[:MAX_SLUG].strip("-")
 
 
-async def unique_slug(db: AsyncSession, base: str, exclude: uuid.UUID | None = None) -> str:
-    """`base`, or `base-2`, `base-3` and on, the first no other profile has."""
+async def unique_slug(
+    db: AsyncSession, base: str, exclude: uuid.UUID | None = None, *, moved: bool = False
+) -> str:
+    """`base`, or `base-2`, `base-3` and on, the first no other profile has; with
+    `moved`, none that sends visitors on to another profile either."""
     base = base or "member"
     slug, number = base, 2
     while True:
         taken = select(Profile.id).where(Profile.slug == slug)
         if exclude is not None:
             taken = taken.where(Profile.id != exclude)
-        if await db.scalar(taken) is None:
+        if await db.scalar(taken) is None and not (
+            moved and await db.scalar(select(SlugMove.slug).where(SlugMove.slug == slug))
+        ):
             return slug
         suffix = f"-{number}"
         slug = f"{base[: MAX_SLUG - len(suffix)].rstrip('-')}{suffix}"
@@ -191,11 +199,16 @@ def _account_taken() -> Problem:
     return Problem("roster.account_taken", 409, said, errors={"user_id": [said]})
 
 
-async def _free(db: AsyncSession, slug: str, profile_id: uuid.UUID | None) -> None:
-    other = await db.scalar(
+async def taken_by(db: AsyncSession, slug: str, profile_id: uuid.UUID | None) -> uuid.UUID | None:
+    """The other profile at `slug`, if there is one."""
+    found: uuid.UUID | None = await db.scalar(
         select(Profile.id).where(Profile.slug == slug, Profile.id != profile_id)
     )
-    if other is not None:
+    return found
+
+
+async def _free(db: AsyncSession, slug: str, profile_id: uuid.UUID | None) -> None:
+    if await taken_by(db, slug, profile_id) is not None:
         raise _taken(slug)
 
 
@@ -274,7 +287,7 @@ async def _accounts_of(
     }
 
 
-async def _check_account(db: AsyncSession, user_id: uuid.UUID) -> None:
+async def check_account(db: AsyncSession, user_id: uuid.UUID) -> None:
     if not await kernel_people.holding(db, EDIT, [user_id]):
         raise _invalid(
             "user_id",
@@ -283,7 +296,7 @@ async def _check_account(db: AsyncSession, user_id: uuid.UUID) -> None:
         )
 
 
-async def _check_unlinked(
+async def check_unlinked(
     db: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID | None
 ) -> None:
     statement = select(Profile.id).where(Profile.user_id == user_id)
@@ -407,7 +420,7 @@ async def pictures_of(
     return await media.pictures(db, [each.photo_id for each in profiles if each.photo_id])
 
 
-async def _check_photo(db: AsyncSession, photo_id: uuid.UUID) -> None:
+async def check_photo(db: AsyncSession, photo_id: uuid.UUID) -> None:
     found = await media.picture(db, photo_id)
     if found is None:
         raise _invalid("photo_id", "roster.photo_not_found", "The media library has no such image.")
@@ -419,7 +432,7 @@ async def _check_photo(db: AsyncSession, photo_id: uuid.UUID) -> None:
         )
 
 
-async def _place_photo(db: AsyncSession, profile: Profile) -> None:
+async def place_photo(db: AsyncSession, profile: Profile) -> None:
     """The profile's photo recorded as its use, and any other image it placed let go."""
     if profile.photo_id is None:
         await media.release(db, owner=owner(profile.id))
@@ -512,7 +525,7 @@ async def found_work(
     return out
 
 
-async def _work_rows(
+async def work_rows(
     db: AsyncSession, profile_ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, list[tuple[str, uuid.UUID]]]:
     out: dict[uuid.UUID, list[tuple[str, uuid.UUID]]] = {each: [] for each in profile_ids}
@@ -611,7 +624,7 @@ async def _checked_work(
     return wanted
 
 
-async def _replace_work(
+async def replace_work(
     db: AsyncSession, profile_id: uuid.UUID, wanted: Sequence[tuple[str, uuid.UUID]]
 ) -> None:
     await db.execute(delete(Work).where(Work.profile_id == profile_id))
@@ -737,7 +750,7 @@ async def shown_profiles(db: AsyncSession, *, discipline: str | None = None) -> 
 async def member(db: AsyncSession, profile: Profile, names: Mapping[str, str]) -> dict[str, Any]:
     """A shown profile as its page draws it."""
     (card,) = await cards(db, [profile])
-    rows = (await _work_rows(db, [profile.id]))[profile.id]
+    rows = (await work_rows(db, [profile.id]))[profile.id]
     return {
         **card,
         "bio": profile.bio,
@@ -767,7 +780,7 @@ async def full(db: AsyncSession, profiles: Sequence[Profile]) -> list[dict[str, 
     pictures = await pictures_of(db, profiles)
     held = await disciplines_of(db, [each.id for each in profiles])
     people = await _accounts_of(db, [each.user_id for each in profiles])
-    rows = await _work_rows(db, [each.id for each in profiles])
+    rows = await work_rows(db, [each.id for each in profiles])
     found = await found_work(db, [thing for each in rows.values() for thing in each])
     out = []
     for profile in profiles:
@@ -833,6 +846,17 @@ async def every(db: AsyncSession, *, mine: uuid.UUID | None) -> dict[str, Any]:
 # --- changing --------------------------------------------------------------------------------
 
 
+async def check_room(db: AsyncSession) -> None:
+    """422 when the site holds as many members as it may. One add at a time until
+    the caller's transaction ends, so two at the last free place can't both count
+    it free (CodeRabbit on #177)."""
+    await db.execute(sa.text("SELECT pg_advisory_xact_lock(hashtext('roster.profile.create'))"))
+    if (await db.scalar(select(func.count()).select_from(Profile)) or 0) >= MAX_PROFILES:
+        raise _invalid(
+            "name", "roster.too_many_profiles", f"A site holds {MAX_PROFILES} members at most."
+        )
+
+
 async def create(db: AsyncSession, fields: dict[str, Any], *, by: uuid.UUID) -> Profile:
     """A new profile, hidden, last in the order. Its slug, left out, is made from its name."""
     name: str = fields["name"]
@@ -843,15 +867,9 @@ async def create(db: AsyncSession, fields: dict[str, Any], *, by: uuid.UUID) -> 
         slug = await unique_slug(db, slug_for(name))
     user_id = _uuid(fields["user_id"], "user_id") if fields.get("user_id") else None
     if user_id is not None:
-        await _check_account(db, user_id)
-        await _check_unlinked(db, user_id, None)
-    # One add at a time until the caller's transaction ends, so two at the last
-    # free place can't both count it free (CodeRabbit on #177).
-    await db.execute(sa.text("SELECT pg_advisory_xact_lock(hashtext('roster.profile.create'))"))
-    if (await db.scalar(select(func.count()).select_from(Profile)) or 0) >= MAX_PROFILES:
-        raise _invalid(
-            "name", "roster.too_many_profiles", f"A site holds {MAX_PROFILES} members at most."
-        )
+        await check_account(db, user_id)
+        await check_unlinked(db, user_id, None)
+    await check_room(db)
     last = await db.scalar(select(func.max(Profile.position)))
     now = clock.now()
     profile = Profile(
@@ -875,6 +893,7 @@ async def create(db: AsyncSession, fields: dict[str, Any], *, by: uuid.UUID) -> 
     await _flushed(db, slug)
     # The slug a profile holds is its own, shown or not: a move there ends.
     await db.execute(delete(SlugMove).where(SlugMove.slug == slug))
+    await revisions.keep(db, CONTENT_TYPE, profile.id, by=by)
     audit.record(db, "roster.profile.created", actor=by, target=(CONTENT_TYPE, profile.id))
     if user_id is not None:
         audit.record(db, "roster.profile.linked", actor=by, target=(CONTENT_TYPE, profile.id))
@@ -917,6 +936,7 @@ async def change(
             _uuid(fields["user_id"], "user_id")
         if any(_differs(profile, name, fields[name]) for name in STAFF if name in fields):
             raise _forbidden()
+    await revisions.before(db, CONTENT_TYPE, profile.id)
     changed: list[str] = []
     old_slug, old_photo, old_name, was_shown = (
         profile.slug,
@@ -938,14 +958,14 @@ async def change(
         account = _uuid(fields["user_id"], "user_id") if fields["user_id"] else None
         if account != profile.user_id:
             if account is not None:
-                await _check_account(db, account)
-                await _check_unlinked(db, account, profile.id)
+                await check_account(db, account)
+                await check_unlinked(db, account, profile.id)
             linked = account
     if "photo_id" in fields:
         photo = _uuid(fields["photo_id"], "photo_id") if fields["photo_id"] else None
         if photo != old_photo:
             if photo is not None:
-                await _check_photo(db, photo)
+                await check_photo(db, photo)
             profile.photo_id = photo
             changed.append("photo_id")
     if fields.get("links") is not None:
@@ -955,7 +975,7 @@ async def change(
             changed.append("links")
     work: list[tuple[str, uuid.UUID]] | None = None
     if fields.get("work") is not None:
-        kept = (await _work_rows(db, [profile.id]))[profile.id]
+        kept = (await work_rows(db, [profile.id]))[profile.id]
         work = await _checked_work(db, fields["work"], kept)
         if work == kept:
             work = None
@@ -986,11 +1006,12 @@ async def change(
     if term_ids is not None:
         await _file(db, profile.id, list(dict.fromkeys(fields["disciplines"])), term_ids)
     if work is not None:
-        await _replace_work(db, profile.id, work)
+        await replace_work(db, profile.id, work)
     if profile.photo_id != old_photo or profile.name != old_name:
-        await _place_photo(db, profile)
+        await place_photo(db, profile)
     if profile.shown or was_shown:
         await _indexed(db, profile)
+    await revisions.keep(db, CONTENT_TYPE, profile.id, by=by)
     target = (CONTENT_TYPE, profile.id)
     audit.record(
         db, "roster.profile.changed", actor=by, target=target, details={"fields": sorted(changed)}
@@ -1027,16 +1048,17 @@ async def reorder(db: AsyncSession, ids: Sequence[str], *, by: uuid.UUID) -> lis
 
 
 async def remove(db: AsyncSession, profile_id: uuid.UUID, *, by: uuid.UUID) -> None:
-    """The profile gone, with its work, its moves, its disciplines, its photo's
-    use and its search document."""
+    """The profile off the site and into the trash for 30 days, with its work, its
+    moves, its disciplines and its search document. Its photo stays placed, and
+    what others keep about it stays theirs, until it's let go
+    (`roster.revisions`), so both are there if the profile comes back."""
     profile = await get(db, profile_id, lock=True)
     slug = profile.slug
+    await revisions.trash(db, CONTENT_TYPE, profile_id, by=by)
     await db.delete(profile)
     await db.flush()
     await taxonomy.untag_all(db, CONTENT_TYPE, profile_id)
-    await media.release(db, owner=owner(profile_id))
     await search.remove(db, CONTENT_TYPE, profile_id)
-    await events.emit(db, "roster.profile.deleted", ProfileDeleted(id=profile_id))
     audit.record(
         db,
         "roster.profile.deleted",

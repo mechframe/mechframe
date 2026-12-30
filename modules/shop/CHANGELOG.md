@@ -1,5 +1,13 @@
 # Changelog: shop
 
+## 0.1.13
+
+- Added: **History** in a product's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version, which can itself be undone. A version holds what the editor saves, each variant's price included. It never holds the stock: each variant keeps the stock it has today, and one taken off since comes back with none, which the note says. A variant that orders name stays, and what else can't come (an address another product took, a category, tag or picture deleted since, a file a variant delivered) leaves the product as it is now there, named in the note.
+- Changed: a deleted product goes to **Trash** for 30 days, and its delete dialog says so. The note after it has Undo. Restored, it's a draft with its address, its pictures, its variants and the stock they had. A product orders name still can't be deleted.
+- Changed: a deleted product's pictures stay "Used in" that product until it's gone for good, so the library keeps them meanwhile.
+- It requires the kernel `^0.1.0-dev.15` and media `>=0.2.15`: run `mechframe upgrade kernel`, then upgrade media, first. No migration, and no route or answer of the shop's own changes.
+- **To upgrade:** copy the module's files again over the site's.
+
 ## 0.1.12
 
 - Added: the receipt, the shipping notice and the notice to staff each carry names for staff, shown by a site's Email log: Order receipt, Order on its way, and New order, for staff (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.

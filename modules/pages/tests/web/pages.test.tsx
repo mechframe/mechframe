@@ -4,7 +4,7 @@
  * admin's list and the editor. Every answer comes from a fetch that answers
  * by method and path.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -681,5 +681,106 @@ describe("the editor", () => {
     await screen.findByRole("textbox", { name: "Title" });
     await userEvent.click(screen.getByRole("tab", { name: "Preview" }));
     expect(await screen.findByText("music")).toBeInTheDocument();
+  });
+});
+
+describe("versions and the trash (hook 15, decision 0134)", () => {
+  const live = { status: "published", published_at: "2026-11-20T12:00:00+00:00" } as const;
+  const VERSION = "51111111-1111-4111-8111-111111111111";
+  const versions = {
+    items: [
+      { id: "52222222-2222-4222-8222-222222222222", number: 2, at: "2026-11-22T12:00:00+00:00", by: "Sam", too_big: false, now: true },
+      { id: VERSION, number: 1, at: "2026-11-21T12:00:00+00:00", by: "Pat", too_big: false, now: false },
+    ],
+    live: true,
+    next_cursor: null,
+  };
+  const older = {
+    ...versions.items[1],
+    live: true,
+    changes: [{ key: "title", label: "Title", then: "Before", now: "About" }],
+  };
+
+  it("offers a saved page's History, and none for a new one", async () => {
+    routed({ [`GET ${ONE}`]: { status: 200, body: full() } });
+    const { router } = renderApp({ path: `/admin/pages/${ID}`, modules: [pages], session: editor });
+    expect(await screen.findByRole("button", { name: "History" })).toBeInTheDocument();
+    await act(() => router.navigate("/admin/pages/new"));
+    await screen.findByRole("heading", { level: 1, name: "New page" });
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  });
+
+  it("reads the page again once a version is back, the changes not saved gone", async () => {
+    let back = false;
+    const sent = routed({
+      [`GET ${ONE}`]: () => ({ status: 200, body: full(back ? { ...live, title: "Before", version: 4 } : { ...live, version: 3 }) }),
+      "GET /api/kernel/admin/revisions": { status: 200, body: versions },
+      [`GET /api/kernel/admin/revisions/${VERSION}`]: { status: 200, body: older },
+      [`POST /api/kernel/admin/revisions/${VERSION}/restore`]: () => {
+        back = true;
+        return { status: 200, body: { version: 4, left_out: ["the address /old"] } };
+      },
+      [`PATCH ${ONE}`]: { status: 200, body: full({ ...live, title: "After", version: 5 }) },
+    });
+    renderApp({ path: `/admin/pages/${ID}`, modules: [pages], session: editor });
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.type(title, " and more");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    const list = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(within((await within(list).findAllByRole("listitem"))[1] as HTMLElement).getByRole("button"));
+    const one = await screen.findByRole("dialog", { name: /^Version from / });
+    expect(await within(one).findByText("You have changes that aren't saved")).toBeInTheDocument();
+    await userEvent.click(within(one).getByRole("button", { name: "Bring back this version" }));
+
+    expect(await screen.findByText(/is back\. It came back without the address \/old\.$/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Before");
+    });
+    expect(screen.queryByText(/not saved$/)).toBeNull();
+    const restore = sent.find((each) => each.url.endsWith("/restore")) as Request;
+    expect(await json(restore)).toEqual({ version: 3 });
+
+    // The next save goes from the version that came back.
+    await userEvent.clear(screen.getByRole("textbox", { name: "Title" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "After");
+    await userEvent.click(screen.getAllByRole("button", { name: "Update" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(sent.some((each) => each.method === "PATCH")).toBe(true);
+    });
+    expect(await json(sent.find((each) => each.method === "PATCH") as Request)).toEqual({ version: 4, title: "After" });
+  });
+
+  it("says a delete goes to Trash, what stops working, and undoes it from the note", async () => {
+    const TRASHED = "61111111-1111-4111-8111-111111111111";
+    const sent = routed({
+      [`GET ${ONE}`]: { status: 200, body: full({ ...live, moves: ["/who-we-are"] }) },
+      [LIST]: { status: 200, body: { items: [] } },
+      [`DELETE ${ONE}`]: { status: 204 },
+      "GET /api/kernel/admin/trash": { status: 200, body: { items: [{ id: TRASHED, type: "pages.page", label: "Page", title: "About", by: "Pat", at: "2026-11-22T12:00:00+00:00", until: "2026-12-22T12:00:00+00:00" }], next_cursor: null } },
+      [`POST /api/kernel/admin/trash/${TRASHED}/restore`]: { status: 200, body: { title: "About", left_out: [], link: `/admin/pages/${ID}` } },
+    });
+    const { router } = renderApp({ path: `/admin/pages/${ID}`, modules: [pages], session: editor });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete page" }));
+    const asked = screen.getByRole("dialog", { name: "Delete About?" });
+    expect(within(asked).getByText("/about stops working at once, and so do the addresses it moved from. The page goes to Trash for 30 days, and can be brought back from there.")).toBeInTheDocument();
+    await userEvent.click(within(asked).getByRole("button", { name: "Delete page" }));
+
+    expect(await screen.findByText("“About” moved to Trash.")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin/pages");
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("“About” is back, as a draft.")).toBeInTheDocument();
+    const asks = new URL((sent.find((each) => each.url.includes("/api/kernel/admin/trash?")) as Request).url).searchParams;
+    expect([asks.get("type"), asks.get("thing")]).toEqual(["pages.page", ID]);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/admin/pages/${ID}`);
+    });
+  });
+
+  it("says nothing stops working for a draft", async () => {
+    routed({ [`GET ${ONE}`]: { status: 200, body: full({ moves: ["/who-we-are"] }) } });
+    renderApp({ path: `/admin/pages/${ID}`, modules: [pages], session: editor });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete page" }));
+    expect(screen.getByText("The page goes to Trash for 30 days, and can be brought back from there.")).toBeInTheDocument();
   });
 });

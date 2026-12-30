@@ -15,8 +15,9 @@ And what a dish may have (dishes 0.1.0): two renders, drawn for the harness in
 end-to-end server gives these too, so its specs choose a render the way a
 person does (`modules/dishes/tests/e2e/dishes.spec.ts`).
 
-And where a picker goes (swap-picker 0.1.0): two places, both drawn at
-`/swap.html?place=<key>`, whose choices may have the same renders and colors,
+And where a picker goes (swap-picker 0.1.0): four places, each drawn at
+`/swap.html?place=<key>` and enough for the browser tests that run side by side
+to have one each, whose choices may have the same renders and colors,
 listed once and made into each module's own.
 """
 
@@ -57,6 +58,8 @@ SWAP_PICKER = SwapPicker(
     places=(
         SwapPlace("base", "the harness's /swap.html?place=base"),
         SwapPlace("topping", "the harness's /swap.html?place=topping"),
+        SwapPlace("sauce", "the harness's /swap.html?place=sauce"),
+        SwapPlace("side", "the harness's /swap.html?place=side"),
     ),
     colors=tuple(SwapColor(each.key, each.label, each.swatch) for each in DISHES.colors),
     renders=tuple(

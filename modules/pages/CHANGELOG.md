@@ -1,5 +1,11 @@
 # Changelog: pages
 
+## 0.1.4
+
+- Added: **History** in a page's editor (the kernel's hook 15, decision 0134): the last 50 saves, what differs from now in words, and Bring back this version. It goes through the module's own save, so it's checked as any save is and can itself be undone. A page whose old address is another page's now, or the site's own, keeps the one it has, and the note says so.
+- Changed: a deleted page goes to **Trash** for 30 days, and its delete dialog says so. The note after it has Undo. Restored, it's a draft with its words, its place in the menus, its address and the ones that led to it, wherever no page has taken them since.
+- It requires the kernel `^0.1.0-dev.15`: run `mechframe upgrade kernel` first. No migration, and no route or answer of the module's own changes.
+
 ## 0.1.3
 
 - Changed: a page's day, its "Updated" line (in the server copy too) and the one `public.ts`'s `day` writes, is in US order, "November 22, 2026", whatever order the reader's browser writes dates in (decision 0107; the owner's pick).

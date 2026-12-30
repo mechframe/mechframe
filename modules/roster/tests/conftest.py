@@ -16,10 +16,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Database, taxonomy
 
+#: Who saves when it doesn't matter who: an account every test shares, since a
+#: version names its person (hook 15).
+STAFF = uuid.UUID("00000000-0000-0000-0000-00000000aaaa")
+
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def database(migrated_url: str) -> AsyncIterator[Database]:
     db = Database(migrated_url, pool_size=2, max_overflow=2)
+    async with db.sessions() as session:
+        await session.execute(
+            text(
+                "INSERT INTO auth_user (id, email, email_normal, display_name) VALUES "
+                "(:id, :email, :email, 'Staff') ON CONFLICT DO NOTHING"
+            ),
+            {"id": STAFF, "email": "roster-staff@example.test"},
+        )
+        await session.commit()
     yield db
     await db.dispose()
 

@@ -34,6 +34,7 @@ export const SCREENS: Readonly<Record<string, Lazy>> = {
   "/admin/activity": () => import("../admin/Activity"),
   "/admin/moderation": () => import("../admin/Moderation"),
   "/admin/moderation/log": () => import("../admin/ModerationLog"),
+  "/admin/trash": () => import("../admin/Trash"),
   "/admin/settings": () => import("../admin/Site"),
   "/admin/settings/features": () => import("../admin/Features"),
   "/admin/settings/system": () => import("../admin/System"),

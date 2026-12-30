@@ -18,13 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kernel import Problem
 from kernel.models import SearchDocument
 
-from ..conftest import make_image, make_person, make_role, new_discipline, slug
+from ..conftest import STAFF, make_image, make_person, make_role, new_discipline, slug
 from .conftest import Things
 
 pytestmark = pytest.mark.db
 
 EDIT, MANAGE = service.EDIT, service.MANAGE
-STAFF = uuid.UUID("00000000-0000-0000-0000-00000000aaaa")
 
 
 async def _member(db: AsyncSession, name: str = "J Tone") -> uuid.UUID:
@@ -505,7 +504,7 @@ async def test_a_hidden_profile_has_no_page_and_no_search_document(db: AsyncSess
     assert await service.shown_at(db, "Not A Slug!") is None
 
 
-async def test_deleting_a_profile_takes_its_work_moves_terms_photo_and_document(
+async def test_deleting_a_profile_takes_its_work_moves_terms_and_document(
     db: AsyncSession, things: Things, said: list[tuple[str, Any]]
 ) -> None:
     discipline = await new_discipline(db)
@@ -535,9 +534,9 @@ async def test_deleting_a_profile_takes_its_work_moves_terms_photo_and_document(
         text("SELECT count(*) FROM media_use WHERE owner = :owner"),
         {"owner": service.owner(profile.id)},
     )
-    assert uses == 0
-    assert [(name, payload.id) for name, payload in said] == [
-        ("roster.profile.deleted", profile.id)
-    ]
+    # Its photo stays placed, and nobody is told to let go of it, while it may
+    # come back from the trash (hook 15, `test_revisions.py`).
+    assert uses == 1
+    assert said == []
     missing = await _problem(service.get(db, profile.id))
     assert (missing.code, missing.status) == ("roster.profile_not_found", 404)

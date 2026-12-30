@@ -1228,6 +1228,28 @@
     --mf-tone: var(--mf-color-danger);
   }
 
+  /* What the note offers to do about its own news ("Undo"): words that press, in the strongest
+     colour and underlined, on a target 32px tall. Its Close follows, still at the end. */
+  .mf-toast-action {
+    flex: none;
+    min-height: 2rem;
+    margin-left: auto;
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    border-radius: var(--mf-radius-control);
+    background: transparent;
+    color: var(--mf-color-text-strong);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .mf-toast-action + .mf-toast-close {
+    margin-left: 0;
+  }
+
   .mf-toast-close {
     display: inline-flex;
     flex: none;

@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import { THEMES, axe, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
+import { THEMES, axe, closeNotes, makeUser, signInTo, theme } from "../../../../kernel/tests/e2e/support";
 
 // The kernel's bot check holds a form sent faster than this (hook 5).
 const PERSON = { website: "", elapsed_ms: 5_000 };
@@ -146,3 +146,65 @@ test("the Settings section saves the postal address", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Postal address" })).toHaveValue(typed);
 });
+
+// What's written of an unsent email is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md`
+// §7): its words from before the last save, brought back from its History; then the draft deleted, and
+// undone from the note.
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`an earlier version of an email comes back, and so does the email from the trash, at ${String(size.width)} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const tag = randomBytes(4).toString("hex");
+    const writer = await makeUser(page.request, "campaigns-history", { totp: true, roles: ["member", "admin"] });
+    await signInTo(page, writer, "/admin/campaigns/new");
+    const subject = page.getByRole("textbox", { name: "Subject" });
+    const words = page.getByRole("textbox", { name: "Email body" });
+    await subject.fill(`Winter shows ${tag}`);
+    await words.fill("Three nights in December.");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page).toHaveURL(/\/admin\/campaigns\/[0-9a-f-]{36}$/);
+    const editing = page.url();
+    // One person's saves within ten minutes are one version: a second person makes the next.
+    const other = await makeUser(page.request, "campaigns-second", { totp: true, roles: ["member", "admin"] });
+    await closeNotes(page);
+    await page.context().clearCookies();
+    await signInTo(page, other, new URL(editing).pathname);
+    await subject.fill(`Spring shows ${tag}`);
+    await words.fill("Two nights in April.");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await closeNotes(page);
+
+    await page.getByRole("button", { name: "History" }).click();
+    const list = page.getByRole("dialog", { name: "History" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await list.getByRole("listitem").nth(1).getByRole("button").click();
+    const version = page.getByRole("dialog", { name: /^Version from / });
+    await expect(version.getByRole("region", { name: "Subject" }).locator("ins")).toHaveText(["Winter"]);
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `a version in ${name}`).toEqual([]);
+    }
+    await version.getByRole("button", { name: "Bring back this version" }).click();
+    await expect(page.getByText(/^The version from .* is back\.$/)).toBeVisible();
+    await expect(subject).toHaveValue(`Winter shows ${tag}`);
+    await expect(words).toHaveValue("Three nights in December.");
+    await closeNotes(page);
+
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const asked = page.getByRole("dialog", { name: "Delete this draft?" });
+    await expect(asked).toContainText("It goes to Trash for 30 days, and can be brought back from there.");
+    for (const [name, canvas] of Object.entries(THEMES)) {
+      await theme(page, name, canvas);
+      expect(await axe(page), `the delete's question in ${name}`).toEqual([]);
+    }
+    await asked.getByRole("button", { name: "Delete it" }).click();
+    await expect(page).toHaveURL(/\/admin\/campaigns$/);
+    await expect(page.getByText(`“Winter shows ${tag}” moved to Trash.`)).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(`“Winter shows ${tag}” is back, as a draft.`)).toBeVisible();
+    await expect(page.getByRole("row", { name: new RegExp(`Winter shows ${tag}`) })).toContainText("Draft");
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(page).toHaveURL(editing);
+    await expect(words).toHaveValue("Three nights in December.");
+  });
+}

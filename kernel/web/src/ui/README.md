@@ -24,7 +24,7 @@ The behavior is ported from VybeSite; the look is drawn from the Vibrant Mindz a
 | `SaveBar` | A form's Save while it has changes, with room kept below what scrolls |
 | `SaveConflict`, `settingsConflict`, `resolveConflict` | A settings save someone else got to first (`kernel.settings_conflict`) |
 | `SectionHistory` | A settings section's saved versions, one click deeper |
-| `ToastProvider`, `useToast` | Short notes after an action, in live regions (the provider is in every page's tree); a failure stays until it's closed |
+| `ToastProvider`, `useToast` | Short notes after an action, in live regions (the provider is in every page's tree); a failure stays until it's closed. One may have an `action`, `{ label, run }`, a button in the note: it then stays 10 seconds, not 8, and as long as the pointer or the keyboard is in it. It goes on its own, so what it does must be somewhere on a page too |
 | `EmptyState`, `LoadError` | Nothing there yet; a load that failed, said as a failure |
 | `ErrorBoundary` | A part that fails to draw, kept from taking the page with it |
 | `RouteFocus`, `ScrollMemory`, `landOn`, `reveal` | Focus and scroll on a move between pages, and landing on a `#place` |

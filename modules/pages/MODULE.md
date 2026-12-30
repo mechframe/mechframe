@@ -19,13 +19,14 @@ Use it for pages the site's people write and change themselves, chosen page by p
   - `POST /admin/pages/{id}/publish` (`{at?}`, a time with its zone to schedule it), `POST /admin/pages/{id}/unpublish`, `DELETE /admin/pages/{id}`: `pages.page.publish`.
 - **Public pages:** `/:address`, the least fixed pattern there is, so any other module's or the site's page wins its address. The server copy answers each live page with its head, its words under one `h1` and the day it last changed ("Updated"), a `WebPage` JSON-LD, and lists it in the sitemap and `llms.txt`.
 - **Menus:** `nav.public` and `nav.footer`, loaded from `GET /menu` (decision 0056). A site with its own header and footer places them with `SlotOutlet name="nav.public"` and `SlotOutlet name="nav.footer"`.
-- **The admin pages:** `/admin/pages`, the list with New page, and `/admin/pages/:id` (`new` for a new page), the editor: Title, the kit's `MarkdownEditor` (Write and Preview), Publish, Details (Address, Menu, Place in the menu) and Search and sharing (`SearchFields`). Under Content in the sidebar.
+- **The admin pages:** `/admin/pages`, the list with New page, and `/admin/pages/:id` (`new` for a new page), the editor: History (0.1.4), Title, the kit's `MarkdownEditor` (Write and Preview), Publish, Details (Address, Menu, Place in the menu) and Search and sharing (`SearchFields`). Under Content in the sidebar.
 - **Tables:** `pages_page` and `pages_move` (migration `pages_0001`).
 - **Permissions:**
   - `pages.page.write` (list, write, save, preview) and `pages.page.publish` (publish, schedule, unpublish, delete);
   - both go to admin and editor, granted in the migration; an owner holds every permission.
 - **Hooks:**
   - lifecycle: `pages.page`, drafted, scheduled and published;
+  - versions and the trash (0.1.4, hook 15): `pages.page`, every save of what the editor saves, brought back by whoever may write; a deleted page held for 30 days, restored or let go by whoever may delete;
   - search: each live page by its title and its body's words; a live page's save indexes it again;
   - seed: About and Credits live in the footer, and a Press kit draft;
   - export and erase: the pages a person changed last, listed; on erase, who changed them forgotten;
@@ -51,7 +52,8 @@ A page's title in search results, left empty, is "{title} · {site name}", as th
 ## Known limits
 
 - An address is one segment: no `/about/team`.
-- No working copy of a live page, no revision history, and no redirect from a deleted page.
+- No working copy of a live page, and no redirect from a deleted page, though one in Trash is a draft again with its address once it's restored.
+- A version is what the editor saves, so bringing one back never publishes or unpublishes a page.
 - No embeds in a body (`embeds`, M5) and no media picker in the editor: an image is Markdown's `![alt](address)`, an address `media`'s Copy link gives.
 - One place in the menus for both: a page in the header and the footer has the same place in each.
 
