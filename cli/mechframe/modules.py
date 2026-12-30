@@ -90,7 +90,7 @@ class Journal:
 
 
 @contextmanager
-def _busy(site: Path) -> Iterator[None]:
+def busy(site: Path) -> Iterator[None]:
     """This run's hold on the site, from its first read to its last write, so
     two runs that overlap can't both plan from the old lock (Codex on #94)."""
     if not site.is_dir():
@@ -100,7 +100,7 @@ def _busy(site: Path) -> Iterator[None]:
         claim.open("x").close()
     except FileExistsError:
         raise Refused(
-            f"Another mechframe add or remove is writing to {site}. If none is, "
+            f"Another run of mechframe is writing to {site}. If none is, "
             f"one stopped half-way: delete {BUSY} there and run it again."
         ) from None
     try:
@@ -340,7 +340,7 @@ def add(
 ) -> list[Added]:
     """Add the module to the site, after any it needs that the site doesn't have. Raises
     Refused, having written nothing."""
-    with _busy(site):
+    with busy(site):
         return _add(site, module_id, root, today, dry_run)
 
 
@@ -406,7 +406,7 @@ def _module_folders(module_id: str) -> list[str]:
 
 def remove(site: Path, module_id: str, *, root: Path = ROOT, dry_run: bool = False) -> Removed:
     """Remove the module from the site, keeping its tables. Raises Refused, having written nothing."""
-    with _busy(site):
+    with busy(site):
         return _remove(site, module_id, root, dry_run)
 
 

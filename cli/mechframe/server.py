@@ -1,9 +1,9 @@
 """`python -m mechframe mcp`: MechFrame's MCP server, for someone building a site with an AI tool
 (decision 0145; `dev plans/contracts/mcp-server.md`).
 
-It runs on that person's own computer and speaks over stdin and stdout. Seven tools: three read
-(`how_to_start`, `read_guide`, `check_site`) and four change a site's files (`new_site`,
-`add_module`, `remove_module`, `update_site`), each with a plan first. It never runs the site,
+It runs on that person's own computer and speaks over stdin and stdout. Eight tools: three read
+(`how_to_start`, `read_guide`, `check_site`) and five change a site's files (`new_site`,
+`add_module`, `remove_module`, `offer_light_and_dark`, `update_site`), each with a plan first. It never runs the site,
 opens a database, deploys or asks for a key: it answers with the commands to run.
 
 The work is the CLI's, run from the copy of MechFrame it downloads (`download.py`, `runs.py`).

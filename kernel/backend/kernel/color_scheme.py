@@ -20,7 +20,7 @@ A site that names one theme gets no script, no hash and the same bytes as before
 
 from __future__ import annotations
 
-import re
+from html.parser import HTMLParser
 
 #: Where the browser keeps the choice: "light", "dark" or nothing. `colorScheme.ts` has it too.
 KEY = "mf-color-scheme"
@@ -33,22 +33,30 @@ SCRIPT = (
     'd.theme=k==="dark"?d.themeDark:d.themeLight})()'
 )
 
-_TAG = re.compile(r"<html\b[^>]*>", re.IGNORECASE)
 
+class _Root(HTMLParser):
+    """The page's own `<html>` as a browser reads it: never one in a comment, and its
+    attributes however they're quoted."""
 
-def _named(tag: str, attribute: str) -> str:
-    found = re.search(rf"""\s{attribute}\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag, re.IGNORECASE)
-    return (found.group(1) or found.group(2) or "").strip() if found else ""
+    def __init__(self) -> None:
+        super().__init__()
+        self.names: dict[str, str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "html" and self.names is None:
+            self.names = {}
+            for name, value in attrs:
+                self.names.setdefault(name, (value or "").strip())
 
 
 def offered(shell: str) -> bool:
     """Whether the shell's `<html>` names a light theme and a dark one. Raises
     ValueError for one without the other, or a `data-theme` that's neither: the
     page would start in a theme nobody could go back to."""
-    tag = _TAG.search(shell)
-    if tag is None:
-        return False
-    light, dark = _named(tag.group(), "data-theme-light"), _named(tag.group(), "data-theme-dark")
+    root = _Root()
+    root.feed(shell)
+    names = root.names or {}
+    light, dark = names.get("data-theme-light", ""), names.get("data-theme-dark", "")
     if not light and not dark:
         return False
     if not light or not dark or light == dark:
@@ -56,7 +64,7 @@ def offered(shell: str) -> bool:
             "index.html's <html> offers light and dark with two themes, data-theme-light and "
             f"data-theme-dark; it names {light or 'none'} and {dark or 'none'}."
         )
-    first = _named(tag.group(), "data-theme")
+    first = names.get("data-theme", "")
     if first not in (light, dark):
         raise ValueError(
             f"index.html's <html> offers {light} and {dark}, and starts in "

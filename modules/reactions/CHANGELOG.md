@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3 (2026-12-30)
+
+- Changed: the words of a comment's heart, under the pointer, take the theme's `ext.accent-text` where it names one, else the accent as before. Machined Dark, new with the kernel's `0.1.0-dev.18`, names it: its accent is a button's fill, 3.8:1 as small words on its page. In every other theme nothing changes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+
 ## 0.2.2 (2026-12-30)
 
 - Changed: the weekly sweep leaves the reactions of a thing in Trash alone (the kernel's hook 15, decision 0134), so a post brought back has its own again. They go once it's let go. It requires the kernel `^0.1.0-dev.15`: run `mechframe upgrade kernel` first. No migration.

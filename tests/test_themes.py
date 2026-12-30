@@ -234,8 +234,8 @@ def test_the_browser_s_own_icon_reads_on_a_theme_s_field(theme: themes.Theme) ->
     """KS14: a date field's calendar icon is the browser's, drawn for the field's colour scheme.
     As MechFrame draws a theme that's light unless the theme names its own, which the kit's date
     fields take (themes/README.md): neither the kernel nor a theme sets the page's, but on a site
-    that offers light and dark (decision 0148). So a theme whose field is dark can't leave the token out, and either way the icon is at least 3:1 on
-    the field's fill (WCAG 1.4.11)."""
+    that offers light and dark (decision 0148). So a theme whose field is dark can't leave the
+    token out, and either way the icon is at least 3:1 on the field's fill (WCAG 1.4.11)."""
     token = theme.by_path.get(SCHEME)
     scheme = "light" if token is None else token.value
     assert isinstance(scheme, str), f"{theme.name}: {SCHEME} is {scheme!r}, not a word"
@@ -253,6 +253,17 @@ def test_a_dark_theme_says_it_is_dark(name: str) -> None:
     assert SCHEME in theme.by_path, f"{name} names no {SCHEME}"
     assert theme.by_path[SCHEME].value == "dark"
     assert "  --mf-ext-color-scheme: dark;\n" in (theme.folder / "tokens.css").read_text("utf-8")
+
+
+@pytest.mark.parametrize("ground", ["color.canvas", "color.surface", "color.surface-raised"])
+@pytest.mark.parametrize("name", ["vibrant-mindz", "machined-dark"])
+def test_the_accent_reads_as_small_words_on_a_dark_page(name: str, ground: str) -> None:
+    """community's announcements, and the words under a pointer in comments and reactions, take
+    `ext.accent-text`, else the accent (CodeRabbit on #365)."""
+    theme = next(each for each in THEMES if each.name == name)
+    words = "ext.accent-text" if "ext.accent-text" in theme.by_path else "color.accent"
+    got = ratio(opaque(theme, words), opaque(theme, ground))
+    assert got >= 4.5, f"{name}: {words} on {ground} is {got:.2f}:1, needs 4.5:1"
 
 
 def test_machined_dark_has_every_token_machined_light_does() -> None:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.8
+
+- Changed: the heading of an announcement, "New" over the unread messages, and the words under the pointer in Pinned and Close take the theme's `ext.accent-text` where it names one, else the accent as before. Machined Dark, new with the kernel's `0.1.0-dev.18`, names it: its accent is a button's fill, 3.8:1 as small words on its page. In every other theme nothing changes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+
 ## 0.4.7
 
 - Fixed: **Earlier messages** in a conversation says when they can't be read, with Try again. It said nothing: the button came back as it was.

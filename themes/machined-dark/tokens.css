@@ -146,6 +146,7 @@
   --mf-motion-slow: 360ms;
   --mf-motion-easing-out: cubic-bezier(0.22, 1, 0.36, 1);
   --mf-motion-easing-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --mf-ext-accent-text: var(--mf-color-palette-ember-300);
   --mf-ext-color-scheme: dark;
 }
 

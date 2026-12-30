@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+- Changed: the words under the pointer, and the check beside a comment that's waiting, take the theme's `ext.accent-text` where it names one, else the accent as before. Machined Dark, new with the kernel's `0.1.0-dev.18`, names it: its accent is a button's fill, 3.8:1 as small words on its page. In every other theme nothing changes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+
 ## 0.1.7
 
 - Changed: the two emails to a guest carry their own names, `comments.guest_confirm` and `comments.guest_reply`, so a site's email log can say what they were (the kernel's hook 14, decision 0128). Their words are as they were. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.
