@@ -1093,11 +1093,6 @@
     color: var(--mf-color-text-muted);
   }
 
-  .mf-moderation-ask {
-    margin: 0 0 18px;
-    color: var(--mf-color-text);
-  }
-
   .mf-moderation-more {
     display: flex;
     justify-content: center;
@@ -1171,6 +1166,11 @@
   }
 
   /* --- Trash (decision 0134) --------------------------------------------- */
+
+  /* What kind it is, under its name: the cell is the row's header, whose words are 600. */
+  .mf-trash .mf-people-email {
+    font-weight: 400;
+  }
 
   .mf-trash-when {
     display: flex;

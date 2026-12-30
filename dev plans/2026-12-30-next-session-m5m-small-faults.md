@@ -68,3 +68,5 @@ The owner's yes came the same day ("Fix them next"), with three more VM Website 
 **Seen, not touched:** contact's "Delete this message?" and media's delete dialogs have their buttons the other way round too. VM Website's boards draw those pages, so they wait for its measure. Blog's post editor scrolls 2 px sideways at 390 px, before these fixes and after.
 
 **Fixed after it** (the owner's yes, the same day): both of those. media's were its two questions about something typed, not a delete: media asks nothing before one. The blog's editor slid on a computer too, its cards 46px wider than their column.
+
+**The last of the buttons** (the owner's yes, the same day): Moderation's Ban and Filters, a person's roles, a role's editor and media's image picker. With them, three things in Trash and History that didn't match their drawings: a kind's weight in Trash, its empty state's box, and History's type and notes inside a card.

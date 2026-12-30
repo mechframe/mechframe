@@ -306,6 +306,7 @@ function Versions({ type, id, version, unsaved = false, onRestored, onClose, ope
       title={chosen ? `Version from ${when(chosen.at)}` : "History"}
       heading={heading}
       wide
+      className="mf-versions"
       returnTo={opener}
       onClose={() => {
         if (!busy) onClose();

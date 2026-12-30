@@ -57,6 +57,18 @@ async function nothingSerious(page: Page): Promise<void> {
   }
 }
 
+/** The probe's History is in a card, whose type and whose notes' darker ground aren't the window's:
+ * its words are the page's size, and its note a card's colour, as when the button is in the page's head. */
+async function sameAsOutsideACard(page: Page, window: Locator): Promise<void> {
+  for (const [name, canvas] of Object.entries(THEMES)) {
+    await theme(page, name, canvas);
+    const words = await page.evaluate(() => getComputedStyle(document.body).fontSize);
+    await expect.soft(window.locator(".mf-versions-words").first(), name).toHaveCSS("font-size", words);
+    const surface = await page.locator(".mf-card").first().evaluate((card) => getComputedStyle(card).backgroundColor);
+    await expect.soft(window.locator(".mf-attention"), name).toHaveCSS("background-color", surface);
+  }
+}
+
 for (const [where, size] of [
   ["a desktop", DESKTOP],
   ["a phone", PHONE],
@@ -81,6 +93,7 @@ for (const [where, size] of [
     await expect(words.locator("del")).toHaveText(["York", "5."]);
     await expect(words.locator("ins")).toHaveText(["Leeds", "3."]);
     await expect(one.getByText("This is live on your site")).toBeVisible();
+    await sameAsOutsideACard(page, one);
     await fits(page, one.getByRole("button", { name: "Bring back this version" }));
     await nothingSerious(page);
 
@@ -107,6 +120,9 @@ for (const [where, size] of [
     if (size === PHONE) await page.getByRole("button", { name: "Menu" }).click();
     const row = page.getByRole("row", { name: new RegExp(kept.title) });
     await expect(row).toContainText("Goes for good");
+    // The kind under the name is the row's second line, not its name: 400 under 600.
+    await expect(row.getByText(kept.title, { exact: true })).toHaveCSS("font-weight", "600");
+    await expect(row.getByText("Note", { exact: true })).toHaveCSS("font-weight", "400");
     await fits(page, row.getByRole("button", { name: `Delete forever “${kept.title}”` }));
     await nothingSerious(page);
 
@@ -121,11 +137,15 @@ for (const [where, size] of [
     await asks.getByRole("button", { name: "Delete forever" }).click();
     await expect(page.getByText(`“${gone.title}” is gone for good.`)).toBeVisible();
     await expect(page.getByText("Trash is empty")).toBeVisible();
-    // The words stand off the card's edge, where they touched it.
-    const card = await page.locator(".mf-card--flush").boundingBox();
-    const words = await page.getByText("Trash is empty").boundingBox();
-    expect.soft((words?.x ?? 0) - (card?.x ?? 0)).toBeGreaterThanOrEqual(20);
-    expect.soft((words?.y ?? 0) - (card?.y ?? 0)).toBeGreaterThanOrEqual(20);
+    // The kit's empty state in a card, a dashed box off the card's edge, its words in the middle.
+    const list = page.getByRole("group", { name: "In the trash", exact: true });
+    const card = await list.locator(".mf-card").boundingBox();
+    const empty = list.locator(".mf-empty");
+    const dashed = await empty.boundingBox();
+    await expect(empty).toHaveCSS("border-top-style", "dashed");
+    await expect(empty).toHaveCSS("text-align", "center");
+    expect.soft((dashed?.x ?? 0) - (card?.x ?? 0)).toBeGreaterThanOrEqual(20);
+    expect.soft((dashed?.y ?? 0) - (card?.y ?? 0)).toBeGreaterThanOrEqual(20);
 
     await page.getByRole("button", { name: "Open" }).click();
     await expect(page.getByRole("heading", { level: 1, name: kept.title })).toBeVisible();

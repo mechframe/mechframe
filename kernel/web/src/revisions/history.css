@@ -6,6 +6,17 @@
 @layer mf.base, mf.kit;
 
 @layer mf.kit {
+  /* The window is the same wherever its button is: from inside a card (a song's, an art piece's)
+     it took the card's 16px and, for its notes, the darker ground the kit gives a card's. */
+  .mf-admin-look .mf-versions {
+    font: var(--mf-type-body);
+    line-height: normal;
+  }
+
+  .mf-admin-look .mf-card .mf-versions .mf-attention {
+    background: var(--mf-color-surface);
+  }
+
   .mf-versions-list {
     display: flex;
     flex-direction: column;

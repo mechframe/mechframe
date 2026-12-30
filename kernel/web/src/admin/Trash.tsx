@@ -161,18 +161,24 @@ export default function Trash() {
         <p className="mf-needs-clear">Loading…</p>
       ) : (
         <div ref={list} tabIndex={-1} role="group" aria-label="In the trash" className="mf-trash">
-          <Card flush>
-            <Table
-              caption="In the trash, the last deleted first"
-              captionHidden
-              columns={columns}
-              rows={rows}
-              rowKey={(thing) => thing.id}
-              rowHeader="title"
-              stacks
-              empty={<EmptyState title="Trash is empty">Delete something and it waits here for 30 days, in case you want it back.</EmptyState>}
-            />
-          </Card>
+          {rows.length === 0 ? (
+            // In a card with its padding, not an empty table in a flush one, so the kit draws its dashed box.
+            <Card>
+              <EmptyState title="Trash is empty">Delete something and it waits here for 30 days, in case you want it back.</EmptyState>
+            </Card>
+          ) : (
+            <Card flush>
+              <Table
+                caption="In the trash, the last deleted first"
+                captionHidden
+                columns={columns}
+                rows={rows}
+                rowKey={(thing) => thing.id}
+                rowHeader="title"
+                stacks
+              />
+            </Card>
+          )}
           {pages.isFetchNextPageError ? (
             <LoadError what="The rest of the trash" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
           ) : pages.error ? (

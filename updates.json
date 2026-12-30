@@ -197,6 +197,25 @@
       "module": "kernel",
       "touches": [],
       "says": "The one-time code in an emailed account link, such as a password reset or an invite, no longer reaches the site's server or its host's logs. Links already in someone's inbox still work."
+    },
+    {
+      "id": "2026-12-30-kernel-dialog-buttons",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "Four of the admin's dialogs have their buttons at the right with the way back first, as every other one does: Ban and Filters in Moderation, a person's roles in People, and a role's editor in Roles."
+    },
+    {
+      "id": "2026-12-30-kernel-trash-and-history-look",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "In Trash, what kind of thing each one is stands in regular type under its name, and an empty trash has its words in the middle of a dashed box. History opened from inside a card, such as a song's, has the same type and the same notes as anywhere else."
+    },
+    {
+      "id": "2026-12-30-media-picker-buttons",
+      "module": "media",
+      "version": "0.2.19",
+      "touches": ["design"],
+      "says": "In the image picker, Back to the library stands before Place it, and Keep writing before Leave it, at the right, as in every other dialog."
     }
   ]
 }

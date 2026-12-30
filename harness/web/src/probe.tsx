@@ -79,7 +79,6 @@ function Editor({ note }: { note: Note }) {
       lead={note.live ? "Live on the site." : "A draft."}
       actions={
         <>
-          <History type={NOTE} id={note.id} version={note.version} unsaved={title !== note.title || body !== note.body} onRestored={() => again()} />
           <Button
             onClick={() => {
               setDeleting(true);
@@ -93,7 +92,11 @@ function Editor({ note }: { note: Note }) {
         </>
       }
     >
-      <Card title="The note">
+      {/* In the card, as a song's and an art piece's are; a post's is in the page's head. */}
+      <Card
+        title="The note"
+        actions={<History type={NOTE} id={note.id} version={note.version} unsaved={title !== note.title || body !== note.body} onRestored={() => again()} />}
+      >
         <Field id="probe-title" label="Title">
           <Input
             value={title}
