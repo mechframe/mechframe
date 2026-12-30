@@ -132,7 +132,7 @@ export default function BeatsAdmin() {
           }}
         />
       </form>
-      {listed.error ? (
+      {listed.error && !listed.data ? (
         <LoadError what="The beats" error={listed.error} onRetry={() => void listed.refetch()} />
       ) : listed.data ? (
         <div className="mf-licensing-stack mf-licensing-rows">
@@ -152,7 +152,11 @@ export default function BeatsAdmin() {
               }
             />
           </Card>
-          {listed.hasNextPage ? (
+          {listed.isFetchNextPageError ? (
+            <LoadError what="The next beats" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+          ) : listed.error ? (
+            <LoadError what="The beats" error={listed.error} onRetry={() => void listed.refetch()} />
+          ) : listed.hasNextPage ? (
             <div>
               <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
                 Load more

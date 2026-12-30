@@ -504,6 +504,33 @@ describe("a conversation", () => {
     expect(screen.queryByRole("button", { name: "More conversations" })).toBeNull();
   });
 
+  it("keeps the conversations and says so when the next ones can't be read, and reads them again", async () => {
+    let up = false;
+    routed({
+      [OVERVIEW]: overview(),
+      "POST /api/community/live/ticket": TICKET,
+      [INBOX]: (request) =>
+        !new URL(request.url).searchParams.get("cursor")
+          ? { status: 200, body: { items: [conversation(C1)], next_cursor: "p2" } }
+          : up
+            ? { status: 200, body: { items: [conversation(C2)], next_cursor: null } }
+            : problem(500, "kernel.internal", "Broken."),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: "/community/messages", modules: [community], session: member });
+    const row = (id: string) => document.querySelector(`a[href="/community/messages/${id}"]`);
+    await user.click(await screen.findByRole("button", { name: "More conversations" }));
+    expect(await screen.findByText("More conversations couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.queryByText("Your conversations couldn't be loaded.")).toBeNull();
+    expect(row(C1)).not.toBeNull();
+    up = true;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(row(C2)).not.toBeNull();
+    });
+    expect(screen.queryByText("More conversations couldn't be loaded.")).toBeNull();
+  });
+
   it("lets a refresh the socket began finish before More conversations adds a page (CodeRabbit on #236)", async () => {
     let blocked = false;
     let release = () => {};
@@ -539,6 +566,29 @@ describe("a conversation", () => {
       expect(row(C2)).not.toBeNull();
     });
     expect(row(C1)?.querySelector(".mf-dm-online")).toBeNull();
+  });
+
+  it("says when earlier messages can't be read, and reads them again", async () => {
+    // Nothing was said at all: the button came back as it was.
+    const PLACE = `${String(1_764_000_000_000_001)}.${"1".padStart(32, "0")}`;
+    let up = false;
+    open({
+      [dmsOf(C1)]: (request) =>
+        !new URL(request.url).searchParams.get("before")
+          ? { status: 200, body: { items: [message("d1")], before: PLACE } }
+          : up
+            ? page([message("e1", { html: "<p>First words</p>" })])
+            : problem(500, "kernel.internal", "Broken."),
+    });
+    const user = userEvent.setup();
+    renderApp({ path: `/community/messages/${C1}`, modules: [community], session: member });
+    await user.click(await screen.findByRole("button", { name: "Earlier messages" }));
+    expect(await screen.findByText("Earlier messages couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByText("Words of d1")).toBeInTheDocument();
+    up = true;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("First words")).toBeInTheDocument();
+    expect(screen.queryByText("Earlier messages couldn't be loaded.")).toBeNull();
   });
 
   it("keeps earlier messages live: an edit, a delete, its own Delete and a reconnect's read (Codex on #233)", async () => {

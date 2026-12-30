@@ -209,7 +209,7 @@ function Copies({ status }: { status: Status }) {
     placeholderData: (before) => before,
   });
   const rows = pages.data?.pages.flatMap((page) => page.items) ?? [];
-  if (pages.error) return <LoadError what="The copies" error={pages.error} onRetry={() => void pages.refetch()} />;
+  if (pages.error && !pages.data) return <LoadError what="The copies" error={pages.error} onRetry={() => void pages.refetch()} />;
   // Before it's set up there's nothing to list, unless it was once.
   if (status.state === "not_set_up" && rows.length === 0) return null;
   return (
@@ -229,7 +229,11 @@ function Copies({ status }: { status: Status }) {
           empty={<p className="mf-backups-empty">{pages.isPending ? "Loading…" : "No copies yet."}</p>}
         />
       </Card>
-      {pages.hasNextPage ? (
+      {pages.isFetchNextPageError ? (
+        <LoadError what="The older copies" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+      ) : pages.error ? (
+        <LoadError what="The copies" error={pages.error} onRetry={() => void pages.refetch()} />
+      ) : pages.hasNextPage ? (
         <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
           {pages.isFetchingNextPage ? "Loading…" : "Show more"}
         </Button>

@@ -200,8 +200,8 @@ export default function AdminMedia() {
       </div>
       <div className="mf-media-layout">
         <section aria-label="The library" className="mf-media-library">
-          {listed.isError ? (
-            <LoadError what="the library" error={listed.error} onRetry={() => void listed.refetch()} />
+          {listed.isError && !listed.data ? (
+            <LoadError what="The library" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : library.loaded && items.length === 0 ? (
             <EmptyState title={q || onlyMissing ? "Nothing matches" : "No images yet"}>
               {q || onlyMissing ? "Try other words, or clear the filter." : "Upload the first one: it's then here for every page."}
@@ -234,7 +234,11 @@ export default function AdminMedia() {
               ))}
             </ul>
           )}
-          {listed.hasNextPage ? (
+          {listed.isFetchNextPageError ? (
+            <LoadError what="The next images" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+          ) : listed.error && listed.data ? (
+            <LoadError what="The library" error={listed.error} onRetry={() => void listed.refetch()} />
+          ) : listed.hasNextPage ? (
             <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
               {listed.isFetchingNextPage ? "Loading…" : "Show more"}
             </Button>

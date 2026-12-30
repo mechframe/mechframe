@@ -148,6 +148,26 @@ describe("the helpers", () => {
 });
 
 describe("Collective › Portfolio", () => {
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      [LIST]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [piece()], next_cursor: "next", no_artist: 0 } } : up ? { status: 200, body: { items: [piece({ id: "2", title: "Sticker" })], next_cursor: null, no_artist: 0 } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/admin/portfolio", modules: [portfolio], session: editor });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("The next pieces couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Edit ?Harbour at dusk/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /^Edit ?Sticker/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Edit ?Harbour at dusk/ })).toBeInTheDocument();
+    expect(screen.queryByText("The next pieces couldn't be loaded.")).toBeNull();
+  });
+
   it("shows the pieces with their pills, and the note while some have no artist", async () => {
     routed({
       [LIST]: {

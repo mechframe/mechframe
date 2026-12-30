@@ -77,7 +77,7 @@ export default function ModerationLog() {
         </LinkButton>
       }
     >
-      {pages.error ? (
+      {pages.error && !pages.data ? (
         <LoadError what="The moderation log" error={pages.error} onRetry={() => void pages.refetch()} />
       ) : (
         <Card flush>
@@ -89,7 +89,11 @@ export default function ModerationLog() {
             rowKey={(entry) => String(entry.id)}
             empty={<p className="mf-needs-clear">{pages.isPending ? "Reading the log…" : "Nothing has been done yet."}</p>}
           />
-          {pages.hasNextPage ? (
+          {pages.isFetchNextPageError ? (
+            <LoadError what="The next entries" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+          ) : pages.error ? (
+            <LoadError what="The moderation log" error={pages.error} onRetry={() => void pages.refetch()} />
+          ) : pages.hasNextPage ? (
             <div className="mf-moderation-more">
               <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
                 More entries

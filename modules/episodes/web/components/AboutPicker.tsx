@@ -72,7 +72,7 @@ export function AboutPicker({ types, onPick, onClose }: AboutPickerProps) {
             Search
           </Button>
         </form>
-        {pages.error ? (
+        {pages.error && !pages.data ? (
           <LoadError what={label} error={pages.error} onRetry={() => void pages.refetch()} inline />
         ) : pages.isPending ? (
           <p className="mf-episodes-hint" role="status">
@@ -103,8 +103,13 @@ export function AboutPicker({ types, onPick, onClose }: AboutPickerProps) {
             ))}
           </ul>
         )}
+        {pages.isFetchNextPageError ? (
+          <LoadError what="The next ones" error={pages.error} onRetry={() => void pages.fetchNextPage()} inline />
+        ) : pages.error && pages.data ? (
+          <LoadError what={label} error={pages.error} onRetry={() => void pages.refetch()} inline />
+        ) : null}
         <div className="mf-dialog-actions">
-          {pages.hasNextPage ? (
+          {pages.hasNextPage && !pages.error ? (
             <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
               {pages.isFetchingNextPage ? "Loading…" : "Load more"}
             </Button>

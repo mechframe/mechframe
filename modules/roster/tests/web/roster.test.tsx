@@ -357,6 +357,31 @@ describe("versions and the trash (hook 15, decision 0134)", () => {
 });
 
 describe("the work picker", () => {
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    const thing = (id: string, title: string) => ({ type: "blog.post", id, title, line: "", image: null, live: true, gone: false });
+    let up = false;
+    routed({
+      [LIST]: { status: 200, body: { items: [profile()], no_photo: 0, no_words: 0 } },
+      [`GET ${ONE}`]: { status: 200, body: profile({ work: [] }) },
+      "GET /api/roster/admin/pick": (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [thing("81111111-1111-4111-8111-111111111111", "Newer post")], next_cursor: "page-2" } } : up ? { status: 200, body: { items: [thing("82222222-2222-4222-8222-222222222222", "Older post")], next_cursor: null } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: staff });
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add to this page" }));
+
+    await userEvent.click(await dialog.findByRole("button", { name: "Load more" }));
+    expect(await dialog.findByText("The next ones couldn't be loaded.")).toBeInTheDocument();
+    expect(dialog.getByText("Newer post")).toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(dialog.getByRole("button", { name: "Try again" }));
+    expect(await dialog.findByText("Older post")).toBeInTheDocument();
+    expect(dialog.getByText("Newer post")).toBeInTheDocument();
+    expect(dialog.queryByText("The next ones couldn't be loaded.")).toBeNull();
+  });
+
   it("follows its cursor with Load more (Codex on #177)", async () => {
     const thing = (id: string, title: string) => ({ type: "blog.post", id, title, line: "", image: null, live: true, gone: false });
     routed({

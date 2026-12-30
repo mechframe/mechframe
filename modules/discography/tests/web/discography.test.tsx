@@ -1057,6 +1057,26 @@ describe("the Tracks board", () => {
   const TRACK = `/api/discography/admin/tracks/${T2}`;
   const silent = fullTrack({ id: T2, number: 2, title: "Pray For You", slug: "pray-for-you", audio: audio({ state: "none", plays_from: null, stream_url: null, duration_ms: null, master_name: null }) });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      [LIST]: (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [track()], next_cursor: "next", total: 2, releases: 1 } } : up ? { status: 200, body: { items: [silent], next_cursor: null, total: 2, releases: 1 } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/admin/music/tracks", modules: [discography], session: editor });
+
+    await userEvent.click(await screen.findByRole("button", { name: "More tracks" }));
+    expect(await screen.findByText("The next tracks couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: track().title })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More tracks" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Pray For You" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: track().title })).toBeInTheDocument();
+    expect(screen.queryByText("The next tracks couldn't be loaded.")).toBeNull();
+  });
+
   it("filters, picks a track from the address, and saves its lyrics and credits", async () => {
     const sent = routed({
       [LIST]: { status: 200, body: { items: [track(), silent], next_cursor: null, total: 2, releases: 1 } },

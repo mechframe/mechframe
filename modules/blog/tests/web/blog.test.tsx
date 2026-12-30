@@ -141,6 +141,26 @@ describe("the blog", () => {
     });
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      "GET /api/blog/posts": (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? { status: 200, body: { items: [card()], next_cursor: "c1" } } : up ? { status: 200, body: { items: [card({ title: "An old one", slug: "an-old-one" })], next_cursor: null } } : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/blog", modules: [blog] });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Older posts" }));
+    expect(await screen.findByText("The older posts couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Ten years" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Older posts" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 3, name: "An old one" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Ten years" })).toBeInTheDocument();
+    expect(screen.queryByText("The older posts couldn't be loaded.")).toBeNull();
+  });
+
   it("filters by category, and says when there's nothing", async () => {
     const sent = routed({
       "GET /api/blog/categories": {

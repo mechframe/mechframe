@@ -178,7 +178,11 @@ function List({ type, id, chosen, onChoose }: { type: string; id: string; chosen
           );
         })}
       </ol>
-      {pages.hasNextPage ? (
+      {pages.isFetchNextPageError ? (
+        <LoadError what="The older versions" error={pages.error} onRetry={() => void pages.fetchNextPage()} inline />
+      ) : pages.error ? (
+        <LoadError what="The versions" error={pages.error} onRetry={() => void pages.refetch()} inline />
+      ) : pages.hasNextPage ? (
         <div>
           <Button size="small" disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
             {pages.isFetchingNextPage ? "Loading…" : "Show more"}

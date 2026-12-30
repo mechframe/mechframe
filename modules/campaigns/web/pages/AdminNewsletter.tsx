@@ -89,7 +89,17 @@ async function setAsidePage(cursor: string | null): Promise<Page<SetAsideAddress
   return data;
 }
 
-function More({ list }: { list: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => Promise<unknown> } }) {
+type MoreProps = {
+  list: Pick<ReturnType<typeof useList>, "error" | "hasNextPage" | "isFetchNextPageError" | "isFetchingNextPage" | "fetchNextPage" | "refetch">;
+  /** The list, and its next rows, as the note's subject when one couldn't be read. */
+  what: string;
+  next: string;
+};
+
+/** Beside a list: Show more, or what couldn't be read. The rows already here stay. */
+function More({ list, what, next }: MoreProps) {
+  if (list.isFetchNextPageError) return <LoadError what={next} error={list.error} onRetry={() => void list.fetchNextPage()} />;
+  if (list.error) return <LoadError what={what} error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.hasNextPage) return null;
   return (
     <Button size="small" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
@@ -135,7 +145,7 @@ const EMAIL_COLUMNS: readonly Column<CampaignEmailItem>[] = [
 
 function Emails() {
   const list = useList("emails", emailsPage);
-  if (list.error) return <LoadError what="The emails" error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.error && !list.data) return <LoadError what="The emails" error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return null;
   const rows = list.data.pages.flatMap((page) => page.items);
   return (
@@ -148,7 +158,7 @@ function Emails() {
         rowKey={(row) => row.id}
         empty={<EmptyState title="No emails yet">Write the first with New email.</EmptyState>}
       />
-      <More list={list} />
+      <More list={list} what="The emails" next="The next emails" />
     </div>
   );
 }
@@ -193,7 +203,7 @@ function Subscribers() {
     }
   };
 
-  if (list.error) return <LoadError what="The subscribers" error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.error && !list.data) return <LoadError what="The subscribers" error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return null;
   const rows = list.data.pages.flatMap((page) => page.items);
   const columns: readonly Column<Subscriber>[] = [
@@ -236,7 +246,7 @@ function Subscribers() {
         rowKey={(row) => row.id}
         empty={<EmptyState title="Nobody has signed up yet">Sign-ups from the site&rsquo;s forms show here.</EmptyState>}
       />
-      <More list={list} />
+      <More list={list} what="The subscribers" next="The next subscribers" />
       {asking?.kind === "remove" ? (
         <Dialog title={`Remove ${asking.row.email}?`} onClose={() => { setAsking(null); }}>
           <p>For a person who asks to be forgotten. Their details go, and their address stays set aside so it&rsquo;s never emailed again.</p>
@@ -280,7 +290,7 @@ const ASIDE_COLUMNS: readonly Column<SetAsideAddress>[] = [
 
 function SetAside() {
   const list = useList("set-aside", setAsidePage);
-  if (list.error) return <LoadError what="The addresses set aside" error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.error && !list.data) return <LoadError what="The addresses set aside" error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return null;
   const rows = list.data.pages.flatMap((page) => page.items);
   const reads = list.data.pages[0]?.reads_bounces ?? true;
@@ -294,7 +304,7 @@ function SetAside() {
         rowKey={(row) => row.email}
         empty={<EmptyState title="Nothing set aside">Addresses that bounce, complain or unsubscribe show here.</EmptyState>}
       />
-      <More list={list} />
+      <More list={list} what="The addresses set aside" next="The next addresses" />
       <p className="mf-newsletter-quiet">These addresses are never emailed again, so the site&rsquo;s mail keeps reaching inboxes.</p>
       {reads ? null : (
         <p className="mf-newsletter-quiet">
@@ -423,7 +433,7 @@ export default function AdminNewsletter() {
             />
           </div>
         ) : null}
-        {first.error ? <LoadError what="The newsletter" error={first.error} onRetry={() => void first.refetch()} /> : null}
+        {first.error && !first.data ? <LoadError what="The newsletter" error={first.error} onRetry={() => void first.refetch()} /> : null}
         <Tabs
           label="Newsletter"
           selected={tab}

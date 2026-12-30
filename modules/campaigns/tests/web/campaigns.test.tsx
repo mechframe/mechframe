@@ -256,6 +256,26 @@ describe("the Newsletter page", () => {
     expect(screen.getByRole("link", { name: "New email" })).toHaveAttribute("href", "/admin/campaigns/new");
   });
 
+  it("keeps the list and says so when the next page can't be read, and reads it again", async () => {
+    let up = false;
+    routed({
+      "GET /api/campaigns/admin/emails": (request) =>
+        !new URL(request.url).searchParams.get("cursor") ? emails({ next_cursor: "next" }) : up ? emails({ items: [{ id: ID, subject: "An older one", kind: "newsletter", status: "sent", sent_to: 3, when: "2026-11-01T09:00:00+00:00" }] }) : problem(500, "kernel.internal"),
+    });
+    renderApp({ path: "/admin/campaigns", modules: [campaigns], session: sender });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The next emails couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByText("The new single")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("An older one")).toBeInTheDocument();
+    expect(screen.getByText("The new single")).toBeInTheDocument();
+    expect(screen.queryByText("The next emails couldn't be loaded.")).toBeNull();
+  });
+
   it("is on hold after a restore until someone presses Go on, told what to look at first", async () => {
     let held: string | null = "2026-12-28T08:15:00+00:00";
     const sent = routed({

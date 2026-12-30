@@ -99,7 +99,7 @@ export default function Activity() {
   return (
     <AccountPage page="Your activity" title="Activity" lead="What's happened with your sign-in and security, newest first. If you didn't do something here, change your password.">
       <Card title="Recent activity" className="mf-activity">
-        {pages.error ? (
+        {pages.error && !pages.data ? (
           <LoadError what="Your activity" error={pages.error} onRetry={() => void pages.refetch()} />
         ) : pages.isPending ? null : entries.length === 0 ? (
           <EmptyState title="Nothing yet" />
@@ -110,7 +110,11 @@ export default function Activity() {
                 <Line key={entry.id} entry={entry} />
               ))}
             </ul>
-            {pages.hasNextPage ? (
+            {pages.isFetchNextPageError ? (
+              <LoadError what="Your older activity" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+            ) : pages.error ? (
+              <LoadError what="Your activity" error={pages.error} onRetry={() => void pages.refetch()} />
+            ) : pages.hasNextPage ? (
               <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
                 Show older
               </Button>

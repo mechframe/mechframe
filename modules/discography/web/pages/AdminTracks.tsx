@@ -235,7 +235,7 @@ export default function AdminTracks() {
               ))}
             </div>
           </div>
-          {listed.error ? (
+          {listed.error && !listed.data ? (
             <LoadError what="The tracks" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
             <>
@@ -250,7 +250,11 @@ export default function AdminTracks() {
                   empty={words || show !== "all" ? "No tracks match. Try other words, or show all." : "No tracks yet. Upload them from a release's editor."}
                 />
               </Card>
-              {listed.hasNextPage ? (
+              {listed.isFetchNextPageError ? (
+                <LoadError what="The next tracks" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+              ) : listed.error ? (
+                <LoadError what="The tracks" error={listed.error} onRetry={() => void listed.refetch()} />
+              ) : listed.hasNextPage ? (
                 <div>
                   <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
                     More tracks

@@ -126,7 +126,7 @@ export default function AdminBlog() {
               ))}
             </div>
           </div>
-          {listed.error ? (
+          {listed.error && !listed.data ? (
             <LoadError what="The posts" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
             <>
@@ -138,7 +138,11 @@ export default function AdminBlog() {
                 rowKey={(post) => post.id}
                 empty={words || filter !== "all" ? "No posts match. Try other words, or show all." : "No posts yet. New post writes the first."}
               />
-              {listed.hasNextPage ? (
+              {listed.isFetchNextPageError ? (
+                <LoadError what="The older posts" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+              ) : listed.error ? (
+                <LoadError what="The posts" error={listed.error} onRetry={() => void listed.refetch()} />
+              ) : listed.hasNextPage ? (
                 <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
                   Older posts
                 </Button>

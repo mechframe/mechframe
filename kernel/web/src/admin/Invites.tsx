@@ -289,7 +289,7 @@ export default function Invites() {
     >
       {roles.error ? <LoadError what="The roles" error={roles.error} onRetry={() => void roles.refetch()} inline /> : null}
       {canAssign && known ? <SendInvite roles={known} emailId={emailId} /> : null}
-      {pages.error ? (
+      {pages.error && !pages.data ? (
         <LoadError what="The invites" error={pages.error} onRetry={() => void pages.refetch()} />
       ) : pages.isPending ? null : (
         <div ref={listRef} tabIndex={-1} role="group" aria-label="Invites" className="mf-invite-list">
@@ -303,7 +303,11 @@ export default function Invites() {
               stacks
               empty={<p className="mf-needs-clear">No invite is waiting.</p>}
             />
-            {pages.hasNextPage ? (
+            {pages.isFetchNextPageError ? (
+              <LoadError what="The next invites" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+            ) : pages.error ? (
+              <LoadError what="The invites" error={pages.error} onRetry={() => void pages.refetch()} />
+            ) : pages.hasNextPage ? (
               <div className="mf-activity-more">
                 <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
                   Show more

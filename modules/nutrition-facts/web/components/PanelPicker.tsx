@@ -73,7 +73,7 @@ export function PanelPicker({ types, busy, onPick, onClose }: PanelPickerProps) 
             Search
           </Button>
         </form>
-        {pages.error ? (
+        {pages.error && !pages.data ? (
           <LoadError what={label} error={pages.error} onRetry={() => void pages.refetch()} inline />
         ) : pages.isPending ? (
           <p className="mf-nutrition-hint" role="status">
@@ -111,8 +111,13 @@ export function PanelPicker({ types, busy, onPick, onClose }: PanelPickerProps) 
             ))}
           </ul>
         )}
+        {pages.isFetchNextPageError ? (
+          <LoadError what="The next ones" error={pages.error} onRetry={() => void pages.fetchNextPage()} inline />
+        ) : pages.error && pages.data ? (
+          <LoadError what={label} error={pages.error} onRetry={() => void pages.refetch()} inline />
+        ) : null}
         <div className="mf-dialog-actions">
-          {pages.hasNextPage ? (
+          {pages.hasNextPage && !pages.error ? (
             <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
               {pages.isFetchingNextPage ? "Loading…" : "Load more"}
             </Button>

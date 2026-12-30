@@ -229,7 +229,7 @@ export default function Activity() {
           </Chip>
         ))}
       </div>
-      {pages.error ? (
+      {pages.error && !pages.data ? (
         <LoadError what="The activity log" error={pages.error} onRetry={() => void pages.refetch()} />
       ) : pages.isPending ? null : (
         <>
@@ -242,7 +242,11 @@ export default function Activity() {
               rowKey={(entry) => entry.id}
               empty={<p className="mf-needs-clear">Nothing here yet.</p>}
             />
-            {pages.hasNextPage ? (
+            {pages.isFetchNextPageError ? (
+              <LoadError what="The older entries" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+            ) : pages.error ? (
+              <LoadError what="The activity log" error={pages.error} onRetry={() => void pages.refetch()} />
+            ) : pages.hasNextPage ? (
               <div className="mf-activity-more">
                 <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
                   Show older

@@ -166,7 +166,7 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
   });
   const [revoking, setRevoking] = useState<AdminGrant | null>(null);
   const actions = useGrantActions(perPurchase);
-  if (listed.error) return <LoadError what="The downloads" error={listed.error} onRetry={() => void listed.refetch()} />;
+  if (listed.error && !listed.data) return <LoadError what="The downloads" error={listed.error} onRetry={() => void listed.refetch()} />;
   if (!listed.data) return null;
   const grants = listed.data.pages.flatMap((page) => page.items);
   const columns: Column<AdminGrant>[] = [
@@ -210,7 +210,11 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
           empty={<EmptyState title="Nobody has bought a download yet">Each purchase shows up here with its downloads.</EmptyState>}
         />
       </Card>
-      {listed.hasNextPage ? (
+      {listed.isFetchNextPageError ? (
+        <LoadError what="The older purchases" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+      ) : listed.error ? (
+        <LoadError what="The downloads" error={listed.error} onRetry={() => void listed.refetch()} />
+      ) : listed.hasNextPage ? (
         <div>
           <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
             Show older purchases
@@ -320,7 +324,7 @@ function Files() {
         <h2>Private files</h2>
         <span className="mf-downloads-muted">In the private storage bucket</span>
       </div>
-      {listed.error ? <LoadError what="The files" error={listed.error} onRetry={() => void listed.refetch()} /> : null}
+      {listed.error && !listed.isFetchNextPageError ? <LoadError what="The files" error={listed.error} onRetry={() => void listed.refetch()} /> : null}
       {files && !files.length ? <p className="mf-downloads-muted">No files yet. Add one to sell it in the shop.</p> : null}
       {files?.length ? (
         <ul className="mf-downloads-files" aria-label="Private files">
@@ -329,7 +333,9 @@ function Files() {
           ))}
         </ul>
       ) : null}
-      {listed.hasNextPage ? (
+      {listed.isFetchNextPageError ? (
+        <LoadError what="The next files" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+      ) : listed.hasNextPage ? (
         <div className="mf-downloads-more">
           <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
             Show more files

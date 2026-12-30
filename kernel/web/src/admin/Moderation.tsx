@@ -254,7 +254,7 @@ function List({ tab, oldest, onDone }: { tab: Tab; oldest: boolean; onDone: () =
     },
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
-  if (pages.error) return <LoadError what="The reports" error={pages.error} onRetry={() => void pages.refetch()} />;
+  if (pages.error && !pages.data) return <LoadError what="The reports" error={pages.error} onRetry={() => void pages.refetch()} />;
   if (!pages.data) return null;
   const items = pages.data.pages.flatMap((page) => page.items);
   if (!items.length) {
@@ -271,7 +271,11 @@ function List({ tab, oldest, onDone }: { tab: Tab; oldest: boolean; onDone: () =
           <Row key={item.id} item={item} first={at === 0} onDone={onDone} />
         ))}
       </ul>
-      {pages.hasNextPage ? (
+      {pages.isFetchNextPageError ? (
+        <LoadError what="The next reports" error={pages.error} onRetry={() => void pages.fetchNextPage()} />
+      ) : pages.error ? (
+        <LoadError what="The reports" error={pages.error} onRetry={() => void pages.refetch()} />
+      ) : pages.hasNextPage ? (
         <div className="mf-moderation-more">
           <Button disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
             More reports

@@ -454,6 +454,36 @@ describe("Marketplace › Downloads", () => {
     );
   });
 
+  it("keeps both lists and says so when a next page can't be read, and reads it again", async () => {
+    serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": [
+        { status: 200, body: { items: [grant(1)], next_cursor: "grants-2" } },
+        problem(500, "kernel.internal"),
+        { status: 200, body: { items: [grant(2)], next_cursor: null } },
+      ],
+      "GET /api/downloads/admin/files": [
+        { status: 200, body: { items: [file(1)], next_cursor: "files-2" } },
+        problem(500, "kernel.internal"),
+        { status: 200, body: { items: [file(2)], next_cursor: null } },
+      ],
+    });
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    await userEvent.click(await screen.findByRole("button", { name: "Show older purchases" }));
+    expect(await screen.findByText("The older purchases couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByText("Buyer 1")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Buyer 2")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show more files" }));
+    expect(await screen.findByText("The next files couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.queryByText("The files couldn't be loaded.")).toBeNull();
+    expect(screen.getByText("track-1.wav")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("track-2.wav")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   // VM Website's DA1 (downloads 0.1.2): the alert is a warning, as the AdminDownloads board
   // draws it, with Allow more in it, which does what the used-up row's Allow more does.
   it("warns when someone used all their downloads, and Allow more in the alert allows more", async () => {

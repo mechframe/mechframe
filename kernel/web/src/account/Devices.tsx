@@ -50,7 +50,7 @@ export function Devices() {
         ) : null
       }
     >
-      {list.error ? <LoadError what="Your signed-in devices" error={list.error} onRetry={() => void list.refetch()} inline /> : null}
+      {list.error && !list.isFetchNextPageError ? <LoadError what="Your signed-in devices" error={list.error} onRetry={() => void list.refetch()} inline /> : null}
       <Rows label="Your signed-in devices">
         {mine ? (
           <Row
@@ -87,7 +87,9 @@ export function Devices() {
           />
         ))}
       </Rows>
-      {list.hasNextPage ? (
+      {list.isFetchNextPageError ? (
+        <LoadError what="Your next devices" error={list.error} onRetry={() => void list.fetchNextPage()} inline />
+      ) : list.hasNextPage ? (
         <Button disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
           Show more devices
         </Button>

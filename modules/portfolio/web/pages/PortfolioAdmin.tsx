@@ -164,7 +164,7 @@ export default function PortfolioAdmin() {
               </Button>
             ) : null}
           </div>
-          {listed.error ? (
+          {listed.error && !listed.data ? (
             <LoadError what="The pieces" error={listed.error} onRetry={() => void listed.refetch()} />
           ) : listed.data ? (
             pieces.length ? (
@@ -181,7 +181,11 @@ export default function PortfolioAdmin() {
                     />
                   ))}
                 </ul>
-                {listed.hasNextPage ? (
+                {listed.isFetchNextPageError ? (
+                  <LoadError what="The next pieces" error={listed.error} onRetry={() => void listed.fetchNextPage()} />
+                ) : listed.error ? (
+                  <LoadError what="The pieces" error={listed.error} onRetry={() => void listed.refetch()} />
+                ) : listed.hasNextPage ? (
                   <Button disabled={listed.isFetchingNextPage} onClick={() => void listed.fetchNextPage()}>
                     Load more
                   </Button>

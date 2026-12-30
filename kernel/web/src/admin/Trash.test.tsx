@@ -55,6 +55,27 @@ describe("the Trash page", () => {
     expect(table.getByRole("row", { name: /The lamp/ })).toHaveTextContent("By someone whose account is gone");
   });
 
+  it("keeps what's shown and says so when the rest can't be read, and reads it again", async () => {
+    // Nothing was said at all: Show more came back as it was.
+    let up = false;
+    answers([], {
+      [`GET ${TRASH}`]: (request) =>
+        !new URL(request.url).searchParams.get("cursor")
+          ? { status: 200, body: { items: [TOUR], next_cursor: "next" } }
+          : up
+            ? { status: 200, body: { items: [LAMP], next_cursor: null } }
+            : problem(500, "kernel.internal_error"),
+    });
+    const user = await opened();
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The rest of the trash couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Spring tour/ })).toBeInTheDocument();
+    up = true;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("row", { name: /The lamp/ })).toBeInTheDocument();
+    expect(screen.queryByText("The rest of the trash couldn't be loaded.")).toBeNull();
+  });
+
   it("puts one back as a draft, names what couldn't come, and gives the focus to the list", async () => {
     const items = [TOUR, LAMP];
     const { sent } = answers(items, {

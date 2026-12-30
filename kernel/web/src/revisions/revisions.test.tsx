@@ -199,6 +199,28 @@ describe("an editor's History", () => {
     expect(screen.queryByRole("button", { name: "Bring back this version" })).toBeNull();
   });
 
+  it("keeps the newest and says so when the older ones can't be read, and reads them again", async () => {
+    // Nothing was said at all: Show more came back as it was.
+    let up = false;
+    answers({
+      [`GET ${REVISIONS}`]: (request) =>
+        !new URL(request.url).searchParams.get("cursor")
+          ? { status: 200, body: { items: [row(4, { now: true })], live: true, next_cursor: "4" } }
+          : up
+            ? { status: 200, body: { items: [row(1)], live: true, next_cursor: null } }
+            : problem(500, "kernel.internal_error"),
+    });
+    const user = editor();
+    await user.click(screen.getByRole("button", { name: "History" }));
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("The older versions couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByText("This is live")).toBeInTheDocument();
+    up = true;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /Dec 11, 2026/ })).toBeInTheDocument();
+    expect(screen.queryByText("The older versions couldn't be loaded.")).toBeNull();
+  });
+
   it("reads the older ones when asked", async () => {
     const pages: Record<string, unknown> = {
       first: { items: [row(4, { now: true })], live: true, next_cursor: "4" },
