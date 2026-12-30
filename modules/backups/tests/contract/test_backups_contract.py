@@ -82,10 +82,14 @@ async def test_a_copy_asked_for_is_made_and_tested_and_the_page_says_so(browser:
     (after,) = await browser.copies()
     assert after["tested_at"] > row["tested_at"]
 
-    log = await browser.http.get("/api/kernel/admin/audit")
+    # This copy's own entries: other tests leave theirs in the log, some dated years ahead.
+    log = await browser.http.get(
+        "/api/kernel/admin/audit",
+        params={"target_type": "backups.copy", "target_id": str(row["id"])},
+    )
     assert log.status_code == 200, log.text
-    for action in ("backups.copy.asked", "backups.copy.test_asked", "backups.copy.tested"):
-        assert action in log.text
+    said = {entry["action"] for entry in log.json()["items"]}
+    assert said == {"backups.copy.asked", "backups.copy.test_asked", "backups.copy.tested"}
 
 
 async def test_what_can_t_be_tested_says_why(
