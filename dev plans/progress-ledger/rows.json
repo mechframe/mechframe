@@ -932,11 +932,11 @@
    "gate": "",
    "step_order": 2,
    "step": "mail-log",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "review",
+   "status_label": "In review",
+   "prs": "#343 #344",
+   "decisions": "0128",
+   "note": "Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390"
   },
   {
    "milestone": "After v1.0",

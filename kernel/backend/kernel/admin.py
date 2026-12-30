@@ -11,7 +11,9 @@ is retried only by someone who can also see why it failed).
 **Failed jobs that can't run again.** A sealed job's contents are wiped when
 it fails for good (decision 0035), and a job whose name nothing declares has
 no handler: both read as `retryable: false` and can only be discarded (the
-owner, 2026-11-19). A retry gives a job its tries again, due now.
+owner, 2026-11-19). A failed email keeps its own while a module watches the
+mail, so it can be retried here too (decision 0128). A retry gives a job its
+tries again, due now.
 """
 
 from __future__ import annotations
@@ -24,8 +26,7 @@ from typing import Annotated, Any, Literal, cast
 from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
-from sqlalchemy import and_, delete, exists, func, insert, or_, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import and_, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import audit, clock
@@ -35,6 +36,7 @@ from kernel.auth.models import User
 from kernel.config import KernelConfig, mail_problems, storage_missing
 from kernel.db import get_db
 from kernel.errors import Problem
+from kernel.jobs import run_again
 from kernel.models import Job
 from kernel.modules import ModuleRegistry
 from kernel.settings import settings
@@ -465,13 +467,7 @@ async def retry_job(
     user: User = Depends(require_permission(JOBS)),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Queues a failed job again, due now, with all its tries: as a new job
-    with the old one's name, module, payload and key, the old one removed.
-    The worker knows a claim by its job's id and try, so a worker that lost
-    the old job's lease and wakes late can never write over the new run, as
-    resetting the old row's tries would let it (CodeRabbit on #87). It keeps
-    when the old one was enqueued, which `jobs.oldest` reads (decision 0100):
-    a delivery from before an erasure stays older than it (Codex on #247)."""
+    """Queues a failed job again, due now, with all its tries (`jobs.run_again`)."""
     job = await _dead_held(db, job_id)
     name = job.name
     if job.name not in _declared(request):
@@ -481,27 +477,10 @@ async def retry_job(
             "This job's contents were private, so they were wiped when it failed. It can't "
             "run again: discard it."
         )
-    anew = uuid.uuid4()
-    await db.execute(delete(Job).where(Job.id == job_id))
-    try:
-        # The live-key index refuses a second waiting run of one name and key.
-        await db.execute(
-            insert(Job).values(
-                id=anew,
-                name=job.name,
-                module=job.module,
-                payload=job.payload,
-                sealed=job.sealed,
-                key=job.key,
-                run_at=clock.now(),
-                created_at=job.created_at,
-            )
-        )
-    except IntegrityError:
+    anew = await run_again(db, job)
+    if anew is None:
         await db.rollback()
-        raise _not_retryable(
-            "Another run of this job is already waiting: discard this one."
-        ) from None
+        raise _not_retryable("Another run of this job is already waiting: discard this one.")
     audit.record(
         db,
         "kernel.job.retried",

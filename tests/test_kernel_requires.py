@@ -98,6 +98,17 @@ def _says_when_a_ref_changed(code: str) -> bool:
     return bool(re.search(r"\b(?:\w+_)?ref\.changed\b", code))
 
 
+def _names_an_email(code: str) -> bool:
+    """Whether the code gives an email its `kind`, or a template its `label` or
+    `lasts` (decision 0128): each is a word another call may take too."""
+    for call in re.finditer(r"\b(queue_message|email\.Template)\(", code):
+        given, _ = _arguments(code, call.end())
+        words = r"\s*kind\s*=" if call.group(1) == "queue_message" else r"\s*(?:label|lasts)\s*="
+        if any(re.match(words, each) for each in given):
+            return True
+    return False
+
+
 def _presses_an_attention(code: str) -> bool:
     """Whether the code gives the kit's `Attention` a button (`onPress`, decision
     0126): the tag is read to its own `>`, past an arrow function's in braces."""
@@ -171,6 +182,15 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         ),
         "decision 0126, an Attention's button": _presses_an_attention,
     },
+    "0.1.0-dev.14": {
+        "decision 0128, an email's kind, label or lasts": _names_an_email,
+        "decision 0128, what a module says of its mail": (
+            r"\bEMAIL_SKIPS\b|\bemail\.(skipped|outcome|Outcome)\b"
+        ),
+        "decision 0128, a watch on the mail": (
+            r"\bemail\.(Watch|Message|Ended|Standing|standing|retry|forget|about|skip_words|sends)\b"
+        ),
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -184,6 +204,7 @@ BEFORE = {
     "0.1.0-dev.11": "0.1.0-dev.10",
     "0.1.0-dev.12": "0.1.0-dev.11",
     "0.1.0-dev.13": "0.1.0-dev.12",
+    "0.1.0-dev.14": "0.1.0-dev.13",
 }
 
 
@@ -351,3 +372,18 @@ def test_the_newest_build_named_is_this_kernel_or_older() -> None:
 )
 def test_an_attention_with_a_button_is_found_by_its_own_tag(code: str, presses: bool) -> None:
     assert _presses_an_attention(code) is presses
+
+
+@pytest.mark.parametrize(
+    ("code", "names"),
+    [
+        ('await email.queue_message(db, to, made(a, b), text, kind="shop.receipt")', True),
+        ('email.Template(\n    subject="Hi (you)",\n    text="Hi",\n    label="Hello",\n)', True),
+        ('email.Template(subject="Hi", text="Hi", lasts=timedelta(days=1))', True),
+        ("await email.queue_message(db, to, subject, text(kind=1))", False),
+        ('email.Template(subject="label=", text="Hi")', False),
+        ('refs.Ref(label="Hi", kind="blog.post")', False),
+    ],
+)
+def test_an_email_named_for_staff_is_found(code: str, names: bool) -> None:
+    assert _names_an_email(code) is names

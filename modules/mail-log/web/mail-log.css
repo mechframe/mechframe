@@ -1,0 +1,153 @@
+/* Email log's admin page (`dev plans/contracts/mail-log.md` §2), on the theme's tokens only.
+   Nothing in it is pressed but the kit's parts. */
+
+.mf-mail-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-5);
+}
+
+.mf-mail-log-week,
+.mf-mail-log-aside {
+  max-width: 70ch;
+  margin: 0;
+}
+
+.mf-mail-log-week {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-mail-log-aside {
+  margin-block-start: var(--mf-space-3);
+  color: var(--mf-color-text-muted);
+}
+
+/* --- the emails ----------------------------------------------------------------- */
+
+.mf-mail-log-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+}
+
+.mf-mail-log-list > .mf-card {
+  align-self: stretch;
+}
+
+.mf-mail-log-heading {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+}
+
+.mf-mail-log-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-mail-log-empty {
+  margin: 0;
+  padding: var(--mf-space-5);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-mail-log-to {
+  overflow-wrap: anywhere;
+}
+
+/* Room for an ordinary address on one line, and a row's two buttons side by side. */
+@media (min-width: 1280px) {
+  .mf-mail-log-to {
+    display: block;
+    min-inline-size: 24ch;
+  }
+
+  .mf-mail-log-list .mf-mail-log-actions {
+    flex-wrap: nowrap;
+  }
+}
+
+/* A date is read as one. */
+.mf-mail-log-when {
+  white-space: nowrap;
+}
+
+.mf-mail-log-standing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-1);
+}
+
+.mf-mail-log-why,
+.mf-mail-log-steps {
+  max-width: 46ch;
+  color: var(--mf-color-text-muted);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-mail-log-steps {
+  display: grid;
+  gap: var(--mf-space-1);
+  margin: var(--mf-space-1) 0 0;
+  padding-inline-start: 1.5em;
+}
+
+.mf-mail-log-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mf-space-2);
+}
+
+/* --- what the words mean ----------------------------------------------------------- */
+
+.mf-mail-log-words {
+  display: grid;
+  gap: var(--mf-space-3);
+  max-width: 70ch;
+  margin: 0;
+}
+
+.mf-mail-log-words dt {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-mail-log-words dd {
+  margin: 0;
+  color: var(--mf-color-text);
+}
+
+/* The table's own width for a row drawn as a block. */
+@media (max-width: 600px) {
+  .mf-mail-log-search > * {
+    flex: 1 1 100%;
+  }
+
+  /* The pill beside the address, and why under both, the row's whole width. */
+  .mf-mail-log-list td:has(> .mf-mail-log-standing),
+  .mf-mail-log-standing {
+    display: contents;
+  }
+
+  .mf-mail-log-standing > .mf-pill {
+    justify-self: end;
+  }
+
+  .mf-mail-log-why,
+  .mf-mail-log-steps {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .mf-mail-log-actions {
+    justify-content: flex-start;
+  }
+}

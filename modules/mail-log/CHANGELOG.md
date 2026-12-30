@@ -1,0 +1,12 @@
+# Changelog: mail-log
+
+## 0.1.0
+
+The first version (`dev plans/contracts/mail-log.md`), on the kernel's hook 14 (decision 0128).
+
+- Every email the site sends has a row: who it was for, what it was, how it stands and why, from Waiting to Sent, Delivered, Bounced or Failed.
+- One the site chose not to send has a row too, with the reason: a newsletter sign-up from an address already on the list, for one.
+- `/admin/mail`, for the owner at first: the last 7 days in a line, search by address, filters by kind and standing, each email's steps, and Try again on one that failed.
+- Never kept: an email's subject, its words, a link or code in it, or what the provider wrote.
+- The dashboard says when no mail is set up, when the last three failed, and when 3 or more bounced this week.
+- Rows go after 30 days (`keep_days`), an erased person's at once. Counts by day stay 13 months, with nobody's address.

@@ -40,7 +40,6 @@ from kernel.auth.answers import SecondFactorUndone
 from kernel.auth.models import Passkey, RecoveryCode, Totp, User
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 
 log = logging.getLogger(__name__)
@@ -117,7 +116,7 @@ async def undo_second_factor(
     )
     to = user.email
     config = cast(KernelConfig, request.app.state.config)
-    await queue_message(db, to, *_undone(config, method))
+    await mails.queue(db, to, _undone(config, method))
     await db.commit()
     return {"status": "second_factor_undone"}
 

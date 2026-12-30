@@ -207,6 +207,7 @@ async def _queue(db: AsyncSession, send_per_hour: int, now: datetime) -> list[De
                 render.text(parts, link),
                 render.html(parts, link),
                 render.headers(site_url, token),
+                kind="campaigns.newsletter",
             )
         except ValueError:
             # The kernel's checks refused this email's copy (its subject, say): every

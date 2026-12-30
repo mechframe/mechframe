@@ -163,6 +163,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 
   test(`the owner offers a license, and puts an agreement in use (${name})`, async ({ page }) => {
+    test.slow(); // axe reads seven screens, twice: 29 seconds on a busy PC
     const owner = await makeUser(page.request, "terms", { totp: true, roles: ["member", "owner"] });
     const mark = randomBytes(3).toString("hex");
     await page.setViewportSize(WIDE);

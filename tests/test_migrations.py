@@ -445,6 +445,11 @@ _SEED = [
     "('private', 'media/ana.png', 'e1', 1024, now(), 'files/private/0a1b/x', repeat('a', 64))",
     "INSERT INTO backups_erased (user_id, erased_at) VALUES (gen_random_uuid(), now())",
     "INSERT INTO backups_health (id, failing_since) VALUES (1, NULL)",
+    "INSERT INTO mail_log_mail (id, kind, address, address_normal, state, tries, message_id, "
+    "asked_at, ended_at) VALUES (gen_random_uuid(), 'shop.receipt', 'ana@site.test', "
+    "'ana@site.test', 'sent', 1, '<1@site.test>', now(), now())",
+    "INSERT INTO mail_log_day (day, kind, state, count) VALUES ('2026-11-30', 'shop.receipt', "
+    "'sent', 12)",
 ]
 
 

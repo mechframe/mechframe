@@ -69,7 +69,6 @@ from kernel.auth.models import Token, User
 from kernel.auth.routes import finish_sign_in
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 from kernel.ratelimit import RateLimiter, rate_limit, too_many
 
@@ -148,7 +147,7 @@ async def ask_for_code(
     user: User | None = await db.scalar(
         select(User).where(User.email_normal == normal).with_for_update()
     )
-    mail: tuple[str, str, str, str | None] | None = None  # to, subject, text, html
+    mail: tuple[str, mails.Mail] | None = None  # to whom, and what
     if user is None or user.status not in accounts.SIGNS_IN or await sessions.is_staff(db, user.id):
         audit.record(db, request, "auth.code_sent", "refused", subject=user.id if user else None)
     elif await _waiting(db, normal):
@@ -156,9 +155,9 @@ async def ask_for_code(
     else:
         code, link = await _issue(db, user, normal)
         audit.record(db, request, "auth.code_sent", "success", subject=user.id)
-        mail = (user.email, *_message(request.app.state.config, code, link))
+        mail = (user.email, _message(request.app.state.config, code, link))
     if mail is not None:
-        await queue_message(db, *mail)
+        await mails.queue(db, *mail)
     await db.commit()
     await floor.wait_out(started)
     return {"status": "check_email"}

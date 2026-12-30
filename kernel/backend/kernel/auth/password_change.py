@@ -48,7 +48,6 @@ from kernel.auth.routes import failed_step_up
 from kernel.auth.sessions import Resumed
 from kernel.config import KernelConfig
 from kernel.db import get_db
-from kernel.email import queue_message
 from kernel.errors import Problem
 
 log = logging.getLogger(__name__)
@@ -135,7 +134,7 @@ async def _change(
     audit.record(db, request, "auth.password_changed", "success", actor=user.id, subject=user.id)
     to = user.email
     config = cast(KernelConfig, request.app.state.config)
-    await queue_message(db, to, *_notice(config, now))
+    await mails.queue(db, to, _notice(config, now))
     await db.commit()
     response = answer(PasswordChanged, {"status": "password_changed"})
     sessions.set_device_cookie(response, user)  # signed over the new epoch

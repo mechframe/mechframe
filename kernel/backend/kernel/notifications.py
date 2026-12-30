@@ -298,7 +298,7 @@ async def _queue(
         "List-Unsubscribe": f"<{base}{UNSUBSCRIBE_API}?token={token}>",
         "List-Unsubscribe-Post": ONE_CLICK,
     }
-    await email.queue_message(db, address, rendered.subject, text, html, headers)
+    await email.queue_message(db, address, rendered.subject, text, html, headers, kind=key)
 
 
 # --- reading and choosing (the routes' work) --------------------------------------------

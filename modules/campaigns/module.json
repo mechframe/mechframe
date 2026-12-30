@@ -1,7 +1,7 @@
 {
   "id": "campaigns",
   "name": "Newsletter",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "status": "experimental",
   "category": "comms",
   "summary": "The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.",
@@ -17,7 +17,7 @@
     "Members talk to each other or to staff: that's a chat or community module"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.13",
+    "kernel": "^0.1.0-dev.14",
     "modules": {}
   },
   "conflicts": [],

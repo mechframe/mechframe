@@ -16,7 +16,7 @@
     "Sales have to pay several people out: shares are printed, never paid"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.11",
+    "kernel": "^0.1.0-dev.14",
     "modules": {
       "payments": "^0.1.8",
       "media": "^0.2",

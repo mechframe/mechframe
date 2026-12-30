@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Newsletter",
-    "version": "0.1.6"
+    "version": "0.1.7"
   },
   "paths": {
     "/api/campaigns/signup": {
@@ -237,7 +237,7 @@
     "/api/campaigns/webhooks/resend": {
       "post": {
         "summary": "Resend Webhook",
-        "description": "Resend's bounces and complaints, signed; refused without the secret, or replayed.",
+        "description": "Resend's bounces and complaints, signed; refused without the secret, or\nreplayed. What it says of any email the site sent goes to the kernel too.",
         "operationId": "resend_webhook_api_campaigns_webhooks_resend_post",
         "responses": {
           "200": {

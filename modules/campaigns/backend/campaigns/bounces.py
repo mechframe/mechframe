@@ -34,6 +34,12 @@ report (RFC 3464, `report-type=delivery-status`) or a spam report (RFC 5965,
 moves to the folder `CAMPAIGNS_BOUNCE_IMAP_FOLDER` ("Newsletter bounces" by
 default), so it's read once. Nothing else in the mailbox is opened, flagged or
 moved.
+
+**What became of the email** (`outcome`, the kernel's hook 14, decision 0128) is
+another question than what a failure means for its address: each report names,
+by the Message-ID of the copy it returns, a message that bounced or was marked
+as spam, a receipt or a sign-in link as well as a newsletter. The job tells the
+kernel, for the site's email log.
 """
 
 from __future__ import annotations
@@ -53,6 +59,8 @@ from email.parser import BytesHeaderParser, HeaderParser
 from email.utils import getaddresses
 from typing import Any, Literal, Protocol
 from urllib.parse import unquote
+
+from kernel.email import Outcome
 
 SetAsideWhy = Literal["bounced", "complained"]
 
@@ -200,19 +208,24 @@ def _delivery_status(message: Message) -> list[tuple[str, Verdict]]:
     return []
 
 
-def _original_recipient(message: Message) -> str | None:
+def _returned(message: Message) -> Message | None:
+    """The headers of the message a report returns, or None without one."""
     for part in message.walk():
         kind = part.get_content_type()
         if kind == "message/rfc822":
             inner = part.get_payload()
             if isinstance(inner, list) and inner and isinstance(inner[0], Message):
-                return _address(str(inner[0].get("To") or ""))
+                return inner[0]
         elif kind == "text/rfc822-headers":
             text = part.get_payload(decode=True)
             if isinstance(text, bytes):
-                headers = BytesHeaderParser(policy=mail.policy.compat32).parsebytes(text)
-                return _address(str(headers.get("To") or ""))
+                return BytesHeaderParser(policy=mail.policy.compat32).parsebytes(text)
     return None
+
+
+def _original_recipient(message: Message) -> str | None:
+    returned = _returned(message)
+    return _address(str(returned.get("To") or "")) if returned is not None else None
 
 
 def _feedback(message: Message) -> list[tuple[str, Verdict]]:
@@ -274,6 +287,43 @@ def read_report(raw: bytes) -> list[tuple[str, Verdict]] | None:
     if kind == "feedback-report":
         return _feedback(message)
     return None
+
+
+def _failed(message: Message) -> bool:
+    """Whether a bounce report says a delivery failed for good, whatever its code."""
+    for part in message.walk():
+        if part.get_content_type() == "message/delivery-status":
+            return any(
+                str(block.get("Action") or "").strip().lower() == "failed"
+                for block in _fields(part)[1:]
+            )
+    return False
+
+
+def _complained(message: Message) -> bool:
+    for part in message.walk():
+        if part.get_content_type() == "message/feedback-report":
+            blocks = _fields(part)
+            kind = str(blocks[0].get("Feedback-Type") or "") if blocks else ""
+            return kind.strip().lower() in COMPLAINTS
+    return False
+
+
+def outcome(raw: bytes) -> tuple[str, Outcome] | None:
+    """What a report says became of the message it returns, by that message's
+    Message-ID: it bounced, or a person marked it as spam. None for any other."""
+    message = mail.message_from_bytes(raw, policy=mail.policy.compat32)
+    kind = _report_type(message)
+    said: Outcome | None = None
+    if kind == "delivery-status" and _failed(message):
+        said = "bounced"
+    elif kind == "feedback-report" and _complained(message):
+        said = "complained"
+    returned = _returned(message) if said is not None else None
+    if said is None or returned is None:
+        return None
+    message_id = " ".join(str(returned.get("Message-ID") or "").split())
+    return (message_id, said) if message_id else None
 
 
 def is_report(content_type: str) -> bool:

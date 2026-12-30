@@ -17,6 +17,7 @@ EMAILS: dict[str, email.Template] = {
         subject="$name replied to your comment on $title",
         text="$name replied to your comment on $title.\n\nRead it: $link\n",
         html='<p>$name replied to your comment on $title.</p><p><a href="$link">Read the reply</a></p>',
+        label="Reply to a member's comment",
     ),
     "comments.guest_confirm": email.Template(
         subject="Confirm to get replies from $site_name",
@@ -32,6 +33,7 @@ EMAILS: dict[str, email.Template] = {
             '<p><a href="$link">Confirm your address</a></p>'
             "<p>If it wasn't you, ignore this email and nothing more will be sent.</p>"
         ),
+        label="Guest's confirmation for replies",
     ),
     "comments.guest_reply": email.Template(
         subject="$name replied to your comment on $title",
@@ -44,5 +46,6 @@ EMAILS: dict[str, email.Template] = {
             '<p><a href="$link">Read the reply</a></p>'
             '<p><a href="$unsubscribe">Stop these emails</a></p>'
         ),
+        label="Reply to a guest's comment",
     ),
 }

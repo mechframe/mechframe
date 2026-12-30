@@ -27,7 +27,8 @@ anonymise a person's notes. Its notes are what another module may point at
 Its things, `probe.thing`, are locked (hook 9, `GRANTS`): `GET /api/probe/things/{id}`
 opens for whoever `PUT /api/probe/things/{id}/grants` named by account or by address, an owner
 too; `GET /api/probe/previews/{thing}` also for a holder of `kernel.settings.manage`. The id
-`explode` makes its source raise. Their table, `probe_note`, lives on a metadata of its own (`TABLES`), which
+`explode` makes its source raise. It hears what becomes of each email (hook 14, `WATCH`),
+kept in `HEARD_MAIL`, and raises after for an address that starts with `explode`. Their table, `probe_note`, lives on a metadata of its own (`TABLES`), which
 the test support makes when its app starts, so the migrations never see it.
 """
 
@@ -61,6 +62,7 @@ from kernel import (
     attention,
     bot,
     clock,
+    email,
     entitlements,
     jobs,
     lifecycle,
@@ -645,6 +647,37 @@ async def settle(db: AsyncSession, copied_at: datetime) -> list[str]:
     return [f"The probe holds {notes} notes from a copy made at {copied_at.isoformat()}."]
 
 
+# --- hook 14, what became of each email -------------------------------------------------------
+
+#: What `WATCH` heard, in order, since the last reset (`GET /api/_test/watched`).
+HEARD_MAIL: list[dict[str, Any]] = []
+
+
+class Hears(email.Watch):
+    """Remembers every word it's told, then raises for an address that asks for it."""
+
+    def _heard(self, what: str, to: str, **said: Any) -> None:
+        HEARD_MAIL.append({"what": what, "to": to, **said})
+        if to.startswith("explode"):
+            raise ProbeFailure
+
+    async def queued(self, db: AsyncSession, message: email.Message) -> None:
+        self._heard("queued", message.to, id=str(message.id), kind=message.kind)
+
+    async def ended(self, db: AsyncSession, message: email.Message, ended: email.Ended) -> None:
+        self._heard(
+            "ended",
+            message.to,
+            id=str(message.id),
+            kind=message.kind,
+            state=ended.state,
+            tries=ended.tries,
+            reason=ended.reason,
+        )
+
+
+WATCH = Hears()
+
 # --- hook 8, dashboard cards ----------------------------------------------------------------
 
 #: Who sees the probe's step and item: an admin, not an editor.
@@ -743,6 +776,7 @@ MODULES = (
         export_user_data=export_user_data,
         delete_user_data=delete_user_data,
         settle=settle,
+        mail_watch=WATCH,
         attention=ATTENTION,
         setup=SETUP,
     ),

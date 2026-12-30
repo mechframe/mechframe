@@ -475,6 +475,7 @@ async def _shown(db: AsyncSession, row: Comment, ref: refs.Ref | None = None) ->
             "List-Unsubscribe": f"<{one_click}>",
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         },
+        kind="comments.guest_reply",
     )
 
 
@@ -490,7 +491,14 @@ async def _ask_to_confirm(db: AsyncSession, guest_id: uuid.UUID) -> None:
     token = secrets.token_urlsafe(32)
     guest.token_hash, guest.token_sealed, guest.asked_at = _hash(token), crypto.seal(token), now
     rendered = email.render("comments.guest_confirm", {"link": _link(CONFIRM_PAGE, token)})
-    await email.queue_message(db, guest.email, rendered.subject, rendered.text, rendered.html)
+    await email.queue_message(
+        db,
+        guest.email,
+        rendered.subject,
+        rendered.text,
+        rendered.html,
+        kind="comments.guest_confirm",
+    )
 
 
 async def _by_token(db: AsyncSession, token: str) -> Guest:
