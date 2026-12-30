@@ -129,8 +129,8 @@ class Recipe:
     #: saves it whole, the first time too, and deletes it, and its list reads it.
     place: str | None = None
     #: How it goes on the site, to be deleted there: `<list>/<id>/publish`, or a save of `shown`;
-    #: None for one that isn't: a song has no draft of its own, and only a draft of a dish is
-    #: deleted. Their modules' own tests have the rest.
+    #: None for one that isn't: a song has no draft of its own, and only a draft of a dish, a
+    #: panel or a picker is deleted. Their modules' own tests have the rest.
     shows: Literal["publish", "shown"] | None = "publish"
     #: Fields of its answer, at any depth, that a restored thing may read otherwise.
     also_moves: frozenset[str] = field(default_factory=frozenset)
@@ -481,6 +481,36 @@ async def _picker_changed(things: Things, now: Fields) -> Fields:
     }
 
 
+async def _panel(things: Things) -> Fields:
+    return {"about": await things.file()}
+
+
+async def _panel_filled(things: Things, now: Fields) -> Fields:
+    return {
+        "serving": "1 slice (55 g)",
+        "sources": [
+            {
+                "kind": "lab",
+                "name": "Acme Labs, report 12",
+                "url": "https://labs.example/12",
+                "date": "2026-11-30",
+            }
+        ],
+        "values": {
+            "calories": {"amount": 231.4, "estimated": False},
+            "total_fat": {"amount": 12.345, "estimated": True},
+        },
+    }
+
+
+async def _panel_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "serving": "1 bar (40 g)",
+        "sources": [{"kind": "database", "name": "USDA FoodData Central"}],
+        "values": {"calories": {"amount": 200, "estimated": True}},
+    }
+
+
 RECIPES: dict[str, Recipe] = {
     "blog.post": Recipe(list="/api/blog/admin/posts", made=_post, changed=_post_changed),
     "dishes.dish": Recipe(
@@ -511,6 +541,13 @@ RECIPES: dict[str, Recipe] = {
         made=_episode,
         changed=_episode_changed,
         also_moves=frozenset({"path"}),  # none while it's a draft
+    ),
+    "nutrition-facts.panel": Recipe(
+        list="/api/nutrition-facts/admin/panels",
+        made=_panel,
+        filled=_panel_filled,
+        changed=_panel_changed,
+        shows=None,
     ),
     "pages.page": Recipe(list="/api/pages/admin/pages", made=_page, changed=_page_changed),
     "portfolio.piece": Recipe(

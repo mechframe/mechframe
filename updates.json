@@ -88,6 +88,13 @@
       "version": "0.1.2",
       "touches": ["design"],
       "says": "A swap picker's editor gains a History button, with earlier versions to look at and bring back. On a picker that's on the site, only someone who may put pickers live can bring one back, and a choice linked to a dish may ask for another look at its allergen line. A deleted picker waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
+    },
+    {
+      "id": "2026-12-30-nutrition-facts-versions-and-trash",
+      "module": "nutrition-facts",
+      "version": "0.1.1",
+      "touches": ["design"],
+      "says": "A nutrition panel's editor gains a History button, with earlier versions to look at and bring back. On a panel that's on the site, only someone who may put panels live can bring one back, and it then asks for another look at the numbers. A deleted panel waits 30 days in Trash, with Undo in the note, and its delete dialog says so."
     }
   ]
 }

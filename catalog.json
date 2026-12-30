@@ -390,7 +390,7 @@
     {
       "id": "nutrition-facts",
       "name": "Nutrition facts",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "category": "content",
       "summary": "What's in one serving, in the US label's format: typed in, rounded for visitors, each source and estimate marked.",
@@ -405,7 +405,7 @@
         "The site's visitors expect another country's format (per 100 g, kilojoules, salt)"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.12",
+        "kernel": "^0.1.0-dev.15",
         "modules": {}
       },
       "conflicts": []

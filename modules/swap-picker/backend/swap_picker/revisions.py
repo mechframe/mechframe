@@ -18,8 +18,10 @@ on the site it's flagged until someone looks, and a draft is read as it's put
 live.
 
 **Out of the trash,** a picker is a draft, back in its place with its id and its
-choices with theirs. A place with a new picker keeps that one: this one waits in
-the trash. Only a draft is ever deleted.
+choices with theirs, each still what it was on the site unless that's deleted: a
+thing whose module is only off is kept, as in a picker that was never deleted. A
+place with a new picker keeps that one: this one waits in the trash. Only a
+draft is ever deleted.
 
 **Let go,** its photos are free.
 """
@@ -104,11 +106,15 @@ def _still(
 
 
 async def _as_they_can(
-    db: AsyncSession, choices: Sequence[Mapping[str, Any]], today: Sequence[Mapping[str, Any]] = ()
+    db: AsyncSession,
+    choices: Sequence[Mapping[str, Any]],
+    today: Sequence[Mapping[str, Any]] | None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """The choices as they can come now, and the words for what can't. What a
     choice of `today`'s has is kept as it is, there or not, and where something
-    can't come, the same choice's of today stands in for it."""
+    can't come, the same choice's of today stands in for it. None for a picker
+    out of the trash, whose choices keep a thing whose module is only off."""
+    deleted, today = today is None, today or ()
     library = await _images(db, choices)
     things = {thing for each in choices if (thing := _thing(each["about"])) is not None}
     found = await service.things_of(db, things)
@@ -129,7 +135,8 @@ async def _as_they_can(
             left.append(f"the color of {each['name']}")
             kept["color"] = mine.get("color")
         thing = _thing(each["about"])
-        if thing and thing not in linked and not isinstance(found[thing], refs.Ref):
+        there = thing is None or thing in linked or isinstance(found[thing], refs.Ref)
+        if not there and not (deleted and thing and found[thing] is service.OFF):
             left.append(f"what {each['name']} is on this site")
             kept["about"] = mine.get("about")
         out.append(kept)
@@ -269,7 +276,7 @@ class Pickers(revisions.Source):
         place = aside["place"]
         if await service.at(db, place) is not None:
             raise _taken(place)
-        choices, left = await _as_they_can(db, values.get("choices") or [])
+        choices, left = await _as_they_can(db, values.get("choices") or [], None)
         picker = Picker(
             id=id,
             place=place,

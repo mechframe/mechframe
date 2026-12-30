@@ -21,6 +21,9 @@ reading flags it again.
 
 **Putting one live, and changing one that is, take `PUBLISH`.** Either
 permission takes one down.
+
+**Every save of a panel is kept** (`revisions.py`, the kernel's hook 15), and a
+deleted one waits in the trash for 30 days.
 """
 
 from __future__ import annotations
@@ -35,7 +38,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, clock, lifecycle, refs
+from kernel import Problem, audit, clock, lifecycle, refs, revisions
 from nutrition_facts import options
 from nutrition_facts.models import Panel
 from nutrition_facts.nutrients import BY_KEY, NUTRIENTS, percent, printed
@@ -162,7 +165,7 @@ async def things_of(db: AsyncSession, things: Iterable[Thing]) -> dict[Thing, Fo
     return out
 
 
-def _thing(panel: Panel) -> Thing:
+def thing_of(panel: Panel) -> Thing:
     return panel.about_type, panel.about_id
 
 
@@ -319,7 +322,7 @@ def _summary(panel: Panel, found: Found) -> dict[str, Any]:
 
 async def one(db: AsyncSession, panel: Panel) -> dict[str, Any]:
     """The panel as its editor shows it."""
-    found = (await things_of(db, [_thing(panel)]))[_thing(panel)]
+    found = (await things_of(db, [thing_of(panel)]))[thing_of(panel)]
     return {
         **_summary(panel, found),
         "serving": panel.serving,
@@ -343,8 +346,8 @@ async def every(
     if kind is not None:
         statement = statement.where(Panel.about_type == kind)
     panels = list(await db.scalars(statement.order_by(Panel.id)))
-    things = await things_of(db, [_thing(panel) for panel in panels])
-    found = [_summary(panel, things[_thing(panel)]) for panel in panels]
+    things = await things_of(db, [thing_of(panel) for panel in panels])
+    found = [_summary(panel, things[thing_of(panel)]) for panel in panels]
     words = (q or "").strip().casefold()
     if words:
         found = [each for each in found if words in (each["about"]["title"] or "").casefold()]
@@ -361,9 +364,9 @@ async def every(
 async def to_look_at(db: AsyncSession) -> tuple[int, int]:
     """The live panels whose thing has changed since, and those whose thing is gone."""
     panels = list(await db.scalars(select(Panel).where(lifecycle.visible(Panel))))
-    things = await things_of(db, [_thing(panel) for panel in panels])
-    changed = sum(needs_look(panel, things[_thing(panel)]) for panel in panels)
-    return changed, sum(things[_thing(panel)] is None for panel in panels)
+    things = await things_of(db, [thing_of(panel) for panel in panels])
+    changed = sum(needs_look(panel, things[thing_of(panel)]) for panel in panels)
+    return changed, sum(things[thing_of(panel)] is None for panel in panels)
 
 
 # --- changing --------------------------------------------------------------------------------
@@ -380,6 +383,30 @@ def _exists(panel_id: uuid.UUID | None) -> Problem:
     )
 
 
+async def added(db: AsyncSession, panel: Panel) -> None:
+    """The panel in the table; 409 `nutrition-facts.exists` when what it's for
+    has one, and 422 on a site that holds all it may."""
+    has = await db.scalar(
+        select(Panel.id).where(
+            Panel.about_type == panel.about_type, Panel.about_id == panel.about_id
+        )
+    )
+    if has is not None:
+        raise _exists(has)
+    if (await db.scalar(select(func.count()).select_from(Panel)) or 0) >= MAX_PANELS:
+        raise invalid(
+            "about", "nutrition-facts.too_many", f"A site holds {MAX_PANELS} panels at most."
+        )
+    try:
+        async with db.begin_nested():
+            db.add(panel)
+            await db.flush()
+    except IntegrityError as error:
+        if ABOUT_CONSTRAINT in str(error.orig):  # someone added it meanwhile
+            raise _exists(None) from None
+        raise
+
+
 async def create(db: AsyncSession, about: Mapping[str, str], *, by: uuid.UUID) -> Panel:
     """A draft for `about`; 409 `nutrition-facts.exists` when it has one."""
     kind, ident = about["type"], uuid_of(about["id"], "about")
@@ -387,13 +414,6 @@ async def create(db: AsyncSession, about: Mapping[str, str], *, by: uuid.UUID) -
         raise _not_allowed("about", kind)
     if (await things_of(db, [(kind, ident)]))[(kind, ident)] is None:
         raise invalid("about", "nutrition-facts.about_not_found", "That isn't there any more.")
-    has = await db.scalar(select(Panel.id).where(Panel.about_type == kind, Panel.about_id == ident))
-    if has is not None:
-        raise _exists(has)
-    if (await db.scalar(select(func.count()).select_from(Panel)) or 0) >= MAX_PANELS:
-        raise invalid(
-            "about", "nutrition-facts.too_many", f"A site holds {MAX_PANELS} panels at most."
-        )
     now = clock.now()
     panel = Panel(
         id=uuid.uuid4(),
@@ -406,14 +426,8 @@ async def create(db: AsyncSession, about: Mapping[str, str], *, by: uuid.UUID) -
         created_at=now,
         updated_at=now,
     )
-    db.add(panel)
-    try:
-        async with db.begin_nested():
-            await db.flush()
-    except IntegrityError as error:
-        if ABOUT_CONSTRAINT in str(error.orig):  # someone added it meanwhile
-            raise _exists(None) from None
-        raise
+    await added(db, panel)
+    await revisions.keep(db, CONTENT_TYPE, panel.id, by=by)
     audit.record(db, "nutrition-facts.panel.created", actor=by, target=(CONTENT_TYPE, panel.id))
     return panel
 
@@ -475,7 +489,7 @@ def _not_ready(lacks: Sequence[str]) -> Problem:
 
 async def _still_ready(db: AsyncSession, panel: Panel, among: Container[str] | None = None) -> None:
     """422 while it lacks what a panel on the site needs; with `among`, only for those."""
-    lacks = missing(panel, (await things_of(db, [_thing(panel)]))[_thing(panel)])
+    lacks = missing(panel, (await things_of(db, [thing_of(panel)]))[thing_of(panel)])
     if among is not None:
         lacks = [each for each in lacks if each in among]
     if lacks:
@@ -516,6 +530,7 @@ async def change(
             "This panel is on the site. Take it down to change it, "
             "or ask someone who may put one live.",
         )
+    await revisions.before(db, CONTENT_TYPE, panel.id)
     changed: list[str] = []
     if fields.get("serving") is not None and fields["serving"] != panel.serving:
         panel.serving = fields["serving"]
@@ -539,6 +554,7 @@ async def change(
     panel.version += 1
     panel.updated_at = clock.now()
     await db.flush()
+    await revisions.keep(db, CONTENT_TYPE, panel.id, by=by)
     audit.record(
         db,
         "nutrition-facts.panel.changed",
@@ -598,11 +614,13 @@ async def unpublish(db: AsyncSession, panel_id: uuid.UUID, *, by: uuid.UUID) -> 
 
 
 async def remove(db: AsyncSession, panel_id: uuid.UUID, *, by: uuid.UUID) -> None:
-    """A draft gone; 409 `nutrition-facts.live` for one on the site."""
+    """A draft into the trash (`revisions.py`); 409 `nutrition-facts.live` for
+    one on the site."""
     panel = await get(db, panel_id, lock=True)
     if panel.status == lifecycle.PUBLISHED:
         raise Problem("nutrition-facts.live", 409, "This panel is on the site. Take it down first.")
     details = {"about": f"{panel.about_type}:{panel.about_id}"}
+    await revisions.trash(db, CONTENT_TYPE, panel_id, by=by)
     await db.delete(panel)
     await db.flush()
     audit.record(

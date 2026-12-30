@@ -396,6 +396,21 @@ async def test_restored_without_what_the_site_no_longer_has(
     assert (oat["held"], oat["about"]) == (None, None)
 
 
+async def test_restored_while_its_dishs_module_is_off_it_keeps_the_dish(
+    db: AsyncSession, place: str, pantry: Pantry
+) -> None:
+    ana = await _editor(db)
+    tart = pantry.dishes.add("Oat tart")
+    picker = await _save(db, place, ana, body({**OAT, "about": dish(tart)}, RYE))
+    held = await _delete(db, ana, picker)
+    pantry.off()
+    _row, _source, restored = await revisions.restore(db, ana, held)
+    await db.commit()
+    assert list(restored.left_out) == []
+    oat, _rye = (await service.one(db, await service.get(db, place)))["choices"]
+    assert (oat["about"]["id"], oat["about"]["title"]) == (str(tart), None)
+
+
 async def test_deleted_forever_its_photos_are_free(db: AsyncSession, place: str) -> None:
     ana = await _editor(db)
     image = await make_image(db)

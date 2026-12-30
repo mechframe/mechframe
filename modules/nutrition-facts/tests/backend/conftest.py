@@ -1,6 +1,6 @@
 """The backend tests' own fixtures: the kernel's registries hold
-nutrition-facts' type, as an app with the module on does, for tests that call
-the service without an app; and a made-up `pantry` module gives things for a
+nutrition-facts' type and its versions, as an app with the module on does, for
+tests that call the service without an app; and a made-up `pantry` module gives things for a
 panel to be for, dishes and jars, so these tests need no other module
 (episodes')."""
 
@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import audit, lifecycle, options, refs, server_copy
+from kernel import audit, lifecycle, options, refs, revisions, server_copy
 from kernel.modules import InstalledModule, Manifest
 from kernel.settings import settings
 
@@ -107,7 +107,10 @@ def site_options() -> Iterator[Any]:
 @pytest.fixture(autouse=True)
 def nutrition_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     from nutrition_facts.lifecycle import PUBLISHABLE
+    from nutrition_facts.revisions import REVISIONS
 
     monkeypatch.setattr(audit, "_owners", audit._owners | {"nutrition-facts"})
     monkeypatch.setattr(lifecycle, "_publishable", {"nutrition-facts.panel": PUBLISHABLE[0]})
+    monkeypatch.setattr(revisions, "_sources", {"nutrition-facts.panel": REVISIONS[0]})
+    monkeypatch.setattr(revisions, "_switches", None)
     monkeypatch.setitem(settings.models, server_copy.SECTION, server_copy.SiteSettings)
