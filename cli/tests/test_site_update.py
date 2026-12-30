@@ -308,6 +308,54 @@ def test_a_workflow_the_site_already_has_is_changed_by_hand_too(
     assert "GitHub doesn't let a workflow change those" in issue.says
 
 
+def test_a_file_both_changed_in_places_apart_goes_by_itself(
+    site: Path, repo: Path, issue: Issue
+) -> None:
+    lines = "one\ntwo\nthree\nfour\nfive\n"
+    write(repo / "templates/site/web/package.json", lines)
+    upgrade.run(site, (upgrade.ALL,), root=repo, ref=commit(repo, "five lines"))
+    write(site / "web/package.json", lines.replace("one", "ours"))
+    commit(site, "the site's own")
+    git(site, "push", "-q", "origin", "main")
+    write(repo / "templates/site/web/package.json", lines.replace("five", "theirs"))
+    commit(repo, "the template's")
+    found = take(site, repo, issue)
+    assert (found.go, issue.state) == (True, "")
+    joined = git(site, "show", f"{found.commit}:web/package.json")
+    assert joined == "ours\ntwo\nthree\nfour\ntheirs"
+
+
+def test_a_document_both_changed_stays_the_sites_and_holds_nothing_up(
+    site: Path, repo: Path, issue: Issue, update: Callable[..., str]
+) -> None:
+    write(site / "README.md", "# Our own words\n")
+    commit(site, "the site's own")
+    git(site, "push", "-q", "origin", "main")
+    write(repo / "templates/site/README.md", "# MechFrame's new words\n")
+    update()
+    found = take(site, repo, issue)
+    assert (found.go, issue.state) == (True, "")
+    assert git(site, "show", f"{found.commit}:README.md") == "# Our own words"
+    said = git(site, "log", "-1", "--format=%B", found.commit)
+    assert "**Kept as this site has it,** though MechFrame's copy changed too: README.md." in said
+
+
+def test_a_document_isnt_what_an_update_taken_by_hand_waits_for(
+    site: Path, repo: Path, issue: Issue
+) -> None:
+    write(site / "README.md", "# Our own words\n")
+    write(site / SITE_KERNEL_FILE, "SESSIONS = 'ours'\n")
+    commit(site, "the site's own")
+    write(repo / "templates/site/README.md", "# MechFrame's new words\n")
+    write(repo / KERNEL_FILE, "SESSIONS = 2\n")
+    commit(repo, "both")
+    assert not take(site, repo, issue).go
+    assert issue.state == "hand"
+    assert f"both changed a file, so the two have to be merged by hand: {SITE_KERNEL_FILE}." in (
+        issue.says
+    )
+
+
 def test_an_upgrade_that_is_refused_is_taken_by_hand(site: Path, repo: Path, issue: Issue) -> None:
     change(repo, "fixture-pins", requires={"kernel": ">=99.0", "modules": {}})
     commit(repo, "needs a kernel nobody has")
@@ -639,7 +687,18 @@ def test_a_copy_is_waited_for_until_the_host_lists_it(railway: Callable[..., Pat
 @needs_sh
 @pytest.mark.parametrize(
     ("body", "says"),
-    [("echo 'Not allowed' >&2; exit 1", "Not allowed"), ("echo '[]'", "never listed one")],
+    [
+        ("echo 'Not allowed' >&2; exit 1", "copy the database: Not allowed$"),
+        # Asked for JSON, Railway's CLI says what went wrong in JSON too, where the answer goes.
+        (
+            """echo '{"code":"X","error":"Not allowed.","hint":"Ask the owner."}'; exit 1""",
+            r"copy the database: Not allowed\. Ask the owner\.$",
+        ),
+        ("""echo '{"error":"Not allowed.","hint":null}'; exit 1""", r"database: Not allowed\.$"),
+        ("echo 'Not JSON'; exit 1", "copy the database: Not JSON$"),
+        ("exit 3", "copy the database: it stopped with 3 and gave no reason"),
+        ("echo '[]'", "never listed one"),
+    ],
 )
 def test_a_copy_that_isnt_made_stops_it(railway: Callable[..., Path], body: str, says: str) -> None:
     railway(body)

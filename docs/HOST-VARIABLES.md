@@ -223,7 +223,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `autoplay_next` | bool | `true` | Play the next track in the queue when one ends |
 | `count_after_seconds` | int | `30` | Seconds really heard before a play counts, from 5 to 120 (or the whole of a shorter track) |
 
-### `backups` 0.1.1 (experimental)
+### `backups` 0.1.2 (experimental)
 
 Copies the database and files to a second store each night, encrypted, and tests every week that they restore.
 
@@ -293,7 +293,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.5 (stable)
+### `community` 0.4.6 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -312,7 +312,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `member_badge` | string | `Fan` | The badge of a member who holds none of those roles |
 | `direct_messages` | bool | `true` | Members can message each other; off, the inbox leaves the page and its conversations are kept |
 
-### `contact` 0.1.2 (experimental)
+### `contact` 0.1.3 (experimental)
 
 The site's contact form, and an Inbox where its people read each message, reply from their own email and set spam aside.
 
@@ -349,7 +349,7 @@ Dishes with their parts, versions and allergens, private until signed off; no am
 
 No host variables of its own.
 
-### `downloads` 0.1.10 (experimental)
+### `downloads` 0.1.11 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 
@@ -496,7 +496,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.11 (experimental)
+### `shop` 0.1.12 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

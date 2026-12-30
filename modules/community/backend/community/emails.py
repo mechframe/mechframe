@@ -15,15 +15,18 @@ EMAILS: dict[str, email.Template] = {
         subject="$name replied to you in #$channel",
         text="$name replied to you in #$channel.\n\nRead it: $link\n",
         html='<p>$name replied to you in #$channel.</p><p><a href="$link">Read the reply</a></p>',
+        label="Reply in a channel",
     ),
     "community.mention": email.Template(
         subject="$name mentioned you in #$channel",
         text="$name mentioned you in #$channel.\n\nRead it: $link\n",
         html='<p>$name mentioned you in #$channel.</p><p><a href="$link">Read it</a></p>',
+        label="Mention in a channel",
     ),
     "community.dm": email.Template(
         subject="$name sent you a message",
         text="$name sent you a message.\n\nRead it: $link\n",
         html='<p>$name sent you a message.</p><p><a href="$link">Read the message</a></p>',
+        label="New direct message",
     ),
 }

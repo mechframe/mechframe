@@ -35,6 +35,7 @@ EMAILS: dict[str, email.Template] = {
             '<p><a href="$link">See your order</a></p>'
             '<p style="white-space: pre-line">$seller\n$seller_address\n$policies</p>'
         ),
+        label="Order receipt",
     ),
     "shop.shipped": email.Template(
         subject="Order $number is on its way",
@@ -50,6 +51,7 @@ EMAILS: dict[str, email.Template] = {
             "<p>$tracking</p>"
             '<p><a href="$link">See your order</a></p>'
         ),
+        label="Order on its way",
     ),
     "shop.order_paid": email.Template(
         subject="Order $number was paid",
@@ -58,5 +60,6 @@ EMAILS: dict[str, email.Template] = {
             "<p>Order $number was paid: $total, from $buyer.</p><p>$what</p>"
             '<p><a href="$link">Open the order</a></p>'
         ),
+        label="New order, for staff",
     ),
 }

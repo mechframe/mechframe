@@ -189,7 +189,7 @@
       "goal": "docs/plans/module-roadmap.md",
       "items": [
         {"name": "backups", "status": "done", "prs": [335, 338, 339], "decisions": ["0126", "0127"], "note": "Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390"},
-        {"name": "mail-log", "status": "review", "prs": [343, 344], "decisions": ["0128"], "note": "Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390"},
+        {"name": "mail-log", "status": "done", "prs": [343, 344], "decisions": ["0128"], "note": "Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390"},
         {"name": "revisions", "status": "todo"}
       ]
     },
@@ -373,7 +373,7 @@
       "items": [
         {"name": "provenance-scan and quality-gate", "status": "todo", "note": "During v1 extraction"},
         {"name": "visual-regression and catalog-site", "status": "todo", "note": "After wave 1"},
-        {"name": "Sites take updates by themselves, a test site first (fleet's first half)", "status": "review", "prs": [341], "decisions": ["0129", "0130", "0131", "0132"], "note": "The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add, then a site's own nightly update, which goes back by itself when its pages stop answering. and the branch released, what a test site ran well for a day. Left: the tries on the test site"},
+        {"name": "Sites take updates by themselves, a test site first (fleet's first half)", "status": "review", "prs": [341, 345], "decisions": ["0129", "0130", "0131", "0132", "0133"], "note": "The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add, then a site's own nightly update, which goes back by itself when its pages stop answering, and the branch released, what a test site ran well for a day. Then what a dry run on a real site found: two changes to one file in places apart are joined (decision 0133). Left: the tries on the test site"},
         {"name": "theme-generator, and the rest of fleet", "status": "todo", "note": "Wave 3a"},
         {"name": "platform-bridge", "status": "todo", "note": "After wave 5"}
       ]

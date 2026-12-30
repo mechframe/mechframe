@@ -14,6 +14,13 @@
       "says": "A test site's health check can say which MechFrame it runs. It's off unless it's turned on."
     },
     {
+      "id": "2026-12-30-shop-email-names",
+      "module": "shop",
+      "version": "0.1.12",
+      "touches": [],
+      "says": "On a site with the Email log, the shop's emails are listed by name, such as Order receipt. The emails themselves are the same."
+    },
+    {
       "id": "2026-12-30-beat-store-pages",
       "module": "licensing",
       "version": "0.1.3",

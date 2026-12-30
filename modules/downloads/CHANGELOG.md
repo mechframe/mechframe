@@ -1,5 +1,9 @@
 # Changelog: downloads
 
+## 0.1.11
+
+- Added: its two emails carry names for staff, shown by a site's Email log: Download links, and Download links, by email only (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.
+
 ## 0.1.10
 
 - Added: closing or reloading the tab while Add a file is sending one gets the browser's own question, on any of the site's pages, as an upload in Media and Music does (the owner, 2026-12-25). Until now the tab closed without a word, and up to 2 GiB on its way was lost. A file the bucket already has isn't asked about, as it's kept either way.
