@@ -1,0 +1,9 @@
+# What `mechframe mcp` needs besides the CLI, as people edit it (decision 0145). requirements-mcp.txt
+# is made from this file as requirements-dev.txt is from requirements-dev.in, held to its pins.
+# Its own file, since `mechframe new` copies the other two into every site and no site runs the
+# server. Install on top of them:
+#   python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt
+-c requirements.txt
+-c requirements-dev.txt
+mcp>=2.4,<3  # the Model Context Protocol, from its own project; MIT
+jsonschema>=4.23  # what the CLI itself imports

@@ -3,10 +3,11 @@ K5 contract §2 and §4 item 4; decision 0050).
 
 `add` runs SPEC 12's steps 1 to 5. It checks the module against the lock (its
 `requires` and `conflicts`, the kernel's version, settings no one else sets)
-and writes nothing on a refusal. Then it copies the module, writes both
-registries, its settings into `.env.example` and `.railway/railway.ts`, and
-its version and hashes into the lock. It prints steps 6 and 7 (migrations,
-tests) for the site's own Python to run.
+and writes nothing on a refusal. A module it requires that the site doesn't
+have comes in with it, first, checked the same way (decision 0145). Then it
+copies them, writes both registries, their settings into `.env.example` and
+`.railway/railway.ts`, and their versions and hashes into the lock. It prints
+steps 6 and 7 (migrations, tests) for the site's own Python to run.
 
 `remove` refuses while another module requires its module. It removes the
 module's code (its backend package with its manifest, and its web folder),
@@ -14,6 +15,8 @@ its registry entries and its lock entry, and comments its settings out. It
 keeps the module's tables and, so the database's version stays known to
 Alembic, its migrations in `backend/migrations/<id>/`; its `railway.ts`
 lines stay too, so an apply keeps what the owner typed into Railway.
+
+`--dry-run` makes every check, says what it would do and writes nothing.
 
 Each runs whole or not at all: a failure half-way puts every file back. A run
 holds the site by `.mechframe-busy` from its first read to its last write,
@@ -25,14 +28,14 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from mechframe import layout, lock, ranges, registries, settings
+from mechframe import layout, lock, ranges, registries, settings, steps
 from mechframe.hashes import digest
 from mechframe.source import ROOT, load_json, module_dirs, module_manifest, package, schema_problems
 
@@ -114,6 +117,8 @@ class Added:
     files: int
     settings: list[dict[str, Any]]
     migrations: bool
+    #: False on a dry run
+    wrote: bool = True
 
 
 @dataclass(frozen=True)
@@ -125,6 +130,8 @@ class Removed:
     added: list[str]
     migrations: bool
     railway: list[str]
+    #: False on a dry run
+    wrote: bool = True
 
 
 def _lock(site: Path, root: Path) -> dict[str, Any]:
@@ -192,39 +199,82 @@ def site_text(site: Path, relative: str) -> tuple[str, str]:
     return raw.replace("\r\n", "\n"), ending
 
 
-def _plan_add(site: Path, data: dict[str, Any], module_id: str, root: Path) -> dict[str, Any]:
-    """Every refusal `add` makes, before it writes anything."""
+def _order(module_id: str, installed: Iterable[str], root: Path) -> list[str]:
+    """The module and every one it needs that the site doesn't have, each after those it needs."""
+    have = set(installed)
+    ordered: list[str] = []
+
+    def visit(each: str, path: tuple[str, ...]) -> None:
+        if each in have or each in ordered:
+            return
+        if each in path:
+            raise Refused(f"These require each other in a loop: {' -> '.join([*path, each])}.")
+        try:
+            needs = checked_manifest(each, root)["requires"].get("modules", {})
+        except Refused as refusal:
+            raise Refused(f"{path[-1]} needs {each}. {refusal}" if path else str(refusal)) from None
+        for other in sorted(needs):
+            visit(other, (*path, each))
+        ordered.append(each)
+
+    visit(module_id, ())
+    return ordered
+
+
+def _plan_add(site: Path, data: dict[str, Any], module_id: str, root: Path) -> list[dict[str, Any]]:
+    """The manifests of what `add` brings, in the order it brings them. Every refusal it makes
+    is made here, before it writes anything."""
     installed = data["modules"]
     if module_id in installed:
         raise Refused(
             f"{module_id} {installed[module_id]['version']} is in the site already. "
             f"`mechframe upgrade {module_id}` takes its newer copy."
         )
-    manifest = checked_manifest(module_id, root)
-    needs = manifest["requires"]
+    # The site as it would be: each module coming in is checked against those before it too.
+    have = {each: entry["version"] for each, entry in installed.items()}
+    manifests = {each: site_manifest(site, each) for each in installed}
     kernel = data["kernel"]["version"]
+    env, _ = site_text(site, settings.ENV)
+    coming: list[dict[str, Any]] = []
+    for each in _order(module_id, installed, root):
+        manifest = checked_manifest(each, root)
+        _fits(site, kernel, manifest, have, manifests, [one["id"] for one in coming], env)
+        coming.append(manifest)
+        have[each] = manifest["version"]
+        manifests[each] = manifest
+    return coming
+
+
+def _fits(
+    site: Path,
+    kernel: str,
+    manifest: dict[str, Any],
+    have: dict[str, str],
+    manifests: dict[str, dict[str, Any]],
+    coming: Iterable[str],
+    env: str,
+) -> None:
+    """Refuses a module that can't join a site holding `have`, `manifests` theirs and `coming`
+    the ones this run brings."""
+    module_id = manifest["id"]
+    needs = manifest["requires"]
     if not _meets(kernel, needs["kernel"], f"{module_id}'s requires.kernel"):
         raise Refused(f"{module_id} needs the kernel {needs['kernel']}; the site's is {kernel}.")
     for other, written in sorted(needs.get("modules", {}).items()):
-        if other not in installed:
-            raise Refused(
-                f"{module_id} needs {other} {written}: run `mechframe add {other}` first."
-            )
-        have = installed[other]["version"]
-        if not _meets(have, written, f"{module_id}'s requires.modules.{other}"):
-            raise Refused(f"{module_id} needs {other} {written}; the site has {other} {have}.")
-    clashes = sorted(set(manifest["conflicts"]) & set(installed))
+        if not _meets(have[other], written, f"{module_id}'s requires.modules.{other}"):
+            whose = "this brings" if other in coming else "the site has"
+            raise Refused(f"{module_id} needs {other} {written}; {whose} {other} {have[other]}.")
+    clashes = sorted(set(manifest["conflicts"]) & set(have))
     clashes += sorted(
         other
-        for other in installed
-        if module_id in site_manifest(site, other).get("conflicts", []) and other not in clashes
+        for other in have
+        if module_id in manifests[other].get("conflicts", []) and other not in clashes
     )
     if clashes:
         raise Refused(f"{module_id} and {', '.join(clashes)} can't be in one site: they conflict.")
-    env, _ = site_text(site, settings.ENV)
     taken = settings.active(env, outside=module_id)
-    for other in installed:
-        taken |= {each["name"] for each in site_manifest(site, other).get("env", [])}
+    for theirs in manifests.values():
+        taken |= {each["name"] for each in theirs.get("env", [])}
     shared = sorted({each["name"] for each in manifest["env"]} & taken)
     if shared:
         raise Refused(f"{module_id} reads {', '.join(shared)}, which the site sets already.")
@@ -236,7 +286,26 @@ def _plan_add(site: Path, data: dict[str, Any], module_id: str, root: Path) -> d
                 f"{each.target} is in the site, but {module_id} isn't in its lock: "
                 "move it away, or put back the lock that had it."
             )
-    return manifest
+
+
+def check_recipe(template: Path, kernel: str, module_ids: Sequence[str], root: Path) -> None:
+    """Refuses what `add` would, for a site not made yet: `module_ids`, each after those it
+    needs, on the `template` alone."""
+    env, _ = site_text(template, settings.ENV)
+    script, _ = site_text(template, settings.RAILWAY)
+    have: dict[str, str] = {}
+    manifests: dict[str, dict[str, Any]] = {}
+    for module_id in module_ids:
+        manifest = checked_manifest(module_id, root)
+        _fits(template, kernel, manifest, have, manifests, have, env)
+        try:
+            env = settings.env_with(env, module_id, manifest["env"])
+            names = [each["name"] for each in manifest["env"]]
+            script = settings.railway_with(script, module_id, names)
+        except settings.SettingsError as error:
+            raise Refused(str(error)) from None
+        have[module_id] = manifest["version"]
+        manifests[module_id] = manifest
 
 
 def _bound(site: Path, module_ids: list[str]) -> list[str]:
@@ -261,46 +330,73 @@ def _write_lock(journal: Journal, site: Path, data: dict[str, Any], root: Path) 
     journal.write(site / lock.NAME, lock.text(data, root).encode("utf-8"))
 
 
-def add(site: Path, module_id: str, *, root: Path = ROOT, today: date | None = None) -> Added:
-    """Add the module to the site. Raises Refused, having written nothing."""
+def add(
+    site: Path,
+    module_id: str,
+    *,
+    root: Path = ROOT,
+    today: date | None = None,
+    dry_run: bool = False,
+) -> list[Added]:
+    """Add the module to the site, after any it needs that the site doesn't have. Raises
+    Refused, having written nothing."""
     with _busy(site):
-        return _add(site, module_id, root, today)
+        return _add(site, module_id, root, today, dry_run)
 
 
-def _add(site: Path, module_id: str, root: Path, today: date | None) -> Added:
+def _add(site: Path, module_id: str, root: Path, today: date | None, dry_run: bool) -> list[Added]:
     data = _lock(site, root)
-    manifest = _plan_add(site, data, module_id, root)
+    manifests = _plan_add(site, data, module_id, root)
     env, env_ending = site_text(site, settings.ENV)
     script, script_ending = site_text(site, settings.RAILWAY)
     try:
-        new_env = settings.env_with(env, module_id, manifest["env"])
-        new_script = settings.railway_with(
-            script, module_id, [each["name"] for each in manifest["env"]]
-        )
+        for manifest in manifests:
+            env = settings.env_with(env, manifest["id"], manifest["env"])
+            names = [each["name"] for each in manifest["env"]]
+            script = settings.railway_with(script, manifest["id"], names)
     except settings.SettingsError as error:
         raise Refused(str(error)) from None
+    coming = {
+        manifest["id"]: layout.files(root, layout.module_copies(manifest["id"]))
+        for manifest in manifests
+    }
+    added = [
+        Added(
+            site,
+            manifest["id"],
+            manifest["version"],
+            len(coming[manifest["id"]]),
+            list(manifest["env"]),
+            any(
+                target.startswith(f"backend/migrations/{manifest['id']}/")
+                for _, target in coming[manifest["id"]]
+            ),
+            wrote=not dry_run,
+        )
+        for manifest in manifests
+    ]
+    if dry_run:
+        return added
     journal = Journal()
     try:
-        copied: dict[str, str] = {}
-        for source, target in layout.files(root, layout.module_copies(module_id)):
-            journal.copy(source, site / target)
-            copied[target] = digest(site / target)
-        data["modules"][module_id] = {
-            "version": manifest["version"],
-            "added": (today or date.today()).isoformat(),
-            "files": dict(sorted(copied.items())),
-        }
+        for each in added:
+            copied: dict[str, str] = {}
+            for source, target in coming[each.id]:
+                journal.copy(source, site / target)
+                copied[target] = digest(site / target)
+            data["modules"][each.id] = {
+                "version": each.version,
+                "added": (today or date.today()).isoformat(),
+                "files": dict(sorted(copied.items())),
+            }
         write_registries(journal, site, sorted(data["modules"]))
-        journal.write(site / settings.ENV, registries.encoded(new_env, env_ending))
-        journal.write(site / settings.RAILWAY, registries.encoded(new_script, script_ending))
+        journal.write(site / settings.ENV, registries.encoded(env, env_ending))
+        journal.write(site / settings.RAILWAY, registries.encoded(script, script_ending))
         _write_lock(journal, site, data, root)
     except BaseException:
         journal.undo()
         raise
-    has_migrations = any(target.startswith(f"backend/migrations/{module_id}/") for target in copied)
-    return Added(
-        site, module_id, manifest["version"], len(copied), list(manifest["env"]), has_migrations
-    )
+    return added
 
 
 def _module_folders(module_id: str) -> list[str]:
@@ -308,13 +404,13 @@ def _module_folders(module_id: str) -> list[str]:
     return [f"backend/modules/{package(module_id)}", f"web/src/modules/{module_id}"]
 
 
-def remove(site: Path, module_id: str, *, root: Path = ROOT) -> Removed:
+def remove(site: Path, module_id: str, *, root: Path = ROOT, dry_run: bool = False) -> Removed:
     """Remove the module from the site, keeping its tables. Raises Refused, having written nothing."""
     with _busy(site):
-        return _remove(site, module_id, root)
+        return _remove(site, module_id, root, dry_run)
 
 
-def _remove(site: Path, module_id: str, root: Path) -> Removed:
+def _remove(site: Path, module_id: str, root: Path, dry_run: bool) -> Removed:
     data = _lock(site, root)
     installed = data["modules"]
     if module_id not in installed:
@@ -359,6 +455,10 @@ def _remove(site: Path, module_id: str, root: Path) -> Removed:
         for name in (each["name"] for each in site_manifest(site, module_id).get("env", []))
         if name in settings.listed(script)
     ]
+    migrations = (site / "backend" / "migrations" / module_id).is_dir()
+    gone = Removed(site, module_id, len(going), edited, added, migrations, kept, wrote=not dry_run)
+    if dry_run:
+        return gone
     journal = Journal()
     try:
         for path in going:
@@ -377,8 +477,7 @@ def _remove(site: Path, module_id: str, root: Path) -> Removed:
     except BaseException:
         journal.undo()
         raise
-    migrations = (site / "backend" / "migrations" / module_id).is_dir()
-    return Removed(site, module_id, len(going), edited, added, migrations, kept)
+    return gone
 
 
 def setting_line(setting: dict[str, Any]) -> str:
@@ -387,34 +486,82 @@ def setting_line(setting: dict[str, Any]) -> str:
     return f"  {setting['name']}{need}: {' '.join(str(setting['description']).split())}"
 
 
-def added_lines(made: Added) -> list[str]:
+def added_next(made: Sequence[Added]) -> list[str]:
+    """Steps 6 and 7 of SPEC 12, for the site's own Python and Node to run."""
+    return [
+        steps.on_the_path(),
+        *(steps.migrate(each.id) for each in made if each.migrations),
+        steps.test_server(),
+        steps.tests(),
+        *steps.in_web("run typecheck", "test", "run build"),
+    ]
+
+
+def added_lines(made: Sequence[Added]) -> list[str]:
     """What `add` prints: steps 4, 6 and 7 of SPEC 12."""
+    asked = made[-1]
+    did = "Added" if asked.wrote else "Would add"
     found = [
-        f"Added {made.id} {made.version} to {made.site}: {made.files} files, both registries, "
-        f"{settings.ENV}, {settings.RAILWAY} and the lock."
+        f"{did} {each.id} {each.version} first, which {asked.id} needs: {each.files} files."
+        for each in made[:-1]
     ]
-    if made.settings:
+    found.append(
+        f"{did} {asked.id} {asked.version} to {asked.site}: {asked.files} files, both "
+        f"registries, {settings.ENV}, {settings.RAILWAY} and the lock."
+    )
+    needed = [setting for each in made for setting in each.settings]
+    if needed:
         found += ["", "Its settings, to set in .env and in Railway's variables:"]
-        found += [setting_line(each) for each in made.settings]
-    found += ["", "Next, in the site's folder:", '  $env:PYTHONPATH = "backend"']
-    if made.migrations:
-        found.append(f"  .venv/Scripts/python.exe -m app.migrations upgrade {made.id}@head")
-    found += [
-        "  .venv/Scripts/python.exe -m pytest backend/tests",
-        "  cd web; npm run typecheck; npm test; cd ..",
-    ]
-    return found
+        found += [setting_line(each) for each in needed]
+    if not asked.wrote:
+        return [*found, "", "Nothing was written."]
+    return [*found, "", "Next, in the site's folder:", *(f"  {each}" for each in added_next(made))]
+
+
+def added_json(made: Sequence[Added]) -> dict[str, Any]:
+    """The run for a program."""
+    return {
+        "site": str(made[-1].site),
+        "id": made[-1].id,
+        "wrote": made[-1].wrote,
+        "added": [
+            {
+                "id": each.id,
+                "version": each.version,
+                "files": each.files,
+                "settings": each.settings,
+                "migrations": each.migrations,
+            }
+            for each in made
+        ],
+        "next": added_next(made),
+    }
+
+
+def removed_json(gone: Removed) -> dict[str, Any]:
+    """The run for a program."""
+    return {
+        "site": str(gone.site),
+        "id": gone.id,
+        "wrote": gone.wrote,
+        "files": gone.files,
+        "edited": gone.edited,
+        "added": gone.added,
+        "keeps_migrations": gone.migrations,
+        "keeps_settings": gone.railway,
+    }
 
 
 def removed_lines(gone: Removed) -> list[str]:
     """What `remove` prints: what went, and what stayed."""
+    did, went = ("Removed", "gone") if gone.wrote else ("Would remove", "going")
     found = [
-        f"Removed {gone.id} from {gone.site}: {gone.files} files, its registry entries and its lock entry."
+        f"{did} {gone.id} from {gone.site}: {gone.files} files, its registry entries and its lock entry."
     ]
     if gone.edited:
-        found.append(f"  Edited here, and gone with it: {', '.join(gone.edited)}")
+        found.append(f"  Edited here, and {went} with it: {', '.join(gone.edited)}")
     if gone.added:
-        found.append(f"  Added here, and gone with it: {', '.join(gone.added)}")
+        found.append(f"  Added here, and {went} with it: {', '.join(gone.added)}")
     found += ["Kept:", "  its tables, in the database"]
     if gone.migrations:
         found.append(
@@ -426,4 +573,4 @@ def removed_lines(gone: Removed) -> list[str]:
             f"  its settings in {settings.RAILWAY} as preserve(), so an apply keeps what was "
             "typed into Railway: delete those lines to have the next apply remove them"
         )
-    return found
+    return found if gone.wrote else [*found, "", "Nothing was written."]

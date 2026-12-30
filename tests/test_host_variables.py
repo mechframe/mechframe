@@ -33,7 +33,11 @@ _CONSTANT = re.compile(
 _SHELL = re.compile(r"\$\{([A-Z][A-Z0-9_]+)")
 _NODE = re.compile(r"process\.env\.([A-Z][A-Z0-9_]+)")
 #: Names the CLI keeps out of a child process's environment, not a site's variables.
-NOT_THE_SITE_S = {"PYTHONPATH", "VIRTUAL_ENV"}
+NOT_THE_SITE_S = {
+    *("PYTHONPATH", "VIRTUAL_ENV"),
+    # `mechframe mcp`'s, on a developer's own computer (decision 0145).
+    *("LOCALAPPDATA", "XDG_CACHE_HOME", "PYTHONUTF8"),
+}
 
 
 def _read_in(text: str) -> set[str]:

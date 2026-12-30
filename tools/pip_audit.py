@@ -6,7 +6,7 @@
 
 pip-audit fails on any known vulnerability in the pinned dependencies. When no
 release fixes one, no upgrade can clear it, and CI stays red for every pull
-request until upstream ships. This runs pip-audit over both requirements files
+request until upstream ships. This runs pip-audit over the requirements files
 and fails on:
 
 - any advisory not listed in `tools/pip_audit_allow.json` for that package;
@@ -51,6 +51,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 ALLOW = ROOT / "tools" / "pip_audit_allow.json"
 REQUIREMENTS = ("requirements.txt", "requirements-dev.txt")
+#: `mechframe mcp`'s, which no site has (decision 0145).
+OWN = ("requirements-mcp.txt",)
 OPTIONS = (
     *("--strict", "--progress-spinner", "off"),
     *("--require-hashes", "--disable-pip", "--format", "json"),
@@ -219,7 +221,7 @@ def main(argv: Sequence[str] = (), *, today: date | None = None) -> int:
     parser.add_argument("--site", type=Path, help="a site's folder (default: MechFrame itself)")
     site: Path | None = parser.parse_args(argv).site
     today = today or date.today()
-    files = [part for file in REQUIREMENTS for part in ("-r", file)]
+    files = [part for file in (*REQUIREMENTS, *(() if site else OWN)) for part in ("-r", file)]
     ran = subprocess.run(  # noqa: S603  (pip-audit itself, a fixed command)
         [sys.executable, "-m", "pip_audit", *OPTIONS, *files],
         capture_output=True,

@@ -130,11 +130,66 @@ def test_add_refuses_a_module_the_checkout_hasnt_built(
     assert "can't be a module's id" in _refused(site_maker, made, "_later", capsys)
 
 
-def test_add_refuses_a_missing_requirement_and_names_it(
+def test_add_brings_what_the_module_needs_first(
     site_maker: Path, made: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """`add shop` once stopped at "needs payments: add it first", then again at media (decision
+    0145). Now it brings them, in one run, and says so."""
+    capsys.readouterr()
+    assert _add(site_maker, made, "fixture-pins") == 0
+    out = capsys.readouterr().out
+    assert "Added fixture-notes 0.1.0 first, which fixture-pins needs" in out
+    assert "Added fixture-pins 0.1.0 to" in out
+    assert "FIXTURE_NOTES_FEED_URL (required)" in out  # what came with it needs its settings too
+    assert "FIXTURE_PINS_LIMIT" in out
+    assert "-m app.migrations upgrade fixture-notes@head" in out
+    assert sorted(lock.read(made, site_maker)["modules"]) == ["fixture-notes", "fixture-pins"]
+    assert {"FIXTURE_NOTES_FEED_URL", "FIXTURE_PINS_LIMIT"} <= _railway(made)
+    _clean(site_maker, made)
+
+
+def test_add_brings_nothing_when_something_it_needs_cant_come(
+    site_maker: Path, made: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = tree(made)
+    pins: dict[str, object] = {"kernel": "^0.1", "modules": {"planned-thing": "*"}}
+    _manifest(site_maker, "fixture-pins", requires=pins)
     err = _refused(site_maker, made, "fixture-pins", capsys)
-    assert "fixture-pins needs fixture-notes ^0.1: run `mechframe add fixture-notes` first." in err
+    assert "fixture-pins needs planned-thing. planned-thing isn't built yet" in err
+    # A range the new copy doesn't meet, a setting both read, and a conflict between two coming in.
+    _manifest(
+        site_maker,
+        "fixture-pins",
+        requires={"kernel": "^0.1", "modules": {"fixture-notes": "^0.2"}},
+    )
+    err = _refused(site_maker, made, "fixture-pins", capsys)
+    assert "fixture-pins needs fixture-notes ^0.2; this brings fixture-notes 0.1.0" in err
+    both = {"kernel": "^0.1", "modules": {"fixture-notes": "^0.1", "fixture-rival": "*"}}
+    _manifest(site_maker, "fixture-pins", requires=both)
+    err = _refused(site_maker, made, "fixture-pins", capsys)
+    assert "fixture-pins and fixture-rival can't be in one site" in err
+    notes = {"kernel": "^0.1", "modules": {"fixture-pins": "*"}}
+    _manifest(site_maker, "fixture-notes", requires=notes)
+    err = _refused(site_maker, made, "fixture-pins", capsys)
+    assert "in a loop: fixture-pins -> fixture-notes -> fixture-pins" in err
+    assert tree(made) == before
+
+
+def test_a_failure_in_the_second_of_two_puts_the_first_back(
+    site_maker: Path, made: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = tree(made)
+    copy = modules.Journal.copy
+
+    def failing(self: modules.Journal, source: Path, target: Path) -> None:
+        if "fixture_pins" in target.as_posix():
+            raise OSError("the disk is full")
+        copy(self, source, target)
+
+    monkeypatch.setattr(modules.Journal, "copy", failing)
+    with pytest.raises(OSError, match="the disk is full"):
+        modules.add(made, "fixture-pins", root=site_maker)
+    assert tree(made) == before
 
 
 def test_add_refuses_a_conflict_either_way(

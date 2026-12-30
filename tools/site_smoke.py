@@ -250,7 +250,7 @@ def make(site: Path) -> None:
     from mechframe import new
 
     made = new.new(site, name=SITE_NAME)
-    if made.lock["modules"]:
+    if made.added:
         raise RuntimeError("A kernel-only site came out with modules.")
 
 

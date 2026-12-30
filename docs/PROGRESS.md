@@ -9,8 +9,8 @@ Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 3 | 1 | 1 | 106 | 0 | 3 | ░░░░░░░░░░ 2% (3 of 114) |
-| Everything | 61 | 1 | 2 | 107 | 0 | 5 | ███░░░░░░░ 34% (61 of 176) |
+| After v1.0 | 4 | 1 | 1 | 106 | 0 | 3 | ░░░░░░░░░░ 3% (4 of 115) |
+| Everything | 62 | 1 | 2 | 107 | 0 | 5 | ███░░░░░░░ 35% (62 of 177) |
 
 ## MechFrame v1.0
 
@@ -260,7 +260,7 @@ docs/plans/module-roadmap.md
 
 To do: `semantic-search`, `concierge`, `agent-ready`, `prompts`, `ai-studio`.
 
-### Framework tools · 0 of 5 done
+### Framework tools · 1 of 6 done
 
 When each lands is in docs/plans/module-roadmap.md.
 
@@ -269,6 +269,7 @@ When each lands is in docs/plans/module-roadmap.md.
 | provenance-scan and quality-gate | To do |  |  | During v1 extraction |
 | visual-regression and catalog-site | To do |  |  | After wave 1 |
 | Sites take updates by themselves, a test site first (fleet's first half) | In review | [#341](https://github.com/mechframe/mechframe/pull/341), [#345](https://github.com/mechframe/mechframe/pull/345), [#348](https://github.com/mechframe/mechframe/pull/348) | [0129](decisions/0129-upgrade-modules.md), [0130](decisions/0130-what-an-update-touches.md), [0131](decisions/0131-the-nightly-update.md), [0132](decisions/0132-released.md), [0133](decisions/0133-joined-files.md) | The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add, then a site's own nightly update, which goes back by itself when its pages stop answering, and the branch released, what a test site ran well for a day. Then what a dry run on a real site found: two changes to one file in places apart are joined (decision 0133), and the job keeps the newest five of its copies of the database (decision 0131, point 9). Left: the tries on the test site |
+| An MCP server, so an AI tool builds and keeps sites | Done | [#351](https://github.com/mechframe/mechframe/pull/351) | [0145](decisions/0145-mcp-server.md) | Approved by the owner, 2026-12-30, for their own sites first (dev plans/contracts/mcp-server.md): seven tools over the CLI, on a download of MechFrame it keeps itself, each change planned first. Nothing is published |
 | theme-generator, and the rest of fleet | To do |  |  | Wave 3a |
 | platform-bridge | To do |  |  | After wave 5 |
 
