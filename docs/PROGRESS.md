@@ -2,15 +2,15 @@
 
 Generated from `docs/progress.json` by `python -m tools.progress`: edit the JSON, then run the tool. `tests/test_progress.py` fails when this page is stale. The same data feeds the [visual progress ledger](https://claude.ai/artifact/48auLkb7Ajmyn2SNAni9rm).
 
-Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: each row below is one step, whatever its size.
+Updated 2026-12-30, `main` at `b3afe0bd`. Progress counts steps, not effort: each row below is one step, whatever its size.
 
 ## Overall
 
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 3 | 1 | 1 | 106 | 0 | 3 | ░░░░░░░░░░ 2% (3 of 114) |
-| Everything | 61 | 1 | 2 | 107 | 0 | 5 | ███░░░░░░░ 34% (61 of 176) |
+| After v1.0 | 4 | 1 | 0 | 106 | 0 | 3 | ░░░░░░░░░░ 3% (4 of 114) |
+| Everything | 62 | 1 | 1 | 107 | 0 | 5 | ███░░░░░░░ 35% (62 of 176) |
 
 ## MechFrame v1.0
 
@@ -162,13 +162,13 @@ Gate: v1.0 is frozen when blog, chat (community) and payments pass the quality g
 
 The rest of the Vibrant Mindz site, the module waves, the framework tools and the TypeScript port study (decision 0018, SPEC 19).
 
-### Vibrant Mindz site, after launch · 0 of 3 done
+### Vibrant Mindz site, after launch · 1 of 3 done
 
 The beat store and the apparel designer.
 
 | Step | Status | PRs | Decisions | Note |
 | --- | --- | --- | --- | --- |
-| Step 6: licensing, the beat store | Next | [#319](https://github.com/mechframe/mechframe/pull/319), [#327](https://github.com/mechframe/mechframe/pull/327), [#342](https://github.com/mechframe/mechframe/pull/342), [#350](https://github.com/mechframe/mechframe/pull/350) | [0118](decisions/0118-licensing.md) | The owner, 2026-12-28: three licenses with no limits on use. 0.1.0 is the backend, 0.1.1 the admin's pages and 0.1.3 the public's; nothing sells until a lawyer's agreements are in |
+| Step 6: licensing, the beat store | Done | [#319](https://github.com/mechframe/mechframe/pull/319), [#327](https://github.com/mechframe/mechframe/pull/327), [#342](https://github.com/mechframe/mechframe/pull/342), [#350](https://github.com/mechframe/mechframe/pull/350) | [0118](decisions/0118-licensing.md) | The owner, 2026-12-28: three licenses with no limits on use. 0.1.0 is the backend, 0.1.1 the admin's pages and 0.1.3 the public's; nothing sells until a lawyer's agreements are in |
 | Step 7: print on demand, the apparel designer | To do |  |  |  |
 | pages: VybeSite's builder, its sections, designs and layout | To do |  |  | the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md) |
 

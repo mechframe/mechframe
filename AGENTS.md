@@ -10,13 +10,13 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 - **Path:** `C:\DEV\AI-DevKit`. **Remote:** `https://github.com/mechframe/mechframe` (decision 0034), **public** (decision 0011). Never commit secrets, client material or private notes; private notes go in `docs/private/` (gitignored).
 - **The contract:** `SPEC.md`. Every module, the kernel and the CLI follow it. Read the sections you touch before every change.
 
-## Current state (2026-12-29, M5k)
+## Current state (2026-12-30, M5l)
 
-- **v1.0 is at 93%** (58 of 62 steps). Nothing of MechFrame's is deployed; the site's staging is VM Website's (https://vybesite.com).
+- **v1.0 is at 93%** (58 of 62 steps). The first site's staging is VM Website's (https://vybesite.com). Work runs in the owner's claude.ai project since 2026-12-29, a thread for each piece.
   - **The kernel is done**, K0 to K5 (#1 to #96). K2's step 9, outside sign-in, closed on staging in M5h: Google, Discord and GitHub each signed in there with the owner's keys (#235, #272, #275, #280, #285, #287; decisions 0095, 0111 to 0113; `dev plans/contracts/k2-oauth.md`); GitHub's keys were then cleared, the owner's call. Apple and Microsoft are set aside (decision 0114). Step 11, deleting an account after a 14-day grace, is in (#241, decision 0096; `dev plans/contracts/k2-lifecycle.md`). Step 10's invites are in (#251, #253, decision 0099; `dev plans/contracts/k2-invites-and-keys.md`); its API keys wait for the first thing that needs one, after v1.0.
-  - **The kernel is `0.1.0-dev.11`** (decision 0102): a change to the kernel's contract steps the build in its own PR, and a module names the build it needs.
+  - **The kernel is `0.1.0-dev.15`** and SPEC 1.8 (decision 0102): a change to the kernel's contract steps the build in its own PR, and a module names the build it needs.
   - Modules read accounts and roles through `kernel.people`, and none names a kernel table (#252, #254, decision 0105; `tests/test_private_tables.py` holds it).
-  - `mechframe upgrade kernel` is in (#111, #114; decision 0053).
+  - `mechframe upgrade kernel` is in (#111, #114; decision 0053), and one command takes the kernel and every module (#341, decision 0129). **A site can update itself at night** once its owner turns that on (#341, #345, #348; decisions 0130 to 0133; `dev plans/contracts/site-updates.md`): it holds what touches its design, settings or money, as `updates.json` says.
   - It takes uploads straight to the bucket, `kernel.uploads` (#178, decision 0080), a file over 16 MB in parts, each sent again when the line drops (#291, decision 0115; `dev plans/contracts/uploads-in-parts.md`).
   - A module's `schemas.py` may name `OWN_ROUTE` settings, saved only by its own routes (#211, decision 0086).
   - `events.listeners(name)` names the modules that hear an event (#219, decision 0087).
@@ -24,19 +24,20 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - A site leaves a module's account card off with `defineSite`'s `leaveOff: { "account.section": [ids] }` (#232, decision 0093), and puts its own pages in the account's pills with `accountPages` (#246, decision 0098; the account pages drawn to VM Website's boards, measured by it).
   - **The sign-in pages** are VM Website's Auth board, with PF4's admin menu order (#265), to `dev plans/contracts/signin-pages.md` (#266): a site's own mark, art, words and footer, `defineSite`'s `signIn` (#270, decision 0103); a Name, the news box and Send it again at sign-up (#271, decision 0104); Continue with Google and Connected accounts (#272, decision 0111).
   - **Settings › Sign-in** is the owner's page for a provider's keys (#275), built like Settings › AI's key card; VM Website has taken it, and its AdminSignIn board draws it now.
-- **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses, uploads and account pages (#153, #179, #229; decisions 0072, 0081 and 0090); and 12, the site's options (#183, decision 0082). Profile tabs wait until just before wave 2b.
+- **Hooks:** 1 to 8 (#97 to #110, decision 0052); 9, entitlements (#200, decision 0052's item 12: `entitlements.py`'s `GRANTS`, `kernel.require_access`, `entitlements.check` and `granted`, `GET /api/kernel/access`, `useAccess`); 11, item references, with its uses, uploads and account pages (#153, #179, #229; decisions 0072, 0081 and 0090); 12, the site's options (#183, decision 0082); 13, a restored site settles before it starts (#335, decision 0126); 14, what became of each email (#343, decision 0128); and 15, versions and a 30-day trash (#347, #349, #352 to #355, decision 0134). Profile tabs wait until just before wave 2b.
 - **Modules built:**
 
   | Modules | Versions |
   | --- | --- |
-  | media | 0.2.14 |
-  | pages, blog, contact | 0.1.3, 0.1.13, 0.1.2 |
-  | embeds, campaigns, discography | 0.1.2, 0.1.4, 0.1.11 |
+  | media | 0.2.16 |
+  | pages, blog, contact | 0.1.4, 0.1.14, 0.1.3 |
+  | embeds, campaigns, discography | 0.1.3, 0.1.8, 0.1.12 |
   | audio-player, featured, social | 0.1.2, 0.2.8, 0.1.2 |
-  | reactions, portfolio, comments, roster | 0.2.1, 0.1.3, 0.1.6, 0.1.5 |
-  | payments, shop, downloads | 0.1.10, 0.1.10, 0.1.10 |
-  | community | 0.4.5 |
-  | licensing (the backend alone) | 0.1.0 |
+  | reactions, portfolio, comments, roster | 0.2.2, 0.1.7, 0.1.7, 0.1.6 |
+  | payments, shop, downloads | 0.1.10, 0.1.13, 0.1.11 |
+  | community, licensing | 0.4.6, 0.1.3 |
+  | episodes, dishes, nutrition-facts, swap-picker | 0.1.2, 0.1.2, 0.1.1, 0.1.2 |
+  | backups, mail-log | 0.1.2, 0.1.0 |
 
   Each one's `MODULE.md` (SPEC 17's eight sections, checked in CI) and `CHANGELOG.md` say what it does, and `catalog.json` indexes them. CI holds each module's backend to 85 % of its lines (`tools.module_coverage`, #227). The Vibrant Mindz scaffolds wait as `modules/_<id>/`. discography 0.1.8, "Link it" (#193, the side lane's), links a credited name to a roster member through hook 11.
 - **The first real site** is the new Vibrant Mindz site (`docs/plans/vibrant-mindz-module-plan.md`):
@@ -52,7 +53,8 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
   - shop 0.1.6 (#273), the side lane's: VM Website's SP10 to SP12, shop's public reads (`dev plans/contracts/shop-public-reads.md`); shop 0.1.7 with payments 0.1.6 (#274), SP13: Stripe's Back link ends the checkout and gives its stock back (`dev plans/contracts/shop-stock-hold.md`); shop 0.1.8 (#282), prices in US format; shop 0.1.9 (#298), SP14: a guest's mails open their own order (`dev plans/contracts/shop-guest-link.md`); and discography 0.1.10 (#299), SP15: a release's id on its public card and page; downloads 0.1.10 (#311), the browser asks before a tab closes on an upload.
   - **Stripe on staging is live, real money** (the owner's choice): connected 2026-12-26, with no order placed yet (the owner, 2026-12-27), so checkout and refunds there are unproven. The owner places and refunds one before the launch, and again on the launch's own Stripe account. An agent never places either, and never opens the shop.
 - **The v1.0 gate** (SPEC 19, decision 0005): the evidence is `dev plans/2026-12-06-v1-gate-evidence.md`, with the owner's answers (2026-12-07): K2's contract tests stay expected failures at v1.0; a Stripe test order on staging before the launch, not the freeze; community's three gaps in 0.2.0 (#233); SPEC 16's Docs row names CI's check (decision 0094). **Frozen 2026-12-27, on the owner's word** (decision 0091): SPEC is v1.0, and blog, community and payments are `stable`. A breaking change to SPEC is a new major version from here, one that adds a new minor. The kernel stays `0.1.0-dev.N` until the site's launch, then 1.0.0 with every module on `^1.0`.
-- **Next, main lane** (`dev plans/2026-12-29-next-session-m5l-licensing-admin.md`): licensing, the beat store (step 6), built now without holding the launch (the owner, 2026-12-27) to its approved contract, `dev plans/contracts/licensing.md` (2026-12-28): three licenses with no usage limits, one beat at a time apart from the shop's cart, and a "request a license" form. **0.1.0, the backend, is #319** (decision 0118); its staff pages are 0.1.1 and the public's 0.1.3, and nothing sells until a lawyer's agreements are in. Staging has `main` at 11f2d271 (#313). No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
+- **Step 6, licensing, the beat store, is built** to its approved contract (`dev plans/contracts/licensing.md`, 2026-12-28; decision 0118): three licenses with no usage limits, one beat at a time apart from the shop's cart, and a "request a license" form. 0.1.0 is the backend (#319), 0.1.1 the staff's pages (#327), 0.1.2 the beat editor's fix (#342), and 0.1.3 the public's: `/beats`, a page for each beat, `/license/<id>` and the account's Licenses (#350, on VM Website's measure). **Nothing sells until a lawyer's agreements are in use** and the Marketplace is open.
+- **Next** (`dev plans/2026-12-30-next-session-m5m-small-faults.md`): small faults seen while building 0.1.3, then the owner's pick. No provider is next, and roster's "Invite an artist" is dropped (the owner, 2026-12-20).
 - **Side lane** (M39 next, `dev plans/2026-12-29-side-lane-m39-pillow.md`): Pillow 13.1 when it ships (the allowlist's entry ends 2027-01-15), then the owner's pick.
   - M38 (2026-12-29, its Result: `dev plans/done/2026-12-26-side-lane-m38-live-words-pillow.md`): the Marketplace's words before opening follow the Stripe key, and opening on a live key needs a paid live order (#318); the same words on Roles (#320).
   - M37 (2026-12-26, its Result: `dev plans/done/2026-12-25-side-lane-m37-empty-note.md`): a note has words when the site can't be reached or answers with something that isn't its own (#309, KS16 and KS17), Downloads' warning (#311) and a brighter search hint (#313, V8).
@@ -64,11 +66,11 @@ The binding directives are in `C:\DEV\CLAUDE.md` and `C:\DEV\DIRECTIVES.md`, whi
 
 ## Last Completed Task
 
-2026-12-29, Eastern (Claude Code, the owner's machine): M5k froze v1.0 and built the beat store's backend, and M38 made the Marketplace's words follow the Stripe key.
+2026-12-30, Eastern (Claude Code, the owner's machine): M5l built the beat store's staff pages and its public ones.
 
-- **Main lane, M5k** (2026-12-26 to 2026-12-29): #317, the freeze (decision 0091), landed; #319, licensing 0.1.0 (decision 0118, `licensing_0001`), carries this handoff.
-- **Side lane:** M38 landed #318 (shop 0.1.10) and #320 (payments 0.1.10), `main` at f7f1fa54.
-- **VM Website** has `main` at 11f2d271 on staging, and measured #318 and #320 right.
+- **Landed:** #327 (licensing 0.1.1), #342 (portfolio 0.1.6, shop 0.1.11, licensing 0.1.2, and text boxes dimmed when they're off) and #350 (licensing 0.1.3, media 0.2.16), each on the owner's yes.
+- **Beside it,** in threads of their own: Backups, the Email log, Undo and trash, sites that update themselves, and four food modules.
+- **VM Website** has `main` at 33546a01 on staging: the beat store's staff pages and the Email log, not yet Undo and trash or the public's beats.
 
 ## Read order
 
