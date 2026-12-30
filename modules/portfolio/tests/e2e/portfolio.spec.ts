@@ -260,7 +260,7 @@ for (const size of WIDTHS) {
     const path = (await page.getByRole("link", { name: "View on the site" }).getAttribute("href")) ?? "";
     await about.fill("Acrylic on board.");
     await page.getByRole("button", { name: "Update", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
+    await expect(page.getByText("The piece is updated on the Art page.")).toBeVisible();
 
     await page.getByRole("button", { name: "History" }).click();
     const list = page.getByRole("dialog", { name: "History" });

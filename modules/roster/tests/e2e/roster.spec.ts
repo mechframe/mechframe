@@ -98,9 +98,10 @@ for (const size of WIDTHS) {
     const view = page.getByRole("link", { name: "View profile" });
     const path = (await view.getAttribute("href")) ?? "";
     await bio.fill("Three albums and counting.");
+    // Its note reads as the last save's does, so the answer itself is waited for.
+    const saved = page.waitForResponse((answer) => answer.request().method() === "PATCH");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved: the page shows it now.").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    expect((await saved).status()).toBe(200);
 
     // Made hidden, shown, and saved again within ten minutes by one person: two versions.
     await page.getByRole("button", { name: "History" }).click();
