@@ -87,6 +87,7 @@ for (const [where, size] of [
     expect((await page.request.get(address)).status()).toBe(404);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(page.getByText(`“${title}” is back, as a draft.`)).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: title })).toBeVisible();
     await page.getByRole("button", { name: "Open" }).click();
     await expect(page).toHaveURL(editing);
     await expect(summary).toHaveValue("Pressed two times.");
