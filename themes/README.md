@@ -10,11 +10,28 @@ The kernel and the modules style themselves only with these tokens. A colour wri
 
 | Theme | Source | Notes |
 | --- | --- | --- |
+| `machined-dark` | The dark drawings of MechFrame's public site (2026-12-30) | Machined Light's dark twin: the same type, spacing and corners on warm graphite. Its README says which values are the drawings' and which were derived |
 | `machined-light` | `C:\DEV\machined-light-design-system` | Light, warm graphite, Ember accent; the kernel's default. Its README says where a role takes another shade than the system's own |
 | `new-release` | A site's approved design (2026-12-29) | Light and flat: blocks of bright color, navy type, no drop shadows. Its README says which values are the design's and which were derived |
 | `vibrant-mindz` | VM Website `design/theme/vibrant-mindz` | The Vibrant Mindz site's dark theme: every value its boards draw, plus the kernel's names as aliases |
 
 Depth waits until a site wants it (the owner, 2026-11-18).
+
+## Light and dark on one site
+
+A site may offer two themes, a light one and a dark one, and let each visitor choose (decision 0148). It names both beside its own on `<html>`:
+
+```html
+<html lang="en" data-theme="machined-light" data-theme-light="machined-light" data-theme-dark="machined-dark">
+```
+
+`mechframe new --twin machined-dark` makes a site that way, and `mechframe twin machined-dark` turns it on in a site there is (`cli/README.md`). A site that names one theme stays exactly as it was.
+
+- A visitor gets what their device asks for until they press the button, a moon or a sun. Then their choice holds in that browser. Nothing is sent to the server.
+- The kernel's own header, the sign-in pages and the admin have the button. A site's own header draws `<ColorSchemeButton />` from `@/kernel`, or a part of its own on `useColorScheme()`: `{ scheme, chosen, choose }`, or null on a site with one theme.
+- `data-theme` says which theme is showing, whatever the pair. A rule for one of them is `[data-theme="machined-dark"] .my-part { … }`, and a rule for any dark theme is `@container style(--mf-ext-color-scheme: dark) { … }`.
+- Before turning it on, look at what isn't on the tokens: a logo or a picture drawn for a light page, and any colour the site names itself.
+- A dark theme says so with `ext.color-scheme: dark`, below. The CLI goes by it, and refuses two that are both light or both dark.
 
 ## Required tokens
 
@@ -98,7 +115,7 @@ A theme names these when it wants its own; the kernel, or the module that reads 
 | --- | --- | --- |
 | `ext.art-glow.inner` | The middle of the glow behind the sign-in pages' art | `color.focus` at 26% |
 | `ext.art-glow.outer` | The same glow, 60% of the way out | `color.focus` at 10% |
-| `ext.color-scheme` | The colour scheme the theme is drawn in, `light` or `dark`. The kit's date fields take it as their `color-scheme`, and Chromium draws their calendar icon for it: white lines for `dark`. A theme names `dark` when its `color.field` is dark, and a test holds Chromium's icon to 3:1 on that fill. The pop-up calendar, and what another browser draws, aren't tested | The page's own scheme, the browser's light one unless the site sets another: black lines in Chromium |
+| `ext.color-scheme` | The colour scheme the theme is drawn in, `light` or `dark`. The kit's date fields take it as their `color-scheme`, and Chromium draws their calendar icon for it: white lines for `dark`. On a site that offers light and dark, the whole page takes it: scrollbars, checkboxes and menus too (decision 0148). A theme names `dark` when its `color.field` is dark, and a test holds Chromium's icon to 3:1 on that fill. The pop-up calendar, and what another browser draws, aren't tested | The page's own scheme, the browser's light one unless the site sets another: black lines in Chromium |
 | `ext.community-title.fit` | community's headings on a phone: how many of its own sizes "COMMUNITY" takes in the theme's display face, a number, 9.5 or less (on a phone, `9vw` beats the room from about 9.7 at 320px) | 7.5, the fallback fonts' |
 | `shadow.e2`, `shadow.e3` | The player's shadows: its bar, then its volume and its video box | None |
 | `shadow.lifted` | The shadow under community's cards and pickers, drawn over the page | `shadow.e3`, or none |

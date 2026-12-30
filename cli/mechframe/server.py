@@ -257,13 +257,21 @@ def build(folder: Path, source: Source) -> MCPServer:
             str | None, Field(description="A recipe's id, to start with its modules.")
         ] = None,
         theme: Annotated[str | None, Field(description="A theme's name.")] = None,
+        twin: Annotated[
+            str | None,
+            Field(
+                description="A second theme's name, dark for a light one or light for a dark one, "
+                "so visitors choose. Leave it out for a site with one look."
+            ),
+        ] = None,
         plan: Plan = None,
     ) -> str:
         """Makes a new site: MechFrame's kernel (sign-in, accounts, the admin), a site around it
         and, with a recipe, that recipe's modules. Plans first."""
         where = here.site(site)
         asked = ["new", str(where)]
-        for flag, given in (("--name", name), ("--recipe", recipe), ("--theme", theme)):
+        given_flags = {"--name": name, "--recipe": recipe, "--theme": theme, "--twin": twin}
+        for flag, given in given_flags.items():
             asked += [f"{flag}={given}"] if given is not None else []
         copy, data, code = planned_first("new_site", asked, where, lambda: "", plan)
         if code is not None:
@@ -336,6 +344,45 @@ def build(folder: Path, source: Source) -> MCPServer:
             f"Took {module} out of {where}. Its data is still in the database. Take out what the "
             "site's own code used of it, run the site's tests and commit it all.",
             data,
+            _of(copy),
+        )
+
+    @tool(REPLACES, "Offer light and dark")
+    def offer_light_and_dark(
+        twin: Annotated[
+            str,
+            Field(
+                description="The second theme's name: dark for a site whose theme is light, or "
+                "light for a dark one. `none` goes back to the one theme."
+            ),
+        ],
+        site: Site = ".",
+        plan: Plan = None,
+    ) -> str:
+        """Gives a site a second theme, so its visitors choose light or dark. Plans first. The
+        site's changes must be committed in Git."""
+        where = here.existing(site)
+        asked = ["twin", runs.an_id(twin, "theme's name"), "--site", str(where)]
+        copy, data, code = planned_first(
+            "offer_light_and_dark", asked, where, partial(runs.saved, where), plan
+        )
+        if not data.get("files") and data.get("twin") == data.get("was"):
+            return f"{where} is that way already. Nothing to do.\n\n{_of(copy)}"
+        if code is not None:
+            return _answer(
+                f"The plan: change which themes {where} has.", data, to_agree(code), _of(copy)
+            )
+        return _answer(
+            f"Changed the themes of {where}. Run what `next` lists, in that folder, then commit it "
+            "all.",
+            data,
+            (
+                "The kernel's own header, sign-in pages and admin have the button. A header of the "
+                'site\'s own needs `<ColorSchemeButton />` from "@/kernel", and colours it names '
+                "itself, not the theme's, need a dark value."
+                if data.get("twin")
+                else "Take `<ColorSchemeButton />` out of the site's own header if it has one."
+            ),
             _of(copy),
         )
 

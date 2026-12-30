@@ -26,6 +26,7 @@ import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 
+import { ColorSchemeButton } from "../scheme/ColorSchemeButton";
 import { useSession, useSignOut } from "../session/session";
 import { SLOT_LINKS, SLOT_LINKS_FRESH, SlotOutlet, useSlot } from "../slots/slots";
 import { useSite } from "../site/site";
@@ -152,6 +153,7 @@ function FrameHeader() {
       <nav aria-label="Account">
         <SiteAccountLinks />
       </nav>
+      <ColorSchemeButton />
     </header>
   );
 }

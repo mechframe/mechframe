@@ -61,7 +61,7 @@ import difflib
 import json
 import re
 import shutil
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -78,6 +78,7 @@ from mechframe import (
     registries,
     settings,
     steps,
+    twin,
     updates,
     versions,
 )
@@ -89,7 +90,7 @@ PATCHES = ".mechframe/upgrade"
 #: Where the template's files are the site's own from the day it's made.
 OWN_FOLDERS = ("backend/app/site/", "web/src/site/")
 OWN_FILES = frozenset({registries.PYTHON, registries.WEB, settings.ENV, settings.RAILWAY})
-TOKENS = "web/src/theme/tokens.css"
+TOKENS = twin.TOKENS
 KERNEL_MANIFEST = "backend/kernel/kernel.json"
 #: What `upgrade` takes besides a module's id.
 KERNEL, ALL = "kernel", "all"
@@ -257,10 +258,23 @@ def own(relative: str) -> bool:
     return relative.startswith(OWN_FOLDERS) or relative in OWN_FILES
 
 
-def template_blobs(root: Path, commit: str, theme: str) -> dict[str, str]:
-    """The template's files a site gets at `commit` (its own left out), by their paths in the site."""
-    tokens = f"themes/{theme}/tokens.css"
-    listed = gitref.files(root, commit, [new.TEMPLATE, *new.REQUIREMENTS, tokens])
+def _themes(data: dict[str, Any]) -> list[str]:
+    return [data["theme"], *([data["twin"]] if data.get("twin") else [])]
+
+
+def worn(data: dict[str, Any]) -> dict[str, str]:
+    """The site's themes, its own and its twin (decision 0148): each one's `tokens.css` in the
+    checkout, and where the site has it."""
+    found = {f"themes/{data['theme']}/tokens.css": TOKENS}
+    if data.get("twin"):
+        found[f"themes/{data['twin']}/tokens.css"] = twin.CSS
+    return found
+
+
+def template_blobs(root: Path, commit: str, themes: Mapping[str, str]) -> dict[str, str]:
+    """The template's files a site gets at `commit` (its own left out), by their paths in the site;
+    `themes` as `worn` gives them."""
+    listed = gitref.files(root, commit, [new.TEMPLATE, *new.REQUIREMENTS, *themes])
     found: dict[str, str] = {}
     for path, blob in listed.items():
         if path.startswith(new.TEMPLATE + "/"):
@@ -271,8 +285,8 @@ def template_blobs(root: Path, commit: str, theme: str) -> dict[str, str]:
             found[relative] = blob
         elif path in new.REQUIREMENTS:
             found[path] = blob
-        elif path == tokens:
-            found[TOKENS] = blob
+        elif path in themes:
+            found[themes[path]] = blob
     return found
 
 
@@ -328,7 +342,9 @@ def _matches(reader: _Reader, blobs: dict[str, str], files: dict[str, str]) -> b
     return all(reader.hash(blobs[path]) == files[path] for path in files)
 
 
-def _found_base(reader: _Reader, files: dict[str, str], tip: str, ref: str, theme: str) -> str:
+def _found_base(
+    reader: _Reader, files: dict[str, str], tip: str, ref: str, themes: Iterable[str]
+) -> str:
     """An older lock's base: the commit on `tip`'s history whose kernel is the
     lock's, when every such commit holds the same template, pins and tokens."""
     root = reader.root
@@ -351,7 +367,7 @@ def _found_base(reader: _Reader, files: dict[str, str], tip: str, ref: str, them
             "the site was made from files Git doesn't have. Name the MechFrame commit it was made "
             "from with --base <commit>."
         )
-    inputs = [new.TEMPLATE, *new.REQUIREMENTS, f"themes/{theme}/tokens.css"]
+    inputs = [new.TEMPLATE, *new.REQUIREMENTS, *themes]
     ids = gitref.objects(root, [f"{commit}:{path}" for commit in candidates for path in inputs])
     held = {tuple(ids[at : at + len(inputs)]) for at in range(0, len(ids), len(inputs))}
     if len(held) > 1:
@@ -366,7 +382,7 @@ def _found_base(reader: _Reader, files: dict[str, str], tip: str, ref: str, them
 
 
 def _base(
-    reader: _Reader, data: dict[str, Any], given: str | None, tip: str, ref: str, theme: str
+    reader: _Reader, data: dict[str, Any], given: str | None, tip: str, ref: str
 ) -> tuple[str, str]:
     """The commit the site's copy came from, and how it was known."""
     root = reader.root
@@ -390,7 +406,7 @@ def _base(
                 "name the site's base with --base <commit>."
             )
         return commit, "the lock"
-    return _found_base(reader, files, tip, ref, theme), "found by the lock's hashes"
+    return _found_base(reader, files, tip, ref, worn(data)), "found by the lock's hashes"
 
 
 def _entries(
@@ -420,7 +436,8 @@ def _entries(
                 site=digest(here) if here.is_file() else None,
             )
         )
-    old, now = template_blobs(root, base, theme), template_blobs(root, tip, theme)
+    themes = worn(data)
+    old, now = template_blobs(root, base, themes), template_blobs(root, tip, themes)
     reader.load([*old.values(), *now.values()])
     for path in sorted(set(old) | set(now)):
         raw = [reader.data(found[path]) if path in found else None for found in (old, now)]
@@ -558,7 +575,7 @@ def _said(reader: _Reader, commit: str) -> list[Update] | None:
 
 
 def _touched(
-    reader: _Reader, outcome: Outcome, theme: str | None
+    reader: _Reader, outcome: Outcome, themes: Iterable[str]
 ) -> tuple[list[Update], list[str]]:
     """The entries new to the site, and whose copy in it is from before there were any."""
     root, tip, base = reader.root, outcome.new, outcome.base
@@ -570,7 +587,7 @@ def _touched(
     if now is None:
         return [], changed
     had = _said(reader, base) if base else []
-    found = updates.fresh(now, had or [], kernel=base is not None, theme=theme, moved=moved)
+    found = updates.fresh(now, had or [], kernel=base is not None, themes=themes, moved=moved)
     # A module's lock entry has no commit, so its version is held to the one it had when
     # `updates.json` began.
     began = gitref.touching(root, tip, updates.NAME)[-1]
@@ -860,10 +877,14 @@ def _run(
     kernel_version: str = data["kernel"]["version"]
     updated = {**data, "mechframe": __version__, "modules": dict(installed)}
     if with_kernel:
-        theme: str = data["theme"]
-        if gitref.objects(root, [f"{tip}:themes/{theme}/tokens.css"]) == [None]:
-            raise Refused(f"{ref} has no theme {theme}, the one this site uses.")
-        base, how = _base(reader, data, given, tip, ref, theme)
+        for theme, blob in zip(
+            _themes(data),
+            gitref.objects(root, [f"{tip}:{each}" for each in worn(data)]),
+            strict=True,
+        ):
+            if blob is None:
+                raise Refused(f"{ref} has no theme {theme}, one this site uses.")
+        base, how = _base(reader, data, given, tip, ref)
         now = kernel_blobs(root, tip)
         if KERNEL_MANIFEST not in now:
             raise Refused(f"{ref} has no kernel/kernel.json.")
@@ -965,7 +986,7 @@ def _run(
                 for one in manifest["env"]
                 if one["required"] and one["name"] not in needed
             ]
-    outcome.updates, outcome.unsaid = _touched(reader, outcome, data["theme"])
+    outcome.updates, outcome.unsaid = _touched(reader, outcome, _themes(data))
     for each in verdicts:
         coming_data = by_path[each.path].new_data
         if each.kind == "add" and coming_data is not None:

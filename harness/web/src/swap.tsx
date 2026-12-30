@@ -2,6 +2,7 @@
 // /swap.html?place=<key>; dev plans/contracts/swap-picker.md §2): the module's
 // plain one, or with &own=1 one the page draws itself from `useSwapPicker`,
 // spreading its props on buttons and a panel of its own. Sample words only.
+import "../../../themes/machined-dark/tokens.css";
 import "../../../themes/machined-light/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";
 import "./frame.css";

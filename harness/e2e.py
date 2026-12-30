@@ -24,6 +24,11 @@ STORAGE_ENDPOINT_URL and STORAGE_PUBLIC_URL are `http://localhost:<port>`,
 `BucketDoor` hands the two bucket paths on to moto, and a browser's PUT, an
 image or a video's range request never leaves the page's origin. The CORS
 policy a real bucket needs (decision 0080) is the owner's step at the store.
+
+**A second one offers light and dark** (`E2E_BOTH_THEMES=1`, decision 0148), on
+the next port and a database of its own: the same site whose `index.html` names
+Machined Light's twin beside it, as `mechframe twin` writes it. The rest of the
+tests see a site with one theme, so it can't be one site with both.
 """
 
 from __future__ import annotations
@@ -32,7 +37,9 @@ import asyncio
 import json
 import os
 import secrets
+import shutil
 import sys
+import tempfile
 from collections.abc import Awaitable, Callable, MutableMapping
 from pathlib import Path
 from typing import Any
@@ -46,6 +53,9 @@ NAME = "mechframe_e2e"
 PORT = int(os.environ.get("E2E_PORT", "8765"))
 SITE_NAME = "MechFrame test site"
 DESCRIPTION = "A site built from MechFrame's modules, for the end-to-end tests."
+#: Whether this is the site that offers light and dark, and what it's drawn in.
+BOTH_THEMES = os.environ.get("E2E_BOTH_THEMES") == "1"
+THEME, TWIN = "machined-light", "machined-dark"
 #: The store's two buckets and its made-up keys, never anyone's.
 PRIVATE_BUCKET = "e2e-private"
 PUBLIC_BUCKET = "e2e-public"
@@ -206,6 +216,20 @@ async def describe(database_url: str) -> None:
         await database.dispose()
 
 
+def with_both_themes(dist: Path, folder: Path, root: Path = ROOT) -> Path:
+    """The built app copied to `folder`, its `<html>` naming both themes as `mechframe twin` does."""
+    sys.path.insert(0, str(root / "cli"))  # the CLI is a package of its own, not the harness's
+    from mechframe import twin
+
+    copy = folder / "dist"
+    shutil.copytree(dist, copy)
+    css = [(root / "themes" / each / "tokens.css").read_text("utf-8") for each in (THEME, TWIN)]
+    index = copy / "index.html"
+    text = twin.in_index(index.read_text("utf-8"), THEME, twin.paired(THEME, css[0], TWIN, css[1]))
+    index.write_text(text, encoding="utf-8")
+    return copy
+
+
 def serve(app: BucketDoor) -> None:
     import uvicorn
 
@@ -223,7 +247,10 @@ def main(root: Path = ROOT) -> int:
     if not (dist / "index.html").is_file():
         print("No built web app: run `npm run build` first.", file=sys.stderr)
         return 2
-    database_url = asyncio.run(fresh(admin_url))
+    kept = tempfile.TemporaryDirectory(prefix="mechframe-e2e-") if BOTH_THEMES else None
+    if kept is not None:
+        dist = with_both_themes(dist, Path(kept.name), root)
+    database_url = asyncio.run(fresh(admin_url, f"{NAME}_both" if BOTH_THEMES else NAME))
 
     from harness.migrations import upgrade
 
@@ -241,6 +268,8 @@ def main(root: Path = ROOT) -> int:
         serve(BucketDoor(app, address))
     finally:
         store.stop()
+        if kept is not None:
+            kept.cleanup()
     return 0
 
 

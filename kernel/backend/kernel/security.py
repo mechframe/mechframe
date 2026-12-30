@@ -6,7 +6,8 @@ response passes through untouched. `create_app` adds them so that
 SecurityHeaders is outermost: a redirect or a refusal carries its headers too.
 
 **Content-Security-Policy, enforced.** Scripts, styles and fonts from this
-origin only, with no inline script or style; images from this origin, any
+origin only, with no inline style and no inline script but one of the kernel's
+own, by its hash (`allow_script`: light and dark, decision 0148); images from this origin, any
 https host and data: URIs; requests to this origin; frames from this origin;
 no plugins; forms post here; nothing frames us. A module that needs another
 host (an embed's player, a payment provider) declares it in `CSP` in its
@@ -34,6 +35,8 @@ same path and query on SITE_URL.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import logging
 import re
 from collections.abc import Awaitable, Callable, Iterable
@@ -107,6 +110,14 @@ class ContentSecurityPolicy:
                 "from a shared host's subdomain."
             )
         entry = (directive, source, module)
+        if entry not in self._extra:
+            self._extra.append(entry)
+
+    def allow_script(self, script: str) -> None:
+        """Let the page run this one inline script, exactly as given, by its
+        hash. For a script of the kernel's own; a module declares hosts."""
+        digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+        entry = ("script-src", f"'sha256-{digest}'", None)
         if entry not in self._extra:
             self._extra.append(entry)
 

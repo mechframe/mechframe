@@ -4,6 +4,7 @@
 // of its own, so the harness draws them as a site does (dishes.tsx).
 // Every theme, so a page can be checked in each (<html data-theme="...">); a
 // site imports its own one.
+import "../../../themes/machined-dark/tokens.css";
 import "../../../themes/machined-light/tokens.css";
 import "../../../themes/new-release/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";

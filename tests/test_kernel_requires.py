@@ -217,6 +217,9 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0146, /docs left to the site": r"[\"']/docs[\"'/]",
         "decision 0146, a heading's place in the server copy": _names_a_heading_s_place,
     },
+    "0.1.0-dev.18": {
+        "decision 0148, light and dark on one site": r"\b(ColorSchemeButton|useColorScheme)\b",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
