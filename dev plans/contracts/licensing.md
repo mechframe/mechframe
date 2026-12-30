@@ -24,7 +24,8 @@ A visitor hears a tagged beat, picks a license, reads the exact agreement, pays,
 
 | Route | Access | Does |
 | --- | --- | --- |
-| `GET /works`, `GET /works/{slug}` | public | Beats for sale, filtered by genre, mood, key and BPM range; one beat with its tiers |
+| `GET /works`, `GET /works/{slug}` | public | Beats for sale, filtered by genre, mood, key and BPM range; one beat with its tiers, each `available`, or `testable` for staff while the store is shut (0.1.3) |
+| `GET /filters` | public | The genres, moods, keys and tempos the beats for sale have (0.1.3) |
 | `POST /works/{slug}/agreement` | public, rate-limited | `{tier, legal_name, artist_name}` → `{text, hash}`, the agreement as it would be sold |
 | `POST /works/{slug}/checkout` | public, rate-limited | The same and `{email, hash, accepted: true}` → `{url}`. 409 `licensing.unavailable`; 409 `licensing.terms_changed` when the hash isn't today's |
 | `POST /checkout/end` | public, rate-limited | `{key}`, from Stripe's Back link → 204: that checkout ended early and its hold given back, once Stripe has ended it |

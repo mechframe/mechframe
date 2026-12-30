@@ -13,8 +13,8 @@ const IGNORED = ["modules/_*/**", "**/node_modules/**", ".claude/**"];
 // The specs that use the site's one Stripe connection (harness.stripe_fake):
 // payments' disconnects it to measure its board, so the Marketplace's run after.
 const PAYMENTS = ["modules/payments/tests/e2e/**/*.spec.ts"];
-// downloads' Resend download links on Orders pays through it too (decision 0089).
-const MARKETPLACE = ["modules/shop/tests/e2e/**/*.spec.ts", "modules/downloads/tests/e2e/order-actions.spec.ts"];
+// downloads' Resend download links on Orders pays through it too (decision 0089), and the beat store.
+const MARKETPLACE = ["modules/shop/tests/e2e/**/*.spec.ts", "modules/downloads/tests/e2e/order-actions.spec.ts", "modules/licensing/tests/e2e/store.spec.ts"];
 const chrome = { ...devices["Desktop Chrome"] };
 
 export default defineConfig({

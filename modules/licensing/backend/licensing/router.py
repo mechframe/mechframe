@@ -46,6 +46,7 @@ from licensing.schemas import (
     BeatCheckoutEnd,
     BeatCheckoutIn,
     BeatCheckoutStarted,
+    BeatFilters,
     BeatPage,
     BeatUploadLinks,
     BeatUploadNumbers,
@@ -159,6 +160,12 @@ async def list_works(
         db, genre=genre, mood=mood, key=key, bpm_min=bpm_min, bpm_max=bpm_max, cursor=cursor
     )
     return answer(BeatPage, found, headers=CACHED)
+
+
+@router.get("/filters", response_model=BeatFilters, dependencies=[Depends(public)])
+async def read_filters(db: AsyncSession = Depends(get_db)) -> Response:
+    """The genres, moods, keys and tempos the beats for sale have, to choose from."""
+    return answer(BeatFilters, await service.filters(db), headers=CACHED)
 
 
 @router.get("/works/{slug}", response_model=Beat, dependencies=[Depends(public)])

@@ -33,7 +33,18 @@ from sqlalchemy import delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import Problem, audit, clock, jobs, lifecycle, setup, storage, taxonomy, uploads
+from kernel import (
+    Problem,
+    audit,
+    clock,
+    jobs,
+    lifecycle,
+    search,
+    setup,
+    storage,
+    taxonomy,
+    uploads,
+)
 from kernel import settings as module_settings
 from licensing import options, terms
 from licensing.models import (
@@ -317,20 +328,35 @@ def can_sell(work: Work, parts: Parts, tier: Tier, on: Shelf) -> bool:
 
 
 def _offers(work: Work, parts: Parts, on: Shelf) -> list[dict[str, Any]]:
-    return [
-        {
-            "key": tier.key,
-            "name": tier.name,
-            "price": price_of(tier, parts),
-            "files": list(tier.files),
-            "exclusive": tier.exclusive,
-            "available": on.open and can_sell(work, parts, tier, on),
-        }
-        for tier in on.tiers
-    ]
+    offers = []
+    for tier in on.tiers:
+        sells = can_sell(work, parts, tier, on)
+        offers.append(
+            {
+                "key": tier.key,
+                "name": tier.name,
+                "price": price_of(tier, parts),
+                "files": list(tier.files),
+                "exclusive": tier.exclusive,
+                "available": on.open and sells,
+                "testable": sells and not on.open,
+            }
+        )
+    return offers
 
 
 # --- the public's beats ----------------------------------------------------------------------
+
+
+def path_of(slug: str) -> str:
+    """A beat's page: under `/beats`, or where the site's code has the store."""
+    return f"{options.base()}/{slug}"
+
+
+def tempo(work: Work) -> str:
+    """ "92 BPM, A minor", leaving out what it hasn't got."""
+    parts = [f"{work.bpm} BPM" if work.bpm else "", work.key or ""]
+    return ", ".join(each for each in parts if each)
 
 
 def _picture(picture: media.Picture | None) -> dict[str, Any] | None:
@@ -394,9 +420,14 @@ async def live(db: AsyncSession, slug: str, *, lock: str | None = None) -> Work:
     return found
 
 
+async def shown(db: AsyncSession, works: Sequence[Work]) -> list[dict[str, Any]]:
+    """Beats for sale as the public sees them."""
+    parts, on = await parts_of(db, works), await shelf(db)
+    return [_beat(work, parts[work.id], on) for work in works]
+
+
 async def beat(db: AsyncSession, slug: str) -> dict[str, Any]:
-    work = await live(db, slug)
-    return _beat(work, (await parts_of(db, [work]))[work.id], await shelf(db))
+    return (await shown(db, [await live(db, slug)]))[0]
 
 
 async def beats(
@@ -430,14 +461,79 @@ async def beats(
         await db.scalars(query.order_by(Work.published_at.desc(), Work.id).limit(PER_PAGE + 1))
     )
     page = rows[:PER_PAGE]
-    parts, on = await parts_of(db, page), await shelf(db)
     last = page[-1] if len(rows) > PER_PAGE else None
     return {
-        "items": [_beat(work, parts[work.id], on) for work in page],
+        "items": await shown(db, page),
         "next_cursor": (
             cursor_of(last.published_at, last.id) if last and last.published_at else None
         ),
     }
+
+
+async def filters(db: AsyncSession) -> dict[str, Any]:
+    """What the beats for sale can be found by: only what one of them has, so no
+    choice comes back empty. A key is given once, as the first beat has it."""
+    rows = (
+        await db.execute(
+            select(Work.id, Work.key, Work.bpm).where(*_live()).order_by(Work.published_at, Work.id)
+        )
+    ).all()
+    keys: dict[str, str] = {}
+    for row in rows:
+        if row.key:
+            keys.setdefault(row.key.lower(), row.key)
+    tempos = [row.bpm for row in rows if row.bpm]
+    held = await taxonomy.terms_for(db, CONTENT_TYPE, [row.id for row in rows])
+    terms_found = {term.id: term for each in held.values() for term in each}
+    ordered = sorted(terms_found.values(), key=lambda term: (term.position, term.slug))
+    return {
+        "genres": [_term(term) for term in ordered if term.vocabulary == GENRE],
+        "moods": [_term(term) for term in ordered if term.vocabulary == MOOD],
+        "keys": [keys[each] for each in sorted(keys)],
+        "bpm_min": min(tempos, default=None),
+        "bpm_max": max(tempos, default=None),
+    }
+
+
+async def live_beats(db: AsyncSession) -> list[dict[str, Any]]:
+    """Every beat for sale, newest first: its address, title and last change,
+    for a sitemap and a site's own pages."""
+    rows = await db.scalars(
+        select(Work).where(*_live()).order_by(Work.published_at.desc(), Work.id)
+    )
+    return [
+        {
+            "slug": work.slug,
+            "title": work.title,
+            "path": path_of(work.slug),
+            "updated_at": work.updated_at,
+        }
+        for work in rows
+    ]
+
+
+async def documents(db: AsyncSession, works: Sequence[Work]) -> list[search.Document]:
+    """Each beat as site search finds it: its title, tempo and key, genre, moods and makers."""
+    parts = await parts_of(db, works)
+    return [
+        search.Document(
+            CONTENT_TYPE,
+            work.id,
+            work.title,
+            " ".join(
+                each
+                for each in (
+                    tempo(work),
+                    *(term.label for term in (parts[work.id].genre,) if term is not None),
+                    *(term.label for term in parts[work.id].moods),
+                    *(split.name for split in parts[work.id].splits),
+                )
+                if each
+            ),
+            path_of(work.slug),
+        )
+        for work in works
+    ]
 
 
 # --- beats, the admin's ----------------------------------------------------------------------
@@ -720,6 +816,8 @@ async def change(
     await _save(db, work)
     await _set_parts(db, work, fields)
     await _place_cover(db, work)
+    if for_sale(work):
+        await search.index(db, (await documents(db, [work]))[0])
     audit.record(
         db,
         "licensing.work.changed",
@@ -781,6 +879,7 @@ async def remove(db: AsyncSession, work: Work, *, by: uuid.UUID) -> None:
     await db.flush()
     await taxonomy.untag_all(db, CONTENT_TYPE, work_id)
     await media.release(db, owner=_owner(work_id))
+    await search.remove(db, CONTENT_TYPE, work_id)
     await drop(db, files)
     audit.record(db, "licensing.work.deleted", actor=by, target=(CONTENT_TYPE, work_id))
 

@@ -193,7 +193,9 @@ class BeatTerm(Answer):
 
 
 class BeatOffer(Answer):
-    """A license as this beat sells it; `available` false when it can't be bought now."""
+    """A license as this beat sells it; `available` false when it can't be bought
+    now. `testable` is true when all that's in the way is that the store isn't
+    open: payments still takes staff's own test order then."""
 
     key: str
     name: str
@@ -202,6 +204,7 @@ class BeatOffer(Answer):
     files: list[Format]
     exclusive: bool
     available: bool
+    testable: bool
 
 
 class Beat(Answer):
@@ -224,6 +227,16 @@ class Beat(Answer):
 class BeatPage(Answer):
     items: list[Beat]
     next_cursor: str | None
+
+
+class BeatFilters(Answer):
+    """What the beats for sale can be found by: each is one a beat has."""
+
+    genres: list[BeatTerm]
+    moods: list[BeatTerm]
+    keys: list[str]
+    bpm_min: int | None
+    bpm_max: int | None
 
 
 class Agreement(Answer):

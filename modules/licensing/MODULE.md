@@ -1,6 +1,6 @@
 # licensing
 
-Sells beats under license tiers. The contract is `dev plans/contracts/licensing.md`; decision 0118 records the module and what differs from the contract. **So far it's the backend and the staff's pages:** a site has nothing to show a buyer until 0.1.3, and nothing sells until an agreement written by a lawyer is put in use.
+Sells beats under license tiers. The contract is `dev plans/contracts/licensing.md`; decision 0118 records the module and what differs from the contract. Nothing sells until an agreement written by a lawyer is put in use and the Marketplace is open.
 
 ## What it does
 
@@ -20,6 +20,8 @@ Sells beats under license tiers. The contract is `dev plans/contracts/licensing.
 
 **The staff's pages,** under Beats in the admin's menu: the beats, each with an editor whose files go up by themselves and go on while other admin pages are used in the same tab; License types; Agreements, which list what a lawyer still has to write; Licenses sold, with their files, Resend, Refund and End license; and Requests. While nothing can be sold, Beats and License types say each thing in the way and link to the page that fixes it. Two people saving one beat at once are asked which words to keep.
 
+**The public's pages.** `/beats` lists the beats for sale, each played where it stands, found by genre, tempo, key and mood; the address keeps what was picked. Where there's room, the licenses of the beat picked are beside the list; on a phone a beat's License is a link to its own page. There the buyer picks a license, gives their names and address, reads the agreement in a dialog, accepts it and goes to Stripe. Staff who may take payments can buy while the store is shut, to try a sale, and the page says their card is really charged when Stripe's key is live. Stripe's Back link brings them back with nothing charged and the beat free again.
+
 ## Use when / avoid when
 
 - Use when: a site sells beats or compositions under license tiers, some of them exclusive.
@@ -31,17 +33,17 @@ Sells beats under license tiers. The contract is `dev plans/contracts/licensing.
 ## What it adds
 
 - **Routes**, under `/api/licensing`:
-  - public: `GET /works` (24 a page, by `genre`, `mood`, `key`, `bpm_min`, `bpm_max`), `GET /works/{slug}`, `POST /works/{slug}/agreement`, `POST /works/{slug}/checkout`, `POST /checkout/end`, `POST /requests`, `GET /licenses/{number}`, `GET /keys/{key}` and `POST /keys/{key}/files/{format}/link`;
+  - public: `GET /works` (24 a page, by `genre`, `mood`, `key`, `bpm_min`, `bpm_max`), `GET /works/{slug}`, `GET /filters` (what the beats for sale can be found by), `POST /works/{slug}/agreement`, `POST /works/{slug}/checkout`, `POST /checkout/end`, `POST /requests`, `GET /licenses/{number}`, `GET /keys/{key}` and `POST /keys/{key}/files/{format}/link`;
   - signed in: `GET /mine`, newest first and paged, and `POST /licenses/{license_id}/files/{format}/link` behind hook 9;
   - staff: `/admin/store` (what's on offer, and why nothing sells), `/admin/works` with its files, `/admin/tiers`, `/admin/templates`, `/admin/licenses` and `/admin/requests`, each with one by id. `openapi.json` has each one's body and answer.
 - **Tables:** `licensing_work`, `_file`, `_price`, `_split`, `_tier`, `_template`, `_sale`, `_license` and `_request` (migration `licensing_0001`, branch `licensing`).
 - **Events:** emits `licensing.license.issued`, `licensing.work.sold_exclusive` and `licensing.request.received`; listens to `payments.checkout.completed`, `payments.checkout.expired`, `payments.refund.issued` and `auth.user.verified`.
 - **Email:** `licensing.ready`, `licensing.sold_already`. **Notifications:** `licensing.license_issued`, `licensing.request_received`.
 - **Jobs:** `licensing.agreement` (the PDF), `licensing.refund` (a lost exclusive's payment, asked for again until it's back) and `licensing.delete_files`.
-- **Hooks:** lifecycle and taxonomy (`licensing_genre`, `licensing_mood`), entitlements (`licensing.license`), privacy, and the site's options.
+- **Hooks:** lifecycle and taxonomy (`licensing_genre`, `licensing_mood`), entitlements (`licensing.license`), privacy, search (`licensing.work`), item references (hook 11, `licensing.work`) and the site's options.
 - **Permissions:** `licensing.work.add` (nobody by default: give it to artists), `licensing.work.manage` and `licensing.request.manage` (admin, editor), `licensing.tier.manage`, `licensing.license.read` and `licensing.license.manage` (admin).
-- **Pages:** `/admin/licensing/beats` (one at `/:id`, or `/new`), `/tiers` (each opens in a dialog), `/agreements` (one at `/:key`, or `/new`), `/licenses` and `/requests` (one at `/:id`). On a phone each list's rows are blocks, a cell that needs one with its own label. None for the public yet.
-- **Slots:** `nav.admin` (the Beats section) and `admin.settings.section` (the credit line). On the Dashboard: requests waiting, a buyer still owed a refund after a day, and two setup steps, the agreements in use and a beat on sale.
+- **Pages:** the public's are `/beats`, `/beats/:slug`, `/beats/thanks`, `/beats/files/:key` and `/license/:number`. The staff's are `/admin/licensing/beats` (one at `/:id`, or `/new`), `/tiers` (each opens in a dialog), `/agreements` (one at `/:key`, or `/new`), `/licenses` and `/requests` (one at `/:id`). On a phone each list's rows are blocks, a cell that needs one with its own label. The store and each beat are in the server's copy for crawlers and in the sitemap; the other three ask not to be indexed.
+- **Slots:** `nav.public` (Beats), `account.section` (Licenses), `nav.admin` (the Beats section) and `admin.settings.section` (the credit line). On the Dashboard: requests waiting, a buyer still owed a refund after a day, and two setup steps, the agreements in use and a beat on sale.
 - **Export and erase:** a person's licenses, checkouts and requests. Erasing deletes the requests and takes the names, address, agreement and PDF off what they bought. The beat, price, day and the agreement's hash stay, so an exclusive stays sold and a buyer's own copy can still be checked.
 
 ## Settings and env vars
@@ -61,17 +63,18 @@ The site's option is `Options(path="/beats")` in `app/site/options.py` (hook 12)
 ## Extension points
 
 - The events above, and `licensing.license` through hook 9: another module's `GRANTS` can open a license's files.
-- `options.Options`. `public.py` and `public.ts` offer nothing yet.
+- `options.Options`, for a site that draws its store at another address. `public.py` has the server's copy of its pages (`beats`, `listing`, `page`), and `public.ts` the store's reads, its checkout, a buyer's licenses and the parts its pages are made of (`BeatPlay`, `BeatWave`, `LicenseChoice`, `BuyBeat`, `AskForLicense`, `LicenseFiles`), for a site's own pages.
+- A beat is `licensing.work` in `kernel.refs`, so another module can show one.
 
 ## Known limits
 
-- No public pages yet: the links it mails and prints lead nowhere until 0.1.3, so don't put an agreement in use on a public site before then.
 - One beat a checkout, apart from the shop's cart.
 - Every payment is refunded whole. A part refunded in Stripe's dashboard leaves the license standing.
 - The shares are printed, never paid out.
 - Replacing a file replaces it for everyone who holds a license to it.
 - A request is answered by email: the module takes no payment for one.
-- Beats aren't in the site's search until their pages are, in 0.1.3.
+- A beat's waveform is a made-up shape, its own but not measured from its sound.
+- `/beats` is one language, and its prices are in payments' currency.
 - The agreement's font covers Latin, Greek and Cyrillic. A name in another script is refused before it's paid for, not printed blank.
 
 ## Source and license

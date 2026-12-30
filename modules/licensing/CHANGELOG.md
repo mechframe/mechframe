@@ -1,5 +1,18 @@
 # Changelog: licensing
 
+## 0.1.3
+
+The public's pages, so the store can sell once a lawyer's agreements are in use and the Marketplace is open.
+
+- `/beats`: every beat for sale, newest first, each played where it's listed. A chip for each genre, and Tempo, Key and Mood, all kept in the address. Beside the list, where there's room, the licenses of the beat picked.
+- `/beats/<slug>`: a beat's preview, makers and licenses, and buying one: the names, the agreement read and accepted, then Stripe's page. Under it, "Request a license" for a film, a TV show, an ad or a game.
+- `/beats/thanks`; `/beats/files/<key>`, the page the mailed link opens; and `/license/<number>`, where anyone can check a license.
+- Licenses in the account, with each one's files and its agreement.
+- "Beats" in the site's header. A site leaves it out, or names it otherwise, as it does any module's link.
+- Beats are in the site's search, a crawler reads the store and each beat's page with its real words and a true 404, and another module can show a beat through `kernel.refs` (`licensing.work`).
+- `GET /filters`: the genres, moods, keys and tempos the beats for sale have. A beat's license says `testable` when only staff can buy it, to try a sale while the store is shut.
+- **To upgrade:** copy the module's files over the site's. No migration. The site's header gains Beats and `/beats` is public at once, with "No beats are for sale yet." until there's one.
+
 ## 0.1.2
 
 A fix. The public's pages come in 0.1.3, so still don't put an agreement in use on a public site.
