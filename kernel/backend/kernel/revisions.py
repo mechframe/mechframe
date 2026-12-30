@@ -72,8 +72,9 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
-from sqlalchemy import and_, delete, func, or_, select, text, tuple_, update
+from sqlalchemy import and_, delete, exists, func, or_, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from kernel import audit, clock, jobs, people
 from kernel.auth.permissions import KERNEL_PERMISSIONS, can
@@ -888,18 +889,31 @@ async def delete_forever(db: AsyncSession, person: uuid.UUID, trash_id: uuid.UUI
 
 
 async def forget_person(db: AsyncSession, user_id: uuid.UUID) -> None:
-    """The versions of every thing that was this account's, and what it had in
-    the trash, gone, and its id out of the fields of everyone else's:
-    `erase_account` calls it before the account goes."""
-    things = {
-        (kind, thing)
-        for model in (Revision, Trash)
-        for kind, thing in await db.execute(
-            select(model.type, model.thing_id).where(model.owner_id == user_id).distinct()
+    """Everything kept about the things that are this account's, and what it had
+    in the trash, gone, and its id out of the fields of everyone else's. Of a
+    thing that's someone else's by now, only the versions from when it was this
+    account's go. `erase_account` calls it before the account goes."""
+    newer = aliased(Revision)
+    theirs = await db.execute(
+        select(Revision.type, Revision.thing_id)
+        .where(
+            Revision.owner_id == user_id,
+            ~exists().where(
+                newer.type == Revision.type,
+                newer.thing_id == Revision.thing_id,
+                newer.number > Revision.number,
+            ),
+            ~exists().where(Trash.type == Revision.type, Trash.thing_id == Revision.thing_id),
         )
-    }
-    for kind, thing in sorted(things):
+        .union(select(Trash.type, Trash.thing_id).where(Trash.owner_id == user_id))
+    )
+    for kind, thing in sorted((row.type, row.thing_id) for row in theirs):
         await forget(db, kind, thing)
+    await db.execute(
+        delete(Revision)
+        .where(Revision.owner_id == user_id)
+        .execution_options(synchronize_session=False)
+    )
     for source in _sources.values():
         for key in source.people:
             for model in (Revision, Trash):

@@ -202,6 +202,7 @@ def test_a_type_said_to_be_kept_with_no_source_stops_the_start_by_name() -> None
         revisions.build([_module("zine", Pages(), declared=())])
 
 
+@pytest.mark.db
 async def test_a_save_of_a_type_with_no_source_raises(db: AsyncSession, pages: Pages) -> None:
     with pytest.raises(revisions.Unknown, match=r"zine\.cover"):
         await revisions.before(db, "zine.cover", uuid.uuid4())
@@ -505,6 +506,25 @@ async def test_a_person_erased_takes_their_things_with_them(db: AsyncSession, pa
 
 
 @pytest.mark.db
+async def test_a_thing_that_changed_hands_keeps_what_is_its_new_owners(
+    db: AsyncSession, pages: Pages
+) -> None:
+    """A piece credited to somebody else since, live or in the trash, stays
+    theirs when the first person's account goes: only its versions from before do."""
+    first, second = await _account(db), await _account(db)
+    up, trashed = uuid.uuid4(), uuid.uuid4()
+    for thing in (up, trashed):
+        for title, owner in (("Before", first), ("Since", second)):
+            pages.rows[thing] = replace(_page(title), owner=owner)
+            await revisions.keep(db, "zine.page", thing, by=owner)
+    await revisions.trash(db, "zine.page", trashed, by=second)
+    await revisions.forget_person(db, first)
+    for thing in (up, trashed):
+        assert [row.title for row in await _kept(db, thing)] == ["Since"]
+    assert await _in_trash(db, trashed) is not None
+    assert pages.let == []
+
+
 class Signed(Pages):
     """Pages that say who wrote them."""
 
@@ -512,6 +532,7 @@ class Signed(Pages):
     people = ("author_id",)
 
 
+@pytest.mark.db
 async def test_a_field_that_holds_a_person_reads_as_their_name_and_goes_with_them(
     db: AsyncSession, pages: Pages, by: uuid.UUID
 ) -> None:
@@ -542,6 +563,7 @@ async def test_a_field_that_holds_a_person_reads_as_their_name_and_goes_with_the
     assert held.fields == {"title": "One", "author_id": None}
 
 
+@pytest.mark.db
 async def test_a_restored_databases_trash_has_its_thirty_days_again(
     db: AsyncSession, pages: Pages
 ) -> None:
