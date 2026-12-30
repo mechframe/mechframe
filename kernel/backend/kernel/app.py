@@ -321,6 +321,7 @@ def assemble(
         given = build_site_options(installed, options or {})
         public = server_copy.build(installed, site)
         parts = server_copy.build_parts(installed)
+        made = server_copy.build_pictures(installed)
         catalog = events.build(
             [
                 ("kernel", events.KERNEL_PAYLOADS, KERNEL_LISTENERS, None),
@@ -378,8 +379,11 @@ def assemble(
     attention.install(needs)
     setup.install(steps)
     install_site_options(given)
-    server_copy.install(site_name=config.site_name, site_url=config.site_url)
+    server_copy.install(
+        site_name=config.site_name, site_url=config.site_url, hidden=config.robots_noindex
+    )
     server_copy.install_parts(parts)
+    server_copy.install_pictures(made)
     ai.install(
         api_key=config.anthropic_api_key,
         model=config.anthropic_model,

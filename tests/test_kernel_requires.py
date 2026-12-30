@@ -217,6 +217,12 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0146, /docs left to the site": r"[\"']/docs[\"'/]",
         "decision 0146, a heading's place in the server copy": _names_a_heading_s_place,
     },
+    "0.1.0-dev.19": {
+        "decision 0149, the site read as a visitor gets it": (
+            r"\bserver_copy\.(listed|read|editors|hidden)\(|\bserver_copy\.(NotServed|Read|Listed)\b"
+        ),
+        "decision 0149, a picture made for a page": r"\bserver_copy\.Pictures?\b",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -233,6 +239,7 @@ BEFORE = {
     "0.1.0-dev.14": "0.1.0-dev.13",
     "0.1.0-dev.15": "0.1.0-dev.14",
     "0.1.0-dev.16": "0.1.0-dev.15",
+    "0.1.0-dev.19": "0.1.0-dev.18",
 }
 
 

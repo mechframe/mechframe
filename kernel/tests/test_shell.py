@@ -421,7 +421,10 @@ async def test_no_address_reaches_outside_the_folder(
 
 def test_app_file_refuses_anything_outside_the_folder(dist: Path) -> None:
     secret = dist.parent / "secret.txt"
-    assert shell.app_file(dist, "assets/app-1a2b.js") == (dist / "assets" / "app-1a2b.js").resolve()
+    assert (
+        server_copy.app_file(dist, "assets/app-1a2b.js")
+        == (dist / "assets" / "app-1a2b.js").resolve()
+    )
     for path in (
         "../secret.txt",
         "assets/../../secret.txt",
@@ -435,7 +438,7 @@ def test_app_file_refuses_anything_outside_the_folder(dist: Path) -> None:
         "assets/x" + chr(0) + ".js",
         "nothing.js",
     ):
-        assert shell.app_file(dist, path) is None, path
+        assert server_copy.app_file(dist, path) is None, path
 
 
 def test_app_file_refuses_a_link_out_of_the_folder(dist: Path) -> None:
@@ -444,7 +447,7 @@ def test_app_file_refuses_a_link_out_of_the_folder(dist: Path) -> None:
         os.symlink(dist.parent / "secret.txt", link)
     except (OSError, NotImplementedError):
         pytest.skip("This system can't make a symlink here.")
-    assert shell.app_file(dist, "linked.txt") is None
+    assert server_copy.app_file(dist, "linked.txt") is None
 
 
 # --- HEAD ------------------------------------------------------------------------------------

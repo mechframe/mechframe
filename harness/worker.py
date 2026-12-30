@@ -13,11 +13,13 @@ from __future__ import annotations
 
 from harness.options import OPTIONS
 from harness.registry import discover
+from kernel.server_copy import SitePages
 from kernel.worker import create_worker, serve
 
 
 def main() -> int:
-    return serve(create_worker(modules=discover(), options=OPTIONS))
+    # The harness has no pages of its own: only its modules'.
+    return serve(create_worker(modules=discover(), options=OPTIONS, site=SitePages()))
 
 
 if __name__ == "__main__":

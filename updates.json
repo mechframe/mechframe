@@ -216,6 +216,12 @@
       "version": "0.2.19",
       "touches": ["design"],
       "says": "In the image picker, Back to the library stands before Place it, and Keep writing before Leave it, at the right, as in every other dialog."
+    },
+    {
+      "id": "2026-12-30-kernel-reads-the-site",
+      "module": "kernel",
+      "touches": [],
+      "says": "A module can read the site's pages as a visitor gets them, which the new SEO module does. Nothing a visitor sees changes. A site whose jobs run in a process of their own gives create_worker its pages, as the template's worker.py does."
     }
   ]
 }

@@ -56,6 +56,9 @@ also a link in llms.txt. For example:
 
     PAGES = MyPages()
 
+A module that makes a picture for pages that have none of their own, on whichever
+module they are, sets `PICTURES` here (SPEC.md section 9, decision 0149).
+
 This module has no public pages (its `routes.public` is empty), so it has none.
 """
 
