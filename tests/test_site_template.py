@@ -266,6 +266,10 @@ def test_the_sites_ci_checks_it_against_a_shallow_clone(site: Path) -> None:
     workflow = (site / ".github" / "workflows" / "ci.yml").read_text("utf-8")
     assert "git clone --depth 1 https://github.com/mechframe/mechframe" in workflow
     assert "-m mechframe check --site ." in workflow
+    # The pins are MechFrame's, so its expiring list says what may pass (decision 0116).
+    assert 'run: python -m tools.pip_audit --site "$GITHUB_WORKSPACE"' in workflow
+    assert "-m pip_audit" not in workflow
+    assert "--ignore-vuln" not in workflow
     assert "npm ci" in workflow
     assert "--require-hashes" in workflow
     ours = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")

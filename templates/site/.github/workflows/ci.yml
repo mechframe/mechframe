@@ -1,11 +1,15 @@
 name: CI
 
 # This site's checks, on every pull request into main and every push to it:
-# its Python (lint, types, tests on a real Postgres, an audit of the pins), its
-# web app (lint, types, Vitest, the build), and `mechframe check` against a
-# shallow clone of MechFrame (what this site edited, what is behind, and any
-# advisory it must patch: an open high or critical one fails). The end-to-end
-# tests run on main's pushes and by hand, not on a pull request.
+# its Python (lint, types, tests on a real Postgres), its web app (lint, types,
+# Vitest, the build), and, against a shallow clone of MechFrame, `mechframe check`
+# (what this site edited, what is behind, and any advisory it must patch: an open
+# high or critical one fails) and pip-audit over the pins. The end-to-end tests
+# run on main's pushes and by hand, not on a pull request.
+#
+# The pins are MechFrame's, so pip-audit goes by its list (tools/pip_audit_allow.json,
+# decision 0116): a known flaw passes only while no release fixes it, it's in a part of
+# the package nothing here uses, and its end date hasn't come.
 #
 # Actions are pinned to commit SHAs, as MechFrame's own CI pins them.
 
@@ -63,11 +67,6 @@ jobs:
       - name: Tests
         run: python -m pytest
 
-      - name: Audit the pinned dependencies (pip-audit)
-        run: >-
-          python -m pip_audit --strict --progress-spinner off --require-hashes --disable-pip
-          -r requirements.txt -r requirements-dev.txt
-
   web:
     name: Web
     runs-on: ubuntu-latest
@@ -117,7 +116,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
 
-      - name: Install the pinned dependencies (the CLI needs jsonschema)
+      - name: Install the pinned dependencies (the CLI needs jsonschema, the audit pip-audit)
         run: >-
           python -m pip install --require-hashes --only-binary=:all:
           -r requirements.txt -r requirements-dev.txt
@@ -129,6 +128,11 @@ jobs:
         env:
           PYTHONPATH: ${{ runner.temp }}/mechframe/cli
         run: python -m mechframe check --site .
+
+      - name: Audit the pinned dependencies (pip-audit, by MechFrame's expiring list)
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/mechframe
+        run: python -m tools.pip_audit --site "$GITHUB_WORKSPACE"
 
   e2e:
     name: End to end (Playwright, Chromium)

@@ -1,7 +1,8 @@
 """pip-audit, with the advisories the project has accepted for a while
 (decision 0116).
 
-    python -m tools.pip_audit
+    python -m tools.pip_audit                # MechFrame's own pins
+    python -m tools.pip_audit --site <dir>   # a site's, by MechFrame's list (its CI runs this)
 
 pip-audit fails on any known vulnerability in the pinned dependencies. When no
 release fixes one, no upgrade can clear it, and CI stays red for every pull
@@ -24,10 +25,16 @@ and the names in the package that carry the flaw and that nothing here uses.
 These packages reach production, unlike tools/npm_audit.py's: accept only an
 advisory with no fixed version, in a part of the package that no code here
 uses, with the owner's yes, and say so in the pull request.
+
+A site's pins are MechFrame's, so what's accepted here is accepted there, for the
+same time and by the same rules, and nothing a site adds to its own files can
+accept more. Its own code is searched for `unused`. A listed advisory the site's
+pins don't have is no fault of the site's, so it isn't one.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -37,6 +44,7 @@ import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +59,8 @@ OPTIONS = (
 LONGEST = timedelta(days=90)
 #: Where the code that a site or its build runs is. The tests may name anything.
 CODE = ("cli", "harness", "kernel", "modules", "templates", "tools")
+#: Where a site keeps the kernel, its modules and its own code.
+SITE_CODE = ("backend",)
 
 
 @dataclass(frozen=True)
@@ -87,12 +97,12 @@ def advisories(report: Any) -> list[Found]:
     return found
 
 
-def used(name: str, *, root: Path = ROOT) -> list[str]:
+def used(name: str, *, root: Path = ROOT, code: Sequence[str] = CODE) -> list[str]:
     """The Python files a site or its build runs that have the word `name`,
     in an import, a string or anywhere else."""
     word = re.compile(rf"\b{re.escape(name)}\b")
     files = []
-    for folder in CODE:
+    for folder in code:
         for where, inside, names in os.walk(root / folder):
             inside[:] = [each for each in inside if each not in {"node_modules", "tests"}]
             for file in (Path(where) / each for each in names if each.endswith(".py")):
@@ -108,9 +118,11 @@ def check(
     today: date,
     newest: Mapping[str, str],
     used: Callable[[str], Sequence[str]] = used,
+    site: bool = False,
 ) -> list[str]:
     """What's wrong, if anything. `newest` is each allowed package's newest
-    release, and `used` finds the code that names a part of one."""
+    release, and `used` finds the code that names a part of one. `site` is
+    whether the pins are a site's, which may lack what the list allows."""
     found = advisories(report)
     problems: list[str] = []
     covered: set[Found] = set()
@@ -124,6 +136,8 @@ def check(
         ]
         # Whatever is wrong with an entry is said once, not again as "not allowed".
         covered.update(hits)
+        if site and not hits:
+            continue
         problems += _ended(entry, hits, today, newest, used)
     for each in found:
         if each not in covered:
@@ -200,7 +214,10 @@ def _newest(package: str) -> str:
         return str(json.load(answer)["info"]["version"])
 
 
-def main(*, today: date | None = None) -> int:
+def main(argv: Sequence[str] = (), *, today: date | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m tools.pip_audit")
+    parser.add_argument("--site", type=Path, help="a site's folder (default: MechFrame itself)")
+    site: Path | None = parser.parse_args(argv).site
     today = today or date.today()
     files = [part for file in REQUIREMENTS for part in ("-r", file)]
     ran = subprocess.run(  # noqa: S603  (pip-audit itself, a fixed command)
@@ -208,7 +225,7 @@ def main(*, today: date | None = None) -> int:
         capture_output=True,
         text=True,
         encoding="utf-8",
-        cwd=ROOT,
+        cwd=site or ROOT,
         check=False,
     )
     try:
@@ -223,7 +240,14 @@ def main(*, today: date | None = None) -> int:
         allowed = json.loads(ALLOW.read_text("utf-8"))["allow"]
         packages = sorted({str(entry.get("package", "")) for entry in allowed} - {""})
         newest = {package: _newest(package) for package in packages}
-        problems = check(report, allowed, today=today, newest=newest)
+        problems = check(
+            report,
+            allowed,
+            today=today,
+            newest=newest,
+            used=partial(used, root=site, code=SITE_CODE) if site else used,
+            site=site is not None,
+        )
     except (OSError, ValueError, KeyError) as error:
         print(f"Couldn't check pip-audit: {error}", file=sys.stderr)
         return 2
@@ -241,4 +265,4 @@ def main(*, today: date | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
