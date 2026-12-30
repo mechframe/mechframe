@@ -218,6 +218,12 @@
       "says": "In the image picker, Back to the library stands before Place it, and Keep writing before Leave it, at the right, as in every other dialog."
     },
     {
+      "id": "2026-12-30-light-and-dark",
+      "module": "kernel",
+      "touches": [],
+      "says": "A site can offer its visitors light and dark, with a button to switch. This one stays as it is until someone turns that on."
+    },
+    {
       "id": "2026-12-30-kernel-reads-the-site",
       "module": "kernel",
       "touches": [],

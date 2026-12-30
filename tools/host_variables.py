@@ -600,6 +600,12 @@ LOCAL = [
     ),
     Var("E2E_PORT", "local", "optional", "The port the end-to-end tests' server uses."),
     Var("E2E_PYTHON", "local", "optional", "The Python the end-to-end tests start it with."),
+    Var(
+        "E2E_BOTH_THEMES",
+        "local",
+        "optional",
+        "1 for the end-to-end tests' second server, a site that offers light and dark.",
+    ),
     Var("CI", "local", "optional", "Set by CI: Playwright refuses a `test.only` there."),
 ]
 

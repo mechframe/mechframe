@@ -1,6 +1,6 @@
 # MechFrame Spec v1.14
 
-Version 1.14 · 2026-12-30 (decision 0149); 1.12 the same day (decision 0147); 1.11 the same day (decision 0146); 1.10 the same day (decision 0132, amended); 1.9 the same day (decision 0145); 1.8 the same day (decision 0134); 1.7 the same day (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
+Version 1.14 · 2026-12-30 (decision 0149); 1.13 the same day (decision 0148); 1.12 the same day (decision 0147); 1.11 the same day (decision 0146); 1.10 the same day (decision 0132, amended); 1.9 the same day (decision 0145); 1.8 the same day (decision 0134); 1.7 the same day (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
 
 ## 1. Purpose and scope
 
@@ -102,7 +102,7 @@ mechframe/
   themes/<name>/          tokens.json tokens.css
   recipes/<name>.json
   templates/site/         the empty site every project starts from
-  cli/                    mechframe new | add | remove | check | upgrade | catalog | create-owner | seed | mcp
+  cli/                    mechframe new | add | remove | twin | check | upgrade | catalog | create-owner | seed | mcp
   docs/decisions/
 ```
 
@@ -130,7 +130,7 @@ mechframe/
     src/modules/<id>/     copied: modules/<id>/web/
     src/modules.ts        written by mechframe add and remove
     src/site/             this site's own pages and overrides: site.ts lists them (defineSite)
-    src/theme/tokens.css  copied: themes/<theme>/tokens.css
+    src/theme/tokens.css  copied: themes/<theme>/tokens.css; twin.css beside it, on a site that offers light and dark (section 8)
   Dockerfile  .dockerignore  .github/workflows/{ci,update}.yml
   .railway/railway.ts   the site on Railway as code; package.json pins Railway's SDK for it
 ```
@@ -285,6 +285,7 @@ Modules MUST import only from the kernel's public surface: `kernel/__init__.py` 
 | `useModuleEnabled(id)` | Whether a module is switched on |
 | `useSettings(id)` | The module's settings, read-only on public pages |
 | `BotFields`, `useBotProof()` | A public form's bot check (hook 5): `<BotFields {...bot.fields} />` draws the trap, off the page, out of the tab order and `aria-hidden`; `bot.proof()` is the `{website, elapsed_ms}` to send as `bot` |
+| `ColorSchemeButton`, `useColorScheme()` | Light and dark, on a site that offers both (section 8, decision 0148): the button for a site's own header, and `{scheme, chosen, choose(next)}` for a part of its own, `choose(null)` going back to the device's. Nothing drawn, and null, on a site that names one theme |
 | `useAccess(kind, id)` | Entitlements (hook 9): `{granted, offers, loading}` for the thing `id` of `kind`, read from `GET /api/kernel/access`. `granted` is false while it loads and when the server can't be asked, a visitor is never granted but gets the offers, and it asks again as the person who signs in or out, so the last person's answer never stands for the next. It only decides what to draw: the locked route checks every time |
 | `useConsent(category)`, `<ConsentGate category fallback>` | Consent (hook 6): `{granted, grant(), withdraw()}` for `necessary`, `analytics`, `marketing` or `media`, and the gate that holds a third-party script or iframe until its category is granted, drawing `fallback` (or `fallback(grant)`, an embed's facade) meanwhile. `necessary` is always granted, every category is while CONSENT_MODE is `off`, and none but `necessary` until the site is read |
 | `defineModule({...})` | Registers routes and slots, and the link slots it loads from its own API (section 8, decision 0056) |
@@ -441,7 +442,8 @@ The slots are typed (`Slots`): links take `{label, to, permission?}`, `permissio
 
 **Rules**
 
-- Styling comes only from tokens (`var(--mf-*)`; `themes/README.md` lists the kernel's required ones). A site names its theme on `<html data-theme="...">`. Hard-coded colors fail the checks (ESLint for TypeScript, `tests/test_themes.py` for CSS). Tailwind v4's theme maps to the same tokens.
+- Styling comes only from tokens (`var(--mf-*)`; `themes/README.md` lists the kernel's required ones). A site names its theme on `<html data-theme="...">`, or two of them, below. Hard-coded colors fail the checks (ESLint for TypeScript, `tests/test_themes.py` for CSS). Tailwind v4's theme maps to the same tokens.
+- **Light and dark** (decision 0148). A site MAY offer both by naming a light theme and a dark one beside its own, `<html data-theme="..." data-theme-light="..." data-theme-dark="...">`; `data-theme` MUST be one of the two, and is what a reader without scripts gets. One name without the other refuses to start. What shows is what the visitor chose, else what their device asks for. The choice is one word in the browser's `localStorage` (`mf-color-scheme`), never sent, and goes to every open tab. The server writes one script into such a site's head, so the right theme is on before anything is painted (section 15). The kernel's header, sign-in pages and admin draw the button; a header of the site's own draws `<ColorSchemeButton />`. A site that names one theme gets no script, no button and the same bytes as before. A part that needs a rule for dark alone goes by the theme that shows (`themes/README.md`), never by `prefers-color-scheme`.
 - A date a person reads is in US order, "December 14, 2026" or "Dec 14, 2026", on every page, in every mail and in every answer, never in the order their browser writes dates (decision 0107): `toLocaleDateString("en-US", ...)`, the kit's `Day` and `TimeAgo`, and on the server `f"{day:%B} {day.day}, {day.year}"`. ESLint refuses a date formatted with no locale named, and `tests/test_us_dates.py` one written with the day first.
 - A public form (contact, a sign-up for news, a review) draws the kit's `<BotFields />`, sends `bot: useBotProof().proof()` with its values, and thanks a sender the same whether the server passed or held the submission, so a bot learns nothing (hook 5, decision 0052). Its module calls `bot.verify` before it stores anything, keeps a held submission set apart with its reason, and never drops one.
 - What a page loads from a host its module's `CSP` puts in a consent category (an analytics script, a video player, an ad pixel) sits inside `<ConsentGate category>` and loads only once the category is granted (hook 6, decision 0052). An embed's facade click is the consent to `media`: its `fallback(grant)` calls `grant`. Analytics and marketing wait for a banner, which is the `consent` module's. The choice lives only in the browser, in the first-party cookie `__Host-mf_consent` (the granted categories joined by dots, 180 days, set by script), and a module keeps no consent record of its own.
@@ -587,6 +589,8 @@ The CLI runs from a MechFrame checkout, with MechFrame's Python, and copies from
 
 **`mechframe new <dir> --recipe <id>`** checks the recipe first (it validates, every module is built, each one's requirements are in it, no two conflict), makes the kernel's site, then runs `add` for each module after those it requires. The theme is the recipe's unless `--theme` is given. The recipe's settings are printed for Admin, Settings (decision 0050).
 
+**`mechframe twin <theme> [--site <dir>]`** gives a site a second theme, so its visitors choose light or dark (section 8, decision 0148); `mechframe twin none` goes back to the one, and `mechframe new --twin <theme>` starts with both. It writes the theme's `tokens.css` as `web/src/theme/twin.css`, its import in `web/src/main.tsx`, both names on `web/index.html`'s `<html>` and the lock's `twin`, all of them or none. It refuses two themes that are both light or both dark (`ext.color-scheme`), a site whose kernel can't offer the choice, and one whose `<html>` doesn't name the lock's theme. `upgrade` treats the twin's file as it does the theme's.
+
 **Switching on and off.** A module is on when the deploy's `MODULES` list allows it and the admin hasn't switched it off on the Features page (VybeSite's parts). While off, its routes answer 404, its slots are hidden, its jobs pause and its event handlers wait. A switch applies at once in the process that made it and within `MODULES_CACHE_SECONDS` (5 by default) in every other worker (decision 0009).
 
 **`mechframe remove <id>`.** Refuse while another module requires it. Delete its code (its backend package and web folder), registry entries and lock entry, comment out its env vars in `.env.example`, and keep its tables. It also keeps its migrations, since the database's `alembic_version` still names their revision, and its `railway.ts` lines, so an apply keeps what the owner typed into Railway (decision 0050). `--drop-data` waits for the first module with data, since its downgrade must run before its files go (decision 0047).
@@ -635,7 +639,7 @@ The kernel, each module and this spec carry their own semver. Because copies don
 }
 ```
 
-Paths are relative to the site, with `/`. A file's hash is `sha256:` of its bytes with `\r\n` read as `\n`, so the line endings Git writes in a Windows checkout don't read as edits. `recipe` is null for a site with the kernel only. `kernel.commit`, optional, is the MechFrame commit the kernel was copied from: `mechframe new` writes it when every file it copies is as that commit has it, and `mechframe upgrade kernel` always does (decision 0053).
+Paths are relative to the site, with `/`. A file's hash is `sha256:` of its bytes with `\r\n` read as `\n`, so the line endings Git writes in a Windows checkout don't read as edits. `recipe` is null for a site with the kernel only. `twin`, optional, is the second theme of a site that offers light and dark (decision 0148). `kernel.commit`, optional, is the MechFrame commit the kernel was copied from: `mechframe new` writes it when every file it copies is as that commit has it, and `mechframe upgrade kernel` always does (decision 0053).
 
 **Advisories.** `ADVISORIES.md` and `advisories.json` in MechFrame list each security fix. Each entry in `advisories.json` is `{id, module, introduced, fixed, severity, summary}`:
 
@@ -876,7 +880,7 @@ These run against the HTTP API, not Python internals, so the same suite can test
 
 The kernel sets these defaults for every site, and a module MUST NOT weaken them.
 
-- **Headers:** a strict Content-Security-Policy with no inline script or style, HSTS, `frame-ancestors 'none'`, Referrer-Policy and Permissions-Policy (VybeSite `security_headers.py`).
+- **Headers:** a strict Content-Security-Policy with no inline style, and no inline script but one of the kernel's own, allowed by its SHA-256 hash and sent only by a site that offers light and dark (section 8, decision 0148), HSTS, `frame-ancestors 'none'`, Referrer-Policy and Permissions-Policy (VybeSite `security_headers.py`).
 - **Third-party hosts:** a module declares the https origins it needs (`CSP` in its `__init__.py`), each in one of `script-src`, `img-src`, `connect-src`, `frame-src`, `media-src`, `form-action` or `font-src`, and they join the policy only while the module is on, each with a test. `script-src` takes exact hosts, never a wildcard. The one source that isn't an https origin is `media-src`'s `blob:`, for a file the page plays from an address of its own making: media's Video tab measures a picked video before it's sent (decision 0083). An entry's third item is the host's consent category, `analytics`, `marketing` or `media`; with two items it's `necessary`, and the start refuses any other (decision 0052). The policy doesn't change with consent: what waits for it is the web app (section 8). While `STORAGE_PUBLIC_URL` is set and https, the kernel adds the public bucket's origin to `media-src`, so audio a module stores there plays in the site's own `<audio>` (decision 0070).
 - **User HTML:** Markdown is rendered on the server (`kernel.markdown.render`, decision 0055), and any HTML is cleaned against an allowlist with nh3.
 - **SVG from a model** (decision 0065): it is cleaned to an allowlist and rebuilt by the kernel (`kernel.svg.clean`), refused outright for a DOCTYPE or an entity, and only ever kept or served as a PNG. The browser sees the drawing only as an `<img>` of a `data:` address, where nothing in it runs, and a route that takes it back cleans it again.
@@ -948,7 +952,7 @@ Any agent starts at `AGENT-GUIDE.md`, picks from `catalog.json` and recipes, and
 | `how_to_start` | Answers `AGENT-GUIDE.md`, every module's `use_when` and `avoid_when`, the recipes and the themes |
 | `read_guide(name)` | A module's `MODULE.md`; `settings`, every variable; `themes`, how each looks |
 | `check_site(site)` | `mechframe check` |
-| `new_site`, `add_module`, `remove_module`, `update_site` | `mechframe new`, `add`, `remove` and `upgrade`, each with its plan first |
+| `new_site`, `add_module`, `remove_module`, `offer_light_and_dark`, `update_site` | `mechframe new`, `add`, `remove`, `twin` and `upgrade`, each with its plan first |
 
 - **It needs no checkout.** It downloads MechFrame from its repository, asks for a newer one at most hourly, and works from the last one when it can't. It takes the branch `released` (section 12), or `main` while there's no such branch, and each answer names the commit. The work is done by that download's own CLI, so code and files are always of one commit. `--checkout <dir>` uses a clone as it is.
 - **The plan first.** Called without `plan`, a tool that writes MUST write nothing, and answers with what it would do and a code. It writes only when called again with that code, and only while it would still do exactly that: a site, a MechFrame or an argument that changed since is refused.
@@ -1024,7 +1028,8 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
-| 2026-12-30 | **v1.14** (decision 0149, `dev plans/contracts/seo.md`): a module reads the site as a visitor gets it (`server_copy.listed`, `read`, `editors` and `hidden`), a worker of its own is given the site's pages (`create_worker(site=)`), and a module may make a picture for a page with none of its own (`server_copy.py`'s `PICTURES`): sections 6, 7 and 9. The first to use it is the module `seo`. 1.13 is decision 0148's. The kernel is `0.1.0-dev.19` |
+| 2026-12-30 | **v1.14** (decision 0149, `dev plans/contracts/seo.md`): a module reads the site as a visitor gets it (`server_copy.listed`, `read`, `editors` and `hidden`), a worker of its own is given the site's pages (`create_worker(site=)`), and a module may make a picture for a page with none of its own (`server_copy.py`'s `PICTURES`): sections 6, 7 and 9. The first to use it is the module `seo`. The kernel is `0.1.0-dev.19` |
+| 2026-12-30 | **v1.13** (decision 0148): a site may offer light and dark, naming both themes on `<html>`, with each visitor's choice kept in their browser (section 8); one inline script of the kernel's own, allowed by its hash, on such a site alone (section 15); `ColorSchemeButton` and `useColorScheme()` (section 6); `mechframe twin` and `new --twin` (section 12), the lock's `twin` (section 13), `web/src/theme/twin.css` (section 4), and the MCP server's `offer_light_and_dark` (section 17). The theme `machined-dark` is Machined Light's dark twin. All of it adds: a site that names one theme is as it was. The kernel is `0.1.0-dev.18` |
 | 2026-12-30 | **v1.12** (decision 0147): the token in each of the account's mailed links follows a `#`, where it was in the query, so no server, host or log is sent it (14.12). The older form still opens. The routes and what they take are unchanged. The kernel is `0.1.0-dev.17` |
 | 2026-12-30 | **v1.11** (decision 0146, `dev plans/contracts/docs.md`): with `DEBUG` on, FastAPI's own pages of the API move from `/docs` and `/openapi.json` to `/api/kernel/docs` and `/api/kernel/openapi.json`, and `/redoc` goes, so `/docs` is a module's or the site's to use, as the module `docs` does (section 7). A live site never served them. The server copy's `h2` and `h3` take an `id`, a heading's place in its page (section 9). The kernel is `0.1.0-dev.16` |
 | 2026-12-30 | **v1.10** (decision 0132, amended, `dev plans/contracts/site-updates.md`): a site that follows `main` is a test site, so a change to the design or money alone goes on it with nobody asked, and it runs each version for a day before a scheduled run takes the next (section 12) |

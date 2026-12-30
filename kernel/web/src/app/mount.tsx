@@ -17,6 +17,7 @@ import { RouterProvider, createBrowserRouter } from "react-router";
 import { apiQueryOptions, retryUnlessRefused } from "../api/client";
 import { defineModule, siteAccountPages, siteFrame, siteSignIn, withSite, type ModuleDefinition, type SiteDefinition } from "../modules";
 import { StepUpProvider } from "../auth/StepUp";
+import { useFollowColorScheme } from "../scheme/colorScheme";
 import { SessionHandlers } from "../session/session";
 import { ADMIN_SECTIONS } from "../slots/sidebar";
 import { ToastProvider } from "../ui/Toast";
@@ -37,8 +38,9 @@ export type AppOptions = {
 
 /**
  * What every page shares: the query cache, the setup the slots read, the
- * session's handlers, the step-up dialog, the toasts, and the kit's text
- * parts (decision 0060).
+ * session's handlers, the step-up dialog, the toasts, the kit's text parts
+ * (decision 0060), and the theme kept in step on a site that offers light and
+ * dark (decision 0148).
  */
 export function KernelProviders({
   queryClient,
@@ -49,6 +51,7 @@ export function KernelProviders({
   setup: KernelSetup;
   children: ReactNode;
 }) {
+  useFollowColorScheme();
   return (
     <QueryClientProvider client={queryClient}>
       <KernelContext.Provider value={setup}>

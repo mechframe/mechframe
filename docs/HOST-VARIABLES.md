@@ -555,6 +555,7 @@ Read only by tests, local runs and the CLI. None of these belong in a live host'
 | `HARNESS_TEST_SUPPORT` | `1` mounts the harness's test-only routes (its mail box and clock). Only the test runs set it. |
 | `E2E_PORT` | The port the end-to-end tests' server uses. |
 | `E2E_PYTHON` | The Python the end-to-end tests start it with. |
+| `E2E_BOTH_THEMES` | 1 for the end-to-end tests' second server, a site that offers light and dark. |
 | `CI` | Set by CI: Playwright refuses a `test.only` there. |
 
 ## Every secret, in one list

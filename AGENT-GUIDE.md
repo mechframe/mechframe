@@ -4,7 +4,7 @@ You are an AI agent asked to build a website with MechFrame. This page is your f
 
 **Two ways in, one flow:**
 
-- **Through the MCP server** (`python -m mechframe mcp`, decision 0145): you have its seven tools and no checkout. This page, the modules, the recipes and the themes are what `how_to_start` answers.
+- **Through the MCP server** (`python -m mechframe mcp`, decision 0145): you have its eight tools and no checkout. This page, the modules, the recipes and the themes are what `how_to_start` answers.
 - **From a checkout of MechFrame:** you read the files and run the CLI, `python -m mechframe <command>` (`cli/README.md`).
 
 | To | MCP tool | CLI |
@@ -42,7 +42,7 @@ The four tools that write answer with a plan first and write only when called ag
    | --- | --- | --- | --- |
 
    Then list the modules considered and dropped (with the `avoid_when` reason), the gaps, and the settings to decide.
-7. **Build:** start the site with its recipe, put it in Git, then add or remove a module for each change to the recipe. Run the commands each step answers with, in the site's folder. Set the theme, each module's settings and the env vars it names. Write the brief card (one line for each of its headings) and the confirmed list into the site's `CLAUDE.md` and `AGENTS.md`, and build the site's own pages in its `site/` folders, as those files say.
+7. **Build:** start the site with its recipe, put it in Git, then add or remove a module for each change to the recipe. Run the commands each step answers with, in the site's folder. Where the owner wants visitors to choose light or dark, start it with a second theme too (`twin`), or give it one later. Set the theme, each module's settings and the env vars it names. Write the brief card (one line for each of its headings) and the confirmed list into the site's `CLAUDE.md` and `AGENTS.md`, and build the site's own pages in its `site/` folders, as those files say.
    - **Whose words go where:** what the owner will change themselves is content, typed in the admin once the site runs: pages such as About or Visiting (`pages`), posts, photos. Code only the home page and what no module draws. Give the owner the list of pages to write, each with its address, and draft the words for them if they like.
 8. **Check:** check the site and run its tests. Report what ran and what it returned.
 

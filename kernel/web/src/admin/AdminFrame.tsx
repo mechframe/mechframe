@@ -22,6 +22,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useApiQuery } from "../api/client";
 import { useKernelSetup } from "../app/context";
 import { Skip } from "../app/frames";
+import { ColorSchemeButton } from "../scheme/ColorSchemeButton";
 import { useSession } from "../session/session";
 import { useSite } from "../site/site";
 import { adminSidebar, type SidebarGroup, type SidebarItem } from "../slots/sidebar";
@@ -253,6 +254,7 @@ export function AdminFrame() {
               <span className="mf-admin-jump-words">Search or jump to</span>
               <kbd className="mf-admin-key">Ctrl K</kbd>
             </button>
+            <ColorSchemeButton className="mf-admin-icon-button mf-admin-scheme" size={18} />
             <Notices />
             <LinkButton to="/" size="small" className="mf-admin-view-site">
               View site

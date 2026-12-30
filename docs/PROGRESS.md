@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `a0b4ec87`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 6 | 2 | 0 | 104 | 0 | 3 | ░░░░░░░░░░ 5% (6 of 115) |
-| Everything | 64 | 2 | 1 | 105 | 0 | 5 | ███░░░░░░░ 36% (64 of 177) |
+| After v1.0 | 6 | 3 | 0 | 149 | 0 | 3 | ░░░░░░░░░░ 3% (6 of 161) |
+| Everything | 64 | 3 | 1 | 150 | 0 | 5 | ██░░░░░░░░ 28% (64 of 223) |
 
 ## MechFrame v1.0
 
@@ -172,7 +172,7 @@ The beat store and the apparel designer.
 | Step 7: print on demand, the apparel designer | To do |  |  |  |
 | pages: VybeSite's builder, its sections, designs and layout | To do |  |  | the owner, 2026-11-21: ported after the Markdown pages (dev plans/contracts/pages.md) |
 
-### Care: keep live sites safe · 3 of 3 done
+### Care: keep live sites safe · 3 of 7 done
 
 docs/plans/module-roadmap.md
 
@@ -181,8 +181,18 @@ docs/plans/module-roadmap.md
 | backups | Done | [#335](https://github.com/mechframe/mechframe/pull/335), [#338](https://github.com/mechframe/mechframe/pull/338), [#339](https://github.com/mechframe/mechframe/pull/339) | [0126](decisions/0126-recovery-hook.md), [0127](decisions/0127-backups.md) | Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390 |
 | mail-log | Done | [#343](https://github.com/mechframe/mechframe/pull/343), [#344](https://github.com/mechframe/mechframe/pull/344) | [0128](decisions/0128-mail-watch.md) | Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390 |
 | revisions | Done | [#347](https://github.com/mechframe/mechframe/pull/347), [#349](https://github.com/mechframe/mechframe/pull/349), [#352](https://github.com/mechframe/mechframe/pull/352), [#353](https://github.com/mechframe/mechframe/pull/353), [#354](https://github.com/mechframe/mechframe/pull/354), [#355](https://github.com/mechframe/mechframe/pull/355) | [0134](decisions/0134-versions-and-a-trash.md) | Approved by the owner, 2026-12-29: every save keeps the version before it, and a delete waits 30 days in a trash with Undo. Six PRs: the kernel's part (#347), blog and pages (#349), shop, portfolio and roster (#352), discography and dishes (#353), episodes, swap-picker, nutrition-facts and campaigns (#354), and the module template (#355) |
+| snag-list | To do |  |  |  |
+| site-watch | To do |  |  |  |
+| test-copy | To do |  |  |  |
+| error-desk | To do |  |  |  |
 
-### Wave 1: foundations every site uses · 0 of 19 done
+### Kit: the parts modules share · 0 of 16 done
+
+docs/plans/module-roadmap.md
+
+To do: `item-picker`, `sort-list`, `upload-box`, `date-picker`, `menus-tips`, `charts`, `calendar-view`, `visual-editor`, `motion`, `shelf`, `zoom-viewer`, `moving-backgrounds`, `countdown`, `waveform-editor`, `bracket`, `print-view`.
+
+### Wave 1: foundations every site uses · 0 of 23 done
 
 docs/plans/module-roadmap.md
 
@@ -207,32 +217,54 @@ docs/plans/module-roadmap.md
 | seo | In review |  | [0149](decisions/0149-seo-module.md) | Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet |
 | link-check | To do |  |  |  |
 | site-remote | To do |  |  |  |
+| feeds | To do |  |  |  |
+| content-collector | To do |  |  |  |
+| phone-app | To do |  |  |  |
+| glossary | To do |  |  |  |
 
-### Food: beside wave 1 · 0 of 2 done
-
-docs/plans/module-roadmap.md
-
-To do: `allergy-filter`, `pantry`.
-
-### Wave 2a: sell more · 0 of 13 done
+### Food: beside wave 1 · 0 of 5 done
 
 docs/plans/module-roadmap.md
 
-To do: `memberships`, `credits`, `discounts`, `drops`, `tips`, `shipping`, `pricing-table`, `waitlist`, `bundles`, `returns`, `gift-cards`, `loyalty`, `product-feeds`.
+To do: `allergy-filter`, `pantry`, `label-check`, `made-it`, `kitchen-converter`.
 
-### Wave 2b: fans and community · 0 of 13 done
-
-docs/plans/module-roadmap.md
-
-To do: `profiles`, `follows`, `feed`, `groups`, `polls`, `bookmarks`, `reviews`, `submissions`, `open-calls`, `galleries`, `contests`, `live`, `rooms`.
-
-### Wave 2c: music and media · 0 of 12 done
+### Wave 2a: sell more · 0 of 17 done
 
 docs/plans/module-roadmap.md
 
-To do: `video`, `radio`, `podcast`, `music-import`, `press-kit`, `short-links`, `social-feeds`, `transfer`, `listening-party`, `stem-player`, `visualizer`, `splits`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| chargebacks | To do |  |  | Ahead of its wave: payments does not hear a dispute |
+| memberships | To do |  |  |  |
+| credits | To do |  |  |  |
+| discounts | To do |  |  |  |
+| drops | To do |  |  |  |
+| tips | To do |  |  |  |
+| shipping | To do |  |  |  |
+| pricing-table | To do |  |  |  |
+| waitlist | To do |  |  |  |
+| bundles | To do |  |  |  |
+| returns | To do |  |  |  |
+| gift-cards | To do |  |  |  |
+| loyalty | To do |  |  |  |
+| product-feeds | To do |  |  |  |
+| download-codes | To do |  |  |  |
+| stock-room | To do |  |  |  |
+| auctions | To do |  |  |  |
 
-### Wave 3a: agency handoff · 0 of 12 done
+### Wave 2b: fans and community · 0 of 15 done
+
+docs/plans/module-roadmap.md
+
+To do: `profiles`, `follows`, `feed`, `groups`, `polls`, `bookmarks`, `reviews`, `submissions`, `open-calls`, `galleries`, `contests`, `live`, `rooms`, `giveaways`, `find-a-time`.
+
+### Wave 2c: music and media · 0 of 20 done
+
+docs/plans/module-roadmap.md
+
+To do: `video`, `radio`, `podcast`, `music-import`, `press-kit`, `short-links`, `social-feeds`, `transfer`, `listening-party`, `stem-player`, `visualizer`, `splits`, `flyer-maker`, `mix-notes`, `release-planner`, `sample-pads`, `transcripts`, `certificates`, `screens`, `site-widgets`.
+
+### Wave 3a: agency handoff · 0 of 14 done
 
 docs/plans/module-roadmap.md
 
@@ -250,8 +282,10 @@ docs/plans/module-roadmap.md
 | editorial-calendar | To do |  |  |  |
 | API keys (K2 step 10, part B) | To do | [#251](https://github.com/mechframe/mechframe/pull/251) |  | Wait for the first thing that needs one, the roadmap's zapier, public-api or agent-ready (the owner, 2026-12-12). Their design is the contract's part B; the contract suite keeps its 3 API-key cases as expected failures at v1.0 |
 | zapier | To do |  |  |  |
+| approvals | To do |  |  |  |
+| claims-check | To do |  |  |  |
 
-### Wave 3b: service businesses · 0 of 10 done
+### Wave 3b: service businesses · 0 of 12 done
 
 docs/plans/module-roadmap.md
 
@@ -267,6 +301,8 @@ docs/plans/module-roadmap.md
 | estimator | To do |  |  |  |
 | review-requests | To do |  |  |  |
 | cook-mode | To do |  |  |  |
+| hours | To do |  |  |  |
+| services | To do |  |  |  |
 
 ### Wave 4: software products · 1 of 14 done
 
@@ -295,7 +331,7 @@ docs/plans/module-roadmap.md
 
 To do: `semantic-search`, `concierge`, `agent-ready`, `prompts`, `ai-studio`.
 
-### Framework tools · 1 of 6 done
+### Framework tools · 1 of 7 done
 
 When each lands is in docs/plans/module-roadmap.md.
 
@@ -305,6 +341,7 @@ When each lands is in docs/plans/module-roadmap.md.
 | visual-regression and catalog-site | To do |  |  | After wave 1 |
 | Sites take updates by themselves, a test site first (fleet's first half) | In review | [#341](https://github.com/mechframe/mechframe/pull/341), [#345](https://github.com/mechframe/mechframe/pull/345), [#348](https://github.com/mechframe/mechframe/pull/348), [#358](https://github.com/mechframe/mechframe/pull/358) | [0129](decisions/0129-upgrade-modules.md), [0130](decisions/0130-what-an-update-touches.md), [0131](decisions/0131-the-nightly-update.md), [0132](decisions/0132-released.md), [0133](decisions/0133-joined-files.md) | The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add, then a site's own nightly update, which goes back by itself when its pages stop answering, and the branch released, what a test site ran well for a day. Then what a dry run on a real site found: two changes to one file in places apart are joined (decision 0133), and the job keeps the newest five of its copies of the database (decision 0131, point 9). The tries on the test site all passed, 2026-12-30: a normal one, one that couldn't start, one that broke a page and was put back, and a database restored from the job's copy. The test site takes a change to the design or money with nobody asked (decision 0132, point 7). Left: the test site's address, so `released` starts moving, and each site switched on by its owner |
 | An MCP server, so an AI tool builds and keeps sites | Done | [#351](https://github.com/mechframe/mechframe/pull/351) | [0145](decisions/0145-mcp-server.md) | Approved by the owner, 2026-12-30, for their own sites first (dev plans/contracts/mcp-server.md): seven tools over the CLI, on a download of MechFrame it keeps itself, each change planned first. Nothing is published |
+| Light and dark on one site, and Machined Light's dark twin | In review | [#365](https://github.com/mechframe/mechframe/pull/365) | [0148](decisions/0148-light-and-dark.md) | The owner asked for a dark version of MechFrame's public site, 2026-12-30. The theme machined-dark, from its dark drawings, and the choice itself: a site names both themes, a visitor gets what their device asks for until they press the button, and the choice stays in their browser. mechframe twin turns it on, and a site that doesn't is as it was |
 | theme-generator, and the rest of fleet | To do |  |  | Wave 3a |
 | platform-bridge | To do |  |  | After wave 5 |
 

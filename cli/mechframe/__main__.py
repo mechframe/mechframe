@@ -1,7 +1,7 @@
 """`python -m mechframe <command>` (K5 contract §2; cli/README.md).
 
-Built: `new` (with `--recipe`, a recipe's modules too), `add`, `remove`,
-`create-owner`, `seed`, `catalog`, `check`, and `upgrade` for the kernel, a
+Built: `new` (with `--recipe`, a recipe's modules too), `add`, `remove`, `twin`
+(a second theme, so visitors choose light or dark, decision 0148), `create-owner`, `seed`, `catalog`, `check`, and `upgrade` for the kernel, a
 module or everything at once (decisions 0053 and 0129; `--dry-run` says what
 it would do, so there's no `diff`), and `mcp`, the server an AI tool uses them all
 through (decision 0145): the one that needs no checkout.
@@ -15,7 +15,18 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from mechframe import __version__, catalog, check, download, modules, new, owner, seed, upgrade
+from mechframe import (
+    __version__,
+    catalog,
+    check,
+    download,
+    modules,
+    new,
+    owner,
+    seed,
+    twin,
+    upgrade,
+)
 from mechframe.source import ROOT
 
 
@@ -58,6 +69,11 @@ def _parser() -> argparse.ArgumentParser:
         "--theme",
         help=f"its theme (default: the recipe's, else {new.DEFAULT_THEME})",
     )
+    started.add_argument(
+        "--twin",
+        help="a second theme, dark for a light one or light for a dark one, so its visitors "
+        "choose (`mechframe twin` does the same later)",
+    )
     _plan(started)
     _root(started)
 
@@ -85,6 +101,18 @@ def _parser() -> argparse.ArgumentParser:
     removing.add_argument("--site", type=Path, default=Path(), help="the site (default: here)")
     _plan(removing)
     _root(removing)
+
+    twinned = commands.add_parser(
+        "twin", help="give a site a second theme, so its visitors choose light or dark"
+    )
+    twinned.add_argument(
+        "theme",
+        help="the second theme: dark for a site whose theme is light, or light for a dark one; "
+        f"`{twin.NONE}` goes back to the one",
+    )
+    twinned.add_argument("--site", type=Path, default=Path(), help="the site (default: here)")
+    _plan(twinned)
+    _root(twinned)
 
     made = commands.add_parser("catalog", help="write catalog.json from every built module")
     made.add_argument("--check", action="store_true", help="only say whether it's current")
@@ -192,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
                 site,
                 name=name,
                 theme=args.theme,
+                second=args.twin,
                 recipe=args.recipe,
                 root=args.root,
                 dry_run=args.dry_run,
@@ -219,6 +248,15 @@ def main(argv: list[str] | None = None) -> int:
                 _say(args.json, modules.removed_json(gone), modules.removed_lines(gone))
         except modules.Refused as refusal:
             return _refused(refusal, args.json)
+        return 0
+    if args.command == "twin":
+        try:
+            turned = twin.turn(
+                args.site.resolve(), args.theme, root=args.root, dry_run=args.dry_run
+            )
+        except twin.Refused as refusal:
+            return _refused(refusal, args.json)
+        _say(args.json, twin.as_json(turned), twin.lines(turned))
         return 0
     if args.command == "upgrade":
         try:

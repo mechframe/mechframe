@@ -7,7 +7,9 @@ Ported from VybeSite's `spa.py`: the behavior, not the code.
 read once at start, and refused at start without the `page-head` and
 `page-body` markers (`<!-- page-head -->...<!-- /page-head -->` in its head,
 `<!-- page-body --><!-- /page-body -->` inside the app's root). Unset, the
-kernel's own minimal shell is used: no scripts, the same markers.
+kernel's own minimal shell is used: no scripts, the same markers. A shell
+whose `<html>` offers light and dark gains one small script ahead of its head
+tags (`kernel.color_scheme`).
 
 **What an address answers**, in this order (`answer`):
 
@@ -57,7 +59,7 @@ from starlette.convertors import Convertor, register_url_convertor
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from kernel import server_copy
+from kernel import color_scheme, server_copy
 from kernel.access import public
 from kernel.db import get_db
 from kernel.modules import ModuleRegistry
@@ -113,6 +115,10 @@ class Shell:
             first = text.find(start)
             if first < 0 or text.find(end, first + len(start)) < 0:
                 raise ValueError(f"WEB_DIST's index.html has no {start} ... {end} markers.")
+        #: The script a site that offers light and dark starts with; None for any other site.
+        self.script = color_scheme.SCRIPT if color_scheme.offered(text) else None
+        if self.script is not None:
+            text = text.replace(HEAD_START, f"<script>{self.script}</script>\n    {HEAD_START}", 1)
         self.text = text
         #: The built app's folder, resolved; None for the minimal shell.
         self.root = root
@@ -120,8 +126,8 @@ class Shell:
     @classmethod
     def load(cls, web_dist: str) -> Shell:
         """WEB_DIST's index.html, or the minimal shell when it's unset.
-        Raises ValueError for a folder that isn't one, or a shell without
-        its markers."""
+        Raises ValueError for a folder that isn't one, a shell without its
+        markers, or one that offers light and dark by halves."""
         if not web_dist.strip():
             return cls(MINIMAL)
         root = Path(web_dist.strip()).resolve()

@@ -522,6 +522,8 @@ def create_app(
     store = None if storage_missing(config) else public_origin(config.storage_endpoint_url)
     if store is not None:
         policy.allow("connect-src", store)
+    if app_shell.script is not None:  # light and dark (decision 0148)
+        policy.allow_script(app_shell.script)
 
     owns_database = database is None
     db = database or built.database()

@@ -233,8 +233,8 @@ BROWSER_LINES = {"light": "#000000", "dark": "#FFFFFF"}
 def test_the_browser_s_own_icon_reads_on_a_theme_s_field(theme: themes.Theme) -> None:
     """KS14: a date field's calendar icon is the browser's, drawn for the field's colour scheme.
     As MechFrame draws a theme that's light unless the theme names its own, which the kit's date
-    fields take (themes/README.md): neither the kernel nor a theme sets the page's. So a theme
-    whose field is dark can't leave the token out, and either way the icon is at least 3:1 on
+    fields take (themes/README.md): neither the kernel nor a theme sets the page's, but on a site
+    that offers light and dark (decision 0148). So a theme whose field is dark can't leave the token out, and either way the icon is at least 3:1 on
     the field's fill (WCAG 1.4.11)."""
     token = theme.by_path.get(SCHEME)
     scheme = "light" if token is None else token.value
@@ -247,11 +247,26 @@ def test_the_browser_s_own_icon_reads_on_a_theme_s_field(theme: themes.Theme) ->
     )
 
 
-def test_vibrant_mindz_says_it_is_dark() -> None:
-    theme = next(each for each in THEMES if each.name == "vibrant-mindz")
-    assert SCHEME in theme.by_path, f"vibrant-mindz names no {SCHEME}"
+@pytest.mark.parametrize("name", ["vibrant-mindz", "machined-dark"])
+def test_a_dark_theme_says_it_is_dark(name: str) -> None:
+    theme = next(each for each in THEMES if each.name == name)
+    assert SCHEME in theme.by_path, f"{name} names no {SCHEME}"
     assert theme.by_path[SCHEME].value == "dark"
     assert "  --mf-ext-color-scheme: dark;\n" in (theme.folder / "tokens.css").read_text("utf-8")
+
+
+def test_machined_dark_has_every_token_machined_light_does() -> None:
+    """A visitor changes one for the other on an open page (decision 0148), so a part drawn on
+    any of the light one's tokens, its optional ones too, has the dark one's."""
+    light, dark = (
+        next(each for each in THEMES if each.name == name)
+        for name in ("machined-light", "machined-dark")
+    )
+    assert set(light.by_path) <= set(dark.by_path)
+    for kept in ("type.", "typography.", "space.", "spacing.", "radius.", "motion.", "layout."):
+        for path, token in light.by_path.items():
+            if path.startswith(kept):
+                assert dark.by_path[path].value == token.value, path
 
 
 def test_a_tint_is_laid_over_its_ground() -> None:

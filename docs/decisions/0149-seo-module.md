@@ -23,5 +23,5 @@
 - **Consequences:**
   - `read` runs each page's code as a visit does, one at a time, in a savepoint. A look at 5,000 pages takes minutes in a worker, never in a request.
   - The site template's `worker.py` passes the site's pages now. A site made before adds one argument, which `mechframe upgrade` offers.
-  - The spec is 1.14, a minor. The kernel is `0.1.0-dev.19`. (1.13 and `0.1.0-dev.18` are decision 0148's.)
+  - The spec is 1.14, a minor. The kernel is `0.1.0-dev.19`.
 - **See:** SPEC 6, 7 and 9; `kernel/backend/kernel/server_copy.py`; `kernel/tests/test_site_reads.py`; `modules/seo/MODULE.md`.
