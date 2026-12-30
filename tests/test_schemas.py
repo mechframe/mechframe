@@ -42,8 +42,12 @@ def repo(tmp_path: Path) -> Path:
         shutil.copytree(ROOT / name, tmp_path / name)
     (tmp_path / "kernel").mkdir()
     shutil.copy(ROOT / "kernel" / "kernel.json", tmp_path / "kernel" / "kernel.json")
-    for name in ("catalog.json", "advisories.json", "updates.json"):
+    for name in ("catalog.json", "advisories.json"):
         shutil.copy(ROOT / name, tmp_path / name)
+    # Without the entries that name a module, which isn't in this copy.
+    updates = json.loads((ROOT / "updates.json").read_text(encoding="utf-8"))
+    updates["updates"] = [each for each in updates["updates"] if each["module"] == "kernel"]
+    (tmp_path / "updates.json").write_text(json.dumps(updates), encoding="utf-8")
     manifest = json.loads((ROOT / "modules" / "_template" / "module.json").read_text("utf-8"))
     manifest["id"] = "print-on-demand"
     manifest["tables"] = ["print_on_demand_order"]

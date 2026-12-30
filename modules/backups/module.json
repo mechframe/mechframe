@@ -1,7 +1,7 @@
 {
   "id": "backups",
   "name": "Backups",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "status": "experimental",
   "category": "admin",
   "summary": "Copies the database and files to a second store each night, encrypted, and tests every week that they restore.",
@@ -15,7 +15,7 @@
     "The site has to go back to any minute of the day: use the host's point-in-time recovery, beside this"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.13",
+    "kernel": "^0.1.0-dev.14",
     "modules": {}
   },
   "conflicts": [],

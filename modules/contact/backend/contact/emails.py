@@ -16,5 +16,6 @@ EMAILS: dict[str, email.Template] = {
             "<p>$name wrote through the contact form on $site_name about $topic.</p>"
             '<p><a href="$link">Read it</a></p>'
         ),
+        label="New contact message, for staff",
     ),
 }

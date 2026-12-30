@@ -1,5 +1,9 @@
 # Changelog: shop
 
+## 0.1.12
+
+- Added: the receipt, the shipping notice and the notice to staff each carry names for staff, shown by a site's Email log: Order receipt, Order on its way, and New order, for staff (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.
+
 ## 0.1.11
 
 - Fixed: in a product's editor, a tag or a new category named only in letters no address can be made from, such as 夜, or a new category with no name, cleared the ones the product had and said "Saved." Each is marked now, and nothing is saved until it's put right. An empty Tags box, and None, still clear them.

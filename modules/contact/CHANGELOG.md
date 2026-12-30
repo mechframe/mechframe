@@ -1,5 +1,9 @@
 # Changelog: contact
 
+## 0.1.3
+
+- Added: its notice to staff carries a name for staff, shown by a site's Email log: New contact message, for staff (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.
+
 ## 0.1.2
 
 - The Settings section ("Contact form" on Settings › Site) is drawn to the Site tab's board (VM Website Dev 17's T1 and T2; decision 0040, amended).

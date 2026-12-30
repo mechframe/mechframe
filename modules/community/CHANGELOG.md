@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+- Added: its three notices carry names for staff, shown by a site's Email log: Reply in a channel, Mention in a channel, and New direct message (decision 0128). No email's own words change. It requires the kernel `^0.1.0-dev.14`: run `mechframe upgrade kernel` first. No migration.
+
 ## 0.4.5
 
 - **Stable** (decision 0091): it passes every row of SPEC 16's quality gate in CI, and SPEC is v1.0. Only its status and version change: no code, no answer and no migration.
