@@ -1,7 +1,8 @@
 """Each of licensing's emails has a name of its own for staff (decision 0128)."""
 
-from kernel import email
 from licensing.emails import EMAILS
+
+from kernel import email
 
 
 def test_each_email_is_named_in_the_email_log() -> None:
