@@ -261,6 +261,22 @@ describe("the pictures", () => {
     });
   });
 
+  it("are read again once they're drawn again, though there are no more of them than before", async () => {
+    let drawn = false;
+    const both = (waiting: number): Answer => ok(site({}, { on: true, made: 1, waiting }));
+    const page = (): Answer => list(view({ image: drawn ? "https://files.example/seo/2.png" : PICTURE, image_from: "made" }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const sent = open({ [SITE]: () => both(drawn ? 0 : 1), [LIST]: page });
+    expect(await screen.findByText("Making 1 more…")).toBeInTheDocument();
+    await table();
+    const before = asks(sent, LIST).length;
+    drawn = true;
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    await waitFor(() => {
+      expect(asks(sent, LIST).length).toBeGreaterThan(before);
+    });
+  });
+
   it("say so when the site has nowhere to keep them, and aren't a reader's to turn on", async () => {
     open({ [SITE]: ok(site({}, { can: false })) });
     expect(await screen.findByText(/no public bucket to keep pictures in/)).toBeInTheDocument();

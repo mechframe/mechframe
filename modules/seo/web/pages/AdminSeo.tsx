@@ -384,8 +384,9 @@ export default function AdminSeo() {
   const read = useApiQuery("get", SITE, {}, { refetchInterval: ({ state: { data } }) => (busy(data) ? BUSY_MS : false) });
   const site = read.data;
 
-  // The rows change when a look ends, and as each picture is made: read them again then.
-  const seen = site ? `${site.looked.at ?? ""} ${String(site.pictures.made)}` : null;
+  // The rows change when a look ends, and as each picture is made or, in new colours, made
+  // again, which only the count still to make tells: read them again then.
+  const seen = site ? `${site.looked.at ?? ""} ${String(site.pictures.made)} ${String(site.pictures.waiting)}` : null;
   const last = useRef<string | null>(null);
   useEffect(() => {
     if (last.current !== null && seen !== null && last.current !== seen) void queryClient.invalidateQueries({ queryKey: ["get", LIST] });

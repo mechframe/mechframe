@@ -560,13 +560,20 @@ async def draw(sessions: Sessions) -> None:
             break
         own = before is not None and not by_rule
         use = Colours.model_validate(colours) if own else chosen.colours
+        if not own:
+            async with sessions() as db:
+                if not (await settings(db)).make_pictures:
+                    continue  # turned off since
         made: SeoPicture | None = None
         async with sessions() as db:
             try:
-                if not own and not (await settings(db)).make_pictures:
-                    continue  # turned off since
                 made = await _put(db, path, said, use, by_rule=not own)
                 key = made.storage_key
+                # `_put` holds the row `rule` waits for: nobody turns it off from here on.
+                if not own and not (await settings(db)).make_pictures:
+                    await db.rollback()
+                    await _drop(key)
+                    continue
                 await look_at(db, path)
                 await db.commit()
             except (storage.StorageError, svg.Refused, Problem) as error:

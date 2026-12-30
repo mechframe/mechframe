@@ -14,7 +14,7 @@ from seo.models import SeoPicture
 from seo.schemas import Colours
 from sqlalchemy import func, select, text
 
-from kernel import Problem, audit, clock
+from kernel import Problem, audit, clock, storage
 from kernel import settings as kernel_settings
 from kernel.server_copy import h1
 
@@ -243,6 +243,25 @@ async def test_off_takes_the_rules_pictures_off_and_leaves_the_others(site: Site
     assert await site.made("/more/mine") is not None
     await site.work()
     assert await site.faults("/about") == ["picture"]
+
+
+@pytest.mark.db
+async def test_turned_off_while_a_picture_is_on_its_way_none_is_put_in_use(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    site.held |= {"/about": page(image=None)}
+    await site.look()
+    await site.rule(True)
+    keep = storage.put
+
+    async def turned_off_meanwhile(key: str, data: bytes, **how: Any) -> storage.StoredFile:
+        await site.rule(False)
+        return await keep(key, data, **how)
+
+    monkeypatch.setattr(storage, "put", turned_off_meanwhile)
+    await site.work()
+    assert await site.made("/about") is None
+    assert site.bucket.files == {}
 
 
 @pytest.mark.db
