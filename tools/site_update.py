@@ -63,6 +63,8 @@ WATCH, EVERY = 300, 30
 TWICE = 2
 #: How long the host has to list a copy it was asked for.
 COPY = 600
+#: How long the host's CLI has to answer about the database.
+ANSWER = 120
 #: Why an update waits after one that went wrong, until its owner says yes to one.
 PUT_BACK = "The update before this one was put back after it went live."
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
@@ -291,12 +293,15 @@ class Railway:
 
     def _backups(self, *args: str) -> str:
         command = ["railway", "postgres", "pitr", "backup", *args]
-        ran = subprocess.run(  # noqa: S603  (Railway's own CLI, a fixed command)
-            [*command, "--service", self.database, "--json"],
-            capture_output=True,
-            encoding="utf-8",
-            timeout=120,
-        )
+        try:
+            ran = subprocess.run(  # noqa: S603  (Railway's own CLI, a fixed command)
+                [*command, "--service", self.database, "--json"],
+                capture_output=True,
+                encoding="utf-8",
+                timeout=ANSWER,
+            )
+        except subprocess.TimeoutExpired:
+            raise Stop("The host didn't answer when it was asked about the database.") from None
         if ran.returncode != 0:
             raise Stop(f"The host wouldn't copy the database: {ran.stderr.strip()[-500:]}")
         return ran.stdout

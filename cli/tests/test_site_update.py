@@ -642,6 +642,16 @@ def test_a_deploy_is_of_the_folder_and_says_whether_it_started(
     assert asked.read_text("utf-8") == "app: up --service web --ci\n"
 
 
+@needs_sh
+def test_a_host_that_never_answers_stops_it(
+    railway: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    railway("sleep 5")
+    monkeypatch.setattr(site_update, "ANSWER", 0.2)
+    with pytest.raises(Stop, match="didn't answer"):
+        site_update.Railway("web", "postgres", sleep=lambda _: None).copy("mechframe-abc")
+
+
 def test_a_copys_name_is_matched_whole() -> None:
     listed = json.dumps([{"node": {"id": "1", "name": "mechframe-abc"}}])
     assert site_update._names(listed, "mechframe-abc")
