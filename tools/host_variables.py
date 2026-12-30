@@ -247,6 +247,13 @@ KERNEL = [
         "site.",
     ),
     Var(
+        "HEALTH_SHOWS_BUILD",
+        "edge",
+        "optional",
+        "`true` on a test site that releases wait on: its health check says which commit of "
+        "MechFrame it was made from, and how long it has been up.",
+    ),
+    Var(
         "MAX_BODY_BYTES",
         "edge",
         "tuning",

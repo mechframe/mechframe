@@ -15,6 +15,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form.
 | Manifests against the schemas | `python -m tools.validate_schemas` |
 | Whether a change that could touch a site's look, settings or money says so in `updates.json` (CI runs it on every PR; decision 0130) | `python -m tools.updates --since origin/main`, once it's committed |
 | A site's nightly update, a step at a time (its `.github/workflows/update.yml` runs these; decision 0131) | `python -m tools.site_update take --site <dir>`, then `live` or `tell`; `take` writes to the site and its `origin`, so try it on a copy |
+| Move `released`, what sites that update themselves take (`release.yml` runs it each night; decision 0132) | `python -m tools.release --site <the test site's address>`, or `--commit <sha>` for a fix that can't wait; it pushes the branch |
 | Migrations | `python -m harness.migrations upgrade` (also `downgrade`, `heads`, `history`, `current`), with `DATABASE_URL` set |
 | Jobs worker, a process of its own | `python -m harness.worker`, with `JOBS_IN_WEB=false` on the web app (by default the web app runs one; decision 0035) |
 | Audit Python dependencies, with the expiring allowlist (`tools/pip_audit_allow.json`, decision 0116) | `python -m tools.pip_audit`; a site's pins, by the same list: `--site <dir>` |

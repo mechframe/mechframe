@@ -92,6 +92,7 @@ How the site sits behind Railway's proxy (or another host's), and what it tells 
 | `CORS_ORIGINS` | Optional | blank | Only if you change it | Other sites allowed to call this one's API from a browser, comma-separated. Blank for none, which suits a site whose web app it serves itself. |
 | `HSTS_MAX_AGE` | Optional | `0` | Only if you change it | Strict-Transport-Security's max-age, in seconds. `0` sends none. Set `31536000` once the domain is settled and every part of it is on https. |
 | `ROBOTS_NOINDEX` | Optional | `false` | Only if you change it | `true` on a copy no search engine should list, such as staging. Never on the live site. |
+| `HEALTH_SHOWS_BUILD` | Optional | `false` | Only if you change it | `true` on a test site that releases wait on: its health check says which commit of MechFrame it was made from, and how long it has been up. |
 | `MAX_BODY_BYTES` | Tuning | `1048576` | Only if you change it | The largest request body accepted, in bytes; larger is 413. Uploads go to storage and aren't held to it. At least 1024. |
 | `PORT` | The host gives it · Environment only | `8000` | Railway gives it | The port the site listens on. Railway and most hosts give it; the Dockerfile falls back to `8000`. |
 | `FORWARDED_ALLOW_IPS` | Recommended · Environment only | `127.0.0.1` | Set: `*` | Whose `X-Forwarded-*` headers the server trusts, for the request's scheme and the visitor's address. `*` on Railway, whose edge has no fixed addresses and is the only way in; the edge's addresses on a host where they're known; `127.0.0.1` locally. |

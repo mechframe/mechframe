@@ -53,7 +53,7 @@ Every site is off until its owner switches it on.
 - By hand, it also puts what's on the site's `main` live with no update in it.
 - One token, for that site's environment alone, typed by its owner into its repository's secrets.
 
-**Part 5: `released`.** A nightly job here moves the branch, forward only, to the commit the test site has run since the night before. By hand for an urgent fix.
+**Part 5: `released`** (decision 0132). A nightly job here moves the branch, forward only, to the commit the test site has run since the night before. The test site's health check says which one, and for how long. By hand for an urgent fix.
 
 ## 4. Not in it
 
