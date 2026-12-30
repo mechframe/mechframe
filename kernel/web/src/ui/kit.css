@@ -1579,8 +1579,9 @@
     transform: translateY(-50%);
   }
 
-  /* B9: a select that's off at the kit's 55%, not the browser's 70%. */
-  .mf-admin-look .mf-select:disabled {
+  /* B9: a select that's off at the kit's 55%, not the browser's 70%; and a text box, which
+     looked open when it was off (the owner, 2026-12-29). */
+  .mf-admin-look .mf-input:disabled {
     cursor: not-allowed;
     opacity: var(--mf-opacity-55);
   }

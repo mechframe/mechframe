@@ -10,13 +10,13 @@ Overwritten every session. This one: 2026-12-26 to 2026-12-29, Claude Code on th
 
 - **Licensing, the beat store,** is being built now without holding the launch (the owner, 2026-12-27), to `dev plans/contracts/licensing.md` (approved 2026-12-28): Basic $49.99 (WAV), Premium $99.99 (WAV and stems), Exclusive from $499 (every file), with no limit on use.
   - **0.1.0 is the backend alone.** 92 tests, 97% of its lines. The first review found real faults (a renamed beat, a download as a refund lands, names the PDF can't print): each fixed, with a test.
-  - **Nothing can sell yet:** both agreements hold `[LAWYER: …]` marks, and the system won't use them. Even finished, don't make one active on a public site before 0.1.2: the links it mails have no pages.
+  - **Nothing can sell yet:** both agreements hold `[LAWYER: …]` marks, and the system won't use them. Even finished, don't make one active on a public site before 0.1.3: the links it mails have no pages.
 - **The side lane's M38:** the words on Payments and Products follow the Stripe key, so a live one says an order charges a real card (#318), and so does the line on Roles (#320). VM Website measured both right.
 - **VM Website:** staging (https://vybesite.com) runs `main` at 11f2d271, none of #318 to #320; its health read ok on 2026-12-29. Its mail works, and Stripe is live there. **No order has been placed.**
 
 ## Next
 
-**Main lane** (`dev plans/2026-12-29-next-session-m5l-licensing-admin.md`): land #319, then licensing's staff pages (0.1.1), then the public ones (0.1.2).
+**Main lane** (`dev plans/2026-12-29-next-session-m5l-licensing-admin.md`): land #319, then licensing's staff pages (0.1.1), then the public ones (0.1.3).
 
 **Side lane** (`dev plans/2026-12-29-side-lane-m39-pillow.md`): Pillow 13.1 once it's out, then the owner's pick.
 

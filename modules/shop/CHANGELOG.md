@@ -1,5 +1,14 @@
 # Changelog: shop
 
+## 0.1.11
+
+- Fixed: in a product's editor, a tag or a new category named only in letters no address can be made from, such as 夜, or a new category with no name, cleared the ones the product had and said "Saved." Each is marked now, and nothing is saved until it's put right. An empty Tags box, and None, still clear them.
+- Fixed: "Use theirs" with nothing else changed said "Saved." and left the question open. It closes.
+- Fixed: a new category being named was closed, and the product's own cleared by the next save, when a save already on its way came back, or the product came off sale. The box stays open now.
+- Fixed: "Use theirs" picked over a new category, where theirs is none, saved nothing and left the question open. The rest is saved now.
+- **To upgrade:** copy the module's files again over the site's; no migration.
+- Tests: each seen failing first.
+
 ## 0.1.10
 
 - Changed (the owner's words, 2026-12-27): Products, before the Marketplace opens, says to "place an order to check it", where it said a test order: with a live Stripe key that order charges a real card.

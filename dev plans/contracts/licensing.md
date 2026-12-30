@@ -89,7 +89,8 @@ Still mine, not the owner's words [inferred]; each is a line on the tier or the 
 
 1. **licensing 0.1.0:** the tables, selling, issuing, the PDF, the check route, guests' keys, hook 9 and the request route.
 2. **0.1.1:** the admin's Beats, Tiers, Agreements, Licenses and Requests, from the board "Admin: Marketplace products".
-3. **0.1.2:** `/beats`, a beat's page with its request form, `/license/<id>` and the account's Licenses. It lands after VM Website measures it.
+3. **0.1.2:** a fix to the beat editor.
+4. **0.1.3:** `/beats`, a beat's page with its request form, `/license/<id>` and the account's Licenses. It lands after VM Website measures it.
 
 What VM Website sends comes first between them. Conventions: SPEC 5 to 16; payments' `public.py`; downloads for private files and keys; shop for holds.
 
@@ -123,3 +124,4 @@ Each seen failing first, in `modules/licensing/tests/`:
 1. **The tiers:** three, not the five drafted: Basic, Premium and Exclusive, with no usage limits (§4). Trackout, Unlimited and every cap are dropped.
 2. **Checkout:** one beat at a time, apart from the shop's cart.
 3. **Film, TV, ads and games:** the "request a license" form is in the first version. Leaving it for later lost.
+4. **Beats stay on their own page** (2026-12-29): Marketplace › Products lists only the shop's products, though its board draws a beat among them. A settled difference from the board, not a fault to raise.

@@ -231,6 +231,30 @@ describe("Collective › Portfolio", () => {
     });
   });
 
+  it("closes the question, and frees the fields, when theirs is kept and nothing is left to save", async () => {
+    // CodeRabbit on #327: "Saved." was said, and every field stayed off.
+    const sent = routed({
+      [LIST]: { status: 200, body: { items: [piece()], next_cursor: null, no_artist: 0 } },
+      [`GET ${ONE}`]: { status: 200, body: piece() },
+      [`PATCH ${ONE}`]: problem(409, "portfolio.changed", { piece: piece({ version: 2, title: "Harbour, theirs" }) }),
+    });
+    renderApp({ path: `/admin/portfolio/${ID}`, modules: [portfolio], session: editor });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "Harbour, mine");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const asking = await screen.findByRole("group", { name: "Saved by someone else since you opened it" });
+    await userEvent.click(within(asking).getByRole("radio", { name: "Use theirs" }));
+    await userEvent.click(within(asking).getByRole("button", { name: "Save with these choices" }));
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Title" })).toBeEnabled();
+    });
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Harbour, theirs");
+    expect(screen.queryByRole("group", { name: "Saved by someone else since you opened it" })).not.toBeInTheDocument();
+    expect(sent.filter((each) => each.method === "PATCH")).toHaveLength(1);
+  });
+
   it("takes a scheduled piece back to a draft (cubic on #171)", async () => {
     const scheduled = piece({ status: "scheduled", publish_at: "2026-12-01T09:00:00+00:00" });
     const sent = routed({

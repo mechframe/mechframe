@@ -1,6 +1,6 @@
 # licensing
 
-Sells beats under license tiers. The contract is `dev plans/contracts/licensing.md`; decision 0118 records the module and what differs from the contract. **0.1.1 is the backend and the staff's pages:** a site has nothing to show a buyer until 0.1.2, and nothing sells until an agreement written by a lawyer is put in use.
+Sells beats under license tiers. The contract is `dev plans/contracts/licensing.md`; decision 0118 records the module and what differs from the contract. **So far it's the backend and the staff's pages:** a site has nothing to show a buyer until 0.1.3, and nothing sells until an agreement written by a lawyer is put in use.
 
 ## What it does
 
@@ -65,13 +65,13 @@ The site's option is `Options(path="/beats")` in `app/site/options.py` (hook 12)
 
 ## Known limits
 
-- No public pages yet: the links it mails and prints lead nowhere until 0.1.2, so don't put an agreement in use on a public site before then.
+- No public pages yet: the links it mails and prints lead nowhere until 0.1.3, so don't put an agreement in use on a public site before then.
 - One beat a checkout, apart from the shop's cart.
 - Every payment is refunded whole. A part refunded in Stripe's dashboard leaves the license standing.
 - The shares are printed, never paid out.
 - Replacing a file replaces it for everyone who holds a license to it.
 - A request is answered by email: the module takes no payment for one.
-- Beats aren't in the site's search until their pages are, in 0.1.2.
+- Beats aren't in the site's search until their pages are, in 0.1.3.
 - The agreement's font covers Latin, Greek and Cyrillic. A name in another script is refused before it's paid for, not printed blank.
 
 ## Source and license

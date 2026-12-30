@@ -174,7 +174,11 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
       return data;
     }
     const sent = changed(from, formOf(onto));
-    if (sent.length === 0) return onto;
+    if (sent.length === 0) {
+      // Theirs kept for every field: nothing to send, and no question left.
+      setConflict(null);
+      return onto;
+    }
     try {
       const { data } = await api.PATCH(ONE, { params: { path: { piece_id: onto.id } }, body: { version: onto.version, ...body(from, sent) } });
       if (!data) throw new Error("The site answered without the piece.");

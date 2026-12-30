@@ -123,7 +123,7 @@ export function variantIn(variant: VariantForm): VariantIn {
 function keyOf(field: FormField, value: Form[FormField]): string {
   switch (field) {
     case "tags":
-      return (value as Term[]).map((tag) => tag.slug).join(",");
+      return (value as Term[]).map((tag) => tag.slug || tag.label).join(",");
     case "pictures":
       return (value as Picture[]).map((picture) => picture.id).join(",");
     case "about": {
@@ -196,6 +196,7 @@ export function problems(form: Form, isNew: boolean): Problems {
   if (!blankAllowed && (!SLUG.test(form.slug) || form.slug.length > MAX_SLUG)) {
     found.slug = "An address is lowercase letters, digits and single hyphens, such as night-drive-cd.";
   }
+  if (form.tags.some((tag) => tag.slug === "")) found.tags = "A tag needs a letter from A to Z, or a digit.";
   if (form.variants.length === 0) found.variants = "A product needs a variant: what's sold, at what price.";
   const variant: NonNullable<Problems["variant"]> = {};
   for (const each of form.variants) {
@@ -269,8 +270,9 @@ export function tagsFrom(words: string, known: readonly Term[]): Term[] {
   for (const piece of words.split(",")) {
     const label = piece.trim();
     const slug = slugFor(label);
-    if (!slug || found.some((tag) => tag.slug === slug)) continue;
-    found.push(known.find((tag) => tag.slug === slug) ?? { slug, label });
+    // One no slug can be made from is kept with none, for `problems` to say.
+    if (!label || found.some((tag) => (slug ? tag.slug === slug : tag.label === label))) continue;
+    found.push((slug ? known.find((tag) => tag.slug === slug) : undefined) ?? { slug, label });
   }
   return found.slice(0, MAX_TAGS);
 }
