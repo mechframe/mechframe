@@ -1106,8 +1106,9 @@ async def held_item(db: AsyncSession) -> attention.Item | None:
 
 
 async def prune(db: AsyncSession) -> int:
-    """Deletes sign-ups not confirmed within 30 days, a send's queued rows past
-    30 and replay ids past 7. Answers how many sign-ups went."""
+    """Deletes sign-ups not confirmed within 30 days, a sent email's queued rows
+    past 30 and replay ids past 7. Answers how many sign-ups went. An email that
+    isn't through keeps its rows: they say who had it (after a restore, a draft's)."""
     now = clock.now()
     gone = cast(
         CursorResult[Any],
@@ -1118,7 +1119,12 @@ async def prune(db: AsyncSession) -> int:
         ),
     )
     await db.execute(delete(WebhookSeen).where(WebhookSeen.seen_at < now - KEEP_SEEN))
-    await db.execute(delete(Delivery).where(Delivery.queued_at < now - KEEP_DELIVERIES))
+    await db.execute(
+        delete(Delivery).where(
+            Delivery.queued_at < now - KEEP_DELIVERIES,
+            Delivery.email_id.in_(select(Email.id).where(Email.status == "sent")),
+        )
+    )
     await reseal(db)
     return int(gone.rowcount or 0)
 

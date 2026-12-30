@@ -14,8 +14,10 @@ the site starts on it:
 
 1. Every job still to run is held: failed as `HeldByRestore` with its payload
    kept, so staff look at each on the System page and press Retry or Discard.
-2. Every session ends, and every one-time link and code is used up: sign-in
-   codes, reset links, email changes and their undos, invites.
+2. Every session ends, and every one-time link and code the site sent is used
+   up: sign-in codes, reset links, email changes and their undos, invites. A
+   second factor comes back as it was, its recovery codes with it: voiding them
+   would lock out whoever lost their phone.
 3. Each account in `erased`, the ones whose deletion the restored database
    has forgotten, is erased again as `kernel.delete_accounts` does it, with no
    second mail. Its `auth.user.deleted` is emitted after the jobs were held,
@@ -181,7 +183,8 @@ def _left(held: int, restarted: int) -> list[str]:
     left = [
         "Passwords, roles, second factors and settings are as they were when the copy was "
         "made: on the People page, take back any role that was taken away since, and suspend "
-        "again anyone suspended since.",
+        "again anyone suspended since. A recovery code used since the copy works once more, "
+        "with the password: ask staff who used one to make new ones.",
         "Everyone has to sign in again. Anyone who signed up since the copy, or asked for their "
         "account to be deleted, has to do that again too.",
     ]

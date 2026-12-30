@@ -5,8 +5,8 @@ then may have gone out since, and someone who unsubscribed since is on the
 list again. So both kinds of email are drafts again, and all sending is on
 hold (`campaigns_hold`) until staff press Go on, on the Newsletter page.
 
-The copies an email had already queued stay as its rows, so sent again it
-skips those people. Tests to oneself and sign-ups' confirmations still go: a
+The copies an email had already queued stay as its rows, past the daily prune
+too, so sent again it skips those people. Tests to oneself and sign-ups' confirmations still go: a
 person asks for each of those now.
 """
 

@@ -45,7 +45,7 @@ Use it when people should ask for the site's news by email and the site's people
 - **Permissions:** `campaigns.email.manage` and `campaigns.subscriber.manage`, granted to admin in the migration; an owner holds every permission.
 - **On Create an account:** the news box, in the slot `auth.sign_up`.
 - **Events heard:** `contact.news.requested` v1, `auth.news.requested` v1 and `blog.post.published` v1, each delivery taken once.
-- **Jobs:** `campaigns.send` each minute, `campaigns.bounces` every 15 minutes, `campaigns.prune` daily at 03:40 UTC (unconfirmed sign-ups and a send's queued rows after 30 days; an email keeps its count; and every token sealed again with the newest of `ENCRYPTION_KEYS`, so the key before can leave the day after a new one goes in front).
+- **Jobs:** `campaigns.send` each minute, `campaigns.bounces` every 15 minutes, `campaigns.prune` daily at 03:40 UTC (unconfirmed sign-ups and a sent email's queued rows after 30 days; an email keeps its count; and every token sealed again with the newest of `ENCRYPTION_KEYS`, so the key before can leave the day after a new one goes in front).
 - **The email template:** `campaigns.confirm`.
 - **Hooks:** bot check `campaigns.subscribe`; export and erase by address or account, erasing the address from every send's rows and leaving a set-aside row; seed (subscribers in each state, two addresses set aside, a draft, a scheduled and a sent email, all `@example.com`); dashboard `campaigns.set_aside`, `campaigns.no_address` and `campaigns.held`; recovery (`recovery.py`).
 

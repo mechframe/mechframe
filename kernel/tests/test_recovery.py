@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from harness.probe import MODULES as PROBES
 from kernel import clock, events, jobs, load_module, privacy, recovery, storage
-from kernel.auth import deletion, unverified
+from kernel.auth import deletion, second_factor, unverified
 from kernel.auth.models import Session, Token, User, UserRole
 from kernel.db import Database
 from kernel.models import AuditEvent, Job
@@ -218,6 +218,16 @@ async def test_no_session_link_or_code_is_left(restored: AsyncSession) -> None:
     assert await restored.scalar(live) == 0
     await restored.refresh(user)
     assert user.session_epoch == epoch + 1
+
+
+async def test_a_second_factor_comes_back_with_its_recovery_codes(restored: AsyncSession) -> None:
+    """Voided, they'd lock out whoever lost their phone, on the day it matters most: what
+    a person is told instead is to make new ones."""
+    user = await _account(restored)
+    code, *_ = await second_factor.new_recovery_codes(restored, user.id)
+    settled = await recovery.settle(restored, COPIED)
+    assert "recovery code used since the copy works once more" in settled.left[0]
+    assert await second_factor.use_recovery_code(restored, user.id, code) is True
 
 
 async def test_an_account_erased_since_the_copy_is_erased_by_its_address(

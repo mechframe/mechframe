@@ -2,7 +2,7 @@
 
 ## 0.1.6 (2026-12-30)
 
-- Added: a site put back from a copy sends nothing by itself (`recovery.py`, hook 13, decision 0126). An email scheduled or half sent when the copy was made is a draft again, and all sending waits: the Newsletter page and the Dashboard say so, and Go on, asked twice, lets newsletters go out again. Anyone who unsubscribed after the copy reads as subscribed again, so there's time to set them aside first. A half-sent email keeps who already had it, so sent again it skips them. Confirmations and tests to yourself still go.
+- Added: a site put back from a copy sends nothing by itself (`recovery.py`, hook 13, decision 0126). An email scheduled or half sent when the copy was made is a draft again, and all sending waits: the Newsletter page and the Dashboard say so, and Go on, asked twice, lets newsletters go out again. Anyone who unsubscribed after the copy reads as subscribed again, so there's time to set them aside first. A half-sent email keeps who already had it, however long the wait, so sent again it skips them. Confirmations and tests to yourself still go.
 - Added: `DELETE /api/campaigns/admin/hold`, 409 `campaigns.held` from Send while it's on, and `setup.held_from` in the emails' list. The table `campaigns_hold` (`campaigns_0002`).
 - Needs the kernel `0.1.0-dev.13`.
 
