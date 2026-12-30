@@ -3,7 +3,8 @@
 Built: `new` (with `--recipe`, a recipe's modules too), `add`, `remove`,
 `create-owner`, `seed`, `catalog`, `check`, and `upgrade` for the kernel, a
 module or everything at once (decisions 0053 and 0129; `--dry-run` says what
-it would do, so there's no `diff`).
+it would do, so there's no `diff`), and `mcp`, the server an AI tool uses them all
+through (decision 0145): the one that needs no checkout.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from mechframe import __version__, catalog, check, modules, new, owner, seed, upgrade
+from mechframe import __version__, catalog, check, download, modules, new, owner, seed, upgrade
 from mechframe.source import ROOT
 
 
@@ -130,11 +131,59 @@ def _parser() -> argparse.ArgumentParser:
     checked.add_argument("--site", type=Path, default=Path(), help="the site (default: here)")
     checked.add_argument("--json", action="store_true", help="answer in JSON")
     _root(checked)
+
+    serving = commands.add_parser(
+        "mcp", help="the MCP server an AI tool builds sites through; it downloads MechFrame itself"
+    )
+    serving.add_argument(
+        "--folder",
+        type=Path,
+        default=Path(),
+        help="the one folder it may work in: the site's, or the one a site goes in (default: here)",
+    )
+    serving.add_argument(
+        "--follow", metavar="BRANCH", help="MechFrame's branch to take (default: released, or main)"
+    )
+    serving.add_argument(
+        "--checkout", type=Path, help="use this clone of MechFrame as it is, and download nothing"
+    )
     return parser
+
+
+def _serve(args: argparse.Namespace) -> int:
+    # Its library isn't one the other commands, or a site, need (requirements-mcp.in).
+    try:
+        from mechframe import server
+    except ModuleNotFoundError as missing:
+        if missing.name is None or missing.name.split(".")[0] not in ("mcp", "pydantic"):
+            raise
+        print(
+            "`mechframe mcp` needs the MCP library: install mechframe[mcp], or "
+            "requirements-mcp.txt in a checkout.",
+            file=sys.stderr,
+        )
+        return 2
+    source: download.Source
+    if args.checkout is not None:
+        source = download.Checkout(args.checkout)
+    else:
+        source = download.Download(follow=args.follow)
+    server.serve(args.folder, source)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "mcp":
+        return _serve(args)
+    root: Path = args.root
+    if not (root / "kernel" / "kernel.json").is_file():
+        print(
+            f"There's no MechFrame in {root}: this command works from a checkout of it. Run it "
+            "from a clone, or use `python -m mechframe mcp`, which downloads one.",
+            file=sys.stderr,
+        )
+        return 2
     if args.command == "new":
         site = args.dir.resolve()
         try:

@@ -97,7 +97,7 @@ From the repo root, in PowerShell. Python commands use the `python -m` form. Eve
 | What | Command |
 | --- | --- |
 | Python environment, first time | `py -3.12 -m venv .venv`, then `.venv\Scripts\Activate.ps1` |
-| Install Python dependencies | `python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt` |
+| Install Python dependencies | `python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt` |
 | Test Postgres | `docker compose up -d db`; or any local Postgres 16+ with a role that has CREATEDB and `TEST_DATABASE_URL` pointing at it (compose and CI call it `mechframe`; the owner's machine keeps its `devkit` role on port 55432) |
 | Python tests | `python -m pytest` (add `-m "not db"` to run without Postgres) |
 | Lint, format, types | `python -m ruff check .`, `python -m black .`, `python -m mypy` |

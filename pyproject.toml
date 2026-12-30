@@ -12,6 +12,11 @@ requires-python = ">=3.12"
 # below fetches nothing unpinned (SPEC 15; CodeRabbit on #91).
 dependencies = ["jsonschema>=4.23"]
 
+# `mechframe mcp`, the server an AI tool builds sites through (decision 0145): the one command
+# that needs no checkout, since it downloads MechFrame. requirements-mcp.txt pins it for CI.
+[project.optional-dependencies]
+mcp = ["mcp>=2.4,<3"]
+
 # The CLI (cli/mechframe/, K5) is the one part installed: `python -m pip install --no-deps --no-build-isolation -e .`,
 # after the pinned requirements (setuptools among them),
 # gives `mechframe` and `mf`, run from this checkout (it copies from it).

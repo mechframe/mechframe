@@ -43,6 +43,7 @@ jobs:
       python: ${{ steps.filter.outputs.python }}
       pythons: ${{ steps.filter.outputs.pythons }}
       web: ${{ steps.filter.outputs.web }}
+      mcp: ${{ steps.filter.outputs.mcp }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,13 +78,16 @@ jobs:
           # checks the API types against kernel/openapi.json. Its lint and types cover the
           # Playwright files too, which run in e2e.yml.
           web=$(any '^(kernel/web/|kernel/(kernel|openapi)\.json$|kernel/tests/e2e/|harness/web/|themes/|modules/[^/]+/(web|tests/web)/|package(-lock)?\.json$|tsconfig[^/]*\.json$|eslint\.config\.js$|vitest\.[^/]+$|playwright\.config\.ts$|\.npmrc$|tools/npm_audit(\.py|_allow\.json)$)')
-          if [ "$everything" = true ]; then python=true; pins=true; web=true; fi
+          # The MCP server runs on people's own computers, so its tests run on Windows and a Mac too.
+          mcp=$(any '^(cli/|requirements|pyproject\.toml$|conftest\.py$)')
+          if [ "$everything" = true ]; then python=true; pins=true; web=true; mcp=true; fi
           # 3.12 is the floor (SPEC.md section 2). 3.13 runs too when the pins change.
           if [ "$pins" = true ]; then pythons='["3.12", "3.13"]'; else pythons='["3.12"]'; fi
           {
             echo "python=$python"
             echo "pythons=$pythons"
             echo "web=$web"
+            echo "mcp=$mcp"
           } | tee -a "$GITHUB_OUTPUT"
 
   touches:
@@ -153,11 +157,11 @@ jobs:
           /usr/lib/postgresql/16/bin/pg_dump --version
 
       - name: Install dependencies
-        # Both files are pinned with hashes (CLAUDE.md, "Commands"). --require-hashes
+        # Every file is pinned with hashes (CLAUDE.md, "Commands"). --require-hashes
         # refuses a file that has lost them; --only-binary refuses to build from source.
         run: >-
           python -m pip install --require-hashes --only-binary=:all:
-          -r requirements.txt -r requirements-dev.txt
+          -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt
 
       - name: Lint (ruff)
         # This and the next three read files, so one half runs them: the shorter one.
@@ -189,7 +193,7 @@ jobs:
         run: python -m tools.module_coverage coverage.json
 
       - name: Audit the pinned dependencies (pip-audit, with the expiring allowlist)
-        # Fails on any known vulnerability in either file that isn't in
+        # Fails on any known vulnerability in any of the files that isn't in
         # tools/pip_audit_allow.json, and on an entry there that has a fix, is past
         # its date, is no longer reported, has a newer release to look at, or whose
         # flawed part our code uses (decision 0116).
@@ -239,6 +243,40 @@ jobs:
         # entry's `latest` (decision 0015). Standard library only.
         run: python3 -m tools.npm_audit
 
+  mcp:
+    # `mechframe mcp` and what it stands on, where people run it (decision 0145). Linux has these
+    # tests in the Python job. No Postgres: none of them asks for one.
+    name: MCP server (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: >-
+          python -m pip install --require-hashes --only-binary=:all:
+          -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt
+
+      - name: Tests of the server, its download and the commands it runs
+        run: >-
+          python -m pytest cli/tests/test_server.py cli/tests/test_download.py
+          cli/tests/test_dry_run.py cli/tests/test_steps.py cli/tests/test_new.py
+          cli/tests/test_add_remove.py
+
   secrets:
     # Every run, whatever it touches. The release binary, checked against the
     # SHA-256 pinned here: no build on every run. Bump both on purpose, taking
@@ -273,7 +311,7 @@ jobs:
     # The one check a ruleset should require, by this name: renaming the job
     # blocks every merge until the ruleset names it too.
     name: CI result
-    needs: [changes, touches, python, web, secrets]
+    needs: [changes, touches, python, web, mcp, secrets]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2

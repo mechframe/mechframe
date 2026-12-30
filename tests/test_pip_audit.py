@@ -270,7 +270,7 @@ def _main(
     return pip_audit.main(argv, today=TODAY), commands
 
 
-def test_main_audits_both_files_and_says_what_it_allowed(
+def test_main_audits_every_file_and_says_what_it_allowed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     code, commands = _main(monkeypatch, tmp_path, _Ran(json.dumps(HIT), 1), _entry())
@@ -280,6 +280,7 @@ def test_main_audits_both_files_and_says_what_it_allowed(
             *(sys.executable, "-m", "pip_audit", "--strict", "--progress-spinner", "off"),
             *("--require-hashes", "--disable-pip", "--format", "json"),
             *("-r", "requirements.txt", "-r", "requirements-dev.txt"),
+            *("-r", "requirements-mcp.txt"),
         ]
     ]
     out = capsys.readouterr().out
