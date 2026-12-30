@@ -9,8 +9,8 @@ Updated 2026-12-29, `main` at `f7f1fa54`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 0 | 1 | 1 | 108 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 113) |
-| Everything | 58 | 1 | 2 | 109 | 0 | 5 | ███░░░░░░░ 33% (58 of 175) |
+| After v1.0 | 0 | 2 | 1 | 108 | 0 | 3 | ░░░░░░░░░░ 0% (0 of 114) |
+| Everything | 58 | 2 | 2 | 109 | 0 | 5 | ███░░░░░░░ 32% (58 of 176) |
 
 ## MechFrame v1.0
 
@@ -260,7 +260,7 @@ docs/plans/module-roadmap.md
 
 To do: `semantic-search`, `concierge`, `agent-ready`, `prompts`, `ai-studio`.
 
-### Framework tools · 0 of 4 done
+### Framework tools · 0 of 5 done
 
 When each lands is in docs/plans/module-roadmap.md.
 
@@ -268,7 +268,8 @@ When each lands is in docs/plans/module-roadmap.md.
 | --- | --- | --- | --- | --- |
 | provenance-scan and quality-gate | To do |  |  | During v1 extraction |
 | visual-regression and catalog-site | To do |  |  | After wave 1 |
-| theme-generator and fleet | To do |  |  | Wave 3a |
+| Sites take updates by themselves, a test site first (fleet's first half) | In review |  | [0129](decisions/0129-upgrade-modules.md) | The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module is the first |
+| theme-generator, and the rest of fleet | To do |  |  | Wave 3a |
 | platform-bridge | To do |  |  | After wave 5 |
 
 ### TypeScript port study · 0 of 3 done

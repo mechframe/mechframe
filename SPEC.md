@@ -1,6 +1,6 @@
-# MechFrame Spec v1.2
+# MechFrame Spec v1.3
 
-Version 1.2 · 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
+Version 1.3 · 2026-12-30 (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
 
 ## 1. Purpose and scope
 
@@ -566,11 +566,10 @@ The CLI runs from a MechFrame checkout, with MechFrame's Python, and copies from
 
 **Upgrades**
 
-- `mechframe diff <id>` compares three versions: the copy recorded in the lock file, the site's current files, and the latest MechFrame version.
-- `mechframe upgrade <id>` applies the change when the site hasn't edited the module. Otherwise it writes a patch for an agent to merge.
+- **`mechframe upgrade all`** takes the kernel, the template and every module the site has from one commit, in one run, so a module and the kernel build it requires land together. `mechframe upgrade <id>...` takes the modules named, and leaves in what requires them (decision 0129). Each file of a module follows the kernel's rule below, with the hash in the lock as its base. Before anything is written, what the site would end up with is checked as `add` checks it: each module's `requires`, conflicts, and settings no one else sets. A module's new settings are written into `.env.example` and `.railway/railway.ts` and printed.
+- An upgrade never goes back to an older copy: the site's database can't.
 - **`mechframe upgrade kernel [--from <ref>] [--base <commit>] [--merged <path>]... [--dry-run]`** is built (decision 0053, `dev plans/contracts/mechframe-upgrade.md`). It reads the new kernel and template from a Git ref of the CLI's checkout, `main` by default, never its working tree. The base is the lock's `kernel.commit`; for an older lock, the commit whose kernel matches the lock's hashes, refused when such commits differ in the template's files until `--base` names one. Each file is compared three ways (the base, the site's, the new copy): a file the site left alone takes the new copy, one only the site changed stays the site's, and where both changed it's a conflict. It runs whole or not at all: with a conflict, nothing in the site changes but a diff for each in `.mechframe/upgrade/`, and the command exits 1; `--merged <path>` keeps the site's merged file. The template's files, the pins and the theme's `tokens.css` follow the same rule, with the site's name and theme written in; the site's own folders, the registries, `.env.example` and `.railway/railway.ts` are never compared, and the template's new settings are printed. A template file new in the site's own folders since the base is written where the site has none, named after the run, and the site's from then on. It prints the site's next steps.
 - `mechframe check` lists every edited, missing or added file in copied folders, every copy behind the checkout's version, every module whose `requires.kernel` the site's recorded kernel doesn't meet, and every open advisory. It exits 2 when the lock or a copied manifest doesn't validate, 1 on such a module or an open high or critical advisory, and 0 otherwise.
-- `diff`, and `upgrade <id>` for a module, wait for a module's second version (the owner, 2026-11-20); the kernel's upgrade reads its base from the lock's commit instead of a tag per version (decision 0053).
 
 **Customizing without editing.** Prefer settings, slots, event handlers and pages in `site/`. Edit copied files only when those can't do the job.
 
@@ -969,6 +968,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-30 | **v1.3** (decision 0129, `dev plans/contracts/site-updates.md`): `mechframe upgrade <id>...` and `upgrade all`, a site's modules by the kernel's table, alone or with the kernel in one run; what the site would end up with is checked first; an upgrade never goes back; `mechframe diff` goes, since `--dry-run` says it (section 12) |
 | 2026-12-29 | **v1.2** (decision 0126, `dev plans/contracts/backups.md`): hook 13, recovery. A module's `recovery.py`'s `settle(db, copied_at)` and `kernel.recovery.settle`, which makes a database put back from a copy safe to start on: jobs held as `HeldByRestore`, sessions and links ended, accounts erased since erased again. Section 6's storage row gains `list_files`, `read_range` and `put_back`, for copying a bucket's files elsewhere and back; section 7 gains the file and the hooks index's row (title, 4, 6, 7). All of it adds: a module that gives no `settle` works as it did. The kernel is `0.1.0-dev.13` |
 | 2026-12-29 | **v1.1** (decision 0125): a `refs.Ref` may carry `caution`, words shown wherever the thing is offered, and `changed`, when its people last put it right (title, 6, 7). Both are optional, so a module and a site from before work as they did. The kernel is `0.1.0-dev.12` |
 | 2026-12-27 | **v1.0** (decision 0091): the spec is frozen, blog, community and payments having passed the quality gate. A change that breaks it is a new major version from here, and one that adds a new minor; the kernel stays `0.1.0-dev.N` until the first site's launch, then becomes `1.0.0` (title, 13, 19) |

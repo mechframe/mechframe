@@ -702,11 +702,11 @@ def test_a_lock_commit_this_checkout_lacks_is_refused(
     assert "1111111" in capsys.readouterr().err
 
 
-def test_a_module_cant_be_upgraded_yet(
+def test_a_module_the_site_doesnt_have_is_refused(
     repo: Path, site: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert main(["upgrade", "demo-shop", "--site", str(site), "--root", str(repo)]) == 2
-    assert "kernel" in capsys.readouterr().err
+    assert "demo-shop isn't in the site" in capsys.readouterr().err
 
 
 def test_another_run_holding_the_site_is_refused(
