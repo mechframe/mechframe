@@ -350,7 +350,7 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
       lead={lead}
       actions={
         <>
-          {saved ? <History type="blog.post" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => void act(reread)} /> : null}
+          {saved ? <History type="blog.post" id={saved.id} version={saved.version} unsaved={dirty} onRestored={() => act(reread)} /> : null}
           {live && saved ? (
             <a className={buttonClass({})} href={pathOf(saved.slug)} target="_blank" rel="noreferrer">
               View on the site
