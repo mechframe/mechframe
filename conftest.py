@@ -171,7 +171,7 @@ async def empty_database_url(server_url: str) -> AsyncIterator[str]:
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def postgres_tools(server_url: str) -> None:
     """`pg_dump` and `pg_restore` of the test server's own version, which backups runs.
-    CI has them; a machine without them skips what needs them."""
+    CI installs them (ci.yml); a machine without them skips what needs them."""
     from backups import dump
     from backups.testing import connected
 

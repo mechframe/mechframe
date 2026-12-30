@@ -116,6 +116,17 @@ jobs:
         # Not a `services:` image, which comes from Docker Hub alone (tools/ci_postgres.py).
         run: python -m tools.ci_postgres
 
+      - name: Install its client tools, which backups' tests run
+        # `pg_dump` and `pg_restore` of the database's own version (tools/ci_postgres.py's image):
+        # the machine has another's. From the Postgres project's packages, as a site's Dockerfile.
+        run: |
+          retry="-o Acquire::Retries=5"
+          sudo apt-get $retry update
+          sudo apt-get $retry install -y --no-install-recommends postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get $retry install -y --no-install-recommends postgresql-client-16
+          /usr/lib/postgresql/16/bin/pg_dump --version
+
       - name: Install dependencies
         # Both files are pinned with hashes (CLAUDE.md, "Commands"). --require-hashes
         # refuses a file that has lost them; --only-binary refuses to build from source.
