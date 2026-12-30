@@ -7,8 +7,14 @@ here to pyproject.toml's own lists: every test folder and every measured folder,
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
 import tomllib
+
+import pytest
+import yaml
 
 from tools.module_coverage import ROOT
 
@@ -76,3 +82,24 @@ def test_the_required_check_waits_for_both_halves() -> None:
     result = WORKFLOW.split("\n  result:\n", 1)[1]
     assert "\n    name: CI result\n" in result
     assert "needs: [changes, touches, python, web, mcp, secrets]" in result
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="no bash here")
+@pytest.mark.parametrize(
+    ("result", "passes"),
+    [
+        ("success", True),
+        ("skipped", True),
+        ("failure", False),
+        ("cancelled", False),
+        ("abandoned", False),
+    ],
+)
+def test_only_a_check_that_passed_or_had_nothing_to_do_counts(result: str, passes: bool) -> None:
+    """GitHub had no Mac free for #351 and called the job `abandoned`: `CI result`, which looked for
+    `failure` and `cancelled`, was green with the Mac's tests never run (2026-12-30)."""
+    (step,) = yaml.safe_load(WORKFLOW)["jobs"]["result"]["steps"]
+    env = {**os.environ, "RESULTS": f"success {result} success"}
+    bash = shutil.which("bash") or "bash"
+    done = subprocess.run([bash, "-e", "-c", step["run"]], env=env, check=False)  # noqa: S603
+    assert (done.returncode == 0) is passes

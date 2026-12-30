@@ -246,7 +246,7 @@ jobs:
   mcp:
     # `mechframe mcp` and what it stands on, where people run it (decision 0145). Linux has these
     # tests in the Python job. No Postgres: none of them asks for one.
-    # GitHub can run out of Macs and cancel that half after 15 minutes: run it again.
+    # GitHub can run out of Macs and give that half up after 15 minutes: run it again.
     name: MCP server (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.mcp == 'true'
@@ -322,6 +322,9 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Results: $RESULTS"
-          case " $RESULTS " in
-            *" failure "*|*" cancelled "*) exit 1 ;;
-          esac
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) exit 1 ;; # failure, cancelled, or abandoned: GitHub found no machine for it
+            esac
+          done
