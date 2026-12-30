@@ -305,6 +305,30 @@ async def test_an_update_in_conflict_is_merged_by_hand_then_taken(
     assert "two = 2" in (site / "web" / "src" / "kernel" / "index.ts").read_text("utf-8")
 
 
+@pytest.mark.parametrize("mine", ["SESSIONS = 2\nMINE = 1\n", "SESSIONS = 2\n"])
+async def test_an_update_of_merged_files_alone_is_still_taken(
+    ask: Ask, site: Path, github: Path, downloaded: Download, mine: str
+) -> None:
+    """Nothing's left to write but the lock, which must move on: the next update compares with
+    what it says (PR 351's review)."""
+    relative = "backend/kernel/auth/sessions.py"
+    write(site / relative, "SESSIONS = 1\nMINE = 1\n")
+    in_git(site)
+    write(github / "kernel" / "backend" / "kernel" / "auth" / "sessions.py", "SESSIONS = 2\n")
+    newest = commit(github, "second")
+    downloaded.asked.unlink()
+    await done(ask, "update_site", site="shop")
+
+    write(site / relative, mine)
+    said = await done(ask, "update_site", site="shop", merged=[relative])
+    assert "Updated" in said
+    assert lock.read(site)["kernel"]["commit"] == newest
+    assert not (site / ".mechframe" / "upgrade").exists()
+    assert (site / relative).read_text("utf-8") == mine
+    in_git(site)
+    assert "Nothing to do" in await ask("update_site", site="shop")
+
+
 async def test_check_says_what_was_edited_and_changes_nothing(ask: Ask, site: Path) -> None:
     before = tree(site)
     assert "files are sound" in await ask("check_site", site="shop")

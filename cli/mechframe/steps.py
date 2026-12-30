@@ -7,10 +7,14 @@ joins commands its own way. The CLI runs none of these itself (K5 contract §6).
 
 from __future__ import annotations
 
+import shlex
+import shutil
 import sys
 
 WINDOWS = "win32"
 PINS = "-r requirements.txt -r requirements-dev.txt"
+#: The Python a site runs live (its Dockerfile); its tests pass on a newer one too.
+LIVE = "3.12"
 
 
 def _windows() -> bool:
@@ -23,8 +27,19 @@ def python(arguments: str) -> str:
     return f"{own} {arguments}"
 
 
+def _a_python() -> str:
+    """A Python this computer has: a live site's own where it's found, or the one running this."""
+    mine = f"{sys.version_info[0]}.{sys.version_info[1]}"
+    if _windows():
+        return f"py -{mine}" if shutil.which("py") else f'& "{sys.executable}"'
+    for version in (LIVE, mine):
+        if shutil.which(f"python{version}"):
+            return f"python{version}"
+    return shlex.quote(sys.executable)
+
+
 def make_venv() -> str:
-    return f"{'py -3.12' if _windows() else 'python3.12'} -m venv .venv"
+    return f"{_a_python()} -m venv .venv"
 
 
 def install() -> str:

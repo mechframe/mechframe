@@ -115,9 +115,10 @@ def picking(copy: Copy) -> str:
 
 
 def _nothing_new(planned: dict[str, Any]) -> bool:
-    """Whether an update has nothing to bring."""
+    """Whether an update has nothing to bring. One whose files are all in the site already, merged
+    by hand or the same, still has to say so in the lock, or the next compares with the old."""
     files = planned.get("files", {})
-    changed = any(files.get(kind) for kind in ("added", "written", "joined", "deleted"))
+    changed = any(paths for kind, paths in files.items() if kind != "kept")
     return not (changed or planned.get("modules") or planned.get("conflicts"))
 
 
@@ -367,7 +368,7 @@ def build(folder: Path, source: Source) -> MCPServer:
                 f"The plan: update {where}.",
                 data,
                 "Among `files`, `written` and `joined` take MechFrame's change (`joined` with the "
-                "site's own beside it), and `kept` stays as the site has it.",
+                "site's own beside it). `kept`, `merged` and `same` stay as the site has them.",
                 (
                     "`held` says why someone should look before this goes live: tell the person."
                     if held

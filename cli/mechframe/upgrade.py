@@ -1143,6 +1143,8 @@ def as_json(outcome: Outcome) -> dict[str, Any]:
         "joined": "join",
         "deleted": "delete",
         "kept": "keep",
+        "merged": "merged",
+        "same": "same",
     }
     return {
         "what": list(outcome.what),
