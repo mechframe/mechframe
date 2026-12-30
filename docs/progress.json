@@ -190,7 +190,7 @@
       "items": [
         {"name": "backups", "status": "done", "prs": [335, 338, 339], "decisions": ["0126", "0127"], "note": "Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390"},
         {"name": "mail-log", "status": "done", "prs": [343, 344], "decisions": ["0128"], "note": "Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390"},
-        {"name": "revisions", "status": "next", "prs": [347, 349, 352, 353, 354], "decisions": ["0134"], "note": "Approved by the owner, 2026-12-29: every save keeps the version before it, and a delete waits 30 days in a trash with Undo. Six PRs: the kernel's part (#347), blog and pages (#349), shop, portfolio and roster (#352), discography and dishes (#353), episodes, swap-picker, nutrition-facts and campaigns (#354), then the module template"}
+        {"name": "revisions", "status": "done", "prs": [347, 349, 352, 353, 354, 355], "decisions": ["0134"], "note": "Approved by the owner, 2026-12-29: every save keeps the version before it, and a delete waits 30 days in a trash with Undo. Six PRs: the kernel's part (#347), blog and pages (#349), shop, portfolio and roster (#352), discography and dishes (#353), episodes, swap-picker, nutrition-facts and campaigns (#354), and the module template (#355)"}
       ]
     },
     {
