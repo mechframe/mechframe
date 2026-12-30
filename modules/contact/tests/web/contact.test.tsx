@@ -417,6 +417,10 @@ describe("the Inbox", () => {
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete this message?" });
     expect(sentTo(sent, "DELETE", ONE)).toHaveLength(0);
+    // As every other delete's: the way back first, then what it does, together at the right.
+    const keep = within(dialog).getByRole("button", { name: "Keep it" });
+    expect(keep.nextElementSibling).toBe(within(dialog).getByRole("button", { name: "Delete it" }));
+    expect(keep.parentElement).toHaveClass("mf-dialog-actions");
     await user.click(within(dialog).getByRole("button", { name: "Delete it" }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/admin/contact");

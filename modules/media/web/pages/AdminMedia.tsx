@@ -263,8 +263,15 @@ export default function AdminMedia() {
             setAsking(null);
           }}
         >
-          <p>Open the other image and leave this one as it was?</p>
-          <div className="mf-media-actions">
+          <p className="mf-dialog-lead">Open the other image and leave this one as it was?</p>
+          <div className="mf-dialog-actions">
+            <Button
+              onClick={() => {
+                setAsking(null);
+              }}
+            >
+              Keep editing
+            </Button>
             <Button
               variant="primary"
               onClick={() => {
@@ -273,13 +280,6 @@ export default function AdminMedia() {
               }}
             >
               Leave it
-            </Button>
-            <Button
-              onClick={() => {
-                setAsking(null);
-              }}
-            >
-              Keep editing
             </Button>
           </div>
         </Dialog>

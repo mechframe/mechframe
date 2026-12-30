@@ -1492,6 +1492,22 @@ describe("leaving Media while a file is going up (the owner, 2026-12-24)", () =>
     });
   }
 
+  it("asks before another video is opened over what's typed, the way back first", async () => {
+    const { router } = opened(`/admin/media?tab=video&video=${BARE.id}`);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title: what the site calls it" }), "!");
+    const other = () => screen.getByRole("button", { name: "3:12 video-2.mp4, Live at the Paradise" });
+    await userEvent.click(other());
+    const asking = await screen.findByRole("dialog", { name: "Your changes aren't saved" });
+    const keep = within(asking).getByRole("button", { name: "Keep editing" });
+    expect(keep.nextElementSibling).toBe(within(asking).getByRole("button", { name: "Leave it" }));
+    expect(keep.parentElement).toHaveClass("mf-dialog-actions");
+    await userEvent.click(keep);
+    expect(router.state.location.search).toContain(BARE.id);
+    await userEvent.click(other());
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Your changes aren't saved" })).getByRole("button", { name: "Leave it" }));
+    expect(await screen.findByDisplayValue("Live at the Paradise")).toBeInTheDocument();
+  });
+
   it("asks before a replace is left for another page or another video, and keeps it over the Images tab", async () => {
     const { router } = opened(`/admin/media?tab=video&video=${BARE.id}`);
     await send("Replace the file");
