@@ -64,7 +64,7 @@ Once it's live, make the owner in the service's own shell, where its database an
 
 ## Updates
 
-This site can take MechFrame's changes by itself. Each night `.github/workflows/update.yml` takes what's new, runs every check this site has on it, copies the database, puts it live and reads the site's pages for five minutes. If a page that answered before stops answering, the version before goes back, with everything people did in between. `main` is always what's live.
+This site can take MechFrame's changes by itself. Each night `.github/workflows/update.yml` takes what's new, runs every check this site has on it, copies the database, puts it live and reads the site's pages for five minutes. If a page that answered before stops answering, the version before goes back, with everything people did in between. `main` is always what's live. The newest five of the copies it made are kept.
 
 **It asks first** for anything that touches the design, a setting or money, and for what it can't do by itself. It opens one issue in this repository that says what the update is, why it waits and how to say yes. Nothing goes live until then.
 
@@ -72,7 +72,7 @@ It's off until the site's owner turns it on, in the repository's Settings, under
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `RAILWAY_TOKEN` | secret | A project token, for this site's environment alone (Railway, the project's Settings, Tokens) |
+| `RAILWAY_TOKEN` | secret | A project token, for this site's environment alone. Railway makes it, on the project's Settings, Tokens; a random value made for a variable isn't one |
 | `SITE_URL` | variable | The site's address, `https://` and all |
 | `MECHFRAME_UPDATES` | variable | `on`. Anything else, and nothing runs |
 
