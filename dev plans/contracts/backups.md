@@ -3,7 +3,7 @@ feature: backups 0.1.0, a nightly encrypted copy of a site's database and files 
 status: approved
 approved: 2026-12-29, the owner ("Approve all, Backups first")
 plan: docs/plans/module-roadmap.md, the Care group (picked first by the owner, 2026-12-29)
-pr: #335, the kernel's part (decision 0126); #338, backups 0.1.0 (decision 0127); then its admin page, 0.1.1
+pr: #335, the kernel's part (decision 0126); #338, backups 0.1.0 (decision 0127); #339, its admin page, 0.1.1
 ---
 
 # Contract: `backups`
