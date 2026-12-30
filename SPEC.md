@@ -1,6 +1,6 @@
-# MechFrame Spec v1.6
+# MechFrame Spec v1.7
 
-Version 1.6 · 2026-12-30 (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
+Version 1.7 · 2026-12-30 (decision 0133); 1.6 the same day (decision 0128); 1.5 the same day (decisions 0131 and 0132); 1.4 the same day (decision 0130); 1.3 the same day (decision 0129); 1.2 on 2026-12-29 (decision 0126); 1.1 the same day (decision 0125); frozen as v1.0, 2026-12-27 (decision 0091); first written as v0.1, 2026-11-12. From phase K0 on, this file is the source of truth, and since 2026-11-13 the only copy: the claude.ai doc "AI DevKit Spec v0.1" is retired, frozen as of 2026-11-12 (decision 0017). Every change here gets a decision record in `docs/decisions/`, a line in the change log at the bottom, and a note to the owner listing the sections that changed.
 
 ## 1. Purpose and scope
 
@@ -987,6 +987,7 @@ All eleven were answered on 2026-11-12, and the sections above already reflect t
 
 | Date | Change |
 | --- | --- |
+| 2026-12-30 | **v1.7** (decision 0133, `dev plans/contracts/site-updates.md`): an upgrade joins two changes to one of the template's files when they're in places apart, and a site's own nightly update keeps the site's document where they can't be (section 12) |
 | 2026-12-30 | **v1.6** (decision 0128, `dev plans/contracts/mail-log.md`): hook 14, mail watch. A module's `mail.py`'s `WATCH` hears what became of each email the site sent, tried to send or chose not to, and never its words. Section 6's email rows gain a template's `label` and `lasts`, `queue_message`'s `kind`, and the rows for `email.skipped`, `email.outcome` and what a log is built on; its jobs row says a failed email's sealed words are held while a module watches; section 7 gains `mail.py`, `EMAIL_SKIPS` and the hooks index's row (title, 4, 6, 7). All of it adds: a module that names no kind sends as it did, as `other`. The kernel is `0.1.0-dev.14` |
 | 2026-12-30 | **v1.5** (decisions 0131 and 0132, `dev plans/contracts/site-updates.md`): a site's own nightly update, `.github/workflows/update.yml`, off until its owner turns it on, from the branch `released`, what a test site ran well for a day (section 12); `ahead.json`, so a site may go back a version on a database that stays ahead, and a database ahead with nothing to say so refused in words (section 10) |
 | 2026-12-30 | **v1.4** (decision 0130, `dev plans/contracts/site-updates.md`): `updates.json` says what each change touches, and CI asks for an entry where one could (section 13); an upgrade says what it touches and why it should wait, `--json` for a program (section 12); a migration not marked `destructive` leaves the version before it working (section 10) |
