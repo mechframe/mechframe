@@ -928,6 +928,18 @@ async def test_a_credit_links_to_a_rosters_member_while_theyre_shown(browser: Br
     gone = await browser.http.delete(f"/api/roster/admin/profiles/{profile['id']}")
     assert gone.status_code == 204, gone.text
     await browser.run_jobs()
+    # In the trash the name stays linked, for the profile may come back (hook 15): no link on
+    # the site meanwhile. Gone for good, the name is unlinked.
+    row = await person()
+    assert (row["profile"], row["member"]["state"]) == ("member", "gone")
+    _, said = await _read(browser, release["slug"])
+    assert [each["path"] for each in said["credits"]] == [None]
+    trash = "/api/kernel/admin/trash"
+    held = await browser.http.get(trash, params={"type": "roster.profile", "thing": profile["id"]})
+    [item] = held.json()["items"]
+    forever = await browser.http.delete(f"{trash}/{item['id']}")
+    assert forever.status_code == 204, forever.text
+    await browser.run_jobs()
     row = await person()
     assert (row["profile"], row["member"], row["roster_profile_id"]) == ("unlinked", None, None)
     assert row["version"] == 3

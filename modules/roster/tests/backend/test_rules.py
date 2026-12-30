@@ -18,12 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem, refs, server_copy, taxonomy
 
-from ..conftest import make_person, make_role, new_discipline, slug
+from ..conftest import STAFF, make_person, make_role, new_discipline, slug
 from .conftest import Things
 
 pytestmark = pytest.mark.db
-
-STAFF = uuid.UUID("00000000-0000-0000-0000-00000000aaaa")
 
 
 async def _new(db: AsyncSession, **fields: Any) -> Profile:
