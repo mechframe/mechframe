@@ -175,8 +175,11 @@ class LogMailer:
         log.warning("A message was dropped: no mail adapter is set, so the site sends no mail.")
 
 
-def sends(mailer: Mailer) -> bool:
-    """Whether `mailer` sends anything: False while the site has no mail set up."""
+def sends(mailer: Mailer | None = None) -> bool:
+    """Whether the site sends mail: False while it has none set up. `mailer` is
+    the installed one unless it's given."""
+    if mailer is None:
+        mailer = _current().mailer
     inner = mailer.inner if isinstance(mailer, Checked) else mailer
     return not isinstance(inner, LogMailer)
 
@@ -862,7 +865,7 @@ def _standing(row: JobRow) -> Standing:
         return Standing("waiting", row.tries, next_at=row.run_at if row.state == "queued" else None)
     if row.state == "done":
         # As it is now: whether mail was set up then isn't on the job.
-        state: Literal["sent", "unset"] = "sent" if sends(_current().mailer) else "unset"
+        state: Literal["sent", "unset"] = "sent" if sends() else "unset"
         return Standing(state, row.tries, ended_at=row.finished_at)
     return Standing(
         "failed",

@@ -285,6 +285,9 @@ async def test_a_site_with_no_mail_set_up_says_so(build: Build) -> None:
     waits = await _standing(app, message)
     assert waits is not None
     assert waits.state == "unset"
+    assert not email.sends()  # and a module can ask before anything was sent
+    build(CapturingMailer(), hears)
+    assert email.sends()
 
 
 @pytest.mark.parametrize("answer", [None, "", "two\nlines", "x" * 301, 7])
