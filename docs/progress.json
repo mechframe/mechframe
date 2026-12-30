@@ -190,7 +190,35 @@
       "items": [
         {"name": "backups", "status": "done", "prs": [335, 338, 339], "decisions": ["0126", "0127"], "note": "Approved by the owner, 2026-12-29. #335 is the kernel's part, which makes a restored site safe to start on. Then 0.1.0 (#338), the module's backend and the command that brings a site back, and 0.1.1 (#339), its admin page, drawn in both themes at 1440 and 390"},
         {"name": "mail-log", "status": "done", "prs": [343, 344], "decisions": ["0128"], "note": "Approved by the owner, 2026-12-29. #343 is the kernel's part, which lets a module hear what became of each email. Then 0.1.0 (#344), the module and its admin page, drawn in both themes at 1440 and 390"},
-        {"name": "revisions", "status": "done", "prs": [347, 349, 352, 353, 354, 355], "decisions": ["0134"], "note": "Approved by the owner, 2026-12-29: every save keeps the version before it, and a delete waits 30 days in a trash with Undo. Six PRs: the kernel's part (#347), blog and pages (#349), shop, portfolio and roster (#352), discography and dishes (#353), episodes, swap-picker, nutrition-facts and campaigns (#354), and the module template (#355)"}
+        {"name": "revisions", "status": "done", "prs": [347, 349, 352, 353, 354, 355], "decisions": ["0134"], "note": "Approved by the owner, 2026-12-29: every save keeps the version before it, and a delete waits 30 days in a trash with Undo. Six PRs: the kernel's part (#347), blog and pages (#349), shop, portfolio and roster (#352), discography and dishes (#353), episodes, swap-picker, nutrition-facts and campaigns (#354), and the module template (#355)"},
+        {"name": "snag-list", "status": "todo"},
+        {"name": "site-watch", "status": "todo"},
+        {"name": "test-copy", "status": "todo"},
+        {"name": "error-desk", "status": "todo"}
+      ]
+    },
+    {
+      "id": "kit",
+      "milestone": "after",
+      "name": "Kit: the parts modules share",
+      "goal": "docs/plans/module-roadmap.md",
+      "items": [
+        {"name": "item-picker", "status": "todo"},
+        {"name": "sort-list", "status": "todo"},
+        {"name": "upload-box", "status": "todo"},
+        {"name": "date-picker", "status": "todo"},
+        {"name": "menus-tips", "status": "todo"},
+        {"name": "charts", "status": "todo"},
+        {"name": "calendar-view", "status": "todo"},
+        {"name": "visual-editor", "status": "todo"},
+        {"name": "motion", "status": "todo"},
+        {"name": "shelf", "status": "todo"},
+        {"name": "zoom-viewer", "status": "todo"},
+        {"name": "moving-backgrounds", "status": "todo"},
+        {"name": "countdown", "status": "todo"},
+        {"name": "waveform-editor", "status": "todo"},
+        {"name": "bracket", "status": "todo"},
+        {"name": "print-view", "status": "todo"}
       ]
     },
     {
@@ -217,7 +245,11 @@
         {"name": "ai-gateway", "status": "todo"},
         {"name": "seo", "status": "todo"},
         {"name": "link-check", "status": "todo"},
-        {"name": "site-remote", "status": "todo"}
+        {"name": "site-remote", "status": "todo"},
+        {"name": "feeds", "status": "todo"},
+        {"name": "content-collector", "status": "todo"},
+        {"name": "phone-app", "status": "todo"},
+        {"name": "glossary", "status": "todo"}
       ]
     },
     {
@@ -227,7 +259,10 @@
       "goal": "docs/plans/module-roadmap.md",
       "items": [
         {"name": "allergy-filter", "status": "todo"},
-        {"name": "pantry", "status": "todo"}
+        {"name": "pantry", "status": "todo"},
+        {"name": "label-check", "status": "todo"},
+        {"name": "made-it", "status": "todo"},
+        {"name": "kitchen-converter", "status": "todo"}
       ]
     },
     {
@@ -236,6 +271,7 @@
       "name": "Wave 2a: sell more",
       "goal": "docs/plans/module-roadmap.md",
       "items": [
+        {"name": "chargebacks", "status": "todo", "note": "Ahead of its wave: payments does not hear a dispute"},
         {"name": "memberships", "status": "todo"},
         {"name": "credits", "status": "todo"},
         {"name": "discounts", "status": "todo"},
@@ -248,7 +284,10 @@
         {"name": "returns", "status": "todo"},
         {"name": "gift-cards", "status": "todo"},
         {"name": "loyalty", "status": "todo"},
-        {"name": "product-feeds", "status": "todo"}
+        {"name": "product-feeds", "status": "todo"},
+        {"name": "download-codes", "status": "todo"},
+        {"name": "stock-room", "status": "todo"},
+        {"name": "auctions", "status": "todo"}
       ]
     },
     {
@@ -269,7 +308,9 @@
         {"name": "galleries", "status": "todo"},
         {"name": "contests", "status": "todo"},
         {"name": "live", "status": "todo"},
-        {"name": "rooms", "status": "todo"}
+        {"name": "rooms", "status": "todo"},
+        {"name": "giveaways", "status": "todo"},
+        {"name": "find-a-time", "status": "todo"}
       ]
     },
     {
@@ -289,7 +330,15 @@
         {"name": "listening-party", "status": "todo"},
         {"name": "stem-player", "status": "todo"},
         {"name": "visualizer", "status": "todo"},
-        {"name": "splits", "status": "todo"}
+        {"name": "splits", "status": "todo"},
+        {"name": "flyer-maker", "status": "todo"},
+        {"name": "mix-notes", "status": "todo"},
+        {"name": "release-planner", "status": "todo"},
+        {"name": "sample-pads", "status": "todo"},
+        {"name": "transcripts", "status": "todo"},
+        {"name": "certificates", "status": "todo"},
+        {"name": "screens", "status": "todo"},
+        {"name": "site-widgets", "status": "todo"}
       ]
     },
     {
@@ -309,7 +358,9 @@
         {"name": "announcements", "status": "todo"},
         {"name": "editorial-calendar", "status": "todo"},
         {"name": "API keys (K2 step 10, part B)", "status": "todo", "prs": [251], "note": "Wait for the first thing that needs one, the roadmap's zapier, public-api or agent-ready (the owner, 2026-12-12). Their design is the contract's part B; the contract suite keeps its 3 API-key cases as expected failures at v1.0"},
-        {"name": "zapier", "status": "todo"}
+        {"name": "zapier", "status": "todo"},
+        {"name": "approvals", "status": "todo"},
+        {"name": "claims-check", "status": "todo"}
       ]
     },
     {
@@ -327,7 +378,9 @@
         {"name": "sms", "status": "todo", "note": "Provider chosen at this wave"},
         {"name": "estimator", "status": "todo"},
         {"name": "review-requests", "status": "todo"},
-        {"name": "cook-mode", "status": "todo"}
+        {"name": "cook-mode", "status": "todo"},
+        {"name": "hours", "status": "todo"},
+        {"name": "services", "status": "todo"}
       ]
     },
     {
