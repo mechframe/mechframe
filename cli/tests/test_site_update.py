@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from mechframe import upgrade
 from tools import site_update
 from tools.site_issue import Note
 from tools.site_pages import HEALTH, HOME, WallError
@@ -286,6 +287,22 @@ def test_a_migration_that_removes_data_is_taken_by_hand(
 def test_the_sites_own_workflows_are_changed_by_hand(site: Path, repo: Path, issue: Issue) -> None:
     write(repo / "templates/site/.github/workflows/ci.yml", "name: CI\n")
     commit(repo, "the site's checks")
+    assert not take(site, repo, issue).go
+    assert issue.state == "hand"
+    assert "GitHub doesn't let a workflow change those" in issue.says
+
+
+def test_a_workflow_the_site_already_has_is_changed_by_hand_too(
+    site: Path, repo: Path, issue: Issue
+) -> None:
+    write(repo / "templates/site/.github/workflows/ci.yml", "name: CI\n")
+    commit(repo, "the site's checks")
+    upgrade.run(site, (upgrade.ALL,), root=repo, ref="HEAD")
+    commit(site, "taken by hand")
+    git(site, "push", "-q", "origin", "main")
+    # The first thing Git lists, and a change to a file and not a new one: ` M .github/...`.
+    write(repo / "templates/site/.github/workflows/ci.yml", "name: Checks\n")
+    commit(repo, "the site's checks, renamed")
     assert not take(site, repo, issue).go
     assert issue.state == "hand"
     assert "GitHub doesn't let a workflow change those" in issue.says
@@ -640,6 +657,16 @@ def test_a_deploy_is_of_the_folder_and_says_whether_it_started(
     folder.mkdir()
     assert site_update.Railway("web", "postgres").up(folder) is up
     assert asked.read_text("utf-8") == "app: up --service web --ci\n"
+
+
+@needs_sh
+def test_a_host_that_never_answers_stops_it(
+    railway: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    railway("sleep 5")
+    monkeypatch.setattr(site_update, "ANSWER", 0.2)
+    with pytest.raises(Stop, match="didn't answer"):
+        site_update.Railway("web", "postgres", sleep=lambda _: None).copy("mechframe-abc")
 
 
 def test_a_copys_name_is_matched_whole() -> None:
