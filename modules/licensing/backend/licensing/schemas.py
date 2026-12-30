@@ -4,7 +4,7 @@ licenses have none, so there's no field for one."""
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -61,6 +61,15 @@ class Settings(BaseModel):
 
 class _Body(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
+
+    @field_validator("*")
+    @classmethod
+    def _no_nul(cls, value: Any) -> Any:
+        """Postgres can't hold a NUL; refused here, it's a 422, not a 500."""
+        for each in value if isinstance(value, list) else [value]:
+            if isinstance(each, str) and chr(0) in each:
+                raise ValueError("Text can't hold a NUL character.")
+        return value
 
 
 # --- what's sent ---------------------------------------------------------------------------
@@ -333,6 +342,34 @@ class BeatUploadLinks(Answer):
     links: list[BeatUploadLink]
 
 
+class StoreTier(Answer):
+    """A license every beat is sold under now."""
+
+    key: str
+    name: str
+    price: int
+    per_work: bool
+    exclusive: bool
+    files: list[Format]
+
+
+class Store(Answer):
+    """What's in the way of a sale, for whoever adds beats."""
+
+    #: The beats' public address.
+    path: str
+    connected: bool
+    open: bool
+    currency: str
+    #: The name agreements print for the seller; empty when payments has none.
+    seller: str
+    #: What in that name an agreement can't print; empty when it all prints.
+    unprintable: str
+    #: The agreements a license on sale needs that aren't in use yet.
+    unfinished: list[str]
+    tiers: list[StoreTier]
+
+
 class AdminTier(Answer):
     key: str
     version: int
@@ -384,6 +421,8 @@ class AdminLicense(Answer):
     artist_name: str | None
     email: str | None
     status: Literal["active", "revoked"]
+    #: What it opens; nothing once it's ended.
+    files: list[Held]
     test: bool
     hash: str
     issued_at: When
@@ -422,3 +461,5 @@ class AdminRequest(Answer):
 class AdminRequests(Answer):
     items: list[AdminRequest]
     next_cursor: str | None
+    #: How many are new, in any view, those held as spam aside.
+    waiting: int
