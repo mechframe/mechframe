@@ -6,7 +6,8 @@ name: CI
 # that skipped review), the weekly run and a manual run check everything, so
 # a new advisory or a direct push is still caught. The one check a ruleset
 # should require is "CI result": a skipped job passes there, a failed or
-# cancelled one doesn't. A newer push to a PR cancels the run it replaces.
+# cancelled one doesn't, but for the Mac GitHub didn't have (the `mac` job).
+# A newer push to a PR cancels the run it replaces.
 #
 # The brand check (no past client's words) can't run here: it lives in
 # C:\DEV\VybeSite. It runs locally before every PR that lifts code (CLAUDE.md).
@@ -246,17 +247,12 @@ jobs:
   mcp:
     # `mechframe mcp` and what it stands on, where people run it (decision 0145). Linux has these
     # tests in the Python job. No Postgres: none of them asks for one.
-    # GitHub can run out of Macs and give that half up after 15 minutes: run it again.
-    name: MCP server (${{ matrix.os }})
+    name: MCP server (Windows)
     needs: changes
     if: needs.changes.outputs.mcp == 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    steps:
+    steps: &mcp
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -268,15 +264,27 @@ jobs:
           cache-dependency-path: requirements*.txt
 
       - name: Install dependencies
+        timeout-minutes: 6 # a step out of time fails; a job out of time is only cancelled
         run: >-
           python -m pip install --require-hashes --only-binary=:all:
           -r requirements.txt -r requirements-dev.txt -r requirements-mcp.txt
 
       - name: Tests of the server, its download and the commands it runs
+        timeout-minutes: 12
         run: >-
           python -m pytest cli/tests/test_server.py cli/tests/test_download.py
           cli/tests/test_dry_run.py cli/tests/test_steps.py cli/tests/test_new.py
           cli/tests/test_add_remove.py
+
+  mac:
+    # A job of its own, since GitHub can have no Mac free and give it up after 15 minutes. The
+    # owner lets that pass, with a warning; a Mac's failure still stops `CI result` (2026-12-30).
+    name: MCP server (Mac)
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps: *mcp
 
   secrets:
     # Every run, whatever it touches. The release binary, checked against the
@@ -312,7 +320,7 @@ jobs:
     # The one check a ruleset should require, by this name: renaming the job
     # blocks every merge until the ruleset names it too.
     name: CI result
-    needs: [changes, touches, python, web, mcp, secrets]
+    needs: [changes, touches, python, web, mcp, mac, secrets]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -320,8 +328,15 @@ jobs:
       - name: Every check that ran passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          MAC: ${{ needs.mac.result }}
         run: |
           echo "Results: $RESULTS"
+          case "$MAC" in
+            cancelled|abandoned)
+              echo "::warning::GitHub had no Mac free, so the MCP server wasn't tried on one."
+              RESULTS="${RESULTS/$MAC/}" # the Mac's own: a second one still stops it
+              ;;
+          esac
           for result in $RESULTS; do
             case "$result" in
               success|skipped) ;;
