@@ -59,7 +59,7 @@ With no `places` there's nothing to fill in. A render takes the fields `dishes` 
 
 ## Install notes
 
-`mechframe add swap-picker` (it needs the kernel's `0.1.0-dev.15`, and `media` 0.2.15 or later), then the migrations, the options above and a page that draws each place. Give `swap-picker.picker.publish` to a role if someone besides an owner should put pickers live.
+`mechframe add swap-picker` (it needs the kernel's `0.1.0-dev.28`, and `media` 0.2.15 or later), then the migrations, the options above and a page that draws each place. Give `swap-picker.picker.publish` to a role if someone besides an owner should put pickers live.
 
 ## Extension points
 

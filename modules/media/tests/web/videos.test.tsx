@@ -963,9 +963,9 @@ describe("Replace in the video's panel", () => {
     });
 
     const bar = await screen.findByRole("progressbar", { name: "Replacing Recut.webm" });
-    expect(bar).toHaveAttribute("aria-valuenow", "40");
+    expect(bar).toHaveAttribute("aria-valuenow", "39");
     expect(screen.getByText("Replacing Recut.webm")).toBeInTheDocument();
-    expect(screen.getByText("40% of 2 KB")).toBeInTheDocument();
+    expect(screen.getByText("39% of 2 KB")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Play Cypher" })).toBeNull();
     for (const name of ["Copy link", "Replace", "Delete", "Save", "Pick from Media", "Add captions"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();

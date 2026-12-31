@@ -206,7 +206,6 @@
 }
 
 .mf-swap-rows > ol,
-.mf-swap-things,
 .mf-swap-read {
   display: grid;
   gap: var(--mf-space-3);
@@ -397,30 +396,6 @@
   margin: 0;
   padding-left: var(--mf-space-5);
   font: var(--mf-type-small);
-}
-
-.mf-swap-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--mf-space-3);
-}
-
-.mf-swap-search > .mf-field {
-  flex: 1 1 12rem;
-}
-
-.mf-swap-things {
-  max-height: 50vh;
-  overflow-y: auto;
-}
-
-.mf-swap-thing {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--mf-space-3);
-  padding: var(--mf-space-2) var(--mf-space-1);
 }
 
 /* A thumb's room on a phone: the kit's small buttons are 34px. */

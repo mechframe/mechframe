@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Media library",
-    "version": "0.2.22"
+    "version": "0.2.23"
   },
   "paths": {
     "/api/media/admin/images": {

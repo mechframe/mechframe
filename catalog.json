@@ -51,7 +51,7 @@
     {
       "id": "blog",
       "name": "Blog",
-      "version": "0.1.17",
+      "version": "0.1.18",
       "status": "stable",
       "category": "content",
       "summary": "Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.",
@@ -66,7 +66,7 @@
         "The posts are mailed out rather than read on the site: that's campaigns"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.31",
         "modules": {
           "media": ">=0.2.15 <0.3"
         }
@@ -76,7 +76,7 @@
     {
       "id": "campaigns",
       "name": "Newsletter",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "status": "experimental",
       "category": "comms",
       "summary": "The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.",
@@ -92,7 +92,7 @@
         "Members talk to each other or to staff: that's a chat or community module"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.27",
+        "kernel": "^0.1.0-dev.31",
         "modules": {}
       },
       "conflicts": []
@@ -148,7 +148,7 @@
     {
       "id": "community",
       "name": "Community",
-      "version": "0.4.8",
+      "version": "0.4.9",
       "status": "stable",
       "category": "community",
       "summary": "Live channels where members talk, reply in threads and mention each other, and direct messages between members",
@@ -163,7 +163,7 @@
         "Only staff talk to visitors: that's contact"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.14",
+        "kernel": "^0.1.0-dev.29",
         "modules": {}
       },
       "conflicts": []
@@ -194,7 +194,7 @@
     {
       "id": "discography",
       "name": "Discography",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "status": "experimental",
       "category": "media",
       "summary": "Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload, SoundCloud or Bandcamp.",
@@ -208,7 +208,7 @@
         "The audio is a beat or sample for sale: that's licensing"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.31",
         "modules": {
           "media": ">=0.2.15 <0.3",
           "embeds": "^0.1.2",
@@ -220,7 +220,7 @@
     {
       "id": "dishes",
       "name": "Dishes",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "status": "experimental",
       "category": "content",
       "summary": "Dishes with their parts, versions and allergens, private until signed off; no amounts, ever.",
@@ -235,7 +235,7 @@
         "The work is art, design or video; use portfolio"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.29",
         "modules": {
           "media": ">=0.2.15 <0.3"
         }
@@ -268,7 +268,7 @@
     {
       "id": "downloads",
       "name": "Downloads",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "status": "experimental",
       "category": "commerce",
       "summary": "Private files bought through shop or granted, downloaded by short signed links, a few times each.",
@@ -313,7 +313,7 @@
     {
       "id": "episodes",
       "name": "Episodes",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "status": "experimental",
       "category": "content",
       "summary": "A page for each video a site puts out: its YouTube player, date, summary and what it's about.",
@@ -328,7 +328,7 @@
         "The site hosts its own video files; use media"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.31",
         "modules": {
           "media": ">=0.2.15 <0.3",
           "embeds": "^0.1.3"
@@ -339,7 +339,7 @@
     {
       "id": "featured",
       "name": "Featured",
-      "version": "0.2.9",
+      "version": "0.2.10",
       "status": "experimental",
       "category": "content",
       "summary": "Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.",
@@ -353,7 +353,7 @@
         "Each item needs its own fields and pages; build it in its own module"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.11",
+        "kernel": "^0.1.0-dev.31",
         "modules": {
           "embeds": "^0.1"
         }
@@ -363,7 +363,7 @@
     {
       "id": "galleries",
       "name": "Photo galleries",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "status": "experimental",
       "category": "content",
       "summary": "Photo albums by event: a whole shoot uploaded at once, put in order, captioned, and looked through full screen.",
@@ -378,9 +378,9 @@
         "People need the original files back: the site keeps each photo at 2,400 pixels at most"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.31",
         "modules": {
-          "media": ">=0.2.22 <0.3"
+          "media": ">=0.2.23 <0.3"
         }
       },
       "conflicts": []
@@ -388,7 +388,7 @@
     {
       "id": "licensing",
       "name": "Licensing",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "status": "experimental",
       "category": "commerce",
       "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",
@@ -459,7 +459,7 @@
     {
       "id": "media",
       "name": "Media library",
-      "version": "0.2.22",
+      "version": "0.2.23",
       "status": "experimental",
       "category": "media",
       "summary": "Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.",
@@ -475,7 +475,7 @@
         "Videos must be transcoded, streamed live or uploaded by visitors: media keeps the file it's given, from staff"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.30",
         "modules": {
           "embeds": "^0.1"
         }
@@ -485,7 +485,7 @@
     {
       "id": "nutrition-facts",
       "name": "Nutrition facts",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "status": "experimental",
       "category": "content",
       "summary": "What's in one serving, in the US label's format: typed in, rounded for visitors, each source and estimate marked.",
@@ -500,7 +500,7 @@
         "The site's visitors expect another country's format (per 100 g, kilojoules, salt)"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.31",
         "modules": {}
       },
       "conflicts": []
@@ -508,7 +508,7 @@
     {
       "id": "pages",
       "name": "Pages",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "status": "experimental",
       "category": "content",
       "summary": "The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.",
@@ -523,7 +523,7 @@
         "The page is drawn from the site's own code and never changes: put it in the site's own pages"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.31",
         "modules": {}
       },
       "conflicts": []
@@ -554,7 +554,7 @@
     {
       "id": "portfolio",
       "name": "Portfolio",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "status": "experimental",
       "category": "content",
       "summary": "Paintings, design, animation and video by discipline, each with its picture, artist and page.",
@@ -569,7 +569,7 @@
         "The work is music or writing: that's discography or blog"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.31",
         "modules": {
           "media": ">=0.2.15 <0.3",
           "embeds": "^0.1"
@@ -601,7 +601,7 @@
     {
       "id": "review-requests",
       "name": "Review requests",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "status": "experimental",
       "category": "comms",
       "summary": "One email asking a customer for a review after the work is done. Nothing goes out until the site's owner says so.",
@@ -617,7 +617,7 @@
         "Reviews are wanted on Yelp, which marks a business down for asking"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.27",
+        "kernel": "^0.1.0-dev.31",
         "modules": {}
       },
       "conflicts": []
@@ -625,7 +625,7 @@
     {
       "id": "roster",
       "name": "Roster",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "status": "experimental",
       "category": "community",
       "summary": "A page per member of a collective, band or team: photo, what they do, bio, links and their work.",
@@ -639,7 +639,7 @@
         "It's a single artist with one about page; use pages"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.29",
         "modules": {
           "media": ">=0.2.15 <0.3"
         }
@@ -671,7 +671,7 @@
     {
       "id": "shop",
       "name": "Shop",
-      "version": "0.1.16",
+      "version": "0.1.17",
       "status": "experimental",
       "category": "commerce",
       "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -697,7 +697,7 @@
     {
       "id": "social",
       "name": "Social",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "status": "experimental",
       "category": "comms",
       "summary": "Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.",
@@ -712,7 +712,7 @@
         "The site wants likes, clicks and other numbers back from the networks"
       ],
       "requires": {
-        "kernel": "^0.1",
+        "kernel": "^0.1.0-dev.31",
         "modules": {}
       },
       "conflicts": []
@@ -720,7 +720,7 @@
     {
       "id": "swap-picker",
       "name": "Swap picker",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "status": "experimental",
       "category": "content",
       "summary": "A section where a visitor picks a base or a swap; its picture, color, words and allergen line change with it.",
@@ -735,7 +735,7 @@
         "It's a dish's own versions, on that dish's page: use dishes"
       ],
       "requires": {
-        "kernel": "^0.1.0-dev.15",
+        "kernel": "^0.1.0-dev.28",
         "modules": {
           "media": ">=0.2.15 <0.3"
         }

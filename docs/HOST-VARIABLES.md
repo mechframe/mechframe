@@ -246,7 +246,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
 | `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
 
-### `blog` 0.1.17 (stable)
+### `blog` 0.1.18 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -254,7 +254,7 @@ No host variables of its own.
 
 **From the kernel:** Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `campaigns` 0.1.10 (experimental)
+### `campaigns` 0.1.11 (experimental)
 
 The site's newsletter: sign-ups confirmed by email, emails sent with one-click unsubscribe, bounces set aside.
 
@@ -299,7 +299,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.8 (stable)
+### `community` 0.4.9 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -333,7 +333,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `intro` | string | `Send a message and we'll reply by email.` | The line under the Contact page's heading |
 | `topics` | json | a list (see the module's MODULE.md) | What a message can be about, in the form's order; a first topic's new messages come first in the Inbox |
 
-### `discography` 0.1.13 (experimental)
+### `discography` 0.1.14 (experimental)
 
 Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload, SoundCloud or Bandcamp.
 
@@ -349,7 +349,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `show_explicit_badge` | bool | `true` | The Parental Advisory label on explicit releases and tracks |
 | `show_lyrics` | bool | `true` | Lyrics on a track's page, for tracks that have them |
 
-### `dishes` 0.1.2 (experimental)
+### `dishes` 0.1.3 (experimental)
 
 Dishes with their parts, versions and allergens, private until signed off; no amounts, ever.
 
@@ -361,7 +361,7 @@ A site's guides: Markdown files kept with its code, drawn at /docs with a side m
 
 No host variables of its own.
 
-### `downloads` 0.1.13 (experimental)
+### `downloads` 0.1.14 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 
@@ -382,13 +382,13 @@ YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded onl
 
 No host variables of its own.
 
-### `episodes` 0.1.3 (experimental)
+### `episodes` 0.1.4 (experimental)
 
 A page for each video a site puts out: its YouTube player, date, summary and what it's about.
 
 No host variables of its own.
 
-### `featured` 0.2.9 (experimental)
+### `featured` 0.2.10 (experimental)
 
 Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.
 
@@ -400,13 +400,13 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
-### `galleries` 0.1.0 (experimental)
+### `galleries` 0.1.1 (experimental)
 
 Photo albums by event: a whole shoot uploaded at once, put in order, captioned, and looked through full screen.
 
 No host variables of its own.
 
-### `licensing` 0.1.6 (experimental)
+### `licensing` 0.1.7 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 
@@ -436,7 +436,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.22 (experimental)
+### `media` 0.2.23 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
@@ -444,13 +444,13 @@ No host variables of its own.
 
 **From the kernel:** Uploads need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and `STORAGE_PUBLIC_URL`; until they're set, uploads answer 503 `media.storage_off`.
 
-### `nutrition-facts` 0.1.2 (experimental)
+### `nutrition-facts` 0.1.3 (experimental)
 
 What's in one serving, in the US label's format: typed in, rounded for visitors, each source and estimate marked.
 
 No host variables of its own.
 
-### `pages` 0.1.6 (experimental)
+### `pages` 0.1.7 (experimental)
 
 The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.
 
@@ -477,7 +477,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.11 (experimental)
+### `portfolio` 0.1.12 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -505,7 +505,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
 
-### `review-requests` 0.1.1 (experimental)
+### `review-requests` 0.1.2 (experimental)
 
 One email asking a customer for a review after the work is done. Nothing goes out until the site's owner says so.
 
@@ -530,7 +530,7 @@ Set in the site's admin (Admin → Settings), not on the host. Only Content → 
 | `remind_days` | int | `7` | How many days after the email its reminder goes, 3 to 30 |
 | `per_day` | int | `50` | The most review emails in any 24 hours, 1 to 500 |
 
-### `roster` 0.1.8 (experimental)
+### `roster` 0.1.9 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 
@@ -560,13 +560,13 @@ Set in the site's admin on SEO, not on the host (Admin → Settings can't save t
 | `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
 | `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
 
-### `shop` 0.1.16 (experimental)
+### `shop` 0.1.17 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 
 No host variables of its own.
 
-### `social` 0.1.2 (experimental)
+### `social` 0.1.3 (experimental)
 
 Shares a published post, release or product to the site's social channels through Buffer, from its own admin page.
 
@@ -581,7 +581,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `buffer_token` | string | blank | A Buffer access token saved in Settings, sealed; it wins over the host's BUFFER_ACCESS_TOKEN |
 
-### `swap-picker` 0.1.3 (experimental)
+### `swap-picker` 0.1.4 (experimental)
 
 A section where a visitor picks a base or a swap; its picture, color, words and allergen line change with it.
 

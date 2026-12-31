@@ -79,6 +79,7 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `checker-nobody-ignores` | For anything that reports faults by itself (links, uptime, security, data): lists what could be a false alarm, says which findings need a second look or a wait before they count, gives "can't tell" a place of its own and a way to say one is fine, and tests that a good thing is never called broken | 2026-12-30 | No. Done by hand for `link-check` |
 | `chargeback-ready-shop` | Readies any shop on Stripe for a bank taking a payment back: hears the dispute notices in any order, closes what was bought without ending it, blocks the double refund, gathers the proof per reason, and stages it as a draft a person sends. With the test cards that start one | 2026-12-30 | No. Done by hand for `chargebacks` (decision 0153) |
 | `one-shot-form-guard` | For any form an outsider reads once and can't be corrected (a bank, a court, a grant, a tax office): fills it from what the system recorded, shows each part as it will be sent, keeps what's missing for the person alone, and leaves the last press to them, with a test that nothing ever sends it | 2026-12-30 | No. Done by hand for `chargebacks` |
+| `real-finger-tests` | Proving a touch gesture in a browser test: touches sent through Chromium itself (CDP `Input.dispatchTouchEvent`), so its scrolling, `touch-action` and `pointercancel` are the real ones, where a made-up event passes on code no finger can work | 2026-12-31 | No. Done by hand for `SortList` |
 
 ## Dropped
 

@@ -185,13 +185,6 @@ textarea.mf-input.mf-media-alt {
 }
 
 .mf-media-actions,
-.mf-media-picker-upload {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .mf-media-muted {
   margin: 0;
   color: var(--mf-color-text-muted);
@@ -269,32 +262,10 @@ textarea.mf-input.mf-media-alt {
   cursor: default;
 }
 
-.mf-media-progress {
-  display: block;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--mf-color-border);
-}
-
-.mf-media-progress > span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--mf-color-accent);
-}
-
-/* The words while something waits to be sent again, laid over the percent line, unseen meanwhile. */
-.mf-media-held {
-  display: grid;
-}
-
-.mf-media-held > * {
-  grid-area: 1 / 1;
-}
-
-.mf-media-held > [aria-hidden="true"] {
-  visibility: hidden;
+/* The kit's words under the bar, in the tile's size. */
+.mf-media-uploading .mf-upload-said {
+  font-size: 0.75rem;
+  line-height: normal;
 }
 
 /* The panel's still, with the board's round play button over it; the player once pressed. */

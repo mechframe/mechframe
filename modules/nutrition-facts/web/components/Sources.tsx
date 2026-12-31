@@ -1,6 +1,6 @@
 // Where the numbers came from, one source or two: its kind, its name, and its
 // link and day if it has them.
-import { Button, Field, Input, Select } from "@/kernel";
+import { Button, DatePicker, Field, Input, Select } from "@/kernel";
 
 import type { SourceKind } from "../api";
 import { KINDS, MAX_SOURCES, MAX_SOURCE_NAME, type SourceForm } from "../editing";
@@ -61,15 +61,15 @@ export function Sources({ sources, error, edits, onChange }: SourcesProps) {
                 }}
               />
             </Field>
-            <Field label="Date (optional)" hint="The day the numbers were taken.">
-              <Input
-                type="date"
-                value={source.date}
-                onChange={(event) => {
-                  set(index, { date: event.target.value });
-                }}
-              />
-            </Field>
+            <DatePicker
+              plain
+              label="Date (optional)"
+              hint="The day the numbers were taken."
+              value={source.date}
+              onChange={(value) => {
+                set(index, { date: value });
+              }}
+            />
             {edits ? (
               <Button
                 size="small"

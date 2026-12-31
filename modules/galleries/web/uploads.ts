@@ -11,7 +11,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
 import { ApiProblem, SESSION_KEY, failureWords, type SessionUser } from "@/kernel";
-import { IMAGE_LIBRARY, imageTooLarge, uploadImage } from "@/modules/media/public";
+import { IMAGE_LIBRARY, uploadImage } from "@/modules/media/public";
 
 import { LIST, MAX_ADDED, PUBLIC_LIST, PUBLIC_ONE, PUBLIC_PHOTOS, api, oneKey, type AdminAlbumPage, type AdminPhotos } from "./api";
 import { inOrder } from "./editing";
@@ -196,12 +196,7 @@ export function upload(album: string, files: readonly File[], queryClient: Query
   // A new lot starts the count again, but for what still needs an answer.
   const kept = before.some(under) ? before : before.filter((row) => row.state === "failed");
   if (!before.some(under)) already.delete(album);
-  const rows = inOrder(files).map((file): Row => {
-    const row: Row = { key: (lastKey += 1), file, state: "waiting", image: null, why: "", again: true };
-    const refused = imageTooLarge(file);
-    if (refused) failed(row, refused, false);
-    return row;
-  });
+  const rows = inOrder(files).map((file): Row => ({ key: (lastKey += 1), file, state: "waiting", image: null, why: "", again: true }));
   albums.set(album, [...kept, ...rows]);
   told(album);
   next(queryClient);

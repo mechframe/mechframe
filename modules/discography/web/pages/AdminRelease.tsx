@@ -18,6 +18,7 @@ import {
   Attention,
   Button,
   Card,
+  DatePicker,
   Dialog,
   Field,
   History,
@@ -856,15 +857,7 @@ function Editor({ server, notice }: { server: FullRelease; notice: ReactNode }) 
                     On its release day
                   </label>
                   {scheduling ? (
-                    <Field label="Goes live at" id={atId}>
-                      <Input
-                        type="datetime-local"
-                        value={at}
-                        onChange={(event) => {
-                          setAt(event.target.value);
-                        }}
-                      />
-                    </Field>
+                    <DatePicker time ahead label="Goes live at" id={atId} value={at} onChange={setAt} />
                   ) : null}
                 </fieldset>
               ) : null}

@@ -771,7 +771,7 @@ async def test_an_email_the_checks_refuse_adds_no_notice_either(
     async def refused(*args: object, **kwargs: object) -> None:
         raise ValueError("A message's text must hold 1 to 262144 characters and no NUL.")
 
-    monkeypatch.setattr(notifications.email, "queue_message", refused)
+    monkeypatch.setattr(notifications.email, "queue_notice", refused)
     with pytest.raises(ValueError, match="text"):
         await notifications.notify(db, ana_id, site.key("reply"), _reply(), link="/x")
     assert list(db.new) == []

@@ -42,7 +42,6 @@ async function addNote(page: Page, title: string): Promise<void> {
   await page.getByRole("button", { name: "Add note" }).click();
   const picker = page.getByRole("dialog", { name: "Add note" });
   await picker.getByRole("searchbox", { name: "Search notes" }).fill(title);
-  await picker.getByRole("button", { name: "Search" }).click();
   await picker.getByRole("button", { name: `Add ${title}` }).click();
   await picker.getByRole("button", { name: "Done" }).click();
 }
@@ -163,7 +162,7 @@ test("Add video: a video uploaded from the picker goes into Media and the player
   const picker = page.getByRole("dialog", { name: "Add video" });
   await expect(picker.getByText("MP4 or WebM, up to 500 MB. It goes into Media too.")).toBeVisible();
   await picker.getByLabel("Upload a video: choose a file").setInputFiles({ name: `${title}.webm`, mimeType: "video/webm", buffer: await recordWebm(page, 5000) });
-  await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible({ timeout: 45_000 });
+  await expect(picker.getByRole("button", { name: `Added: ${title}` })).toBeVisible({ timeout: 45_000 });
   expect(await axe(page)).toEqual([]);
   await picker.getByRole("button", { name: "Done" }).click();
 
@@ -272,7 +271,7 @@ test("Add video: a big video whose connection drops says so on its row, goes on,
   expect(await axe(page)).toEqual([]);
 
   down = false;
-  await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible({ timeout: 60_000 });
+  await expect(picker.getByRole("button", { name: `Added: ${title}` })).toBeVisible({ timeout: 60_000 });
   await expect(picker.getByText("Connection dropped. Trying again.")).toHaveCount(0);
 });
 
@@ -296,7 +295,7 @@ test("Add track: a big track whose connection drops is a single in Music, is add
   const row = picker.getByRole("listitem").filter({ hasText: `${title}.wav` });
   await expect(row.getByRole("status")).toHaveText("Connection dropped. Trying again.", { timeout: 45_000 });
   down = false;
-  await expect(picker.getByRole("button", { name: `Added: ${title} is in the list` })).toBeVisible({ timeout: 60_000 });
+  await expect(picker.getByRole("button", { name: `Added: ${title}` })).toBeVisible({ timeout: 60_000 });
   expect(await axe(page)).toEqual([]);
   await picker.getByRole("button", { name: "Done" }).click();
 

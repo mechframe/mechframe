@@ -6,6 +6,8 @@ import { tabHold } from "./tab";
 
 /** The kinds the server takes, as it judges them by their bytes. */
 export const ACCEPT = "image/png,image/jpeg,image/webp";
+/** The same in words. */
+export const KINDS = "PNG, JPEG or WebP";
 /** The server's limit, refused here before a phone's photo takes minutes to go up. */
 export const MAX_BYTES = 15 * 1024 * 1024;
 

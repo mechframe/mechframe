@@ -1,7 +1,7 @@
 {
   "id": "galleries",
   "name": "Photo galleries",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "content",
   "summary": "Photo albums by event: a whole shoot uploaded at once, put in order, captioned, and looked through full screen.",
@@ -16,9 +16,9 @@
     "People need the original files back: the site keeps each photo at 2,400 pixels at most"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.15",
+    "kernel": "^0.1.0-dev.31",
     "modules": {
-      "media": ">=0.2.22 <0.3"
+      "media": ">=0.2.23 <0.3"
     }
   },
   "conflicts": [],

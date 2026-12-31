@@ -49,10 +49,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByRole("heading", { level: 1, name: "Nutrition facts" })).toBeVisible();
     await page.getByRole("button", { name: "Add a panel" }).click();
     const picker = page.getByRole("dialog", { name: "What's the panel for?" });
-    const kind = picker.getByRole("combobox", { name: "Show" });
-    if (await kind.count()) await kind.selectOption({ label: "Notes" });
-    await picker.getByRole("searchbox", { name: "Search notes" }).fill(tag);
-    await picker.getByRole("button", { name: "Search" }).click();
+    await picker.getByRole("searchbox").fill(tag);
     await expect(picker.getByRole("button", { name: `Choose ${thing}` })).toBeVisible();
     await cleanAtEachWidth(page);
     await picker.getByRole("button", { name: `Choose ${thing}` }).click();
@@ -143,10 +140,7 @@ for (const size of WIDTHS) {
     const id = await note(page, thing, `crackers-${tag}`);
     await page.getByRole("button", { name: "Add a panel" }).click();
     const picker = page.getByRole("dialog", { name: "What's the panel for?" });
-    const kind = picker.getByRole("combobox", { name: "Show" });
-    if (await kind.count()) await kind.selectOption({ label: "Notes" });
-    await picker.getByRole("searchbox", { name: "Search notes" }).fill(tag);
-    await picker.getByRole("button", { name: "Search" }).click();
+    await picker.getByRole("searchbox").fill(tag);
     await picker.getByRole("button", { name: `Choose ${thing}` }).click();
     await expect(page.getByRole("heading", { level: 1, name: thing })).toBeVisible();
     const editing = page.url();

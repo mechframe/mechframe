@@ -14,6 +14,7 @@ import {
   Button,
   buttonClass,
   Card,
+  DatePicker,
   Dialog,
   Field,
   History,
@@ -420,15 +421,7 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
                     Schedule
                   </label>
                   {scheduling ? (
-                    <Field label="Goes live at" id={atId}>
-                      <Input
-                        type="datetime-local"
-                        value={at}
-                        onChange={(event) => {
-                          setAt(event.target.value);
-                        }}
-                      />
-                    </Field>
+                    <DatePicker time ahead label="Goes live at" id={atId} value={at} onChange={setAt} />
                   ) : null}
                 </fieldset>
               ) : null}

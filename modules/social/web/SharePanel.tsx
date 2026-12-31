@@ -11,8 +11,8 @@ import {
   Button,
   Card,
   Chip,
+  DatePicker,
   Field,
-  Input,
   LinkButton,
   LoadError,
   Pill,
@@ -267,15 +267,7 @@ export default function SharePanel({ type, id, live, adminPath }: SharePartProps
             </Select>
           </Field>
           {when === "at" ? (
-            <Field label="Goes out at" hint="In your own time zone, at least a minute ahead.">
-              <Input
-                type="datetime-local"
-                value={at}
-                onChange={(event) => {
-                  setAt(event.target.value);
-                }}
-              />
-            </Field>
+            <DatePicker time ahead label="Goes out at" hint="At least a minute ahead." value={at} onChange={setAt} />
           ) : null}
           {sharedBefore ? (
             <div className="mf-social-stack">

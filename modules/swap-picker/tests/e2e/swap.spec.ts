@@ -127,10 +127,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await expect(page.getByText("A photo", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Say which one Rye base is" }).click();
     const things = page.getByRole("dialog", { name: "What is Rye base?" });
-    const kind = things.getByRole("combobox", { name: "Show" });
-    if (await kind.count()) await kind.selectOption({ label: "Notes" });
-    await things.getByRole("searchbox", { name: "Search notes" }).fill(tag);
-    await things.getByRole("button", { name: "Search" }).click();
+    await things.getByRole("searchbox").fill(tag);
     await expect(things.getByRole("button", { name: `Choose ${thing}` })).toBeVisible();
     await cleanAtEachWidth(page);
     expect(await tooSmall(page, things)).toEqual([]);

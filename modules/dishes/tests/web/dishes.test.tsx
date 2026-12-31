@@ -8,7 +8,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { renderApp, renderWithKernel, testUser } from "@/kernel/testing";
+import { dragRow, renderApp, renderWithKernel, testUser } from "@/kernel/testing";
 
 import type { AdminDish, Choices, DishCard, DishPicture, LiveDish } from "../../web/api";
 import { body, changed, conflictOf, formOf, merged, missingWords, moved, problems, said, settled } from "../../web/editing";
@@ -222,10 +222,14 @@ describe("Content › Dishes", () => {
       expect(rows[0]).toHaveTextContent("Home page: Wide tile");
     });
     expect(rows[1]).toHaveTextContent("BrothDraft");
-    expect(screen.getByRole("button", { name: "Move Tomato tart up" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move Tomato tart up" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Move Broth up" }));
-    expect(await screen.findByText("Broth is number 1 now.")).toBeInTheDocument();
+    expect(await screen.findByText("The new order is saved.")).toBeInTheDocument();
     expect(orders).toEqual([{ ids: [OTHER, ID] }]);
+    dragRow(screen.getByRole("button", { name: "Move Broth" }), 1, { pointerType: "touch" });
+    await waitFor(() => {
+      expect(orders[1]).toEqual({ ids: [ID, OTHER] });
+    });
   });
 
   it("puts the order back when it doesn't save", async () => {

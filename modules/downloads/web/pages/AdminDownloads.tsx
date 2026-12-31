@@ -21,6 +21,8 @@ import {
   Pill,
   Switch,
   Table,
+  UploadBar,
+  UploadBox,
   sendFile,
   useSession,
   useToast,
@@ -366,10 +368,6 @@ function AddFile({ onClose }: { onClose: () => void }) {
       setProblem("Choose a file.");
       return;
     }
-    if (file.size > MAX_BYTES) {
-      setProblem(`${file.name} is over 2 GB. Make it smaller, or split it, and upload that.`);
-      return;
-    }
     setProblem(null);
     const controller = new AbortController();
     const { signal } = controller;
@@ -438,16 +436,25 @@ function AddFile({ onClose }: { onClose: () => void }) {
       }}
     >
       <form className="mf-downloads-form" onSubmit={(event) => void submit(event)}>
-        <Field label="File" hint="Up to 2 GB. It goes straight to the private bucket and is never public.">
-          <Input
-            type="file"
-            onChange={(event) => {
-              const chosen = event.currentTarget.files?.[0] ?? null;
-              setFile(chosen);
-              if (chosen && !title) setTitle(chosen.name.replace(/\.[^.]+$/, ""));
-            }}
-          />
-        </Field>
+        <UploadBox
+          label={file ? "Choose another file" : "Choose a file"}
+          maxBytes={MAX_BYTES}
+          disabled={sent !== null}
+          hint="It goes straight to the private bucket and is never public."
+          onFiles={([chosen]) => {
+            if (!chosen) return;
+            setFile(chosen);
+            setProblem(null);
+            if (!title) setTitle(chosen.name.replace(/\.[^.]+$/, ""));
+          }}
+        >
+          {file ? (
+            <p className="mf-downloads-chosen">
+              {file.name}, {size(file.size)}
+            </p>
+          ) : null}
+          {file && sent !== null ? <UploadBar doing={`Uploading ${file.name}`} bytes={file.size} sent={sent} waiting={waiting} finishing={sent >= file.size} /> : null}
+        </UploadBox>
         <Field label="Title" hint="What buyers see: Night Drive (video).">
           <Input
             value={title}
@@ -457,11 +464,6 @@ function AddFile({ onClose }: { onClose: () => void }) {
             }}
           />
         </Field>
-        {sent !== null && file ? (
-          <p role="status" className="mf-downloads-muted">
-            {waiting ? "Connection dropped. Trying again." : `Sending ${size(sent)} of ${size(file.size)}…`}
-          </p>
-        ) : null}
         {problem ? <p role="alert">{problem}</p> : null}
         <div className="mf-downloads-dialog-actions">
           <Button type="submit" variant="primary" disabled={sent !== null}>

@@ -3,10 +3,10 @@
 // tiles, dragged into place or ticked and moved or removed together. Each change
 // is saved as it's made; the words above wait for Save. A tile opens the photo.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 
-import { Attention, Button, Card, Pill, failureWords, useSession, useToast } from "@/kernel";
-import { IMAGE_ACCEPT, ImagePicker, Picture as Shown } from "@/modules/media/public";
+import { Attention, Button, Card, Pill, UploadBox, failureWords, useSession, useToast } from "@/kernel";
+import { IMAGE_ACCEPT, IMAGE_KINDS, IMAGE_MAX_BYTES, ImagePicker, Picture as Shown } from "@/modules/media/public";
 
 import { MAX_PHOTOS, UPLOAD, api, countWords, oneKey, saidOf, type AdminAlbumPage, type AdminPhoto, type AdminPhotos } from "../api";
 import { moved, sameOrder } from "../editing";
@@ -126,17 +126,14 @@ function Going({ album }: { album: string }) {
 
 export function PhotosCard({ album }: { album: AdminAlbumPage }) {
   const { id, photos } = album;
-  const hint = useId();
   const session = useSession();
   const queryClient = useQueryClient();
   const toast = useToast();
   const uploads = session.status === "signed-in" && session.can(UPLOAD);
   const going = useUploads(id);
-  const input = useRef<HTMLInputElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const [picking, setPicking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const lastTick = useRef<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -159,7 +156,6 @@ export function PhotosCard({ album }: { album: AdminAlbumPage }) {
   );
 
   function send(files: readonly File[]) {
-    if (files.length === 0) return;
     const room = MAX_PHOTOS - photos.length - (going.going ? going.total - going.up - going.failed.length : 0);
     if (files.length > room) {
       setProblem(`An album holds ${String(MAX_PHOTOS)} photos, and this one has room for ${room > 0 ? String(room) : "no"} more. You picked ${String(files.length)}.`);
@@ -226,69 +222,38 @@ export function PhotosCard({ album }: { album: AdminAlbumPage }) {
 
   return (
     <Card title="Photos" description={photos.length ? `${countWords(photos.length)}. Changes here are saved as you make them.` : "Changes here are saved as you make them."}>
-      <div
-        className={`mf-galleries-photos${over ? " mf-galleries-photos--over" : ""}`}
-        onDragOver={(event) => {
-          if (!uploads || !event.dataTransfer.types.includes("Files")) return;
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-        }}
-        onDrop={(event) => {
-          setOver(false);
-          if (!uploads || !event.dataTransfer.types.includes("Files")) return;
-          event.preventDefault();
-          send([...event.dataTransfer.files]);
-        }}
-      >
+      <div className="mf-galleries-photos">
         {uploads ? (
-          <div className="mf-galleries-actions">
-            <Button
-              ref={add}
-              variant={photos.length ? "secondary" : "primary"}
-              icon="upload"
-              aria-describedby={hint}
-              onClick={() => {
-                input.current?.click();
-              }}
-            >
-              Upload photos
-            </Button>
-            <input
-              ref={input}
-              type="file"
-              multiple
-              accept={IMAGE_ACCEPT}
-              hidden
-              aria-label="Photos to upload"
-              onChange={(event) => {
-                const files = [...(event.target.files ?? [])];
-                event.target.value = "";
-                send(files);
-              }}
-            />
-            <Button
-              onClick={() => {
-                setPicking(true);
-              }}
-            >
-              From the library
-            </Button>
-          </div>
-        ) : null}
-        {uploads ? (
-          <p id={hint} className="mf-galleries-hint">
-            Pick as many as you like at once, or drop them here. They go in by file name, the order a camera numbers them. PNG, JPEG or WebP, up to 15 MB each.
-          </p>
-        ) : null}
-        {problem ? (
-          <p role="alert" className="mf-field-error">
-            {problem}
-          </p>
-        ) : null}
-        <Going album={id} />
+          <UploadBox
+            label="Upload photos"
+            kinds={IMAGE_KINDS}
+            accept={IMAGE_ACCEPT}
+            maxBytes={IMAGE_MAX_BYTES}
+            multiple
+            hint="They go in by file name, the order a camera numbers them."
+            variant={photos.length ? "secondary" : "primary"}
+            startRef={add}
+            beside={
+              <Button
+                onClick={() => {
+                  setPicking(true);
+                }}
+              >
+                From the library
+              </Button>
+            }
+            onFiles={send}
+          >
+            {problem ? (
+              <p role="alert" className="mf-field-error">
+                {problem}
+              </p>
+            ) : null}
+            <Going album={id} />
+          </UploadBox>
+        ) : (
+          <Going album={id} />
+        )}
         {wordless.length ? (
           <Attention
             tone="info"

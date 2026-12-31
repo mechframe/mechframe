@@ -235,6 +235,18 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         "decision 0159, a way out while the module is off": r"\bopt_out\b|\bwhileOff\b|\"while_off\"",
         "decision 0159, the last look before an email goes": r"\bEMAIL_CHECKS\b|\bemail\.Check\b",
     },
+    "0.1.0-dev.28": {
+        "decision 0155, finding a thing and putting it in": r"\b(ItemPicker|ItemSearch)\b",
+    },
+    "0.1.0-dev.29": {
+        "decision 0156, rows put in order": r"\bSortList\b",
+    },
+    "0.1.0-dev.30": {
+        "decision 0157, files put in": r"\b(UploadBox|UploadBar|fileSize)\b",
+    },
+    "0.1.0-dev.31": {
+        "decision 0158, a day or a time picked": r"\b(DatePicker|isoOf|localOf|timeProblem)\b",
+    },
     "0.1.0-dev.32": {
         "decision 0153, the proof of a sale": r"\bproof\.(Fact|Proof|Given|about)\b",
     },
@@ -258,6 +270,10 @@ BEFORE = {
     "0.1.0-dev.19": "0.1.0-dev.18",
     "0.1.0-dev.20": "0.1.0-dev.19",
     "0.1.0-dev.27": "0.1.0-dev.26",
+    "0.1.0-dev.28": "0.1.0-dev.27",
+    "0.1.0-dev.29": "0.1.0-dev.28",
+    "0.1.0-dev.30": "0.1.0-dev.29",
+    "0.1.0-dev.31": "0.1.0-dev.30",
     "0.1.0-dev.32": "0.1.0-dev.31",
 }
 

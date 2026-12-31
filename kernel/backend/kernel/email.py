@@ -392,6 +392,14 @@ class Message:
 
 
 @dataclass(frozen=True)
+class AccountMessage(Message):
+    """One of the kernel's own notices, as its check reads it: with the account it
+    was queued for, whose address may be another's by now. A `Watch` never hears it."""
+
+    person: uuid.UUID
+
+
+@dataclass(frozen=True)
 class Ended:
     """How a message ended: the mail server took it (`sent`), it was refused or
     out of tries (`failed`, with one of `REASONS`), the person no longer wanted
@@ -802,6 +810,33 @@ async def queue_message(
     only RFC 8058's two; ValueError for anything `check` refuses, before
     anything is queued. `kind` says what it is, as a template's name does
     (`campaigns.newsletter`), for whoever watches the mail: `other` without it."""
+    await _queue_rendered(db, to, Rendered(subject, text, html), headers, kind)
+
+
+async def queue_notice(
+    db: AsyncSession,
+    person: uuid.UUID,
+    to: str,
+    rendered: Rendered,
+    headers: Mapping[str, str],
+    *,
+    kind: str,
+) -> None:
+    """Queues a notice to the account `person` at its address `to`, as
+    `queue_message` does, keeping whose it is, sealed with the rest, for the last
+    look before it goes: `kernel.notifications`'s own, not a module's."""
+    await _queue_rendered(db, to, rendered, headers, kind, person)
+
+
+async def _queue_rendered(
+    db: AsyncSession,
+    to: str,
+    rendered: Rendered,
+    headers: Mapping[str, str] | None,
+    kind: str | None,
+    person: uuid.UUID | None = None,
+) -> None:
+    subject, text, html = rendered.subject, rendered.text, rendered.html
     kind = _kind(kind)
     check(to, subject, text, html, headers)
     message = Message(uuid.uuid4(), kind, to, clock.now())
@@ -816,6 +851,8 @@ async def queue_message(
     }
     if headers:
         payload["headers"] = dict(headers)
+    if person is not None:
+        payload["person"] = str(person)
     await jobs.enqueue_up_to(
         db,
         SEND_MAIL.name,
@@ -848,12 +885,15 @@ def _message(payload: Mapping[str, Any]) -> Message | None:
     )
 
 
-async def _unwanted(sessions: Sessions, message: Message | None) -> str | None:
-    """Why `message` is no longer wanted, or None. A check that can't say holds
-    the email for its next try: it never goes unasked."""
+async def _unwanted(sessions: Sessions, payload: Mapping[str, Any]) -> str | None:
+    """Why the message `payload` holds is no longer wanted, or None. A check that
+    can't say holds the email for its next try: it never goes unasked."""
+    message = _message(payload)
     look = None if message is None else _current().checks.get(message.kind)
     if message is None or look is None:
         return None
+    if "person" in payload:
+        message = AccountMessage(**vars(message), person=uuid.UUID(payload["person"]))
     try:
         async with asyncio.timeout(_LOOKED_WITHIN), sessions() as db:
             reason = await look(db, message)
@@ -870,7 +910,7 @@ async def _unwanted(sessions: Sessions, message: Message | None) -> str | None:
 
 
 async def _send_queued(ctx: jobs.Context, payload: dict[str, Any]) -> object:
-    reason = await _unwanted(ctx.sessions, _message(payload))
+    reason = await _unwanted(ctx.sessions, payload)
     if reason is not None:
         return jobs.Skipped(reason)
     mailer: Mailer = ctx._mailer

@@ -1,5 +1,12 @@
 # Changelog: discography
 
+## 0.1.14
+
+- Changed: linking a credited name to a member is done in the kit's window (`ItemPicker`, decision 0155), with a Choose button on each member. They had round radio buttons and a Link button at the foot.
+- Changed: a song's bar is the kit's `UploadBar` (decision 0157). It looks as it did, and never says a percent it hasn't reached: 39.6% is 39%, where it was 40%.
+- Changed: when a release goes live is picked with the kit's `DatePicker` (decision 0158): Tomorrow at 9 AM, Friday, Monday, or a day and time of its own, then the whole of it in words, the weekday and the time zone with it. A time that's gone by, or one the clocks skip, is refused in the page.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
+
 ## 0.1.13
 
 - Fixed: with the question about someone else's save open, typing their words into a release or a track and pressing Save said "Saved." and left the question open. It closes.

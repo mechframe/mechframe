@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiProblem, defineModule, type RefReadiness, type RefUploader } from "@/kernel";
 import { renderApp, testUser } from "@/kernel/testing";
 
-import { bodyOf, changesOf, rowOf, sizeOf, wide, type AdminPlacement, type AdminRef, type AdminSlot, type FullSlot } from "../../web/api";
+import { bodyOf, changesOf, rowOf, wide, type AdminPlacement, type AdminRef, type AdminSlot, type FullSlot } from "../../web/api";
 import featured from "../../web/module.web";
 
 const TRACK = "probe.track";
@@ -154,7 +154,7 @@ async function players(session = uploads) {
 async function openPicker() {
   await userEvent.click(screen.getByRole("button", { name: "Add track" }));
   const picker = await screen.findByRole("dialog", { name: "Add track" });
-  await within(picker).findByRole("button", { name: "Added: Catalyst is in the list" });
+  await within(picker).findByRole("button", { name: "Added: Catalyst" });
   return picker;
 }
 
@@ -218,7 +218,7 @@ describe("a file from the picker", () => {
     readiness.set(NEW, { percent: 64, words: "A new single in Music. Making the stream file 64%: it's on the site once that's done.", failed: false });
     things = [ref(NEW, "take one", false), ...things];
     first.resolve({ id: NEW, title: "take one" });
-    expect(await within(picker).findByRole("button", { name: "Added: take one is in the list" })).toBeDisabled();
+    expect(await within(picker).findByRole("button", { name: "Added: take one" })).toBeDisabled();
     expect(await within(picker).findByText(/Making the stream file 64%/)).toBeInTheDocument();
     expect(within(picker).getByRole("progressbar", { name: "Getting take one ready" })).toHaveAttribute("aria-valuenow", "64");
     // Listed once: its own row, not the picker's page too.
@@ -480,7 +480,7 @@ describe("a file from the picker", () => {
     site.slot = { ...saved, version: 6, items: [...saved.items, placement(NEW, "late")] };
     finish({ status: 200, body: site.slot });
     picker = await openPicker();
-    expect(within(picker).getByRole("button", { name: "Added: late is in the list" })).toBeDisabled();
+    expect(within(picker).getByRole("button", { name: "Added: late" })).toBeDisabled();
   });
 });
 
@@ -507,7 +507,7 @@ describe("a thing made ready while its list saves", () => {
     readiness.set(NEW, { percent: 10, words: "Making the stream file 10%", failed: false });
     things = [ref(NEW, "late", false), ref(OLD, "Catalyst")];
     (await run(0)).resolve({ id: NEW, title: "late" });
-    await within(picker).findByRole("button", { name: "Added: late is in the list" });
+    await within(picker).findByRole("button", { name: "Added: late" });
     await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
     await userEvent.click(screen.getByRole("button", { name: "Save and go live" }));
     await waitFor(() => {
@@ -601,8 +601,7 @@ describe("an item's kind", () => {
 });
 
 describe("featured's upload words", () => {
-  it("says a size in MB, or KB under one, and knows a video's type", () => {
-    expect([sizeOf(12 * 1024 * 1024), sizeOf(1536), sizeOf(10)]).toEqual(["12 MB", "2 KB", "1 KB"]);
+  it("knows a video's type", () => {
     expect([wide("media.video"), wide("discography.track"), wide("video.clip")]).toEqual([true, false, false]);
   });
 });

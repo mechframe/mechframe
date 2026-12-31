@@ -1,11 +1,17 @@
 # Changelog: downloads
 
-## 0.1.13
+## 0.1.14
 
 - Added: **a purchase whose buyer's bank took the money back waits** (shop's `shop.order.held`, decision 0153). Its links answer 409 `downloads.held`, in the account and by the emailed key, no download is spent, and staff see On hold. It opens again by itself if the bank decides for the owner, with the downloads it had left. A file bought again since opens by that purchase.
 - Added: what downloads knows of a sale, for whoever answers the bank (`proof.py`, hook 16): each file, when it was ready, how many times its link was given and when last.
 - **To upgrade:** `mechframe upgrade kernel` first (it requires the kernel `^0.1.0-dev.32`), then this, then migrate: `downloads_0002` adds the table `downloads_hold`. A site that draws its own Downloads or key page may show `held`; one that doesn't shows the refusal's own words when Download is pressed.
 - Tests: held and let go by the account and by the key, events heard out of order, one held before its delivery.
+
+## 0.1.13
+
+- Added: **Add a file** takes a file dropped on it or pasted (the kit's `UploadBox`, decision 0157). It took one by its button alone.
+- Changed: while a file goes up, a bar shows how far it's got, where a line of words did (the kit's `UploadBar`).
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.30` or later, so upgrade the kernel first.
 
 ## 0.1.12
 

@@ -169,9 +169,13 @@ async def hold(db: AsyncSession, *, before: date) -> int:
 def never_went(row: ReviewRequest, *, reminder: bool) -> None:
     """The switch went off while an email waited in the mail queue, so it was never
     sent: its request is held, for a person to decide. A reminder is let go, as
-    `hold` lets go of the ones whose day passed. The row is locked by the caller."""
+    `hold` lets go of the ones whose day passed. One reminded meanwhile stays asked:
+    they've heard from the site, so nobody asks them again within `BETWEEN`. The row
+    is locked by the caller."""
     if reminder:
         row.reminded_at = None
+    elif row.reminded_at is not None:
+        return
     elif row.state == "asked":
         row.state, row.asked_at, row.remind_on, row.problem = "held", None, None, None
     row.version += 1

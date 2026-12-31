@@ -1,12 +1,13 @@
 // Content › Dishes, /admin/dishes (`dev plans/contracts/dishes.md` §2): every dish
 // in the site's order, drafts too, each with its picture, how it stands and its
-// home page place; moved with Move up and Move down, or dragged on a computer;
+// home page place; put in order by dragging, by the arrow keys or by Move up and
+// Move down (the kit's `SortList`, decision 0156);
 // and Add a dish, which asks for its name alone.
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type DragEvent, type SubmitEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 
-import { AdminPage, ApiProblem, Button, Card, Dialog, EmptyState, Field, Input, LinkButton, LoadError, Pill, failureWords, useSession, useToast } from "@/kernel";
+import { AdminPage, ApiProblem, Button, Card, Dialog, EmptyState, Field, Input, LinkButton, LoadError, Pill, SortList, failureWords, useSession, useToast, type SortRow } from "@/kernel";
 
 import { CHOICES, LIST, MANAGE, ORDER, PUBLIC_LIST, api, editorPath, useApiQuery, type AdminDish } from "../api";
 import { DishImage } from "../components/DishImage";
@@ -16,40 +17,18 @@ import "../dishes.css";
 type RowProps = {
   dish: AdminDish;
   place: string | undefined;
-  index: number;
-  count: number;
   /** Whether this person sets the order. */
   orders: boolean;
-  busy: boolean;
-  dragging: number | null;
-  onDragging: (index: number | null) => void;
-  onMove: (from: number, to: number) => void;
+  sort: SortRow;
 };
 
-function DishRow({ dish, place, index, count, orders, busy, dragging, onDragging, onMove }: RowProps) {
-  const drop = (event: DragEvent<HTMLLIElement>) => {
-    event.preventDefault();
-    if (dragging !== null && dragging !== index) onMove(dragging, index);
-    onDragging(null);
-  };
+function DishRow({ dish, place, orders, sort }: RowProps) {
   return (
-    <li
-      className={`mf-dishes-row${dragging === index ? " mf-dishes-row--dragged" : ""}`}
-      draggable={orders && !busy}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", dish.name);
-        onDragging(index);
-      }}
-      onDragEnd={() => {
-        onDragging(null);
-      }}
-      onDragOver={(event) => {
-        if (dragging !== null && !busy) event.preventDefault();
-      }}
-      onDrop={drop}
-    >
-      <DishImage picture={dish.picture} />
+    <>
+      <span className="mf-dishes-row-dish">
+        {sort.grip}
+        <DishImage picture={dish.picture} />
+      </span>
       <span className="mf-dishes-row-words">
         <span className="mf-dishes-row-name">{dish.name}</span>
         <span className="mf-dishes-row-state">
@@ -58,35 +37,12 @@ function DishRow({ dish, place, index, count, orders, busy, dragging, onDragging
         </span>
       </span>
       <span className="mf-dishes-actions">
-        {orders ? (
-          <>
-            {/* Not `disabled` while an order saves: focus would fall off the button that moved it. */}
-            <Button
-              size="small"
-              icon="chevron-down"
-              className="mf-dishes-up"
-              aria-label={`Move ${dish.name} up`}
-              disabled={index === 0}
-              onClick={() => {
-                if (!busy) onMove(index, index - 1);
-              }}
-            />
-            <Button
-              size="small"
-              icon="chevron-down"
-              aria-label={`Move ${dish.name} down`}
-              disabled={index === count - 1}
-              onClick={() => {
-                if (!busy) onMove(index, index + 1);
-              }}
-            />
-          </>
-        ) : null}
+        {sort.steps}
         <LinkButton size="small" to={editorPath(dish.id)} aria-label={`${orders ? "Edit" : "Open"} ${dish.name}`}>
           {orders ? "Edit" : "Open"}
         </LinkButton>
       </span>
-    </li>
+    </>
   );
 }
 
@@ -155,7 +111,6 @@ export default function DishesAdmin() {
   const toast = useToast();
   const listed = useApiQuery("get", LIST);
   const choices = useApiQuery("get", CHOICES);
-  const [dragging, setDragging] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
   // The order as moved here, until the server answers.
@@ -183,7 +138,7 @@ export default function DishesAdmin() {
         const { data } = await api.PUT(ORDER, { body: { ids: next.map((each) => each.id) } });
         if (data) queryClient.setQueryData(["get", LIST], data);
         await queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_LIST] });
-        toast({ tone: "success", text: `${taken.name} is number ${String(to + 1)} now.` });
+        toast({ tone: "success", text: "The new order is saved." });
       } catch (error) {
         toast({ tone: "danger", text: error instanceof Error ? failureWords(error) : "The order didn't save. Try again." });
         await listed.refetch();
@@ -213,22 +168,18 @@ export default function DishesAdmin() {
         {choices.error ? <LoadError what="Where dishes stand on the home page" error={choices.error} onRetry={() => void choices.refetch()} /> : null}
         {shown.length ? (
           <Card flush>
-            <ol className="mf-dishes-list" aria-label="Dishes, in order">
-              {shown.map((dish, index) => (
-                <DishRow
-                  key={dish.id}
-                  dish={dish}
-                  place={dish.home ? places.get(dish.home) : undefined}
-                  index={index}
-                  count={shown.length}
-                  orders={manages}
-                  busy={saving}
-                  dragging={dragging}
-                  onDragging={setDragging}
-                  onMove={move}
-                />
-              ))}
-            </ol>
+            <SortList
+              label="Dishes, in order"
+              items={shown}
+              idOf={(dish) => dish.id}
+              nameOf={(dish) => dish.name}
+              onMove={move}
+              movable={manages}
+              still={saving}
+              rowClassName={() => "mf-dishes-row"}
+            >
+              {(dish, sort) => <DishRow dish={dish} place={dish.home ? places.get(dish.home) : undefined} orders={manages} sort={sort} />}
+            </SortList>
           </Card>
         ) : (
           <EmptyState title="No dishes yet">{manages ? "Add the first one: it only needs a name to start." : "Someone who edits dishes adds the first."}</EmptyState>

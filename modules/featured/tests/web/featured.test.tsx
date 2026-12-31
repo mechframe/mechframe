@@ -12,11 +12,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { renderApp, testUser } from "@/kernel/testing";
+import { isoOf, localOf } from "@/kernel";
+import { dragRow, renderApp, testUser } from "@/kernel/testing";
 
 import type { AdminPlacement, AdminSlot, FullSlot, Row } from "../../web/api";
 import { capitalised, changesOf, datesWords, day, dayTime, intro, liveLine, oneOf, rowOf, singular, statesOf, stripOf, takesOf } from "../../web/api";
-import { exists, isoOf, localOf } from "../../web/components/DatesDialog";
 import { keyOf } from "../../web/components/SlotSettings";
 import featured from "../../web/module.web";
 import { useFeatured } from "../../web/public";
@@ -188,32 +188,10 @@ describe("featured's words", () => {
     expect(cardOf({ ...summary(SPOTLIGHT), now: null, counts: { live: 0, scheduled: 0 } })).toMatchObject({ value: "Nothing", line: "The Spotlight is empty on the site", state: { tone: "warning", label: "Not live" } });
   });
 
-  it("makes keys from words, and a local time and back", () => {
+  it("makes keys from words", () => {
     expect(keyOf("  Music Vidéo!! ")).toBe("music-video");
-    const local = localOf("2026-11-17T05:00:00.000Z");
-    expect(isoOf(local)).toBe("2026-11-17T05:00:00.000Z");
-    expect(isoOf("")).toBeNull();
   });
 
-  it("knows a time the spring's change skips (cubic on #157)", () => {
-    const zone = process.env.TZ;
-    process.env.TZ = "America/New_York";
-    try {
-      expect(exists("2026-03-08T02:30")).toBe(false);
-      expect(exists("2026-03-08T03:30")).toBe(true);
-      expect(exists("2026-11-01T01:30")).toBe(true);
-      expect(exists("")).toBe(false);
-    } finally {
-      // Unset, it's deleted: assigning undefined would set the string "undefined" (cubic on #157).
-      if (zone === undefined) delete process.env.TZ;
-      else process.env.TZ = zone;
-    }
-  });
-});
-
-// --- Players ----------------------------------------------------------------------------------
-
-describe("Players", () => {
   it("draws the tabs with their counts, the strip, the rows and their pills", async () => {
     routed({});
     const list = await players();
@@ -251,10 +229,7 @@ describe("Players", () => {
     const titles = () => within(list).getAllByRole("listitem").map((row) => row.querySelector(".mf-featured-title")?.textContent);
     expect(titles()).toEqual(["Gather Around", "Catalyst (full album)"]);
     expect(screen.getByRole("region", { name: "Changes not saved" })).toHaveTextContent("1 change not saved: The order changed");
-    const [first, second] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
-    fireEvent.dragStart(second, { dataTransfer: { effectAllowed: "", setData: vi.fn() } });
-    fireEvent.dragOver(first);
-    fireEvent.drop(first);
+    dragRow(within(list).getByRole("button", { name: "Move Catalyst (full album)" }), -1, { pointerType: "touch" });
     expect(titles()).toEqual(["Catalyst (full album)", "Gather Around"]);
     expect(screen.queryByRole("region", { name: "Changes not saved" })).toBeNull();
     await userEvent.click(within(list).getByRole("button", { name: "Remove Catalyst (full album)" }));
@@ -299,11 +274,10 @@ describe("Players", () => {
     const list = await players();
     await userEvent.click(screen.getByRole("button", { name: "Add track" }));
     const picker = await screen.findByRole("dialog", { name: "Add track" });
-    expect(await within(picker).findByRole("button", { name: "Added: Catalyst (full album) is in the list" })).toBeDisabled();
+    expect(await within(picker).findByRole("button", { name: "Added: Catalyst (full album)" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(within(picker).getByRole("button", { name: "Load more" }));
     expect(await within(picker).findByText(/Not on the site yet/)).toBeInTheDocument();
-    await userEvent.type(within(picker).getByRole("searchbox", { name: "Search tracks" }), "hook");
-    await userEvent.click(within(picker).getByRole("button", { name: "Search" }));
+    await userEvent.type(within(picker).getByRole("searchbox", { name: "Search tracks" }), "hook{Enter}");
     await waitFor(() => {
       expect(sent.some((request) => new URL(request.url).searchParams.get("q") === "hook")).toBe(true);
     });
@@ -347,9 +321,9 @@ describe("Players", () => {
     const add = await within(picker).findByRole("button", { name: "Add Hook It Up" });
     // Over the search, so a long list never puts it out of view (VM Website's UP9).
     const said = within(picker).getByText(words);
-    expect(said.compareDocumentPosition(within(picker).getByRole("search")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(within(picker).getByRole("searchbox")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(add);
-    expect(within(picker).getByRole("button", { name: "Added: Hook It Up is in the list" })).toBeDisabled();
+    expect(within(picker).getByRole("button", { name: "Added: Hook It Up" })).toHaveAttribute("aria-disabled", "true");
     expect(within(picker).getByText(words)).toBeInTheDocument();
     await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
     // What it names is there to press.
@@ -370,10 +344,11 @@ describe("Players", () => {
     await waitFor(() => {
       expect(within(list).getByRole("button", { name: "Remove Gather Around" })).toBeDisabled();
     });
-    expect(within(list).getByRole("button", { name: "Move Catalyst (full album) up" })).toBeDisabled();
+    expect(within(list).getByRole("button", { name: "Move Catalyst (full album) up" })).toHaveAttribute("aria-disabled", "true");
     expect(within(list).getByRole("button", { name: /^Dates of Gather Around/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add track" })).toBeDisabled();
-    expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute("draggable", "false");
+    dragRow(within(list).getByRole("button", { name: "Move Gather Around" }), 1);
+    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Gather Around");
     answer({ status: 200, body: { ...SPOTLIGHT, version: 5, items: [SPOTLIGHT.items[1], SPOTLIGHT.items[0]] } });
     await waitFor(() => {
       expect(within(list).getByRole("button", { name: "Remove Gather Around" })).toBeEnabled();

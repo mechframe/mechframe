@@ -125,7 +125,6 @@
 }
 
 /* The list. */
-.mf-featured-list,
 .mf-featured-choices,
 .mf-featured-pasted,
 .mf-featured-kinds {
@@ -142,25 +141,6 @@
   gap: var(--mf-space-3);
   padding: var(--mf-space-3) 0;
   border-top: 1px solid var(--mf-color-border);
-}
-
-.mf-featured-row--dragged {
-  opacity: var(--mf-opacity-55);
-}
-
-.mf-featured-grip {
-  display: inline-flex;
-  color: var(--mf-color-text-muted);
-  cursor: grab;
-}
-
-.mf-featured-order {
-  display: inline-flex;
-  gap: var(--mf-space-1);
-}
-
-.mf-featured-up svg {
-  transform: rotate(180deg);
 }
 
 .mf-featured-cover {
@@ -236,33 +216,13 @@
   gap: 6px;
 }
 
-.mf-featured-progress {
-  display: block;
-  height: 6px;
-  overflow: hidden;
-  border-radius: var(--mf-radius-pill);
-  background: var(--mf-color-border);
+/* The kit's bar and words, as the board spaces them. */
+.mf-featured-going > .mf-upload-going {
+  gap: 6px;
 }
 
-.mf-featured-progress > span {
-  display: block;
-  height: 100%;
-  border-radius: var(--mf-radius-pill);
-  background: var(--mf-color-accent);
-}
-
-/* The words while something waits to be sent again, laid over the percent line, which keeps its place
- * unseen: the row is as tall as the taller of the two, in any face and at any width. */
-.mf-featured-held {
-  display: grid;
-}
-
-.mf-featured-held > * {
-  grid-area: 1 / 1;
-}
-
-.mf-featured-held > [aria-hidden="true"] {
-  visibility: hidden;
+.mf-featured-going .mf-upload-said {
+  line-height: normal;
 }
 
 .mf-featured-kind {
@@ -310,25 +270,9 @@
   grid-area: 1 / 1;
 }
 
-.mf-featured-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--mf-space-3);
-}
-
-.mf-featured-search > * {
-  flex: 1 1 12rem;
-}
-
-.mf-featured-search > button {
-  flex: none;
-}
-
 /* The kit's own 38px: its admin look makes a dialog's buttons 34, which is right for its foot and
- * a row's Add, not for the two that stand among its parts (F7). */
-.mf-featured-offer > .mf-button,
-.mf-featured-search > .mf-button {
+ * a row's Add, not for the one that stands among its parts (F7). */
+.mf-featured-offer > .mf-button {
   min-height: 2.375rem;
 }
 

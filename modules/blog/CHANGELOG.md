@@ -1,5 +1,11 @@
 # Changelog: blog
 
+## 0.1.18
+
+- Changed: **Add a post** in Related posts opens the kit's window (`ItemPicker`, decision 0155), which looks as it's typed. It was a search box in the card itself. A post is never offered to itself, and one that's in says Added.
+- Changed: when a post goes live is picked with the kit's `DatePicker` (decision 0158): Tomorrow at 9 AM, Friday, Monday, or a day and time of its own, then the whole of it in words, the weekday and the time zone with it. A time that's gone by, or one the clocks skip, is refused in the page.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
+
 ## 0.1.17
 
 - Fixed: a new post says a change isn't saved only once something is typed. Its writer, filled in as the author, counted as one, so the bar said "1 change not saved" over an empty page and leaving it asked first. Discard brings the writer back.

@@ -77,12 +77,6 @@ export function wide(type: string): boolean {
   return type.endsWith(".video");
 }
 
-/** A file's size as an upload's row says it: "12 MB", or "350 KB" under one. */
-export function sizeOf(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${String(Math.round(bytes / (1024 * 1024)))} MB`;
-  return `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
-}
-
 /** "Tracks" as one: "track"; "Stories" as "story". */
 export function singular(label: string): string {
   const word = label.toLowerCase();

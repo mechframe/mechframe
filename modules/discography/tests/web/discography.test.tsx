@@ -1044,7 +1044,7 @@ describe("the album editor", () => {
     renderApp({ path: `/admin/music/${ID}`, modules: [discography], session: editor });
 
     await userEvent.click(await screen.findByRole("radio", { name: "On its release day" }));
-    await userEvent.type(screen.getByLabelText("Goes live at"), "2026-12-01T12:00");
+    await userEvent.type(screen.getByLabelText("Goes live at"), "2099-12-01T12:00");
     await userEvent.click(screen.getByRole("button", { name: "Schedule" }));
     expect(await screen.findAllByText("Scheduled")).not.toHaveLength(0);
     const body = await json(sent.find((each) => each.url.endsWith("/publish")) as Request);
@@ -2090,10 +2090,11 @@ describe("a credit linked to a member (0.1.8)", () => {
     await user.click(link);
     const dialog = within(await screen.findByRole("dialog", { name: "Edit petro" }));
     expect(dialog.getByRole("combobox", { name: "Profile" })).toHaveValue("member");
-    expect(dialog.getByRole("searchbox", { name: "Find a member" })).toBeInTheDocument();
+    expect(dialog.getByRole("searchbox", { name: "Search members" })).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(await dialog.findByRole("radio", { name: /J Tone.*Hidden/ })).toBeInTheDocument();
-    await user.click(dialog.getByRole("radio", { name: /petroTHAdestroyer/ }));
+    expect((await dialog.findByRole("button", { name: "Choose J Tone" })).closest("li")).toHaveTextContent("Hidden");
+    await user.click(dialog.getByRole("button", { name: "Choose petroTHAdestroyer" }));
+    expect(dialog.getByRole("button", { name: "Chosen: petroTHAdestroyer" })).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -2116,10 +2117,10 @@ describe("a credit linked to a member (0.1.8)", () => {
 
     const dialog = within(await screen.findByRole("dialog", { name: "Edit petro" }));
     await user.click(await dialog.findByRole("button", { name: "Load more" }));
-    expect(await dialog.findByRole("radio", { name: /J Tone/ })).toBeInTheDocument();
-    await user.type(dialog.getByRole("searchbox", { name: "Find a member" }), "tone");
+    expect(await dialog.findByRole("button", { name: "Choose J Tone" })).toBeInTheDocument();
+    await user.type(dialog.getByRole("searchbox", { name: "Search members" }), "tone");
     await waitFor(() => {
-      expect(dialog.queryByRole("radio", { name: /petroTHAdestroyer/ })).toBeNull();
+      expect(dialog.queryByRole("button", { name: /petroTHAdestroyer/ })).toBeNull();
     });
     const asked = sent.filter((each) => each.url.includes("/admin/members")).map((each) => new URL(each.url).search);
     expect(asked).toContain("?cursor=20");
@@ -2189,8 +2190,8 @@ describe("a credit linked to a member (0.1.8)", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Edit petro" }));
     expect(dialog.getByText("Linked to petroTHAdestroyer.")).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(await dialog.findByRole("radio", { name: /petroTHAdestroyer/ })).toBeChecked();
-    await user.click(dialog.getByRole("radio", { name: /J Tone/ }));
+    expect(await dialog.findByRole("button", { name: "Chosen: petroTHAdestroyer" })).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Choose J Tone" }));
     await user.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(sent.some((each) => each.method === "PATCH")).toBe(true);

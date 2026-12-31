@@ -1,12 +1,18 @@
 # Changelog: licensing
 
-## 0.1.6
+## 0.1.7
 
 - Added: **a license whose buyer's bank took the money back is on hold** (decision 0153). The buyer's files answer 409 `licensing.held`, its public page at `/license/<number>` says On hold, and Resend is refused. Staff can still open its files, to answer the bank. It opens again by itself if the bank decides for the owner. An exclusive's beat stays off the site meanwhile.
 - Added: what licensing knows of a sale, for whoever answers the bank (`proof.py`, hook 16): the beat, the license, the agreement the buyer accepted, when and from where, and the license issued.
 - Changed: an amount is written by `payments.public.money`, where this module had its own copy. The words are the same.
 - **To upgrade:** `mechframe upgrade kernel` first (it requires the kernel `^0.1.0-dev.32`), then payments 0.1.12 and this, then migrate: `licensing_0002` adds `licensing_license.held_at`. A site that draws its own license pages may show `held`.
 - Tests: held on an open or lost one, let go on a won one, one heard before its payment, and staff's own way in.
+
+## 0.1.6
+
+- Changed: a beat's files on their way have the kit's bar (`UploadBar`, decision 0157), the file's name over it and its percent under. The name and the percent stood on one line. Nothing about selling changes.
+- Changed: when a beat goes on sale is picked with the kit's `DatePicker` (decision 0158): Tomorrow at 9 AM, Friday, Monday, or a day and time of its own, then the whole of it in words, the weekday and the time zone with it. A time that's gone by, or one the clocks skip, is refused in the page. Nothing about selling changes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
 
 ## 0.1.5
 

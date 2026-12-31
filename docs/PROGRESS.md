@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 16 | 2 | 0 | 145 | 0 | 3 | ░░░░░░░░░░ 9% (16 of 166) |
-| Everything | 74 | 2 | 1 | 146 | 0 | 5 | ███░░░░░░░ 32% (74 of 228) |
+| After v1.0 | 20 | 2 | 0 | 141 | 0 | 3 | █░░░░░░░░░ 12% (20 of 166) |
+| Everything | 78 | 2 | 1 | 142 | 0 | 5 | ███░░░░░░░ 34% (78 of 228) |
 
 ## MechFrame v1.0
 
@@ -186,11 +186,28 @@ docs/plans/module-roadmap.md
 | test-copy | To do |  |  |  |
 | error-desk | To do |  |  |  |
 
-### Kit: the parts modules share · 0 of 16 done
+### Kit: the parts modules share · 4 of 16 done
 
 docs/plans/module-roadmap.md
 
-To do: `item-picker`, `sort-list`, `upload-box`, `date-picker`, `menus-tips`, `charts`, `calendar-view`, `visual-editor`, `motion`, `shelf`, `zoom-viewer`, `moving-backgrounds`, `countdown`, `waveform-editor`, `bracket`, `print-view`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| item-picker | Done | [#376](https://github.com/mechframe/mechframe/pull/376) | [0155](decisions/0155-item-picker.md) | Rated a must by the owner, 2026-12-30 (dev plans/contracts/item-picker.md): one search over every kind of thing a place takes. The eight windows modules had built are gone. On no site yet |
+| sort-list | Done | [#376](https://github.com/mechframe/mechframe/pull/376) | [0156](decisions/0156-sort-list.md) | Rated a must by the owner, 2026-12-30 (dev plans/contracts/sort-list.md): rows put in order by finger, mouse or keyboard. The four lists modules had built are gone, and a phone can drag them. On no site yet |
+| upload-box | Done | [#376](https://github.com/mechframe/mechframe/pull/376) | [0157](decisions/0157-upload-box.md) | Rated a must by the owner, 2026-12-30 (dev plans/contracts/upload-box.md): files dropped, pasted or photographed, and one bar for how far each has got. The four bars modules had built are gone. On no site yet |
+| date-picker | Done | [#376](https://github.com/mechframe/mechframe/pull/376) | [0158](decisions/0158-date-picker.md) | Rated a must by the owner, 2026-12-30 (dev plans/contracts/date-picker.md): a day or a time from plain choices, always saying whose time zone. Sixteen fields in twelve modules moved to it. On no site yet |
+| menus-tips | To do |  |  |  |
+| charts | To do |  |  |  |
+| calendar-view | To do |  |  |  |
+| visual-editor | To do |  |  |  |
+| motion | To do |  |  |  |
+| shelf | To do |  |  |  |
+| zoom-viewer | To do |  |  |  |
+| moving-backgrounds | To do |  |  |  |
+| countdown | To do |  |  |  |
+| waveform-editor | To do |  |  |  |
+| bracket | To do |  |  |  |
+| print-view | To do |  |  |  |
 
 ### Wave 1: foundations every site uses · 2 of 23 done
 

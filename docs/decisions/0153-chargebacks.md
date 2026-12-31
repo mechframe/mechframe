@@ -7,7 +7,7 @@
   - Stripe takes one answer to a dispute. What answers it is spread over modules that may not import each other: shop has the parcel, downloads what was fetched, licensing what was agreed to.
 - **Decision:**
   1. **payments hears it** (0.1.12): Stripe's three `charge.dispute` notices, the newest by Stripe's own time standing. `payments.dispute.changed` says to look, and `payments.public.held` says how a payment stands. What it bought is closed while the bank has the money or has given it to the buyer.
-  2. **Each seller closes what was bought,** and opens it again after: shop (0.1.16, `shop.order.held`), downloads (0.1.13) and licensing (0.1.6). This half comes to every site that sells, with no new module.
+  2. **Each seller closes what was bought,** and opens it again after: shop (0.1.17, `shop.order.held`), downloads (0.1.14) and licensing (0.1.7). This half comes to every site that sells, with no new module.
   3. **Hook 16, proof of a sale:** a module's `proof.py`'s `PROOF` gives what it recorded of a sale by its `purpose`, and `kernel.proof.about` asks them all (SPEC 1.27).
   4. **The module `chargebacks`** shows each one, what the bank wants and by when, puts the proof on it in Stripe as a draft, and tells the owner (`dev plans/contracts/chargebacks.md`).
 - **The choices that are easy to change later:**

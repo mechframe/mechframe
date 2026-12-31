@@ -10,6 +10,7 @@ import "../../../themes/vibrant-mindz/tokens.css";
 import "../../../kernel/web/src/app/frames.css";
 import "./kit.css";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createBrowserRouter } from "react-router";
@@ -51,6 +52,8 @@ import {
   type Column,
   type HistoryVersion,
 } from "@/kernel";
+
+import { SharedParts } from "./parts";
 
 type Person = { id: string; email: string; name: string; roles: string; joined: string; seen: string };
 
@@ -359,6 +362,8 @@ function AdminLook() {
       <h3>Writing</h3>
       <Writing />
 
+      <SharedParts />
+
       <h3>Saving</h3>
       <div className="kit-stack">
         <SaveConflict
@@ -461,8 +466,10 @@ const root = document.getElementById("root");
 if (!root) throw new Error("The kit page has no #root.");
 createRoot(root).render(
   <StrictMode>
-    <ToastProvider>
-      <RouterProvider router={router} />
-    </ToastProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </QueryClientProvider>
   </StrictMode>,
 );

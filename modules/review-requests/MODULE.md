@@ -63,7 +63,7 @@ No variables of its own. The site's mail variables are the kernel's, and the sit
 
 ## Install notes
 
-`mechframe add review-requests`, migrate, deploy. Nothing goes out. It needs the kernel at `0.1.0-dev.27`.
+`mechframe add review-requests`, migrate, deploy. Nothing goes out. It needs the kernel at `0.1.0-dev.31`.
 
 1. In Settings › Review requests, paste the Google link: signed in to Google with the business's account, search for the business, then Read reviews, then Get more reviews.
 2. Fill in the postal address, and read the email's words. Leave out anything given in return for a review, and don't ask for a good one.
@@ -91,6 +91,7 @@ It's the request staff would have added, in the caller's transaction, under the 
 
 ## Known limits
 
+- Switch review requests off on its own page a few minutes before switching the whole module off on Features. An email dropped while the module is off can't be written down: its customer shows as asked, though nothing went, and isn't asked again for 180 days. With the reminder on, they still get that one if both are switched on again before its day.
 - Somebody has to add each customer until a module that knows when work is done calls `ask`. A file of past customers can't be added, on purpose.
 - `send_hour` is UTC's, since a site has no time zone of its own, so the hour moves by one when the clocks change.
 - It can't tell who left a review, and doesn't read reviews back from Google.

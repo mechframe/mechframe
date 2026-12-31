@@ -205,24 +205,3 @@
   border-radius: var(--mf-radius-md);
 }
 
-.mf-episodes-choices {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mf-episodes-choice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mf-space-3);
-  padding: var(--mf-space-3) 0;
-  border-top: 1px solid var(--mf-color-border);
-}
-
-.mf-episodes-choice-words {
-  display: grid;
-  gap: var(--mf-space-1);
-  min-width: 0;
-}

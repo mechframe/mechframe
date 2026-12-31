@@ -81,12 +81,6 @@
 
 /* The list: a dish's picture and words on one line, its buttons on the next where
    there's no room beside them. */
-.mf-dishes-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .mf-dishes-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -99,8 +93,10 @@
   border-top: 1px solid var(--mf-color-border);
 }
 
-.mf-dishes-row--dragged {
-  opacity: var(--mf-opacity-55);
+.mf-dishes-row-dish {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
 }
 
 .mf-dishes-row > .mf-dishes-actions {

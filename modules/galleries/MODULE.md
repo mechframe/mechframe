@@ -42,7 +42,7 @@ None. Uploads need the site's storage (the kernel's `S3_*` variables), as media'
 
 ## Install notes
 
-`mechframe add galleries` (it needs `media`, 0.2.22 or later, whose own upload it sends each file through), then the migrations.
+`mechframe add galleries` (it needs `media`, 0.2.23 or later, whose own upload it sends each file through), then the migrations.
 
 ## Extension points
 

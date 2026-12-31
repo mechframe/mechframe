@@ -67,7 +67,7 @@ Env vars, all optional, typed into the host's variables by the owner:
 
 ## Install notes
 
-`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.27` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
+`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.31` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
 
 ## Extension points
 

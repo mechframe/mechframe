@@ -459,6 +459,26 @@ async def test_one_queued_as_the_switch_went_off_is_held_again_and_was_never_ask
     assert row.state == "asked"  # the 180 days never began
 
 
+async def test_an_ask_that_never_went_keeps_its_day_once_a_reminder_has(
+    db: AsyncSession, staff: uuid.UUID, at: At, chosen: dict[str, Any]
+) -> None:
+    """The mail queue holds the first ask so long that the reminder goes before it. That
+    person has heard from the site, so the 180 days count, whatever became of the ask."""
+    chosen.update(on=True, remind=True, remind_days=5)
+    to = address()
+    row = await _asked(db, staff, at, to)
+    ask = _message(to)
+    at.forward(days=5)
+    assert await sending.run(db) == 1
+    await mail.WATCH.ended(db, _message(to, emails.REMINDER), _ended("sent", message_id="again"))
+    await mail.WATCH.ended(db, ask, _ended("skipped", reason="switched_off"))
+    await db.commit()
+    await db.refresh(row)
+    assert (row.state, row.asked_at is None, row.reminded_at is None) == ("asked", False, False)
+    assert row.reminder_id == "again"
+    assert await service.asked_lately(db, to) is not None
+
+
 async def test_a_later_bounce_and_a_spam_mark_put_the_address_aside(
     db: AsyncSession, staff: uuid.UUID, at: At
 ) -> None:

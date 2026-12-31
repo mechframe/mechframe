@@ -1,7 +1,7 @@
 {
   "id": "episodes",
   "name": "Episodes",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "status": "experimental",
   "category": "content",
   "summary": "A page for each video a site puts out: its YouTube player, date, summary and what it's about.",
@@ -16,7 +16,7 @@
     "The site hosts its own video files; use media"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.15",
+    "kernel": "^0.1.0-dev.31",
     "modules": {
       "media": ">=0.2.15 <0.3",
       "embeds": "^0.1.3"

@@ -283,7 +283,7 @@ describe("Content › Nutrition facts", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Add a panel" }));
     const picker = await screen.findByRole("dialog", { name: "What's the panel for?" });
     expect(await within(picker).findByRole("link", { name: "Open Loaf's panel" })).toHaveAttribute("href", "/admin/nutrition-facts/7");
-    expect(within(picker).getByText("The original · Not on the site yet.")).toBeInTheDocument();
+    expect(within(picker).getByText("The original · Not on the site yet")).toBeInTheDocument();
     await userEvent.click(within(picker).getByRole("button", { name: "Choose Chocolate tart" }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/admin/nutrition-facts/${ID}`);

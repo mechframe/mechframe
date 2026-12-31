@@ -6,7 +6,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 
-import { AdminPage, ApiProblem, Button, Dialog, Field, Input, LinkButton, LoadError, Pill, SearchBox, Table, failureWords, type Column } from "@/kernel";
+import { AdminPage, ApiProblem, Button, DatePicker, Dialog, Field, Input, LinkButton, LoadError, Pill, SearchBox, Table, failureWords, type Column } from "@/kernel";
 import { Picture as Shown } from "@/modules/media/public";
 
 import { LIST, STATUS_WORDS, api, countWords, dayWords, editorPath, type AdminAlbum } from "../api";
@@ -90,15 +90,7 @@ function AddAlbum({ onClose }: { onClose: () => void }) {
               }}
             />
           </Field>
-          <Field label="Date" hint="The day it happened." error={checked.date ?? errors.date?.[0]}>
-            <Input
-              type="date"
-              value={date}
-              onChange={(event) => {
-                setDate(event.target.value);
-              }}
-            />
-          </Field>
+          <DatePicker label="Date" hint="The day it happened." error={checked.date ?? errors.date?.[0]} value={date} onChange={setDate} />
         </fieldset>
         {problem && !errors.title && !errors.date ? (
           <p role="alert" className="mf-dialog-error">

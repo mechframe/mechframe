@@ -217,10 +217,16 @@ async def _choice(db: AsyncSession, user_id: uuid.UUID, kind: Kind) -> tuple[boo
 
 
 async def _still_on(db: AsyncSession, message: email.Message) -> str | None:
-    """Whether the account a queued notice goes to still takes its key by email.
-    An address no account has any more is nobody's to have turned off."""
+    """Whether the account a queued notice was for still takes its key by email:
+    the account's own choice, since its address may have changed hands. One queued
+    before it was kept (0.1.0-dev.27 and older) is asked by its address, and an
+    address no account has any more is nobody's to have turned off."""
     kind = _kind(message.kind)
-    user_id = await db.scalar(select(User.id).where(User.email_normal == normal_email(message.to)))
+    if isinstance(message, email.AccountMessage):
+        user_id: uuid.UUID | None = message.person
+    else:
+        same_address = User.email_normal == normal_email(message.to)
+        user_id = await db.scalar(select(User.id).where(same_address))
     if user_id is None or (await _choice(db, user_id, kind))[1]:
         return None
     return email.TURNED_OFF
@@ -318,7 +324,8 @@ async def _queue(
         "List-Unsubscribe": f"<{base}{UNSUBSCRIBE_API}?token={token}>",
         "List-Unsubscribe-Post": ONE_CLICK,
     }
-    await email.queue_message(db, address, rendered.subject, text, html, headers, kind=key)
+    whole = email.Rendered(rendered.subject, text, html)
+    await email.queue_notice(db, user_id, address, whole, headers, kind=key)
 
 
 # --- reading and choosing (the routes' work) --------------------------------------------

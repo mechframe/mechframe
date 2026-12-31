@@ -6,10 +6,11 @@
  * `renderWithKernel(ui, options)` draws `ui` at `path` inside everything a
  * page has: the query cache, the session, the modules on and the site, all
  * given, so nothing is fetched unless the test means it. `renderApp` draws
- * the whole router at `path`.
+ * the whole router at `path`. `dragRow(grip, places)` drags a row of the kit's
+ * `SortList` that many places down, or up below 0.
  */
 import { QueryClient } from "@tanstack/react-query";
-import { render, type RenderResult } from "@testing-library/react";
+import { fireEvent, render, type RenderResult } from "@testing-library/react";
 import { StrictMode, createElement, type ReactElement } from "react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 
@@ -120,4 +121,28 @@ export function renderApp(options: KernelRenderOptions = {}): KernelRender {
   const on = options.on === "loading" ? undefined : new Set(options.on ?? modules.map((module) => module.id));
   const router = createMemoryRouter(buildRoutes(allModules(options), on), { initialEntries: [options.path ?? "/"] });
   return drawn(router, options);
+}
+
+/** How tall `dragRow` says each row is: jsdom lays nothing out. */
+const ROW = 40;
+
+/**
+ * Drags the row that `by` stands in, its grip for one, `places` down the list,
+ * or up for fewer than 0. `letGo: false` leaves it held.
+ */
+export function dragRow(by: HTMLElement, places: number, { pointerType = "mouse", letGo = true }: { pointerType?: "mouse" | "touch" | "pen"; letGo?: boolean } = {}): void {
+  const row = by.closest("li");
+  const rows = [...(row?.parentElement?.children ?? [])];
+  const at = rows.findIndex((each) => each === row);
+  if (at < 0) throw new Error("dragRow: that isn't in a list's row.");
+  // Clear of the window's edges, where a held row scrolls the page.
+  const top = 200;
+  rows.forEach((each, index) => {
+    each.getBoundingClientRect = () => new DOMRect(0, top + index * ROW, 300, ROW);
+  });
+  const from = top + at * ROW + ROW / 2;
+  const pointer = { pointerId: 1, pointerType, isPrimary: true, button: 0, clientX: 10 };
+  fireEvent.pointerDown(by, { ...pointer, clientY: from });
+  fireEvent.pointerMove(by, { ...pointer, clientY: from + places * ROW });
+  if (letGo) fireEvent.pointerUp(by, { ...pointer, clientY: from + places * ROW });
 }

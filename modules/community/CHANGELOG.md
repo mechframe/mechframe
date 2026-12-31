@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.9
+
+- Fixed: on a phone, Admin › Community's channels can be put in order. They were dragged with a mouse or moved with the arrow keys, and a finger could do neither. Pressing a channel's dots now shows Move up and Move down beside them, and a finger can drag by the dots.
+- Changed: the list is the kit's `SortList` (decision 0156). A channel looks lifted while it's held, and its dots are 44px on a phone.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.29` or later, so upgrade the kernel first.
+
 ## 0.4.8
 
 - Changed: the heading of an announcement, "New" over the unread messages, and the words under the pointer in Pinned and Close take the theme's `ext.accent-text` where it names one, else the accent as before. Machined Dark, new with the kernel's `0.1.0-dev.18`, names it: its accent is a button's fill, 3.8:1 as small words on its page. In every other theme nothing changes.

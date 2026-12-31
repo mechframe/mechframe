@@ -10,6 +10,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ApiProblem,
   Button,
+  DatePicker,
   Dialog,
   Field,
   History,
@@ -485,15 +486,7 @@ export function PieceEditor({ piece, picked, disciplines, me, manages, onSaved, 
         </div>
         {scheduling && !live ? (
           <div className="mf-portfolio-schedule">
-            <Field label="Goes live at">
-              <Input
-                type="datetime-local"
-                value={at}
-                onChange={(event) => {
-                  setAt(event.target.value);
-                }}
-              />
-            </Field>
+            <DatePicker time ahead label="Goes live at" value={at} onChange={setAt} />
             <Button disabled={busy || !at} onClick={() => void act(() => publish(true), "It's scheduled.")}>
               Schedule it
             </Button>

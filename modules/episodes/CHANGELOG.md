@@ -1,5 +1,12 @@
 # Changelog: episodes
 
+## 0.1.4
+
+- Changed: "What's it about?" is the kit's window (`ItemPicker`, decision 0155): every kind of thing is searched at once as it's typed, with a chip for each kind. The kind had to be picked first, then Search pressed.
+- Changed: when an episode goes live is picked with the kit's `DatePicker` (decision 0158): Tomorrow at 9 AM, Friday, Monday, or a day and time of its own, then the whole of it in words, the weekday and the time zone with it. A time that's gone by, or one the clocks skip, is refused in the page.
+- Changed: the day it was filmed offers Today and Yesterday, and says its weekday.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
+
 ## 0.1.3
 
 - Fixed: when **Load more** fails, in Episodes, on the site's list and in "What's it about?", what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.

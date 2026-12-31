@@ -13,6 +13,7 @@ import {
   ApiProblem,
   Button,
   Card,
+  DatePicker,
   Dialog,
   Field,
   Input,
@@ -559,15 +560,7 @@ function Editor({ beat, onMade }: { beat: Beat | null; onMade?: (id: string) => 
               </div>
               {scheduling && !live ? (
                 <div className="mf-licensing-stack">
-                  <Field label="Goes on sale at">
-                    <Input
-                      type="datetime-local"
-                      value={at}
-                      onChange={(event) => {
-                        setAt(event.target.value);
-                      }}
-                    />
-                  </Field>
+                  <DatePicker time ahead label="Goes on sale at" value={at} onChange={setAt} />
                   <div>
                     <Button disabled={busy || !at} onClick={() => void act(() => publish(at), "It's scheduled.")}>
                       Schedule it

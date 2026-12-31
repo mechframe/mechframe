@@ -357,6 +357,226 @@
       "says": "Stop works while review requests are switched off, and it or the switch stops an email that's still waiting to go. A customer nobody ever asked is let go after 24 months."
     },
     {
+      "id": "2026-12-31-kit-item-picker",
+      "module": "kernel",
+      "touches": [],
+      "says": "The admin's kit gains one window for finding any of the site's things. It's seen where a module uses it."
+    },
+    {
+      "id": "2026-12-31-blog-item-picker",
+      "module": "blog",
+      "version": "0.1.18",
+      "touches": ["design"],
+      "says": "In a post's editor, Add a post under Related posts opens a window to search in. It was a search box in the card itself."
+    },
+    {
+      "id": "2026-12-31-discography-item-picker",
+      "module": "discography",
+      "version": "0.1.14",
+      "touches": ["design"],
+      "says": "Linking a credited name to a member has a Choose button on each member, where it had round buttons and Link at the foot."
+    },
+    {
+      "id": "2026-12-31-episodes-item-picker",
+      "module": "episodes",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "\"What's it about?\" in an episode's editor searches every kind of thing at once, as it's typed. The kind had to be picked first."
+    },
+    {
+      "id": "2026-12-31-featured-item-picker",
+      "module": "featured",
+      "version": "0.2.10",
+      "touches": ["design"],
+      "says": "Add track, Add video and Add album search as you type, and every kind a player takes at once. Files going up have their own list over the search."
+    },
+    {
+      "id": "2026-12-31-nutrition-facts-item-picker",
+      "module": "nutrition-facts",
+      "version": "0.1.3",
+      "touches": ["design"],
+      "says": "\"What's the panel for?\" searches every kind of thing at once, as it's typed. The kind had to be picked first."
+    },
+    {
+      "id": "2026-12-31-roster-item-picker",
+      "module": "roster",
+      "version": "0.1.9",
+      "touches": ["design"],
+      "says": "Adding work to a member's page searches every kind of thing at once, as it's typed. The kind had to be picked first."
+    },
+    {
+      "id": "2026-12-31-shop-item-picker",
+      "module": "shop",
+      "version": "0.1.16",
+      "touches": ["design"],
+      "says": "Finding what a product is about, or what it delivers, searches every kind of thing at once, as it's typed. Nothing about selling changes."
+    },
+    {
+      "id": "2026-12-31-swap-picker-item-picker",
+      "module": "swap-picker",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "\"What is it?\" in a choice's editor searches every kind of thing at once, as it's typed. The kind had to be picked first."
+    },
+    {
+      "id": "2026-12-31-kit-sort-list",
+      "module": "kernel",
+      "touches": [],
+      "says": "The admin's kit gains one list for putting rows in order, by finger too. It's seen where a module uses it."
+    },
+    {
+      "id": "2026-12-31-community-sort-list",
+      "module": "community",
+      "version": "0.4.9",
+      "touches": ["design"],
+      "says": "On a phone, channels can be put in order: drag by the dots, or press them for Move up and Move down. A channel looks lifted while it's held."
+    },
+    {
+      "id": "2026-12-31-dishes-sort-list",
+      "module": "dishes",
+      "version": "0.1.3",
+      "touches": ["design"],
+      "says": "On a phone, a dish can be dragged into place by its dots. A row looks lifted while it's held."
+    },
+    {
+      "id": "2026-12-31-featured-sort-list",
+      "module": "featured",
+      "version": "0.2.10",
+      "touches": ["design"],
+      "says": "On a phone, a player's songs and videos can be dragged into place by their dots. A row looks lifted while it's held."
+    },
+    {
+      "id": "2026-12-31-roster-sort-list",
+      "module": "roster",
+      "version": "0.1.9",
+      "touches": ["design"],
+      "says": "On a phone, a member can be dragged into place by their dots. A row looks lifted while it's held, and Edit is as tall as the arrows beside it."
+    },
+    {
+      "id": "2026-12-31-kit-upload-box",
+      "module": "kernel",
+      "touches": [],
+      "says": "The admin's kit gains one box for putting files in, and one bar for how far they've got. They're seen where a module uses them."
+    },
+    {
+      "id": "2026-12-31-media-upload-box",
+      "module": "media",
+      "version": "0.2.23",
+      "touches": ["design"],
+      "says": "The picture window takes a picture dropped on it, pasted, or taken with a phone's camera, in a dashed box. It had a button alone."
+    },
+    {
+      "id": "2026-12-31-galleries-upload-box",
+      "module": "galleries",
+      "version": "0.1.1",
+      "touches": ["design"],
+      "says": "An album's Upload photos stands in a dashed box, and takes photos that are pasted or taken with a phone's camera too."
+    },
+    {
+      "id": "2026-12-31-downloads-upload-box",
+      "module": "downloads",
+      "version": "0.1.13",
+      "touches": ["design"],
+      "says": "Add a file takes a file dropped on it or pasted, and shows a bar as it goes up, where it had a line of words."
+    },
+    {
+      "id": "2026-12-31-licensing-upload-box",
+      "module": "licensing",
+      "version": "0.1.6",
+      "touches": ["design"],
+      "says": "In a beat's Files, a file going up has its name over its bar and its percent under. Nothing about selling changes."
+    },
+    {
+      "id": "2026-12-31-kit-date-picker",
+      "module": "kernel",
+      "touches": [],
+      "says": "The admin's kit gains one way to pick a day or a time. It's seen where a module uses it."
+    },
+    {
+      "id": "2026-12-31-blog-date-picker",
+      "module": "blog",
+      "version": "0.1.18",
+      "touches": ["design"],
+      "says": "Scheduling a post offers plain choices, such as Friday at 9 AM, and says the day and the time zone in full."
+    },
+    {
+      "id": "2026-12-31-campaigns-date-picker",
+      "module": "campaigns",
+      "version": "0.1.11",
+      "touches": ["design"],
+      "says": "Scheduling an email offers plain choices, such as Friday at 9 AM, and says the day and the time zone in full."
+    },
+    {
+      "id": "2026-12-31-discography-date-picker",
+      "module": "discography",
+      "version": "0.1.14",
+      "touches": ["design"],
+      "says": "Scheduling a release offers plain choices, such as Friday at 9 AM, and says the day and the time zone in full."
+    },
+    {
+      "id": "2026-12-31-episodes-date-picker",
+      "module": "episodes",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "An episode's day and its going live offer plain choices, such as Yesterday or Friday at 9 AM, and say the day in full."
+    },
+    {
+      "id": "2026-12-31-featured-date-picker",
+      "module": "featured",
+      "version": "0.2.10",
+      "touches": ["design"],
+      "says": "A row's dates offer plain choices, such as Friday at 9 AM, and say the day and the time zone in full."
+    },
+    {
+      "id": "2026-12-31-galleries-date-picker",
+      "module": "galleries",
+      "version": "0.1.1",
+      "touches": ["design"],
+      "says": "An album's day and its going live offer plain choices, such as Yesterday or Friday at 9 AM, and say the day in full."
+    },
+    {
+      "id": "2026-12-31-licensing-date-picker",
+      "module": "licensing",
+      "version": "0.1.6",
+      "touches": ["design"],
+      "says": "Scheduling a beat offers plain choices, such as Friday at 9 AM, and says the day and the time zone in full. Nothing about selling changes."
+    },
+    {
+      "id": "2026-12-31-nutrition-facts-date-picker",
+      "module": "nutrition-facts",
+      "version": "0.1.3",
+      "touches": ["design"],
+      "says": "The day a source's numbers were taken says its weekday and the date in full under it."
+    },
+    {
+      "id": "2026-12-31-pages-date-picker",
+      "module": "pages",
+      "version": "0.1.7",
+      "touches": ["design"],
+      "says": "Scheduling a page offers plain choices, such as Friday at 9 AM, and says the day and the time zone in full."
+    },
+    {
+      "id": "2026-12-31-portfolio-date-picker",
+      "module": "portfolio",
+      "version": "0.1.12",
+      "touches": ["design"],
+      "says": "Scheduling a piece offers plain choices, such as Friday at 9 AM, and says the day and the time zone in full."
+    },
+    {
+      "id": "2026-12-31-review-requests-date-picker",
+      "module": "review-requests",
+      "version": "0.1.2",
+      "touches": ["design"],
+      "says": "The day a customer's work was done offers Today and Yesterday, and says the date in full."
+    },
+    {
+      "id": "2026-12-31-social-date-picker",
+      "module": "social",
+      "version": "0.1.3",
+      "touches": ["design"],
+      "says": "Scheduling a post to social media offers plain choices, such as Friday at 9 AM, and says the day and the time zone in full."
+    },
+    {
       "id": "2026-12-30-kernel-proof-of-a-sale",
       "module": "kernel",
       "touches": [],
@@ -372,21 +592,21 @@
     {
       "id": "2026-12-30-shop-chargebacks",
       "module": "shop",
-      "version": "0.1.16",
+      "version": "0.1.17",
       "touches": ["money"],
       "says": "An order whose buyer's bank took the money back waits, and doesn't ship, until the bank decides. Orders says so. If the bank decides for you it goes on by itself."
     },
     {
       "id": "2026-12-30-downloads-chargebacks",
       "module": "downloads",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "touches": ["money"],
       "says": "A download whose buyer's bank took the money back is on hold until the bank decides, and says so to the buyer. If the bank decides for you it opens again by itself."
     },
     {
       "id": "2026-12-30-licensing-chargebacks",
       "module": "licensing",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "touches": ["money"],
       "says": "A beat license whose buyer's bank took the money back is on hold until the bank decides: its files are closed, and its public page says On hold. If the bank decides for you it opens again by itself."
     }
