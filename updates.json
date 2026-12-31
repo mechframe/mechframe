@@ -355,6 +355,40 @@
       "version": "0.1.1",
       "touches": [],
       "says": "Stop works while review requests are switched off, and it or the switch stops an email that's still waiting to go. A customer nobody ever asked is let go after 24 months."
+    },
+    {
+      "id": "2026-12-30-kernel-proof-of-a-sale",
+      "module": "kernel",
+      "touches": [],
+      "says": "Modules can say what they know of a sale, for the new Chargebacks module. Nothing changes until that module is added."
+    },
+    {
+      "id": "2026-12-30-payments-chargebacks",
+      "module": "payments",
+      "version": "0.1.12",
+      "touches": ["money"],
+      "says": "When a buyer's bank takes a payment back, the site knows, and a payment the bank has can't be refunded a second time. For that, open this site's webhook in Stripe and add three events: charge.dispute.created, charge.dispute.updated and charge.dispute.closed. Until you do, nothing changes."
+    },
+    {
+      "id": "2026-12-30-shop-chargebacks",
+      "module": "shop",
+      "version": "0.1.16",
+      "touches": ["money"],
+      "says": "An order whose buyer's bank took the money back waits, and doesn't ship, until the bank decides. Orders says so. If the bank decides for you it goes on by itself."
+    },
+    {
+      "id": "2026-12-30-downloads-chargebacks",
+      "module": "downloads",
+      "version": "0.1.13",
+      "touches": ["money"],
+      "says": "A download whose buyer's bank took the money back is on hold until the bank decides, and says so to the buyer. If the bank decides for you it opens again by itself."
+    },
+    {
+      "id": "2026-12-30-licensing-chargebacks",
+      "module": "licensing",
+      "version": "0.1.6",
+      "touches": ["money"],
+      "says": "A beat license whose buyer's bank took the money back is on hold until the bank decides: its files are closed, and its public page says On hold. If the bank decides for you it opens again by itself."
     }
   ]
 }

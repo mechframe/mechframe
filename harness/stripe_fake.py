@@ -2,23 +2,25 @@
 tests, the contract suite and the end-to-end server all send payments'
 requests through `FakeStripe.transport`, an httpx2 one under Stripe's own SDK.
 
-It answers the eight calls payments makes, as Stripe's API version pinned by
+It answers the nine calls payments makes, as Stripe's API version pinned by
 the SDK shapes them: a Checkout Session made (`POST /v1/checkout/sessions`, its
 `price_data` and `shipping_rate_data` inline), read (`GET .../{id}`, with the
 `expand[]` payments asks for), listed (the key's check, `limit=1`, or by its
 `payment_intent`), ended early (`POST .../{id}/expire`, an open one only); a refund made (`POST /v1/refunds`), read, and a charge's
-refunds listed; and the webhook
+refunds listed; evidence put on a dispute (`POST /v1/disputes/{id}`, kept as
+sent, and sent to the bank unless `submit` is false, as Stripe does); and the webhook
 endpoints listed (`GET /v1/webhook_endpoints`, the notices' check). Any key
 `sk_` or `rk_`, then `test_` or `live_`, is accepted in that mode, but
 `REFUSED_KEY` (401, as Stripe refuses a key it doesn't know) and
 `LIMITED_KEY` (403, a restricted key without the permissions); `NO_REFUNDS_KEY`
 reads and sells but can't make a refund (403 there, a key whose Charges and
-refunds are Read).
+refunds are Read), and `NO_DISPUTES_KEY` everything but write to a dispute.
 
 What Stripe does on its own side, a test does through the fake: `pay` (the
 buyer pays on Stripe's page: the session complete, a payment and its charge),
-`expire`, `refund_in_dashboard` and `settle_refund` (a refund ends succeeded
-or failed), each answering the signed event Stripe would send. `signed(event)` signs it with `webhook_secret` (`WEBHOOK_SECRET`
+`expire`, `refund_in_dashboard`, `settle_refund` (a refund ends succeeded
+or failed), `dispute` (the buyer's bank takes the payment back, or only asks)
+and `move_dispute` (it decides), each answering the signed event Stripe would send. `signed(event)` signs it with `webhook_secret` (`WEBHOOK_SECRET`
 unless a test changes it) at the kernel's clock, so a test that moves the clock
 moves Stripe's too; the harness's test routes (`harness.testing`) post it to
 the site's webhook. `trouble` makes the next requests go wrong, one way a call:
@@ -58,6 +60,10 @@ REFUSED_KEY = "rk_test_" + "refusedStripeKeyForTheTests01"
 LIMITED_KEY = "rk_test_" + "limitedStripeKeyForTheTests01"
 #: A restricted key that takes payments but can't refund one: Charges and refunds at Read.
 NO_REFUNDS_KEY = "rk_test_" + "noRefundsStripeKeyForTheTests1"
+#: One that does everything but write to a dispute: Disputes at None or Read.
+NO_DISPUTES_KEY = "rk_test_" + "noDisputesStripeKeyForTheTests"
+#: How long a bank gives a site to answer, in the fake: 14 days.
+DISPUTE_SECONDS = 14 * 24 * 3600
 #: The card every fake payment is made with.
 CARD_LAST4 = "4242"
 #: The tax the fake adds when a session asks Stripe Tax: 5 % of the subtotal.
@@ -128,6 +134,7 @@ class FakeStripe:
     charges: dict[str, dict[str, Any]] = field(default_factory=dict)
     refunds: dict[str, dict[str, Any]] = field(default_factory=dict)
     rates: dict[str, dict[str, Any]] = field(default_factory=dict)
+    disputes: dict[str, dict[str, Any]] = field(default_factory=dict)
     #: What each session was made with, kept from the request: its lines, for the page.
     lines: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     endpoints: list[dict[str, Any]] = field(default_factory=list)
@@ -144,7 +151,14 @@ class FakeStripe:
 
     def forget(self) -> None:
         """Everything made, asked and queued, gone: each test starts with an empty Stripe."""
-        for kept in (self.sessions, self.payments, self.charges, self.refunds, self.rates):
+        for kept in (
+            self.sessions,
+            self.payments,
+            self.charges,
+            self.refunds,
+            self.rates,
+            self.disputes,
+        ):
             kept.clear()
         self.lines.clear()
         self.endpoints.clear()
@@ -188,7 +202,8 @@ class FakeStripe:
         cant_refund = (
             key == NO_REFUNDS_KEY and request.method == "POST" and url.path == "/v1/refunds"
         )
-        if key == LIMITED_KEY or cant_refund:
+        cant_answer = key == NO_DISPUTES_KEY and url.path.startswith("/v1/disputes")
+        if key == LIMITED_KEY or cant_refund or cant_answer:
             return _error(
                 403,
                 "invalid_request_error",
@@ -258,6 +273,8 @@ class FakeStripe:
             if refund is None or self.charges[refund["charge"]]["livemode"] != live:
                 return _error(404, "invalid_request_error", f"No such refund: '{parts[2]}'")
             return httpx2.Response(200, json=refund)
+        if method == "POST" and len(parts) == 3 and parts[:2] == ["v1", "disputes"]:
+            return self._answer_dispute(parts[2], sent, live)
         if method == "GET" and path == "/v1/webhook_endpoints":
             return _list([each for each in self.endpoints if each["livemode"] == live], path)
         return _error(404, "invalid_request_error", f"Unrecognized request URL ({method}: {path}).")
@@ -393,6 +410,17 @@ class FakeStripe:
                 404, "invalid_request_error", "No such payment_intent.", "resource_missing"
             )
         charge = self.charges[payment["latest_charge"]]
+        if any(
+            each["charge"] == charge["id"]
+            and each["status"] in ("needs_response", "under_review", "lost")
+            for each in self.disputes.values()
+        ):
+            return _error(
+                400,
+                "invalid_request_error",
+                f"Charge {charge['id']} has been charged back; cannot issue a refund.",
+                "charge_disputed",
+            )
         left = charge["amount"] - charge["amount_refunded"]
         amount = int(sent.get("amount", left))
         if left < 1 or amount > left:
@@ -404,6 +432,26 @@ class FakeStripe:
             )
         made = self._refund(charge, amount, sent.get("metadata", {}), status=self._next_status())
         return httpx2.Response(200, json=made)
+
+    def _answer_dispute(self, dispute_id: str, sent: dict[str, Any], live: bool) -> httpx2.Response:
+        """`POST /v1/disputes/{id}`: the evidence kept, each field over what was
+        there, and sent to the bank unless `submit` is false."""
+        if self.trouble and self.trouble[0] == "refuse":
+            self.trouble.popleft()
+            return _error(400, "invalid_request_error", "This dispute can't be updated.")
+        dispute = self.disputes.get(dispute_id)
+        if dispute is None or dispute["livemode"] != live:
+            return _error(
+                404, "invalid_request_error", f"No such dispute: '{dispute_id}'", "resource_missing"
+            )
+        if dispute["status"] not in ("needs_response", "warning_needs_response"):
+            return _error(400, "invalid_request_error", "This dispute is already closed.")
+        dispute["evidence"].update(sent.get("evidence") or {})
+        dispute["evidence_details"]["has_evidence"] = True
+        if sent.get("submit", "true") != "false":
+            dispute["evidence_details"]["submission_count"] += 1
+            dispute["status"] = dispute["status"].replace("needs_response", "under_review")
+        return httpx2.Response(200, json=dispute)
 
     def _next_status(self) -> str:
         """A new refund's status: pending or failed once a test asks with
@@ -563,6 +611,53 @@ class FakeStripe:
         refund["status"] = status
         kind = "refund.failed" if status == "failed" else "refund.updated"
         return self.event(kind, {**refund, "livemode": self.charges[refund["charge"]]["livemode"]})
+
+    def dispute(
+        self,
+        session_id: str,
+        *,
+        reason: str = "fraudulent",
+        amount: int | None = None,
+        status: str = "needs_response",
+    ) -> dict[str, Any]:
+        """The buyer tells their bank they want the money back, all of it or
+        `amount`: the bank takes it, or with a `warning_` status only asks.
+        Answers `charge.dispute.created`."""
+        session = self.sessions[session_id]
+        payment = self.payments[session["payment_intent"]]
+        live = session["livemode"]
+        dispute = {
+            "id": _id("du", live),
+            "object": "dispute",
+            "amount": payment["amount"] if amount is None else amount,
+            "currency": session["currency"],
+            "charge": payment["latest_charge"],
+            "payment_intent": payment["id"],
+            "reason": reason,
+            "status": status,
+            "evidence": {},
+            "evidence_details": {
+                "due_by": _now() + DISPUTE_SECONDS,
+                "has_evidence": False,
+                "past_due": False,
+                "submission_count": 0,
+            },
+            "is_charge_refundable": status.startswith("warning_"),
+            "created": _now(),
+            "livemode": live,
+            "metadata": {},
+        }
+        self.disputes[dispute["id"]] = dispute
+        return self.event("charge.dispute.created", dispute)
+
+    def move_dispute(self, dispute_id: str, status: str) -> dict[str, Any]:
+        """The dispute goes on: answered in the dashboard (`under_review`), or the
+        bank decides (`won`, `lost`, `warning_closed`). Answers the event Stripe
+        sends, `charge.dispute.updated` or `.closed`."""
+        dispute = self.disputes[dispute_id]
+        dispute["status"] = status
+        ended = status in ("won", "lost", "warning_closed", "prevented")
+        return self.event(f"charge.dispute.{'closed' if ended else 'updated'}", dispute)
 
     def charge_of(self, session_id: str) -> dict[str, Any]:
         """The session's charge as it stands, for a `charge.refunded` a test sends again."""

@@ -1,0 +1,94 @@
+{
+  "id": "chargebacks",
+  "name": "Chargebacks",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "commerce",
+  "summary": "When a buyer's bank asks for the money back: what it wants, by when, and the proof, put in Stripe as a draft.",
+  "use_when": [
+    "The site takes payments, and the owner wants to know in time when a buyer's bank takes one back",
+    "The site sells downloads or licenses, where the proof is what was opened and when",
+    "Someone small runs the shop and has never answered a bank before"
+  ],
+  "avoid_when": [
+    "Payments aren't taken through the payments module: it hears the bank through that",
+    "You want what was bought to close by itself: payments, shop, downloads and licensing do that without this",
+    "You want answers sent to banks for you: this fills them in, and a person sends them in Stripe"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.32",
+    "modules": {
+      "payments": "^0.1.12"
+    }
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "chargebacks.dispute.manage",
+      "description": "See chargebacks, buyers' names and addresses among them, and put the proof in Stripe",
+      "default_roles": []
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/chargebacks",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/chargebacks",
+      "/admin/chargebacks/:id"
+    ]
+  },
+  "tables": [
+    "chargebacks_case",
+    "chargebacks_state"
+  ],
+  "events": {
+    "emits": [],
+    "listens": [
+      "payments.dispute.changed"
+    ]
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "watch",
+      "schedule": "10 15 * * *"
+    }
+  ],
+  "notifications": [
+    {
+      "key": "chargebacks.asked",
+      "description": "A buyer's bank asks about a payment, or takes one back",
+      "default": "both"
+    },
+    {
+      "key": "chargebacks.due_soon",
+      "description": "A bank stops waiting for your answer in three days",
+      "default": "both"
+    },
+    {
+      "key": "chargebacks.decided",
+      "description": "A bank decided about a payment",
+      "default": "both"
+    }
+  ],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/chargebacks.md, 2026-12-30)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

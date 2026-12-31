@@ -142,6 +142,7 @@ function orderRow(overrides: Partial<AdminOrderRow> = {}): AdminOrderRow {
     ships: true,
     member: false,
     refund_asked: false,
+    held: false,
     total: 2000,
     currency: "usd",
     live: false,
@@ -179,6 +180,7 @@ function order(overrides: Partial<AdminOrder> = {}): AdminOrder {
     shipped_at: null,
     refunded_at: null,
     refund_asked_at: null,
+    held_at: null,
     refundable: true,
     ...overrides,
   };
@@ -212,6 +214,10 @@ describe("how the boards say things", () => {
     expect(deliveryOf(orderRow({ status: "refunded", fulfilment: "none", ships: true }))?.words).toBe("Not shipped");
     expect(deliveryOf(orderRow({ status: "refunded", fulfilment: "none", ships: false }))?.words).toBe("Withdrawn");
     expect(paymentOf(orderRow({ refund_asked: true })).words).toBe("Refunding");
+    // Decision 0153: the buyer's bank took the payment back while it looks into it.
+    expect(paymentOf(orderRow({ held: true }))).toEqual({ tone: "danger", words: "With their bank" });
+    expect(deliveryOf(orderRow({ held: true }))).toEqual({ tone: "warning", words: "On hold" });
+    expect(deliveryOf(orderRow({ status: "refunded", held: true }))?.words).toBe("Not shipped");
     expect(deliveryOf(orderRow({ status: "pending", fulfilment: "none" }))).toBeNull();
     expect(itemsOf([{ title: "Badge tee", variant_label: "M", quantity: 2 }, { title: "Catalyst", variant_label: "CD", quantity: 1 }])).toBe("2 × Badge tee, M; Catalyst, CD");
   });
@@ -903,6 +909,20 @@ describe("Marketplace › Orders", () => {
     expect(held).toHaveTextContent("A refund is under way");
     expect(within(held).queryByRole("button", { name: "Mark as shipped" })).not.toBeInTheDocument();
     expect(within(held).queryByRole("button", { name: "Refund" })).not.toBeInTheDocument();
+  });
+
+  it("ships and refunds nothing while the buyer's bank has the payment, and says so", async () => {
+    routed({
+      "GET /api/shop/admin/orders": { status: 200, body: orders([orderRow({ held: true })]) },
+      [`GET /api/shop/admin/orders/${O}`]: { status: 200, body: order({ held_at: "2026-12-05T12:00:00+00:00", refundable: false }) },
+    });
+    renderApp({ path: `/admin/shop/orders/${O}`, modules: [shop], session: owner });
+    const panel = await screen.findByRole("region", { name: "#1001" });
+    expect(panel).toHaveTextContent("The buyer’s bank took this payment back while it looks into it, so it doesn’t ship.");
+    expect(panel).toHaveTextContent("On hold: their bank took the payment back");
+    expect(within(panel).queryByRole("button", { name: "Mark as shipped" })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "Refund" })).not.toBeInTheDocument();
+    expect(within(await screen.findByRole("table", { name: /orders/i })).getByText("With their bank")).toBeInTheDocument();
   });
 
   it("saves the shipping rates whole, refusing a country it can't read", async () => {

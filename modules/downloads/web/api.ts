@@ -73,6 +73,9 @@ export function described(item: Pick<MyDownload, "kind" | "bytes" | "bought_at" 
   return `${KINDS[item.kind]}, ${size(item.bytes)}. Bought ${day}${order}.`;
 }
 
+/** What a purchase says to its buyer while their bank looks into the payment (decision 0153). */
+export const ON_HOLD = "Your bank is looking into this payment, so this is on hold. If that's a mistake, tell your bank or write to us.";
+
 /** "3 of 5 downloads left", or "No downloads left". */
 export function usesLeft(item: Pick<MyDownload, "uses" | "uses_left">): string {
   if (item.uses_left <= 0) return "No downloads left";

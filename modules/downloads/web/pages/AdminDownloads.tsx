@@ -129,7 +129,10 @@ function Actions({ grant, actions, onRevoke }: { grant: AdminGrant; actions: Gra
 
   return (
     <span className="mf-downloads-actions">
-      {grant.uses_left <= 0 ? (
+      {grant.held ? (
+        // Its buyer's bank has the payment (decision 0153): nothing is sent until that's settled.
+        <Pill tone="warning">On hold</Pill>
+      ) : grant.uses_left <= 0 ? (
         <Button disabled={busy} onClick={() => void actions.allowMore(grant)}>
           Allow more
         </Button>
@@ -194,7 +197,7 @@ function Purchases({ perPurchase }: { perPurchase: number }) {
       cell: (grant) => <Actions grant={grant} actions={actions} onRevoke={setRevoking} />,
     },
   ];
-  const usedUp = grants.find((grant) => grant.uses_left <= 0 && !grant.revoked);
+  const usedUp = grants.find((grant) => grant.uses_left <= 0 && !grant.revoked && !grant.held);
   return (
     <>
       {usedUp ? <UsedUp grant={usedUp} actions={actions} /> : null}

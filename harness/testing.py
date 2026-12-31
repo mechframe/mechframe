@@ -316,9 +316,15 @@ async def stripe_side(body: StripeSide, request: Request) -> Response:
 
 @router.get("/stripe")
 async def stripe_made(request: Request) -> dict[str, Any]:
-    """The sessions the fake Stripe made since the last reset, with their lines, and its refunds."""
+    """The sessions the fake Stripe made since the last reset, with their lines, its refunds and its disputes."""
     fake = _fake_stripe(request)
-    return {"sessions": fake.made(), "refunds": list(fake.refunds.values())}
+    return {
+        "sessions": fake.made(),
+        "refunds": list(fake.refunds.values()),
+        "disputes": list(fake.disputes.values()),
+        # What the site asked Stripe to do with one, whole: what it must never ask is there too.
+        "answers": [each.sent for each in fake.asked if each.path.startswith("/v1/disputes/")],
+    }
 
 
 class Payment(BaseModel):
@@ -384,6 +390,46 @@ async def stripe_refund_settled(refund_id: str, status: str, request: Request) -
     if refund_id not in fake.refunds:
         raise Problem("kernel.not_found", 404, "The fake Stripe made no such refund.")
     return await _send(request, fake.settle_refund(refund_id, status))
+
+
+class BankAsks(BaseModel):
+    reason: str = "fraudulent"
+    #: How much the bank takes; all of it when not given.
+    amount: int | None = Field(default=None, gt=0)
+    #: Stripe's status it opens with: a `warning_` one is only an inquiry.
+    status: str = "needs_response"
+    #: Stripe's notice held back, for a test that sends it late (`/stripe/send`).
+    quiet: bool = False
+
+
+@router.post("/stripe/sessions/{session_id}/dispute")
+async def stripe_dispute(
+    session_id: str, request: Request, body: BankAsks | None = None
+) -> dict[str, Any]:
+    """The buyer's bank takes the payment back; Stripe's notice is posted to the
+    site, unless `quiet` holds it back."""
+    given = body or BankAsks()
+    event = _fake_stripe(request).dispute(
+        session_id, reason=given.reason, amount=given.amount, status=given.status
+    )
+    if given.quiet:
+        return {"status": None, "answer": None, "event": event}
+    return await _send(request, event)
+
+
+@router.post("/stripe/disputes/{dispute_id}/{status}")
+async def stripe_dispute_moves(
+    dispute_id: str, status: str, request: Request, quiet: bool = False
+) -> dict[str, Any]:
+    """A dispute goes on at Stripe (`under_review`, `won`, `lost`, `warning_closed`);
+    Stripe's notice is posted to the site, unless `quiet` holds it back."""
+    fake = _fake_stripe(request)
+    if dispute_id not in fake.disputes:
+        raise Problem("kernel.not_found", 404, "The fake Stripe made no such dispute.")
+    event = fake.move_dispute(dispute_id, status)
+    if quiet:
+        return {"status": None, "answer": None, "event": event}
+    return await _send(request, event)
 
 
 class Notice(BaseModel):

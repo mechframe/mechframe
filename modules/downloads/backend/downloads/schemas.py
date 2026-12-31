@@ -158,6 +158,8 @@ class AdminGrant(Answer):
     uses: int
     uses_left: int
     revoked: bool
+    #: The buyer's bank has the payment back: it doesn't download meanwhile.
+    held: bool
     bought_at: When
     used_at: When | None
 
@@ -203,6 +205,8 @@ class MyDownload(Answer):
     order_number: int | None
     uses: int
     uses_left: int
+    #: The buyer's bank is looking into the payment: it waits until that's over.
+    held: bool
 
 
 class MyDownloads(Answer):
@@ -223,3 +227,5 @@ class KeyView(Answer):
     uses_left: int
     #: The purchase was refunded or revoked: the key no longer downloads.
     revoked: bool
+    #: The buyer's bank is looking into the payment: it waits until that's over.
+    held: bool

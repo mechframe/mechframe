@@ -17,10 +17,11 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from downloads import service
-from downloads.models import Grant
+from downloads.models import Grant, Hold
 from sqlalchemy import func, select, text, update
 
 from kernel import Database, Problem, entitlements
@@ -196,3 +197,71 @@ async def test_a_key_spends_nothing_while_storage_is_off(
     assert (refused.value.code, refused.value.status) == ("downloads.storage_off", 503)
     [grant] = await _grants(database, file_id)
     assert (grant.uses, grant.uses_left) == (0, 5)
+
+
+# --- the buyer's bank (`dev plans/contracts/chargebacks.md` §2, decision 0153) -----------------
+
+
+async def _hold(database: Database, source: str, on: bool, minutes: int) -> bool:
+    at = datetime(2026, 12, 30, 12, tzinfo=UTC) + timedelta(minutes=minutes)
+    async with database.sessions() as db:
+        changed = await service.held(db, source, on, as_of=at)
+        await db.commit()
+        return changed
+
+
+async def test_a_hold_heard_before_its_delivery_holds_what_is_delivered(
+    database: Database, installed: None
+) -> None:
+    file_id = await a_file(database)
+    buyer = f"bank-{uuid.uuid4().hex[:8]}@example.test"
+    heard = paid(file_id, email=buyer)
+    source = service.order_source(heard.order_id)
+    assert await _hold(database, source, True, 0) is True
+    assert await _deliver(database, heard) == 1
+    async with database.sessions() as db:
+        with pytest.raises(Problem) as refused:
+            await service.spend(db, file_id, entitlements.Subject(None, buyer))
+        assert (refused.value.code, refused.value.status) == ("downloads.held", 409)
+
+
+async def test_the_newest_word_from_the_bank_stands_in_any_order(
+    database: Database, installed: None
+) -> None:
+    source = f"shop.order:{uuid.uuid4()}"
+    assert await _hold(database, source, True, 0) is True
+    assert await _hold(database, source, True, 0) is False  # the same event again
+    assert await _hold(database, source, False, 10) is True
+    assert await _hold(database, source, True, 5) is False  # heard late
+    assert await _hold(database, source, False, 20) is False
+    async with database.sessions() as db:
+        assert await db.scalar(select(Hold.held).where(Hold.source == source)) is False
+    never = f"shop.order:{uuid.uuid4()}"
+    assert await _hold(database, never, False, 0) is False
+
+
+async def test_the_proof_of_a_sale_is_what_was_fetched_and_when(
+    database: Database, installed: None
+) -> None:
+    from downloads.proof import PROOF
+
+    once, never = await a_file(database), await a_file(database)
+    buyer = f"proof-{uuid.uuid4().hex[:8]}@example.test"
+    heard = paid(once, never, email=buyer)
+    source = service.order_source(heard.order_id)
+    async with database.sessions() as db:
+        assert await PROOF(db, source) is None
+    await _deliver(database, heard)
+    async with database.sessions() as db:
+        await service.spend(db, once, entitlements.Subject(None, buyer))
+        found = await PROOF(db, source)
+        assert found is not None
+        assert len(found.delivered) == 2
+        [fetched] = found.used
+        assert fetched.words.endswith("was downloaded")
+        assert fetched.at is not None
+        await service.spend(db, once, entitlements.Subject(None, buyer))
+        found = await PROOF(db, source)
+        assert found is not None
+        assert found.used[0].words.endswith("was downloaded 2 times, the last")
+        await db.rollback()

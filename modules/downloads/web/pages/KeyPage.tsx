@@ -7,13 +7,14 @@ import { useParams } from "react-router";
 
 import { ApiProblem, Button, Card, Seo, useSite } from "@/kernel";
 
-import { described, follow, usesLeft } from "../api";
+import { ON_HOLD, described, follow, usesLeft } from "../api";
 import { useKey } from "../reads";
 import "../downloads.css";
 
 function refusal(error: unknown): string {
   if (error instanceof ApiProblem) {
     if (error.code === "downloads.used_up") return "You've used all your downloads of this file. Ask the site for more.";
+    if (error.code === "downloads.held") return ON_HOLD;
     if (error.code === "downloads.revoked") return "This purchase was refunded or revoked, so it no longer downloads.";
     if (error.status === 429) return "That's a lot of tries. Wait a few minutes, then try again.";
   }
@@ -43,10 +44,12 @@ export default function KeyPage() {
             <div className="mf-downloads-words">
               <span className="mf-downloads-title">{item.title}</span>
               <span className="mf-downloads-line">{described(item)}</span>
-              <span className="mf-downloads-left">{item.revoked ? "Revoked" : usesLeft(item)}</span>
+              <span className="mf-downloads-left">{item.revoked ? "Revoked" : item.held ? "On hold" : usesLeft(item)}</span>
             </div>
             {item.revoked ? (
               <span className="mf-downloads-done">This purchase was refunded or revoked, so it no longer downloads.</span>
+            ) : item.held ? (
+              <span className="mf-downloads-done">{ON_HOLD}</span>
             ) : item.uses_left <= 0 ? (
               <span className="mf-downloads-done">Download limit reached</span>
             ) : (

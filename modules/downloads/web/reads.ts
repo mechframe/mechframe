@@ -17,7 +17,8 @@ export function useMyDownloads({ enabled = true }: { enabled?: boolean } = {}) {
  * Makes a link to one of the account's files: `mutate({ params: { path: { file_id } } })`
  * answers `{ url, expires_at, uses_left }`, a link that downloads it for a few
  * minutes, and spends one of a purchase's uses. A refusal is an ApiProblem: 409
- * `downloads.used_up` with none left, 403 `kernel.no_access`. The list is read again after.
+ * `downloads.used_up` with none left, 409 `downloads.held` while the buyer's bank has the
+ * payment (`held` on its row), 403 `kernel.no_access`. The list is read again after.
  */
 export function useDownloadLink() {
   const queryClient = useQueryClient();
@@ -31,7 +32,8 @@ export function useDownloadLink() {
 /**
  * The file an emailed key opens, and a way to make its link: `link.mutate()`
  * spends one of the purchase's uses and answers the link; 409 `downloads.used_up`
- * with none left, 410 `downloads.revoked` once it was refunded or revoked. An unknown key is
+ * with none left, 409 `downloads.held` while the buyer's bank has the payment (`held`), 410
+ * `downloads.revoked` once it was refunded or revoked. An unknown key is
  * an ApiProblem, 404 `downloads.key_not_found`.
  */
 export function useKey(key: string) {

@@ -94,6 +94,7 @@ function orderRow({ n, name, member, summary, status, fulfilment }: Row) {
     ships: true,
     member,
     refund_asked: false,
+    held: false,
     total: 2000,
     currency: "usd",
     live: false,
@@ -127,6 +128,7 @@ function order() {
     shipped_at: null,
     refunded_at: null,
     refund_asked_at: null,
+    held_at: null,
     refundable: true,
   };
 }

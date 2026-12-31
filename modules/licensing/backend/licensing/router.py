@@ -276,15 +276,19 @@ async def my_licenses(
 @router.post(
     "/licenses/{license_id}/files/{format}/link",
     response_model=FileLink,
-    dependencies=[
-        Depends(require_access(sales.TYPE, param="license_id", permission=sales.READ)),
-    ],
 )
 async def file_link(
-    license_id: uuid.UUID, format: Held, db: AsyncSession = Depends(get_db)
+    license_id: uuid.UUID,
+    format: Held,
+    grant: entitlements.Grant = Depends(
+        require_access(sales.TYPE, param="license_id", permission=sales.READ)
+    ),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
-    """A link of 5 minutes to one of the license's files, or its agreement."""
-    made = await sales.link(db, await sales.get(db, license_id), format)
+    """A link of 5 minutes to one of the license's files, or its agreement: 409
+    `licensing.held` for its buyer while their bank has the payment."""
+    staff = grant.reason != sales.PURCHASE
+    made = await sales.link(db, await sales.get(db, license_id), format, staff=staff)
     await db.commit()
     return made
 
@@ -306,7 +310,8 @@ async def read_key(key: Key, db: AsyncSession = Depends(get_db)) -> dict[str, An
 )
 async def key_link(key: Key, format: Held, db: AsyncSession = Depends(get_db)) -> dict[str, str]:
     """The same link for whoever holds the mailed key: 410 `licensing.revoked`
-    once the license is refunded or ended."""
+    once the license is refunded or ended, 409 `licensing.held` while the
+    buyer's bank has the payment."""
     made = await sales.link(db, await sales.by_key(db, key), format)
     await db.commit()
     return made

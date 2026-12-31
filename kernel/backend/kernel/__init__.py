@@ -26,6 +26,8 @@ Hook 13 (decision 0126): `recovery`, what makes a database restored from a
 copy safe to start the site on. Hook 15 (decision 0134): `revisions`, every save
 of what staff write, and a trash for what they delete. `outside` (decision 0150):
 asking an address a person typed, and only when it's on the public internet.
+Hook 16 (decision 0153): `proof`, what the modules can show of a sale when a
+buyer's bank asks.
 """
 
 from kernel import (
@@ -45,6 +47,7 @@ from kernel import (
     outside,
     people,
     privacy,
+    proof,
     recovery,
     refs,
     revisions,
@@ -117,6 +120,7 @@ __all__ = [
     "outside",
     "people",
     "privacy",
+    "proof",
     "public",
     "rate_limit",
     "recovery",

@@ -217,6 +217,9 @@ class Order(Base):
     #: When staff refunded it, before payments' event says the money went back:
     #: from then it isn't shipped (Codex on #219).
     refund_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Since when the buyer's bank has had its payment back (decision 0153): it
+    #: doesn't ship until payments says that's over.
+    held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: When its buyer was erased (privacy): a payment heard after doesn't bring them back.
     forgotten_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

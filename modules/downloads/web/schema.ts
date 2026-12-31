@@ -37,7 +37,8 @@ export interface paths {
         /**
          * File Link
          * @description A link that downloads the file for a few minutes. A purchase's own spends
-         *     one use (409 `downloads.used_up` with none left); an owner's or staff's
+         *     one use (409 `downloads.used_up` with none left, 409 `downloads.held` while
+         *     the buyer's bank has the payment); an owner's or staff's
          *     preview spends none.
          */
         post: operations["file_link_api_downloads_files__file_id__link_post"];
@@ -79,6 +80,7 @@ export interface paths {
         /**
          * Key Link
          * @description A link for the key's file, spending one use: 409 `downloads.used_up`,
+         *     409 `downloads.held` while the buyer's bank has the payment, and
          *     410 `downloads.revoked` once the purchase is refunded or revoked.
          */
         post: operations["key_link_api_downloads_keys__key__link_post"];
@@ -387,6 +389,8 @@ export interface components {
             uses_left: number;
             /** Revoked */
             revoked: boolean;
+            /** Held */
+            held: boolean;
             /**
              * Bought At
              * Format: date-time
@@ -471,6 +475,8 @@ export interface components {
             uses_left: number;
             /** Revoked */
             revoked: boolean;
+            /** Held */
+            held: boolean;
         };
         /** MoreIn */
         MoreIn: {
@@ -507,6 +513,8 @@ export interface components {
             uses: number;
             /** Uses Left */
             uses_left: number;
+            /** Held */
+            held: boolean;
         };
         /** MyDownloads */
         MyDownloads: {

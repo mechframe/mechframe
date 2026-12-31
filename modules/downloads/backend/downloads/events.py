@@ -5,6 +5,8 @@
   per file and order (`service.deliver`), and the links mailed.
 - `shop.order.refunded`: the order's grants revoked, and the refund kept, so a
   delivery heard after it makes none (`service.refunded`).
+- `shop.order.held`: the order's grants wait while the buyer's bank has the
+  payment, and open again after (`service.held`); the newest event stands.
 - `auth.user.verified`: the guest purchases at the address an account just
   confirmed become the account's (`service.joined`). Version 2 names that
   address (decision 0079), so a move before the join runs loses none; a
@@ -57,6 +59,15 @@ class OrderRefunded(BaseModel):
     order_id: uuid.UUID
 
 
+class OrderHeld(BaseModel):
+    """downloads' view of shop's `shop.order.held` v1."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    order_id: uuid.UUID
+    held: bool
+
+
 async def _paid(ctx: jobs.Context, event: events.Event) -> None:
     from downloads import service
 
@@ -75,8 +86,20 @@ async def _refunded(ctx: jobs.Context, event: events.Event) -> None:
         await db.commit()
 
 
+async def _held(ctx: jobs.Context, event: events.Event) -> None:
+    from downloads import service
+
+    heard = event.parse(OrderHeld)
+    async with ctx.sessions() as db:
+        await service.held(
+            db, service.order_source(heard.order_id), heard.held, as_of=event.emitted_at
+        )
+        await db.commit()
+
+
 PAID = events.on("shop.order.paid", "downloads.deliver")(_paid)
 REFUNDED = events.on("shop.order.refunded", "downloads.revoke")(_refunded)
+HELD = events.on("shop.order.held", "downloads.hold")(_held)
 
 
 async def _verified(ctx: jobs.Context, event: events.Event) -> None:

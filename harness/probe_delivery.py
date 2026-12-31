@@ -6,8 +6,8 @@ shop's Delivers offers only the things of a module that hears
 `shop.order.paid` (`kernel.events.listeners`). Until downloads is built, this
 is that module: its files, `probe-delivery.file`, are what another module may
 point at (hook 11, `REFS`), made by `POST /api/probe-delivery/files` `{title}`
-and kept in memory; it hears `shop.order.paid` and `shop.order.refunded`,
-keeping each in `HEARD`, in order, for `GET /api/probe-delivery/heard` (the
+and kept in memory; it hears `shop.order.paid`, `shop.order.refunded` and
+`shop.order.held`, keeping each in `HEARD`, in order, for `GET /api/probe-delivery/heard` (the
 reset forgets both). `harness.probe`'s `probe.note` is a type it doesn't
 deliver, so a suite can see Delivers leave it out.
 """
@@ -96,6 +96,7 @@ async def _hear(ctx: jobs.Context, event: events.Event) -> None:
 _HEARD = (
     events.on("shop.order.paid", "probe-delivery.paid")(_hear),
     events.on("shop.order.refunded", "probe-delivery.refunded")(_hear),
+    events.on("shop.order.held", "probe-delivery.held")(_hear),
 )
 
 MODULES = (

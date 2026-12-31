@@ -8,9 +8,11 @@
 - `licensing.request.received` v1 `{request_id, work_id}`.
 
 **Heard**, each a job of its own, at least once and in any order: payments'
-three, by the purpose `licensing.sale:<id>`, and `auth.user.verified`, which
+four, by the purpose `licensing.sale:<id>`, and `auth.user.verified`, which
 gives an account the licenses bought as a guest at the address it confirmed.
-Each payments listener locks its sale and does nothing it finds done.
+Each payments listener locks its sale and does nothing it finds done;
+`payments.dispute.changed` only says to look: `sales.held` asks payments how
+it stands now (decision 0153).
 """
 
 from __future__ import annotations
@@ -90,6 +92,15 @@ async def refunded(ctx: jobs.Context, event: events.Event) -> None:
     heard = event.parse(_Refund)
     async with ctx.sessions() as db:
         await sales.refunded(db, heard.purpose, full=heard.full)
+        await db.commit()
+
+
+@events.on("payments.dispute.changed", "licensing.held")
+async def held(ctx: jobs.Context, event: events.Event) -> None:
+    from licensing import sales
+
+    async with ctx.sessions() as db:
+        await sales.held(db, event.parse(_Checkout).purpose)
         await db.commit()
 
 

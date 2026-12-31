@@ -302,6 +302,22 @@ class Browser:
         await self._side(made.checkout_id, "refund")
         await self.run_jobs()
 
+    async def dispute(self, made: Checkout, **body: Any) -> dict[str, Any]:
+        """The buyer's bank takes the payment back, or only asks (`status=`)."""
+        found = await self._side(made.checkout_id, "dispute", **body)
+        await self.run_jobs()
+        return found
+
+    async def bank_says(self, dispute: dict[str, Any], status: str, *, quiet: bool = False) -> Any:
+        """The dispute goes on: `under_review`, `won`, `lost`, `warning_closed`."""
+        response = await self.http.post(
+            f"/api/_test/stripe/disputes/{dispute['event']['data']['object']['id']}/{status}",
+            params={"quiet": quiet},
+        )
+        assert response.status_code == 200, response.text
+        await self.run_jobs()
+        return response.json()
+
     async def send(self, event: dict[str, Any]) -> dict[str, Any]:
         response = await self.http.post("/api/_test/stripe/send", json={"event": event})
         assert response.status_code == 200, response.text

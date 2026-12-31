@@ -199,7 +199,8 @@ export interface paths {
         put?: never;
         /**
          * File Link
-         * @description A link of 5 minutes to one of the license's files, or its agreement.
+         * @description A link of 5 minutes to one of the license's files, or its agreement: 409
+         *     `licensing.held` for its buyer while their bank has the payment.
          */
         post: operations["file_link_api_licensing_licenses__license_id__files__format__link_post"];
         delete?: never;
@@ -240,7 +241,8 @@ export interface paths {
         /**
          * Key Link
          * @description The same link for whoever holds the mailed key: 410 `licensing.revoked`
-         *     once the license is refunded or ended.
+         *     once the license is refunded or ended, 409 `licensing.held` while the
+         *     buyer's bank has the payment.
          */
         post: operations["key_link_api_licensing_keys__key__files__format__link_post"];
         delete?: never;
@@ -781,6 +783,8 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "revoked";
+            /** Held At */
+            held_at: string | null;
             /** Files */
             files: ("wav" | "stems" | "mp3" | "agreement")[];
             /** Test */
@@ -1166,6 +1170,8 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "revoked" | "test";
+            /** Held */
+            held: boolean;
         };
         /** LicenseResent */
         LicenseResent: {
@@ -1197,6 +1203,8 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "revoked";
+            /** Held */
+            held: boolean;
             /** Files */
             files: ("wav" | "stems" | "mp3" | "agreement")[];
         };

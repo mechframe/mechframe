@@ -69,7 +69,7 @@ from kernel import (
     setup,
     taxonomy,
 )
-from shop.events import OrderPaid, OrderRefunded
+from shop.events import OrderHeld, OrderPaid, OrderRefunded
 from shop.models import (
     MAX_QUANTITY,
     MAX_SLUG,
@@ -1563,6 +1563,16 @@ def _order_id(purpose: str) -> uuid.UUID | None:
         return None
 
 
+async def sold_order(db: AsyncSession, purpose: str) -> Order | None:
+    """The order a payment was for, once it's paid; None for anyone else's purpose."""
+    order_id = _order_id(purpose)
+    if order_id is None:
+        return None
+    return await db.scalar(
+        select(Order).where(Order.id == order_id, Order.status.in_(("paid", "refunded")))
+    )
+
+
 async def _locked(db: AsyncSession, order_id: uuid.UUID) -> Order | None:
     return await db.scalar(
         select(Order)
@@ -1823,6 +1833,33 @@ async def refunded(db: AsyncSession, checkout_id: str, purpose: str, *, full: bo
     audit.record(db, "shop.order.refunded", actor=None, target=(ORDER_TYPE, order.id))
 
 
+async def held(db: AsyncSession, checkout_id: str, purpose: str) -> None:
+    """The buyer's bank took the payment back, or that's over: the order held or
+    let go, as payments says it stands now, so notices heard late or out of order
+    end the same (decision 0153). Its stock stays taken: a lost one that never
+    shipped is put back by hand."""
+    order_id = _order_id(purpose)
+    if order_id is None:
+        return
+    order = await _locked(db, order_id)
+    if order is None:
+        return
+    holding = await payments.held(db, checkout_id)
+    if holding is (order.held_at is not None):
+        return
+    if order.status in ("pending", "expired") and not await _settle(db, order):
+        return
+    order.held_at = clock.now() if holding else None
+    await db.flush()
+    await events.emit(db, "shop.order.held", OrderHeld(order_id=order.id, held=holding))
+    audit.record(
+        db,
+        "shop.order.held" if holding else "shop.order.let_go",
+        actor=None,
+        target=(ORDER_TYPE, order.id),
+    )
+
+
 # --- orders, the buyer's ---------------------------------------------------------------------
 
 
@@ -1850,6 +1887,7 @@ def order_shown(order: Order, lines: Sequence[OrderLine]) -> dict[str, Any]:
         "total": order.total,
         "lines": [_line_shown(line) for line in lines],
         "tracking": order.tracking,
+        "held": order.held_at is not None,
         "created_at": order.created_at.isoformat(),
         "paid_at": _when(order.paid_at),
         "shipped_at": _when(order.shipped_at),
@@ -1895,11 +1933,13 @@ async def mine(db: AsyncSession, user_id: uuid.UUID, cursor: str | None) -> dict
 # --- orders, the admin's ---------------------------------------------------------------------
 
 
-#: Paid, to ship, and no refund asked: the orders waiting on staff to ship them.
+#: Paid, to ship, no refund asked and not held by the buyer's bank: the orders
+#: waiting on staff to ship them.
 _TO_SHIP = (
     Order.status == "paid",
     Order.fulfilment == "to_ship",
     Order.refund_asked_at.is_(None),
+    Order.held_at.is_(None),
 )
 
 
@@ -2003,6 +2043,7 @@ async def orders_page(
                 "ships": any(line.ships for line in lines[row.id]),
                 "member": row.user_id is not None,
                 "refund_asked": row.refund_asked_at is not None,
+                "held": row.held_at is not None,
                 "total": row.total,
                 "currency": row.currency,
                 "live": row.live,
@@ -2105,9 +2146,11 @@ async def order_view(db: AsyncSession, order: Order) -> dict[str, Any]:
         "shipped_at": _when(order.shipped_at),
         "refunded_at": _when(order.refunded_at),
         "refund_asked_at": _when(order.refund_asked_at),
+        "held_at": _when(order.held_at),
         "refundable": (
             order.status == "paid"
             and order.fulfilment != "shipped"
+            and order.held_at is None
             and order.refund_asked_at is None
         ),
     }
@@ -2119,6 +2162,12 @@ async def ship(db: AsyncSession, order_id: uuid.UUID, tracking: str, *, by: uuid
     if order.refund_asked_at is not None and order.status == "paid":
         raise Problem(
             "shop.refund_underway", 409, "This order is being refunded, so it doesn't ship."
+        )
+    if order.held_at is not None and order.status == "paid":
+        raise Problem(
+            "shop.held",
+            409,
+            "The buyer's bank took this payment back, so it doesn't ship until that's settled.",
         )
     if order.status != "paid" or order.fulfilment != "to_ship":
         raise Problem("shop.not_to_ship", 409, "This order has nothing waiting to ship.")

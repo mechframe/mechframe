@@ -30,6 +30,7 @@ export function LicensePanel({ license }: { license: License }) {
   const [asking, setAsking] = useState<"end" | "refund" | null>(null);
   const path = { params: { path: { license_id: license.id } } };
   const active = license.status === "active";
+  const held = active && license.held_at !== null;
   const price = money(license.price, license.currency);
 
   async function act(what: () => Promise<unknown>, done?: string) {
@@ -64,7 +65,7 @@ export function LicensePanel({ license }: { license: License }) {
         <span className="mf-licensing-quiet mf-licensing-id">{license.license_id}</span>
       </div>
       <div className="mf-licensing-row">
-        <Pill tone={active ? "success" : "neutral"}>{active ? "Active" : "Ended"}</Pill>
+        <Pill tone={held ? "warning" : active ? "success" : "neutral"}>{held ? "On hold" : active ? "Active" : "Ended"}</Pill>
         {license.exclusive ? <Pill tone="info">Exclusive</Pill> : null}
         {license.test ? <Pill tone="warning">Test mode</Pill> : null}
       </div>
@@ -76,6 +77,11 @@ export function LicensePanel({ license }: { license: License }) {
         <Fact label="Sold">{when(license.issued_at)}</Fact>
         {license.revoked_at ? <Fact label="Ended">{when(license.revoked_at)}</Fact> : null}
       </dl>
+      {held ? (
+        <p className="mf-licensing-hint" role="status">
+          The buyer&rsquo;s bank took this payment back while it looks into it, so its files are closed to them. They open again by themselves if the bank decides for you.
+        </p>
+      ) : null}
       {license.files.length > 0 ? (
         <div className="mf-licensing-stack mf-licensing-close">
           <h3 className="mf-licensing-strong mf-licensing-part">Files</h3>
@@ -92,20 +98,24 @@ export function LicensePanel({ license }: { license: License }) {
       )}
       {may && active ? (
         <div className="mf-licensing-pairs mf-licensing-act">
-          <Button
-            disabled={busy || !license.email}
-            onClick={() => void act(() => api.POST("/api/licensing/admin/licenses/{license_id}/resend", path), "Its link is on its way again. The old one has stopped working.")}
-          >
-            Resend its link
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              setAsking("refund");
-            }}
-          >
-            Refund
-          </Button>
+          {held ? null : (
+            <>
+              <Button
+                disabled={busy || !license.email}
+                onClick={() => void act(() => api.POST("/api/licensing/admin/licenses/{license_id}/resend", path), "Its link is on its way again. The old one has stopped working.")}
+              >
+                Resend its link
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  setAsking("refund");
+                }}
+              >
+                Refund
+              </Button>
+            </>
+          )}
           <Button
             disabled={busy}
             onClick={() => {

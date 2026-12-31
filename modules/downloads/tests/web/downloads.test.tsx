@@ -13,7 +13,7 @@ import { OrderActionParts, SESSION_KEY, useSlot } from "@/kernel";
 import { renderApp, renderWithKernel, testUser } from "@/kernel/testing";
 
 import AccountDownloads from "../../web/AccountDownloads";
-import { MANAGE_ACCESS, MANAGE_FILES, browser, described, size, usesLeft } from "../../web/api";
+import { MANAGE_ACCESS, MANAGE_FILES, ON_HOLD, browser, described, size, usesLeft } from "../../web/api";
 import downloads from "../../web/module.web";
 import KeyPage from "../../web/pages/KeyPage";
 import AdminDownloads from "../../web/pages/AdminDownloads";
@@ -127,7 +127,7 @@ describe("the words", () => {
 });
 
 describe("the account's Downloads", () => {
-  const item = { file_id: FILE, title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 1, uses_left: 4 };
+  const item = { file_id: FILE, title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 1, uses_left: 4, held: false };
 
   it("lists what was bought, and Download spends a use and goes to the link", async () => {
     const asked = serve({
@@ -185,6 +185,30 @@ describe("the account's Downloads", () => {
     expect(screen.queryByText("Download limit reached")).toBeNull();
   });
 
+  // Decision 0153: the buyer's bank took the payment back while it looks into it.
+  it("says a purchase is on hold, and offers no Download", async () => {
+    serve({ "GET /api/downloads/mine": { status: 200, body: { in_account: true, items: [{ ...item, held: true }] } } });
+    renderWithKernel(<AccountDownloads />, { session: testUser() });
+    expect(await screen.findByText(ON_HOLD)).toBeInTheDocument();
+    expect(screen.getByText("On hold")).toBeInTheDocument();
+    expect(screen.queryByText("4 of 5 downloads left")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+  });
+
+  it("says so when the bank asked after the page was read", async () => {
+    serve({
+      "GET /api/downloads/mine": [
+        { status: 200, body: { in_account: true, items: [item] } },
+        { status: 200, body: { in_account: true, items: [{ ...item, held: true }] } },
+      ],
+      [`POST /api/downloads/files/${FILE}/link`]: problem(409, "downloads.held"),
+    });
+    renderWithKernel(<AccountDownloads />, { session: testUser() });
+    await userEvent.click(await screen.findByRole("button", { name: "Download" }));
+    expect(await screen.findByText(ON_HOLD)).toBeInTheDocument();
+    expect(went).toEqual([]);
+  });
+
   it("says the downloads are loading, where it drew nothing under its heading", async () => {
     serve({ "GET /api/downloads/mine": { status: 200, body: { in_account: true, items: [] } } });
     renderWithKernel(<AccountDownloads />, { session: testUser() });
@@ -201,7 +225,7 @@ describe("the account's Downloads", () => {
 });
 
 describe("an emailed key's page", () => {
-  const view = { title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 0, uses_left: 5, revoked: false };
+  const view = { title: "Night Drive (video)", kind: "video", bytes: 2048, bought_at: BOUGHT, order_number: 1001, uses: 0, uses_left: 5, revoked: false, held: false };
 
   function page() {
     return renderWithKernel(
@@ -233,6 +257,14 @@ describe("an emailed key's page", () => {
     expect(await screen.findByText("This purchase was refunded or revoked, so it no longer downloads.")).toBeInTheDocument();
     expect(screen.getByText("Revoked")).toBeInTheDocument();
     expect(screen.queryByText("Refunded")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  });
+
+  it("says a purchase the bank is looking into is on hold, and offers no Download", async () => {
+    serve({ [`GET /api/downloads/keys/${KEY}`]: { status: 200, body: { ...view, held: true } } });
+    page();
+    expect(await screen.findByText(ON_HOLD)).toBeInTheDocument();
+    expect(screen.getByText("On hold")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
   });
 
@@ -269,6 +301,13 @@ describe("Resend download links", () => {
     await userEvent.click(screen.getByRole("button", { name: "Resend download links" }));
     expect(await screen.findByText("Download links sent again. The old ones stop working.")).toBeInTheDocument();
     expect(asked.map((each) => `${each.method} ${each.path}`)).toEqual([`POST /api/downloads/admin/orders/${ORDER}/resend`]);
+  });
+
+  it("says why nothing was sent while the buyer's bank has the payment", async () => {
+    serve({ [`POST /api/downloads/admin/orders/${ORDER}/resend`]: problem(409, "downloads.held") });
+    renderWithKernel(<ResendLinks orderId={ORDER} number={1001} status="paid" delivers={[{ type: "downloads.file", id: FILE }]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Resend download links" }));
+    expect(await screen.findByText("The buyer's bank took this payment back, so its links aren't sent until that's settled.")).toBeInTheDocument();
   });
 
   // shop's order panel draws the slot `shop.order.actions` through the kernel's
@@ -335,6 +374,7 @@ describe("Marketplace › Downloads", () => {
       uses: 1,
       uses_left: 4,
       revoked: false,
+      held: false,
       bought_at: BOUGHT,
       used_at: null,
     };
@@ -568,6 +608,20 @@ describe("Marketplace › Downloads", () => {
     expect(within(table).getByText("5 of 5 used")).toHaveClass("mf-downloads-out");
     expect(within(table).getByText("1 of 5 used")).not.toHaveClass("mf-downloads-out");
     expect(await screen.findByText("Private")).toHaveClass("mf-pill--info");
+  });
+
+  it("says a purchase is on hold in place of its link and its count's buttons", async () => {
+    serve({
+      "GET /api/downloads/admin/rules": { status: 200, body: rules },
+      "GET /api/downloads/admin/grants": { status: 200, body: { items: [{ ...grant(1), uses: 5, uses_left: 0, held: true }, grant(2)], next_cursor: null } },
+      "GET /api/downloads/admin/files": { status: 200, body: { items: [], next_cursor: null } },
+    });
+    renderWithKernel(<AdminDownloads />, { session: staff, path: "/admin/downloads" });
+    const table = await screen.findByRole("table", { name: "Who can download what" });
+    expect(within(table).getByText("On hold")).toBeInTheDocument();
+    expect(within(table).getAllByRole("button").map((each) => each.textContent)).toEqual(["Revoke", "Resend links", "Revoke"]);
+    // Nobody is waiting for more of what's on hold.
+    expect(screen.queryByText(/used all/)).not.toBeInTheDocument();
   });
 
   // CodeRabbit on #221: a save's new version reconciles the Rules into the card as it

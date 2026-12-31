@@ -39,6 +39,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Hook 11's account pages (decision 0090):** `module-contract-lint`'s item-references line covers `refs.py`'s `PAGES`. Its account copy needs the same edit at the next batch, with `mechframe-module-extractor`'s step for `refs.py` (a module with a page per person gives `PAGES`).
 
+**Hook 16, proof of a sale (decision 0153):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 16's row).
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |
@@ -75,6 +77,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `share-picture-from-title` | Draws a 1200 × 630 share picture from a page's title on the server, with no AI and no browser: line breaks by real letter widths, the site's own colours checked for contrast, titles its typeface can't write refused | 2026-12-30 | No. Done by hand for `seo` |
 | `ask-strangers-safely` | Finds every place an app fetches an address a person typed (a preview, a webhook, an import, a link checker) and puts one guard in front: the name looked up once, private addresses refused however they're written, the connection made to the address that was checked, each move checked again. With the tests that try to get past it | 2026-12-30 | No. Done by hand as `kernel.outside` (decision 0150) |
 | `checker-nobody-ignores` | For anything that reports faults by itself (links, uptime, security, data): lists what could be a false alarm, says which findings need a second look or a wait before they count, gives "can't tell" a place of its own and a way to say one is fine, and tests that a good thing is never called broken | 2026-12-30 | No. Done by hand for `link-check` |
+| `chargeback-ready-shop` | Readies any shop on Stripe for a bank taking a payment back: hears the dispute notices in any order, closes what was bought without ending it, blocks the double refund, gathers the proof per reason, and stages it as a draft a person sends. With the test cards that start one | 2026-12-30 | No. Done by hand for `chargebacks` (decision 0153) |
+| `one-shot-form-guard` | For any form an outsider reads once and can't be corrected (a bank, a court, a grant, a tax office): fills it from what the system recorded, shows each part as it will be sent, keeps what's missing for the person alone, and leaves the last press to them, with a test that nothing ever sends it | 2026-12-30 | No. Done by hand for `chargebacks` |
 
 ## Dropped
 

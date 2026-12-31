@@ -402,6 +402,20 @@ class Browser:
         await self.pay(started)
         return started
 
+    async def dispute(self, started: Started) -> str:
+        """The buyer's bank takes the payment back; its notice and the jobs run."""
+        response = await self.http.post(
+            f"/api/_test/stripe/sessions/{started.session['id']}/dispute", json={}
+        )
+        assert response.status_code == 200, response.text
+        await self.run_jobs()
+        return str(response.json()["event"]["data"]["object"]["id"])
+
+    async def bank_says(self, dispute_id: str, status: str) -> None:
+        response = await self.http.post(f"/api/_test/stripe/disputes/{dispute_id}/{status}")
+        assert response.status_code == 200, response.text
+        await self.run_jobs()
+
     async def licenses(self, slug_title: str) -> list[dict[str, Any]]:
         """Every license of the beat called this, as staff see them."""
         read = await self.http.get(f"{ADMIN}/licenses", params={"q": slug_title})

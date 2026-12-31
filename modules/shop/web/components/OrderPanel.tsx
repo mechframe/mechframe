@@ -3,7 +3,8 @@
 // the total, how it was paid and where it ships. Then what can be done: one to
 // ship takes a tracking number and Mark as shipped, or Refund; one with nothing
 // to ship offers other modules' actions (`shop.order.actions`, downloads'
-// "Resend download links") and Refund; the rest Resend receipt. Refund is the
+// "Resend download links") and Refund; the rest Resend receipt. One the buyer's
+// bank has (decision 0153) says so and does neither until that's settled. Refund is the
 // whole order, before shipping, and asks first. Its history last.
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
@@ -31,6 +32,7 @@ function history(order: AdminOrder): { words: string; at: string }[] {
     { words: "Paid on Stripe", at: order.paid_at },
     { words: "Receipt emailed", at: order.receipt_at },
     { words: order.tracking ? `Shipped, tracking ${order.tracking}` : "Shipped", at: order.shipped_at },
+    { words: "On hold: their bank took the payment back", at: order.held_at },
     { words: "Refund asked", at: order.refund_asked_at },
     { words: "Refunded", at: order.refunded_at },
   ];
@@ -45,8 +47,9 @@ export function OrderPanel({ order }: { order: AdminOrder }) {
   const [busy, setBusy] = useState(false);
   const [refunding, setRefunding] = useState(false);
   const refundAsked = order.refund_asked_at !== null && order.status === "paid";
-  const toShip = order.status === "paid" && order.fulfilment === "to_ship" && !refundAsked;
-  const digital = order.status === "paid" && order.fulfilment === "none" && !refundAsked;
+  const held = order.held_at !== null && order.status === "paid";
+  const toShip = order.status === "paid" && order.fulfilment === "to_ship" && !refundAsked && !held;
+  const digital = order.status === "paid" && order.fulfilment === "none" && !refundAsked && !held;
   const ships = order.lines.some((line) => line.ships);
   const delivers = order.lines.flatMap((line) => line.delivers);
   const who = order.name ?? order.email ?? "Someone";
@@ -154,7 +157,13 @@ export function OrderPanel({ order }: { order: AdminOrder }) {
         </div>
       ) : order.status === "paid" || order.status === "refunded" ? (
         <div className="mf-shop-order-act">
-          {refundAsked ? (
+          {held ? (
+            <p className="mf-shop-hint" role="status">
+              {order.fulfilment === "shipped"
+                ? "The buyer’s bank took this payment back while it looks into it. It had shipped already."
+                : `The buyer’s bank took this payment back while it looks into it, so ${ships ? "it doesn’t ship" : "what it delivered is on hold"}. That ends by itself if the bank decides for you.`}
+            </p>
+          ) : refundAsked ? (
             <p className="mf-shop-hint" role="status">
               A refund is under way: it turns refunded once Stripe says the money went back, and it won&rsquo;t ship.
             </p>

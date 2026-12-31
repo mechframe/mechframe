@@ -11,6 +11,12 @@ goes only when it first turns `succeeded`. A seller finds its own thing by
 - `payments.refund.issued` v1 `{refund_id, checkout_id, purpose, amount, full}`:
   money went back, from Payments or from Stripe's dashboard; `full` when the
   whole payment has.
+- `payments.dispute.changed` v1 `{dispute_id, checkout_id, purpose, state,
+  held}`: a buyer's bank asked about the payment, took it while it decides, or
+  decided (`inquiry`, `open`, `lost`, `won`, `over`), or a person let it go
+  (`dev plans/contracts/chargebacks.md`, decision 0153). `held` is whether the
+  bank had the payment then: a listener asks `payments.public.held` for now,
+  since two may be heard in either order.
 """
 
 from __future__ import annotations
@@ -37,3 +43,12 @@ class RefundIssued(events.Payload):
     purpose: str
     amount: int
     full: bool
+
+
+@events.payload("payments.dispute.changed", v=1)
+class DisputeChanged(events.Payload):
+    dispute_id: str
+    checkout_id: str
+    purpose: str
+    state: str
+    held: bool

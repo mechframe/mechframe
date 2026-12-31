@@ -146,7 +146,7 @@ export interface components {
         };
         /**
          * NoticesChecked
-         * @description Whether Stripe lists an enabled endpoint at this site's address sending the five events.
+         * @description Whether Stripe lists an enabled endpoint at this site's address sending the events it needs.
          */
         NoticesChecked: {
             /** Ok */

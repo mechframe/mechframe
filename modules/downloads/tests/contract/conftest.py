@@ -327,6 +327,23 @@ class Browser:
         assert refunded.status_code == 200, refunded.text
         await self.run_jobs()
 
+    async def dispute(self, bought: Bought) -> str:
+        """The buyer's bank takes the payment back; the notice and shop's event run."""
+        for session in (await self._made())["sessions"]:
+            if session["metadata"]["checkout_id"] == bought.checkout_id:
+                response = await self.http.post(
+                    f"/api/_test/stripe/sessions/{session['id']}/dispute", json={}
+                )
+                assert response.status_code == 200, response.text
+                await self.run_jobs()
+                return str(response.json()["event"]["data"]["object"]["id"])
+        raise AssertionError(f"Stripe made no session for {bought.checkout_id}.")
+
+    async def bank_says(self, dispute_id: str, status: str) -> None:
+        response = await self.http.post(f"/api/_test/stripe/disputes/{dispute_id}/{status}")
+        assert response.status_code == 200, response.text
+        await self.run_jobs()
+
     async def _made(self) -> dict[str, Any]:
         response = await self.http.get("/api/_test/stripe")
         assert response.status_code == 200, response.text

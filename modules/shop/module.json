@@ -1,7 +1,7 @@
 {
   "id": "shop",
   "name": "Shop",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "status": "experimental",
   "category": "commerce",
   "summary": "Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.",
@@ -16,9 +16,9 @@
     "Nothing is sold and products are only shown: use portfolio or pages"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.15",
+    "kernel": "^0.1.0-dev.32",
     "modules": {
-      "payments": "^0.1.6",
+      "payments": "^0.1.12",
       "media": ">=0.2.15 <0.3"
     }
   },
@@ -68,12 +68,14 @@
   "events": {
     "emits": [
       "shop.order.paid",
-      "shop.order.refunded"
+      "shop.order.refunded",
+      "shop.order.held"
     ],
     "listens": [
       "payments.checkout.completed",
       "payments.checkout.expired",
-      "payments.refund.issued"
+      "payments.refund.issued",
+      "payments.dispute.changed"
     ]
   },
   "slots": [

@@ -262,3 +262,76 @@ async def test_an_erased_buyer_s_orders_keep_their_amounts_and_lose_who_they_wer
     found = await _order(database, order.id)
     assert (found.email, found.name, found.address, found.card_last4) == (None, None, None, None)
     assert found.total == 90500
+
+
+# --- a buyer's bank (`dev plans/contracts/chargebacks.md` §2, decision 0153) -------------------
+
+
+async def test_a_dispute_heard_before_its_payment_settles_it_then_holds_it(
+    database: Database, installed: None, paid_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paid_as(f"bank-{uuid.uuid4().hex[:8]}@example.test")
+    order = await pending_order(database, await painting(database))
+    purpose = f"shop.order:{order.id}"
+    says = {"held": True}
+
+    async def held(db: Any, checkout_id: str) -> bool:
+        assert checkout_id == str(order.checkout_id)
+        return says["held"]
+
+    monkeypatch.setattr(service.payments, "held", held)
+    for _ in range(2):
+        async with database.sessions() as db:
+            await service.held(db, str(order.checkout_id), purpose)
+            await db.commit()
+    found = await _order(database, order.id)
+    assert found.status == "paid"
+    assert found.held_at is not None
+    assert await _jobs(database, "probe-delivery.held", order.id) == 1
+    # What payments says now stands, whichever notice's job runs last.
+    says["held"] = False
+    async with database.sessions() as db:
+        await service.held(db, str(order.checkout_id), purpose)
+        await db.commit()
+    assert (await _order(database, order.id)).held_at is None
+    assert await _jobs(database, "probe-delivery.held", order.id) == 2
+
+
+async def test_another_module_s_dispute_is_none_of_shop_s(
+    database: Database, installed: None
+) -> None:
+    async with database.sessions() as db:
+        await service.held(db, str(uuid.uuid4()), "probe-buyer.order:abc")
+        await service.held(db, str(uuid.uuid4()), "shop.order:not-an-id")
+        await service.held(db, str(uuid.uuid4()), f"shop.order:{uuid.uuid4()}")
+        await db.commit()
+
+
+# --- the proof of a sale (hook 16) -----------------------------------------------------------
+
+
+async def test_the_proof_of_an_order_is_what_was_bought_and_where_it_went(
+    database: Database, installed: None, paid_as: Any
+) -> None:
+    from shop.proof import PROOF
+
+    paid_as(f"proof-{uuid.uuid4().hex[:8]}@example.test")
+    order = await pending_order(database, await painting(database, stock=3, held=2), quantity=2)
+    purpose = f"shop.order:{order.id}"
+    async with database.sessions() as db:
+        assert await PROOF(db, purpose) is None  # nothing was sold yet
+        await service.paid(db, str(order.checkout_id), purpose)
+        await db.commit()
+        paid = await PROOF(db, purpose)
+        assert paid is not None
+        assert paid.sold == ("2 x Original, Canvas",)
+        assert paid.gaps == ("The parcel hasn't been sent",)
+        assert paid.address == {"line1": "1 Harbour Street", "city": "Boston", "country": "US"}
+        assert paid.link == f"/admin/shop/orders/{order.id}"
+        await service.ship(db, order.id, "USPS 9400", by=None)  # type: ignore[arg-type]
+        sent = await PROOF(db, purpose)
+        assert sent is not None
+        assert (sent.tracking, sent.delivered[-1].words) == ("USPS 9400", "The parcel was sent")
+        assert sent.shipped_at == sent.delivered[-1].at
+        assert await PROOF(db, "licensing.sale:1") is None
+        await db.rollback()

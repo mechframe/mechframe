@@ -646,6 +646,19 @@ describe("Licenses sold", () => {
     expect(screen.getByRole("button", { name: "Refund" })).toBeEnabled();
   });
 
+  it("sends and refunds nothing while the buyer's bank has the payment, and says so", async () => {
+    const held_at = "2026-12-29T12:00:00+00:00";
+    routed({ [`GET ${LICENSES}`]: { status: 200, body: { items: [license({ held_at })], next_cursor: null } }, [`GET ${LICENSES}/${L}`]: { status: 200, body: license({ held_at }) } });
+    open(`/admin/licensing/licenses/${L}`);
+    const panel = await screen.findByRole("region", { name: "Night Drive, Basic" });
+    expect(within(panel).getByText("On hold")).toBeInTheDocument();
+    expect(within(panel).getByText(/The buyer’s bank took this payment back/)).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /Refund|Resend/ })).not.toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "End license" })).toBeInTheDocument();
+    // Staff may still open what was sold: the bank may ask to see it.
+    expect(within(panel).getByRole("button", { name: "Download the WAV" })).toBeInTheDocument();
+  });
+
   it("offers no action to someone who may only read them", async () => {
     routed({ [`GET ${LICENSES}`]: list, [`GET ${LICENSES}/${L}`]: { status: 200, body: license({ exclusive: true, test: true, artist_name: null }) } });
     open(`/admin/licensing/licenses/${L}`, { ...owner, permissions: ["licensing.license.read"] });

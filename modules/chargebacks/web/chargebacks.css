@@ -1,0 +1,182 @@
+/* The Chargebacks pages (`dev plans/contracts/chargebacks.md` §4), on the theme's tokens only.
+   Every stack names one column that may shrink: a grid's own is as wide as its longest word. */
+
+.mf-chargebacks,
+.mf-chargebacks-stack,
+.mf-chargebacks-main,
+.mf-chargebacks-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mf-chargebacks {
+  justify-items: start;
+  gap: var(--mf-space-5);
+}
+
+.mf-chargebacks > .mf-card,
+.mf-chargebacks > .mf-empty,
+.mf-chargebacks > .mf-attention {
+  justify-self: stretch;
+}
+
+.mf-chargebacks-stack {
+  gap: var(--mf-space-3);
+}
+
+.mf-chargebacks-stack p,
+.mf-chargebacks-quiet {
+  max-width: 70ch;
+  margin: 0;
+}
+
+.mf-chargebacks-quiet {
+  color: var(--mf-color-text-muted);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-chargebacks-strong {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+/* --- the list ------------------------------------------------------------------------- */
+
+.mf-chargebacks-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 24px tall to a finger, and no taller in its row. */
+.mf-chargebacks-link {
+  box-sizing: border-box;
+  display: inline-block;
+  min-height: 24px;
+  margin-block: -3px;
+  padding-block: 3px;
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mf-chargebacks-link:hover {
+  text-decoration: underline;
+}
+
+/* --- what Stripe has to send -------------------------------------------------------------- */
+
+.mf-chargebacks-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-2);
+  max-width: 70ch;
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.mf-chargebacks-events {
+  margin: var(--mf-space-2) 0 0;
+  padding: 0;
+  color: var(--mf-color-text-strong);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* --- one opened ----------------------------------------------------------------------------- */
+
+.mf-chargebacks-opened {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  align-items: start;
+  gap: var(--mf-space-5);
+}
+
+/* What was sold, under the page's title: a product's name may be one long word. */
+.mf-chargebacks-sold {
+  overflow-wrap: anywhere;
+}
+
+.mf-chargebacks-main,
+.mf-chargebacks-side {
+  gap: var(--mf-space-4);
+}
+
+.mf-chargebacks-sub {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.mf-chargebacks-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+  max-width: 70ch;
+  margin: var(--mf-space-1) 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+.mf-chargebacks-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.mf-chargebacks-parts > div {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: var(--mf-space-1) var(--mf-space-4);
+  padding-block: var(--mf-space-3);
+  border-block-start: 1px solid var(--mf-color-border);
+}
+
+.mf-chargebacks-parts dt {
+  color: var(--mf-color-text-muted);
+}
+
+.mf-chargebacks-parts dd,
+.mf-chargebacks-written {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.mf-chargebacks-theirs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-4);
+  border: 1px solid var(--mf-color-border);
+  border-inline-start: 3px solid var(--mf-color-warning);
+  border-radius: var(--mf-radius-card);
+}
+
+.mf-chargebacks-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-3);
+}
+
+.mf-chargebacks-wrong {
+  color: var(--mf-color-danger);
+}
+
+@media (max-width: 1000px) {
+  .mf-chargebacks-opened {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .mf-chargebacks-parts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

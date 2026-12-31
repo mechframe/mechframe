@@ -78,7 +78,8 @@ async def file_link(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """A link that downloads the file for a few minutes. A purchase's own spends
-    one use (409 `downloads.used_up` with none left); an owner's or staff's
+    one use (409 `downloads.used_up` with none left, 409 `downloads.held` while
+    the buyer's bank has the payment); an owner's or staff's
     preview spends none."""
     file = await service.get_file(db, file_id)
     made = await service.signed_link(db, file)  # 503 while storage is off, before a use is spent
@@ -114,6 +115,7 @@ async def read_key(key: Key, db: AsyncSession = Depends(get_db)) -> dict[str, An
 )
 async def key_link(key: Key, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """A link for the key's file, spending one use: 409 `downloads.used_up`,
+    409 `downloads.held` while the buyer's bank has the payment, and
     410 `downloads.revoked` once the purchase is refunded or revoked."""
     made = await service.key_link(db, key)
     await db.commit()

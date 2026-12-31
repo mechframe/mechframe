@@ -1,5 +1,13 @@
 # Changelog: shop
 
+## 0.1.16
+
+- Added: **an order whose buyer's bank took the money back waits** (decision 0153). It leaves the to-ship list and doesn't ship, 409 `shop.held`, and Orders says so where Refund and Mark as shipped were. Its buyer reads that their bank is looking into the payment. It goes on by itself if the bank decides for the owner.
+- Added: `shop.order.held` v1 `{order_id, held}`, so a module that delivers closes what it delivered and opens it again. An order's answers say `held`, and staff's `held_at`.
+- Added: what shop knows of a sale, for whoever answers the bank (`proof.py`, hook 16): what was bought, when it was paid, the receipt, the parcel with its address and tracking.
+- **To upgrade:** `mechframe upgrade kernel` first (it requires the kernel `^0.1.0-dev.32`), then payments 0.1.12 and this, then migrate: `shop_0003` adds `shop_order.held_at`. A site that draws its own order pages may show `held`; one that doesn't is as it was.
+- Tests: held on an open or lost one, let go on a won one, whatever order they're heard in; one heard before its payment.
+
 ## 0.1.15
 
 - Fixed: a product's Pictures card says Pictures once. Under the card's title stood the same word again; it's there for screen readers alone now, as the name of the group.

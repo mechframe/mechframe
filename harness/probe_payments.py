@@ -7,7 +7,7 @@ requires `payments`, starts a checkout with the lines it's sent through
 `payments.public.start` and commits (`POST /api/probe-buyer/checkouts`, open to
 anyone, as a shop's cart is), reads one back (`GET .../{id}`: `checkout` and,
 once paid, `details`), refunds one (`POST .../{id}/refund`, for those who hold
-`payments.settings.manage`), and hears payments' three events, keeping each in
+`payments.settings.manage`), and hears payments' four events, keeping each in
 `HEARD`, in order, for `GET /api/probe-buyer/heard` (the reset forgets them).
 Its purposes are `probe-buyer.order:<n>`.
 """
@@ -98,6 +98,7 @@ async def start_checkout(
 class Shown(Answer):
     checkout: dict[str, Any]
     buyer: dict[str, Any] | None
+    held: bool
 
 
 @router.get("/checkouts/{checkout_id}", response_model=Shown, dependencies=[Depends(public)])
@@ -106,7 +107,11 @@ async def show_checkout(checkout_id: str, db: AsyncSession = Depends(get_db)) ->
 
     paid = await payments.checkout(db, checkout_id)
     buyer = await payments.details(db, checkout_id) if paid.status == "paid" else None
-    return {"checkout": vars(paid), "buyer": vars(buyer) if buyer else None}
+    return {
+        "checkout": vars(paid),
+        "buyer": vars(buyer) if buyer else None,
+        "held": await payments.held(db, checkout_id),
+    }
 
 
 class Refunded(Answer):
@@ -145,6 +150,7 @@ _HEARD = (
     events.on("payments.checkout.completed", "probe-buyer.paid")(_hear),
     events.on("payments.checkout.expired", "probe-buyer.expired")(_hear),
     events.on("payments.refund.issued", "probe-buyer.refunded")(_hear),
+    events.on("payments.dispute.changed", "probe-buyer.disputed")(_hear),
 )
 
 MODULES = (

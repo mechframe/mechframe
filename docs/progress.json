@@ -274,7 +274,7 @@
       "name": "Wave 2a: sell more",
       "goal": "docs/plans/module-roadmap.md",
       "items": [
-        {"name": "chargebacks", "status": "todo", "note": "Ahead of its wave: payments does not hear a dispute"},
+        {"name": "chargebacks", "status": "done", "prs": [375], "decisions": ["0153"], "note": "Rated Must by the owner, 2026-12-30, ahead of its wave (dev plans/contracts/chargebacks.md): what a buyer's bank takes back closes by itself in shop, downloads and licensing, and opens again after a win; the module shows what the bank wants, by when, and puts the proof in Stripe as a draft. With it, hook 16, proof of a sale. On no site yet"},
         {"name": "memberships", "status": "todo"},
         {"name": "credits", "status": "todo"},
         {"name": "discounts", "status": "todo"},

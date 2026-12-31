@@ -297,7 +297,7 @@ class PaymentsPage(Answer):
 
 
 class NoticesChecked(Answer):
-    """Whether Stripe lists an enabled endpoint at this site's address sending the five events."""
+    """Whether Stripe lists an enabled endpoint at this site's address sending the events it needs."""
 
     ok: bool
     webhook_url: str
@@ -339,3 +339,34 @@ class MoneySave(BaseModel):
 
     version: int = Field(ge=0)
     changes: dict[str, Any]
+
+
+#: Stripe takes these whole, with no hundredths (docs.stripe.com/currencies). UGX
+#: and ISK have none either, but it still takes those in hundredths.
+WHOLE_CURRENCIES = frozenset(
+    [
+        "bif",
+        "clp",
+        "djf",
+        "gnf",
+        "jpy",
+        "kmf",
+        "krw",
+        "mga",
+        "pyg",
+        "rwf",
+        "vnd",
+        "vuv",
+        "xaf",
+        "xof",
+        "xpf",
+    ]
+)
+
+
+def money(amount: int, currency: str) -> str:
+    """An amount for a person to read: $49.99, 49.99 EUR, or 4,999 JPY."""
+    if currency.lower() in WHOLE_CURRENCIES:
+        return f"{amount:,} {currency.upper()}"
+    whole = f"{amount / 100:,.2f}"
+    return f"${whole}" if currency.lower() == "usd" else f"{whole} {currency.upper()}"

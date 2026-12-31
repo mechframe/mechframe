@@ -76,7 +76,11 @@ export default function LicensesAdmin() {
       align: "end",
       cell: (row) => (
         <span className="mf-licensing-status">
-          <Pill tone={row.status === "active" ? "success" : "neutral"}>{row.status === "active" ? "Active" : "Ended"}</Pill>
+          {row.status === "active" && row.held_at !== null ? (
+            <Pill tone="warning">On hold</Pill>
+          ) : (
+            <Pill tone={row.status === "active" ? "success" : "neutral"}>{row.status === "active" ? "Active" : "Ended"}</Pill>
+          )}
         </span>
       ),
     },

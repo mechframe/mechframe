@@ -252,6 +252,19 @@ class Browser:
         """Stripe's `charge.refunded` for the charge as it stands."""
         return await self._side(checkout_id, "refunded")
 
+    async def dispute(self, checkout_id: str, **body: Any) -> dict[str, Any]:
+        """The buyer's bank takes the payment back, or only asks (`status=`): the
+        answer's `event` holds the dispute."""
+        return await self._side(checkout_id, "dispute", **body)
+
+    async def bank_says(self, dispute_id: str, status: str, *, quiet: bool = False) -> Any:
+        """The dispute goes on: `under_review`, `won`, `lost`, `warning_closed`."""
+        response = await self.http.post(
+            f"/api/_test/stripe/disputes/{dispute_id}/{status}", params={"quiet": quiet}
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
     async def settle_refund(self, refund_id: str, status: str) -> dict[str, Any]:
         """Stripe's refund reaches `succeeded` or `failed`, and its notice is posted."""
         response = await self.http.post(f"/api/_test/stripe/refunds/{refund_id}/{status}")

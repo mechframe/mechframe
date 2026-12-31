@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mechframe.local/schema/events/payments.dispute.changed.v1.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "dispute_id": {
+      "title": "Dispute Id",
+      "type": "string"
+    },
+    "checkout_id": {
+      "title": "Checkout Id",
+      "type": "string"
+    },
+    "purpose": {
+      "title": "Purpose",
+      "type": "string"
+    },
+    "state": {
+      "title": "State",
+      "type": "string"
+    },
+    "held": {
+      "title": "Held",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "dispute_id",
+    "checkout_id",
+    "purpose",
+    "state",
+    "held"
+  ],
+  "title": "payments.dispute.changed (v1)",
+  "type": "object"
+}

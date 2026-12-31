@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 15 | 2 | 0 | 146 | 0 | 3 | ░░░░░░░░░░ 9% (15 of 166) |
-| Everything | 73 | 2 | 1 | 147 | 0 | 5 | ███░░░░░░░ 32% (73 of 228) |
+| After v1.0 | 16 | 2 | 0 | 145 | 0 | 3 | ░░░░░░░░░░ 9% (16 of 166) |
+| Everything | 74 | 2 | 1 | 146 | 0 | 5 | ███░░░░░░░ 32% (74 of 228) |
 
 ## MechFrame v1.0
 
@@ -237,13 +237,13 @@ docs/plans/module-roadmap.md
 | made-it | To do |  |  |  |
 | kitchen-converter | To do |  |  |  |
 
-### Wave 2a: sell more · 0 of 17 done
+### Wave 2a: sell more · 1 of 17 done
 
 docs/plans/module-roadmap.md
 
 | Step | Status | PRs | Decisions | Note |
 | --- | --- | --- | --- | --- |
-| chargebacks | To do |  |  | Ahead of its wave: payments does not hear a dispute |
+| chargebacks | Done | [#375](https://github.com/mechframe/mechframe/pull/375) | [0153](decisions/0153-chargebacks.md) | Rated Must by the owner, 2026-12-30, ahead of its wave (dev plans/contracts/chargebacks.md): what a buyer's bank takes back closes by itself in shop, downloads and licensing, and opens again after a win; the module shows what the bank wants, by when, and puts the proof in Stripe as a draft. With it, hook 16, proof of a sale. On no site yet |
 | memberships | To do |  |  |  |
 | credits | To do |  |  |  |
 | discounts | To do |  |  |  |

@@ -277,6 +277,12 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `footer_note` | string | `You're getting this because you asked for news from ${site_name}.` | The footer's first line; ${site_name} is the site's name |
 | `send_per_hour` | int | `400` | How many newsletter copies may go out in an hour, 1 to 10,000: a sixtieth each minute. 400 by default, under a Spacemail mailbox's 500 with room for the site's own mail |
 
+### `chargebacks` 0.1.0 (experimental)
+
+When a buyer's bank asks for the money back: what it wants, by when, and the proof, put in Stripe as a draft.
+
+No host variables of its own.
+
 ### `comments` 0.1.9 (experimental)
 
 Discussions under posts and work
@@ -355,7 +361,7 @@ A site's guides: Markdown files kept with its code, drawn at /docs with a side m
 
 No host variables of its own.
 
-### `downloads` 0.1.12 (experimental)
+### `downloads` 0.1.13 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 
@@ -400,7 +406,7 @@ Photo albums by event: a whole shoot uploaded at once, put in order, captioned, 
 
 No host variables of its own.
 
-### `licensing` 0.1.5 (experimental)
+### `licensing` 0.1.6 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 
@@ -452,9 +458,9 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `payments` 0.1.11 (stable)
+### `payments` 0.1.12 (stable)
 
-Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.
+Takes money for any module through Stripe's own hosted Checkout, with signed notices, whole refunds and disputes.
 
 No host variables of its own.
 
@@ -554,7 +560,7 @@ Set in the site's admin on SEO, not on the host (Admin → Settings can't save t
 | `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
 | `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
 
-### `shop` 0.1.15 (experimental)
+### `shop` 0.1.16 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

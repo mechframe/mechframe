@@ -1,5 +1,13 @@
 # Changelog: payments
 
+## 0.1.12
+
+- Added: **what a buyer's bank does with a payment** (`dev plans/contracts/chargebacks.md`, decision 0153). Payments hears three more of Stripe's notices, `charge.dispute.created`, `.updated` and `.closed`, and keeps each dispute: the amount, the bank's reason, how it stands and when to answer by, with nobody's name or address. While the bank has the money, and after it gave it to the buyer, what the payment bought is held; it opens again if the bank decides for the owner. A bank that only asks, with no money taken, holds nothing.
+- Added: `payments.dispute.changed` v1 `{dispute_id, checkout_id, purpose, state, held}`; `payments.public`'s `held`, `waiting`, `answered`, `dispute`, `disputed_by`, `let_go`, `answer` (evidence put in Stripe as a draft, never sent), `unheard`, `money` and the names `EVIDENCE`, `MAX_FIELD` and `WHOLE_CURRENCIES`.
+- Changed: a payment the buyer's bank has isn't refunded, 409 `payments.disputed`. Stripe refuses it, and the buyer would have been paid twice.
+- **To upgrade:** copy the module's files again over the site's, then migrate: `payments_0002` adds the table `payments_dispute`. Then, in Stripe, under Developers › Webhooks, open the endpoint for this site and add the three notices. **Until that's done the site never hears of a chargeback;** Check, on Payments, names the ones it lacks. The key needs nothing new.
+- Tests: each status to its state; notices late, twice, out of order and in one second; two disputes on one payment; a bank that changes its mind after "lost".
+
 ## 0.1.11
 
 - Changed (the owner's pick, 2026-12-30): on a phone, the button of a step before the shop opens stands under the step's words, which take the whole width. Beside them it left a thin column. A step that's done keeps its Done beside its title, and at 601px and wider nothing moves.

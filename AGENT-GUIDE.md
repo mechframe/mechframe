@@ -58,6 +58,7 @@ The five tools that write answer with a plan first and write only when called ag
 | Selling usage rights to files (beats, samples, compositions) | `licensing`, which brings `payments` | `shop` alone |
 | Customers designing their own printed products | nothing yet: name it as a gap | `shop` alone |
 | Any money at all | `payments` | |
+| A buyer's bank takes a payment back: what it wants, by when, and the proof | `chargebacks`, with `payments` | |
 | Visual work by discipline | `portfolio` | `blog` |
 | Many photos from one event or job, uploaded at once and looked through full screen | `galleries` | `portfolio` |
 | Asking customers for a Google review once the work is done | `review-requests` | `campaigns` |

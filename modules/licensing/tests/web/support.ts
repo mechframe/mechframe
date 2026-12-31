@@ -167,6 +167,7 @@ export function license(overrides: Partial<License> = {}): License {
     hash: "ab".repeat(32),
     issued_at: "2026-12-28T12:00:00+00:00",
     revoked_at: null,
+    held_at: null,
     ...overrides,
   };
 }

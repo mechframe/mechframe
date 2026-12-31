@@ -406,6 +406,9 @@ _SEED = [
     "INSERT INTO payments_refund (id, checkout_id, provider_id, amount, status, by, created_at, "
     "settled_at) VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000e1', 're_test_1', "
     "2000, 'succeeded', :user, now(), now())",
+    "INSERT INTO payments_dispute (id, checkout_id, provider_id, amount, currency, reason, status, "
+    "state, opened_at, heard_at) SELECT gen_random_uuid(), id, 'du_1', 1000, 'usd', 'fraudulent', "
+    "'needs_response', 'open', now(), now() FROM payments_checkout",
     "INSERT INTO payments_event (provider_id, type, live, received_at) VALUES "
     "('evt_test_1', 'checkout.session.completed', false, now())",
     "INSERT INTO shop_product (id, version, slug, title, created_at, updated_at, status, "
@@ -436,6 +439,7 @@ _SEED = [
     "uses_left, uses, key_hash, created_at) VALUES (gen_random_uuid(), "
     "'00000000-0000-0000-0000-0000000000d1', 'shop.order:00000000-0000-0000-0000-0000000000f3', "
     "1001, :user, 'ana@site.test', 'Ana', 5, 0, repeat('b', 64), now())",
+    "INSERT INTO downloads_hold (source, held, as_of) VALUES ('shop.order:1', true, now())",
     "INSERT INTO downloads_refund (source, refunded_at) VALUES "
     "('shop.order:00000000-0000-0000-0000-0000000000f4', now())",
     "INSERT INTO downloads_forgotten (id, user_id, digest, erased_at) VALUES "
@@ -488,6 +492,8 @@ _SEED = [
     "INSERT INTO link_check_use (link_id, path, kind, says, page_title, owner_name) VALUES "
     "('00000000-0000-0000-0000-0000000000d1', '/about', 'link', 'the mill', 'About', 'site')",
     "INSERT INTO link_check_look (id, looked_at) VALUES (gen_random_uuid(), now())",
+    "INSERT INTO chargebacks_case (dispute_id, words) VALUES (gen_random_uuid(), 'It arrived')",
+    "INSERT INTO chargebacks_state (id, asked_at) VALUES (gen_random_uuid(), now())",
 ]
 
 

@@ -199,6 +199,10 @@ class InstalledModule:
     #: `entitlements.py`'s `GRANTS`, an `entitlements.Source` for each kind of
     #: thing it grants a way in to, which its manifest's `grants` lists.
     entitlements: tuple[EntitlementSource, ...] = ()
+    #: What the module can show of a sale when a buyer's bank asks
+    #: (kernel.proof, decision 0153, hook 16): its `proof.py`'s `PROOF`,
+    #: `async (db, purpose) -> proof.Proof | None`, or None.
+    proof: Callable[[Any, str], Awaitable[Any]] | None = None
 
     @property
     def id(self) -> str:
@@ -310,7 +314,8 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/__init__.py`'s `SITE_OPTIONS`, the type of the options the site's
       code gives it (kernel.site_options);
     - `<id_>/entitlements.py`'s `GRANTS`, what it can open, by kind
-      (kernel.entitlements).
+      (kernel.entitlements);
+    - `<id_>/proof.py`'s `PROOF`, what it can show of a sale (kernel.proof).
 
     The package `<id_>` must be importable: the caller puts its folder on
     `sys.path`. A package that isn't there gives the manifest alone."""
@@ -352,6 +357,7 @@ def load_module(manifest: Path) -> InstalledModule:
         setup=tuple(_attribute(f"{package}.dashboard", "SETUP") or ()),
         site_options=_attribute(package, "SITE_OPTIONS"),
         entitlements=tuple(_attribute(f"{package}.entitlements", "GRANTS") or ()),
+        proof=_attribute(f"{package}.proof", "PROOF"),
     )
 
 

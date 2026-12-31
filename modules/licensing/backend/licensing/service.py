@@ -78,6 +78,7 @@ DELETE_FILES = "licensing.delete_files"
 ADMIN_WORKS = "/admin/licensing/beats"
 ADMIN_AGREEMENTS = "/admin/licensing/agreements"
 ADMIN_REQUESTS = "/admin/licensing/requests"
+ADMIN_LICENSES = "/admin/licensing/licenses"
 PER_PAGE = 24
 ADMIN_PER_PAGE = 50
 #: Paths under the store's own that a beat's slug can't take.
@@ -132,35 +133,9 @@ def like(words: str) -> str:
     return f"%{escaped}%"
 
 
-#: Stripe takes these whole, with no hundredths (docs.stripe.com/currencies). UGX
-#: and ISK have none either, but it still takes those in hundredths.
-WHOLE_CURRENCIES = frozenset(
-    [
-        "bif",
-        "clp",
-        "djf",
-        "gnf",
-        "jpy",
-        "kmf",
-        "krw",
-        "mga",
-        "pyg",
-        "rwf",
-        "vnd",
-        "vuv",
-        "xaf",
-        "xof",
-        "xpf",
-    ]
-)
-
-
-def money(amount: int, currency: str) -> str:
-    """An amount as an agreement says it: $49.99, 49.99 EUR, or 4,999 JPY."""
-    if currency.lower() in WHOLE_CURRENCIES:
-        return f"{amount:,} {currency.upper()}"
-    whole = f"{amount / 100:,.2f}"
-    return f"${whole}" if currency.lower() == "usd" else f"{whole} {currency.upper()}"
+#: One list and one way of writing an amount, payments'.
+WHOLE_CURRENCIES = payments.WHOLE_CURRENCIES
+money = payments.money
 
 
 def short(words: str, most: int) -> str:

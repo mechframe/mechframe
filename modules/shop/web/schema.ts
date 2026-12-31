@@ -569,6 +569,8 @@ export interface components {
             refunded_at: string | null;
             /** Refund Asked At */
             refund_asked_at: string | null;
+            /** Held At */
+            held_at: string | null;
             /** Refundable */
             refundable: boolean;
         };
@@ -638,6 +640,8 @@ export interface components {
             member: boolean;
             /** Refund Asked */
             refund_asked: boolean;
+            /** Held */
+            held: boolean;
             /** Total */
             total: number | null;
             /** Currency */
@@ -958,6 +962,8 @@ export interface components {
             lines: components["schemas"]["OrderLineShown"][];
             /** Tracking */
             tracking: string | null;
+            /** Held */
+            held: boolean;
             /**
              * Created At
              * Format: date-time

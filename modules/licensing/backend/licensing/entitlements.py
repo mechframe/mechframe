@@ -1,5 +1,6 @@
 """What licensing opens (hook 9, decision 0052): `licensing.license`, for the
-account that bought it, or whose confirmed address did, while it stands. Staff
+account that bought it, or whose confirmed address did, while it stands, on
+hold or not: the link's route refuses one on hold (409 `licensing.held`). Staff
 holding `licensing.license.read` and owners pass without one."""
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ class Licenses(entitlements.Source):
         except ValueError:
             return None
         if await sales.holds(db, subject, license_id):
-            return entitlements.Grant("purchase")
+            return entitlements.Grant(sales.PURCHASE)
         return None
 
 

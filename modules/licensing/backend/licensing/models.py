@@ -294,6 +294,9 @@ class License(Base):
     status: Mapped[str] = mapped_column(String(10), default="active")
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Since when the buyer's bank has had its payment back (decision 0153): it
+    #: stands, with its files closed, until payments says that's over.
+    held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Request(Base):

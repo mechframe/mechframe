@@ -175,6 +175,17 @@ async def refund_of(key: str, refund_id: str) -> MadeRefund:
     return MadeRefund(found.id, str(found.status), int(found.amount))
 
 
+async def stage_evidence(key: str, dispute_id: str, evidence: dict[str, str]) -> None:
+    """Evidence put on a dispute as a draft, seen in Stripe's dashboard and not
+    sent to the bank. `submit` is Stripe's own word for sending it, true unless
+    it's told otherwise, so it's said here and nowhere lets it be anything else."""
+    async with _client(key) as client:
+        await client.v1.disputes.update_async(
+            dispute_id,
+            params={"evidence": evidence, "submit": False},  # type: ignore[arg-type]
+        )
+
+
 async def session_of_payment(key: str, payment: str) -> dict[str, Any] | None:
     """The Checkout Session that took `payment`, as plain data, or None."""
     async with _client(key) as client:
@@ -266,6 +277,7 @@ __all__ = [
     "refund",
     "refunds_of",
     "session",
+    "stage_evidence",
     "use_transport",
     "verified",
 ]

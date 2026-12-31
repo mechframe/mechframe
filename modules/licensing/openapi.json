@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Licensing",
-    "version": "0.1.5"
+    "version": "0.1.6"
   },
   "paths": {
     "/api/licensing/works": {
@@ -552,7 +552,7 @@
     "/api/licensing/licenses/{license_id}/files/{format}/link": {
       "post": {
         "summary": "File Link",
-        "description": "A link of 5 minutes to one of the license's files, or its agreement.",
+        "description": "A link of 5 minutes to one of the license's files, or its agreement: 409\n`licensing.held` for its buyer while their bank has the payment.",
         "operationId": "file_link_api_licensing_licenses__license_id__files__format__link_post",
         "parameters": [
           {
@@ -669,7 +669,7 @@
     "/api/licensing/keys/{key}/files/{format}/link": {
       "post": {
         "summary": "Key Link",
-        "description": "The same link for whoever holds the mailed key: 410 `licensing.revoked`\nonce the license is refunded or ended.",
+        "description": "The same link for whoever holds the mailed key: 410 `licensing.revoked`\nonce the license is refunded or ended, 409 `licensing.held` while the\nbuyer's bank has the payment.",
         "operationId": "key_link_api_licensing_keys__key__files__format__link_post",
         "parameters": [
           {
@@ -2437,6 +2437,18 @@
             ],
             "title": "Status"
           },
+          "held_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held At"
+          },
           "files": {
             "items": {
               "type": "string",
@@ -2491,6 +2503,7 @@
           "artist_name",
           "email",
           "status",
+          "held_at",
           "files",
           "test",
           "hash",
@@ -3558,6 +3571,10 @@
               "test"
             ],
             "title": "Status"
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held"
           }
         },
         "additionalProperties": false,
@@ -3568,7 +3585,8 @@
           "tier",
           "artist_name",
           "issued_at",
-          "status"
+          "status",
+          "held"
         ],
         "title": "LicenseCheck",
         "description": "All that anyone may know of a license."
@@ -3623,6 +3641,10 @@
             ],
             "title": "Status"
           },
+          "held": {
+            "type": "boolean",
+            "title": "Held"
+          },
           "files": {
             "items": {
               "type": "string",
@@ -3647,6 +3669,7 @@
           "exclusive",
           "issued_at",
           "status",
+          "held",
           "files"
         ],
         "title": "MyLicense"

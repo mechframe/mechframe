@@ -10,6 +10,9 @@
   key emailed for it, and when it was revoked.
 - `downloads_refund`: the sources refunded, kept so a delivery heard after
   its refund makes no grant (each event's delivery retries alone).
+- `downloads_hold`: the sources a buyer's bank has, and as of when, so a
+  notice heard late changes nothing and one heard first holds what's
+  delivered after it (decision 0153).
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -118,6 +122,17 @@ class Refund(Base):
 
     source: Mapped[str] = mapped_column(String(MAX_SOURCE), primary_key=True)
     refunded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Hold(Base):
+    """A source the buyer's bank has, or had: its grants wait while `held`."""
+
+    __tablename__ = "downloads_hold"
+
+    source: Mapped[str] = mapped_column(String(MAX_SOURCE), primary_key=True)
+    held: Mapped[bool] = mapped_column(Boolean)
+    #: When the event that said so was emitted: an older one changes nothing.
+    as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Forgotten(Base):

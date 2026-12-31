@@ -6,6 +6,9 @@
   no one's name or address: `details` reads them from Stripe when asked.
 - `payments_refund`: a refund of a whole payment, made here or in Stripe's
   dashboard; it's `succeeded` once Stripe says so, and that's when its event goes.
+- `payments_dispute`: a buyer's bank taking a payment back, or only asking
+  (`payments.disputes`, decision 0153), as Stripe's newest notice has it. It
+  names no one: whose it is, the checkout says.
 - `payments_event`: each verified notice's id, so a repeat changes nothing.
   Kept 30 days (`payments.prune_events`), the newest of each mode longer: the
   page's "last verified notice".
@@ -28,6 +31,7 @@ MAX_TYPE = 100
 
 STATUSES = ("open", "paid", "expired")
 REFUND_STATUSES = ("pending", "succeeded", "failed")
+DISPUTE_STATES = ("inquiry", "open", "lost", "won", "over")
 
 
 class Checkout(Base):
@@ -80,6 +84,39 @@ class Refund(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Dispute(Base):
+    __tablename__ = "payments_dispute"
+    __table_args__ = (
+        CheckConstraint(f"state IN {DISPUTE_STATES}", name="state"),
+        CheckConstraint("amount >= 0", name="amount"),
+        Index("ix_payments_dispute_opened_at", "opened_at", "id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    checkout_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("payments_checkout.id"), index=True
+    )
+    #: Stripe's dispute id, `du_…` or `dp_…`.
+    provider_id: Mapped[str] = mapped_column(String(MAX_PROVIDER_ID), unique=True)
+    #: What the bank took or asks about: a part of the payment, or more than it.
+    amount: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    #: Stripe's own words for why and how it stands; `state` is what they mean here.
+    reason: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(40), index=True)
+    state: Mapped[str] = mapped_column(String(8))
+    due_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: When Stripe made the newest notice kept here: an older one changes nothing.
+    heard_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: A person opened what was bought again, whatever the bank says.
+    let_go_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    let_go_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL"), index=True
+    )
 
 
 class Event(Base):

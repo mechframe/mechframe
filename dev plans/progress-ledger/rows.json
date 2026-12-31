@@ -1674,11 +1674,11 @@
    "gate": "",
    "step_order": 1,
    "step": "chargebacks",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": "Ahead of its wave: payments does not hear a dispute"
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#375",
+   "decisions": "0153",
+   "note": "Rated Must by the owner, 2026-12-30, ahead of its wave (dev plans/contracts/chargebacks.md): what a buyer's bank takes back closes by itself in shop, downloads and licensing, and opens again after a win; the module shows what the bank wants, by when, and puts the proof in Stripe as a draft. With it, hook 16, proof of a sale. On no site yet"
   },
   {
    "milestone": "After v1.0",

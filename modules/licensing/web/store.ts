@@ -48,6 +48,9 @@ export function checkPath(number: string): string {
 /** What a beat can be found by, as the store's address keeps it. */
 export type Finding = { genre: string; mood: string; key: string; tempo: string };
 
+/** What a license says to its buyer while their bank looks into the payment (decision 0153). */
+export const ON_HOLD = "Your bank is looking into this payment, so this is on hold. If that's a mistake, tell your bank or write to us.";
+
 export const NOTHING: Finding = { genre: "", mood: "", key: "", tempo: "" };
 
 /** The tempos to choose from: the address's word for each, its own words, and its ends. */

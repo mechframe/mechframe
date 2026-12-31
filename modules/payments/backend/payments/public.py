@@ -12,6 +12,16 @@ started another): True once Stripe has ended its page, and its `.expired`
 emitted; False when it's paid or Stripe won't, so the seller keeps what it
 holds (`dev plans/contracts/shop-stock-hold.md`).
 
+A buyer's bank can take a payment back (`dev plans/contracts/chargebacks.md`,
+decision 0153). A seller hears `payments.dispute.changed` and asks `held`:
+while the bank has the payment, what it bought stays closed, and it opens again
+when that turns False. `waiting`, `answered` and `dispute` read the disputes,
+`let_go` opens what one holds on a person's word, `answer` puts evidence on it
+in Stripe as a draft and never sends it (`EVIDENCE` names the fields), and `unheard` says which of the three
+notices Stripe doesn't send this site. `disputed_by` is a person's own, for a
+module that must export or erase what it keeps of them. `money` writes an amount
+for a person to read: $49.99, 49.99 EUR, or 4,999 JPY.
+
     checkout = await payments.public.start(
         db,
         purpose=f"shop.order:{order.id}",
@@ -31,7 +41,31 @@ rolls back and keeps nothing it made for the checkout.
 
 from __future__ import annotations
 
-from payments.schemas import Buyer, Checkout, Line, Paid, Rate, Refund, Seller, Shipping
+from payments.disputes import (
+    EVIDENCE,
+    MAX_FIELD,
+    Dispute,
+    answer,
+    answered,
+    dispute,
+    disputed_by,
+    held,
+    let_go,
+    unheard,
+    waiting,
+)
+from payments.schemas import (
+    WHOLE_CURRENCIES,
+    Buyer,
+    Checkout,
+    Line,
+    Paid,
+    Rate,
+    Refund,
+    Seller,
+    Shipping,
+    money,
+)
 from payments.service import (
     checkout,
     connected,
@@ -45,21 +79,34 @@ from payments.service import (
 )
 
 __all__ = [
+    "EVIDENCE",
+    "MAX_FIELD",
+    "WHOLE_CURRENCIES",
     "Buyer",
     "Checkout",
+    "Dispute",
     "Line",
     "Paid",
     "Rate",
     "Refund",
     "Seller",
     "Shipping",
+    "answer",
+    "answered",
     "checkout",
     "connected",
     "currency",
     "details",
+    "dispute",
+    "disputed_by",
     "end",
+    "held",
     "is_open",
+    "let_go",
+    "money",
     "refund",
     "seller",
     "start",
+    "unheard",
+    "waiting",
 ]

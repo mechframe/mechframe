@@ -13,6 +13,7 @@ import { renderApp, testUser } from "@/kernel/testing";
 import { browser } from "../../web/api";
 import licensing from "../../web/module.web";
 import {
+  ON_HOLD,
   blocksOf,
   dayOf,
   drawnLineOf,
@@ -621,6 +622,7 @@ describe("the license check", () => {
     artist_name: "DJ Compiler",
     issued_at: "2026-12-28T12:00:00+00:00",
     status: "active",
+    held: false,
     ...overrides,
   });
 
@@ -634,6 +636,14 @@ describe("the license check", () => {
     expect(screen.getByText(pill)).toBeInTheDocument();
     expect(screen.getByText("DJ Compiler")).toBeInTheDocument();
     expect(screen.getByText("December 28, 2026")).toBeInTheDocument();
+  });
+
+  // Decision 0153. Anyone may read this page, so it says no more of the buyer than that.
+  it("says a license is on hold, and not why", async () => {
+    open(`/license/${NUMBER}`, { [`GET /api/licensing/licenses/${NUMBER}`]: ok(check({ held: true })) });
+    expect(await screen.findByText("This license is on hold, so it gives no rights right now. Ask whoever holds it.")).toBeInTheDocument();
+    expect(screen.getByText("On hold")).toBeInTheDocument();
+    expect(screen.queryByText(/bank/)).not.toBeInTheDocument();
   });
 
   it("reads a number typed in small letters, and says when a name was removed", async () => {
@@ -658,6 +668,7 @@ describe("a buyer's licenses", () => {
     exclusive: false,
     issued_at: "2026-12-28T12:00:00+00:00",
     status: "active",
+    held: false,
     files: ["wav", "agreement"],
     ...overrides,
   });
@@ -683,6 +694,30 @@ describe("a buyer's licenses", () => {
     await waitFor(() => {
       expect(went).toEqual(["https://files.example.test/signed"]);
     });
+  });
+
+  it("say one is on hold while its buyer's bank has the payment, with nothing to download", async () => {
+    open("/account", { "GET /api/licensing/mine": ok({ items: [mine({ held: true, files: [] })], next_cursor: null }) }, testUser());
+    const list = await screen.findByRole("list", { name: "Your licenses" }, { timeout: 10_000 });
+    expect(within(list).getByText(ON_HOLD)).toBeInTheDocument();
+    expect(within(list).queryByText("Refunded or ended")).not.toBeInTheDocument();
+    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("say so when the bank asked after the page was read", async () => {
+    const person = userEvent.setup();
+    open(
+      "/account",
+      {
+        "GET /api/licensing/mine": ok({ items: [mine()], next_cursor: null }),
+        [`POST /api/licensing/licenses/${L}/files/wav/link`]: problem(409, "licensing.held", "On hold."),
+      },
+      testUser(),
+    );
+    const list = await screen.findByRole("list", { name: "Your licenses" }, { timeout: 10_000 });
+    await person.click(within(list).getByRole("button", { name: /Download WAV/ }));
+    expect(await screen.findByText(ON_HOLD)).toBeInTheDocument();
+    expect(went).toEqual([]);
   });
 
   it("say they're on their way while they're read", async () => {

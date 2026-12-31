@@ -1,7 +1,7 @@
 {
   "id": "licensing",
   "name": "Licensing",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "status": "experimental",
   "category": "commerce",
   "summary": "Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.",
@@ -16,9 +16,9 @@
     "Sales have to pay several people out: shares are printed, never paid"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.14",
+    "kernel": "^0.1.0-dev.32",
     "modules": {
-      "payments": "^0.1.8",
+      "payments": "^0.1.12",
       "media": "^0.2",
       "audio-player": "^0.1.2"
     }
@@ -121,6 +121,7 @@
       "payments.checkout.completed",
       "payments.checkout.expired",
       "payments.refund.issued",
+      "payments.dispute.changed",
       "auth.user.verified"
     ]
   },

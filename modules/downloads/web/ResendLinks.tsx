@@ -28,7 +28,12 @@ export default function ResendLinks({ orderId, status, delivers }: OrderActionPa
             onError: (error) => {
               toast({
                 tone: "danger",
-                text: error instanceof ApiProblem && error.code === "downloads.nothing_to_send" ? "This order has no downloads to send." : "That didn't go through. Try again.",
+                text:
+                  error instanceof ApiProblem && error.code === "downloads.nothing_to_send"
+                    ? "This order has no downloads to send."
+                    : error instanceof ApiProblem && error.code === "downloads.held"
+                      ? "The buyer's bank took this payment back, so its links aren't sent until that's settled."
+                      : "That didn't go through. Try again.",
               });
             },
           },

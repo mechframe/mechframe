@@ -383,6 +383,66 @@ async def test_a_refund_revokes_the_key_and_the_account_list(browser: Browser) -
     assert held.status_code == 409
 
 
+async def test_a_purchase_the_bank_has_waits_and_opens_again_when_it_s_won(
+    browser: Browser,
+) -> None:
+    """`dev plans/contracts/chargebacks.md` §2: closed in the account and by the
+    emailed key, with no use spent, and nothing sent again meanwhile."""
+    await browser.ready()
+    file = await browser.upload("Disputed video")
+    product = await browser.product(file["id"])
+    member_browser = browser.stranger()
+    member = await member_browser.as_new("member")
+    bought = await member_browser.buy(product)
+    (key,) = await browser.keys(member.email)
+    guest = browser.stranger()
+    assert (await guest.http.get(f"{API}/keys/{key}")).json()["held"] is False
+    dispute = await browser.dispute(bought)
+
+    [mine] = (await member_browser.http.get(f"{API}/mine")).json()["items"]
+    assert (mine["held"], mine["uses_left"]) == (True, 5)
+    refused = await member_browser.http.post(f"{API}/files/{file['id']}/link")
+    assert (refused.status_code, refused.json()["code"]) == (409, "downloads.held")
+    assert refused.json()["detail"].startswith("Your bank is looking into this payment")
+    assert (await guest.http.get(f"{API}/keys/{key}")).json()["held"] is True
+    refused = await guest.http.post(f"{API}/keys/{key}/link")
+    assert (refused.status_code, refused.json()["code"]) == (409, "downloads.held")
+    listed = (await browser.http.get(f"{ADMIN}/grants", params={"file": file["id"]})).json()
+    [grant] = [each for each in listed["items"] if each["file"]["id"] == file["id"]]
+    assert (grant["held"], grant["revoked"], grant["uses"]) == (True, False, 0)
+    for route in (f"grants/{grant['id']}/resend", f"orders/{bought.order_id}/resend"):
+        unsent = await browser.http.post(f"{ADMIN}/{route}")
+        assert (unsent.status_code, unsent.json()["code"]) == (409, "downloads.held"), route
+    assert await browser.keys(member.email) == [key]
+
+    await browser.bank_says(dispute, "won")
+    assert (await guest.http.get(f"{API}/keys/{key}")).json()["held"] is False
+    opened = await guest.http.post(f"{API}/keys/{key}/link")
+    assert (opened.status_code, opened.json()["uses_left"]) == (200, 4)
+
+
+async def test_a_file_bought_again_downloads_while_the_first_purchase_waits(
+    browser: Browser,
+) -> None:
+    await browser.ready()
+    file = await browser.upload("Bought again")
+    product = await browser.product(file["id"])
+    member_browser = browser.stranger()
+    await member_browser.as_new("member")
+    await browser.dispute(await member_browser.buy(product))
+    again = await member_browser.buy(product)
+    [mine] = (await member_browser.http.get(f"{API}/mine")).json()["items"]
+    assert (mine["held"], mine["uses_left"]) == (False, 5)
+    for left in (4, 3, 2, 1, 0):
+        made = await member_browser.http.post(f"{API}/files/{file['id']}/link")
+        assert (made.status_code, made.json()["uses_left"]) == (200, left)
+    refused = await member_browser.http.post(f"{API}/files/{file['id']}/link")
+    assert (refused.status_code, refused.json()["code"]) == (409, "downloads.held")
+    await browser.dispute(again)
+    [mine] = (await member_browser.http.get(f"{API}/mine")).json()["items"]
+    assert mine["held"] is True
+
+
 async def test_guests_get_no_mail_while_the_rule_is_off(browser: Browser) -> None:
     await browser.ready()
     await browser.rules(email_guests=False)

@@ -108,6 +108,7 @@ from kernel import (
     notifications,
     openapi,
     privacy,
+    proof,
     recovery,
     refs,
     revisions,
@@ -317,6 +318,7 @@ def assemble(
         asked = consent.build(installed)
         data_hooks = privacy.build(installed)
         settling = recovery.build(installed)
+        provers = proof.build(installed)
         skips = email.build_skips(installed)
         watches = email.build_watches(installed)
         checks = email.build_checks(installed, kinds)
@@ -381,6 +383,7 @@ def assemble(
     consent.install(asked)
     privacy.install(data_hooks)
     recovery.install(settling)
+    proof.install(provers, registry)
     attention.install(needs)
     setup.install(steps)
     install_site_options(given)

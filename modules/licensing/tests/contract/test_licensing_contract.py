@@ -16,6 +16,7 @@ import pytest
 import requests
 from licensing import sales
 from licensing.models import License, Sale, Work
+from licensing.proof import PROOF
 from pypdf import PdfReader
 from sqlalchemy import select
 
@@ -335,6 +336,106 @@ async def test_files_open_for_the_buyer_alone_and_never_after_a_refund(browser: 
     assert (await buyer.http.get(f"{API}/mine")).json()["items"][0]["status"] == "revoked"
 
 
+async def test_a_license_the_bank_has_is_on_hold_until_its_won(browser: Browser) -> None:
+    """`dev plans/contracts/chargebacks.md` §2: the license stands, its files are
+    closed to its buyer, and an exclusive's beat stays off the site."""
+    await browser.ready()
+    beat = await browser.beat()
+    buyer = browser.stranger()
+    person = await buyer.as_new()
+    begun = await buyer.start(beat["slug"], "exclusive", email=person.email)
+    await browser.pay(begun)
+    [sold] = await browser.licenses(beat["title"])
+    assert sold["held_at"] is None
+    key = await browser.key(person.email)
+    dispute = await browser.dispute(begun)
+
+    [mine] = (await buyer.http.get(f"{API}/mine")).json()["items"]
+    assert (mine["held"], mine["status"], mine["files"]) == (True, "active", [])
+    links = f"{API}/licenses/{sold['id']}/files"
+    refused = await buyer.http.post(f"{links}/wav/link")
+    assert code(refused) == (409, "licensing.held")
+    assert refused.json()["detail"].startswith("Your bank is looking into this payment")
+    guest = browser.stranger()
+    assert (await guest.http.get(f"{API}/keys/{key}")).json()["held"] is True
+    assert code(await guest.http.post(f"{API}/keys/{key}/files/wav/link")) == (
+        409,
+        "licensing.held",
+    )
+    checked = (await guest.http.get(f"{API}/licenses/{sold['license_id']}")).json()
+    assert checked["held"] is True
+    assert (await guest.http.get(f"{API}/works/{beat['slug']}")).status_code == 404
+
+    [admin] = await browser.licenses(beat["title"])
+    assert admin["held_at"] is not None
+    # Staff open its files, the agreement most of all: it's what answers the bank.
+    assert (await browser.http.post(f"{links}/agreement/link")).status_code == 200
+    assert code(await browser.http.post(f"{ADMIN}/licenses/{sold['id']}/resend")) == (
+        409,
+        "licensing.held",
+    )
+    assert code(await browser.http.post(f"{ADMIN}/licenses/{sold['id']}/refund")) == (
+        409,
+        "payments.disputed",
+    )
+
+    await browser.bank_says(dispute, "won")
+    [admin] = await browser.licenses(beat["title"])
+    assert admin["held_at"] is None
+    assert (await buyer.http.post(f"{links}/wav/link")).status_code == 200
+    assert (await guest.http.get(f"{API}/licenses/{sold['license_id']}")).json()["held"] is False
+
+
+async def test_a_dispute_heard_first_issues_the_license_on_hold(
+    browser: Browser, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await browser.ready()
+    beat = await browser.beat()
+    begun = await browser.start(beat["slug"])
+    await browser.http.post(f"/api/_test/stripe/sessions/{begun.session['id']}/pay", json={})
+
+    async def held(db: Any, checkout_id: str) -> bool:
+        assert checkout_id == begun.checkout_id
+        return True
+
+    monkeypatch.setattr(sales.payments, "held", held)
+    for _ in range(2):
+        async with database.sessions() as db:
+            await sales.held(db, begun.purpose)
+            await db.commit()
+    [found] = await browser.licenses(beat["title"])
+    assert (found["status"], found["held_at"] is not None) == ("active", True)
+    async with database.sessions() as db:
+        for none in ("shop.order:1", "licensing.sale:nonsense", f"licensing.sale:{uuid.uuid4()}"):
+            await sales.held(db, none)
+            assert await PROOF(db, none) is None
+
+
+async def test_the_proof_of_a_license_is_what_was_accepted_and_from_where(
+    browser: Browser, database: Database
+) -> None:
+    await browser.ready()
+    beat = await browser.beat()
+    begun = await browser.start(beat["slug"], "premium")
+    async with database.sessions() as db:
+        assert await PROOF(db, begun.purpose) is None  # nothing was sold yet
+    await browser.pay(begun)
+    [sold] = await browser.licenses(beat["title"])
+    async with database.sessions() as db:
+        found = await PROOF(db, begun.purpose)
+    assert found is not None
+    assert found.sold == (
+        f"{beat['title']}, a beat, under the Premium license, with WAV, the stems",
+    )
+    [accepted] = found.agreed
+    assert accepted.words.startswith("Ada Lovelace accepted the license agreement before paying")
+    assert begun.hash in accepted.words
+    assert accepted.at is not None
+    assert found.ip
+    assert sold["license_id"] in found.delivered[0].words
+    assert found.link == f"/admin/licensing/licenses/{sold['id']}"
+
+
 async def test_the_masters_are_only_in_the_private_bucket(browser: Browser) -> None:
     await browser.ready()
     beat = await browser.beat()
@@ -373,7 +474,15 @@ async def test_the_check_says_nothing_private(browser: Browser) -> None:
     read = await visitor.http.get(f"{API}/licenses/{number}")
     assert read.status_code == 200, read.text
     found = read.json()
-    assert set(found) == {"license_id", "beat", "tier", "artist_name", "issued_at", "status"}
+    assert set(found) == {
+        "license_id",
+        "beat",
+        "tier",
+        "artist_name",
+        "issued_at",
+        "status",
+        "held",
+    }
     assert found["status"] == "test"  # the test key's payment is never shown as a real one
     for private in ("Lovelace", sold.email, "4999", "49.99"):
         assert private not in read.text

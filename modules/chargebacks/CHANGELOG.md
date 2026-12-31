@@ -1,0 +1,12 @@
+# Changelog: chargebacks
+
+## 0.1.0
+
+The first version (`dev plans/contracts/chargebacks.md`, decision 0153).
+
+- Marketplace › Chargebacks: every payment a buyer's bank asks about or took back, the ones to answer first, by when, and what each is about in plain words.
+- The proof the site holds of the sale, from every module that knows a part of it, shown as it will be sent, with the owner's own words.
+- Put this in Stripe, as a draft and never sent from here; Copy it all; Open it again.
+- Told when a bank asks, three days before it stops waiting, and when it decides, in the admin and by email.
+- It says when Stripe doesn't tell the site about chargebacks, and what to add there.
+- It requires the kernel `^0.1.0-dev.32`, which holds hook 16, `kernel.proof`, and payments `^0.1.12`, which hears the bank.

@@ -32,6 +32,7 @@ async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privac
                     for line in lines[order.id]
                 ],
                 "paid_at": order.paid_at.isoformat() if order.paid_at else None,
+                "held_by_the_bank": order.held_at is not None,
                 "test": not order.live,
             }
             for order in orders

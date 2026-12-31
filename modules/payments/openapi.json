@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Payments",
-    "version": "0.1.11"
+    "version": "0.1.12"
   },
   "paths": {
     "/api/payments/webhooks/stripe": {
@@ -321,7 +321,7 @@
           "missing"
         ],
         "title": "NoticesChecked",
-        "description": "Whether Stripe lists an enabled endpoint at this site's address sending the five events."
+        "description": "Whether Stripe lists an enabled endpoint at this site's address sending the events it needs."
       },
       "PaymentsPage": {
         "properties": {

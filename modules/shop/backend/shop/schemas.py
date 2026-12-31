@@ -339,6 +339,8 @@ class OrderShown(Answer):
     total: int | None
     lines: list[OrderLineShown]
     tracking: str | None
+    #: The buyer's bank is looking into the payment, so what's bought waits.
+    held: bool
     created_at: When
     paid_at: When | None
     shipped_at: When | None
@@ -468,6 +470,8 @@ class AdminOrderRow(Answer):
     member: bool
     #: Staff asked payments to refund it; it turns refunded once Stripe says so.
     refund_asked: bool
+    #: The buyer's bank has the payment back: it doesn't ship meanwhile.
+    held: bool
     total: int | None
     currency: str
     live: bool
@@ -540,7 +544,9 @@ class AdminOrder(Answer):
     refunded_at: When | None
     #: When staff asked payments to refund it; until payments' event, it isn't shipped.
     refund_asked_at: When | None
-    #: Refund is offered: paid, not shipped, and no refund asked yet.
+    #: Since when the buyer's bank has had the payment back; null when it hasn't.
+    held_at: When | None
+    #: Refund is offered: paid, not shipped, not held, and no refund asked yet.
     refundable: bool
 
 

@@ -1,16 +1,18 @@
 // A license's files and its agreement, each behind a fresh link of 5 minutes: the
-// same for the account's Licenses and for the page a mailed key opens.
+// same for the account's Licenses and for the page a mailed key opens. One its
+// buyer's bank has gives none, and says so (decision 0153).
 import { useState } from "react";
 
 import { ApiProblem, Button } from "@/kernel";
 
 import { fileWord } from "../admin";
 import { browser } from "../api";
-import type { LicenseFile, MyLicense } from "../store";
+import { ON_HOLD, type LicenseFile, type MyLicense } from "../store";
 
 function refusal(error: unknown): string {
   if (error instanceof ApiProblem) {
     if (error.code === "licensing.revoked" || error.status === 403) return "This license was refunded or ended, so its files are closed.";
+    if (error.code === "licensing.held") return ON_HOLD;
     if (error.status === 429) return "That's a lot of tries. Wait a few minutes, then try again.";
     if (error.code === "licensing.file_not_found") return "That file isn't here right now. Ask the site for it.";
   }
@@ -18,7 +20,8 @@ function refusal(error: unknown): string {
 }
 
 export type LicenseFilesProps = {
-  license: Pick<MyLicense, "beat" | "tier" | "files">;
+  /** With `held`, its buyer's bank has the payment: it says so and offers no file. */
+  license: Pick<MyLicense, "beat" | "tier" | "files"> & { held?: boolean };
   /** Makes the link to one of its files. */
   link: (format: LicenseFile) => Promise<{ url: string }>;
 };
@@ -39,6 +42,7 @@ export function LicenseFiles({ license, link }: LicenseFilesProps) {
       setBusy(null);
     }
   };
+  if (license.held) return <p className="mf-beats-quiet">{ON_HOLD}</p>;
   return (
     <div className="mf-beats-files">
       {license.files.map((format) => (

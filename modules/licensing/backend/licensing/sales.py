@@ -19,6 +19,12 @@ then the beat, always in that order, and does nothing it finds done.
 **Files** open with a signed link of five minutes: for the account through
 hook 9, or for whoever holds the key mailed for the license, kept as its hash.
 A refund or a revocation ends both.
+
+**On hold.** While the buyer's bank has the payment (`payments.dispute.changed`,
+decision 0153) the license stands and its files are closed: 409
+`licensing.held`, for the buyer; staff open them, to answer the bank. An
+exclusive's beat stays off the site. It opens again by itself when that's
+over; a bank can change its mind, so nothing is ended.
 """
 
 from __future__ import annotations
@@ -66,6 +72,8 @@ TYPE = "licensing.license"
 READ = "licensing.license.read"
 MANAGE = "licensing.license.manage"
 MANAGE_REQUESTS = "licensing.request.manage"
+#: The reason hook 9 gives the buyer: staff and owners pass on another.
+PURCHASE = "purchase"
 PURPOSE = "licensing.sale:"
 #: How long an exclusive's checkout holds its beat: payments' own (decision 0086).
 HOLD = timedelta(minutes=31)
@@ -80,6 +88,14 @@ LINK_SECONDS = 300
 LOCK_WAIT = "5s"
 _LOCK_NOT_AVAILABLE = "55P03"
 AGREEMENT = "agreement"
+#: What a license the buyer's bank has says to the buyer, and to staff.
+ON_HOLD = (
+    "Your bank is looking into this payment, so this is on hold. If that's a mistake, "
+    "tell your bank or write to us."
+)
+STAFF_ON_HOLD = (
+    "The buyer's bank took this payment back, so its link isn't sent until that's settled."
+)
 FORM = "licensing.request"
 USES = {
     "film": "A film",
@@ -331,6 +347,22 @@ async def _locked(db: AsyncSession, sale_id: uuid.UUID | None) -> Sale | None:
     )
 
 
+async def sold(db: AsyncSession, purpose: str) -> tuple[Sale, License] | None:
+    """The sale a payment was for and its license, once it's issued; None for
+    anyone else's purpose. For its proof."""
+    sale_id = _sale_id(purpose)
+    if sale_id is None:
+        return None
+    row = (
+        await db.execute(
+            select(Sale, License)
+            .join(License, License.sale_id == Sale.id)
+            .where(Sale.id == sale_id)
+        )
+    ).first()
+    return (row[0], row[1]) if row is not None else None
+
+
 async def _release(db: AsyncSession, sale: Sale) -> Work:
     """The sale's beat, locked, with this sale's hold off it."""
     work = await service.get(db, sale.work_id, lock=True)
@@ -512,6 +544,34 @@ async def refunded(db: AsyncSession, purpose: str, *, full: bool) -> None:
     await db.flush()
 
 
+async def held(db: AsyncSession, purpose: str) -> None:
+    """The buyer's bank took the payment back, or that's over: the license held
+    or let go, as payments says it stands now, so notices heard late or out of
+    order end the same. Heard before its payment, the license is issued first."""
+    sale = await _locked(db, _sale_id(purpose))
+    if sale is None:
+        return
+    holding = await payments.held(db, str(sale.checkout_id))
+    if holding and sale.status in ("pending", "expired"):
+        await paid(db, purpose)
+    found = await db.scalar(
+        select(License)
+        .where(License.sale_id == sale.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if found is None or holding is (found.held_at is not None):
+        return
+    found.held_at = clock.now() if holding else None
+    await db.flush()
+    audit.record(
+        db,
+        "licensing.license.held" if holding else "licensing.license.let_go",
+        actor=None,
+        target=(TYPE, found.id),
+    )
+
+
 async def _revoke(db: AsyncSession, found: License, *, by: uuid.UUID | None) -> None:
     """The license ended with its links. An exclusive's beat is off the site,
     `withdrawn`, for staff to list again."""
@@ -610,15 +670,20 @@ def held_files(found: License) -> list[str]:
     return [*found.files, *([AGREEMENT] if found.body is not None else [])]
 
 
-async def link(db: AsyncSession, found: License, name: str) -> dict[str, str]:
+async def link(
+    db: AsyncSession, found: License, name: str, *, staff: bool = False
+) -> dict[str, str]:
     """A signed link to one of the license's files: 410 `licensing.revoked` once
-    it's ended, 404 for a file it doesn't come with. The license is locked and
+    it's ended, 409 `licensing.held` while the buyer's bank has the payment
+    (but for `staff`), 404 for a file it doesn't come with. The license is locked and
     read again first: one a refund has ended since gives no link."""
     await db.refresh(found, with_for_update=True)
     if found.status != "active":
         raise Problem(
             "licensing.revoked", 410, "This license was refunded or ended, so its files are closed."
         )
+    if found.held_at is not None and not staff:
+        raise Problem("licensing.held", 409, ON_HOLD)
     missing = Problem("licensing.file_not_found", 404, "This license doesn't come with that file.")
     if name not in held_files(found):
         raise missing
@@ -663,7 +728,8 @@ def license_view(found: License) -> dict[str, Any]:
         "exclusive": found.exclusive,
         "issued_at": found.issued_at.isoformat(),
         "status": found.status,
-        "files": held_files(found) if found.status == "active" else [],
+        "held": found.held_at is not None,
+        "files": held_files(found) if found.status == "active" and found.held_at is None else [],
     }
 
 
@@ -688,6 +754,7 @@ async def checked(db: AsyncSession, public_id: str) -> dict[str, Any]:
         "artist_name": found.artist_name,
         "issued_at": found.issued_at.isoformat(),
         "status": found.status if live or found.status == "revoked" else "test",
+        "held": found.held_at is not None and found.status == "active",
     }
 
 
@@ -754,6 +821,7 @@ def _admin_view(found: License, sale: Sale) -> dict[str, Any]:
         "artist_name": found.artist_name,
         "email": found.email,
         "status": found.status,
+        "held_at": service.when(found.held_at),
         "files": held_files(found) if found.status == "active" else [],
         "test": not sale.live,
         "hash": found.body_hash,
@@ -809,6 +877,8 @@ async def resend(db: AsyncSession, license_id: uuid.UUID, *, by: uuid.UUID) -> N
     found = await get(db, license_id, lock=True)
     if found.status != "active":
         raise Problem("licensing.revoked", 409, "This license was refunded or ended.")
+    if found.held_at is not None:
+        raise Problem("licensing.held", 409, STAFF_ON_HOLD)
     if not found.email:
         raise Problem("licensing.no_address", 409, "This license's buyer was erased.")
     key, found.key_hash = _new_key()
@@ -1053,6 +1123,7 @@ async def export(db: AsyncSession, user_id: uuid.UUID, address: str) -> dict[str
                 "tier": sale.terms["name"],
                 "license_id": found.public_id if found else None,
                 "status": found.status if found else sale.status,
+                "held_by_the_bank": found is not None and found.held_at is not None,
                 "legal_name": sale.legal_name,
                 "artist_name": sale.artist_name,
                 "email": sale.email,

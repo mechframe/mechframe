@@ -17,8 +17,11 @@ const SAID: Record<LicenseCheck["status"], { tone: Tone; pill: string; words: st
   test: { tone: "warning", pill: "Test", words: "This license was made to try the store with a test card. It gives no rights." },
 };
 
+/** While its payment is being looked into it gives no rights, and why is nobody else's business. */
+const HELD: (typeof SAID)["active"] = { tone: "warning", pill: "On hold", words: "This license is on hold, so it gives no rights right now. Ask whoever holds it." };
+
 function Found({ license }: { license: LicenseCheck }) {
-  const said = SAID[license.status];
+  const said = license.held ? HELD : SAID[license.status];
   const facts: [string, string][] = [
     ["Beat", license.beat],
     ["License", license.tier],

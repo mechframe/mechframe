@@ -629,6 +629,80 @@ async def test_the_buyer_sees_their_order_by_its_key_and_in_their_account(
     assert (await browser.stranger().http.get(f"{API}/orders/mine")).status_code == 401
 
 
+# --- a buyer's bank (`dev plans/contracts/chargebacks.md` §2, decision 0153) -------------------
+
+
+async def _paid_order(browser: Browser, **body: Any) -> Any:
+    await browser.ready()
+    await browser.rates(US)
+    made = await browser.product(**body)
+    started = await browser.stranger().checkout((_variant(made), 1))
+    await browser.pay(started, email=f"{unique('buyer')}@example.test")
+    return started
+
+
+async def _heard_of(browser: Browser, order_id: str) -> list[tuple[str, Any]]:
+    return [
+        (each["event"], each.get("held"))
+        for each in await browser.delivered()
+        if each["order_id"] == order_id
+    ]
+
+
+async def test_an_order_the_bank_has_doesn_t_ship_until_it_s_won(browser: Browser) -> None:
+    started = await _paid_order(browser)
+    dispute = await browser.dispute(started)
+    order = await browser.order(started.order_id)
+    assert order["held_at"] is not None
+    assert order["refundable"] is False
+    assert (order["status"], order["fulfilment"]) == ("paid", "to_ship")
+    number = str(order["number"])
+    assert (await browser.orders(view="to_ship", q=number))["items"] == []
+    [listed] = (await browser.orders(q=number))["items"]
+    assert listed["held"] is True
+    refused = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
+    assert (refused.status_code, refused.json()["code"]) == (409, "shop.held")
+    refused = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/refund")
+    assert (refused.status_code, refused.json()["code"]) == (409, "payments.disputed")
+    viewed = await browser.stranger().http.get(f"{API}/orders/view/{started.key}")
+    assert viewed.json()["held"] is True
+    await browser.bank_says(dispute, "won")
+    order = await browser.order(started.order_id)
+    assert order["held_at"] is None
+    assert order["refundable"] is True
+    assert len((await browser.orders(view="to_ship", q=number))["items"]) == 1
+    viewed = await browser.stranger().http.get(f"{API}/orders/view/{started.key}")
+    assert viewed.json()["held"] is False
+    shipped = await browser.http.post(f"{ADMIN}/orders/{started.order_id}/ship", json={})
+    assert shipped.status_code == 200, shipped.text
+    assert await _heard_of(browser, started.order_id) == [
+        ("shop.order.paid", None),
+        ("shop.order.held", True),
+        ("shop.order.held", False),
+    ]
+
+
+async def test_a_lost_order_stays_held_and_keeps_its_stock(browser: Browser) -> None:
+    started = await _paid_order(browser, variants=[{"label": "CD", "price": 1500, "stock": 4}])
+    dispute = await browser.dispute(started)
+    await browser.bank_says(dispute, "lost")
+    order = await browser.order(started.order_id)
+    assert order["held_at"] is not None
+    assert await browser.held(order["lines"][0]["product_id"]) == [(3, 0)]
+    assert await _heard_of(browser, started.order_id) == [
+        ("shop.order.paid", None),
+        ("shop.order.held", True),
+    ]
+
+
+async def test_an_inquiry_holds_no_order(browser: Browser) -> None:
+    started = await _paid_order(browser)
+    dispute = await browser.dispute(started, status="warning_needs_response")
+    assert (await browser.order(started.order_id))["held_at"] is None
+    await browser.bank_says(dispute, "warning_closed")
+    assert await _heard_of(browser, started.order_id) == [("shop.order.paid", None)]
+
+
 # --- the admin's orders ----------------------------------------------------------------------
 
 

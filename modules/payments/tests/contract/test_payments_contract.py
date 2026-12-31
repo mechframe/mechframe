@@ -34,6 +34,9 @@ NOTICES = [
     "charge.refunded",
     "refund.updated",
     "refund.failed",
+    "charge.dispute.created",
+    "charge.dispute.updated",
+    "charge.dispute.closed",
 ]
 RATES = [
     {"label": "Standard", "amount": 500, "min_days": 3, "max_days": 7},
