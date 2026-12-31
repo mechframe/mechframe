@@ -132,10 +132,11 @@ for (const [name, canvas] of Object.entries(THEMES)) {
   });
 }
 
+// Named exactly: `review-requests` asks for "Your postal address" on the same page.
 test("the Settings section saves the postal address", async ({ page }) => {
   const owner = await makeUser(page.request, "campaigns-owner", { totp: true, roles: ["member", "owner"] });
   await signInTo(page, owner, "/admin/settings");
-  const address = page.getByRole("textbox", { name: "Postal address" });
+  const address = page.getByRole("textbox", { name: "Postal address", exact: true });
   await expect(address).toBeVisible();
   const typed = `P.O. Box ${String(Date.now() % 10_000)}\nBoston, MA 02101`;
   await address.fill(typed);
@@ -144,7 +145,7 @@ test("the Settings section saves the postal address", async ({ page }) => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Settings saved.")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Postal address" })).toHaveValue(typed);
+  await expect(page.getByRole("textbox", { name: "Postal address", exact: true })).toHaveValue(typed);
 });
 
 // What's written of an unsent email is kept (hook 15, decision 0134; `dev plans/contracts/revisions.md`
