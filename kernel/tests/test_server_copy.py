@@ -1034,6 +1034,7 @@ async def test_a_public_things_preview_is_its_pages_head(monkeypatch: pytest.Mon
         title="Jazz at noon",
         description="Where to hear it.",
         image=f"{SITE}/media/jazz.png",
+        image_from="page",
     )
 
 
@@ -1045,11 +1046,29 @@ async def test_a_page_with_no_image_shows_the_sites_card_or_none(
     _served(monkeypatch, answers, {note: "/notes/a"}, card="https://cdn.test/card.png")
     found = await server_copy.preview(_DB, "notes.note", note)
     assert found is not None
-    assert found.image == "https://cdn.test/card.png"
+    assert (found.image, found.image_from) == ("https://cdn.test/card.png", "site")
     _served(monkeypatch, answers, {note: "/notes/a"})
     found = await server_copy.preview(_DB, "notes.note", note)
     assert found is not None
-    assert found.image is None
+    assert (found.image, found.image_from) == (None, None)
+
+
+async def test_a_preview_carries_the_things_own_words_when_its_page_gives_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`Page.text` (decision 0161), cleaned as the page's words are, its title and
+    byline not among it."""
+    note = uuid.uuid4()
+    own = Html('<h2>Where</h2><p>At <em>the</em> bar.</p><script>alert("x")</script>')
+    page = Page("Jazz", "", server_copy.article(server_copy.h1("Jazz"), own), text=own)
+    _served(monkeypatch, {"/notes/a": page}, {note: "/notes/a"})
+    found = await server_copy.preview(_DB, "notes.note", note)
+    assert found is not None
+    assert found.text == "<h2>Where</h2><p>At <em>the</em> bar.</p>"
+    _served(monkeypatch, {"/notes/a": Page("Jazz", "", own)}, {note: "/notes/a"})
+    found = await server_copy.preview(_DB, "notes.note", note)
+    assert found is not None
+    assert found.text is None
 
 
 @pytest.mark.parametrize("why", ["unsearched", "not public", "moved", "missing", "off"])

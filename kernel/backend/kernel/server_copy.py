@@ -78,6 +78,11 @@ answers through the same `look`, so the two can't disagree. A module may also ma
 the picture a page with none of its own is shared with (`PICTURES`, `Pictures`),
 and say where an address the site doesn't have went (`MOVED`, `Finder`, decision
 0154): asked last, so a page always wins.
+
+**A file a module makes** (hook 19, decision 0161), such as a feed: its `server_copy.py`'s
+`MADE_FILES`, a `Files`, answers the addresses module.json's `routes.files` lists, and names
+the ones every public page's head tells readers of (`alternates`). Its patterns are
+checked with the pages', and an address is one or the other.
 """
 
 from __future__ import annotations
@@ -378,7 +383,9 @@ class Page:
     (`?page=2`): the page's, never the request's. `thing` names what the
     page is about by its content type and id, as item references do (hook
     11): the parts other modules add about it join its words (`Part`,
-    decision 0069)."""
+    decision 0069). `text` is the thing's own words whole, as `words` are written,
+    without its title, its byline or what's around them, for whoever carries them
+    elsewhere, such as a feed (decision 0161); None when the page is more than words."""
 
     title: str
     description: str
@@ -391,9 +398,12 @@ class Page:
     noindex: bool = False
     query: str = ""
     thing: tuple[str, uuid.UUID] | None = None
+    text: Any = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "words", Html(_join([self.words])))
+        if self.text is not None:
+            object.__setattr__(self, "text", Html(_join([self.text])))
         if self.thing is not None and not (
             isinstance(self.thing, tuple)
             and len(self.thing) == 2
@@ -584,6 +594,83 @@ def install_pictures(pictures: Mapping[str, Pictures]) -> None:
     _pictures.update(pictures)
 
 
+#: A media type as a `File` names it: no parameters, no capitals.
+_MEDIA_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}")
+#: What a browser runs as a page: those are `Pages`' to answer.
+_PAGES_ARE = frozenset({"text/html", "application/xhtml+xml"})
+
+
+@dataclass(frozen=True)
+class File:
+    """A file a module makes when it's asked for (hook 19, decision 0161): its body,
+    text as UTF-8, and its media type, such as `application/rss+xml`. Never a page:
+    those are `Pages`', with the site's shell around them."""
+
+    body: str | bytes
+    media_type: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.body, str | bytes):
+            raise ValueError("A file's body is text or bytes.")
+        if not _MEDIA_TYPE.fullmatch(self.media_type) or self.media_type in _PAGES_ARE:
+            raise ValueError(
+                f"{self.media_type!r} isn't a file's media type, such as application/rss+xml."
+            )
+
+
+@dataclass(frozen=True)
+class Alternate:
+    """The site's content in another form, as every public page's head names it
+    (`<link rel="alternate">`): a feed, for a reader given the page's address."""
+
+    title: str
+    path: str
+    media_type: str
+
+    def __post_init__(self) -> None:
+        if not _site_path(self.path):
+            raise ValueError(f"{self.path!r} isn't a path on this site.")
+        if not _MEDIA_TYPE.fullmatch(self.media_type):
+            raise ValueError(f"{self.media_type!r} isn't a media type.")
+
+
+class Files:
+    """The files a module makes (hook 19, decision 0161): its `server_copy.py`'s
+    `MADE_FILES`, for the addresses its module.json's `routes.files` lists. `feeds` answers
+    `/feed` with what's new as RSS."""
+
+    async def file(
+        self, db: AsyncSession, path: str, params: Mapping[str, str]
+    ) -> File | Moved | None:
+        """The file at `path`, which one of the module's `routes.files` patterns
+        matched, with that pattern's `:name` parts as `params`, for anyone. None is a
+        404. A database error is a 503 ("try later")."""
+        raise NotImplementedError
+
+    async def alternates(self, db: AsyncSession) -> Sequence[Alternate]:
+        """The ones every public page's head names. Asked for each page, so it reads
+        little; a failure leaves them out and the page stands."""
+        return ()
+
+
+async def alternates(db: AsyncSession, routes: Routes, on: Iterable[str]) -> list[Alternate]:
+    """What the modules `on` name in every public page's head, in the modules' order,
+    each asked in a savepoint: one that fails is logged and left out."""
+    chosen = frozenset(on)
+    found: list[Alternate] = []
+    for module_id, files in routes.with_files():
+        if module_id not in chosen:
+            continue
+        try:
+            async with db.begin_nested():
+                given = list(await files.alternates(db))
+        except Exception as error:  # any failure leaves the page without them
+            log.warning("%s's alternates couldn't be read (%s).", module_id, type(error).__name__)
+            continue
+        found += [each for each in given if isinstance(each, Alternate)]
+    return found
+
+
 #: Who asked for an address: a `person`'s browser opening a page, or a `search`
 #: engine's crawler.
 By = Literal["person", "search"]
@@ -704,6 +791,8 @@ class _Pattern:
     member: bool
     #: A way out of the site's emails (`routes.while_off`): it opens with its module off.
     while_off: bool = False
+    #: One of its `routes.files`: a file it makes answers, not a page.
+    file: bool = False
 
     @property
     def rank(self) -> int:
@@ -748,19 +837,24 @@ def _parse(module_id: str, text: str, member: bool) -> _Pattern:
 @dataclass(frozen=True)
 class Match:
     """The module that answers an address, the pattern that matched, its
-    `:name` parts, and whether it's a member page."""
+    `:name` parts, and whether it's a member page or a file the module makes."""
 
     module: str
     pattern: str
     params: dict[str, str]
     member: bool
+    file: bool = False
 
 
 class Routes:
     """The public and member pages of the modules installed, checked at start."""
 
     def __init__(
-        self, patterns: list[_Pattern], pages: dict[str, Pages], names: dict[str, str]
+        self,
+        patterns: list[_Pattern],
+        pages: dict[str, Pages],
+        names: dict[str, str],
+        files: dict[str, Files] | None = None,
     ) -> None:
         #: Most fixed segments first, the site's before a module's at one rank:
         #: the first match is the one that answers.
@@ -769,6 +863,7 @@ class Routes:
         )
         self._pages = pages
         self._names = names
+        self._files = files or {}
 
     def resolve(self, path: str, on: frozenset[str] | None = None) -> Match | None:
         """The pattern that answers `path`, a path with no trailing slash,
@@ -788,7 +883,7 @@ class Routes:
                 continue
             params = pattern.match(segments)
             if params is not None:
-                return Match(pattern.module, pattern.text, params, pattern.member)
+                return Match(pattern.module, pattern.text, params, pattern.member, pattern.file)
         return None
 
     def home_owner(self, on: frozenset[str] | None = None) -> str | None:
@@ -802,6 +897,12 @@ class Routes:
 
     def pages_of(self, module_id: str) -> Pages:
         return self._pages[module_id]
+
+    def files_of(self, module_id: str) -> Files:
+        return self._files[module_id]
+
+    def with_files(self) -> list[tuple[str, Files]]:
+        return sorted(self._files.items())
 
     def name(self, module_id: str) -> str:
         return self._names.get(module_id, module_id)
@@ -841,14 +942,36 @@ def _while_off(module_id: str, routes: Mapping[str, Any], public: list[str]) -> 
     return frozenset(given)
 
 
+def _module_files(module: InstalledModule, routes: Mapping[str, Any]) -> list[_Pattern]:
+    """The patterns of the files the module makes, checked against its `MADE_FILES`."""
+    listed = list(routes.get("files") or [])
+    if module.files is not None and not isinstance(module.files, Files):
+        raise ValueError(f"{module.id}'s MADE_FILES must be a server_copy.Files.")
+    if bool(listed) != (module.files is not None):
+        raise ValueError(
+            f"{module.id}'s module.json lists routes.files, and its server_copy.py gives MADE_FILES, "
+            "or neither does."
+        )
+    found = [replace(_parse(module.id, text, False), file=True) for text in listed]
+    for pattern in found:
+        if not pattern.parts or pattern.parts[0].startswith(":"):
+            raise ValueError(
+                f"{module.id}'s file {pattern.text} starts with a fixed segment, such as /feed: "
+                "a loose one would take the addresses of pages."
+            )
+    return found
+
+
 def build(installed: Iterable[InstalledModule], site: SitePages | None = None) -> Routes:
     """The modules' pages and the site's own, checked: `routes.public` and
-    `pages` together, every pattern one the kernel can take, and no two
+    `pages` together, `routes.files` and `files` together, every pattern one the
+    kernel can take, and no two
     answering the same address at the same rank, but for the site's against a
     module's, where the site's wins and the log says so. Raises ValueError."""
     patterns: list[_Pattern] = []
     pages: dict[str, Pages] = {}
     names: dict[str, str] = {}
+    files: dict[str, Files] = {}
     if site is not None:
         found, site_pages = _site_patterns(site)
         patterns += found
@@ -877,6 +1000,9 @@ def build(installed: Iterable[InstalledModule], site: SitePages | None = None) -
             replace(_parse(module.id, text, False), while_off=text in open_still) for text in public
         ]
         patterns += [_parse(module.id, text, True) for text in member]
+        patterns += _module_files(module, routes)
+        if module.files is not None:
+            files[module.id] = module.files
     for pattern in patterns:
         _check_kernel_pages(pattern)
     for number, first in enumerate(patterns):
@@ -896,7 +1022,7 @@ def build(installed: Iterable[InstalledModule], site: SitePages | None = None) -
                 f"{first.module}'s {first.text} and {second.module}'s {second.text} answer "
                 "the same addresses at the same rank: give one more fixed segments."
             )
-    return Routes(patterns, pages, names)
+    return Routes(patterns, pages, names, files)
 
 
 _KERNEL_PATTERNS = tuple(
@@ -1095,10 +1221,17 @@ def address(page: Page, path: str, site: Identity) -> str:
     return site.url + _encoded(path) + page.query
 
 
-def head(page: Page, path: str, site: Identity, made: Picture | None = None) -> str:
+def head(
+    page: Page,
+    path: str,
+    site: Identity,
+    made: Picture | None = None,
+    others: Iterable[Alternate] = (),
+) -> str:
     """A page's head tags, every value escaped and every URL absolute. `made` is
     the picture a module made for it, for a page with none of its own: marked
-    `data-made`, so the web app leaves it there (`<Seo>`, decision 0149)."""
+    `data-made`, so the web app leaves it there (`<Seo>`, decision 0149). `others`
+    are the site's feeds and the like, the same on every page (decision 0161)."""
     url = address(page, path, site)
     if page.image:
         made = None
@@ -1110,6 +1243,11 @@ def head(page: Page, path: str, site: Identity, made: Picture | None = None) -> 
         tags.append('<meta name="robots" content="noindex" />')
     tags += [
         f'<link rel="canonical" href="{_attr(url)}" />',
+        *(
+            f'<link rel="alternate" type="{_attr(each.media_type)}" title="{_attr(each.title)}" '
+            f'href="{_attr(absolute(_encoded(each.path), site.url))}" />'
+            for each in others
+        ),
         f'<meta property="og:title" content="{_attr(page.title)}" />',
     ]
     if page.description:
@@ -1201,7 +1339,13 @@ async def entries(db: AsyncSession, routes: Routes, on: frozenset[str]) -> list[
             continue
         for entry in await routes.pages_of(module_id).sitemap(db):
             answers = routes.resolve(entry.path, on)
-            if entry.noindex or answers is None or answers.module != module_id or answers.member:
+            if (
+                entry.noindex
+                or answers is None
+                or answers.module != module_id
+                or answers.member
+                or answers.file
+            ):
                 continue
             found.append((module_id, entry))
     return found
@@ -1294,12 +1438,16 @@ class Preview:
     absolute; its own title, as search shows it (the page's <title> may add the
     site's name); the description and image its page's head tags give, the
     image absolute: the page's own, else one a module made for it, else the
-    site's social card, else None."""
+    site's social card, else None; `image_from` says which, as `Read`'s does. `text`
+    is the thing's own words whole, cleaned, when its page says which they are
+    (`Page.text`, decision 0161)."""
 
     url: str
     title: str
     description: str
     image: str | None
+    image_from: Literal["page", "made", "site"] | None = None
+    text: Html | None = None
 
 
 @dataclass
@@ -1353,7 +1501,7 @@ async def preview(db: AsyncSession, content_type: str, content_id: uuid.UUID) ->
     if doc is None:
         return None
     match = _served.routes.resolve(doc.path, on)
-    if match is None or match.member or match.module != owner:
+    if match is None or match.member or match.file or match.module != owner:
         return None
     found = await _served.routes.pages_of(match.module).page(db, doc.path, match.params)
     if not isinstance(found, Page):
@@ -1366,6 +1514,8 @@ async def preview(db: AsyncSession, content_type: str, content_id: uuid.UUID) ->
         title=doc.title,
         description=found.description,
         image=absolute(image, _site.url) if image else None,
+        image_from=("page" if found.image else "made" if made else "site") if image else None,
+        text=cleaned(found.text) if found.text else None,
     )
 
 
@@ -1406,14 +1556,15 @@ def app_file(root: Path, full_path: str) -> Path | None:
 @dataclass(frozen=True)
 class Looked:
     """Who answers an address, and with what, before it's written out: `page` (its
-    `answer`), `moved` (its `answer`), `home` (the kernel's home page), `file`,
+    `answer`), `moved` (its `answer`), `made` (a file a module makes, its `answer`),
+    `home` (the kernel's home page), `file` (one of the built app's),
     `slash` (the address without its trailing slash answers), `plain` (the app's
     shell, titled `title`, kept out of search: the kernel's own pages, a member's,
     the admin's) or `none`."""
 
-    kind: Literal["page", "moved", "home", "file", "slash", "plain", "none"]
+    kind: Literal["page", "moved", "made", "home", "file", "slash", "plain", "none"]
     owner: str | None = None
-    answer: Page | Moved | None = None
+    answer: Page | Moved | File | None = None
     file: Path | None = None
     title: str = ""
     on: frozenset[str] = frozenset()
@@ -1452,11 +1603,17 @@ async def look(
         return await _went(db, path, switched_on, by)
     if match.member:
         return Looked("plain", match.module, on=switched_on)
-    answer = await routes.pages_of(match.module).page(db, path, match.params)
+    answer: Page | Moved | File | None
+    if match.file:
+        answer = await routes.files_of(match.module).file(db, path, match.params)
+    else:
+        answer = await routes.pages_of(match.module).page(db, path, match.params)
     if answer is None:
         went = await _went(db, path, switched_on, by)
         return went if went.found else replace(went, owner=match.module)
-    kind: Literal["moved", "page"] = "moved" if isinstance(answer, Moved) else "page"
+    kind: Literal["moved", "made", "page"] = (
+        "moved" if isinstance(answer, Moved) else "made" if match.file else "page"
+    )
     return Looked(kind, match.module, answer, on=switched_on)
 
 
@@ -1476,7 +1633,7 @@ class Read:
     """What the site answers a visitor who hasn't signed in, at an address on it.
 
     `kind`: `page`, one of its public pages, with the rest of these fields; `file`,
-    a file of the built app; `closed`, a page of the kernel's, a member's or the
+    a file of the built app or one a module makes; `closed`, a page of the kernel's, a member's or the
     admin's, which opens but holds nothing to read; `moved`, to `to`; `none`, a
     404; `failed`, an address whose page couldn't be made (503 when its rows can't
     be read, else 500)."""
@@ -1562,6 +1719,8 @@ async def read(db: AsyncSession, path: str, *, whole: bool = True) -> Read:
         return Read("moved", 301, to=path.rstrip("/"))
     if found.kind == "file":
         return Read("file", 200)
+    if found.kind == "made":
+        return Read("file", 200, found.owner)
     if found.kind == "plain":
         return Read("closed", 200, found.owner)
     return Read("none", 404, found.owner)

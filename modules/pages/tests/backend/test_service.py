@@ -39,7 +39,7 @@ def _routes() -> server_copy.Routes:
     def module(raw: dict[str, Any], pages: server_copy.Pages) -> Any:
         """What `server_copy.build` reads of an installed module."""
         manifest = SimpleNamespace(raw=raw, name=raw["name"])
-        return SimpleNamespace(id=raw["id"], manifest=manifest, pages=pages)
+        return SimpleNamespace(id=raw["id"], manifest=manifest, pages=pages, files=None)
 
     from pages.server_copy import PAGES as LIVE
 

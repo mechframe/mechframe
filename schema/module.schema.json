@@ -247,6 +247,15 @@
           "uniqueItems": true,
           "description": "Those of `public` that open while the module is off: a person's way out of the site's emails, and nothing else (decision 0159). Each a fixed address, its token in the query; its route in module.web.ts says whileOff."
         },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/[^:]"
+          },
+          "uniqueItems": true,
+          "description": "Optional. The addresses of files the module makes, such as a feed at /feed (decision 0161): fixed segments and :names, the first one fixed. Its server_copy.py's MADE_FILES answers them; none is a page, so none is in `public` or in the web binding."
+        },
         "member": {
           "type": "array",
           "items": {
@@ -312,6 +321,7 @@
           "admin.settings.section",
           "account.section",
           "site.footer",
+          "site.tools",
           "editor.tools",
           "prose.embed",
           "content.share",

@@ -42,6 +42,7 @@ export type {
   SharePartProps,
   SignUpEntry,
   SignUpPartProps,
+  SiteToolEntry,
   SlotName,
   Slots,
 } from "./src/slots/types";
