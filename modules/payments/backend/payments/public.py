@@ -15,7 +15,8 @@ holds (`dev plans/contracts/shop-stock-hold.md`).
 A buyer's bank can take a payment back (`dev plans/contracts/chargebacks.md`,
 decision 0153). A seller hears `payments.dispute.changed` and asks `held`:
 while the bank has the payment, what it bought stays closed, and it opens again
-when that turns False. `waiting`, `answered` and `dispute` read the disputes,
+when that turns False. `lost` tells the ones the bank gave to the buyer from the
+ones it's still deciding, for the words a page uses. `waiting`, `answered` and `dispute` read the disputes,
 `let_go` opens what one holds on a person's word, `answer` puts evidence on it
 in Stripe as a draft and never sends it (`EVIDENCE` names the fields), and `unheard` says which of the three
 notices Stripe doesn't send this site. `disputed_by` is a person's own, for a
@@ -51,6 +52,7 @@ from payments.disputes import (
     disputed_by,
     held,
     let_go,
+    lost,
     unheard,
     waiting,
 )
@@ -103,6 +105,7 @@ __all__ = [
     "held",
     "is_open",
     "let_go",
+    "lost",
     "money",
     "refund",
     "seller",

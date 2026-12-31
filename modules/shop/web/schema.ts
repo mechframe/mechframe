@@ -571,6 +571,8 @@ export interface components {
             refund_asked_at: string | null;
             /** Held At */
             held_at: string | null;
+            /** Lost */
+            lost: boolean;
             /** Refundable */
             refundable: boolean;
         };
@@ -642,6 +644,8 @@ export interface components {
             refund_asked: boolean;
             /** Held */
             held: boolean;
+            /** Lost */
+            lost: boolean;
             /** Total */
             total: number | null;
             /** Currency */

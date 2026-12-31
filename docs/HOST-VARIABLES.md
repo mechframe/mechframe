@@ -389,7 +389,7 @@ A page for each video a site puts out: its YouTube player, date, summary and wha
 
 No host variables of its own.
 
-### `featured` 0.2.10 (experimental)
+### `featured` 0.2.11 (experimental)
 
 Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.
 
@@ -459,7 +459,7 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `payments` 0.1.12 (stable)
+### `payments` 0.1.13 (stable)
 
 Takes money for any module through Stripe's own hosted Checkout, with signed notices, whole refunds and disputes.
 
@@ -537,7 +537,7 @@ Set in the site's admin (Admin → Settings), not on the host. Only Content → 
 | `remind_days` | int | `7` | How many days after the email its reminder goes, 3 to 30 |
 | `per_day` | int | `50` | The most review emails in any 24 hours, 1 to 500 |
 
-### `roster` 0.1.9 (experimental)
+### `roster` 0.1.10 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 
@@ -567,7 +567,7 @@ Set in the site's admin on SEO, not on the host (Admin → Settings can't save t
 | `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
 | `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
 
-### `shop` 0.1.17 (experimental)
+### `shop` 0.1.18 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 

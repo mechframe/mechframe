@@ -41,7 +41,7 @@ Both from `@/kernel`:
 
 ## 3. What it does
 
-- **Every kind at once.** Each kind's first page is asked for together; five of each are shown under its name, with "More songs" when there are more. A kind with nothing in it isn't shown. A chip for each kind looks through one alone, a page at a time, with Load more.
+- **Every kind at once.** Each kind's first page is asked for together; five of each are shown under its name, with "More songs" when there are more. A kind with nothing in it isn't shown. A chip for each kind looks through one alone, a page at a time, with Load more. A kind with nothing in it to choose has no chip either: community's messages never have any, and comments and files have none until a site does. The chips are drawn once that's known, so none goes from under a finger. A place that opens on one kind (`first`) keeps a chip for each it takes.
 - **As it's typed,** once the typing rests for a quarter of a second; Enter looks at once, and never sends the form it stands in. The last answers stay, dimmed, until the new ones come.
 - **A failure is said as one:** one kind that can't be read says so in its own place and leaves the others; a next page that fails keeps the rows there are.
 - **By keyboard and screen reader:** how many were found is said as it changes; the focus stays on the button pressed as it turns to Added; "More songs" hands it to the Songs chip; closing gives it back to what opened the window.
@@ -54,7 +54,7 @@ Both from `@/kernel`:
 | blog | a post's related posts | "Add a post" opens the window; it was a search box in the card |
 | discography | the member a credited name links to | a Choose button on each, for a round radio button |
 | episodes, nutrition-facts, swap-picker | what it's about, or what it is | every kind at once |
-| featured | a player's tracks and videos | files going up have a list of their own over the search, whatever kind is chosen |
+| featured | a player's tracks and videos | files going up have a list of their own over the search, whatever kind is chosen; the upload offered is the one its button named: Upload a track in Add track |
 | roster | the work on a member's page | every kind at once |
 | shop | what a product is about, and what it delivers | every kind at once |
 

@@ -355,10 +355,10 @@
   }
 }
 
-/* Narrower than the board's 390 there's no room for a name between the arrows and Edit: it broke
-   in the middle of its words. The buttons keep the first line, in the order the keyboard takes
-   them, and the name has the whole of the next. */
-@media (max-width: 24rem) {
+/* On a phone there's no room for a name between the arrows and Edit: it broke in the middle of its
+   words. The buttons keep the first line, in the order the keyboard takes them, and the name has
+   the whole of the next (the owner's pick, 2026-12-31). */
+@media (max-width: 600px) {
   .mf-roster-row {
     row-gap: 0.625rem;
   }

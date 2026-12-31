@@ -615,6 +615,40 @@
       "module": "kernel",
       "touches": [],
       "says": "Two things for a site that replaces an older one, both off until used: the new Redirects module can say where an old address went, and OLD_SITE_HOSTS, a new setting on your host, sends the names your site used to have to the one it has now. Nothing changes until one of them is set up."
+    },
+    {
+      "id": "2026-12-31-kernel-item-picker-kinds",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "The admin's window for finding one of the site's things has no button for a kind of thing with nothing in it to choose, such as Messages."
+    },
+    {
+      "id": "2026-12-31-featured-own-upload",
+      "module": "featured",
+      "version": "0.2.11",
+      "touches": ["design"],
+      "says": "Add track offers Upload a track alone, and Add video offers Upload a video alone. Each offered both."
+    },
+    {
+      "id": "2026-12-31-payments-lost",
+      "module": "payments",
+      "version": "0.1.13",
+      "touches": [],
+      "says": "The shop can tell a chargeback you lost from one the bank is still deciding. Nothing about taking money changes."
+    },
+    {
+      "id": "2026-12-31-shop-lost-orders",
+      "module": "shop",
+      "version": "0.1.18",
+      "touches": ["design"],
+      "says": "An order whose chargeback was lost says Chargeback lost, where it went on saying With their bank and On hold. Only the words change: what the buyer can open stays as it was."
+    },
+    {
+      "id": "2026-12-31-roster-names-on-phones",
+      "module": "roster",
+      "version": "0.1.10",
+      "touches": ["design"],
+      "says": "On a phone, each name on the admin's Members page has a line of its own, under its buttons, so a longer one no longer breaks in the middle of a word."
     }
   ]
 }
