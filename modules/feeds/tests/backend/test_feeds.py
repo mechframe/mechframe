@@ -92,6 +92,16 @@ async def test_one_whose_page_is_gone_or_broken_is_left_out_and_makes_room(site:
     assert await site.titles() == [f"Post {n:02}" for n in range(13, 3, -1)]
 
 
+async def test_a_store_that_isnt_open_keeps_nothing_else_out(site: Site) -> None:
+    await site.choose(most=10)
+    for n in range(12):
+        site.add("blog.post", f"Post {n:02}", hours=n)
+    for n in range(40):
+        shut = site.add("shop.product", f"Beat {n:02}", hours=20 + n)
+        site.live[shut] = ("shop.product", site.live[shut][1], None)
+    assert await site.titles() == [f"Post {n:02}" for n in range(11, 1, -1)]
+
+
 async def test_a_database_thats_down_is_said_not_a_feed_with_holes(site: Site) -> None:
     site.add("blog.post", "First", says=OperationalError("SELECT 1", {}, OSError("down")))
     await site.get(status=503)

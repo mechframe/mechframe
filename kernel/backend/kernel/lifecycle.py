@@ -335,32 +335,32 @@ async def kinds(db: AsyncSession) -> list[Kind]:
     return [kind for _, kind in sorted(_kinds.items()) if on is None or kind.module in on]
 
 
-async def newest(db: AsyncSession, types: Iterable[str], *, limit: int) -> list[Live]:
-    """The `limit` things of `types` that went public last, the newest first, of the
-    modules on. A type nobody publishes gives nothing. It's when each first went
-    public: one taken down and put back keeps its place."""
+async def newest(db: AsyncSession, types: Iterable[str], *, each: int) -> list[Live]:
+    """The last `each` things of each of `types` to go public, all together and the
+    newest first, of the modules on. A type nobody publishes gives nothing. It's when
+    each first went public: one taken down and put back keeps its place."""
     asked = set(types)
-    each = []
+    latest = []
     for kind in await kinds(db):
         model = _publishable.get(kind.type)
         if kind.type not in asked or model is None:
             continue
         ident = getattr(model, "id")  # noqa: B009 - the mixin declares no id
-        latest = (
+        of_kind = (
             select(literal(kind.type).label("type"), ident.label("id"), model.published_at)
             .where(visible(model))
             .order_by(model.published_at.desc(), ident)
-            .limit(limit)
+            .limit(each)
             .subquery()
         )
-        each.append(select(latest))
-    if not each:
+        latest.append(select(of_kind))
+    if not latest:
         return []
-    found = union_all(*each).subquery()
+    found = union_all(*latest).subquery()
     rows = await db.execute(
-        select(found.c.type, found.c.id, found.c.published_at)
-        .order_by(found.c.published_at.desc(), found.c.type, found.c.id)
-        .limit(limit)
+        select(found.c.type, found.c.id, found.c.published_at).order_by(
+            found.c.published_at.desc(), found.c.type, found.c.id
+        )
     )
     return [Live(*row) for row in rows]
 

@@ -149,8 +149,10 @@ async def feed(db: AsyncSession, module: str | None = None) -> server_copy.File 
     kinds = [kind for kind in await _in(db, chosen) if module in (None, kind.module)]
     if module is not None and not kinds:
         return None
-    # More than it holds, for the ones whose page turns out not to be there.
-    live = await lifecycle.newest(db, [kind.type for kind in kinds], limit=chosen.most * 3)
+    # More than it holds, for the ones whose page turns out not to be there, and of each
+    # kind, so a store that isn't open yet doesn't keep the rest out. Never all there is:
+    # it's read while somebody waits.
+    live = await lifecycle.newest(db, [kind.type for kind in kinds], each=chosen.most * 3)
     site = await server_copy.identity(db)
     path = PATH if module is None else kinds[0].path
     of = (site, tuple(kinds), tuple(live), chosen.whole, chosen.most)
@@ -199,7 +201,7 @@ async def alternates(db: AsyncSession) -> list[server_copy.Alternate]:
 
 
 async def _newest(db: AsyncSession, kind: _Kind) -> dict[str, Any] | None:
-    for each in await lifecycle.newest(db, [kind.type], limit=3):
+    for each in await lifecycle.newest(db, [kind.type], each=3):
         preview = await _preview(db, each)
         if preview is not None:
             return {"title": preview.title, "url": preview.url, "at": each.published_at.isoformat()}

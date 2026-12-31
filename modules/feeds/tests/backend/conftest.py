@@ -135,15 +135,17 @@ async def site(
                 return [kind for kind in KINDS if kind.module in held.on]
 
             async def newest(
-                db: AsyncSession, types: Iterable[str], *, limit: int
+                db: AsyncSession, types: Iterable[str], *, each: int
             ) -> list[lifecycle.Live]:
-                asked = set(types)
-                found = [
-                    lifecycle.Live(kind, made, at)
-                    for made, (kind, at, _) in held.live.items()
-                    if kind in asked and kind.split(".")[0] in held.on
+                live = [lifecycle.Live(kind, made, at) for made, (kind, at, _) in held.live.items()]
+                live.sort(key=lambda one: one.published_at, reverse=True)
+                return [
+                    one
+                    for at, one in enumerate(live)
+                    if one.type in set(types)
+                    and one.type.split(".")[0] in held.on
+                    and sum(newer.type == one.type for newer in live[:at]) < each
                 ]
-                return sorted(found, key=lambda each: each.published_at, reverse=True)[:limit]
 
             async def says(
                 db: AsyncSession, content_type: str, content_id: uuid.UUID

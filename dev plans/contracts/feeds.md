@@ -42,7 +42,7 @@ One permission, `feeds.feed.manage`, admin's and editor's to start with, by the 
 
 - **Hook 19, `server_copy.py`'s `MADE_FILES`,** a `server_copy.Files`: what a module answers at the addresses its module.json's `routes.files` lists, a file it makes rather than a page. `file(db, path, params)` answers a `File(body, media_type)`, a `Moved` or None; `alternates(db)` names the ones each public page's head tells readers of. Every other address is the kernel's, and `/api/` is closed to crawlers, so a feed had nowhere to be.
 - The kernel sends one with an `ETag`, and a 304 to a reader that has it already. `server_copy.read` answers `file` for it. It's never in the sitemap.
-- **`lifecycle.kinds(db)`** and **`lifecycle.newest(db, types, limit=)`**: what the modules on publish, and what the public may see of it, the newest first.
+- **`lifecycle.kinds(db)`** and **`lifecycle.newest(db, types, each=)`**: what the modules on publish, and the last so many of each kind that the public may see, the newest first.
 - **`Page.text`** and `Preview.text`: the thing's own words whole, without its title or what's around them. blog 0.1.19 gives a post's. `Preview.image_from` says whether a picture is the page's own or the site's, so a feed shows only a thing's own.
 - **In the app,** a link to an address that's a file opens it, where it showed a page not found.
 

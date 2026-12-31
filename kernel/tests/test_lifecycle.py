@@ -281,18 +281,19 @@ async def test_the_newest_of_every_module_on_come_in_one_order(
         await lifecycle.unpublish(db, down)
         await db.commit()
         made.reverse()
-        found = await lifecycle.newest(db, ["songs.song", "notes.note", "other.thing"], limit=4)
+        found = await lifecycle.newest(db, ["songs.song", "notes.note", "other.thing"], each=2)
+        # Two of each, however many the other has.
         assert [(each.type, each.id) for each in found] == made[:4]
         assert found[0].published_at > found[3].published_at
-        songs = await lifecycle.newest(db, ["songs.song"], limit=10)
+        songs = await lifecycle.newest(db, ["songs.song"], each=10)
         assert [each.id for each in songs] == [i for kind, i in made if kind == "songs.song"]
-        assert await lifecycle.newest(db, [], limit=10) == []
+        assert await lifecycle.newest(db, [], each=10) == []
 
         # A module that's off tells of nothing, and its type isn't among the kinds.
         assert [kind.type for kind in await lifecycle.kinds(db)] == ["notes.note", "songs.song"]
         monkeypatch.setattr(lifecycle, "_switches", _On("songs"))
         assert [kind.label for kind in await lifecycle.kinds(db)] == ["Song"]
-        found = await lifecycle.newest(db, ["songs.song", "notes.note"], limit=10)
+        found = await lifecycle.newest(db, ["songs.song", "notes.note"], each=10)
         assert {each.type for each in found} == {"songs.song"}
 
 
