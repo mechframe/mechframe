@@ -14,6 +14,7 @@ export const HERE = `GET ${API}/here`;
 export const TEXT = `GET ${API}/text`;
 export const ID = "11111111-1111-4111-8111-111111111111";
 export const OTHER = "22222222-2222-4222-8222-222222222222";
+export const READ = `GET ${API}/snags/${ID}`;
 export const CHANGE = `PUT ${API}/snags/${ID}`;
 export const REMOVE = `DELETE ${API}/snags/${ID}`;
 

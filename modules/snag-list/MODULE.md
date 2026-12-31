@@ -30,7 +30,7 @@ Staff press what's wrong on the live page and say why. The page, the spot and th
 
 ## What it adds
 
-- **Routes**, under `/api/snag-list/admin`, all for `snag-list.snag.manage`: `GET /snags` (`state`, `cursor`; 50 a page, with all three counts), `POST /snags`, `PUT /snags/{id}` (`words`, `state`, and the `version` it was read at), `DELETE /snags/{id}`, `GET /here` (`path`; a page's open ones, 100 at most) and `GET /text` (what's to fix as text, 200 at most). Refusals: `snag-list.snag_not_found` (404), `snag-list.changed` (409, someone else changed it first) and `snag-list.full` (409, 1,000 open).
+- **Routes**, under `/api/snag-list/admin`, all for `snag-list.snag.manage`: `GET /snags` (`state`, `cursor`; 50 a page, with all three counts), `POST /snags`, `GET /snags/{id}`, `PUT /snags/{id}` (`words`, `state`, and the `version` it was read at), `DELETE /snags/{id}`, `GET /here` (`path`; a page's open ones, 100 at most) and `GET /text` (what's to fix as text, 200 at most). Refusals: `snag-list.snag_not_found` (404), `snag-list.changed` (409, someone else changed it first) and `snag-list.full` (409, 1,000 open).
 - **Table:** `snag_list_snag` (migration `snag_list_0001`, branch `snag-list`).
 - **Permission:** `snag-list.snag.manage`, admin's and editor's to start with.
 - **Job:** `snag-list.tidy` (03:35 UTC): deletes what's been done for 90 days.

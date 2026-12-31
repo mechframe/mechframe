@@ -45,6 +45,9 @@ export const THINGS: Record<Thing, string> = {
   part: "Part of the page",
 };
 
+/** Where the admin's list keeps each. */
+export const STATE_WORDS: Record<State, string> = { fix: "To fix", check: "To check", done: "Done" };
+
 /** A thing and its own words: "Picture “Catalyst”". */
 export const thingWords = ({ thing, says }: Pick<SnagView, "thing" | "says">): string => (says ? `${THINGS[thing]} “${says}”` : THINGS[thing]);
 
@@ -69,6 +72,13 @@ export const askedFor = (hash: string): string | null => /^#snag=([\da-f-]{36})$
 export async function readAgain(queries: QueryClient): Promise<void> {
   await Promise.all([LIST, HERE].map((path) => queries.invalidateQueries({ queryKey: ["get", path] })));
   await new Promise((shown) => setTimeout(shown));
+}
+
+/** One as it stands now; it throws what the server refused. */
+export async function read(id: string): Promise<SnagView> {
+  const { data } = await api.GET(ONE, { params: { path: { snag_id: id } } });
+  if (!data) throw new Error("The site answered without it.");
+  return data;
 }
 
 /** One moved on, or its words changed; it throws what the server refused. */

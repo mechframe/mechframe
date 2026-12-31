@@ -6,18 +6,18 @@ import { useSearchParams } from "react-router";
 
 import { AdminPage, ApiProblem, Attention, Button, Card, Chip, LoadError, Table, TimeAgo, failureWords, useToast, type Column } from "@/kernel";
 
-import { LIST, api, change, count, narrower, readAgain, screenWords, seenAt, themeWords, thingWords, type SnagView, type State } from "../api";
+import { LIST, STATE_WORDS, api, change, count, narrower, readAgain, screenWords, seenAt, themeWords, thingWords, type SnagView, type State } from "../api";
 import { ChangeDialog } from "../components/ChangeDialog";
 import { TextDialog } from "../components/TextDialog";
 import { hideFlag, useFlagHidden } from "../kept";
 import "../snag-list.css";
 
 type Shown = { state: State; label: string; none: string };
-const TO_FIX: Shown = { state: "fix", label: "To fix", none: "Nothing to fix. Open a page of the site and press the flag at its left edge to say what's wrong there." };
+const TO_FIX: Shown = { state: "fix", label: STATE_WORDS.fix, none: "Nothing to fix. Open a page of the site and press the flag at its left edge to say what's wrong there." };
 const STATES: readonly Shown[] = [
   TO_FIX,
-  { state: "check", label: "To check", none: "Nothing to look at. What's marked fixed waits here until somebody has seen it's good." },
-  { state: "done", label: "Done", none: "Nothing done yet. What's done is kept here for 90 days." },
+  { state: "check", label: STATE_WORDS.check, none: "Nothing to look at. What's marked fixed waits here until somebody has seen it's good." },
+  { state: "done", label: STATE_WORDS.done, none: "Nothing done yet. What's done is kept here for 90 days." },
 ];
 
 /** What comes next for one: the state it goes to, the button, and what's said after. */

@@ -35,7 +35,7 @@ Staff look at the live site, press what's wrong and say why. The page, the spot 
 | Route, under `/api/snag-list/admin` | |
 | --- | --- |
 | `GET /snags?state=&cursor=`, `POST /snags` | One state's, 50 a page, with all three counts; one added |
-| `PUT /snags/{id}` `{words, state, version}`, `DELETE /snags/{id}` | Changed or moved; taken off for good |
+| `GET /snags/{id}`, `PUT /snags/{id}` `{words, state, version}`, `DELETE /snags/{id}` | One as it stands now; changed or moved; taken off for good |
 | `GET /here?path=` | A page's open ones, the oldest first, 100 at most |
 | `GET /text` | What's to fix as plain text, 200 at most |
 

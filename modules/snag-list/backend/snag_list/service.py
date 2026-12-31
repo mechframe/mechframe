@@ -91,10 +91,14 @@ async def add(db: AsyncSession, new: SnagNew, *, device: str, by: uuid.UUID) -> 
     return made
 
 
+def _gone() -> Problem:
+    return Problem("snag-list.snag_not_found", 404, "It isn't on the list any more.")
+
+
 async def _held(db: AsyncSession, ident: uuid.UUID) -> Snag:
     row = await db.get(Snag, ident, with_for_update=True, populate_existing=True)
     if row is None:
-        raise Problem("snag-list.snag_not_found", 404, "It isn't on the list any more.")
+        raise _gone()
     return row
 
 
@@ -199,8 +203,16 @@ async def here(db: AsyncSession, path: str) -> dict[str, Any]:
 
 
 async def view(db: AsyncSession, row: Snag) -> dict[str, Any]:
-    [one] = await _views(db, [row])
-    return one
+    [shown] = await _views(db, [row])
+    return shown
+
+
+async def one(db: AsyncSession, ident: uuid.UUID) -> dict[str, Any]:
+    """One as staff see it now: 404 `snag-list.snag_not_found`."""
+    row = await db.get(Snag, ident)
+    if row is None:
+        raise _gone()
+    return await view(db, row)
 
 
 async def _views(db: AsyncSession, rows: Sequence[Snag]) -> list[dict[str, Any]]:

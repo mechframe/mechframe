@@ -37,6 +37,7 @@ async def test_who_may(browser: Browser) -> None:
     asked = (
         ("GET", "/snags", None),
         ("POST", "/snags", NEW),
+        ("GET", f"/snags/{NOBODY}", None),
         ("PUT", f"/snags/{NOBODY}", {"words": "A.", "state": "check", "version": 1}),
         ("DELETE", f"/snags/{NOBODY}", None),
         ("GET", "/here?path=/blog", None),
@@ -56,8 +57,9 @@ async def test_who_may(browser: Browser) -> None:
             "next_cursor": None,
             "counts": {"fix": 0, "check": 0, "done": 0},
         }
-        gone = await staff.http.delete(f"{API}/snags/{NOBODY}")
-        assert (gone.status_code, gone.json()["code"]) == (404, "snag-list.snag_not_found")
+        for method in ("GET", "DELETE"):
+            gone = await staff.http.request(method, f"{API}/snags/{NOBODY}")
+            assert (gone.status_code, gone.json()["code"]) == (404, "snag-list.snag_not_found")
 
 
 async def test_from_said_to_done(browser: Browser) -> None:
@@ -83,6 +85,8 @@ async def test_from_said_to_done(browser: Browser) -> None:
     assert (fixed.status_code, fixed.json()["state"]) == (200, "check")
     late = await browser.http.put(f"{API}/snags/{one['id']}", json=change)
     assert (late.status_code, late.json()["code"]) == (409, "snag-list.changed")
+    now = await browser.http.get(f"{API}/snags/{one['id']}")
+    assert (now.status_code, now.json()) == (200, fixed.json())
     done = await browser.http.put(
         f"{API}/snags/{one['id']}", json={**change, "state": "done", "version": 2}
     )

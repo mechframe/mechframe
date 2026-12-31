@@ -18,9 +18,11 @@ const isBody = (element: Element): boolean => element === document.body || eleme
 
 export const isOurs = (element: Element): boolean => element.closest(`[${OURS}]`) !== null;
 
-/** The thing a press on `element` means: a drawing's shapes are the drawing, and the words or the
-    icon in a link are the link. */
+/** The thing a press on `element` means: what's written in a field is the field, a drawing's shapes
+    are the drawing, and the words or the icon in a link are the link. */
 export function wholeThing(element: Element): Element {
+  const field = element.closest(FIELD);
+  if (field) return field;
   let thing = element;
   for (let drawing = thing.closest("svg"); drawing; drawing = drawing.parentElement?.closest("svg") ?? null) thing = drawing;
   const control = thing.closest(CONTROL);
@@ -69,8 +71,10 @@ function wordsIn(element: Element): string {
   return oneLine(words);
 }
 
-/** A thing's own words, to know it by: what a picture shows, a field's label, else what's written in it. */
+/** A thing's own words, to know it by: what a picture shows, a field's label, else what's written
+    in it; none for a part of what's in a field. */
 export function wordsOf(element: Element): string {
+  if (element.parentElement?.closest(FIELD)) return "";
   const said = oneLine(element.getAttribute("aria-label"));
   if (said) return said;
   if (element instanceof HTMLImageElement) return oneLine(element.alt);

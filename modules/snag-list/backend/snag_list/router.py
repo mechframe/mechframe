@@ -41,6 +41,12 @@ async def add(
     return await service.view(db, made)
 
 
+@router.get("/admin/snags/{snag_id}", response_model=SnagView, dependencies=[_MANAGE])
+async def snag(snag_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """One as it stands now: 404 `snag-list.snag_not_found`."""
+    return await service.one(db, snag_id)
+
+
 @router.put("/admin/snags/{snag_id}", response_model=SnagView)
 async def change(
     snag_id: uuid.UUID,

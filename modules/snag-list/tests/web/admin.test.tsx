@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { askedFor, narrower, plural, screenWords, seenAt, themeWords, thingWords, type SnagView } from "../../web/api";
-import { CHANGE, ID, LIST, OTHER, REMOVE, TEXT, list, ok, one, open, refused } from "./support";
+import { CHANGE, ID, LIST, OTHER, READ, REMOVE, TEXT, list, ok, one, open, refused } from "./support";
 
 const PAGE = "/admin/snags";
 const table = (name = "To fix, newest first") => screen.findByRole("table", { name });
@@ -125,7 +125,7 @@ describe("changing one", () => {
       [LIST]: () => list([one({ words })]),
       [CHANGE]: async (request) => {
         const asked = (await request.json()) as SnagView;
-        if (asked.words === "Mine.") return refused(409, "snag-list.changed", "Someone else changed it meanwhile.");
+        if (asked.words === "Mine.") return refused(409, "snag-list.full", "Not now.");
         words = asked.words;
         return ok(one({ words }));
       },
@@ -138,7 +138,7 @@ describe("changing one", () => {
     expect(await screen.findByText("Say what's wrong.")).toBeVisible();
     await userEvent.type(box, "Mine.");
     await press("Save");
-    expect(await screen.findByText("Someone else changed it meanwhile.")).toBeVisible();
+    expect(await screen.findByText("Not now.")).toBeVisible();
     await userEvent.clear(box);
     await userEvent.type(box, "Cut off on a phone.");
     await press("Save");
@@ -147,6 +147,44 @@ describe("changing one", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
     expect(sent.filter(({ asked }) => asked === CHANGE).at(-1)?.body).toEqual({ words: "Cut off on a phone.", state: "fix", version: 3 });
+  });
+
+  it("says what someone else made of it, keeps what's typed, and saves that over theirs", async () => {
+    let held = one({ words: "Cut off at the top.", state: "check", version: 4 });
+    const sent = open(PAGE, {
+      [LIST]: () => list([one()]),
+      [READ]: () => ok(held),
+      [CHANGE]: async (request) => {
+        const asked = (await request.json()) as SnagView;
+        if (asked.version !== held.version) return refused(409, "snag-list.changed", "Someone changed it since.");
+        held = one({ ...asked, version: held.version + 1 });
+        return ok(held);
+      },
+    });
+    await press("Change it: It's cut off.");
+    const box = await screen.findByRole("textbox", { name: "What's wrong?" });
+    await userEvent.type(box, " On a phone.");
+    await press("Save");
+    expect(await screen.findByText("Someone changed it since. Save again to put your words in place of theirs.")).toBeVisible();
+    expect(screen.getByText("Now, under To check: “Cut off at the top.”")).toBeVisible();
+    expect(box).toHaveValue("It's cut off. On a phone.");
+    await press("Save");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    // It stays where they moved it.
+    expect(sent.filter(({ asked }) => asked === CHANGE).at(-1)?.body).toEqual({ words: "It's cut off. On a phone.", state: "check", version: 4 });
+  });
+
+  it("says it's gone when someone took it off meanwhile", async () => {
+    open(PAGE, {
+      [LIST]: list([one()]),
+      [READ]: refused(404, "snag-list.snag_not_found", "It isn't on the list any more."),
+      [CHANGE]: refused(409, "snag-list.changed", "Someone changed it since."),
+    });
+    await press("Change it: It's cut off.");
+    await press("Save");
+    expect(await screen.findByText("It isn't on the list any more.")).toBeVisible();
   });
 
   it("takes one off for good, once asked twice", async () => {

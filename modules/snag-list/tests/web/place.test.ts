@@ -148,6 +148,21 @@ describe("a selector", () => {
 });
 
 describe("where it is", () => {
+  it("is the whole field for what's written in one, and never those words", () => {
+    at("#main").insertAdjacentHTML(
+      "beforeend",
+      `<div id="letter" contenteditable="true" aria-label="Your message"><p id="draft">Being <b id="bold">written</b></p><a id="linked" href="/x">Private</a></div>
+       <div id="bare-editor" contenteditable><h2 id="titled">Not for you</h2></div><select id="choice"><option id="picked">Mine</option></select>`,
+    );
+    for (const inside of ["#draft", "#bold", "#linked"]) expect(wholeThing(at(inside))).toBe(at("#letter"));
+    expect(wholeThing(at("#titled"))).toBe(at("#bare-editor"));
+    expect(wholeThing(at("#picked"))).toBe(at("#choice"));
+    expect([thingOf(at("#letter")), wordsOf(at("#letter"))]).toEqual(["field", "Your message"]);
+    expect(wordsOf(at("#bare-editor"))).toBe("");
+    // Asked of a part itself, it still says nothing.
+    for (const inside of ["#draft", "#bold", "#linked", "#titled", "#picked"]) expect(wordsOf(at(inside))).toBe("");
+  });
+
   it("is kept as a share of the thing", () => {
     box(at("#cover"), [100, 50, 200, 100]);
     expect(within(at("#cover"), 150, 125)).toEqual({ at_x: 0.25, at_y: 0.75 });
