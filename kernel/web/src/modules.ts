@@ -76,7 +76,7 @@ function checkRoutes(definition: ModuleDefinition): void {
       if (level === "admin" && !route.permission) {
         throw new Error(`${definition.id}'s admin route ${route.path} must name a permission.`);
       }
-      if (route.whileOff && (level !== "public" || route.path.includes(":"))) {
+      if (route.whileOff && (level !== "public" || /[:*?]/.test(route.path))) {
         throw new Error(`${definition.id}'s ${route.path} can't open while the module is off: whileOff is for a public page at a fixed address.`);
       }
       if (route.permission !== undefined && !isPermission(route.permission)) {

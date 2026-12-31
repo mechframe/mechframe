@@ -3,6 +3,7 @@
 ## 0.1.2
 
 - Changed: the day the work was done offers Today and Yesterday, and says its weekday (the kit's `DatePicker`, decision 0158).
+- Fixed: a customer who got the reminder before their first email could go is still counted as asked when that first email is dropped, so nobody asks them again within 180 days.
 - **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.31` or later, so upgrade the kernel first.
 
 ## 0.1.1

@@ -31,8 +31,11 @@ import { Home, NotFound, Pending, Unreachable } from "./pages/KernelPages";
 import { RouteError } from "./RouteError";
 import { SCREENS } from "./screens";
 
-/** A page at `/`: its module's, whether it's a member page, behind sign-in, and whether it runs full bleed. */
-type Owned = { module: string; page: ComponentType; member: boolean; bleed: boolean };
+/**
+ * A page at `/`: its module's, whether it's a member page, behind sign-in, whether it runs full bleed, and
+ * whether it's a way out of the site's emails, open while its module is off (decision 0159).
+ */
+type Owned = { module: string; page: ComponentType; member: boolean; bleed: boolean; whileOff: boolean };
 
 /**
  * A module's page waits for its switch, says so if the switch can't be read,
@@ -75,7 +78,7 @@ function HomeRoute({ owners }: { owners: readonly Owned[] }) {
   if (first.module === SITE) return <Owner owner={first} />;
   if (found.status === "loading") return null;
   if (found.status === "failed") return <Unreachable problem={found.problem} retry={found.retry} />;
-  const owner = owners.find((each) => found.value.has(each.module));
+  const owner = owners.find((each) => each.whileOff || found.value.has(each.module));
   return owner ? <Owner owner={owner} /> : <Home />;
 }
 
@@ -150,6 +153,7 @@ export function buildRoutes(given: readonly ModuleDefinition[], on?: ReadonlySet
             page: lazyPart(route.lazy),
             member: access === "member",
             bleed: route.bleed === true,
+            whileOff: route.whileOff === true,
           }),
         ),
     ),

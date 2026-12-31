@@ -128,10 +128,22 @@ describe("the public pages", () => {
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
   });
 
+  it("open a way out at / too while its module is off, as the server does (CodeRabbit on #374)", async () => {
+    const home = (id: string, name: string, whileOff: boolean) =>
+      defineModule({ id, routes: { public: [{ path: "/", lazy: pageSaying(name), whileOff }], member: [], admin: [] } });
+    const { unmount } = renderApp({ path: "/", modules: [home("news", "Stop these emails", true)], on: [] });
+    expect(await screen.findByRole("heading", { name: "Stop these emails" })).toBeInTheDocument();
+    unmount();
+    renderApp({ path: "/", modules: [home("news", "The news", false)], on: [] });
+    expect(await screen.findByRole("heading", { name: "Test Site" })).toBeInTheDocument();
+  });
+
   it("refuse whileOff on a page with no fixed address, or that isn't public", () => {
     const page = (path: string) => ({ path, lazy: pageSaying("Stop"), whileOff: true });
     const routes = { public: [], member: [], admin: [] };
-    expect(() => defineModule({ id: "news", routes: { ...routes, public: [page("/news/:token")] } })).toThrow(/a public page at a fixed address/);
+    for (const path of ["/news/:token", "/news/*", "/news/stop?"]) {
+      expect(() => defineModule({ id: "news", routes: { ...routes, public: [page(path)] } })).toThrow(/a public page at a fixed address/);
+    }
     expect(() => defineModule({ id: "news", routes: { ...routes, member: [page("/news/stop")] } })).toThrow(/a public page at a fixed address/);
   });
 

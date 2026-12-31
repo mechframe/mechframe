@@ -370,6 +370,47 @@ async def test_a_notice_turned_off_while_it_waits_never_goes(build: Build, left:
         assert said == "They turned these emails off after this one was asked for."
 
 
+@pytest.mark.parametrize("left", [True, False])
+async def test_a_waiting_notice_asks_its_own_account_after_the_address_changes_hands(
+    build: Build, left: bool
+) -> None:
+    """The choice is the account's, not the address's: by the time the notice goes, the
+    person may have another address, and somebody else may have theirs."""
+    mailer, hears = Mailer(), Hears()
+    app = build(Look(), mailer, hears)
+    person, to = await _person(app)
+    async with app.state.database.sessions() as db:
+        await notifications.notify(db, person, "mails.reply", {})
+        await db.commit()
+        anew = f"moved.{uuid.uuid4().hex[:10]}@site.test"
+        await db.execute(
+            update(User).where(User.id == person).values(email=anew, email_normal=anew)
+        )
+        await db.commit()
+        next_one = User(email=to, email_normal=to, status="active", email_verified_at=clock.now())
+        db.add(next_one)
+        await db.commit()
+        off = person if left else next_one.id
+        await notifications.unsubscribe(db, notifications.unsubscribe_token(off, "mails.reply"))
+    await app.state.worker.run_due()
+    assert mailer.sent == ([] if left else [to])
+    [(message, ended)] = hears.over
+    assert ended.state == ("skipped" if left else "sent")
+    assert type(message) is Message  # a watch never hears whose account it is
+
+
+async def test_a_notice_queued_before_this_build_is_asked_by_its_address(build: Build) -> None:
+    mailer = Mailer()
+    app = build(Look(), mailer)
+    person, to = await _person(app)
+    async with app.state.database.sessions() as db:
+        await email.queue_message(db, to, "A reply", "Somebody replied.", kind="mails.reply")
+        await db.commit()
+        await notifications.unsubscribe(db, notifications.unsubscribe_token(person, "mails.reply"))
+    await app.state.worker.run_due()
+    assert mailer.sent == []
+
+
 @pytest.mark.parametrize(
     ("kind", "look", "said"),
     [

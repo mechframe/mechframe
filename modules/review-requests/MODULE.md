@@ -91,6 +91,7 @@ It's the request staff would have added, in the caller's transaction, under the 
 
 ## Known limits
 
+- Switch review requests off on its own page a few minutes before switching the whole module off on Features. An email dropped while the module is off can't be written down: its customer shows as asked, though nothing went, and isn't asked again for 180 days. With the reminder on, they still get that one if both are switched on again before its day.
 - Somebody has to add each customer until a module that knows when work is done calls `ask`. A file of past customers can't be added, on purpose.
 - `send_hour` is UTC's, since a site has no time zone of its own, so the hour moves by one when the clocks change.
 - It can't tell who left a review, and doesn't read reviews back from Google.
