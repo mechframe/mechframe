@@ -173,6 +173,8 @@ test("a file still going up goes on when Downloads is left, and closing its tab 
   await page.getByRole("button", { name: "Add a file" }).click();
   const adding = page.getByRole("dialog", { name: "Add a file" });
   await adding.getByLabel("File").setInputFiles({ name: "going-up.wav", mimeType: "audio/wav", buffer: randomBytes(4096) });
+  // The file's name keeps the box's own gap, with no paragraph margins of the browser's on top.
+  await expect(adding.getByText(/^going-up\.wav, /)).toHaveCSS("margin", "0px");
   await adding.getByLabel("Title").fill(title);
   await adding.getByRole("button", { name: "Add the file" }).click();
   await expect.poll(() => waiting.length, { timeout: 60_000 }).toBe(1);

@@ -649,6 +649,20 @@
       "version": "0.1.10",
       "touches": ["design"],
       "says": "On a phone, each name on the admin's Members page has a line of its own, under its buttons, so a longer one no longer breaks in the middle of a word."
+    },
+    {
+      "id": "2026-12-31-community-channel-dots",
+      "module": "community",
+      "version": "0.4.10",
+      "touches": ["design"],
+      "says": "On a phone, the dots each channel is dragged by, on the admin's Channels page, stand as far in from the edge as they do on a computer."
+    },
+    {
+      "id": "2026-12-31-downloads-chosen-file",
+      "module": "downloads",
+      "version": "0.1.15",
+      "touches": ["design"],
+      "says": "In Add a file, the name of the file you chose has no extra space over and under it."
     }
   ]
 }

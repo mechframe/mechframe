@@ -300,7 +300,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.9 (stable)
+### `community` 0.4.10 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -362,7 +362,7 @@ A site's guides: Markdown files kept with its code, drawn at /docs with a side m
 
 No host variables of its own.
 
-### `downloads` 0.1.14 (experimental)
+### `downloads` 0.1.15 (experimental)
 
 Private files bought through shop or granted, downloaded by short signed links, a few times each.
 

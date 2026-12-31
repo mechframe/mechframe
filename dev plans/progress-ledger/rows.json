@@ -1032,7 +1032,7 @@
    "step": "sort-list",
    "status": "done",
    "status_label": "Done",
-   "prs": "#376",
+   "prs": "#376 #381",
    "decisions": "0156",
    "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/sort-list.md): rows put in order by finger, mouse or keyboard. The four lists modules had built are gone, and a phone can drag them. On no site yet"
   },
@@ -1046,7 +1046,7 @@
    "step": "upload-box",
    "status": "done",
    "status_label": "Done",
-   "prs": "#376",
+   "prs": "#376 #381",
    "decisions": "0157",
    "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/upload-box.md): files dropped, pasted or photographed, and one bar for how far each has got. The four bars modules had built are gone. On no site yet"
   },

@@ -1994,6 +1994,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       expect.soft(await styleOf(first.getByText("The collective only"), ["font-size", "color"]), at).toEqual({ "font-size": "13px", color: tokens.text });
       expect.soft(await styleOf(rows.nth(1).getByText("Chat", { exact: true }), ["font-size"]), at).toEqual({ "font-size": "13px" });
       expect.soft(await styleOf(pick, ["padding-top", "padding-right"]), at).toEqual({ "padding-top": "14px", "padding-right": "16px" });
+      // The dots are 14px in from the edge at every width: the kit draws a phone's grip over the gaps beside it.
+      const { row: rowBox, dots } = await boxesOf(page, { row: first, dots: first.locator(".mf-sort-grip svg") });
+      expect.soft(dots.x - rowBox.x, at).toBeCloseTo(14, 0);
 
       // CA1: the list and the settings at left, "Edit channel" a card at right, always shown,
       // editing the chosen row; one column on a phone.
