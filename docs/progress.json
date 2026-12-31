@@ -246,7 +246,7 @@
         {"name": "seo", "status": "done", "prs": [366], "decisions": ["0149"], "note": "Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet"},
         {"name": "link-check", "status": "done", "prs": [373], "decisions": ["0150"], "note": "Rated Must by the owner, 2026-12-29 (dev plans/contracts/link-check.md): the links that go nowhere, the pictures that won't load and the videos and songs that stopped playing, which pages they're on and what puts each right. With it, the kernel's guard for asking an address a person typed. On no site yet"},
         {"name": "site-remote", "status": "todo"},
-        {"name": "feeds", "status": "todo"},
+        {"name": "feeds", "status": "done", "prs": [378], "decisions": ["0161"], "note": "Rated Must by the owner, 2026-12-30, and picked to be built next, 2026-12-31 (dev plans/contracts/feeds.md): what's new on the site as RSS, everything at /feed and one feed for each module that publishes, with nothing for them to write; a switch for each kind, and a post whole or its description alone. With it, hook 19, a file a module makes at an address of its own. On no site yet"},
         {"name": "content-collector", "status": "todo"},
         {"name": "phone-app", "status": "todo"},
         {"name": "glossary", "status": "todo"}

@@ -374,7 +374,7 @@ def assemble(
     audit.install((module.id for module in installed), keep_days=config.audit_keep_days)
     notifications.install(kinds)
     moderation.install(reportable)
-    lifecycle.install(publishable)
+    lifecycle.install(publishable, lifecycle.build_kinds(installed), registry)
     taxonomy.install(vocabularies)
     search.install(sources, language=config.search_language)
     refs.install(referable, registry, pointers=pointing, pages=people)

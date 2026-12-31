@@ -28,7 +28,8 @@ of what staff write, and a trash for what they delete. `outside` (decision 0150)
 asking an address a person typed, and only when it's on the public internet.
 Hook 16 (decision 0153): `proof`, what the modules can show of a sale when a
 buyer's bank asks. Hook 17 (decision 0154): `server_copy.Finder`, where an
-address the site doesn't have went.
+address the site doesn't have went. Hook 19 (decision 0161): `server_copy.Files`,
+a file a module makes, such as a feed.
 """
 
 from kernel import (

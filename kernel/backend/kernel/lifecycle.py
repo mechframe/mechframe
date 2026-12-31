@@ -29,6 +29,10 @@ part declares neither and loses nothing.
   schedule; its pages stay 404 while it's off.
 - `visible(Model)` is the one WHERE for what the public sees: the API's
   reads, the server copy and the sitemap.
+- `kinds(db)` and `newest(db, types, limit=)` (decision 0161) are for a module that
+  tells of whatever is new, whoever's it is, such as `feeds`: what the modules on
+  publish, and which of it went live last. What each one is, its search source and
+  its page say (`server_copy.preview`).
 
 **The table** gets `status` (`draft`, `scheduled` or `published`),
 `publish_at` and `published_at`, the CHECK `ck_<table>_lifecycle` (a known
@@ -48,10 +52,22 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
-from sqlalchemy import CheckConstraint, Column, DateTime, Index, String, inspect, select, text
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    Index,
+    String,
+    inspect,
+    literal,
+    select,
+    text,
+    union_all,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 from sqlalchemy.sql.elements import ColumnElement
@@ -257,14 +273,96 @@ def build(installed: Iterable[InstalledModule]) -> dict[str, type[Publishable]]:
     return found
 
 
+@dataclass(frozen=True)
+class Kind:
+    """A type of content a module publishes, and what each is called."""
+
+    #: "blog.post", and "Post".
+    type: str
+    label: str
+    #: "blog", and "Blog".
+    module: str
+    module_name: str
+
+
+@dataclass(frozen=True)
+class Live:
+    """One thing the public may see, and when it first went public."""
+
+    type: str
+    id: uuid.UUID
+    published_at: datetime
+
+
+class _Switches(Protocol):
+    async def on(self, db: AsyncSession, *, fresh: bool = False) -> frozenset[str]: ...
+
+
+def build_kinds(installed: Iterable[InstalledModule]) -> dict[str, Kind]:
+    """What each publishable type is called, by type, as its manifest says."""
+    return {
+        str(entry["key"]): Kind(
+            str(entry["key"]), str(entry["label"]), module.id, module.manifest.name
+        )
+        for module in installed
+        for entry in module.manifest.raw.get("content_types") or []
+        if entry.get("lifecycle") is True
+    }
+
+
 _publishable: dict[str, type[Publishable]] = {}
+_kinds: dict[str, Kind] = {}
+_switches: _Switches | None = None
 
 
-def install(publishable: Mapping[str, type[Publishable]]) -> None:
-    """Sets the types the publishing job reads: `create_app` and
-    `create_worker` call it."""
-    global _publishable
+def install(
+    publishable: Mapping[str, type[Publishable]],
+    kinds: Mapping[str, Kind] | None = None,
+    switches: _Switches | None = None,
+) -> None:
+    """Sets the types the publishing job reads, what each is called, and the modules'
+    switches: `create_app` and `create_worker` call it. Without switches, every
+    module counts as on."""
+    global _publishable, _kinds, _switches
     _publishable = dict(publishable)
+    _kinds = dict(kinds or {})
+    _switches = switches
+
+
+async def kinds(db: AsyncSession) -> list[Kind]:
+    """What the modules on publish, by type."""
+    on = None if _switches is None else await _switches.on(db)
+    return [kind for _, kind in sorted(_kinds.items()) if on is None or kind.module in on]
+
+
+async def newest(db: AsyncSession, types: Iterable[str], *, limit: int) -> list[Live]:
+    """The `limit` things of `types` that went public last, the newest first, of the
+    modules on. A type nobody publishes gives nothing. It's when each first went
+    public: one taken down and put back keeps its place."""
+    asked = set(types)
+    each = []
+    for kind in await kinds(db):
+        model = _publishable.get(kind.type)
+        if kind.type not in asked or model is None:
+            continue
+        ident = getattr(model, "id")  # noqa: B009 - the mixin declares no id
+        latest = (
+            select(literal(kind.type).label("type"), ident.label("id"), model.published_at)
+            .where(visible(model))
+            .order_by(model.published_at.desc(), ident)
+            .limit(limit)
+            .subquery()
+        )
+        each.append(select(latest))
+    if not each:
+        return []
+    found = union_all(*each).subquery()
+    rows = await db.execute(
+        select(found.c.type, found.c.id, found.c.published_at)
+        .order_by(found.c.published_at.desc(), found.c.type, found.c.id)
+        .limit(limit)
+    )
+    return [Live(*row) for row in rows]
 
 
 def model_of(content_type: str) -> type[Publishable] | None:

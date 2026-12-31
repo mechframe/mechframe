@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 21 | 2 | 0 | 140 | 0 | 3 | █░░░░░░░░░ 12% (21 of 166) |
-| Everything | 79 | 2 | 1 | 141 | 0 | 5 | ███░░░░░░░ 34% (79 of 228) |
+| After v1.0 | 22 | 2 | 0 | 139 | 0 | 3 | █░░░░░░░░░ 13% (22 of 166) |
+| Everything | 80 | 2 | 1 | 140 | 0 | 5 | ███░░░░░░░ 35% (80 of 228) |
 
 ## MechFrame v1.0
 
@@ -209,7 +209,7 @@ docs/plans/module-roadmap.md
 | bracket | To do |  |  |  |
 | print-view | To do |  |  |  |
 
-### Wave 1: foundations every site uses · 3 of 23 done
+### Wave 1: foundations every site uses · 4 of 23 done
 
 docs/plans/module-roadmap.md
 
@@ -234,7 +234,7 @@ docs/plans/module-roadmap.md
 | seo | Done | [#366](https://github.com/mechframe/mechframe/pull/366) | [0149](decisions/0149-seo-module.md) | Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet |
 | link-check | Done | [#373](https://github.com/mechframe/mechframe/pull/373) | [0150](decisions/0150-outside-addresses-and-link-check.md) | Rated Must by the owner, 2026-12-29 (dev plans/contracts/link-check.md): the links that go nowhere, the pictures that won't load and the videos and songs that stopped playing, which pages they're on and what puts each right. With it, the kernel's guard for asking an address a person typed. On no site yet |
 | site-remote | To do |  |  |  |
-| feeds | To do |  |  |  |
+| feeds | Done | [#378](https://github.com/mechframe/mechframe/pull/378) | [0161](decisions/0161-feeds.md) | Rated Must by the owner, 2026-12-30, and picked to be built next, 2026-12-31 (dev plans/contracts/feeds.md): what's new on the site as RSS, everything at /feed and one feed for each module that publishes, with nothing for them to write; a switch for each kind, and a post whole or its description alone. With it, hook 19, a file a module makes at an address of its own. On no site yet |
 | content-collector | To do |  |  |  |
 | phone-app | To do |  |  |  |
 | glossary | To do |  |  |  |

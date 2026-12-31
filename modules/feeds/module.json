@@ -1,0 +1,96 @@
+{
+  "id": "feeds",
+  "name": "Feeds",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "content",
+  "summary": "What's new on the site as RSS, for people who follow sites in a reader: all of it, and one feed for each module.",
+  "use_when": [
+    "The site publishes posts, episodes, releases or anything else that goes live over time",
+    "It replaces a WordPress site, whose readers already ask for /feed",
+    "What's new should turn up somewhere else by itself: a Slack channel, a reader, an automation"
+  ],
+  "avoid_when": [
+    "Nothing on the site goes live over time",
+    "You want a podcast on Apple or Spotify: that's podcast, which makes a feed of its own",
+    "You want to email people what's new: that's campaigns"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.35",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "feeds.feed.manage",
+      "description": "Choose what's in the site's feeds",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "left_out",
+      "type": "json",
+      "default": [
+        "pages.page"
+      ],
+      "secret": false,
+      "description": "The kinds of things that are in no feed; changed on Feeds alone"
+    },
+    {
+      "key": "whole",
+      "type": "bool",
+      "default": true,
+      "secret": false,
+      "description": "Whether a post's whole text is in the feeds; changed on Feeds alone"
+    },
+    {
+      "key": "most",
+      "type": "int",
+      "default": 20,
+      "secret": false,
+      "description": "How many things a feed holds, 10 to 50; changed on Feeds alone"
+    }
+  ],
+  "env": [],
+  "routes": {
+    "api": "/api/feeds",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/feeds"
+    ],
+    "files": [
+      "/feed",
+      "/feed/:module"
+    ]
+  },
+  "tables": [],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (dev plans/contracts/feeds.md, 2026-12-31)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

@@ -225,6 +225,91 @@ async def test_a_row_that_isnt_publishable_is_refused(notes: Database) -> None:
             await lifecycle.publish(db, Plain())  # type: ignore[arg-type]
 
 
+# --- what's new, whoever publishes it (decision 0161) ----------------------------------
+
+
+class Song(lifecycle.Publishable, _Base):
+    """Another module's type, its id under another name of its own."""
+
+    __tablename__ = "lifecycle_test_song"
+    __content_type__ = "songs.song"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+
+
+class _On:
+    """The modules' switches, as the registry answers them."""
+
+    def __init__(self, *modules: str) -> None:
+        self.modules = frozenset(modules)
+
+    async def on(self, db: AsyncSession, *, fresh: bool = False) -> frozenset[str]:
+        return self.modules
+
+
+_KINDS = {
+    "notes.note": lifecycle.Kind("notes.note", "Note", "notes", "Notes"),
+    "songs.song": lifecycle.Kind("songs.song", "Song", "songs", "Songs"),
+}
+
+
+def _both(monkeypatch: pytest.MonkeyPatch, *on: str) -> None:
+    monkeypatch.setattr(lifecycle, "_publishable", {"notes.note": Note, "songs.song": Song})
+    monkeypatch.setattr(lifecycle, "_kinds", _KINDS)
+    monkeypatch.setattr(lifecycle, "_switches", _On(*on))
+
+
+@pytest.mark.db
+async def test_the_newest_of_every_module_on_come_in_one_order(
+    notes: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _both(monkeypatch, "notes", "songs")
+    async with notes.sessions() as db:
+        made: list[tuple[str, uuid.UUID]] = []
+        for hours in range(5):
+            clock.advance(3600)
+            row = Note() if hours % 2 else Song()
+            db.add(row)
+            await db.flush()
+            await lifecycle.publish(db, row)
+            made.append((row.__content_type__, row.id))
+        db.add(Note())  # a draft
+        down = Song()
+        db.add(down)
+        await db.flush()
+        await lifecycle.publish(db, down)
+        await lifecycle.unpublish(db, down)
+        await db.commit()
+        made.reverse()
+        found = await lifecycle.newest(db, ["songs.song", "notes.note", "other.thing"], limit=4)
+        assert [(each.type, each.id) for each in found] == made[:4]
+        assert found[0].published_at > found[3].published_at
+        songs = await lifecycle.newest(db, ["songs.song"], limit=10)
+        assert [each.id for each in songs] == [i for kind, i in made if kind == "songs.song"]
+        assert await lifecycle.newest(db, [], limit=10) == []
+
+        # A module that's off tells of nothing, and its type isn't among the kinds.
+        assert [kind.type for kind in await lifecycle.kinds(db)] == ["notes.note", "songs.song"]
+        monkeypatch.setattr(lifecycle, "_switches", _On("songs"))
+        assert [kind.label for kind in await lifecycle.kinds(db)] == ["Song"]
+        found = await lifecycle.newest(db, ["songs.song", "notes.note"], limit=10)
+        assert {each.type for each in found} == {"songs.song"}
+
+
+def test_each_kind_is_called_what_its_manifest_says() -> None:
+    notes = InstalledModule(
+        _typed(
+            "notes",
+            {"key": "notes.note", "label": "Note", "lifecycle": True},
+            {"key": "notes.plain", "label": "Plain"},
+        ),
+        publishable=(Note,),
+    )
+    assert lifecycle.build_kinds([notes, InstalledModule(manifest("other"))]) == {
+        "notes.note": lifecycle.Kind("notes.note", "Note", "notes", notes.manifest.name)
+    }
+
+
 # --- the publishing job ---------------------------------------------------------------
 
 

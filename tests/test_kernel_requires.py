@@ -98,6 +98,15 @@ def _says_when_a_ref_changed(code: str) -> bool:
     return bool(re.search(r"\b(?:\w+_)?ref\.changed\b", code))
 
 
+def _gives_its_words(code: str) -> bool:
+    """Whether the code gives a `server_copy.Page` its `text` (decision 0161)."""
+    for call in re.finditer(r"\bserver_copy\.Page\(", code):
+        given, _ = _arguments(code, call.end())
+        if any(re.match(r"\s*(?:#[^\n]*\n\s*)*text\s*=", each) for each in given):
+            return True
+    return False
+
+
 def _names_an_email(code: str) -> bool:
     """Whether the code gives an email its `kind`, or a template its `label` or
     `lasts` (decision 0128): each is a word another call may take too."""
@@ -256,6 +265,16 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
             r"|\bMoved\([^\n]*\baway="
         ),
     },
+    "0.1.0-dev.35": {
+        "decision 0161, a file a module makes": (
+            r"\bMADE_FILES\b|\bserver_copy\.(Files|File|Alternate)\b"
+        ),
+        "decision 0161, what's new whoever publishes it": r"\blifecycle\.(kinds|newest|Kind|Live)\b",
+        "decision 0161, a page's own words": _gives_its_words,
+        "decision 0161, a preview's words and where its picture is from": (
+            r"\bpreview\.(text|image_from)\b"
+        ),
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -282,6 +301,7 @@ BEFORE = {
     "0.1.0-dev.31": "0.1.0-dev.30",
     "0.1.0-dev.32": "0.1.0-dev.31",
     "0.1.0-dev.33": "0.1.0-dev.32",
+    "0.1.0-dev.35": "0.1.0-dev.34",
 }
 
 
@@ -506,3 +526,15 @@ def test_an_attention_with_a_button_is_found_by_its_own_tag(code: str, presses: 
 )
 def test_an_email_named_for_staff_is_found(code: str, names: bool) -> None:
     assert _names_an_email(code) is names
+
+
+@pytest.mark.parametrize(
+    ("code", "gives"),
+    [
+        ("server_copy.Page(title, words,\n    # Its own.\n    text=body,\n)", True),
+        ("server_copy.Page(title, p(text=body), image=text)", False),
+        ("Item(title, text=body)", False),
+    ],
+)
+def test_a_page_that_gives_its_own_words_is_found(code: str, gives: bool) -> None:
+    assert _gives_its_words(code) is gives

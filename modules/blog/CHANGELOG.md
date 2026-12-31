@@ -1,5 +1,10 @@
 # Changelog: blog
 
+## 0.1.19
+
+- Added: a post's page says which of its words are the post's own (`server_copy.Page`'s `text`, decision 0161), so a site with `feeds` gives them whole to people who follow it in a reader. The page itself is the same.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.35` or later, so upgrade the kernel first.
+
 ## 0.1.18
 
 - Changed: **Add a post** in Related posts opens the kit's window (`ItemPicker`, decision 0155), which looks as it's typed. It was a search box in the card itself. A post is never offered to itself, and one that's in says Added.
