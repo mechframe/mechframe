@@ -8,7 +8,9 @@ One short email asking a customer for a review a few days after the work is done
 
 **Off until the owner says so.** The switch is on the module's own page, needs a permission only the owner's role holds, and can't be reached from the Settings form or by saving settings through the API. It can't be switched on without a review link, a postal address and mail that goes out. The question before it says how many people will be emailed.
 
-**Nobody is emailed by surprise.** Customers can be added while it's off. One whose day passes before it's on is held, and a person decides: Ask now, Ask them all, or Remove. The same goes for a day that passed while the site's mail or worker was down, and for everyone still waiting after a restore, which also switches it off.
+**Nobody is emailed by surprise.** Customers can be added while it's off. One whose day passes before it's on is held, and a person decides: Ask now, Ask them all, or Remove. The same goes for a day that passed more than three days ago while the site's mail or worker was down (up to three days late still goes by itself), and for everyone still waiting after a restore, which also switches it off.
+
+**Off means off** (0.1.1). An email still in the site's mail queue when the owner switches it off isn't sent, and that customer is held, to be asked later. A reminder is let go.
 
 **Everyone gets the same email.** Nobody is asked first how it went, and there's nowhere to write down who was unhappy. Google takes down reviews asked for only from happy customers, and the FTC says asking only them can break US law. A Yelp link is refused, since Yelp marks a business down for asking.
 
@@ -61,14 +63,14 @@ No variables of its own. The site's mail variables are the kernel's, and the sit
 
 ## Install notes
 
-`mechframe add review-requests`, migrate, deploy. Nothing goes out. It needs the kernel at `0.1.0-dev.15`.
+`mechframe add review-requests`, migrate, deploy. Nothing goes out. It needs the kernel at `0.1.0-dev.27`.
 
 1. In Settings › Review requests, paste the Google link: signed in to Google with the business's account, search for the business, then Read reviews, then Get more reviews.
 2. Fill in the postal address, and read the email's words. Leave out anything given in return for a review, and don't ask for a good one.
 3. On Content › Review requests, The email, press Send me a test.
 4. The owner switches it on.
 
-Say in the site's privacy page that customers' names and addresses are kept for this, for up to 24 months.
+Say in the site's privacy page that customers' names and addresses are kept for this: for 24 months after they're asked, or after the day they were due to be, if nobody ever asked them. The address of anyone on the Don't ask list is kept for good, so they're never asked again.
 
 ## Extension points
 
@@ -93,11 +95,11 @@ It's the request staff would have added, in the caller's transaction, under the 
 - `send_hour` is UTC's, since a site has no time zone of its own, so the hour moves by one when the clocks change.
 - It can't tell who left a review, and doesn't read reviews back from Google.
 - The reminder's words are fixed in the code. Only the first email's are yours to change.
-- A Stop link works while the module is on, whether or not its sending is. To end review requests, switch the sending off, and leave the module on for 30 days after the last email: US law wants the way out to work that long, and with the module off every one of its links answers 404.
-- Stop drops everything still to come, but not an email already handed to the site's mail queue. That's seconds, or a few tries longer while the mail provider is down.
+- Stop always works: the link, its page and a mail app's one click answer while the module is switched off (0.1.1, decision 0159), and an email still in the mail queue is dropped. Only taking the module out of the site's code ends them, so leave it in, switched off, for 30 days after the last email: US law wants the way out to work that long.
 - The Stop links are sealed with `ENCRYPTION_KEYS`. Keep an old key there for 30 days after putting a new one in front.
 - An email the mail server refuses for the site's own reasons, such as a wrong key, marks the customer as asked, with why. Put the mail right first with Send me a test.
 - Past customers whose work ended more than a year ago can't be added.
+- Someone whose account and data are erased no longer counts in that day's `per_day`, so one more email may go that day in their place.
 - By text message is for an `sms` module.
 
 ## Source and license

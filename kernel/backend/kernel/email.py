@@ -28,6 +28,11 @@
   for, ends, is skipped on purpose (`skipped`) or is spoken of later by the
   provider (`outcome`). It hears an address, a kind, times and a reason from a
   fixed list, never a subject or a word, and it can't stop or repeat an email.
+- **The last look** (decision 0159). A module's `emails.py` may give
+  `EMAIL_CHECKS`, a `Check` by kind, asked just before each try to send one,
+  the module on or off: whether the person still wants it. Its answer, one of
+  the module's `EMAIL_SKIPS`, ends the email unsent, and that's no failure. The
+  kernel asks the same of its own notices (`kernel.notifications`).
 
 - `Mailer`: `async send(to, subject, text, html=None, headers=None)`. An
   adapter delivers or raises, may answer the id the message has at the
@@ -56,9 +61,10 @@ import string
 import unicodedata
 import uuid
 from collections import deque
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from inspect import iscoroutinefunction
 from typing import TYPE_CHECKING, Any, Literal, Protocol, get_args
 
 from fastapi import Request
@@ -388,10 +394,12 @@ class Message:
 @dataclass(frozen=True)
 class Ended:
     """How a message ended: the mail server took it (`sent`), it was refused or
-    out of tries (`failed`, with one of `REASONS`), or the site has no mail set
-    up (`unset`). `message_id` is its id at the provider, where it has one."""
+    out of tries (`failed`, with one of `REASONS`), the person no longer wanted
+    it (`skipped`, with the word of the check that said so, `skip_words`'s), or
+    the site has no mail set up (`unset`). `message_id` is its id at the
+    provider, where it has one."""
 
-    state: Literal["sent", "failed", "unset"]
+    state: Literal["sent", "failed", "skipped", "unset"]
     at: datetime
     tries: int
     reason: str | None = None
@@ -424,6 +432,13 @@ class Watch:
     async def outcome(self, db: AsyncSession, message_id: str, state: Outcome) -> None:
         """The provider's later word on the message it knows as `message_id`,
         which may be one nobody here has seen."""
+
+
+#: What a module's `EMAIL_CHECKS` gives for a kind of its own: None to send the
+#: message, or the key in its `EMAIL_SKIPS` that says why not any more. Asked on
+#: a session of its own that nothing is kept from, `_LOOKED_WITHIN` at most; one
+#: that raises, or answers any other word, holds the email for its next try.
+Check = Callable[[AsyncSession, Message], Awaitable[str | None]]
 
 
 class _Switches(Protocol):
@@ -467,6 +482,27 @@ def build_skips(installed: Iterable[InstalledModule]) -> dict[str, dict[str, str
     return found
 
 
+def build_checks(
+    installed: Iterable[InstalledModule], notices: Collection[str] = ()
+) -> dict[str, Check]:
+    """Each module's `EMAIL_CHECKS`, by kind. ValueError, naming the module, for a
+    kind that isn't its own, one of the `notices`, or one that can't be asked."""
+    found: dict[str, Check] = {}
+    for module in installed:
+        for kind, look in module.email_checks.items():
+            named = isinstance(kind, str) and _TEMPLATE_NAME.fullmatch(kind)
+            if not named or kind.partition(".")[0] != module.id:
+                raise ValueError(f"{module.id} may only check its own emails, not {kind!r}.")
+            if kind in notices:
+                raise ValueError(
+                    f"{module.id}'s {kind} is a notice: the kernel asks the person's own choice."
+                )
+            if not (iscoroutinefunction(look) or iscoroutinefunction(type(look).__call__)):
+                raise ValueError(f"{module.id}'s check of {kind} isn't an async function.")
+            found[kind] = look
+    return found
+
+
 @dataclass(frozen=True)
 class _Postbox:
     mailer: Mailer
@@ -475,6 +511,7 @@ class _Postbox:
     site_url: str
     skips: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     watches: tuple[tuple[str, Watch], ...] = ()
+    checks: Mapping[str, Check] = field(default_factory=dict)
     switches: _Switches | None = None
     #: Where `send`, which has no session of its caller's, tells the watches.
     sessions: Sessions | None = None
@@ -491,6 +528,7 @@ def install(
     site_url: str,
     skips: Mapping[str, Mapping[str, str]] | None = None,
     watches: Iterable[tuple[str, Watch]] = (),
+    checks: Mapping[str, Check] | None = None,
     switches: _Switches | None = None,
 ) -> None:
     """Sets the mailer and the templates `send` uses: `create_app` calls it,
@@ -506,6 +544,7 @@ def install(
         site_url.rstrip("/"),
         skips=dict(skips or {}),
         watches=tuple(watches),
+        checks=dict(checks or {}),
         switches=switches,
     )
 
@@ -688,7 +727,8 @@ def about(kind: str) -> About:
 
 def skip_words(kind: str, reason: str) -> str | None:
     """The words of a `skipped` reason, or None once its module gives it no more."""
-    return _current().skips.get(kind.partition(".")[0], {}).get(reason)
+    own = _current().skips.get(kind.partition(".")[0], {}).get(reason)
+    return own or KERNEL_SKIPS.get(reason)
 
 
 # --- sending and queueing ----------------------------------------------------------------
@@ -788,7 +828,51 @@ async def queue_message(
     await _tell(db, "queued", lambda own, watch: watch.queued(own, message))
 
 
+#: Why a notice of the kernel's own wasn't sent after all (`kernel.notifications`).
+TURNED_OFF = "turned_off"
+KERNEL_SKIPS = {TURNED_OFF: "They turned these emails off after this one was asked for."}
+#: How long a check has to answer.
+_LOOKED_WITHIN = 10.0
+
+
+def _message(payload: Mapping[str, Any]) -> Message | None:
+    """The message a queued mail's payload holds, or None for one queued by a
+    kernel from before decision 0128."""
+    if not {"id", "kind", "at"} <= payload.keys():
+        return None
+    return Message(
+        uuid.UUID(payload["id"]),
+        payload["kind"],
+        payload["to"],
+        datetime.fromisoformat(payload["at"]),
+    )
+
+
+async def _unwanted(sessions: Sessions, message: Message | None) -> str | None:
+    """Why `message` is no longer wanted, or None. A check that can't say holds
+    the email for its next try: it never goes unasked."""
+    look = None if message is None else _current().checks.get(message.kind)
+    if message is None or look is None:
+        return None
+    try:
+        async with asyncio.timeout(_LOOKED_WITHIN), sessions() as db:
+            reason = await look(db, message)
+        if reason is not None and skip_words(message.kind, reason) is None:
+            raise ValueError("a check answers None or one of its module's EMAIL_SKIPS")
+    except Exception as error:
+        log.warning(
+            "The check before a %s email failed (%s); the email waits for its next try.",
+            message.kind,
+            type(error).__name__,
+        )
+        raise jobs.Retry() from None  # the mail server had no part in it
+    return reason
+
+
 async def _send_queued(ctx: jobs.Context, payload: dict[str, Any]) -> object:
+    reason = await _unwanted(ctx.sessions, _message(payload))
+    if reason is not None:
+        return jobs.Skipped(reason)
     mailer: Mailer = ctx._mailer
     try:
         return await mailer.send(
@@ -816,15 +900,14 @@ def _why(error: BaseException | None) -> str:
 async def _told(ctx: jobs.Context, payload: dict[str, Any], result: jobs.Result) -> None:
     """Tells the watches how a queued message ended, once the job's own outcome
     is written: nothing here can send it again."""
-    if not {"id", "kind", "at"} <= payload.keys():
-        return  # queued by a kernel from before decision 0128
-    message = Message(
-        uuid.UUID(payload["id"]),
-        payload["kind"],
-        payload["to"],
-        datetime.fromisoformat(payload["at"]),
-    )
-    if result.state == "done":
+    message = _message(payload)
+    if message is None:
+        return
+    if isinstance(result.answered, jobs.Skipped):
+        # This try handed it to nobody, so only those before it count.
+        reason = result.answered.reason
+        ended = Ended("skipped", clock.now(), ctx.try_number - 1, reason=reason)
+    elif result.state == "done":
         ended = _took(ctx._mailer, result.answered, ctx.try_number)
     else:
         ended = Ended("failed", clock.now(), ctx.try_number, reason=_why(result.error))
@@ -849,7 +932,7 @@ class Standing:
     it has one), or how it ended. `held` says its words are still kept, sealed,
     so `retry` can send it."""
 
-    state: Literal["waiting", "sent", "failed", "unset"]
+    state: Literal["waiting", "sent", "failed", "skipped", "unset"]
     tries: int
     next_at: datetime | None = None
     ended_at: datetime | None = None
@@ -863,6 +946,9 @@ _JOB_REASONS = {jobs.HELD: "restored", "WorkerLost": "lost", "TimeoutError": "ti
 def _standing(row: JobRow) -> Standing:
     if row.state in ("queued", "running"):
         return Standing("waiting", row.tries, next_at=row.run_at if row.state == "queued" else None)
+    if row.state == "done" and (row.last_error or "").startswith(jobs.SKIPPED):
+        reason = (row.last_error or "").removeprefix(jobs.SKIPPED)
+        return Standing("skipped", row.tries - 1, ended_at=row.finished_at, reason=reason)
     if row.state == "done":
         # As it is now: whether mail was set up then isn't on the job.
         state: Literal["sent", "unset"] = "sent" if sends() else "unset"

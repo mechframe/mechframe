@@ -13,7 +13,9 @@ and every module it requires (`requires.modules`) is on.
 **What off means:** its routes answer 404 (`require_module`, which the kernel
 puts in front of every module router), its slots are hidden, its jobs pause
 and its event handlers wait (K3). Its data is kept, so switching it back on
-resumes.
+resumes. **Its ways out stay open** (decision 0159): the routes marked
+`kernel.opt_out`, the pages in its `routes.while_off`, and the check its
+`EMAIL_CHECKS` makes before an email goes, so nobody is kept on a list by a switch.
 
 **One short-lived cache.** The on-set is read from the database at most once
 every MODULES_CACHE_SECONDS (5 by default) per process, and shared: by
@@ -32,7 +34,7 @@ import importlib.util
 import json
 import logging
 import time
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,6 +47,7 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.routing import BaseRoute
 
 from kernel import audit, events
 from kernel.db import Database, get_db
@@ -119,6 +122,10 @@ class InstalledModule:
     #: Why the module sends nothing on purpose, a key and its words, for
     #: `email.skipped` (decision 0128): its `emails.py`'s `EMAIL_SKIPS`.
     email_skips: Mapping[str, str] = field(default_factory=dict)
+    #: What's asked just before one of its queued emails goes, by its kind, an
+    #: `email.Check`: whether the person still wants it (decision 0159): its
+    #: `emails.py`'s `EMAIL_CHECKS`.
+    email_checks: Mapping[str, Any] = field(default_factory=dict)
     #: What hears what became of every email the site sends (kernel.email,
     #: decision 0128, hook 14): its `mail.py`'s `WATCH`, an `email.Watch`, or None.
     mail_watch: Any = None
@@ -274,8 +281,9 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/__init__.py`'s `CSP`, the hosts it adds while it's on, as
       (directive, https origin) pairs, or with a third item, the consent
       category (kernel.consent);
-    - `<id_>/emails.py`'s `EMAILS`, its email templates, and `EMAIL_SKIPS`,
-      why it sends nothing on purpose (kernel.email);
+    - `<id_>/emails.py`'s `EMAILS`, its email templates, `EMAIL_SKIPS`, why it
+      sends nothing on purpose, and `EMAIL_CHECKS`, what's asked just before
+      one of its emails goes (kernel.email);
     - `<id_>/mail.py`'s `WATCH`, told what became of every email (kernel.email);
     - `<id_>/jobs.py`'s jobs (kernel.jobs);
     - `<id_>/events.py`'s event payloads and listeners (kernel.events);
@@ -320,6 +328,7 @@ def load_module(manifest: Path) -> InstalledModule:
         body_limits=tuple(_attribute(package, "BODY_LIMITS") or ()),
         emails=dict(_attribute(f"{package}.emails", "EMAILS") or {}),
         email_skips=dict(_attribute(f"{package}.emails", "EMAIL_SKIPS") or {}),
+        email_checks=dict(_attribute(f"{package}.emails", "EMAIL_CHECKS") or {}),
         mail_watch=_attribute(f"{package}.mail", "WATCH"),
         jobs=module_jobs(f"{package}.jobs"),
         payloads=payloads,
@@ -543,11 +552,14 @@ class ModuleRegistry:
         return sorted(items, key=lambda item: (item["name"].casefold(), item["id"]))
 
 
-def require_module(module_id: str) -> Callable[..., Awaitable[None]]:
+def require_module(
+    module_id: str, open_routes: Collection[BaseRoute] = ()
+) -> Callable[..., Awaitable[None]]:
     """A dependency that answers 404 while `module_id` is off. The kernel puts
     it in front of every module's router; it runs before the route's own
     dependencies, so nothing else is read for a module that's off. It reads
-    the shared cache, so most requests cost no query."""
+    the shared cache, so most requests cost no query. `open_routes` answer
+    whatever the switch says: the module's ways out (`access.ways_out`)."""
 
     async def module_is_on(request: HTTPConnection, db: AsyncSession = Depends(get_db)) -> None:
         registry: ModuleRegistry = request.app.state.modules
@@ -560,7 +572,7 @@ def require_module(module_id: str) -> Callable[..., Awaitable[None]]:
                 on = await registry.on(own)
         else:
             on = await registry.on(db)
-        if module_id not in on:
+        if module_id not in on and request.scope.get("route") not in open_routes:
             raise Problem("kernel.module_off", 404, OFF)
 
     module_is_on.__name__ = f"require_module_{module_id.replace('-', '_')}"

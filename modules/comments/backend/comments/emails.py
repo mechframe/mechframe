@@ -7,9 +7,14 @@
   confirm their address before any reply is mailed (§8, 4). It's about their
   own request, so it carries no unsubscribe, as campaigns' confirm doesn't.
 - `comments.guest_reply` is a reply mailed to a confirmed guest, with a
-  one-click unsubscribe.
+  one-click unsubscribe. `EMAIL_CHECKS` asks once more just before one goes
+  (decision 0159): a guest who stopped them while it waited doesn't get it.
 """
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from comments.models import Comment, Guest
 from kernel import email
 
 EMAILS: dict[str, email.Template] = {
@@ -49,3 +54,20 @@ EMAILS: dict[str, email.Template] = {
         label="Reply to a guest's comment",
     ),
 }
+
+#: Why a reply wasn't mailed after all, in the words of the site's email log.
+EMAIL_SKIPS: dict[str, str] = {"stopped": "They stopped emails about replies."}
+
+
+async def still_wanted(db: AsyncSession, message: email.Message) -> str | None:
+    """Whether the guest still takes replies by email, on any of their comments."""
+    takes = await db.scalar(
+        select(Comment.id)
+        .join(Guest, Comment.guest_id == Guest.id)
+        .where(Guest.email_normal == message.to.strip().lower(), Comment.email_replies)
+        .limit(1)
+    )
+    return "stopped" if takes is None else None
+
+
+EMAIL_CHECKS: dict[str, email.Check] = {"comments.guest_reply": still_wanted}

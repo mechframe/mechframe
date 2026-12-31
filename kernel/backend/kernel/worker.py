@@ -61,6 +61,7 @@ from kernel.jobs import (
     Job,
     Result,
     Retry,
+    Skipped,
     backoff,
 )
 from kernel.jobs import enqueue as enqueue_job
@@ -271,7 +272,8 @@ class Worker:
                     run_at=clock.now() + timedelta(seconds=wait),
                 )
         else:
-            if await self._finish(claimed, "done", last_error=None):
+            note = answered.note if isinstance(answered, Skipped) else None
+            if await self._finish(claimed, "done", last_error=note):
                 ended = Result("done", answered=answered)
         finally:
             # Only this try's: a newer try of the same job, claimed again here

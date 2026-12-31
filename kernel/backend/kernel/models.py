@@ -107,7 +107,8 @@ class Job(Base):
     """One job: a handler's name, its payload and where it stands. A sealed
     payload is `crypto.seal`ed JSON, wiped when the job ends. `key` makes an
     enqueue a no-op while a job of that name and key is queued or running.
-    `last_error` holds an exception's type name, never a value."""
+    `last_error` holds an exception's type name, never a value, or why a job
+    that's done sent nothing (`jobs.Skipped`)."""
 
     __tablename__ = "kernel_job"
     __table_args__ = (

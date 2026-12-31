@@ -27,7 +27,7 @@ Read 2026-12-30:
 |---|---|---|
 | [Google](https://support.google.com/contributionpolicy/answer/7400114) | A business may ask for a review of a genuine experience. It may not pay for one, discourage negative ones, "selectively solicit positive reviews", or ask for particular content | One email for everybody, with no question before the link; the default words ask for "good or bad"; Settings says what the owner's own words mustn't do |
 | [The FTC](https://www.ftc.gov/business-guidance/resources/consumer-reviews-testimonials-rule-questions-answers) (16 CFR 465) | Pay for a review may never hang on what it says; asking only customers thought to be happy "could violate the FTC Act" | The same |
-| [CAN-SPAM](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) | A commercial email carries a postal address and a way out that works for 30 days, on one page, honored within 10 business days | Taken as commercial, to be safe: no sending without a postal address; Stop works at once, for good, with no sign-in, while the module is on: switching the sending off leaves it working, switching the module off doesn't (MODULE.md, Known limits) |
+| [CAN-SPAM](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) | A commercial email carries a postal address and a way out that works for 30 days, on one page, honored within 10 business days | Taken as commercial, to be safe: no sending without a postal address; Stop works at once, for good, with no sign-in, and while the module is switched off (decision 0159) |
 | [Yelp](https://www.yelp-support.com/article/Don-t-Ask-for-Reviews?l=en_US) | Don't ask at all; asking may hurt the rating | A Yelp link is refused, with the reason |
 | RFC 8058 | One-click unsubscribe takes two headers and a POST | Both headers are on every ask and reminder |
 
@@ -56,6 +56,7 @@ Read 2026-12-30:
 **Whatever came due while nothing could go is held, never sent by itself:**
 - switching on holds every request whose day has passed, and drops every reminder whose day has;
 - the job holds any request more than 3 days late, for a site whose worker, mail or module was off;
+- switching off also stops an email still in the site's mail queue: it's looked at once more just before it goes (decision 0159). Its customer is held, as one never asked, and a reminder is let go;
 - a restored site (hook 13) is switched off, and everyone still waiting is held, since the copy may have forgotten that they were asked, or that they pressed Stop.
 
 ### Settings (`review-requests`, in Settings › Review requests)
@@ -112,7 +113,7 @@ Opens and clicks aren't tracked. Whether someone left a review is what staff mar
 - `review_requests_request`: the fields above; one waiting or held request an address (partial unique index); `(source, key)` unique.
 - `review_requests_stopped`: `email_normal`, why (`asked`, `staff`, `bounced`, `complained`), since.
 
-Finished requests go after 24 months. The don't-ask list stays.
+Requests go 24 months after they were asked, or after their day if nobody ever asked. The don't-ask list stays.
 
 One that staff remove after it was asked keeps its address and when that was (state `removed`, in no list), and loses the name and the work: the Stop link in the email has to go on working, and the 180 days have to hold if staff take the address off the list again.
 
@@ -123,7 +124,7 @@ Export lists a person's requests and whether they're on the list. Erase deletes 
 1. On a new site, with everything filled in and a request due, a run sends nothing. After the owner's switch, a request due that day goes, and one whose day had passed doesn't.
 2. An admin without the owner's permission can't switch it on, by its route or by the Settings form.
 3. Two runs at once send one email a person.
-4. Stop: the GET changes nothing; the POST, by the page or by a mail app's one click, stops the reminder and every later request, from staff and from modules, also once staff have removed the customer. An email already in the mail queue may still arrive.
+4. Stop: the GET changes nothing; the POST, by the page or by a mail app's one click, stops the reminder and every later request, from staff and from modules, also once staff have removed the customer. An email already in the mail queue is dropped (decision 0159).
 5. A restored site is off, and nobody waiting is asked by itself.
 6. Everybody's email is the same but for the name, what it was for and the way out.
 7. The page works at 390 pixels and by keyboard, with axe clean, in Machined Light and Vibrant Mindz.

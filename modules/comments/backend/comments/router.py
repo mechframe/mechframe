@@ -27,6 +27,7 @@ from kernel import (
     answer,
     get_db,
     moderation,
+    opt_out,
     optional_user,
     public,
     rate_limit,
@@ -92,7 +93,7 @@ async def confirm(body: TokenBody, db: AsyncSession = Depends(get_db)) -> Respon
     return Response(status_code=204)
 
 
-@router.post("/unsubscribe", status_code=204, dependencies=[Depends(public)])
+@router.post("/unsubscribe", status_code=204, dependencies=[Depends(opt_out)])
 async def unsubscribe(body: TokenBody, db: AsyncSession = Depends(get_db)) -> Response:
     """No more replies mailed to a guest (RFC 8058's one click posts here too)."""
     await service.unsubscribe(db, body.token)
@@ -100,7 +101,7 @@ async def unsubscribe(body: TokenBody, db: AsyncSession = Depends(get_db)) -> Re
     return Response(status_code=204)
 
 
-@router.post("/webhooks/unsubscribe", status_code=204, dependencies=[Depends(public)])
+@router.post("/webhooks/unsubscribe", status_code=204, dependencies=[Depends(opt_out)])
 async def one_click(
     token: Annotated[str, Query(min_length=20, max_length=200)],
     db: AsyncSession = Depends(get_db),

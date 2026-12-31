@@ -29,6 +29,10 @@ key, signed with SECRET_KEY, and never expires; it turns email off for that key
 alone (the owner's answer). Security mail (`kernel.auth.mails`) is never a
 notice and can't be turned off.
 
+**One already queued is asked about again** just before it goes (`checks`,
+decision 0159): turned off meanwhile, by the link or on the account page, it's
+never sent, and the email log says so.
+
 **Pruning:** `kernel.prune_notifications`, nightly, removes a notice 90 days
 after it's read, and any notice after a year (the owner's answer).
 """
@@ -47,6 +51,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import clock, email, jobs, people
+from kernel.auth.accounts import normal_email
 from kernel.auth.hashing import keyed_hash, same
 from kernel.auth.models import User
 from kernel.errors import Problem
@@ -209,6 +214,21 @@ async def _choice(db: AsyncSession, user_id: uuid.UUID, kind: Kind) -> tuple[boo
         )
     ).one_or_none()
     return (found.in_site, found.email) if found is not None else (kind.in_site, kind.email)
+
+
+async def _still_on(db: AsyncSession, message: email.Message) -> str | None:
+    """Whether the account a queued notice goes to still takes its key by email.
+    An address no account has any more is nobody's to have turned off."""
+    kind = _kind(message.kind)
+    user_id = await db.scalar(select(User.id).where(User.email_normal == normal_email(message.to)))
+    if user_id is None or (await _choice(db, user_id, kind))[1]:
+        return None
+    return email.TURNED_OFF
+
+
+def checks(kinds: Iterable[str]) -> dict[str, email.Check]:
+    """What `kernel.email` asks before each of the `kinds` goes."""
+    return dict.fromkeys(kinds, _still_on)
 
 
 async def notify(

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import clock, email, jobs
 from review_requests import service
-from review_requests.emails import ASK, REMINDER
+from review_requests.emails import ASK, REMINDER, SWITCHED_OFF
 from review_requests.models import ReviewRequest
 
 #: The job that looks again at what a provider said early.
@@ -66,8 +66,13 @@ class _Mail(email.Watch):
     async def ended(self, db: AsyncSession, message: email.Message, ended: email.Ended) -> None:
         if message.kind not in (ASK, REMINDER):
             return
+        if ended.state == "skipped" and ended.reason != SWITCHED_OFF:
+            return  # no problem of the request's: Stop ended it
         row = await _of(db, message)
         if row is None:
+            return
+        if ended.state == "skipped":
+            service.never_went(row, reminder=message.kind == REMINDER)
             return
         if ended.state == "sent":
             row.problem = None

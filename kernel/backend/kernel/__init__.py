@@ -57,7 +57,7 @@ from kernel import (
     taxonomy,
     uploads,
 )
-from kernel.access import public
+from kernel.access import opt_out, public
 from kernel.answers import Answer, Id, When, answer
 from kernel.app import create_app
 from kernel.auth.dependencies import (
@@ -112,6 +112,7 @@ __all__ = [
     "moderation",
     "notifications",
     "one_row_only",
+    "opt_out",
     "optional_user",
     "outside",
     "people",

@@ -231,6 +231,10 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
             r"\boutside\.(client|use|Refused|NoSuchHost|is_public)\b"
         ),
     },
+    "0.1.0-dev.27": {
+        "decision 0159, a way out while the module is off": r"\bopt_out\b|\bwhileOff\b|\"while_off\"",
+        "decision 0159, the last look before an email goes": r"\bEMAIL_CHECKS\b|\bemail\.Check\b",
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -250,6 +254,7 @@ BEFORE = {
     "0.1.0-dev.18": "0.1.0-dev.17",
     "0.1.0-dev.19": "0.1.0-dev.18",
     "0.1.0-dev.20": "0.1.0-dev.19",
+    "0.1.0-dev.27": "0.1.0-dev.26",
 }
 
 

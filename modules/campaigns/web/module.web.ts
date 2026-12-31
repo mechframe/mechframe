@@ -11,7 +11,7 @@ export default defineModule({
   routes: {
     public: [
       { path: "/newsletter/confirm", lazy: () => import("./pages/ConfirmPage") },
-      { path: "/newsletter/unsubscribe", lazy: () => import("./pages/UnsubscribePage") },
+      { path: "/newsletter/unsubscribe", lazy: () => import("./pages/UnsubscribePage"), whileOff: true },
     ],
     member: [],
     admin: [

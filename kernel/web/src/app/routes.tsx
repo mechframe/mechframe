@@ -11,7 +11,8 @@
  *   and the modules', each behind its permission.
  * - Anything else is the 404 page, in its frame.
  *
- * Every module page loads lazily, and a module that's off is the 404 page.
+ * Every module page loads lazily, and a module that's off is the 404 page, but
+ * for its `whileOff` page, a person's way out of the site's emails (decision 0159).
  * The site's own pages (`mountApp({ site })`, decision 0048) come first among
  * the modules', so they win a tie, and are always on.
  */
@@ -106,8 +107,8 @@ function moduleRoute(module: ModuleDefinition, route: ModuleRoute, access: Acces
   return {
     path: route.path,
     caseSensitive: true, // as the server matches (cubic on #79)
-    // The site's own pages have no switch: they never wait for one.
-    element: module.id === SITE ? shown : <ModuleGate module={module.id}>{shown}</ModuleGate>,
+    // The site's own pages have no switch, and a way out ignores its module's: neither waits for one.
+    element: module.id === SITE || route.whileOff ? shown : <ModuleGate module={module.id}>{shown}</ModuleGate>,
   };
 }
 
@@ -123,15 +124,20 @@ function pageRoutes(modules: readonly ModuleDefinition[]): RouteObject[] {
   ];
 }
 
+/** A module that's off: its ways out alone. */
+function waysOut(module: ModuleDefinition): ModuleDefinition {
+  return { id: module.id, routes: { public: module.routes.public.filter((route) => route.whileOff), member: [], admin: [] } };
+}
+
 /**
  * The router's routes, from the modules `on` (every module given while it's
- * unknown). A module that's off has no routes at all, so its pattern never
- * keeps an address from a module on whose pattern also takes it, as the
+ * unknown). A module that's off has no routes but its ways out, so its pattern
+ * never keeps an address from a module on whose pattern also takes it, as the
  * server's `Routes.resolve(path, on)` has it (Codex on #79). A module switched
  * off while the app is open is still the 404 page (`ModuleGate`).
  */
 export function buildRoutes(given: readonly ModuleDefinition[], on?: ReadonlySet<string>): RouteObject[] {
-  const modules = on === undefined ? given : given.filter((module) => module.id === SITE || on.has(module.id));
+  const modules = given.map((module) => (on === undefined || module.id === SITE || on.has(module.id) ? module : waysOut(module)));
   const kernel = (access: KernelPage["access"]) => KERNEL_PAGES.filter((page) => page.access === access);
   const dashboard = KERNEL_PAGES.find((page) => page.path === "/admin");
   const owners = modules.flatMap((module) =>

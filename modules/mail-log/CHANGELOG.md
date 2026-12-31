@@ -1,5 +1,11 @@
 # Changelog: mail-log
 
+## 0.1.2
+
+- Fixed: an email that staff sent again and that was then no longer wanted reads "Not sent on purpose" (decision 0159) even when the worker stopped before it could say so. It would have stayed Failed.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no address or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.1
 
 - Fixed: when **Show more** fails, what's shown stays and a note beside it says what didn't come, with Try again. Every row went before, and the page said the whole list couldn't be loaded. A list read again in vain keeps its rows too, and says so.

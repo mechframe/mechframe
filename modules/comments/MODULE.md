@@ -24,6 +24,7 @@ Discussions under any module's live things: approved comments, Top or Newest, re
   - `POST /guests/confirm` and `POST /unsubscribe` (public): a guest's links.
   - `GET /admin?status=` and `POST /admin/{id}/approve|reject|spam` (`comments.comment.approve`): Comments to approve; a comment held as spam may still be approved.
   - `POST /webhooks/unsubscribe?token=` (public): a mail client's one click.
+  - The two that stop replies, and their page, answer while comments are switched off (0.1.9, decision 0159); a reply still in the mail queue then isn't sent.
 - **Pages:** `/comments/confirm` and `/comments/unsubscribe` (noindex), and `/admin/comments`.
 - **Slots:** `content.comments` (`Comments`) and `nav.admin` ("Comments to approve").
 - **Permission:** `comments.comment.approve` (admins and editors).

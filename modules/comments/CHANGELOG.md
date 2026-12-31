@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.9
+
+- Fixed: a guest's link to stop replies, its page and a mail app's one click work while comments are switched off on Features (decision 0159). They answered Page not found.
+- Fixed: a guest who stops replies while one waits in the mail queue isn't sent it. The site's email log says why.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no address or answer changes. It needs the kernel `0.1.0-dev.27` or later, so upgrade the kernel first.
+- Tests: each seen failing first.
+
 ## 0.1.8
 
 - Changed: the words under the pointer, and the check beside a comment that's waiting, take the theme's `ext.accent-text` where it names one, else the accent as before. Machined Dark, new with the kernel's `0.1.0-dev.18`, names it: its accent is a button's fill, 3.8:1 as small words on its page. In every other theme nothing changes.

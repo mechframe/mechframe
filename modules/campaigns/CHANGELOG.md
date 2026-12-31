@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.10
+
+- Fixed: the unsubscribe link, its page and a mail app's one click work while the newsletter is switched off on Features (decision 0159). They answered Page not found.
+- Fixed: somebody who unsubscribes, or is set aside, while their copy waits in the mail queue isn't sent it. The site's email log says why.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no address or answer changes. It needs the kernel `0.1.0-dev.27` or later, so upgrade the kernel first.
+- Tests: each seen failing first.
+
 ## 0.1.9 (2026-12-30)
 
 - Fixed: when someone else saved the newsletter's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.

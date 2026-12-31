@@ -28,6 +28,12 @@ export type ModuleRoute = {
    * drops its padding while it's open. Not for an admin route.
    */
   bleed?: boolean;
+  /**
+   * A public page that opens while its module is off: a person's way out of the
+   * site's emails, and nothing else (decision 0159). A fixed path, with no
+   * `:name`, which module.json's `routes.while_off` lists too.
+   */
+  whileOff?: boolean;
 };
 
 export type ModuleDefinition = {
@@ -69,6 +75,9 @@ function checkRoutes(definition: ModuleDefinition): void {
       }
       if (level === "admin" && !route.permission) {
         throw new Error(`${definition.id}'s admin route ${route.path} must name a permission.`);
+      }
+      if (route.whileOff && (level !== "public" || route.path.includes(":"))) {
+        throw new Error(`${definition.id}'s ${route.path} can't open while the module is off: whileOff is for a public page at a fixed address.`);
       }
       if (route.permission !== undefined && !isPermission(route.permission)) {
         throw new Error(`${definition.id}'s ${level} route ${route.path} names a permission that isn't one: ${PERMISSION_SHAPE}.`);

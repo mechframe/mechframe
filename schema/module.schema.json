@@ -238,6 +238,15 @@
           },
           "uniqueItems": true
         },
+        "while_off": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/[^:]*$"
+          },
+          "uniqueItems": true,
+          "description": "Those of `public` that open while the module is off: a person's way out of the site's emails, and nothing else (decision 0159). Each a fixed address, its token in the query; its route in module.web.ts says whileOff."
+        },
         "member": {
           "type": "array",
           "items": {

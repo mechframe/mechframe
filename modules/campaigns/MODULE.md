@@ -24,6 +24,8 @@ Either way, VybeSite's classifier decides: a permanent failure about the recipie
 
 **What's written is kept** (0.1.8, the kernel's hook 15). Until an email is sent, its editor's History lists the last 50 saves and brings one back, on a scheduled email too. A deleted draft waits in Trash for 30 days, and comes back a draft. A sent email is never deleted, and can't change.
 
+**Unsubscribing always works** (0.1.10, decision 0159). The link, its page and a mail app's one click answer while the newsletter is switched off on Features. Somebody who leaves, or is set aside, while their copy waits in the mail queue isn't sent it: it's looked up once more just before it goes, and the site's email log says why it didn't.
+
 ## Use when / avoid when
 
 Use it when people should ask for the site's news by email and the site's people send it themselves, now or at a set time, and when a new blog post should go to the subscribers. Avoid it for segmented, A/B-tested or tracked mail (a marketing platform), for a person hearing about something they did (the kernel's notifications), and for members talking to each other (a chat or community module).
@@ -65,7 +67,7 @@ Env vars, all optional, typed into the host's variables by the owner:
 
 ## Install notes
 
-`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.15` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
+`mechframe add campaigns`, then the migrations. It needs nothing beyond the kernel (`0.1.0-dev.27` or later); contact's news box and blog's "Email it to subscribers" reach it by events. Put the postal address in Settings › Newsletter before the first send. A site draws `NewsletterSignup` in its own sections (Music's "New music in your inbox", Blog's, Videos'), giving each a `source` so the Subscribers tab says where people signed up.
 
 ## Extension points
 
@@ -74,6 +76,8 @@ Env vars, all optional, typed into the host's variables by the owner:
 
 ## Known limits
 
+- **"Sent to" counts the copies queued,** so one stopped at the last moment is still in it.
+- **Unsubscribe links go with the code.** `mechframe remove campaigns` ends them, so leave the module in, switched off, for 30 days after the last newsletter: US law wants the way out to work that long.
 - **No opens, clicks, link rewriting or tracking pixels,** no segments, tags, A/B subjects, imports or replies (§6).
 - **The From is the site's `MAIL_FROM`;** no Reply-To of its own.
 - **The email's colours are campaigns' own neutral palette,** not the site's theme: the backend doesn't know the theme. A theme-aware frame waits for the kernel to give the theme's values to the backend.

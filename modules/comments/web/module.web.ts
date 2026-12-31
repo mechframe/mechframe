@@ -12,7 +12,7 @@ export default defineModule({
     public: [
       // Full bleed: each draws Confirm's column and its padding itself, as the board does.
       { path: "/comments/confirm", lazy: () => import("./pages/ConfirmPage"), bleed: true },
-      { path: "/comments/unsubscribe", lazy: () => import("./pages/UnsubscribePage"), bleed: true },
+      { path: "/comments/unsubscribe", lazy: () => import("./pages/UnsubscribePage"), bleed: true, whileOff: true },
     ],
     member: [],
     admin: [{ path: "/admin/comments", lazy: () => import("./pages/AdminComments"), permission: APPROVE }],

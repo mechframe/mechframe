@@ -1,5 +1,14 @@
 # Changelog: review-requests
 
+## 0.1.1
+
+- Fixed: Stop, its page and a mail app's one click work while the module is switched off on Features (decision 0159), so it can be switched off the day review requests end. They answered Page not found.
+- Fixed: somebody who presses Stop while a request or its reminder waits in the mail queue isn't sent it. The site's email log says why.
+- Fixed: switching review requests off also stops the ones still in the mail queue. Those customers are held, to be asked later, and it doesn't count as having asked them. A reminder is let go.
+- Fixed: a customer nobody ever asked is let go 24 months after their day. They were kept for good.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no address or answer changes. It needs the kernel `0.1.0-dev.27` or later, so upgrade the kernel first.
+- Tests: each seen failing first.
+
 ## 0.1.0
 
 - The first build (`dev plans/contracts/review-requests.md`, decision 0152):

@@ -64,6 +64,33 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await visitor.close();
   });
 
+  test(`the unsubscribe page works while the newsletter is switched off (${name})`, async ({ browser }) => {
+    const address = `left-${randomBytes(4).toString("hex")}@example.com`;
+    const visitor = await browser.newContext();
+    const page = await visitor.newPage();
+    const signed = await page.request.post("/api/campaigns/subscribe", { data: { email: address, bot: PERSON } });
+    expect(signed.status()).toBe(202);
+    const confirm = await confirmLink(page.request, address);
+    // Off for this browser alone: the specs share one site. tests/test_ways_out.py switches it off for real.
+    await page.route("**/api/kernel/modules", async (route) => {
+      const answer = await route.fetch();
+      const { on, ...rest } = (await answer.json()) as { on: string[] };
+      expect(on).toContain("campaigns");
+      await route.fulfill({ response: answer, json: { ...rest, on: on.filter((id) => id !== "campaigns") } });
+    });
+
+    await page.goto(confirm);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+
+    await page.goto(confirm.replace("/newsletter/confirm", "/newsletter/unsubscribe"));
+    await theme(page, name, canvas);
+    await expect(page.getByRole("heading", { level: 1, name: "Unsubscribe from the newsletter" })).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole("button", { name: "Unsubscribe" }).click();
+    await expect(page.getByRole("heading", { name: "You're unsubscribed" })).toBeVisible();
+    await visitor.close();
+  });
+
   test(`someone making an account ticks the news box, and one link does both (${name})`, async ({ browser }) => {
     const address = `new-${randomBytes(4).toString("hex")}@example.com`;
     const visitor = await browser.newContext();

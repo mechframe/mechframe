@@ -189,10 +189,10 @@ _MAY_HAVE_GONE = sa.and_(Mail.state == "failed", Mail.reason.is_distinct_from(wo
 
 
 def _went(state: str, reason: str | None, stand: email.Standing | None) -> bool:
-    """Whether a row that says Failed has gone since, by the kernel's own word."""
+    """Whether a row that says Failed has ended another way since, by the kernel's own word."""
     if state != "failed" or reason == words.FAILED_LATER or stand is None:
         return False
-    return stand.state in ("sent", "unset")
+    return stand.state in ("sent", "skipped", "unset")
 
 
 async def settle(db: AsyncSession, *, after: Place | None = None) -> Place | None:

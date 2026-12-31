@@ -627,6 +627,8 @@ class _Pattern:
     text: str
     parts: tuple[str, ...]
     member: bool
+    #: A way out of the site's emails (`routes.while_off`): it opens with its module off.
+    while_off: bool = False
 
     @property
     def rank(self) -> int:
@@ -698,14 +700,16 @@ class Routes:
         among the modules `on` (every module installed when None) and the
         site's own, which are always on: a module that's off steps aside, so
         its pattern never keeps an address from a module on whose pattern also
-        takes it. A kernel page is no module's, so the shell, the sitemap and
+        takes it, but for its `routes.while_off`, a person's way out of the
+        site's emails (decision 0159). A kernel page is no module's, so the shell, the sitemap and
         llms.txt all leave it to the kernel; nor is an address with a trailing
         slash, which the shell moves to the one without it (cubic on #79)."""
         if path in KERNEL_PAGE_TITLES or (path != "/" and path.endswith("/")):
             return None
         segments = () if path == "/" else tuple(path[1:].split("/"))
         for pattern in self._patterns:
-            if on is not None and pattern.module not in on and pattern.module != SITE:
+            stands = on is None or pattern.module in on or pattern.module == SITE
+            if not stands and not pattern.while_off:
                 continue
             params = pattern.match(segments)
             if params is not None:
@@ -743,6 +747,25 @@ def _site_patterns(site: SitePages) -> tuple[list[_Pattern], Pages | None]:
     return patterns, site.pages
 
 
+def _while_off(module_id: str, routes: Mapping[str, Any], public: list[str]) -> frozenset[str]:
+    """The module's `routes.while_off`, checked: pages that open while it's off."""
+    given = routes.get("while_off") or []
+    if not isinstance(given, list):
+        raise ValueError(f"{module_id}'s routes.while_off is a list of its public routes.")
+    for text in given:
+        if text not in public:
+            raise ValueError(
+                f"{module_id}'s routes.while_off names {text!r}, which isn't one of its "
+                "public routes."
+            )
+        if ":" in text:
+            raise ValueError(
+                f"{module_id}'s {text} can't open while the module is off: a way out is a "
+                "fixed address, its token in the query."
+            )
+    return frozenset(given)
+
+
 def build(installed: Iterable[InstalledModule], site: SitePages | None = None) -> Routes:
     """The modules' pages and the site's own, checked: `routes.public` and
     `pages` together, every pattern one the kernel can take, and no two
@@ -774,7 +797,10 @@ def build(installed: Iterable[InstalledModule], site: SitePages | None = None) -
             raise ValueError(f"{module.id} has pages but no public routes (module.json's routes).")
         if module.pages is not None:
             pages[module.id] = module.pages
-        patterns += [_parse(module.id, text, False) for text in public]
+        open_still = _while_off(module.id, routes, public)
+        patterns += [
+            replace(_parse(module.id, text, False), while_off=text in open_still) for text in public
+        ]
         patterns += [_parse(module.id, text, True) for text in member]
     for pattern in patterns:
         _check_kernel_pages(pattern)

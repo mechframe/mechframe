@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from review_requests import dashboard, mail, privacy, public, render, sending, service
+from review_requests import dashboard, emails, mail, privacy, public, render, sending, service
 from review_requests.models import ReviewRequest, Stopped
 from review_requests.schemas import NewReviewRequest, ReviewRequestChange
 from sqlalchemy import func, select, text
@@ -426,6 +426,39 @@ async def test_one_that_can_t_arrive_says_why_and_a_dead_address_is_put_aside(
     assert not await service.is_stopped(db, slow)
 
 
+@pytest.mark.parametrize("reminder", [False, True])
+async def test_one_queued_as_the_switch_went_off_is_held_again_and_was_never_asked(
+    db: AsyncSession, staff: uuid.UUID, at: At, chosen: dict[str, Any], reminder: bool
+) -> None:
+    """The last look before an email goes (decision 0159). Off means nobody is emailed,
+    whatever was on its way."""
+    chosen.update(on=True, remind=True, remind_days=5)
+    to = address()
+    row = await _asked(db, staff, at, to)
+    if reminder:
+        at.forward(days=5)
+        assert await sending.run(db) == 1
+    message = _message(to, emails.REMINDER if reminder else emails.ASK)
+    look = emails.EMAIL_CHECKS[message.kind]
+    assert await look(db, message) is None
+    chosen["on"] = False
+    assert await look(db, message) == "switched_off"
+    before = row.version
+    await mail.WATCH.ended(db, message, _ended("skipped", reason="switched_off"))
+    await db.commit()
+    await db.refresh(row)
+    assert row.version == before + 1
+    assert (row.remind_on, row.reminded_at) == (None, None)
+    if reminder:
+        assert (row.state, row.asked_at is None) == ("asked", False)
+        return
+    assert (row.state, row.asked_at) == ("held", None)
+    chosen["on"] = True
+    assert await sending.run(db) == 0  # a person decides
+    await sending.ask_now(db, row.id, by=staff)
+    assert row.state == "asked"  # the 180 days never began
+
+
 async def test_a_later_bounce_and_a_spam_mark_put_the_address_aside(
     db: AsyncSession, staff: uuid.UUID, at: At
 ) -> None:
@@ -576,3 +609,16 @@ async def test_a_request_is_kept_two_years_and_the_list_for_good(
     at.forward(days=2)
     assert await service.prune(db) == 1
     assert await service.is_stopped(db, to)
+
+
+async def test_one_nobody_ever_asked_goes_two_years_after_its_day(
+    db: AsyncSession, staff: uuid.UUID, at: At
+) -> None:
+    """Held ones would have stayed for good, and a privacy page can't promise that."""
+    row = await service.add(db, _body(at, address()), by=staff)
+    await service.hold(db, before=row.due_on + timedelta(days=1))
+    await db.commit()
+    at.forward(days=(row.due_on - at.now.date()).days + 730)
+    assert await service.prune(db) == 0
+    at.forward(days=1)
+    assert await service.prune(db) == 1

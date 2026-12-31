@@ -39,6 +39,7 @@ from kernel import (
     clock,
     email,
     get_db,
+    opt_out,
     optional_user,
     public,
     rate_limit,
@@ -93,13 +94,13 @@ async def confirm(body: NewsletterConfirm, db: AsyncSession = Depends(get_db)) -
     return shown
 
 
-@router.get("/unsubscribe", response_model=SubscriptionLink, dependencies=[Depends(public)])
+@router.get("/unsubscribe", response_model=SubscriptionLink, dependencies=[Depends(opt_out)])
 async def unsubscribe_link(token: Token, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """What the link would unsubscribe, changing nothing: link scanners open links."""
     return await service.looked_up(db, token)
 
 
-@router.post("/unsubscribe", response_model=SubscriptionLink, dependencies=[Depends(public)])
+@router.post("/unsubscribe", response_model=SubscriptionLink, dependencies=[Depends(opt_out)])
 async def unsubscribe(token: Token, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The page's button and RFC 8058's one-click POST alike (no session, no
     Origin: the token is the proof); a second time answers the same."""

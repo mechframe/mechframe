@@ -322,6 +322,33 @@
       "module": "kernel",
       "touches": [],
       "says": "A module that asks other sites about an address someone typed has a guard that keeps it off the host's private network. Only the new link check module uses it, so nothing changes here."
+    },
+    {
+      "id": "2026-12-31-ways-out",
+      "module": "kernel",
+      "touches": [],
+      "says": "Links that stop the site's emails work while the part that sent them is switched off, and somebody who turns a notice's emails off isn't sent one that was still waiting."
+    },
+    {
+      "id": "2026-12-31-campaigns-ways-out",
+      "module": "campaigns",
+      "version": "0.1.10",
+      "touches": [],
+      "says": "Unsubscribing works while the newsletter is switched off, and stops a copy that's still waiting to go."
+    },
+    {
+      "id": "2026-12-31-comments-ways-out",
+      "module": "comments",
+      "version": "0.1.9",
+      "touches": [],
+      "says": "A guest can stop emails about replies while comments are switched off, and isn't sent one that was still waiting."
+    },
+    {
+      "id": "2026-12-31-review-requests-ways-out",
+      "module": "review-requests",
+      "version": "0.1.1",
+      "touches": [],
+      "says": "Stop works while review requests are switched off, and it or the switch stops an email that's still waiting to go. A customer nobody ever asked is let go after 24 months."
     }
   ]
 }

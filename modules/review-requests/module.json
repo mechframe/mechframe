@@ -1,7 +1,7 @@
 {
   "id": "review-requests",
   "name": "Review requests",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "experimental",
   "category": "comms",
   "summary": "One email asking a customer for a review after the work is done. Nothing goes out until the site's owner says so.",
@@ -17,7 +17,7 @@
     "Reviews are wanted on Yelp, which marks a business down for asking"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.15",
+    "kernel": "^0.1.0-dev.27",
     "modules": {}
   },
   "conflicts": [],
@@ -125,6 +125,9 @@
   "routes": {
     "api": "/api/review-requests",
     "public": [
+      "/review-requests/stop"
+    ],
+    "while_off": [
       "/review-requests/stop"
     ],
     "member": [],

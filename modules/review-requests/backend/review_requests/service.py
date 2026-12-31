@@ -26,7 +26,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 
 import sqlalchemy as sa
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,7 +59,7 @@ BETWEEN = timedelta(days=180)
 LATE = 3
 #: How long ago the work may have been.
 OLDEST_WORK = timedelta(days=366)
-#: How long a finished request is kept.
+#: How long a request is kept, once it's asked, or once its day has passed without.
 KEEP = timedelta(days=730)
 
 #: Why an email didn't arrive, in words: `kernel.email.REASONS`, and a bounce.
@@ -164,6 +164,18 @@ async def hold(db: AsyncSession, *, before: date) -> int:
         .values(remind_on=None)
     )
     return int(held.rowcount or 0)
+
+
+def never_went(row: ReviewRequest, *, reminder: bool) -> None:
+    """The switch went off while an email waited in the mail queue, so it was never
+    sent: its request is held, for a person to decide. A reminder is let go, as
+    `hold` lets go of the ones whose day passed. The row is locked by the caller."""
+    if reminder:
+        row.reminded_at = None
+    elif row.state == "asked":
+        row.state, row.asked_at, row.remind_on, row.problem = "held", None, None, None
+    row.version += 1
+    row.updated_at = clock.now()
 
 
 # --- who may be asked ------------------------------------------------------------------------
@@ -679,10 +691,13 @@ def held_words(count: int) -> attention.Item:
 
 
 async def prune(db: AsyncSession) -> int:
-    gone = cast(
-        CursorResult[Any],
-        await db.execute(delete(ReviewRequest).where(ReviewRequest.asked_at < clock.now() - KEEP)),
+    """Lets go of the requests asked, or due and never asked, longer ago than `KEEP`."""
+    before = clock.now() - KEEP
+    old = or_(
+        ReviewRequest.asked_at < before,
+        and_(ReviewRequest.asked_at.is_(None), ReviewRequest.due_on < before.date()),
     )
+    gone = cast(CursorResult[Any], await db.execute(delete(ReviewRequest).where(old)))
     return int(gone.rowcount or 0)
 
 

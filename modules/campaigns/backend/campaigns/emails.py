@@ -10,10 +10,18 @@ itself is rendered by `render.py` and queued through `email.queue_message`, as
 The form answers every sign-up alike, so nobody can ask it who's on the list.
 `EMAIL_SKIPS` is why one was sent no confirmation, in the words staff read in
 the site's email log (the kernel's hook 14, decision 0128).
+
+A newsletter's copies wait in the site's mail queue, longer while the mail
+provider is down. `EMAIL_CHECKS` is asked just before each one goes (decision
+0159), so nobody who left in the meantime gets it.
 """
 
 from datetime import timedelta
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from campaigns.models import SetAside, Subscriber
 from kernel import email
 
 #: How long a sign-up waits for its link to be clicked; then its row goes.
@@ -44,3 +52,17 @@ EMAIL_SKIPS: dict[str, str] = {
     "asked_again": "It asked again within 10 minutes of its last confirmation.",
     "bot_check": "The bot check held this sign-up.",
 }
+
+
+async def still_wanted(db: AsyncSession, message: email.Message) -> str | None:
+    """Whether a queued copy's address is still on the list, as the send run asked
+    when it queued it."""
+    address = message.to.strip().lower()
+    why = await db.scalar(select(SetAside.why).where(SetAside.email_normal == address))
+    if why is not None:
+        return "unsubscribed" if why == "unsubscribed" else "set_aside"
+    status = await db.scalar(select(Subscriber.status).where(Subscriber.email_normal == address))
+    return None if status == "subscribed" else "unsubscribed"
+
+
+EMAIL_CHECKS: dict[str, email.Check] = {"campaigns.newsletter": still_wanted}

@@ -109,6 +109,32 @@ describe("the public pages", () => {
     expect(document.title).toBe("Page not found · Test Site");
   });
 
+  it("still open a way out of the site's emails for a module that's off, and nothing else of it (decision 0159)", async () => {
+    const news = defineModule({
+      id: "news",
+      routes: {
+        public: [
+          { path: "/news/stop", lazy: pageSaying("Stop these emails"), whileOff: true },
+          { path: "/news", lazy: pageSaying("The news") },
+        ],
+        member: [],
+        admin: [],
+      },
+    });
+    const { unmount } = renderApp({ path: "/news/stop?token=abc", modules: [news], on: [] });
+    expect(await screen.findByRole("heading", { name: "Stop these emails" })).toBeInTheDocument();
+    unmount();
+    renderApp({ path: "/news", modules: [news], on: [] });
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+  });
+
+  it("refuse whileOff on a page with no fixed address, or that isn't public", () => {
+    const page = (path: string) => ({ path, lazy: pageSaying("Stop"), whileOff: true });
+    const routes = { public: [], member: [], admin: [] };
+    expect(() => defineModule({ id: "news", routes: { ...routes, public: [page("/news/:token")] } })).toThrow(/a public page at a fixed address/);
+    expect(() => defineModule({ id: "news", routes: { ...routes, member: [page("/news/stop")] } })).toThrow(/a public page at a fixed address/);
+  });
+
   it("are each kernel page's heading until its screen is built", async () => {
     renderApp({ path: "/sign-in" });
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();

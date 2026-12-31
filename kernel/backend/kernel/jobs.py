@@ -137,6 +137,22 @@ class Result:
     error: BaseException | None = None
 
 
+@dataclass(frozen=True)
+class Skipped:
+    """What the kernel's mail job answers when an email was no longer wanted
+    (decision 0159): it's done, and nothing was sent. `reason` is a fixed key."""
+
+    reason: str
+
+    @property
+    def note(self) -> str:
+        """As the job's row keeps it, for `email.standing`."""
+        return f"{SKIPPED}{self.reason}"
+
+
+#: Starts the `last_error` of a job done that way.
+SKIPPED = "Skipped:"
+
 Handler = Callable[[Context, dict[str, Any]], Awaitable[object]]
 ScheduledHandler = Callable[[Context], Awaitable[None]]
 #: Told that a job ended, once its outcome is written.

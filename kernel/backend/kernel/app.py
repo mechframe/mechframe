@@ -18,7 +18,8 @@ What it does, in order:
 2. Sets up logging and, when SENTRY_DSN is set, error tracking.
 3. Checks MODULES against the installed modules and their requirements.
 4. Mounts the kernel's routes at /api/kernel, auth's at /api/auth, and each
-   module's router at /api/<id>, behind `require_module(id)`.
+   module's router at /api/<id>, behind `require_module(id)`, its ways out
+   (`opt_out`) open whatever the switch says.
 5. Adds the middleware: SecurityHeaders (outermost), WwwRedirect, CORS (when
    CORS_ORIGINS is set), SameOriginWrites, BodyLimit, SessionCookies (a
    replaced session token reaches the browser on any answer, errors too) and
@@ -118,6 +119,7 @@ from kernel import (
     uploads,
     writing,
 )
+from kernel.access import ways_out
 from kernel.admin import router as admin_router
 from kernel.ai_routes import router as ai_router
 from kernel.auth import oauth, sign_up
@@ -317,6 +319,7 @@ def assemble(
         settling = recovery.build(installed)
         skips = email.build_skips(installed)
         watches = email.build_watches(installed)
+        checks = email.build_checks(installed, kinds)
         needs = attention.build(installed)
         steps = setup.build(installed)
         given = build_site_options(installed, options or {})
@@ -361,6 +364,7 @@ def assemble(
         site_url=config.site_url,
         skips=skips,
         watches=watches,
+        checks={**checks, **notifications.checks(kinds)},
         switches=registry,
     )
     events.install(catalog)
@@ -617,10 +621,11 @@ def create_app(
     app.include_router(oauth_router, prefix="/api/auth")
     for module in installed:
         if module.router is not None:
+            stays_open = [route for route, _ in ways_out(module.router.routes)]
             app.include_router(
                 module.router,
                 prefix=f"/api/{module.id}",
-                dependencies=[Depends(require_module(module.id))],
+                dependencies=[Depends(require_module(module.id, stays_open))],
             )
     # Last: the kernel's files, then every other address (kernel.shell).
     shell.install(app, built.public, app_shell)

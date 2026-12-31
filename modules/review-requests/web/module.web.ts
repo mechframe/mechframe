@@ -8,7 +8,7 @@ import { MANAGE, PAGE } from "./api";
 export default defineModule({
   id: "review-requests",
   routes: {
-    public: [{ path: "/review-requests/stop", lazy: () => import("./pages/StopPage") }],
+    public: [{ path: "/review-requests/stop", lazy: () => import("./pages/StopPage"), whileOff: true }],
     member: [],
     admin: [{ path: PAGE, lazy: () => import("./pages/AdminReviewRequests"), permission: MANAGE }],
   },

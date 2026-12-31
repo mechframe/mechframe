@@ -15,7 +15,7 @@ from mail_log.models import Day, Mail
 from mail_log.privacy import delete_user_data, export_user_data
 from sqlalchemy import select, text, update
 
-from kernel import clock, email, privacy
+from kernel import clock, email, jobs, privacy
 from kernel.models import Job as JobRow
 from kernel.models import Setting
 
@@ -203,6 +203,25 @@ async def test_a_failed_one_system_sent_again_reads_sent_when_its_worker_died(si
     assert (row.state, row.reason, row.tries, row.ended_at) == ("sent", None, 1, done)
     assert (await site.row(refused_later)).reason == words.FAILED_LATER
     assert (await site.row(still)).reason == "unreachable"
+
+
+async def test_one_sent_again_and_no_longer_wanted_says_so_when_its_worker_died(site: Site) -> None:
+    """The last look before an email goes (decision 0159) ended it unsent, with nobody told."""
+    done = datetime(2026, 12, 30, 8, tzinfo=UTC)
+    left = address()
+    ident = await _forget_to_say(
+        site, left, state="done", tries=1, finished_at=done, last_error=f"{jobs.SKIPPED}already"
+    )
+    async with site.database.sessions() as db:
+        failed = {"state": "failed", "reason": "unreachable", "tries": 5, "ended_at": clock.now()}
+        await db.execute(update(Mail).where(Mail.id == ident).values(**failed))
+        await db.commit()
+        page = await service.mails(db, q=left, kind=None, state=None, cursor=None)
+    assert [row["state"] for row in page["items"]] == ["skipped"]
+
+    await settle.run(_ctx(site), {})
+    row = await site.row(left)
+    assert (row.state, row.reason, row.tries, row.ended_at) == ("skipped", "already", 0, done)
 
 
 async def test_a_closing_email_s_words_aren_t_held_when_its_worker_died(site: Site) -> None:

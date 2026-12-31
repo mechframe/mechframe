@@ -31,6 +31,16 @@ reason a key of `EMAIL_SKIPS`:
 
     EMAIL_SKIPS = {"already_in": "They had joined already."}
 
+An email a person can stop (a digest, a newsletter) is asked about once more just
+before it goes, module on or off, so one still queued isn't sent after they've
+left: None sends it, a key of `EMAIL_SKIPS` doesn't (decision 0159). Its link's
+route is marked `kernel.opt_out`, and the page it opens is in module.json's
+`routes.while_off`:
+
+    async def still_wanted(db, message): ...
+
+    EMAIL_CHECKS = {"my-module.digest": still_wanted}
+
 A notification key in module.json's `notifications` needs a template of the
 same name (kernel.notifications): its subject is the notice's title in the
 site, its text and HTML the email. Send one with:

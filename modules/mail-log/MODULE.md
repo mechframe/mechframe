@@ -67,7 +67,7 @@ No variables of its own. The site's mail variables are the kernel's.
 ## Extension points
 
 - A module's email shows under its template's `label`, and `lasts` says how long the code or link in it works (`email.Template`).
-- A module that chooses to send nothing says so with `email.skipped(db, kind, to, reason)`, its reasons and their words in its `emails.py`'s `EMAIL_SKIPS`.
+- A module that chooses to send nothing says so with `email.skipped(db, kind, to, reason)`, its reasons and their words in its `emails.py`'s `EMAIL_SKIPS`. One stopped just before it went (`EMAIL_CHECKS`, decision 0159) shows the same way.
 - Whoever reads what a mail provider says later reports it with `email.outcome(db, message_id, state)`.
 - `public.py` and `public.ts` offer nothing.
 

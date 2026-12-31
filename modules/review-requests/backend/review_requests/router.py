@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kernel import get_db, public, rate_limit, require_permission
+from kernel import get_db, opt_out, rate_limit, require_permission
 from review_requests import sending, service
 from review_requests.schemas import (
     MAX_TOKEN,
@@ -46,13 +46,13 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 # --- the public's ----------------------------------------------------------------------------
 
 
-@router.get("/stop", response_model=StopLink, dependencies=[Depends(public)])
+@router.get("/stop", response_model=StopLink, dependencies=[Depends(opt_out)])
 async def stop_link(token: Token, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """What the link would stop, changing nothing: mail scanners open links."""
     return await service.looked_up(db, token)
 
 
-@router.post("/stop", response_model=StopLink, dependencies=[Depends(public)])
+@router.post("/stop", response_model=StopLink, dependencies=[Depends(opt_out)])
 async def stop(token: Token, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The page's button: no sign-in, the token is the proof. A second time
     answers the same."""
@@ -61,7 +61,7 @@ async def stop(token: Token, db: AsyncSession = Depends(get_db)) -> dict[str, An
     return shown
 
 
-@router.post("/webhooks/stop", status_code=204, dependencies=[Depends(public)])
+@router.post("/webhooks/stop", status_code=204, dependencies=[Depends(opt_out)])
 async def one_click(token: Token, db: AsyncSession = Depends(get_db)) -> Response:
     """A mail app's one click (RFC 8058), wherever it's sent from: whatever form
     body it carries is ignored, and the token in the address is the proof."""
