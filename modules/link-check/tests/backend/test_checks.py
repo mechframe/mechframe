@@ -241,6 +241,46 @@ async def test_with_no_network_here_no_other_site_is_called_down(site: Site) -> 
     }
 
 
+async def test_a_network_that_went_since_calls_no_other_site_down(site: Site) -> None:
+    """The good one answered after the first trouble, and nothing has since: what's
+    asked first is one that was good, so days with no network here prove nothing."""
+    site.held["/about"] = page(a(at("one")), a(at("two")), a(at("good")))
+    site.says(one=Says(error="refused"))
+    await site.checked()
+    assert (await site.stands())[at("one")] == ("unsure", "down")
+    site.says(good=Says(error="refused"), two=Says(error="refused"))
+    for _ in range(4):
+        clock.advance(DAY)
+        await site.checked()
+    assert (await site.stands())[at("one")] == ("unsure", "down")
+    site.says(good=200)
+    clock.advance(DAY)
+    await site.checked()
+    assert (await site.stands())[at("one")] == ("broken", "down")
+    # Said already, it stays said through another day with none.
+    site.says(good=Says(error="refused"))
+    clock.advance(DAY)
+    await site.checked()
+    assert (await site.stands())[at("one")] == ("broken", "down")
+
+
+async def test_only_a_site_that_seems_down_has_a_good_one_asked_first(site: Site) -> None:
+    site.held["/about"] = page(a(at("gone")), a(at("down")), a(at("good")), a(at("better")))
+    site.says(gone=404, down=Says(error="refused"))
+    await site.checked()
+    site.web.asked.clear()
+    clock.advance(DAY)
+    await site.checked()
+    asked = [each.split()[1] for each in site.web.asked]
+    assert asked[0] in (at("good"), at("better"))  # one that answers is enough
+    assert set(asked[1:]) == {at("down"), at("gone")}
+    site.held["/about"] = page(a(at("gone")), a(at("good")), a(at("better")))
+    clock.advance(DAY)
+    site.web.asked.clear()
+    await site.checked()
+    assert {each.split()[1] for each in site.web.asked} == {at("gone")}
+
+
 async def test_a_good_link_waits_a_week_and_trouble_a_day(site: Site) -> None:
     site.held["/about"] = page(a(at("good")), a(at("turned")), a(at("gone")))
     site.says(turned=403, gone=404)
@@ -360,6 +400,27 @@ async def test_checked_again_it_s_asked_now(site: Site) -> None:
         with pytest.raises(Problem) as refused:
             await service.check(db, (await db.scalars(select(Look.id))).one())
     assert (refused.value.code, refused.value.status) == ("link-check.link_not_found", 404)
+
+
+async def test_checked_again_at_once_isn_t_the_second_time(site: Site) -> None:
+    """A minute has to pass between the two, however often somebody presses."""
+    site.held["/about"] = page(a(at("gone")))
+    site.says(gone=404)
+    await site.look()
+    await site.ask()
+    for _ in range(3):
+        clock.advance(5)
+        found = await site.check(at("gone"))
+        assert found is not None
+        assert found["state"] == "new"
+    # The minute is the first one's: pressing doesn't put it off.
+    assert await _due(site, at("gone")) == pytest.approx(
+        timedelta(seconds=45), abs=timedelta(seconds=5)
+    )
+    clock.advance(50)
+    found = await site.check(at("gone"))
+    assert found is not None
+    assert (found["state"], found["why"]) == ("broken", "gone")
 
 
 async def test_fine_holds_until_the_trouble_changes(site: Site) -> None:

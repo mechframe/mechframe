@@ -26,9 +26,9 @@ Finds the links on the site that go nowhere, the pictures that won't load and th
 
 **It's careful before it says "broken",** since a checker that's wrong stops being read:
 
-- Trouble at another site is asked about twice, a minute apart, before it counts. A site that's down has two days.
+- Trouble at another site is asked about twice, a minute apart, before it counts, however often **Check again** is pressed meanwhile. A site that's down has two days.
 - **Turned the check away** (401, 403, 405, 429 and the like), **Has trouble now** (a 5xx) and **No clear answer** (too slow, or unreadable) are "Couldn't tell". They're listed after the broken ones and never on the dashboard.
-- While no other site answers at all, none is called down or gone: it may be this host's own network.
+- Before a site is called down, one that was good is asked whether it still answers. While none does, no other is called down or gone: it may be this host's own network.
 
 **The page,** `/admin/links`: how many links go nowhere, of how many; then the links, the broken ones first, searched by address and filtered. A link opened says what's wrong, what a visitor finds there and what puts it right, and each page it's on with the words it's under.
 

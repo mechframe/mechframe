@@ -35,7 +35,7 @@ An owner opens one page and sees every link on the site that goes nowhere, every
 | It isn't answering | No connection, three checks over two days or more | Yes |
 | Couldn't tell | It turns checkers away (401, 403, 405, 429 and the like, or a circle of moves that sets cookies), breaks on its side (5xx) or is slow | No, and never on the dashboard |
 
-**The rule behind that table:** a site that calls a good link broken stops being read. Anything that could be the other site's guard against robots is "couldn't tell". What's wrong at another site is asked about twice, a minute apart, before it counts. While no other site answers anything at all, none is called down or gone, since that may be this host's own network.
+**The rule behind that table:** a site that calls a good link broken stops being read. Anything that could be the other site's guard against robots is "couldn't tell". What's wrong at another site is asked about twice, a minute apart, before it counts, however often somebody presses Check again meanwhile. Before one is called down, one that was good is asked whether it still answers: while none does, no other is called down or gone, since that may be this host's own network.
 
 | Route, under `/api/link-check/admin` | Permission |
 | --- | --- |

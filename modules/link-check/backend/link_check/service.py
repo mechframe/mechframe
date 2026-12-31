@@ -70,6 +70,11 @@ AGAIN: Final = timedelta(minutes=1)
 #: A site that doesn't connect is broken after this many asks, over this long.
 DOWN_TIMES: Final = 3
 DOWN_FOR: Final = timedelta(hours=44)
+#: What nobody answered. It may be this host's own network: it's believed of a site only
+#: when another one answered this lately, so a job asks one that was good before it.
+NOBODY: Final = ("down", "no_site")
+LATELY: Final = timedelta(seconds=ASK_TIMEOUT)
+WITNESSES: Final = 3
 #: The longest someone waits for one link checked again.
 CHECK_SECONDS: Final = 25.0
 #: "Check now" asks everything but what was asked this recently.
@@ -309,42 +314,51 @@ async def _look_inside(sessions: Sessions, answers: _Answers) -> None:
             found = await _inside(db, address, picture, answers)
             row = await db.get(Link, ident, with_for_update=True)
             if row is not None:
-                settle(row, found, clock.now(), reached_at=None)
+                settle(row, found, clock.now(), reached=False)
             await db.commit()
 
 
 # --- what's believed --------------------------------------------------------------------------
 
 
-def _believed(row: Link, found: Finding, now: datetime, reached_at: datetime | None) -> str | None:
+def _reached(row: Look, now: datetime) -> bool:
+    """Whether another site answered lately, so that one that doesn't is its own trouble."""
+    return row.reached_at is not None and row.reached_at >= now - LATELY
+
+
+def _believed(row: Link, found: Finding, now: datetime, reached: bool) -> str | None:
     """The state `found` puts the link in, or None to ask again before saying so."""
     if not found.sure:
         return "unsure"
     if row.inside or found.why == "private":
         return "broken"
-    since = row.seen_from or now
-    if found.why in ("down", "no_site") and (reached_at is None or reached_at < since):
-        return "unsure" if row.seen_times > 1 else None  # nothing answers: it may be us
+    if found.why in NOBODY and not reached:  # it may be us
+        if row.state == "broken" and row.why == found.why:
+            return "broken"  # as it was, when others did answer
+        return "unsure" if row.seen_times > 1 else None
     if found.why == "down":
-        long = row.seen_times >= DOWN_TIMES and now - since >= DOWN_FOR
+        long = row.seen_times >= DOWN_TIMES and now - (row.seen_from or now) >= DOWN_FOR
         return "broken" if long else "unsure"
     return "broken" if row.seen_times > 1 else None
 
 
-def settle(row: Link, found: Finding, now: datetime, *, reached_at: datetime | None) -> None:
-    """Writes down what an ask found: how the link stands, and when it's asked next."""
+def settle(row: Link, found: Finding, now: datetime, *, reached: bool) -> None:
+    """Writes down what an ask found: how the link stands, and when it's asked next.
+    The same trouble again within a minute of the first is still the first: somebody
+    pressed "Check again", or two asks ran at once."""
     row.asked_at, row.status = now, found.status
     if found.why is None:
         row.state, row.why, row.since, row.fine_why = "good", None, None, None
         row.seen_why, row.seen_from, row.seen_times = None, None, 0
         row.due_at = None if row.inside else now + GOOD_FOR
         return
-    if row.seen_why != found.why:
-        row.seen_why, row.seen_from, row.seen_times = found.why, now, 0
-    row.seen_times += 1
-    state = _believed(row, found, now, reached_at)
+    if row.seen_why != found.why or row.seen_from is None:
+        row.seen_why, row.seen_from, row.seen_times = found.why, now, 1
+    elif now >= row.seen_from + AGAIN:
+        row.seen_times += 1
+    state = _believed(row, found, now, reached)
     if state is None:
-        row.due_at = now + AGAIN
+        row.due_at = row.seen_from + AGAIN
         return
     if row.why != found.why:
         row.since = row.seen_from
@@ -376,7 +390,7 @@ async def ask(sessions: Sessions) -> None:
         row.asking_at = now
         due = (
             await db.execute(
-                select(Link.id, Link.address, _used("picture", "share"))
+                select(Link.id, Link.address, _used("picture", "share"), Link.seen_why)
                 .where(Link.inside.is_(False), Link.due_at <= now)
                 .order_by(Link.due_at, Link.address)
                 .limit(BATCH)
@@ -384,13 +398,42 @@ async def ask(sessions: Sessions) -> None:
         ).all()
         await db.commit()
     try:
-        await _ask_these(sessions, [(ident, address, bool(pic)) for ident, address, pic in due])
+        if any(why in NOBODY for *_, why in due):
+            await _ask_a_good_one(sessions)
+        await _ask_these(sessions, [(ident, address, bool(pic)) for ident, address, pic, _ in due])
     finally:
         async with sessions() as db:
             (await _alone(db)).asking_at = None
             # This one still holds the key it was called by.
             await _call_for_asks(db, key=f"after {uuid.uuid4().hex}")
             await db.commit()
+
+
+async def _ask_a_good_one(sessions: Sessions) -> None:
+    """Asks a site that was good whether it still answers, unless one did lately, before
+    others are said to be down: up to `WITNESSES` of them, each on its own host."""
+    async with sessions() as db:
+        if _reached(await _alone(db), clock.now()):
+            return
+        good = await db.scalars(
+            select(Link.address)
+            .where(Link.inside.is_(False), Link.state == "good")
+            .order_by(Link.asked_at.desc(), Link.address)
+            .limit(BATCH)
+        )
+        hosts: dict[str, str] = {}
+        for address in good:
+            hosts.setdefault(asking.host_of(address), address)
+        await db.commit()
+    turns = asking.Turns()
+    async with asking.client() as http:
+        for address in list(hosts.values())[:WITNESSES]:
+            found = await asking.ask(http, turns, address, picture=False)
+            if found.status is not None:
+                async with sessions() as db:
+                    (await _alone(db)).reached_at = clock.now()
+                    await db.commit()
+                return
 
 
 async def _ask_these(sessions: Sessions, due: Iterable[tuple[uuid.UUID, str, bool]]) -> None:
@@ -425,7 +468,7 @@ async def _write(db: AsyncSession, ident: uuid.UUID, found: Finding) -> None:
         look_row.reached_at = now
     row = await db.get(Link, ident, with_for_update=True, populate_existing=True)
     if row is not None:  # its last page may have gone meanwhile
-        settle(row, found, now, reached_at=look_row.reached_at)
+        settle(row, found, now, reached=_reached(look_row, now))
 
 
 # --- one link ---------------------------------------------------------------------------------
@@ -462,7 +505,7 @@ async def check(db: AsyncSession, ident: uuid.UUID) -> dict[str, Any] | None:
         await db.execute(select(_used(), _used("picture", "share")).where(Link.id == ident))
     ).one()
     if used and row.inside:
-        settle(row, await _inside(db, row.address, picture, answers), clock.now(), reached_at=None)
+        settle(row, await _inside(db, row.address, picture, answers), clock.now(), reached=False)
     address, inside = row.address, row.inside
     await _drop_unused(db)
     await db.commit()
