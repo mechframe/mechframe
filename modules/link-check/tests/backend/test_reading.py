@@ -37,6 +37,8 @@ def _place(raw: str) -> tuple[str, bool] | None:
         ("http://studio.example:8080/x", ("http://studio.example:8080/x", False)),
         ("https://www.studio.example/", ("https://www.studio.example/", False)),
         ("https://bücher.example/", ("https://xn--bcher-kva.example/", False)),
+        # A name browsers open and `idna` won't spell out: an emoji's.
+        ("https://xn--ls8h.example/", ("https://xn--ls8h.example/", False)),
     ],
 )
 def test_an_address_is_this_site_s_or_another_s(raw: str, is_: tuple[str, bool]) -> None:

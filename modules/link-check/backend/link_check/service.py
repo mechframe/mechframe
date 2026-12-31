@@ -27,6 +27,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Final, Literal
+from urllib.parse import unquote
 
 import httpx
 import sqlalchemy as sa
@@ -292,7 +293,11 @@ async def _inside(db: AsyncSession, address: str, picture: bool, answers: _Answe
     for _ in range(asking.MAX_MOVES + 1):
         kind, to = await answers.at(db, path)
         if kind == "moved" and to is not None:
-            path = to.partition("#")[0].partition("?")[0] or "/"
+            # A page's own move is spelled as a link's is. The one that takes the slash off
+            # the end is of the path as it was given, decoded already.
+            if to != path.rstrip("/"):
+                to = unquote(to.partition("#")[0].partition("?")[0])
+            path = to or "/"
         elif kind == "none":
             return Finding("no_page", 404)
         elif kind == "failed":
@@ -345,7 +350,7 @@ def _believed(row: Link, found: Finding, now: datetime, reached: bool) -> str | 
 def settle(row: Link, found: Finding, now: datetime, *, reached: bool) -> None:
     """Writes down what an ask found: how the link stands, and when it's asked next.
     The same trouble again within a minute of the first is still the first: somebody
-    pressed "Check again", or two asks ran at once."""
+    pressed "Check again", or two asks ran at once. Only what's sure is counted."""
     row.asked_at, row.status = now, found.status
     if found.why is None:
         row.state, row.why, row.since, row.fine_why = "good", None, None, None
@@ -353,8 +358,10 @@ def settle(row: Link, found: Finding, now: datetime, *, reached: bool) -> None:
         row.due_at = None if row.inside else now + GOOD_FOR
         return
     if row.seen_why != found.why or row.seen_from is None:
-        row.seen_why, row.seen_from, row.seen_times = found.why, now, 1
-    elif now >= row.seen_from + AGAIN:
+        row.seen_why, row.seen_from, row.seen_times = found.why, now, int(found.sure)
+    elif found.sure and row.seen_times == 0:
+        row.seen_from, row.seen_times = now, 1
+    elif found.sure and now >= row.seen_from + AGAIN:
         row.seen_times += 1
     state = _believed(row, found, now, reached)
     if state is None:

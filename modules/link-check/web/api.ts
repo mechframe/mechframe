@@ -16,6 +16,7 @@ export type Why = NonNullable<LinkView["why"]>;
 export const READ = "link-check.link.read";
 export const WRITE = "link-check.link.write";
 export const LIST = "/api/link-check/admin/links";
+export const ONE = "/api/link-check/admin/links/{link_id}";
 export const SUMMARY = "/api/link-check/admin/summary";
 
 type Told = {
@@ -155,5 +156,9 @@ export function saysWords({ kind, says }: Pick<LinkUse, "kind" | "says">): strin
   return says ? `${what}: “${says}”` : `${what} with no words`;
 }
 
-/** Where the address opens: a path on this site is kept decoded, and a link needs it spelled. */
-export const opens = ({ address, inside }: LinkView): string => (inside ? address.split("/").map(encodeURIComponent).join("/") : address);
+/**
+ * Where the address opens: a path on this site is kept decoded, and a link needs it spelled,
+ * and this site named: a browser reads `//` at the start of a path as another site.
+ */
+export const opens = ({ address, inside }: LinkView): string =>
+  inside ? window.location.origin + address.split("/").map(encodeURIComponent).join("/") : address;
