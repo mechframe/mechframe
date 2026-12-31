@@ -48,13 +48,15 @@
 
 .mf-seo-pair {
   display: grid;
+  /* Never wider than the page: a card's longest word doesn't set its width. */
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--mf-space-5);
 }
 
 @media (min-width: 1280px) {
   .mf-seo-pair {
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 }
 
@@ -66,8 +68,15 @@
 
 .mf-seo-line {
   display: grid;
-  grid-template-columns: 9rem 1fr;
+  grid-template-columns: 9rem minmax(0, 1fr);
   gap: var(--mf-space-1) var(--mf-space-3);
+}
+
+/* On a phone each name stands over its own words, which then have the whole width. */
+@media (max-width: 600px) {
+  .mf-seo-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .mf-seo-line dt {
@@ -81,6 +90,7 @@
   align-items: flex-start;
   gap: var(--mf-space-1);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .mf-seo-files {

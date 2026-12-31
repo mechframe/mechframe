@@ -3102,8 +3102,8 @@
    "gate": "",
    "step_order": 5,
    "step": "Light and dark on one site, and Machined Light's dark twin",
-   "status": "review",
-   "status_label": "In review",
+   "status": "done",
+   "status_label": "Done",
    "prs": "#365",
    "decisions": "0148",
    "note": "The owner asked for a dark version of MechFrame's public site, 2026-12-30. The theme machined-dark, from its dark drawings, and the choice itself: a site names both themes, a visitor gets what their device asks for until they press the button, and the choice stays in their browser. mechframe twin turns it on, and a site that doesn't is as it was"

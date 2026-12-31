@@ -71,7 +71,19 @@ const SITE: Site = {
 
 /** The page is no wider than the screen, whatever its rows hold. */
 async function fits(page: Page): Promise<void> {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(await over()).toBe(0);
+  // And with the letters as far apart as WCAG 1.4.12 lets a reader set them, which is also
+  // wider than any machine's own face draws them.
+  await page.evaluate(() => {
+    const wider = new CSSStyleSheet();
+    wider.replaceSync("* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }");
+    document.adoptedStyleSheets = [wider];
+  });
+  expect(await over(), "with wider letters").toBe(0);
+  await page.evaluate(() => {
+    document.adoptedStyleSheets = [];
+  });
 }
 
 test("staff look at the site as it is, and make a page its picture", async ({ page, request }) => {
@@ -79,7 +91,13 @@ test("staff look at the site as it is, and make a page its picture", async ({ pa
   await signInTo(page, editor, "/admin");
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "SEO" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "SEO" })).toBeVisible();
-  await page.getByRole("button", { name: /^Look (at the site|again)$/ }).click();
+  // Another test's change to the site asks for a look too, and until the jobs run the button says
+  // "Looking…": so they run until it can be pressed.
+  await expect(async () => {
+    expect((await request.post("/api/_test/jobs/run")).status()).toBe(204);
+    await page.getByRole("button", { name: /^Look (at the site|again)$/ }).click({ timeout: 4_000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Looking…" })).toBeVisible();
   const ran = await request.post("/api/_test/jobs/run");
   expect(ran.status(), await ran.text()).toBe(204);
 
