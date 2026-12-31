@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Integer, String, Text, text
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,6 +21,7 @@ from kernel import Base, one_row_only
 #: The most the owner's own words hold. Stripe takes 20,000 in the field they
 #: share with what happened, which needs the rest.
 MAX_WORDS = 8_000
+MAX_EMAIL = 320
 
 
 class Case(Base):
@@ -33,6 +34,13 @@ class Case(Base):
     version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     #: What was bought, as the list says it.
     sold: Mapped[str | None] = mapped_column(Text)
+    #: Whose sale it was, as its seller had it: how a guest's is found again to be
+    #: exported or erased, since payments knows a buyer by their account alone.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_user.id", ondelete="SET NULL"), index=True
+    )
+    #: In lower case, as it's compared.
+    email: Mapped[str | None] = mapped_column(String(MAX_EMAIL))
     #: When the proof was last put in Stripe, and with which words.
     staged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     staged_version: Mapped[int | None] = mapped_column(Integer)

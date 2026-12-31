@@ -25,7 +25,7 @@ from shop import service
 from shop.models import Order, OrderKey, Variant
 from sqlalchemy import func, select, update
 
-from kernel import Database, Problem, clock, privacy
+from kernel import Database, Problem, clock, privacy, proof
 from kernel.models import Job as JobRow
 
 from .conftest import painting, pending_order
@@ -315,7 +315,8 @@ async def test_the_proof_of_an_order_is_what_was_bought_and_where_it_went(
 ) -> None:
     from shop.proof import PROOF
 
-    paid_as(f"proof-{uuid.uuid4().hex[:8]}@example.test")
+    buyer = f"proof-{uuid.uuid4().hex[:8]}@example.test"
+    paid_as(buyer)
     order = await pending_order(database, await painting(database, stock=3, held=2), quantity=2)
     purpose = f"shop.order:{order.id}"
     async with database.sessions() as db:
@@ -326,6 +327,13 @@ async def test_the_proof_of_an_order_is_what_was_bought_and_where_it_went(
         assert paid is not None
         assert paid.sold == ("2 x Original, Canvas",)
         assert paid.gaps == ("The parcel hasn't been sent",)
+        number = await db.scalar(select(Order.number).where(Order.id == order.id))
+        # The email is only queued here: whether it went isn't shop's to say to a bank.
+        assert [each.words for each in paid.delivered] == [
+            f"Order {number} paid",
+            "The receipt was queued to be emailed",
+        ]
+        assert paid.buyer == proof.Buyer(None, buyer)
         assert paid.address == {"line1": "1 Harbour Street", "city": "Boston", "country": "US"}
         assert paid.link == f"/admin/shop/orders/{order.id}"
         await service.ship(db, order.id, "USPS 9400", by=None)  # type: ignore[arg-type]

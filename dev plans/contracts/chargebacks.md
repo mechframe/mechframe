@@ -48,7 +48,7 @@ This half is a hole in what's built, so every site that sells gets it with an up
 
 `shop`, `downloads` and `licensing` each know a part, and none may import the others. So hook 16, `proof.py`'s `PROOF`, `async (db, purpose) -> proof.Proof | None`: what a module knows of the sale `purpose` names (`shop.order:<id>`). `proof.about(db, purpose)` asks each module that's on, one at a time, and leaves out one that fails.
 
-A `Proof`: `sold` (what it was, in words), `delivered` (facts with times: "Order 1004 paid", "The parcel was sent"), `used` ("Mix.wav was downloaded 3 times, the last"), `agreed` (what the buyer accepted and when), `gaps` (what the site hasn't done yet, for the owner and never the bank), the parcel's carrier, tracking number, day and address, `ip` (where the buyer bought it from) and `link` (the sale's page in the admin).
+A `Proof`: `sold` (what it was, in words), `delivered` (facts with times: "Order 1004 paid", "The parcel was sent"), `used` ("The link to download Mix.wav was asked for and given 3 times, the last"), `agreed` (what the buyer accepted and when), `gaps` (what the site hasn't done yet, for the owner and never the bank), the parcel's carrier, tracking number, day and address, `ip` (where the buyer bought it from) `link` (the sale's page in the admin) and `buyer` (whose it is, to find a person's own again for an export or an erase, never for the bank). It says no more than the site recorded: a link that was given isn't a file that was downloaded, and an email that was queued isn't one that was sent.
 
 SPEC 1.27 (4, 6 and 7), decision 0153, kernel `0.1.0-dev.32`.
 
@@ -76,8 +76,8 @@ Requires `payments`. **Marketplace › Chargebacks**, `/admin/chargebacks`, for 
 
 - `payments_dispute` (payments): Stripe's id, the checkout, amount, currency, reason, status, state, when to answer by, the time of the newest notice, when it was let go and by whom. No name, no address.
 - `shop_order.held_at`, `downloads_hold` (source, held, as of when), `licensing_license.held_at`.
-- `chargebacks_case`: the owner's words and their version, what was bought in a line, when it was put in Stripe and with which words, what the owner was last told and when they were reminded. `chargebacks_state`: when Stripe was last seen to send the three.
-- **Export and erase:** a dispute has no person on it but through its checkout, which payments already forgets. The owner's words may name one: they go when the buyer's checkout is forgotten.
+- `chargebacks_case`: the owner's words and their version, what was bought in a line, whose sale it was, when it was put in Stripe and with which words, what the owner was last told and when they were reminded. `chargebacks_state`: when Stripe was last seen to send the three.
+- **Export and erase:** a dispute has no person on it but through its checkout, which payments already forgets, and payments knows a buyer by their account alone. So the case keeps whose sale it was, as its seller had it, and a guest's is found by the address they bought with. The owner's words may name them: both go when that person is erased.
 
 ## 6. Limits
 
@@ -86,7 +86,7 @@ Requires `payments`. **Marketplace › Chargebacks**, `/admin/chargebacks`, for 
 - A sale made before this update has its proof too. A dispute opened before it isn't here until Stripe's next notice about it.
 - Card payments alone, as payments takes.
 - An order lost before it shipped keeps its stock taken: put it back by hand.
-- downloads keeps how many times a file was downloaded and when last, not each time and address.
+- downloads keeps how many times a file's link was given and when last, not each time and address, nor whether the file then came down. shop knows its receipt was queued, not that it arrived.
 - A site without this module isn't told on its Dashboard. What was bought closes all the same, and Stripe emails the owner.
 - What was put in Stripe stays there after an erase here.
 

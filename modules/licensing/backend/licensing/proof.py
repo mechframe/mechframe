@@ -37,6 +37,7 @@ async def _proof(db: AsyncSession, purpose: str) -> proof.Proof | None:
         ),
         ip=sale.accepted_ip,
         link=f"{service.ADMIN_LICENSES}/{issued.id}",
+        buyer=proof.Buyer(sale.user_id, sale.email),
     )
 
 

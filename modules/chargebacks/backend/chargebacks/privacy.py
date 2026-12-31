@@ -1,6 +1,7 @@
 """Export and erase (hook 7, decision 0052): what chargebacks keeps of a person
-is what an owner wrote about their payment, which may name them. Export gives
-it with the dispute it's about; erase takes the words and leaves the rest,
+is what an owner wrote about their payment, which may name them, and whose
+payment it was, a guest's by the address they bought with. Export gives the
+words with the dispute they're about; erase takes both and leaves the rest,
 which names no one. What was put in Stripe is Stripe's."""
 
 from __future__ import annotations
@@ -25,10 +26,10 @@ async def export_user_data(db: AsyncSession, subject: privacy.Subject) -> privac
                 "bought": case.sold if case else None,
                 "written": case.words if case else "",
             }
-            for found, case in await service.kept_of(db, subject.user_id)
+            for found, case in await service.kept_of(db, subject)
         ]
     }
 
 
 async def delete_user_data(db: AsyncSession, subject: privacy.Subject) -> None:
-    await service.forget(db, subject.user_id)
+    await service.forget(db, subject)

@@ -36,7 +36,7 @@ Delivers files: private files in the bucket, granted to whoever bought them thro
 - **Email:** `downloads.ready`, `downloads.ready_keys`.
 - **Jobs:** `downloads.delete_files`, a deleted file's key out of the bucket.
 - **Dashboard:** the item `downloads.used_up` ("Someone used all their downloads"), for holders of `downloads.access.manage`.
-- **Hooks:** entitlements (`GRANTS`: purchases of `downloads.file`), refs (`REFS`: `downloads.file`), privacy, proof of a sale (hook 16: each file, and how many times it was downloaded), the site's options (`SITE_OPTIONS`), and server copy (the key page, `noindex`).
+- **Hooks:** entitlements (`GRANTS`: purchases of `downloads.file`), refs (`REFS`: `downloads.file`), privacy, proof of a sale (hook 16: each file, and how many times its link was given), the site's options (`SITE_OPTIONS`), and server copy (the key page, `noindex`).
 - **Web:** Marketplace › Downloads (`/admin/downloads`); the account's Downloads section; the key page at `/downloads/:key`. `public.ts`: `useMyDownloads`, `useDownloadLink`, `useKey`, with `follow`, `size`, `described`, `usesLeft` and the answers' types.
 - **Permissions:** `downloads.file.manage` (admin, editor), `downloads.access.manage` (admin).
 - **Export and erase:** a person's purchases (`downloads`: the file, when, the order, the name and address, the downloads used and left); erasing deletes their grants, and keeps the erasure without a name or address (the account's id, the address's SHA-256), so a purchase they paid before it and heard after makes nothing: 30 days at least, and longer while a delivery enqueued before it may still run (`jobs.oldest`, decision 0100). The files are the site's and stay.
@@ -69,7 +69,7 @@ A site that draws its own account Downloads page from `useMyDownloads` leaves do
 - It's on an order with nothing to ship only: an order that also ships offers Mark as shipped instead, and Purchases' Resend links does its downloads.
 - It's offered only to staff holding `downloads.access.manage`: someone who manages orders without it (`shop.order.manage` alone) sees Refund and not the resend, as the route would refuse them.
 - A refund revokes the whole order's grants: refunds are whole (shop). A bank's hold is the whole order's too.
-- A purchase keeps how many times it was downloaded and when last, not each download's own time or address, so that's all it can show a bank.
+- A purchase keeps how many times its link was given and when last, not each one's own time or address, nor whether the file then came down, so that's all it can show a bank.
 - A link is a signed URL for `link_minutes`: whoever has it in that time downloads with it. Uses count links made, not bytes received.
 - An account deleted unverified (the kernel's 7-day prune) leaves its purchases to their address, where its emailed keys still work.
 - `GET /mine` is one item a file, not a purchase each: a file bought twice shows once, its grants' uses added up, with the newest order's number and day, so it isn't a purchase history (staff see each grant under Marketplace › Downloads). It answers all of an account's files at once, without the cursor SPEC 7 gives every list (`?cursor=&limit=`, at most 100): an account's files are few, and a site's own Downloads page reads them whole.

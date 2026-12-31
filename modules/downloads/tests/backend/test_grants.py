@@ -258,10 +258,12 @@ async def test_the_proof_of_a_sale_is_what_was_fetched_and_when(
         assert found is not None
         assert len(found.delivered) == 2
         [fetched] = found.used
-        assert fetched.words.endswith("was downloaded")
+        # The site gives a link. Whether the file then came down is the bucket's to know.
+        assert fetched.words.startswith("The link to download ")
+        assert fetched.words.endswith(" was asked for and given")
         assert fetched.at is not None
         await service.spend(db, once, entitlements.Subject(None, buyer))
         found = await PROOF(db, source)
         assert found is not None
-        assert found.used[0].words.endswith("was downloaded 2 times, the last")
+        assert found.used[0].words.endswith(" was asked for and given 2 times, the last")
         await db.rollback()

@@ -29,7 +29,7 @@ LABELS: Mapping[str, str] = {
     "customer_purchase_ip": "Where they bought it from (IP address)",
     "billing_address": "Their billing address",
     "service_date": "When they could first use it",
-    "access_activity_log": "What they opened or downloaded",
+    "access_activity_log": "What they opened or asked to download",
     "shipping_address": "Where it was sent",
     "shipping_carrier": "Who carried it",
     "shipping_tracking_number": "Its tracking",

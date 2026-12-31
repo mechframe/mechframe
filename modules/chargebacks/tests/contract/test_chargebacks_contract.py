@@ -5,12 +5,16 @@ who is told when. shop sells, and the fake Stripe is the bank."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from chargebacks import privacy
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from harness.stripe_fake import NO_DISPUTES_KEY
+from kernel.privacy import Subject
 
 from .conftest import API, SITE, Browser
 
@@ -90,6 +94,30 @@ async def test_a_chargeback_with_its_proof(browser: Browser) -> None:
     assert found["links"] == [f"/admin/shop/orders/{bought.order_id}"]
     assert (found["words"], found["version"], found["changed"]) == ("", 0, False)
     assert found["stripe_url"].startswith("https://dashboard.stripe.com/test/payments/pi_")
+
+
+async def test_what_was_written_of_a_guest_goes_with_the_account_at_their_address(
+    browser: Browser, db: AsyncSession
+) -> None:
+    await browser.ready()
+    made = await browser.product()
+    guest = browser.stranger()
+    bought = await guest.checkout((made["variants"][0]["id"], 1))
+    address = f"{uuid.uuid4().hex[:8]}@example.test"
+    await browser.pay(bought, email=address.upper())
+    dispute, _ = await browser.taken(bought)
+    said = await browser.http.put(
+        f"{API}/disputes/{dispute}/words", json={"words": "Ada wrote to us.", "version": 0}
+    )
+    assert said.status_code == 200, said.text
+    # Later they make an account with the address they bought with, and confirm it.
+    ada = Subject(uuid.uuid4(), address)
+    [mine] = (await privacy.export_user_data(db, ada))["chargebacks"]
+    assert mine["written"] == "Ada wrote to us."
+    await privacy.delete_user_data(db, ada)
+    await db.commit()
+    found = await browser.opened(dispute)
+    assert (found["words"], found["version"]) == ("", 2)
 
 
 async def test_what_wasn_t_done_is_told_to_the_owner_alone(browser: Browser) -> None:

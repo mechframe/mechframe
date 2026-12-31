@@ -12,13 +12,24 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from payments import public as payments
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, or_, select, update
+from sqlalchemy import case as when
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargebacks import evidence, reasons
 from chargebacks.models import MAX_WORDS, Case, Telling
-from kernel import Problem, attention, audit, clock, for_saving, notifications, proof, setup
+from kernel import (
+    Problem,
+    attention,
+    audit,
+    clock,
+    for_saving,
+    notifications,
+    privacy,
+    proof,
+    setup,
+)
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +74,24 @@ def sold_words(given: proof.Given) -> str | None:
     if not lines:
         return None
     return lines[0] if len(lines) == 1 else f"{lines[0]} and {len(lines) - 1} more"
+
+
+async def _written_down(db: AsyncSession, found: payments.Dispute, case: Case) -> None:
+    """What was bought and whose it was, asked once and kept: a seller may be
+    switched off, or have forgotten the buyer, by the time either is wanted."""
+    if case.sold is not None and (case.user_id is not None or case.email is not None):
+        return
+    given = await proof.about(db, found.purpose)
+    if case.sold is None:
+        case.sold = sold_words(given)
+    for _, each in given.proofs:
+        if each.buyer is not None:
+            case.user_id = case.user_id or each.buyer.user_id
+            case.email = case.email or _normal(each.buyer.email)
+
+
+def _normal(address: str | None) -> str | None:
+    return (address or "").strip().lower() or None
 
 
 # --- the page ---------------------------------------------------------------------------------
@@ -181,6 +210,7 @@ async def say(db: AsyncSession, dispute_id: str, words: str, *, version: int) ->
         raise _changed()
     if case.words != words:
         case.words, case.version = words, version + 1
+        await _written_down(db, found, case)
 
 
 async def stage(db: AsyncSession, dispute_id: str, *, version: int, by: uuid.UUID) -> None:
@@ -298,8 +328,7 @@ async def heard(db: AsyncSession, dispute_id: str) -> None:
     how it stands now, once a state, whatever order the changes are heard in."""
     found = await payments.dispute(db, dispute_id)
     case = await _case(db, found.id)
-    if case.sold is None:
-        case.sold = sold_words(await proof.about(db, found.purpose))
+    await _written_down(db, found, case)
     if case.told_state == found.state:
         return
     case.told_state = found.state
@@ -385,21 +414,36 @@ async def items(db: AsyncSession) -> list[attention.Item]:
 # --- a person's own ---------------------------------------------------------------------------------
 
 
+def _theirs(subject: privacy.Subject) -> ColumnElement[bool]:
+    return or_(Case.user_id == subject.user_id, Case.email == _normal(subject.email))
+
+
 async def kept_of(
-    db: AsyncSession, user_id: uuid.UUID
+    db: AsyncSession, subject: privacy.Subject
 ) -> list[tuple[payments.Dispute, Case | None]]:
-    found = await payments.disputed_by(db, user_id)
-    cases = await _cases(db, found)
-    return [(each, cases.get(each.id)) for each in found]
+    """The disputes on a person's payments: their account's, and a guest's at their address."""
+    found = {each.id: each for each in await payments.disputed_by(db, subject.user_id)}
+    for ident in await db.scalars(select(Case.dispute_id).where(_theirs(subject))):
+        if str(ident) not in found:
+            found[str(ident)] = await payments.dispute(db, str(ident))
+    theirs = sorted(found.values(), key=lambda each: (each.opened_at, each.id))
+    cases = await _cases(db, theirs)
+    return [(each, cases.get(each.id)) for each in theirs]
 
 
-async def forget(db: AsyncSession, user_id: uuid.UUID) -> None:
-    """What the owner wrote about a person's payments, which may name them. It
-    runs before payments forgets whose they were: erasure goes by module id."""
-    ids = [uuid.UUID(each.id) for each in await payments.disputed_by(db, user_id)]
+async def forget(db: AsyncSession, subject: privacy.Subject) -> None:
+    """What the owner wrote about a person's payments, which may name them, and
+    whose they were. It runs before payments forgets that: erasure goes by module id."""
+    ids = [uuid.UUID(each.id) for each in await payments.disputed_by(db, subject.user_id)]
     await db.execute(
         update(Case)
-        .where(Case.dispute_id.in_(ids), Case.words != "")
-        .values(words="", version=Case.version + 1)
+        .where(or_(Case.dispute_id.in_(ids), _theirs(subject)))
+        .values(
+            words="",
+            # A page still showing the words can't put them back.
+            version=when((Case.words != "", Case.version + 1), else_=Case.version),
+            user_id=None,
+            email=None,
+        )
         .execution_options(synchronize_session=False)
     )

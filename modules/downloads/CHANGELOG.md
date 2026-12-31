@@ -3,7 +3,7 @@
 ## 0.1.13
 
 - Added: **a purchase whose buyer's bank took the money back waits** (shop's `shop.order.held`, decision 0153). Its links answer 409 `downloads.held`, in the account and by the emailed key, no download is spent, and staff see On hold. It opens again by itself if the bank decides for the owner, with the downloads it had left. A file bought again since opens by that purchase.
-- Added: what downloads knows of a sale, for whoever answers the bank (`proof.py`, hook 16): each file, when it was ready, how many times it was downloaded and when last.
+- Added: what downloads knows of a sale, for whoever answers the bank (`proof.py`, hook 16): each file, when it was ready, how many times its link was given and when last.
 - **To upgrade:** `mechframe upgrade kernel` first (it requires the kernel `^0.1.0-dev.32`), then this, then migrate: `downloads_0002` adds the table `downloads_hold`. A site that draws its own Downloads or key page may show `held`; one that doesn't shows the refusal's own words when Download is pressed.
 - Tests: held and let go by the account and by the key, events heard out of order, one held before its delivery.
 

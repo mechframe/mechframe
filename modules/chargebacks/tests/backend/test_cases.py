@@ -16,8 +16,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import Problem
-from kernel.privacy import Subject
-from kernel.proof import Given, Proof
+from kernel.auth.models import User
+from kernel.privacy import Subject, by_account
+from kernel.proof import Buyer, Given, Proof
 
 pytestmark = pytest.mark.db
 
@@ -53,6 +54,8 @@ class _Payments:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.waits: list[payments.Dispute] = []
         self.rest: list[payments.Dispute] = []
+        #: The ones on a person's own payments: every one of `rest`, unless a test says.
+        self.own: list[payments.Dispute] | None = None
         self.notices: list[tuple[str, dict[str, str]]] = []
         self.given = Given()
         self.asked: list[Any] = []
@@ -70,7 +73,7 @@ class _Payments:
             return next(each for each in [*self.waits, *self.rest] if each.id == dispute_id)
 
         async def disputed_by(db: Any, user_id: Any) -> list[payments.Dispute]:
-            return self.rest
+            return self.rest if self.own is None else self.own
 
         async def about(db: Any, purpose: str) -> Given:
             return self.given
@@ -213,7 +216,10 @@ async def test_nothing_to_show_and_nothing_written_puts_nothing_in_stripe(
 
 
 async def test_what_was_written_is_exported_and_erased(db: AsyncSession, bank: _Payments) -> None:
-    bank.rest = [_dispute(state="lost", closed_at=OPENED + DAY), _dispute()]
+    bank.rest = [
+        _dispute(state="lost", closed_at=OPENED + DAY),
+        _dispute(opened_at=OPENED + DAY),
+    ]
     ident = uuid.UUID(bank.rest[0].id)
     db.add(Case(dispute_id=ident, words="Ada wrote to us.", version=3, sold="1 x Vinyl"))
     await db.flush()
@@ -231,3 +237,54 @@ async def test_what_was_written_is_exported_and_erased(db: AsyncSession, bank: _
     assert kept is not None
     # The version moves, so a page still showing the words can't put them back.
     assert (kept.words, kept.version, kept.sold) == ("", 4, "1 x Vinyl")
+
+
+@pytest.mark.parametrize("written_first", [True, False])
+async def test_a_guest_s_is_found_by_the_address_they_bought_with(
+    db: AsyncSession, bank: _Payments, written_first: bool
+) -> None:
+    """payments knows a buyer by their account alone, and a guest had none (Codex on #375)."""
+    [hers, his] = bank.rest = [_dispute(), _dispute(opened_at=OPENED + DAY)]
+    bank.own = []
+    for each, buyer in ((hers, "Ada@Example.test"), (his, "bob@example.test")):
+        bank.given = Given((("shop", Proof(sold=("1 x Vinyl",), buyer=Buyer(None, buyer))),))
+        if written_first:  # one heard before this module was here
+            await service.say(db, each.id, f"{buyer} wrote to us.", version=0)
+            await service.heard(db, each.id)
+        else:
+            await service.heard(db, each.id)
+            await service.say(db, each.id, f"{buyer} wrote to us.", version=0)
+    ada = Subject(uuid.uuid4(), "ada@example.test")
+    # An account whose address isn't confirmed is no one's address.
+    assert (await privacy.export_user_data(db, by_account(ada.user_id)))["chargebacks"] == []
+    [mine] = (await privacy.export_user_data(db, ada))["chargebacks"]
+    assert mine["written"] == "Ada@Example.test wrote to us."
+    await privacy.delete_user_data(db, ada)
+    db.expire_all()
+    kept = {str(each.dispute_id): each for each in await db.scalars(select(Case))}
+    assert (kept[hers.id].words, kept[hers.id].email) == ("", None)
+    assert kept[his.id].words == "bob@example.test wrote to us."
+    assert (await privacy.export_user_data(db, ada))["chargebacks"] == []
+
+
+async def test_a_guest_s_is_the_account_s_that_took_the_sale_since(
+    db: AsyncSession, bank: _Payments
+) -> None:
+    """A seller gives a guest's purchase to the account that confirmed its address, which
+    may have changed that address since."""
+    bank.rest, bank.own = [_dispute()], []
+    ada = uuid.uuid4()
+    db.add(User(id=ada, email="new@example.test", email_normal=f"{ada.hex}@example.test"))
+    await db.flush()
+    old = Buyer(ada, "old@example.test")
+    bank.given = Given((("licensing", Proof(buyer=old)),))
+    await service.heard(db, bank.rest[0].id)
+    await service.say(db, bank.rest[0].id, "Ada wrote to us.", version=0)
+    who = Subject(ada, "new@example.test")
+    [mine] = (await privacy.export_user_data(db, who))["chargebacks"]
+    assert mine["written"] == "Ada wrote to us."
+    await privacy.delete_user_data(db, who)
+    db.expire_all()
+    kept = await db.scalar(select(Case))
+    assert kept is not None
+    assert (kept.words, kept.user_id, kept.email) == ("", None, None)

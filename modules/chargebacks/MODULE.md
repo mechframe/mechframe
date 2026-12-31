@@ -47,7 +47,7 @@ When a buyer tells their bank they want a payment back: what the bank wants, by 
 - **Audit log:** `chargebacks.dispute.reopened`; payments writes down each change, each draft and each one let go.
 - **Admin pages:** `/admin/chargebacks` and `/admin/chargebacks/:id`, Chargebacks under the sidebar's Marketplace (slot `nav.admin`). No public or account pages.
 - **Events:** it hears `payments.dispute.changed`, and sends none.
-- **Export and erase:** an export has a person's chargebacks and what the owner wrote about them. An erase takes the owner's words, which may name them.
+- **Export and erase:** an export has a person's chargebacks and what the owner wrote about them. An erase takes the owner's words, which may name them, and whose sale it was. A guest's is found by the address they bought with, once an account has confirmed it.
 
 ## Settings and env vars
 
@@ -74,7 +74,7 @@ To try it, use a test key and pay with one of Stripe's [dispute test cards](http
 - Files (a signature's picture, a PDF) aren't put in Stripe from here. Add them there.
 - It doesn't say whether to fight one. Stripe charges a fee to answer, returned on a win, so a small one may cost more than it's worth.
 - A chargeback opened before Stripe sent the three notices isn't here until Stripe's next notice about it.
-- downloads keeps how many times a file was downloaded and when last, not each download's own time and address, so that's all it can show.
+- downloads keeps how many times a file's link was given and when last, not each one's own time and address, nor whether the file then came down, so that's all it can show. shop knows its receipt was queued, not that it arrived.
 - An order the bank gave to the buyer before it shipped keeps its stock taken. Put it back by hand.
 - What was put in Stripe stays there after a person is erased here.
 - The owner's own words are at most 8,000 characters, and Stripe's own wording for each reason is in English.

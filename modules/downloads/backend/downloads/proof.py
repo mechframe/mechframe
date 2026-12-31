@@ -1,6 +1,8 @@
 """What downloads can show of a sale when its buyer's bank asks (hook 16,
-decision 0153): the files it opened, and how many times each was downloaded and
-when last. A download's own time and address aren't kept, so none is claimed."""
+decision 0153): the files it opened, and how many times the link to each was
+given and when last. The file itself comes from the bucket, so whether it then
+came down isn't known here, nor each link's own time and address: none of it is
+claimed."""
 
 from __future__ import annotations
 
@@ -21,9 +23,8 @@ async def _proof(db: AsyncSession, purpose: str) -> proof.Proof | None:
         used=tuple(
             proof.Fact(
                 (
-                    f"{title} was downloaded"
-                    if grant.uses == 1
-                    else f"{title} was downloaded {grant.uses} times, the last"
+                    f"The link to download {title} was asked for and given"
+                    + (f" {grant.uses} times, the last" if grant.uses > 1 else "")
                 ),
                 grant.used_at,
             )

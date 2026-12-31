@@ -142,6 +142,12 @@ async def test_one_that_fails_is_named_and_the_rest_still_answer(
     assert "ada@site.test" not in caplog.text
 
 
+async def test_whose_sale_it_is_comes_back_too(db: AsyncSession) -> None:
+    ada = proof.Buyer(None, "ada@site.test")
+    with _asking(_module("shop", _gives(proof.Proof(buyer=ada)))):
+        assert (await proof.about(db, SALE)).proofs[0][1].buyer == ada
+
+
 async def test_what_a_bank_would_never_read_is_cut(db: AsyncSession) -> None:
     long = proof.Proof(
         sold=("x" * 900,) * 300, used=tuple(proof.Fact("y" * 900, PAID) for _ in range(300))

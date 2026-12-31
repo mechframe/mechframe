@@ -17,7 +17,9 @@ and whoever must answer the bank asks once:
         ...
 
 - **Only what happened.** A `Proof` holds facts the site recorded and their
-  times, never a guess and never advice. It goes to a bank in the site's name.
+  times, never a guess and never advice. It goes to a bank in the site's name,
+  so it says no more than was recorded: a link that was given isn't a file
+  that was downloaded, and an email that was queued isn't one that was sent.
 - **None is an answer.** A module that knows nothing of a purpose, another's
   included, answers None, and a purpose no module knows has no proof.
 - **The modules that are on** are asked, one at a time in id order, each in a
@@ -34,6 +36,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -62,14 +65,23 @@ class Fact:
 
 
 @dataclass(frozen=True)
+class Buyer:
+    """Whose sale it is, as the module holds it: their account, their address, or both."""
+
+    user_id: uuid.UUID | None = None
+    email: str | None = None
+
+
+@dataclass(frozen=True)
 class Proof:
     """What one module can show of a sale. Every part may be empty."""
 
     #: What was sold, a line each: "2 x Night Drive, Vinyl".
     sold: tuple[str, ...] = ()
-    #: How it reached the buyer: paid, receipt sent, shipped.
+    #: How it reached the buyer: paid, ready to download, shipped.
     delivered: tuple[Fact, ...] = ()
-    #: What the buyer opened or fetched after it: "Mix.wav downloaded".
+    #: What the buyer opened or asked for after it: "The link to download Mix.wav
+    #: was asked for and given".
     used: tuple[Fact, ...] = ()
     #: What the buyer accepted before paying: "Accepted the lease's terms".
     agreed: tuple[Fact, ...] = ()
@@ -87,6 +99,10 @@ class Proof:
     ip: str | None = None
     #: The sale's own page in the admin, a path on the site.
     link: str | None = None
+    #: Whose it is, None once they're erased. It's how whoever keeps something of
+    #: the sale finds a person's own to export or erase (hook 7), a guest's among
+    #: them, and it's never put before a bank.
+    buyer: Buyer | None = None
 
 
 @dataclass(frozen=True)
@@ -171,10 +187,11 @@ async def about(db: AsyncSession, purpose: str) -> Given:
                     address=answered.address,
                     ip=answered.ip,
                     link=answered.link,
+                    buyer=answered.buyer,
                 ),
             )
         )
     return Given(tuple(proofs), tuple(failed))
 
 
-__all__ = ["MAX_FACTS", "MAX_PURPOSE", "MAX_WORDS", "Fact", "Given", "Proof", "about"]
+__all__ = ["MAX_FACTS", "MAX_PURPOSE", "MAX_WORDS", "Buyer", "Fact", "Given", "Proof", "about"]

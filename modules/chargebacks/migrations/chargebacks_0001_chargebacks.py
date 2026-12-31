@@ -38,12 +38,21 @@ def upgrade() -> None:
         sa.Column("words", sa.Text(), server_default=sa.text("''"), nullable=False),
         sa.Column("version", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("sold", sa.Text(), nullable=True),
+        sa.Column("user_id", sa.UUID(), nullable=True),
+        sa.Column("email", sa.String(length=320), nullable=True),
         _when("staged_at"),
         sa.Column("staged_version", sa.Integer(), nullable=True),
         sa.Column("told_state", sa.String(length=10), nullable=True),
         _when("reminded_at"),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["auth_user.id"],
+            name=op.f("fk_chargebacks_case_user_id_auth_user"),
+            ondelete="SET NULL",
+        ),
         sa.PrimaryKeyConstraint("dispute_id", name=op.f("pk_chargebacks_case")),
     )
+    op.create_index(op.f("ix_chargebacks_case_user_id"), "chargebacks_case", ["user_id"])
     op.create_table(
         "chargebacks_state",
         sa.Column("id", sa.UUID(), nullable=False),

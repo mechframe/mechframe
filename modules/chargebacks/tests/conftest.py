@@ -1,6 +1,6 @@
 """Fixtures for chargebacks' tests: a session on the migrated test database (the
 root conftest's `migrated_url`). The contract suite reads only the running app
-(`contract/conftest.py`)."""
+(`contract/conftest.py`), but for what goes when a person is erased."""
 
 from __future__ import annotations
 

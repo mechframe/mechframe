@@ -432,6 +432,8 @@ async def test_the_proof_of_a_license_is_what_was_accepted_and_from_where(
     assert begun.hash in accepted.words
     assert accepted.at is not None
     assert found.ip
+    assert found.buyer is not None
+    assert found.buyer.email == begun.email
     assert sold["license_id"] in found.delivered[0].words
     assert found.link == f"/admin/licensing/licenses/{sold['id']}"
 
