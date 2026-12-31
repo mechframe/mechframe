@@ -71,6 +71,7 @@ function List({ now }: { now: Summary | undefined }) {
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [opened, setOpened] = useState<LinkView | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const asked = params.get("show");
   const show = isShow(asked) ? asked : null;
 
@@ -132,7 +133,7 @@ function List({ now }: { now: Summary | undefined }) {
 
   return (
     <section aria-labelledby="link-check-links" className="mf-link-check-list">
-      <h2 id="link-check-links" className="mf-link-check-heading">
+      <h2 id="link-check-links" ref={heading} tabIndex={-1} className="mf-link-check-heading">
         The links
       </h2>
       <form
@@ -206,9 +207,10 @@ function List({ now }: { now: Summary | undefined }) {
         <LinkDialog
           key={opened.id}
           link={opened}
+          returnTo={heading}
           onChanged={() => {
-            void queryClient.invalidateQueries({ queryKey: ["get", LIST] });
             void queryClient.invalidateQueries({ queryKey: ["get", SUMMARY] });
+            return queryClient.invalidateQueries({ queryKey: ["get", LIST] });
           }}
           onClose={(said) => {
             setOpened(null);

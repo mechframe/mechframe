@@ -1,10 +1,11 @@
 // One link, opened from Links: what's wrong with it and what that means to a visitor, each
 // page it's on with a way to its editor, and what can be done about it here.
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { Button, Dialog, LinkButton, LoadError, Pill, TimeAgo, buttonClass, failureWords, useSession } from "@/kernel";
 
-import { WHY, WRITE, api, count, opens, plural, standing, useApiQuery, saysWords, type LinkOpened, type LinkUse, type LinkView } from "./api";
+import { ONE, WHY, WRITE, api, count, opens, plural, standing, useApiQuery, saysWords, type LinkOpened, type LinkUse, type LinkView } from "./api";
 
 function Uses({ link }: { link: LinkOpened }) {
   // A page has a row for a link, a picture and its share picture each: said together.
@@ -47,10 +48,19 @@ function Uses({ link }: { link: LinkOpened }) {
   );
 }
 
-export function LinkDialog({ link, onChanged, onClose }: { link: LinkView; onChanged: () => void; onClose: (said?: string) => void }) {
+type LinkDialogProps = {
+  link: LinkView;
+  /** Reads the list again, and is done once it has: a row may have gone from it. */
+  onChanged: () => Promise<void>;
+  onClose: (said?: string) => void;
+  returnTo: RefObject<HTMLElement | null>;
+};
+
+export function LinkDialog({ link, onChanged, onClose, returnTo }: LinkDialogProps) {
+  const queryClient = useQueryClient();
   const session = useSession();
-  const read = useApiQuery("get", "/api/link-check/admin/links/{link_id}", { params: { path: { link_id: link.id } } });
-  const [newer, setNewer] = useState<LinkOpened | null>(null);
+  const asked = { params: { path: { link_id: link.id } } };
+  const read = useApiQuery("get", ONE, asked);
   const [doing, setDoing] = useState<"check" | "fine" | null>(null);
   const [problem, setProblem] = useState("");
   const [said, setSaid] = useState("");
@@ -61,10 +71,17 @@ export function LinkDialog({ link, onChanged, onClose }: { link: LinkView; onCha
       open.current = false;
     };
   }, []);
-  const opened = newer ?? read.data;
+  const opened = read.data;
   const now = opened ?? link;
   const may = session.status === "signed-in" && session.can(WRITE);
   const stands = standing(now);
+
+  /** What an action answered is how the link is now: here, and when it's next opened. */
+  const keep = async (now: LinkOpened) => {
+    const queryKey = ["get", ONE, asked];
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, now);
+  };
 
   const run = async (what: "check" | "fine", ask: () => Promise<void>) => {
     setDoing(what);
@@ -72,7 +89,7 @@ export function LinkDialog({ link, onChanged, onClose }: { link: LinkView; onCha
     setSaid("");
     try {
       await ask();
-      onChanged();
+      void onChanged();
     } catch (error) {
       if (open.current) setProblem(failureWords(error));
     } finally {
@@ -82,19 +99,21 @@ export function LinkDialog({ link, onChanged, onClose }: { link: LinkView; onCha
   const check = () =>
     run("check", async () => {
       const { data } = await api.POST("/api/link-check/admin/links/{link_id}/check", { params: { path: { link_id: link.id } } });
-      if (!data || !open.current) return;
-      if (data.link === null) onClose("It's off every page now, so it's off the list.");
-      else {
-        setNewer(data.link);
-        setSaid("That's how it is now.");
+      if (!data) return;
+      if (data.link === null) {
+        await onChanged(); // its row goes first, so the focus isn't left on it
+        if (open.current) onClose("It's off every page now, so it's off the list.");
+      } else {
+        await keep(data.link);
+        if (open.current) setSaid("That's how it is now.");
       }
     });
   const fine = (is: boolean) =>
     run("fine", async () => {
       const { data } = await api.PUT("/api/link-check/admin/links/{link_id}/fine", { params: { path: { link_id: link.id } }, body: { fine: is } });
-      if (!data || !open.current) return;
-      setNewer(data);
-      setSaid(is ? "It isn't said again unless its trouble changes." : "It's back among the links that need a look.");
+      if (!data) return;
+      await keep(data);
+      if (open.current) setSaid(is ? "It isn't said again unless its trouble changes." : "It's back among the links that need a look.");
     });
 
   return (
@@ -102,6 +121,7 @@ export function LinkDialog({ link, onChanged, onClose }: { link: LinkView; onCha
       wide
       className="mf-link-check-dialog"
       title={now.address}
+      returnTo={returnTo}
       onClose={() => {
         onClose();
       }}

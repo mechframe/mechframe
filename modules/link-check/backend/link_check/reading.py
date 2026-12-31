@@ -86,11 +86,13 @@ def place(raw: str, *, page: str, site: str) -> Place | None:
         url = httpx.URL(urljoin(page, raw)).copy_with(fragment=None)
     except (httpx.InvalidURL, ValueError):
         return None
-    if url.scheme not in ("http", "https") or not url.host:
+    # `raw_host` throughout: `host` raises for a name `idna` won't spell out, an emoji's,
+    # which a browser opens.
+    if url.scheme not in ("http", "https") or not url.raw_host:
         return None
     own, bucket = httpx.URL(site), _bucket()
     kept = bucket is not None and str(url).startswith(bucket)
-    if (url.host, url.port) == (own.host, own.port) and not kept:
+    if (url.raw_host, url.port) == (own.raw_host, own.port) and not kept:
         path = url.path or "/"
         if path == "/api" or path.startswith("/api/") or path in _FILES or "\x00" in path:
             return None

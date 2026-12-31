@@ -81,6 +81,21 @@ async def test_this_site_s_own_addresses_are_read_with_no_request(site: Site) ->
     assert site.web.asked == []
 
 
+async def test_a_move_to_an_address_as_it_s_spelled_in_a_link_is_followed(site: Site) -> None:
+    site.held |= {
+        "/about": page(a("/more/old"), a("/more/odd"), a("/more/100%2525/")),
+        "/more/old": Moved("/more/caf%C3%A9?from=old"),
+        "/more/odd": Moved("/more/100%2525"),  # decoded once
+        "/more/café": page(),
+        "/more/100%25": page(),
+    }
+    site.unlisted |= set(site.held) - {"/", "/about"}
+    await site.look()
+    assert await site.stands() == dict.fromkeys(
+        ("/more/old", "/more/odd", "/more/100%25/"), ("good", None)
+    )
+
+
 async def test_a_picture_on_this_site_has_to_be_one(site: Site) -> None:
     site.held["/about"] = page(img("/about"), img("/gone.png"), image="/shared.png")
     await site.look()
@@ -205,6 +220,30 @@ async def test_a_page_that_s_gone_is_asked_twice_before_anyone_hears(site: Site)
     clock.advance(61)
     await site.ask()
     assert await site.stands() == {at("gone"): ("good", None)}
+
+
+async def test_a_name_with_an_emoji_in_it_stops_nothing(site: Site) -> None:
+    emoji = "https://xn--ls8h.example/"
+    site.held["/about"] = page(a(emoji), a(at("shop")))
+    await site.checked()
+    assert await site.stands() == {emoji: ("good", None), at("shop"): ("good", None)}
+
+
+async def test_only_what_s_sure_counts_towards_broken(site: Site) -> None:
+    round_ = at("round")
+    site.held["/about"] = page(a(round_))
+    site.says(round=Says(to=round_, cookie=True))  # a browser may well get in
+    await site.look()
+    await site.ask()
+    assert await site.stands() == {round_: ("unsure", "loops")}
+    clock.advance(2 * DAY)
+    site.says(round=Says(to=round_))
+    await site.ask()  # the first time it's sure
+    assert await site.stands() == {round_: ("unsure", "loops")}
+    assert timedelta(0) < await _due(site, round_) <= service.AGAIN
+    clock.advance(61)
+    await site.ask()
+    assert await site.stands() == {round_: ("broken", "loops")}
 
 
 async def test_a_site_that_s_down_has_two_days(site: Site) -> None:
@@ -453,6 +492,7 @@ async def test_fine_holds_until_the_trouble_changes(site: Site) -> None:
 async def test_fine_can_be_taken_back_and_needs_something_wrong(site: Site) -> None:
     site.held["/about"] = page(a("/nowhere"), a("/"))
     await site.look()
+    ident = (await site.one("/nowhere"))["id"]
     await site.fine("/nowhere")
     assert (await site.summary())["broken"] == 0
     await site.fine("/nowhere", False)
@@ -461,10 +501,14 @@ async def test_fine_can_be_taken_back_and_needs_something_wrong(site: Site) -> N
         await site.fine("/")
     assert (refused.value.code, refused.value.status) == ("link-check.nothing_wrong", 409)
     async with site.database.sessions() as db:
-        said = await db.scalar(
-            text("SELECT count(*) FROM kernel_audit_event WHERE action = 'link-check.link.fine'")
+        said = await db.scalars(
+            text(
+                "SELECT details FROM kernel_audit_event"
+                " WHERE action = 'link-check.link.fine' AND target_id = :ident ORDER BY id"
+            ),
+            {"ident": ident},
         )
-    assert said >= 2
+    assert [each["fine"] for each in said] == [True, False]
 
 
 async def test_check_now_asks_all_but_what_was_just_asked(site: Site) -> None:

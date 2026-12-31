@@ -136,6 +136,21 @@ async def test_a_picture_that_answers_with_a_page(web: FakeOutside) -> None:
     assert await _ask(PICTURE) == Finding(None, 200)  # a link to it opens
     web.answers[PICTURE] = Says(kind="application/octet-stream")
     assert await _ask(PICTURE, picture=True) == Finding(None, 200)
+    # A video's page isn't a picture, however well it plays: its player isn't asked.
+    video = "https://youtu.be/dQw4w9WgXcQ"
+    assert await _ask(video, picture=True) == Finding("not_picture", 200)
+    assert all(video in asked for asked in web.asked[-2:])
+
+
+async def test_a_name_with_an_emoji_in_it_is_asked_like_any_other(web: FakeOutside) -> None:
+    emoji = "https://xn--ls8h.example/"
+    assert asking.host_of(emoji) == "xn--ls8h.example"
+    assert await _ask(emoji) == Finding(None, 200)
+    web.answers[emoji] = Says(status=404)
+    assert await _ask(emoji) == Finding("gone", 404)
+    # httpx reads where an answer moves to by itself, and stops there: never called broken.
+    web.answers[ADDRESS] = Says(to=emoji)
+    assert await _ask() == Finding("unclear", sure=False)
 
 
 @pytest.mark.parametrize(

@@ -137,6 +137,7 @@ test("staff find a link that goes nowhere, and it's gone once the post is put ri
   await expect(page.getByText("It's off every page now, so it's off the list.")).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(row).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: "The links", exact: true })).toBeFocused();
 });
 
 for (const [name, canvas] of Object.entries(THEMES)) {
