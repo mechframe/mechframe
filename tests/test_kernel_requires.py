@@ -256,6 +256,11 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
             r"|\bMoved\([^\n]*\baway="
         ),
     },
+    "0.1.0-dev.34": {
+        "decision 0160, a tool over the site's pages, a browser in words and the flag": (
+            r"[\"']site\.tools[\"']|\bdevice_label\b|\bicon: \"flag\"|<Icon name=\"flag\""
+        ),
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -282,6 +287,7 @@ BEFORE = {
     "0.1.0-dev.31": "0.1.0-dev.30",
     "0.1.0-dev.32": "0.1.0-dev.31",
     "0.1.0-dev.33": "0.1.0-dev.32",
+    "0.1.0-dev.34": "0.1.0-dev.33",
 }
 
 
