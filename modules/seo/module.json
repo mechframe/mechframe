@@ -1,0 +1,110 @@
+{
+  "id": "seo",
+  "name": "SEO",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "admin",
+  "summary": "How every public page looks on Google and when it's shared, what's missing, and a picture for the pages with none.",
+  "use_when": [
+    "An owner wants to see, page by page, what Google and a shared link will show",
+    "The site has more pages than anyone checks by hand: posts, products, releases, profiles",
+    "Links to pages with no picture of their own have to look good when they're shared"
+  ],
+  "avoid_when": [
+    "You want keyword research, rankings or visitor numbers: nothing here asks Google anything",
+    "You want to find broken links: that's link-check"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.19",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "seo.page.read",
+      "description": "See how each page looks on Google and when it's shared, and look again",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "seo.picture.write",
+      "description": "Make a page's share picture, or take it off",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "make_pictures",
+      "type": "bool",
+      "default": false,
+      "secret": false,
+      "description": "Make a share picture for every page that has none; changed on SEO alone"
+    },
+    {
+      "key": "colours",
+      "type": "json",
+      "default": {
+        "ground": "#f3f3f1",
+        "ink": "#2c2b28",
+        "accent": "#c93a0c"
+      },
+      "secret": false,
+      "description": "The colours those pictures are drawn in, read from the site's theme when the switch is turned on"
+    }
+  ],
+  "env": [],
+  "routes": {
+    "api": "/api/seo",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/seo"
+    ]
+  },
+  "tables": [
+    "seo_page",
+    "seo_picture",
+    "seo_look"
+  ],
+  "events": {
+    "emits": [],
+    "listens": [
+      "kernel.content.published",
+      "kernel.content.unpublished"
+    ]
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "look",
+      "schedule": "40 7 * * *"
+    },
+    {
+      "name": "clear",
+      "schedule": "10 8 * * *"
+    }
+  ],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (dev plans/contracts/seo.md, 2026-12-30)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

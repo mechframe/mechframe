@@ -70,6 +70,12 @@ group of their own, turned away while the site refuses them) and `llms.txt`
 (`SiteSettings`): its description, kind, logo, social card, profiles, the
 summary for `llms.txt` and the AI crawlers' switch. The name is SITE_NAME.
 `identity(db)` reads it all for a module's page.
+
+**The site as a module may read it** (decision 0149), for one that looks at every
+page (`seo`, `link-check`): `listed(db)` is the sitemap's pages and whose each is,
+and `read(db, path)` what the site answers a visitor at an address now. The shell
+answers through the same `look`, so the two can't disagree. A module may also make
+the picture a page with none of its own is shared with (`PICTURES`, `Pictures`).
 """
 
 from __future__ import annotations
@@ -82,12 +88,14 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
 
 import nh3
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel.settings import settings
@@ -517,6 +525,80 @@ async def with_parts(db: AsyncSession, page: Page, on: Iterable[str]) -> Page:
 
 
 @dataclass(frozen=True)
+class Picture:
+    """A picture made for a page: its address, absolute or a path on this site,
+    and its size in pixels, so the first link shared draws it at once."""
+
+    url: str
+    width: int
+    height: int
+
+    def __post_init__(self) -> None:
+        if not _picture(self.url):
+            raise ValueError(f"{self.url!r} isn't an http(s) address or a path on this site.")
+        if not all(isinstance(each, int) and each > 0 for each in (self.width, self.height)):
+            raise ValueError("A picture's width and height are whole numbers of pixels.")
+
+
+class Pictures:
+    """The pictures a module makes for pages with none of their own (decision
+    0149): its `server_copy.py`'s `PICTURES`, asked while the module is on for
+    each page whose `Page.image` is None, before the site's card. `seo` draws one
+    from a page's title."""
+
+    async def picture(self, db: AsyncSession, path: str) -> Picture | None:
+        """The picture made for the page at `path`, or None for none. A failure
+        leaves the page with the site's card."""
+        raise NotImplementedError
+
+
+_pictures: dict[str, Pictures] = {}
+
+
+def build_pictures(installed: Iterable[InstalledModule]) -> dict[str, Pictures]:
+    """Each module's made pictures, checked: ValueError, naming the module, for
+    what isn't a `Pictures`."""
+    found: dict[str, Pictures] = {}
+    for module in installed:
+        if module.page_pictures is None:
+            continue
+        if not isinstance(module.page_pictures, Pictures):
+            raise ValueError(f"{module.id}'s PICTURES must be a server_copy.Pictures.")
+        found[module.id] = module.page_pictures
+    return found
+
+
+def install_pictures(pictures: Mapping[str, Pictures]) -> None:
+    _pictures.clear()
+    _pictures.update(pictures)
+
+
+async def made_picture(
+    db: AsyncSession, page: Page, path: str, on: Iterable[str]
+) -> Picture | None:
+    """The picture a module `on` made for a page with none of its own, the first
+    in the modules' order, each asked in a savepoint: one that fails is logged and
+    passed over."""
+    if page.image or not _pictures:
+        return None
+    chosen = frozenset(on)
+    for module_id, source in _pictures.items():
+        if module_id not in chosen:
+            continue
+        try:
+            async with db.begin_nested():
+                found = await source.picture(db, path)
+        except Exception as error:  # any failure leaves the page its site's card
+            log.warning("%s's picture for a page failed (%s).", module_id, type(error).__name__)
+            continue
+        if isinstance(found, Picture):
+            return found
+        if found is not None:
+            log.warning("%s gave a page's picture that isn't a server_copy.Picture.", module_id)
+    return None
+
+
+@dataclass(frozen=True)
 class SitePages:
     """The site's own pages (`create_app(site=...)`, decision 0048): its
     `backend/app/site/pages.py`'s `SITE_PAGES`. They're always on, with no switch on
@@ -806,15 +888,24 @@ class Identity:
 class _Installed:
     name: str = "MechFrame site"
     url: str = "http://localhost:8000"
+    hidden: bool = False
 
 
 _site = _Installed()
 
 
-def install(*, site_name: str, site_url: str) -> None:
-    """The site's name and address, as `create_app` reads them."""
+def install(*, site_name: str, site_url: str, hidden: bool = False) -> None:
+    """The site's name and address, and whether it asks search engines to stay
+    away, as `create_app` reads them."""
     _site.name = site_name
     _site.url = site_url.strip().rstrip("/")
+    _site.hidden = hidden
+
+
+def hidden() -> bool:
+    """Whether every answer of this site asks not to be indexed (ROBOTS_NOINDEX),
+    as a site not open yet does (decision 0149)."""
+    return _site.hidden
 
 
 def named() -> Identity:
@@ -875,10 +966,19 @@ def _stamp(when: date | datetime) -> str:
     return when.isoformat()
 
 
-def head(page: Page, path: str, site: Identity) -> str:
-    """A page's head tags, every value escaped and every URL absolute."""
-    url = site.url + _encoded(path) + page.query
-    image = page.image or site.card_image
+def address(page: Page, path: str, site: Identity) -> str:
+    """A page's canonical: its own address, absolute, with its own query."""
+    return site.url + _encoded(path) + page.query
+
+
+def head(page: Page, path: str, site: Identity, made: Picture | None = None) -> str:
+    """A page's head tags, every value escaped and every URL absolute. `made` is
+    the picture a module made for it, for a page with none of its own: marked
+    `data-made`, so the web app leaves it there (`<Seo>`, decision 0149)."""
+    url = address(page, path, site)
+    if page.image:
+        made = None
+    image = page.image or (made.url if made else site.card_image)
     tags = [f"<title>{_attr(page.title)}</title>"]
     if page.description:
         tags.append(f'<meta name="description" content="{_attr(page.description)}" />')
@@ -895,7 +995,15 @@ def head(page: Page, path: str, site: Identity) -> str:
         f'<meta property="og:type" content="{_attr(page.kind)}" />',
     ]
     if image:
-        tags.append(f'<meta property="og:image" content="{_attr(absolute(image, site.url))}" />')
+        mark = " data-made" if made else ""
+        tags.append(
+            f'<meta property="og:image" content="{_attr(absolute(image, site.url))}"{mark} />'
+        )
+    if made:
+        tags += [
+            f'<meta property="og:image:width" content="{made.width}" />',
+            f'<meta property="og:image:height" content="{made.height}" />',
+        ]
     tags += [
         f'<meta property="og:site_name" content="{_attr(site.name)}" />',
         f'<meta name="twitter:card" content="{"summary_large_image" if image else "summary"}" />',
@@ -1061,8 +1169,8 @@ class Preview:
     """What a link to a public thing shows where it's shared: the address,
     absolute; its own title, as search shows it (the page's <title> may add the
     site's name); the description and image its page's head tags give, the
-    image absolute, the site's social card when the page has none, or None
-    without either."""
+    image absolute: the page's own, else one a module made for it, else the
+    site's social card, else None."""
 
     url: str
     title: str
@@ -1074,16 +1182,23 @@ class Preview:
 class _Served:
     routes: Routes | None = None
     on: Callable[[AsyncSession], Awaitable[frozenset[str]]] | None = None
+    root: Path | None = None
 
 
 _served = _Served()
 
 
-def serve(routes: Routes, on: Callable[[AsyncSession], Awaitable[frozenset[str]]]) -> None:
-    """The pages and the module switches `preview` reads, as the shell
-    answers them (`shell.install`)."""
+def serve(
+    routes: Routes,
+    on: Callable[[AsyncSession], Awaitable[frozenset[str]]],
+    root: Path | None = None,
+) -> None:
+    """The pages, the module switches and the built app's folder that `preview`,
+    `listed` and `read` use, as the shell answers them (`shell.install`, and
+    `create_worker(site=)` in a jobs worker of its own)."""
     _served.routes = routes
     _served.on = on
+    _served.root = root
 
 
 def routes() -> Routes | None:
@@ -1119,7 +1234,8 @@ async def preview(db: AsyncSession, content_type: str, content_id: uuid.UUID) ->
     found = await _served.routes.pages_of(match.module).page(db, doc.path, match.params)
     if not isinstance(found, Page):
         return None
-    image = found.image or (await identity(db)).card_image
+    made = await made_picture(db, found, doc.path, on)
+    image = found.image or (made.url if made else (await identity(db)).card_image)
     return Preview(
         url=_site.url + _encoded(doc.path) + found.query,
         # The thing's own title, as search shows it: the page's <title> may add the site's name.
@@ -1127,3 +1243,212 @@ async def preview(db: AsyncSession, content_type: str, content_id: uuid.UUID) ->
         description=found.description,
         image=absolute(image, _site.url) if image else None,
     )
+
+
+# --- the whole site, for a module that looks at every page (decision 0149) ------------------------
+
+
+class NotServed(RuntimeError):
+    """This process wasn't told the site's pages: a jobs worker of its own whose
+    `app/worker.py` doesn't give `create_worker` its `site`."""
+
+
+def leaves(path: str) -> bool:
+    """Whether a path could name another host or break a header: `//`, a
+    backslash or a control character."""
+    trimmed = path.rstrip("/") or "/"
+    return "//" in trimmed or "\\" in path or _has_control(path)
+
+
+def app_file(root: Path, full_path: str) -> Path | None:
+    """The file `full_path` names inside the built app, or None: never
+    anything outside it, a folder, or the shell itself."""
+    if not full_path:
+        return None
+    try:
+        base = root.resolve()
+        found = (base / full_path).resolve()
+        if (
+            found.is_relative_to(base)
+            and found.is_file()
+            and str(found).casefold() != str(base / "index.html").casefold()
+        ):
+            return found
+    except (OSError, ValueError):  # a NUL, or a name the system can't take
+        pass
+    return None
+
+
+@dataclass(frozen=True)
+class Looked:
+    """Who answers an address, and with what, before it's written out: `page` (its
+    `answer`), `moved` (its `answer`), `home` (the kernel's home page), `file`,
+    `slash` (the address without its trailing slash answers), `plain` (the app's
+    shell, titled `title`, kept out of search: the kernel's own pages, a member's,
+    the admin's) or `none`."""
+
+    kind: Literal["page", "moved", "home", "file", "slash", "plain", "none"]
+    owner: str | None = None
+    answer: Page | Moved | None = None
+    file: Path | None = None
+    title: str = ""
+    on: frozenset[str] = frozenset()
+
+
+async def look(
+    db: AsyncSession,
+    path: str,
+    *,
+    routes: Routes,
+    root: Path | None,
+    on: Callable[[], Awaitable[frozenset[str]]],
+) -> Looked:
+    """What answers `path`, decoded and with no query: the one list the shell and
+    `read` both follow (`kernel.shell`'s docstring has it in order). A module's own
+    failure, a database error included, goes through to the caller."""
+    if leaves(path):
+        return Looked("none")
+    if root is not None and (found := app_file(root, path[1:])) is not None:
+        return Looked("file", file=found)
+    if path != "/" and path.endswith("/"):
+        return Looked("slash")
+    if (title := KERNEL_PAGE_TITLES.get(path)) is not None:
+        return Looked("plain", KERNEL, title=title)
+    if path == "/admin" or path.startswith("/admin/"):
+        return Looked("plain", KERNEL, title="Admin")
+    switched_on = await on()
+    match = routes.resolve(path, switched_on)  # one that's off steps aside
+    if match is None:
+        return Looked("home" if path == "/" else "none", KERNEL, on=switched_on)
+    if match.member:
+        return Looked("plain", match.module, on=switched_on)
+    answer = await routes.pages_of(match.module).page(db, path, match.params)
+    if answer is None:
+        return Looked("none", match.module, on=switched_on)
+    kind: Literal["moved", "page"] = "moved" if isinstance(answer, Moved) else "page"
+    return Looked(kind, match.module, answer, on=switched_on)
+
+
+@dataclass(frozen=True)
+class Listed:
+    """A page sitemap.xml lists: its path, whose it is (a module's id, `site` or
+    `kernel`), what that's called, and when it last changed."""
+
+    path: str
+    owner: str
+    owner_name: str
+    modified: date | datetime | None = None
+
+
+@dataclass(frozen=True)
+class Read:
+    """What the site answers a visitor who hasn't signed in, at an address on it.
+
+    `kind`: `page`, one of its public pages, with the rest of these fields; `file`,
+    a file of the built app; `closed`, a page of the kernel's, a member's or the
+    admin's, which opens but holds nothing to read; `moved`, to `to`; `none`, a
+    404; `failed`, an address whose page couldn't be made (503 when its rows can't
+    be read, else 500)."""
+
+    kind: Literal["page", "file", "closed", "moved", "none", "failed"]
+    status: int
+    #: Whose address it is: a module's id, `site` or `kernel`.
+    owner: str | None = None
+    #: Where a move goes: a path on this site, with any query and fragment.
+    to: str | None = None
+    #: The page as its module gives it, what other modules add among its words.
+    page: Page | None = None
+    #: Its words as they're served: HTML, cleaned.
+    words: str = ""
+    #: Its canonical, absolute.
+    url: str = ""
+    #: The picture it's shared with, absolute, and where that's from: the page's
+    #: own, one a module `made` for it, or the `site`'s card.
+    image: str | None = None
+    image_from: Literal["page", "made", "site"] | None = None
+
+
+def _serving() -> tuple[Routes, Callable[[AsyncSession], Awaitable[frozenset[str]]]]:
+    if _served.routes is None or _served.on is None:
+        raise NotServed(
+            "This process wasn't given the site's pages. A jobs worker of its own needs "
+            "create_worker(site=SITE_PAGES) in app/worker.py."
+        )
+    return _served.routes, _served.on
+
+
+async def listed(db: AsyncSession) -> list[Listed]:
+    """Every page sitemap.xml lists now, in its order, at most 50,000, each address
+    once. `NotServed` in a process that wasn't given the site's pages."""
+    routes, on = _serving()
+    found: dict[str, Listed] = {}
+    for owner, entry in await entries(db, routes, await on(db)):
+        if len(found) == MAX_SITEMAP:
+            break
+        found.setdefault(entry.path, Listed(entry.path, owner, routes.name(owner), entry.modified))
+    return list(found.values())
+
+
+async def read(db: AsyncSession, path: str) -> Read:
+    """What the site answers now at `path`, decoded and with no query or fragment,
+    read in a savepoint: a page that fails is `failed`, logged by its error's type,
+    and `db` is still good. `NotServed` as `listed`."""
+    routes, on = _serving()
+
+    async def switches() -> frozenset[str]:
+        return await on(db)
+
+    if not path.startswith("/"):
+        return Read("none", 404)
+    try:
+        async with db.begin_nested():
+            found = await look(db, path, routes=routes, root=_served.root, on=switches)
+            if found.kind == "home" or isinstance(found.answer, Page):
+                return await _read_page(db, path, found)
+    except Exception as error:  # any page's failure is what's being asked about
+        log.warning("The page at %s couldn't be read (%s).", path, type(error).__name__)
+        return Read("failed", 503 if isinstance(error, SQLAlchemyError | OSError) else 500)
+    if isinstance(found.answer, Moved):
+        status = 301 if found.answer.permanent else 302
+        return Read("moved", status, found.owner, to=found.answer.path)
+    if found.kind == "slash":
+        return Read("moved", 301, to=path.rstrip("/"))
+    if found.kind == "file":
+        return Read("file", 200)
+    if found.kind == "plain":
+        return Read("closed", 200, found.owner)
+    return Read("none", 404, found.owner)
+
+
+async def _read_page(db: AsyncSession, path: str, found: Looked) -> Read:
+    site = await identity(db)
+    page = found.answer if isinstance(found.answer, Page) else home(site)
+    page = await with_parts(db, page, found.on)
+    made = await made_picture(db, page, path, found.on)
+    image = page.image or (made.url if made else site.card_image)
+    source: Literal["page", "made", "site"] = "page" if page.image else "made" if made else "site"
+    return Read(
+        "page",
+        200,
+        found.owner,
+        page=page,
+        words=words(page),
+        url=address(page, path, site),
+        image=absolute(image, site.url) if image else None,
+        image_from=source if image else None,
+    )
+
+
+async def editors(db: AsyncSession, paths: Iterable[str]) -> dict[str, str]:
+    """Where in the admin each of these pages is written, for those that say: the
+    thing site search finds at the path, and its editor's address
+    (`revisions.Source.link`). A page written in the site's code has none."""
+    from kernel import revisions, search
+
+    sources = await revisions.on(db)
+    links = {}
+    for path, (kind, ident) in (await search.at(db, paths)).items():
+        source = sources.get(kind)
+        if source is not None and source.link is not None:
+            links[path] = source.link.replace("{id}", str(ident))
+    return links

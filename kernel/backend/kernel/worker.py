@@ -9,7 +9,8 @@ JOBS_IN_WEB=false on the web service:
     # backend/app/worker.py
     from kernel.worker import create_worker, serve
     from app.modules import MODULES
-    raise SystemExit(serve(create_worker(modules=MODULES)))
+    from app.site.pages import SITE_PAGES
+    raise SystemExit(serve(create_worker(modules=MODULES, site=SITE_PAGES)))
 
 Any number of workers share one queue:
 
@@ -45,6 +46,7 @@ from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, exists, func, or_, select, update
@@ -70,6 +72,7 @@ if TYPE_CHECKING:
     from kernel.db import Database
     from kernel.email import Mailer, Template
     from kernel.modules import InstalledModule, ModuleRegistry
+    from kernel.server_copy import SitePages
 
 log = logging.getLogger(__name__)
 
@@ -571,11 +574,14 @@ def create_worker(
     mailer: Mailer | None = None,
     emails: Mapping[str, Template] | None = None,
     options: Mapping[str, object] | None = None,
+    site: SitePages | None = None,
 ) -> Worker:
     """A worker for a process of its own, built as `create_app` builds the
     site: the same modules, config checks, mail and templates, and the site's
-    options for its modules (`kernel.site_options`), which a job reads too."""
-    from kernel import email
+    options for its modules (`kernel.site_options`), which a job reads too.
+    With the site's own pages, `site`, a job can read every page as a visitor
+    gets it (`server_copy.listed` and `read`, decision 0149)."""
+    from kernel import email, server_copy
     from kernel.app import assemble
 
     built = assemble(
@@ -584,8 +590,12 @@ def create_worker(
         mailer=mailer,
         emails=emails,
         role="worker",
+        site=site,
         options=options,
     )
+    if site is not None:
+        web_dist = built.config.web_dist.strip()
+        server_copy.serve(built.public, built.registry.on, Path(web_dist) if web_dist else None)
     database = database or built.database()
     email.use_sessions(database.sessions)
     return Worker(

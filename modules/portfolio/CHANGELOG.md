@@ -1,5 +1,10 @@
 # Changelog: portfolio
 
+## 0.1.11
+
+- Changed: "Avoid when" names `galleries` for many photos of one event or job. Nothing a site does changes.
+- **To upgrade:** copy the module's files again over the site's. No migration.
+
 ## 0.1.10
 
 - Fixed: a rarer accent mark in a piece's title goes from its address and its letter stays, as the server does it. Such a mark cut the word in two with a hyphen.

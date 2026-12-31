@@ -394,6 +394,12 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
+### `galleries` 0.1.0 (experimental)
+
+Photo albums by event: a whole shoot uploaded at once, put in order, captioned, and looked through full screen.
+
+No host variables of its own.
+
 ### `licensing` 0.1.5 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
@@ -418,7 +424,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.21 (experimental)
+### `media` 0.2.22 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
@@ -459,7 +465,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.10 (experimental)
+### `portfolio` 0.1.11 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -501,6 +507,21 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `lead` | string | blank | The line under the Collective page's title |
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
+
+### `seo` 0.1.0 (experimental)
+
+How every public page looks on Google and when it's shared, what's missing, and a picture for the pages with none.
+
+No host variables of its own.
+
+**From the kernel:** Share pictures need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and `STORAGE_PUBLIC_URL`; without it the rest works.
+
+Set in the site's admin on SEO, not on the host (Admin → Settings can't save them):
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
+| `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
 
 ### `shop` 0.1.15 (experimental)
 

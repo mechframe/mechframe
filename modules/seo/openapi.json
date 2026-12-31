@@ -1,0 +1,902 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SEO",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/seo/admin/site": {
+      "get": {
+        "summary": "Site",
+        "description": "What every page leans on, how many are ready, and when it was last looked at.",
+        "operationId": "site_api_seo_admin_site_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoSite"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/admin/pages": {
+      "get": {
+        "summary": "Pages",
+        "description": "The pages as the last look found them, the ones that need a look most first,\n50 a page. `q` is part of a title or an address.",
+        "operationId": "pages_api_seo_admin_pages_get",
+        "parameters": [
+          {
+            "name": "show",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "closed",
+                    "title",
+                    "description",
+                    "same_title",
+                    "hidden",
+                    "heading",
+                    "words",
+                    "same_description",
+                    "picture",
+                    "alt",
+                    "long_title",
+                    "long_description",
+                    "to_fix",
+                    "ready"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Show"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 510
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoPages"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/admin/look": {
+      "post": {
+        "summary": "Look",
+        "description": "Asks for a look at the whole site, which the jobs worker makes.",
+        "operationId": "look_api_seo_admin_look_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoSite"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/admin/pages/look": {
+      "post": {
+        "summary": "Look At",
+        "description": "Reads one page again now: 404 `seo.page_not_found`.",
+        "operationId": "look_at_api_seo_admin_pages_look_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookAt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoPageView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/admin/pictures": {
+      "put": {
+        "summary": "Make",
+        "description": "Draws the page a share picture and puts it in use: 404 `seo.page_not_found`,\n409 `seo.has_picture`, 422 `seo.cannot_draw`, 502 `seo.picture_failed`, 503\n`seo.storage_off`.",
+        "operationId": "make_api_seo_admin_pictures_put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakePicture"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoPageView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Take Off",
+        "description": "Takes the picture made here off its page: 404 `seo.no_picture`.",
+        "operationId": "take_off_api_seo_admin_pictures_delete",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "^/[^\\x00]*$",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoPageView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/admin/pictures/rule": {
+      "put": {
+        "summary": "Rule",
+        "description": "Makes a picture for every page that has none, or takes those off again.",
+        "operationId": "rule_api_seo_admin_pictures_rule_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoSite"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Colours": {
+        "properties": {
+          "ground": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Ground",
+            "default": "#f3f3f1"
+          },
+          "ink": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Ink",
+            "default": "#2c2b28"
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Accent",
+            "default": "#c93a0c"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Colours",
+        "description": "What a picture is drawn in. Machined Light's, the default theme, until someone turns the\nrule on or makes one, which sends the site's own."
+      },
+      "LookAt": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^/[^\\x00]*$",
+            "title": "Path"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "LookAt"
+      },
+      "MakePicture": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^/[^\\x00]*$",
+            "title": "Path"
+          },
+          "colours": {
+            "$ref": "#/components/schemas/Colours"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "MakePicture"
+      },
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      },
+      "Rule": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "colours": {
+            "$ref": "#/components/schemas/Colours"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "title": "Rule"
+      },
+      "SeoLooked": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_served",
+                  "error"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed"
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at",
+          "running",
+          "failed",
+          "left_out"
+        ],
+        "title": "SeoLooked"
+      },
+      "SeoPageView": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "owner_name": {
+            "type": "string",
+            "title": "Owner Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "page",
+              "file",
+              "closed",
+              "moved",
+              "none",
+              "failed"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved To"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "image_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "page",
+                  "made",
+                  "site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image From"
+          },
+          "words": {
+            "type": "integer",
+            "title": "Words"
+          },
+          "unsaid": {
+            "type": "integer",
+            "title": "Unsaid"
+          },
+          "faults": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "closed",
+                "title",
+                "description",
+                "same_title",
+                "hidden",
+                "heading",
+                "words",
+                "same_description",
+                "picture",
+                "alt",
+                "long_title",
+                "long_description"
+              ]
+            },
+            "type": "array",
+            "title": "Faults"
+          },
+          "same_title_as": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Same Title As"
+          },
+          "same_description_as": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Same Description As"
+          },
+          "editor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editor"
+          },
+          "drawable": {
+            "type": "boolean",
+            "title": "Drawable"
+          },
+          "looked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Looked At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "url",
+          "owner",
+          "owner_name",
+          "kind",
+          "status",
+          "moved_to",
+          "title",
+          "description",
+          "image",
+          "image_from",
+          "words",
+          "unsaid",
+          "faults",
+          "same_title_as",
+          "same_description_as",
+          "editor",
+          "drawable",
+          "looked_at"
+        ],
+        "title": "SeoPageView"
+      },
+      "SeoPages": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeoPageView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "SeoPages"
+      },
+      "SeoPictures": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "colours": {
+            "$ref": "#/components/schemas/Colours"
+          },
+          "made": {
+            "type": "integer",
+            "title": "Made"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "can": {
+            "type": "boolean",
+            "title": "Can"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "on",
+          "colours",
+          "made",
+          "waiting",
+          "can"
+        ],
+        "title": "SeoPictures"
+      },
+      "SeoSite": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "looked": {
+            "$ref": "#/components/schemas/SeoLooked"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "ready": {
+            "type": "integer",
+            "title": "Ready"
+          },
+          "faults": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "closed",
+                "title",
+                "description",
+                "same_title",
+                "hidden",
+                "heading",
+                "words",
+                "same_description",
+                "picture",
+                "alt",
+                "long_title",
+                "long_description"
+              ]
+            },
+            "type": "object",
+            "title": "Faults"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "card_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Image"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
+          },
+          "crawlers": {
+            "type": "boolean",
+            "title": "Crawlers"
+          },
+          "pictures": {
+            "$ref": "#/components/schemas/SeoPictures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "looked",
+          "pages",
+          "ready",
+          "faults",
+          "hidden",
+          "description",
+          "card_image",
+          "logo",
+          "crawlers",
+          "pictures"
+        ],
+        "title": "SeoSite"
+      }
+    }
+  }
+}

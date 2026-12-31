@@ -6,6 +6,9 @@
  *
  * The tags are the ones `kernel.server_copy.head` writes: title, description,
  * robots, canonical, Open Graph, the Twitter card and an article's times.
+ *
+ * A picture a module made for a page with none of its own (`seo`, decision 0149) is
+ * the server's to know: it's marked `data-made`, and stays while its page does.
  */
 import { useEffect } from "react";
 import { useLocation } from "react-router";
@@ -42,6 +45,8 @@ const TAGS = {
   ogUrl: { tag: "meta", key: "property", id: "og:url", attribute: "content" },
   ogType: { tag: "meta", key: "property", id: "og:type", attribute: "content" },
   ogImage: { tag: "meta", key: "property", id: "og:image", attribute: "content" },
+  ogImageWidth: { tag: "meta", key: "property", id: "og:image:width", attribute: "content" },
+  ogImageHeight: { tag: "meta", key: "property", id: "og:image:height", attribute: "content" },
   ogSiteName: { tag: "meta", key: "property", id: "og:site_name", attribute: "content" },
   twitterCard: { tag: "meta", key: "name", id: "twitter:card", attribute: "content" },
   published: { tag: "meta", key: "property", id: "article:published_time", attribute: "content" },
@@ -62,6 +67,16 @@ function put(which: Tag, value: string | undefined): void {
   element.setAttribute(which.attribute, value);
 }
 
+/** The picture the server says was made for this page, unless the page has its own. */
+function made(stays: boolean): string | undefined {
+  const tag = document.head.querySelector('meta[property="og:image"][data-made]');
+  if (stays) return tag?.getAttribute("content") ?? undefined;
+  tag?.removeAttribute("data-made");
+  put(TAGS.ogImageWidth, undefined);
+  put(TAGS.ogImageHeight, undefined);
+  return undefined;
+}
+
 function absolute(url: string): string {
   return new URL(url, location.origin).href;
 }
@@ -72,7 +87,8 @@ export function Seo({ title, description, path, image, type = "website", noindex
   useEffect(() => {
     document.title = title;
     const url = absolute(path ?? here);
-    const picture = image || site?.card_image || undefined;
+    const drawn = made(!image && here === FIRST);
+    const picture = image || drawn || site?.card_image || undefined;
     const text = description || undefined;
     put(TAGS.description, text);
     put(TAGS.robots, noindex ? "noindex" : undefined);

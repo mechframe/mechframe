@@ -242,6 +242,14 @@ _SEED = [
     "('00000000-0000-0000-0000-000000000011', 1, 'Banana bread', 'banana-bread', 'dQw4w9WgXcQ', "
     "'2026-12-14', 'One bowl', 'blog.post', '00000000-0000-0000-0000-000000000008', "
     "'00000000-0000-0000-0000-000000000006', now(), now(), 'published', now())",
+    "INSERT INTO galleries_album (id, version, title, slug, date, place, credit, about, cover_id, "
+    "created_at, updated_at, status, published_at) VALUES "
+    "('00000000-0000-0000-0000-000000000031', 1, 'Open day', 'open-day', '2026-07-04', "
+    "'The north field', 'Sam', 'Four hundred people', '00000000-0000-0000-0000-000000000032', "
+    "now(), now(), 'published', now())",
+    "INSERT INTO galleries_photo (id, album_id, image_id, caption, position, created_at) VALUES "
+    "('00000000-0000-0000-0000-000000000032', '00000000-0000-0000-0000-000000000031', "
+    "'00000000-0000-0000-0000-000000000006', 'The gate', 1, now())",
     "INSERT INTO nutrition_facts_panel (id, version, about_type, about_id, serving, sources, "
     "amounts, created_at, updated_at, status, published_at) VALUES "
     "('00000000-0000-0000-0000-000000000012', 1, 'blog.post', "
@@ -461,6 +469,12 @@ _SEED = [
     "'ana@site.test', 'sent', 1, '<1@site.test>', now(), now())",
     "INSERT INTO mail_log_day (day, kind, state, count) VALUES ('2026-11-30', 'shop.receipt', "
     "'sent', 12)",
+    "INSERT INTO seo_page (path, owner, owner_name, kind, status, title, says, faults, weight, "
+    "looked_at) VALUES ('/about', 'site', 'site', 'page', 200, 'About', 'About', "
+    "ARRAY['description'], 40, now())",
+    "INSERT INTO seo_picture (id, path, storage_key, says, colours, by_rule, made_at, seen_at) "
+    "VALUES (gen_random_uuid(), '/about', 'seo/a.png', 'About', '{}', false, now(), now())",
+    "INSERT INTO seo_look (id, looked_at) VALUES (gen_random_uuid(), now())",
 ]
 
 

@@ -123,6 +123,11 @@ class Recipe:
     #: What the first person saves right after making it, given it as made, for a type made with
     #: less than it holds.
     filled: Callable[[Things, Fields], Awaitable[Fields]] | None = None
+    #: What else the first person puts in it, given its id, through routes of its own that no
+    #: save of its words goes through: an album's photos.
+    puts_in: Callable[[Things, httpx.AsyncClient, str], Awaitable[None]] | None = None
+    #: What the second person changes the same way, given the thing as it is: the fields it moves.
+    changes_in: Callable[[Things, httpx.AsyncClient, Fields], Awaitable[set[str]]] | None = None
     #: Where it's made, when that isn't its list.
     made_at: Callable[[Things], Awaitable[str]] | None = None
     #: The place of the site's one is kept at, for a type that has one a place: `<list>/<place>`
@@ -437,6 +442,53 @@ async def _episode_changed(things: Things, now: Fields) -> Fields:
     }
 
 
+async def _album(things: Things) -> Fields:
+    return {
+        "title": "Open day",
+        "slug": f"album-{_word()}",
+        "date": "2026-07-04",
+        "place": "The north field",
+        "credit": "Sam",
+        "about": "Four hundred people.",
+    }
+
+
+async def _album_changed(things: Things, now: Fields) -> Fields:
+    return {
+        "title": "Harvest day",
+        "slug": f"album-{_word()}",
+        "date": "2026-10-03",
+        "place": "",
+        "credit": "",
+        "about": "",
+    }
+
+
+async def _photo_route(
+    staff: httpx.AsyncClient, method: str, ident: str, path: str, body: Fields
+) -> list[Fields]:
+    """One change to an album's photos, and the photos after it."""
+    where = f"/api/galleries/admin/albums/{ident}/{path}"
+    answer = await staff.request(method, where, json=body)
+    assert answer.status_code == 200, answer.text
+    photos: list[Fields] = answer.json()["photos"]
+    return photos
+
+
+async def _album_photos(things: Things, staff: httpx.AsyncClient, ident: str) -> None:
+    images = [await things.image(), await things.image()]
+    first, second = await _photo_route(staff, "POST", ident, "photos", {"image_ids": images})
+    await _photo_route(staff, "PATCH", ident, f"photos/{first['id']}", {"caption": "The gate"})
+    await _photo_route(staff, "PUT", ident, "cover", {"photo_id": second["id"]})
+
+
+async def _album_photos_changed(things: Things, staff: httpx.AsyncClient, now: Fields) -> set[str]:
+    ident, covered = now["id"], {"ids": [now["cover_id"]]}
+    await _photo_route(staff, "POST", ident, "photos", {"image_ids": [await things.image()]})
+    await _photo_route(staff, "POST", ident, "photos/remove", covered)
+    return {"photos", "cover_id"}
+
+
 async def _email(things: Things) -> Fields:
     return {
         "kind": "release",
@@ -556,6 +608,14 @@ RECIPES: dict[str, Recipe] = {
         list="/api/episodes/admin/episodes",
         made=_episode,
         changed=_episode_changed,
+        also_moves=frozenset({"path"}),  # none while it's a draft
+    ),
+    "galleries.album": Recipe(
+        list="/api/galleries/admin/albums",
+        made=_album,
+        puts_in=_album_photos,
+        changed=_album_changed,
+        changes_in=_album_photos_changed,
         also_moves=frozenset({"path"}),  # none while it's a draft
     ),
     "nutrition-facts.panel": Recipe(
@@ -707,6 +767,8 @@ async def _make(
         fields = await recipe.filled(things, made.json())
         now = await _read(staff, recipe, ident)
         await _save(staff, recipe, ident, now["version"], fields)
+    if recipe.puts_in is not None:
+        await recipe.puts_in(things, staff, ident)
     return ident, await _read(staff, recipe, ident)
 
 
@@ -775,6 +837,9 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     # Somebody else's save is a version of its own, and shows what it changed.
     change = await recipe.changed(things, first)
     await _save(other, recipe, ident, first["version"], change)
+    changed = set(change)
+    if recipe.changes_in is not None:
+        changed |= await recipe.changes_in(things, other, first)
     second = await _read(staff, recipe, ident)
     params = {"type": kind, "id": ident}
     listed = (await staff.get(REVISIONS, params=params)).json()
@@ -783,7 +848,7 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     shown = await staff.get(f"{REVISIONS}/{older}")
     assert shown.status_code == 200, shown.text
     differ = {each["key"] for each in shown.json()["changes"]}
-    assert differ == set(change), "every field its editor saves is in its versions"
+    assert differ == changed, "every field its editor saves is in its versions"
 
     # Brought back it reads as it did; an old version of the thing is refused.
     stale = await staff.post(f"{REVISIONS}/{older}/restore", json={"version": 1})
@@ -795,7 +860,7 @@ async def test_saved_changed_brought_back_deleted_undone_and_deleted_forever(
     assert back.json()["version"] == third["version"] > second["version"]
     assert but(third) == but(first)
     undone = await staff.get(f"{REVISIONS}/{newer}")
-    assert {each["key"] for each in undone.json()["changes"]} == set(change)
+    assert {each["key"] for each in undone.json()["changes"]} == changed
 
     # Live, then deleted: gone from the admin and in the trash, and back as a draft where it has one.
     state: tuple[str, ...] = ()
