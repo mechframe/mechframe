@@ -97,7 +97,23 @@ def client() -> httpx.AsyncClient:
 
 def host_of(address: str) -> str:
     """The host asked about `address` first: a player's is its oEmbed's."""
-    return httpx.URL(players.oembed(address) or address).host
+    return _host(httpx.URL(players.oembed(address) or address))
+
+
+def _host(url: httpx.URL) -> str:
+    """As it's sent. `url.host` spells a name out, and raises for one with an emoji in it."""
+    return url.raw_host.decode("ascii")
+
+
+@asynccontextmanager
+async def _asked(
+    http: httpx.AsyncClient, turns: Turns, method: str, url: httpx.URL
+) -> AsyncIterator[httpx.Response]:
+    """One request, in its host's turn. httpx reads `url.host` to write the Host header,
+    so it's given the one it would write."""
+    named = {"host": url.netloc.decode("ascii")}
+    async with turns.of(_host(url)), http.stream(method, url, headers=named) as answer:
+        yield answer
 
 
 async def ask(
@@ -111,7 +127,7 @@ async def ask(
     """How one address of another site stands now. Raises nothing."""
     try:
         async with asyncio.timeout(longest):
-            if (about := players.oembed(address)) is not None:
+            if not picture and (about := players.oembed(address)) is not None:
                 return await _player(http, turns, about)
             return await _page(http, turns, address, picture)
     except outside.Refused as refused:
@@ -142,7 +158,7 @@ def _no_connection(error: BaseException) -> Finding:
 
 
 async def _player(http: httpx.AsyncClient, turns: Turns, about: str) -> Finding:
-    async with turns.of(httpx.URL(about).host), http.stream("GET", about) as answer:
+    async with _asked(http, turns, "GET", httpx.URL(about)) as answer:
         status = answer.status_code
     if status == 404:
         return Finding("unplayable", status)
@@ -179,7 +195,7 @@ async def _follow(
 ) -> Finding:
     url, cookies, status = httpx.URL(address), False, None
     for _ in range(MAX_MOVES + 1):
-        async with turns.of(url.host), http.stream(method, url) as answer:
+        async with _asked(http, turns, method, url) as answer:
             status, headers = answer.status_code, answer.headers
         where = headers.get("location")
         if status not in _MOVES or not where:

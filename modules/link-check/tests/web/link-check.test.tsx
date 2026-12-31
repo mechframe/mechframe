@@ -182,7 +182,8 @@ describe("the words", () => {
   });
 
   it("open a path here as it's spelled in a link, and another site's as it is", () => {
-    expect(opens(view({ address: "/blog/café?", inside: true }))).toBe("/blog/caf%C3%A9%3F");
+    expect(opens(view({ address: "/blog/café?", inside: true }))).toBe(`${window.location.origin}/blog/caf%C3%A9%3F`);
+    expect(opens(view({ address: "//flour.example/mill", inside: true }))).toBe(`${window.location.origin}//flour.example/mill`);
     expect(opens(view())).toBe(AWAY);
   });
 
@@ -358,6 +359,38 @@ describe("a link opened", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "It isn't fine" }));
     expect(await within(dialog).findByText("Gone")).toBeInTheDocument();
     expect(asks(sent, FINE).map((each) => each.body)).toEqual([{ fine: true }, { fine: false }]);
+  });
+
+  it("opened again, still says how it is now", async () => {
+    let reads = 0;
+    const { dialog } = await dialogOf(opened(), {
+      [ONE]: () => (reads++ === 0 ? ok(opened()) : new Promise<Answer>(() => undefined)), // the next read never comes
+      [FINE]: ok(opened(view({ fine: true }))),
+    });
+    await userEvent.click(within(dialog).getByRole("button", { name: "It's fine as it is" }));
+    await within(dialog).findByText("Fine as it is");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    await userEvent.click(within(await table()).getByRole("button", { name: `See where it is: ${AWAY}` }));
+    const again = await screen.findByRole("dialog", { name: AWAY });
+    expect(within(again).getByText("Fine as it is")).toBeInTheDocument();
+    expect(within(again).getByRole("button", { name: "It isn't fine" })).toBeInTheDocument();
+  });
+
+  it("gives the focus to the list's heading once its row is gone", async () => {
+    for (const [button, answers] of [
+      ["It's fine as it is", { [FINE]: ok(opened(view({ fine: true }))) }],
+      ["Check again", { [AGAIN]: ok({ link: null }) }],
+    ] as const) {
+      let lists = 0;
+      const { dialog } = await dialogOf(opened(), { ...answers, [LIST]: () => (lists++ === 0 ? list(view()) : list()) }, { path: "/admin/links?show=broken" });
+      await userEvent.click(within(dialog).getByRole("button", { name: button }));
+      await screen.findByText("Nothing's broken.", { selector: ".mf-link-check-empty" });
+      if (dialog.isConnected) await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+      await waitFor(() => {
+        expect(screen.getByRole("heading", { name: "The links" })).toHaveFocus();
+      });
+      document.body.replaceChildren();
+    }
   });
 
   it("says why when it can't, and stays open", async () => {
