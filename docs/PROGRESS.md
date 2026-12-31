@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 11 | 2 | 0 | 149 | 0 | 3 | ░░░░░░░░░░ 6% (11 of 165) |
-| Everything | 69 | 2 | 1 | 150 | 0 | 5 | ███░░░░░░░ 30% (69 of 227) |
+| After v1.0 | 12 | 2 | 0 | 148 | 0 | 3 | ░░░░░░░░░░ 7% (12 of 165) |
+| Everything | 70 | 2 | 1 | 149 | 0 | 5 | ███░░░░░░░ 30% (70 of 227) |
 
 ## MechFrame v1.0
 
@@ -308,7 +308,7 @@ docs/plans/module-roadmap.md
 | approvals | To do |  |  |  |
 | claims-check | To do |  |  |  |
 
-### Wave 3b: service businesses · 0 of 12 done
+### Wave 3b: service businesses · 1 of 12 done
 
 docs/plans/module-roadmap.md
 
@@ -322,7 +322,7 @@ docs/plans/module-roadmap.md
 | google-business | To do |  |  |  |
 | sms | To do |  |  | Provider chosen at this wave |
 | estimator | To do |  |  |  |
-| review-requests | To do |  |  |  |
+| review-requests | Done | [#371](https://github.com/mechframe/mechframe/pull/371) | [0152](decisions/0152-review-requests.md) | Rated a must by the owner, 2026-12-29, and brought forward without google-business (dev plans/contracts/review-requests.md): one email asking a customer for a review a few days after the work is done, the same for everybody. Nothing goes out until a site's owner switches it on. On no site yet |
 | cook-mode | To do |  |  |  |
 | hours | To do |  |  |  |
 | services | To do |  |  |  |

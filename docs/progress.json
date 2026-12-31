@@ -381,7 +381,7 @@
         {"name": "google-business", "status": "todo"},
         {"name": "sms", "status": "todo", "note": "Provider chosen at this wave"},
         {"name": "estimator", "status": "todo"},
-        {"name": "review-requests", "status": "todo"},
+        {"name": "review-requests", "status": "done", "prs": [371], "decisions": ["0152"], "note": "Rated a must by the owner, 2026-12-29, and brought forward without google-business (dev plans/contracts/review-requests.md): one email asking a customer for a review a few days after the work is done, the same for everybody. Nothing goes out until a site's owner switches it on. On no site yet"},
         {"name": "cook-mode", "status": "todo"},
         {"name": "hours", "status": "todo"},
         {"name": "services", "status": "todo"}

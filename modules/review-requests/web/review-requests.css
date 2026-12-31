@@ -1,0 +1,178 @@
+/* Review requests' screens (`dev plans/contracts/review-requests.md` §2), on the theme's
+   tokens only. Nothing in it is pressed but the kit's parts. */
+
+.mf-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-5);
+}
+
+.mf-reviews-quiet {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--mf-color-text-muted);
+}
+
+/* --- the switch ---------------------------------------------------------------- */
+
+.mf-reviews-sending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3) var(--mf-space-5);
+}
+
+.mf-reviews-sending-words {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-reviews-sending-words > p {
+  max-width: 75ch;
+  margin: 0;
+}
+
+.mf-reviews-sending-words > .mf-pill {
+  flex: none;
+}
+
+.mf-reviews-sending + .mf-reviews-quiet {
+  margin-block-start: var(--mf-space-3);
+}
+
+/* --- the lists ----------------------------------------------------------------- */
+
+.mf-reviews-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+}
+
+/* It takes the focus only when what had it has gone. */
+.mf-reviews-list:focus-visible {
+  outline: none;
+}
+
+.mf-reviews-list > .mf-card {
+  align-self: stretch;
+}
+
+.mf-reviews-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-1);
+}
+
+.mf-reviews-name {
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-reviews-cell .mf-reviews-quiet {
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-reviews-address {
+  overflow-wrap: anywhere;
+}
+
+.mf-reviews-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mf-space-2);
+}
+
+@media (max-width: 600px) {
+  .mf-reviews-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* --- the email ----------------------------------------------------------------- */
+
+.mf-reviews-subject {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font-weight: 600;
+}
+
+.mf-reviews-subject > .mf-reviews-quiet {
+  font-weight: 400;
+}
+
+.mf-reviews-paper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+  max-width: 36rem;
+  margin-block-start: var(--mf-space-3);
+  padding: var(--mf-space-5);
+  border: 1px solid var(--mf-color-border);
+  border-radius: var(--mf-radius-card);
+  background: var(--mf-color-surface);
+}
+
+.mf-reviews-paper > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.mf-reviews-paper > hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--mf-color-border);
+}
+
+/* --- the forms ----------------------------------------------------------------- */
+
+.mf-reviews-form,
+.mf-reviews-fields,
+.mf-reviews-settings {
+  display: grid;
+  gap: var(--mf-space-4);
+}
+
+.mf-reviews-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* --- the page a Stop link opens ------------------------------------------------ */
+
+.mf-reviews-stop {
+  display: grid;
+  justify-items: start;
+  gap: var(--mf-space-4);
+  max-width: 36rem;
+}
+
+.mf-reviews-stop h1,
+.mf-reviews-stop p {
+  margin: 0;
+}
+
+.mf-reviews-stop-answer {
+  display: grid;
+  gap: var(--mf-space-3);
+}
+
+.mf-reviews-stop-failed {
+  color: var(--mf-color-danger);
+}
+
+.mf-reviews-stop-answer:focus-visible,
+.mf-reviews-stop-failed:focus-visible {
+  outline: none;
+  box-shadow: var(--mf-shadow-focus-ring);
+}

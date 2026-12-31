@@ -256,6 +256,13 @@ _SEED = [
     "'00000000-0000-0000-0000-000000000008', '1 slice (55 g)', "
     '\'[{"kind": "lab", "name": "A lab", "url": null, "date": null}]\', '
     '\'{"calories": {"amount": 230, "estimated": true}}\', now(), now(), \'published\', now())',
+    "INSERT INTO review_requests_request (id, name, email, email_normal, about, done_on, state, "
+    "due_on, asked_at, remind_on, message_id, source, key, created_by, created_at, updated_at) "
+    "VALUES ('00000000-0000-0000-0000-000000000033', 'Dana', 'Dana@example.com', "
+    "'dana@example.com', 'Kitchen repaint', '2026-12-14', 'asked', '2026-12-17', now(), "
+    "'2026-12-24', '<one@site.test>', 'booking', '7', :user, now(), now())",
+    "INSERT INTO review_requests_stopped (id, email_normal, why, since) VALUES "
+    "('00000000-0000-0000-0000-000000000034', 'sam@example.com', 'asked', now())",
     "INSERT INTO swap_picker_picker (id, place, version, title, lead, created_at, updated_at, "
     "status, published_at) VALUES ('00000000-0000-0000-0000-000000000022', 'base', 1, "
     "'Pick your base', '', now(), now(), 'published', now())",

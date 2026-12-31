@@ -70,6 +70,7 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `plan-code-for-agent-tools` | Gives any tool an AI may call to change something a plan first: a dry run, a code made from the arguments, the state and the plan, and a second call that writes only while the same dry run comes out. With the tests that prove a stale, a made-up and a borrowed code are refused | 2026-12-30 | No. Done by hand in `mechframe mcp` (decision 0145) |
 | `fresh-agent-trial` | Tries a tool, a guide or an MCP server on an AI that knows nothing about it: a clean folder, a three-line brief, that server alone, then what it stumbled on, each with the words that would have helped | 2026-12-30 | No. Done by hand for `mechframe mcp` |
 | `partial-failure-sweep` | Reads a web app for every place a second step can fail after a first one worked (the next page of a list, a save that meets someone else's, one of two reads on a page), makes each fail in a test, and checks that what was there stays and the note names what failed, not the whole page | 2026-12-30 | No. Done by hand for the lists' next pages |
+| `mail-to-strangers-check` | Before an app emails people who never signed up for it: is it off to start with, who may switch it on, what happens to the backlog the moment it is, the postal address and one-click stop, what a bounce does, what a restored copy forgets, and the test that proves nothing goes while it's off | 2026-12-30 | No. Done by hand for `review-requests` |
 
 ## Dropped
 

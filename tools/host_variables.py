@@ -610,8 +610,11 @@ LOCAL = [
 ]
 
 #: The admin page that saves a module's settings, where its `schemas.py`'s
-#: `OWN_ROUTE` keeps them off Admin → Settings (decision 0086).
-OWN_PAGES = {"payments": "Marketplace → Payments"}
+#: `OWN_ROUTE` keeps them, or some of them, off Admin → Settings (decision 0086).
+OWN_PAGES = {
+    "payments": "Marketplace → Payments",
+    "review-requests": "Content → Review requests",
+}
 
 #: What a module needs of the kernel's variables, where it has none of its own.
 LEANS_ON = {
@@ -624,6 +627,9 @@ LEANS_ON = {
     "campaigns": "Every confirmation and newsletter goes by the kernel's mail (`MAIL_FROM` "
     "with `SMTP_HOST` or `RESEND_API_KEY`). Nothing sends until its postal address is set "
     "in Settings → Newsletter.",
+    "review-requests": "Every request goes by the kernel's mail (`MAIL_FROM` with "
+    "`SMTP_HOST` or `RESEND_API_KEY`), from the jobs worker (`JOBS_IN_WEB`). Nothing sends "
+    "until the site's owner switches it on.",
     "pages": "Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.",
     "discography": "Uploads need the site's storage (`STORAGE_ENDPOINT_URL`, "
     "`STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` and `STORAGE_BUCKET`, where "
@@ -892,14 +898,21 @@ def _module_section(module: Module) -> list[str]:
         if module.own_route:
             page = OWN_PAGES.get(module.id)
             keys = {str(each["key"]) for each in module.settings}
-            if page is None or not keys <= module.own_route:
+            if page is None:
                 raise ValueError(
                     f"{module.id}: name the page that saves its OWN_ROUTE settings in OWN_PAGES."
                 )
-            where = (
-                f"Set in the site's admin on {page}, not on the host "
-                "(Admin → Settings can't save them):"
-            )
+            if keys <= module.own_route:
+                where = (
+                    f"Set in the site's admin on {page}, not on the host "
+                    "(Admin → Settings can't save them):"
+                )
+            else:
+                own = ", ".join(f"`{key}`" for key in sorted(keys & module.own_route))
+                where = (
+                    "Set in the site's admin (Admin → Settings), not on the host. "
+                    f"Only {page} saves {own}:"
+                )
         lines += [
             where,
             "",

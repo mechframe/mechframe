@@ -2724,11 +2724,11 @@
    "gate": "",
    "step_order": 9,
    "step": "review-requests",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#371",
+   "decisions": "0152",
+   "note": "Rated a must by the owner, 2026-12-29, and brought forward without google-business (dev plans/contracts/review-requests.md): one email asking a customer for a review a few days after the work is done, the same for everybody. Nothing goes out until a site's owner switches it on. On no site yet"
   },
   {
    "milestone": "After v1.0",

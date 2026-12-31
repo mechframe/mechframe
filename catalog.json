@@ -552,6 +552,30 @@
       "conflicts": []
     },
     {
+      "id": "review-requests",
+      "name": "Review requests",
+      "version": "0.1.0",
+      "status": "experimental",
+      "category": "comms",
+      "summary": "One email asking a customer for a review after the work is done. Nothing goes out until the site's owner says so.",
+      "use_when": [
+        "A business wants more reviews on Google, or on one other place, from customers whose work is done",
+        "Staff can say who the customer was and when the job ended, or another module can",
+        "Asking has to keep to Google's and the FTC's rules: the same words and link for everybody, nothing given in return"
+      ],
+      "avoid_when": [
+        "People asked for the site's news; use campaigns",
+        "Reviews should be written and shown on the site itself: that's a reviews module, which isn't built yet",
+        "You want to ask how it went first and send only happy customers to Google: Google and the FTC both object to it",
+        "Reviews are wanted on Yelp, which marks a business down for asking"
+      ],
+      "requires": {
+        "kernel": "^0.1.0-dev.15",
+        "modules": {}
+      },
+      "conflicts": []
+    },
+    {
       "id": "roster",
       "name": "Roster",
       "version": "0.1.8",
