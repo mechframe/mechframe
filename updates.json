@@ -216,6 +216,67 @@
       "version": "0.2.19",
       "touches": ["design"],
       "says": "In the image picker, Back to the library stands before Place it, and Keep writing before Leave it, at the right, as in every other dialog."
+    },
+    {
+      "id": "2026-12-30-kernel-phone-notices",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "On a phone, the button of a notice in the admin, such as those under Needs you, stands under its words instead of beside them, so the words have the whole width. On a computer nothing moves."
+    },
+    {
+      "id": "2026-12-30-kernel-admin-small-fixes",
+      "module": "kernel",
+      "touches": ["design"],
+      "says": "The Email log's icon in the admin's sidebar is the size of the others, and on the smallest phones the line under a folded card's title no longer runs out of its card. A role's suggested ID keeps a letter whose accent goes."
+    },
+    {
+      "id": "2026-12-30-payments-phone-steps",
+      "module": "payments",
+      "version": "0.1.11",
+      "touches": ["design"],
+      "says": "On a phone, the button of each step before the shop opens stands under the step's words instead of beside them. Nothing about taking money changes."
+    },
+    {
+      "id": "2026-12-30-roster-names-small-phones",
+      "module": "roster",
+      "version": "0.1.8",
+      "touches": ["design"],
+      "says": "On phones narrower than 390px, a member's name in the admin's list has a line of its own under the arrows and Edit, so it's no longer broken every few letters."
+    },
+    {
+      "id": "2026-12-30-contact-message-line",
+      "module": "contact",
+      "version": "0.1.6",
+      "touches": ["design"],
+      "says": "In an open message, the comma after the sender's address stays beside it. On a phone the next line began with it."
+    },
+    {
+      "id": "2026-12-30-shop-pictures-once",
+      "module": "shop",
+      "version": "0.1.15",
+      "touches": ["design"],
+      "says": "A product's Pictures card says Pictures once, not twice. Nothing about selling changes."
+    },
+    {
+      "id": "2026-12-30-media-video-link-example",
+      "module": "media",
+      "version": "0.2.21",
+      "touches": ["design"],
+      "says": "The video form's YouTube link shows a faint example while it's empty, and the image picker's form is out of sight while it asks whether to leave alt text unsaved."
+    },
+    {
+      "id": "2026-12-30-audio-player-consent-taken-back",
+      "module": "audio-player",
+      "version": "0.1.4",
+      "touches": [],
+      "says": "When a visitor takes back their yes to outside players, SoundCloud's hidden player stops and leaves the page at once. It stayed until the page was reloaded."
+    },
+    {
+      "id": "2026-12-30-licensing-addresses",
+      "module": "licensing",
+      "version": "0.1.5",
+      "touches": [],
+      "says": "A beat's suggested address, and a license's key, keep a letter whose accent goes. Nothing about selling changes."
     }
   ]
 }

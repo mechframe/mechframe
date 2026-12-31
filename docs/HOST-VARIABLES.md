@@ -210,7 +210,7 @@ The kernel's defaults suit a small site on one service. Change these only with a
 
 Each module's own host variables, from its `module.json`, and the settings its admin page holds. A planned module's are as its scaffold has them so far; they grow as it's built.
 
-### `audio-player` 0.1.3 (experimental)
+### `audio-player` 0.1.4 (experimental)
 
 One player for the site's own audio: waveforms, a queue, one thing at a time, and plays counted with no personal data.
 
@@ -246,7 +246,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
 | `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
 
-### `blog` 0.1.16 (stable)
+### `blog` 0.1.17 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -312,7 +312,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `member_badge` | string | `Fan` | The badge of a member who holds none of those roles |
 | `direct_messages` | bool | `true` | Members can message each other; off, the inbox leaves the page and its conversations are kept |
 
-### `contact` 0.1.5 (experimental)
+### `contact` 0.1.6 (experimental)
 
 The site's contact form, and an Inbox where its people read each message, reply from their own email and set spam aside.
 
@@ -394,7 +394,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
 
-### `licensing` 0.1.4 (experimental)
+### `licensing` 0.1.5 (experimental)
 
 Sells beats under license tiers, each sale with its own agreement as a PDF, private files and a public check.
 
@@ -418,7 +418,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `keep_days` | int | `30` | How many days an email stays in the log; the counts by day stay 13 months, with nobody's address |
 
-### `media` 0.2.19 (experimental)
+### `media` 0.2.21 (experimental)
 
 Images and videos uploaded once, placed by any module: images cleaned of metadata, videos sent straight to the bucket.
 
@@ -432,7 +432,7 @@ What's in one serving, in the US label's format: typed in, rounded for visitors,
 
 No host variables of its own.
 
-### `pages` 0.1.5 (experimental)
+### `pages` 0.1.6 (experimental)
 
 The site's fixed pages, About to Privacy, written in Markdown and placed in the header's and footer's menus.
 
@@ -440,7 +440,7 @@ No host variables of its own.
 
 **From the kernel:** Write with AI needs `ANTHROPIC_API_KEY` or a key saved in Settings → AI.
 
-### `payments` 0.1.10 (stable)
+### `payments` 0.1.11 (stable)
 
 Takes money for any module through Stripe's own hosted Checkout, with signed notices and whole refunds.
 
@@ -459,7 +459,7 @@ Set in the site's admin on Marketplace → Payments, not on the host (Admin → 
 | `seller_address` | string | blank | The seller's postal address, on receipts |
 | `policies_url` | string | blank | The page of the site's shipping, returns and refund policies, on receipts and Stripe's page |
 
-### `portfolio` 0.1.8 (experimental)
+### `portfolio` 0.1.10 (experimental)
 
 Paintings, design, animation and video by discipline, each with its picture, artist and page.
 
@@ -487,7 +487,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
 
-### `roster` 0.1.7 (experimental)
+### `roster` 0.1.8 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 
@@ -502,7 +502,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
-### `shop` 0.1.14 (experimental)
+### `shop` 0.1.15 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 
