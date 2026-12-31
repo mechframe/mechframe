@@ -662,17 +662,10 @@ async def _to_change(db: AsyncSession, album_id: uuid.UUID) -> tuple[Album, list
     return album, await photos_of(db, album.id)
 
 
-async def add_photos(
-    db: AsyncSession, album_id: uuid.UUID, image_ids: Sequence[str], *, by: uuid.UUID
-) -> dict[str, Any]:
-    """The library's images at the album's end, in the order given; one that's
-    there already stays where it is."""
-    wanted = list(dict.fromkeys(uuid_of(each, "image_ids") for each in image_ids))
-    album, photos = await _to_change(db, album_id)
-    there = {photo.image_id for photo in photos}
-    new = [each for each in wanted if each not in there]
-    found = await media.pictures(db, new)
-    missing = sum(each not in found for each in new)
+async def _in_the_library(db: AsyncSession, image_ids: Sequence[uuid.UUID]) -> None:
+    """422 `galleries.image_not_found` unless the library has every one of them."""
+    found = await media.pictures(db, image_ids)
+    missing = sum(each not in found for each in image_ids)
     if missing:
         raise invalid(
             "image_ids",
@@ -683,6 +676,18 @@ async def add_photos(
                 else f"The media library doesn't have {missing} of those images."
             ),
         )
+
+
+async def add_photos(
+    db: AsyncSession, album_id: uuid.UUID, image_ids: Sequence[str], *, by: uuid.UUID
+) -> dict[str, Any]:
+    """The library's images at the album's end, in the order given; one that's
+    there already stays where it is."""
+    wanted = list(dict.fromkeys(uuid_of(each, "image_ids") for each in image_ids))
+    album, photos = await _to_change(db, album_id)
+    there = {photo.image_id for photo in photos}
+    new = [each for each in wanted if each not in there]
+    await _in_the_library(db, new)
     if len(photos) + len(new) > MAX_PHOTOS:
         raise invalid(
             "image_ids",
@@ -702,9 +707,19 @@ async def add_photos(
                 created_at=now,
             )
         )
-    await media.use_all(
-        db, new, owner=owner(album.id), label=album.title, link=f"/admin/galleries/{album.id}"
-    )
+    try:
+        async with db.begin_nested():
+            await media.use_all(
+                db,
+                new,
+                owner=owner(album.id),
+                label=album.title,
+                link=f"/admin/galleries/{album.id}",
+            )
+    except IntegrityError:
+        # One was deleted from the library between the look and here: said as if it had gone before.
+        await _in_the_library(db, new)
+        raise
     return await _photos_changed(
         db, album, by=by, details={"added": len(new)}, already=len(wanted) - len(new)
     )

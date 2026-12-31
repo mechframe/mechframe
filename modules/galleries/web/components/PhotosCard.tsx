@@ -140,6 +140,8 @@ export function PhotosCard({ album }: { album: AdminAlbumPage }) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const lastTick = useRef<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  // The photo that takes the open one's place once it's off the album: until then what's typed in it stays.
+  const [after, setAfter] = useState<string | null>(null);
   const [dragging, setDragging] = useState<ReadonlySet<string>>(new Set());
   const [landing, setLanding] = useState<{ id: string; side: "before" | "after" } | null>(null);
 
@@ -147,7 +149,7 @@ export function PhotosCard({ album }: { album: AdminAlbumPage }) {
   const ticked = new Set(photos.filter((photo) => picked.has(photo.id)).map((photo) => photo.id));
   const wordless = photos.filter((photo) => !saidOf(photo));
   const coverId = album.cover_id ?? photos[0]?.id;
-  const shown = photos.find((photo) => photo.id === open);
+  const shown = photos.find((photo) => photo.id === open) ?? photos.find((photo) => photo.id === after);
 
   useEffect(
     () => () => {
@@ -186,10 +188,10 @@ export function PhotosCard({ album }: { album: AdminAlbumPage }) {
     void ask(now, () => api.POST("/api/galleries/admin/albums/{album_id}/photos/move", { params: { path: { album_id: id } }, body: { ids: [...ids], before } }));
   }
 
-  function remove(ids: ReadonlySet<string>) {
-    const now = moved(photos, ids, null).slice(0, photos.length - ids.size);
+  /** From the tiles they go at once; from the photo's own window once the site has answered. */
+  function remove(ids: ReadonlySet<string>, atOnce = true) {
     return ask(
-      now,
+      atOnce ? photos.filter((photo) => !ids.has(photo.id)) : photos,
       () => api.POST("/api/galleries/admin/albums/{album_id}/photos/remove", { params: { path: { album_id: id } }, body: { ids: [...ids] } }),
       `${countWords(ids.size)} taken off the album. The library still has ${ids.size === 1 ? "it" : "them"}.`,
     );
@@ -241,43 +243,41 @@ export function PhotosCard({ album }: { album: AdminAlbumPage }) {
           send([...event.dataTransfer.files]);
         }}
       >
-        <div className="mf-galleries-actions">
-          {uploads ? (
-            <>
-              <Button
-                ref={add}
-                variant={photos.length ? "secondary" : "primary"}
-                icon="upload"
-                aria-describedby={hint}
-                onClick={() => {
-                  input.current?.click();
-                }}
-              >
-                Upload photos
-              </Button>
-              <input
-                ref={input}
-                type="file"
-                multiple
-                accept={IMAGE_ACCEPT}
-                hidden
-                aria-label="Photos to upload"
-                onChange={(event) => {
-                  const files = [...(event.target.files ?? [])];
-                  event.target.value = "";
-                  send(files);
-                }}
-              />
-            </>
-          ) : null}
-          <Button
-            onClick={() => {
-              setPicking(true);
-            }}
-          >
-            From the library
-          </Button>
-        </div>
+        {uploads ? (
+          <div className="mf-galleries-actions">
+            <Button
+              ref={add}
+              variant={photos.length ? "secondary" : "primary"}
+              icon="upload"
+              aria-describedby={hint}
+              onClick={() => {
+                input.current?.click();
+              }}
+            >
+              Upload photos
+            </Button>
+            <input
+              ref={input}
+              type="file"
+              multiple
+              accept={IMAGE_ACCEPT}
+              hidden
+              aria-label="Photos to upload"
+              onChange={(event) => {
+                const files = [...(event.target.files ?? [])];
+                event.target.value = "";
+                send(files);
+              }}
+            />
+            <Button
+              onClick={() => {
+                setPicking(true);
+              }}
+            >
+              From the library
+            </Button>
+          </div>
+        ) : null}
         {uploads ? (
           <p id={hint} className="mf-galleries-hint">
             Pick as many as you like at once, or drop them here. They go in by file name, the order a camera numbers them. PNG, JPEG or WebP, up to 15 MB each.
@@ -405,7 +405,9 @@ export function PhotosCard({ album }: { album: AdminAlbumPage }) {
           onRemove={async () => {
             // The next photo takes its place, or the one before the last.
             const then = photos[shown.number] ?? photos[shown.number - 2];
-            if (await remove(new Set([shown.id]))) setOpen(then?.id ?? null);
+            setAfter(then?.id ?? null);
+            if (await remove(new Set([shown.id]), false)) setOpen(then?.id ?? null);
+            setAfter(null);
           }}
           onClose={() => {
             setOpen(null);

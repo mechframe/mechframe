@@ -32,7 +32,7 @@ The editor's History lists the last 50 changes and brings one back, its photos, 
 - **Public pages:** the albums at `/photos`, one at `/photos/:slug`, and Photos in the site's header. A site that wants its own look draws the same addresses in its own code, and the site's win. The server copy answers both, with a `CollectionPage` for the list and an `ImageGallery` for an album, and the sitemap lists them.
 - **The admin pages**, under the sidebar's Content: Photo albums, `/admin/galleries` (each album's cover, title, state, day and count; search by title or place), and the editor, `/admin/galleries/:id`.
 - **Tables:** `galleries_album` and `galleries_photo` (migration `galleries_0001`, branch `galleries`).
-- **Permission:** `galleries.album.manage` (admin, editor). Uploading needs media's `media.image.upload` too, and writing alt text `media.image.manage`; the same two roles have both.
+- **Permission:** `galleries.album.manage` (admin, editor). Uploading, and picking from the library, needs media's `media.image.upload` too, and writing alt text both that and `media.image.manage`; the same two roles have both.
 - **Hooks:** lifecycle and search (`galleries.album`: title, place, words and captions), item references (`refs.py`, "Photo albums", so `featured` can show one), server copy, versions and the trash (hook 15), and the seed (a live album of nine drawn pictures and a draft of three).
 - **Events, jobs, notifications:** none.
 

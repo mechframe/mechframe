@@ -42,7 +42,7 @@ Nothing changes for a site that has media and not galleries.
 | `cover_id` | the photo that stands for it; with none chosen, its first |
 | lifecycle | draft, scheduled or published, and `version`, which counts saves of the words |
 
-**Permission:** `galleries.album.manage`, "Add, edit, publish and delete photo albums" (admin, editor). Uploading needs media's `media.image.upload` too, and writing alt text `media.image.manage`, which the same roles have.
+**Permission:** `galleries.album.manage`, "Add, edit, publish and delete photo albums" (admin, editor). Uploading, and picking from the library, needs media's `media.image.upload` too, and writing alt text both that and `media.image.manage`, which the same roles have.
 
 **HTTP** (`/api/galleries`).
 
