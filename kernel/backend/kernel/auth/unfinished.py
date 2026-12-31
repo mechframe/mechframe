@@ -56,15 +56,21 @@ def unconfirmed() -> list[ColumnElement[bool]]:
     return [User.status == "active", User.email_verified_at.is_(None)]
 
 
-def _without_a_factor() -> list[ColumnElement[bool]]:
-    """Active staff (any role but `member`) with neither a passkey nor a
-    confirmed authenticator app, as `dependencies.has_second_factor` asks."""
-    staff = select(UserRole.role_id).where(
-        UserRole.user_id == User.id, UserRole.role_id != "member"
+def staff() -> ColumnElement[bool]:
+    """Whoever holds a role other than `member`: the people the admin is for."""
+    return (
+        select(UserRole.role_id)
+        .where(UserRole.user_id == User.id, UserRole.role_id != "member")
+        .exists()
     )
+
+
+def _without_a_factor() -> list[ColumnElement[bool]]:
+    """Active staff with neither a passkey nor a confirmed authenticator app,
+    as `dependencies.has_second_factor` asks."""
     app = select(Totp.user_id).where(Totp.user_id == User.id, Totp.confirmed_at.is_not(None))
     passkey = select(Passkey.id).where(Passkey.user_id == User.id)
-    return [User.status == "active", staff.exists(), ~app.exists(), ~passkey.exists()]
+    return [User.status == "active", staff(), ~app.exists(), ~passkey.exists()]
 
 
 def _last_reminded() -> ScalarSelect[datetime]:

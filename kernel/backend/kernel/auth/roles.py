@@ -1,11 +1,13 @@
 """People and roles in the admin, at /api/auth/admin (K4 contract §2,
 additions 4 and 5; SPEC.md 14.1 and 14.8; docs/contracts/auth-api.md, Staff).
 
-- **`GET /admin/users?q=&unconfirmed=&cursor=&limit=`** (`auth.user.manage`):
-  every account but a deleted one, the newest first, in pages (SPEC 7). `q`
-  finds the addresses and names holding it (decision 0061), as typed, never as
-  a pattern; `unconfirmed` keeps the active ones that never confirmed their
-  email, whom the page's notice counts (`kernel.auth.unfinished`).
+- **`GET /admin/users?q=&staff=&role=&unconfirmed=&cursor=&limit=`**
+  (`auth.user.manage`): every account but a deleted one, the newest first, in
+  pages (SPEC 7). `q` finds the addresses and names holding it (decision 0061),
+  as typed, never as a pattern; `staff` keeps those with a role other than
+  `member`, or those without one; `role` keeps those holding that role;
+  `unconfirmed` keeps the active ones that never confirmed their email, whom
+  the page's notice counts (`kernel.auth.unfinished`). They work together.
 - **`PUT /admin/users/{id}/roles`** (`auth.role.assign`, step-up): the
   person's roles become the ones sent, and their next request gets a new
   session token (14.5).
@@ -202,6 +204,8 @@ def _after(cursor: str) -> tuple[datetime, uuid.UUID]:
 async def list_people(
     db: AsyncSession = Depends(get_db),
     q: str | None = Query(default=None, max_length=254),
+    staff: bool | None = None,
+    role: str | None = Query(default=None, max_length=64),
     unconfirmed: bool = False,
     cursor: str | None = None,
     limit: int = Query(default=50, ge=1, le=100),
@@ -215,6 +219,13 @@ async def list_people(
                 func.lower(User.display_name).contains(typed, autoescape=True),
             )
         )
+    if staff is not None:
+        query = query.where(unfinished.staff() if staff else ~unfinished.staff())
+    if role is not None:
+        holds = select(UserRole.role_id).where(
+            UserRole.user_id == User.id, UserRole.role_id == role
+        )
+        query = query.where(holds.exists())
     if unconfirmed:
         query = query.where(*unfinished.unconfirmed())
     if cursor is not None:

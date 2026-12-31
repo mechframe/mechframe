@@ -21,3 +21,8 @@
   - **One a day each,** read from the audit log under the person's row lock, so two staff pressing at once send one email, and the limit holds with several workers and through a restart.
   - **The words hold on any site.** The board's sample names one site's roles ("2 artists"); the kernel says "2 of your staff", since a role's name has no plural it could trust. The second notice says a member's account is removed after 7 days, as staff accounts never are (decision 0035).
   - `auth/unfinished.py`, the mail `kernel.second_factor_reminder` and the audit action `auth.user.second_factor_reminded`; `docs/contracts/auth-api.md` has the two routes. No migration, and nothing for modules.
+- **Amendment, 2026-12-31: the chips beside the search** (the owner's pick by card). All, Staff, one for each role the site made itself, and Members, with the search and with See who.
+  - **They come from the roles a site has.** The board's Artists is one site's role; the kernel has owner, admin, editor and member, so a site that made none shows All, Staff and Members. A role keeps the name the site gave it ("Artist"), as the kernel can't make a plural of it.
+  - **Staff is anyone with a role other than `member`,** the same people the second factor's notice counts and the admin's door asks. So someone with a site's own role is under Staff and under that role, and Staff with Members is everyone.
+  - **The choice is in the page's address** (`?who=`), so a reload keeps it, and See who and Show everyone start from all: the notice counts everyone.
+  - The list's `staff` and `role` (`docs/contracts/auth-api.md`). The search is the kit's `SearchBox`, as the board draws it. No migration, and nothing for modules.
