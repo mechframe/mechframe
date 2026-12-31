@@ -43,6 +43,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Hook 17, where an old address went (decision 0154):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 17's row).
 
+**Hook 19, a file a module makes (decision 0161):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 19's row).
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |
@@ -83,6 +85,9 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `one-shot-form-guard` | For any form an outsider reads once and can't be corrected (a bank, a court, a grant, a tax office): fills it from what the system recorded, shows each part as it will be sent, keeps what's missing for the person alone, and leaves the last press to them, with a test that nothing ever sends it | 2026-12-30 | No. Done by hand for `chargebacks` |
 | `real-finger-tests` | Proving a touch gesture in a browser test: touches sent through Chromium itself (CDP `Input.dispatchTouchEvent`), so its scrolling, `touch-action` and `pointercancel` are the real ones, where a made-up event passes on code no finger can work | 2026-12-31 | No. Done by hand for `SortList` |
 | `move-a-site-no-lost-links` | Moves any site to new addresses without losing its links: every address the old one had (its sitemap, the web archive, the search console's export, the server's log), each matched to where it is now, the ones with no match for a person to say, a list ready to paste, and a check after the switch that each one lands in one move | 2026-12-31 | No. `redirects` takes the list it makes |
+| `press-what-is-wrong` | Adds a "press what's wrong" mode to any web app: a pane over the page so nothing under it hears the press, the thing picked by mouse, finger or keys, a selector that finds it again from ids that last, never what's typed in a field, and the tests that prove a link, a disabled button and a player from another site are picked and not pressed | 2026-12-31 | No. Done by hand for `snag-list` |
+| `snag-to-fix` | Works through a site's snag list with an agent: reads the list as text, finds each spot's code from its selector and words, opens the page at the width it was seen, proves the fault with a picture before and after, and marks it fixed for a person to look at, never done | 2026-12-31 | No. Pairs with `snag-list`, and `site-remote` later |
+| `feed-doctor` | Reads any RSS, Atom or podcast feed the way readers do and says what's wrong with it in plain words: ids that change, dates that don't parse, addresses that only work on the site, characters XML can't hold, a cover Apple won't take; then writes the fixed one | 2026-12-31 | No. `feeds`' tests check their own |
 | `open-hours-right-everywhere` | Checks that a business's hours say the same thing wherever people read them: its site, the JSON-LD on it, its Google, Apple and Facebook listings, and its voicemail; lists what differs, with the holidays ahead that none of them answer, and the words to paste into each | 2026-12-31 | No. `hours` does the site's half |
 
 ## Dropped

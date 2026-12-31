@@ -960,11 +960,11 @@
    "gate": "",
    "step_order": 4,
    "step": "snag-list",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#379",
+   "decisions": "0160",
+   "note": "Rated a must by the owner, 2026-12-30, and picked to be built next on 2026-12-31 (dev plans/contracts/snag-list.md): staff press what's wrong on the live page and say why, the spot and the screen are kept, and what's fixed is looked at once more before it's done. With it, the slot site.tools. On no site yet"
   },
   {
    "milestone": "After v1.0",
@@ -1506,11 +1506,11 @@
    "gate": "",
    "step_order": 20,
    "step": "feeds",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#378",
+   "decisions": "0161",
+   "note": "Rated Must by the owner, 2026-12-30, and picked to be built next, 2026-12-31 (dev plans/contracts/feeds.md): what's new on the site as RSS, everything at /feed and one feed for each module that publishes, with nothing for them to write; a switch for each kind, and a post whole or its description alone. With it, hook 19, a file a module makes at an address of its own. On no site yet"
   },
   {
    "milestone": "After v1.0",

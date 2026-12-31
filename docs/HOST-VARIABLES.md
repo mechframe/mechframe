@@ -247,7 +247,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
 | `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
 
-### `blog` 0.1.18 (stable)
+### `blog` 0.1.19 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -400,6 +400,20 @@ Set in the site's admin (Admin → Settings), not on the host:
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |
 | `oembed_titles` | bool | `true` | Fill a pasted YouTube link's title from YouTube's oEmbed |
+
+### `feeds` 0.1.0 (experimental)
+
+What's new on the site as RSS, for people who follow sites in a reader: all of it, and one feed for each module.
+
+No host variables of its own.
+
+Set in the site's admin on Feeds, not on the host (Admin → Settings can't save them):
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `left_out` | json | `["pages.page"]` | The kinds of things that are in no feed; changed on Feeds alone |
+| `whole` | bool | `true` | Whether a post's whole text is in the feeds; changed on Feeds alone |
+| `most` | int | `20` | How many things a feed holds, 10 to 50; changed on Feeds alone |
 
 ### `galleries` 0.1.1 (experimental)
 
@@ -585,6 +599,12 @@ Set in the site's admin on SEO, not on the host (Admin → Settings can't save t
 ### `shop` 0.1.17 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
+
+No host variables of its own.
+
+### `snag-list` 0.1.0 (experimental)
+
+Staff press what's wrong on the live page and say why; the spot and the screen are kept as a list to work through.
 
 No host variables of its own.
 

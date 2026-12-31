@@ -26,7 +26,9 @@ tags (`kernel.color_scheme`).
    Anything else under `/admin`: the shell, noindex, "Admin · {name}". The
    app decides who sees what there.
 5. A module's page (`kernel.server_copy`): its head, words and JSON-LD; a
-   `Moved` is a 301 or 302; None, or the module off, is a 404. A member
+   `Moved` is a 301 or 302; None, or the module off, is a 404. A file a
+   module makes (`server_copy.Files`, decision 0161), such as a feed: its body
+   as its own type, with an ETag, and a 304 to a reader that has it. A member
    page is the shell, noindex, titled by the site's name, with no words.
    `/` with no module on owning it is the kernel's home page.
 6. Where a module says the address went (`server_copy.Finder`, decision 0154),
@@ -50,6 +52,7 @@ take only the methods they name.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from pathlib import Path
@@ -237,14 +240,29 @@ def _page(
     path: str,
     site: server_copy.Identity,
     made: server_copy.Picture | None,
+    others: list[server_copy.Alternate],
 ) -> HTMLResponse:
-    head = server_copy.head(page, path, site, made)
+    head = server_copy.head(page, path, site, made, others)
     return _html(built.render(head, server_copy.words(page)), 200)
 
 
 def _file(found: Path, full_path: str) -> FileResponse:
     headers = {"Cache-Control": IMMUTABLE} if full_path.startswith("assets/") else None
     return FileResponse(found, media_type=_TYPES.get(found.suffix.lower()), headers=headers)
+
+
+def _made(file: server_copy.File, request: Request) -> Response:
+    """A file a module made (decision 0161). A reader that asks again and again, as a
+    feed's do, says which it has: the same one is a 304 with nothing in it."""
+    body = file.body.encode() if isinstance(file.body, str) else file.body
+    kind = f"{file.media_type}; charset=utf-8" if isinstance(file.body, str) else file.media_type
+    # Weak: a proxy may send it compressed, and it's the same file all the same.
+    tag = f'W/"{hashlib.sha256(kind.encode() + body).hexdigest()[:32]}"'
+    headers = {"ETag": tag, "Cache-Control": "no-cache"}
+    held = {each.strip() for each in request.headers.get("if-none-match", "").split(",")}
+    if held & {tag, tag.removeprefix("W/"), "*"}:
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type=kind, headers=headers)
 
 
 def _by(request: Request) -> server_copy.By | None:
@@ -316,7 +334,7 @@ async def answer(request: Request, full_path: str, db: AsyncSession = Depends(ge
     if found.kind == "plain":
         return _plain(built, f"{found.title} · {name}" if found.title else name, 200)
     if found.kind == "home":
-        return await _home(built, db, found.on)
+        return await _home(built, db, routes, found.on)
     if isinstance(found.answer, server_copy.Moved):
         location = found.answer.path
         # The request's query goes before any fragment, and only where the
@@ -331,14 +349,19 @@ async def answer(request: Request, full_path: str, db: AsyncSession = Depends(ge
         )
     if found.answer is None:
         return _plain(built, f"Page not found · {name}", 404)
+    if isinstance(found.answer, server_copy.File):
+        return _made(found.answer, request)
     # What other modules on add about the page's thing, such as its comments (decision 0069),
     # and the picture one made for a page with none of its own (decision 0149).
     page = await server_copy.with_parts(db, found.answer, found.on)
     made = await server_copy.made_picture(db, page, path, found.on)
-    return _page(built, page, path, await _identity(db), made)
+    others = await server_copy.alternates(db, routes, found.on)
+    return _page(built, page, path, await _identity(db), made, others)
 
 
-async def _home(built: Shell, db: AsyncSession, on: frozenset[str]) -> Response:
+async def _home(
+    built: Shell, db: AsyncSession, routes: server_copy.Routes, on: frozenset[str]
+) -> Response:
     """The kernel's home page, which is the site's identity: unread, 503."""
     try:
         site = await server_copy.identity(db)
@@ -346,7 +369,8 @@ async def _home(built: Shell, db: AsyncSession, on: frozenset[str]) -> Response:
         log.exception("Couldn't read the site's identity for the home page.")
         return _unavailable(built)
     page = server_copy.home(site)
-    return _page(built, page, "/", site, await server_copy.made_picture(db, page, "/", on))
+    made = await server_copy.made_picture(db, page, "/", on)
+    return _page(built, page, "/", site, made, await server_copy.alternates(db, routes, on))
 
 
 # --- the kernel's files -------------------------------------------------------------------------

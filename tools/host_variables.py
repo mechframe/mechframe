@@ -620,6 +620,7 @@ LOCAL = [
 #: The admin page that saves a module's settings, where its `schemas.py`'s
 #: `OWN_ROUTE` keeps them, or some of them, off Admin → Settings (decision 0086).
 OWN_PAGES = {
+    "feeds": "Feeds",
     "hours": "Hours",
     "payments": "Marketplace → Payments",
     "review-requests": "Content → Review requests",

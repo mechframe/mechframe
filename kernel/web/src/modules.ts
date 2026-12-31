@@ -142,6 +142,10 @@ function checkSlots(definition: ModuleDefinition): void {
         checkUpload(definition.id, entry);
       } else if ((name === "editor.tools" || name === "content.share" || name === "content.reactions" || name === "content.comments" || name === "shop.order.actions" || name === "auth.sign_up") && (typeof entry.id !== "string" || entry.id === "")) {
         throw new Error(`${definition.id}'s ${name} entry must have an id.`);
+      } else if (name === "site.tools") {
+        // Drawn over a visitor's own page: it says who sees it, or it isn't drawn (decision 0160).
+        if (typeof entry.id !== "string" || entry.id === "") throw new Error(`${definition.id}'s site.tools entry must have an id.`);
+        if (!isPermission(entry.permission)) throw new Error(`${definition.id}'s site.tools entry ${entry.id} must name the permission it takes: ${PERMISSION_SHAPE}.`);
       } else if (name === "prose.embed" && typeof entry.claims !== "function") {
         throw new Error(`${definition.id}'s prose.embed entry must say which links it claims (claims).`);
       }

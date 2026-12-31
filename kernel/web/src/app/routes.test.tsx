@@ -187,6 +187,34 @@ describe("the public pages", () => {
     expect(leave).toHaveBeenCalledOnce();
   });
 
+  it("leave for a file the site makes, such as a feed, and not for a page (decision 0161)", async () => {
+    const leave = vi.spyOn(browser, "leave").mockImplementation(() => undefined);
+    const sent: Record<string, [number, string | null]> = {
+      "/feed": [200, "application/rss+xml; charset=utf-8"],
+      "/built": [200, "text/html; charset=utf-8"],
+      "/gone": [404, "application/problem+json"],
+      "/bare": [200, null],
+    };
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (request: Request) => {
+      if (request.method !== "HEAD") return Promise.reject(new TypeError("Failed to fetch"));
+      const { pathname } = new URL(request.url);
+      asked.push(pathname);
+      const [status, type] = sent[pathname] ?? [404, null];
+      return Promise.resolve(new Response(null, { status, headers: type === null ? {} : { "content-type": type } }));
+    });
+    const { router } = renderApp({ path: "/", modules: [blog] });
+    for (const path of ["/built", "/gone", "/bare", "/feed"]) {
+      await act(() => router.navigate(path));
+      await waitFor(() => {
+        expect(asked.at(-1)).toBe(path);
+      });
+      await act(() => new Promise((done) => setTimeout(done)));
+      expect(leave, path).toHaveBeenCalledTimes(path === "/feed" ? 1 : 0);
+    }
+    expect(leave).toHaveBeenCalledWith("/feed");
+  });
+
   it("are each kernel page's heading until its screen is built", async () => {
     renderApp({ path: "/sign-in" });
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();

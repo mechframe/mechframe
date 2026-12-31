@@ -66,6 +66,7 @@ class Posts(server_copy.Pages):
         (card,) = await service.cards(db, [found])
         description = service.description(found)
         url = server_copy.absolute(service.path(found), site.url)
+        body = server_copy.cleaned(markdown.render(found.body))
         cover = card["cover"]
         posting: dict[str, Any] = {
             "@context": "https://schema.org",
@@ -89,7 +90,7 @@ class Posts(server_copy.Pages):
             server_copy.article(
                 server_copy.h1(found.title),
                 _byline(card, found),
-                server_copy.cleaned(markdown.render(found.body)),
+                body,
                 _related(await service.related_of(db, found.id)),
             ),
             data=(posting,),
@@ -99,6 +100,8 @@ class Posts(server_copy.Pages):
             modified=found.updated_at,
             # Its comments join these words while comments is on (decision 0069).
             thing=(service.CONTENT_TYPE, found.id),
+            # What a feed carries of it: no title, byline or related posts (decision 0161).
+            text=body,
         )
 
     async def _blog(self, db: AsyncSession, site: server_copy.Identity) -> server_copy.Page:

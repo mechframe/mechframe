@@ -85,6 +85,15 @@ export type SignUpPartProps = { news: boolean; onNews: (next: boolean) => void }
 /** A part under the password on Create an account (`auth.sign_up`). `id` names it within its module. */
 export type SignUpEntry = { id: string; lazy: LazyOf<SignUpPartProps> };
 
+/**
+ * A tool staff use on the site's own pages (`site.tools`, decision 0160), which the
+ * site frame draws over every public and member page, whatever header and footer the
+ * site gives, for those who hold its `permission` and nobody else. Its part places
+ * itself, and leaves the page as it was: a visitor's page never has it. `id` names it
+ * within its module.
+ */
+export type SiteToolEntry = { id: string; lazy: Lazy; permission: Permission };
+
 /** How far a thing made from a file is from ready (`RefUploader.readiness`): its percent, if known, and its row's words. */
 export type RefReadiness = { percent: number | null; words: string; failed: boolean };
 
@@ -165,6 +174,8 @@ export type Slots = {
   "shop.order.actions"?: OrderActionsEntry[];
   /** Create an account's news box, which the kernel's form draws with `SignUpParts` (decision 0104). */
   "auth.sign_up"?: SignUpEntry[];
+  /** Staff's tools over the site's own pages, which the site frame draws with `SiteTools` (decision 0160). */
+  "site.tools"?: SiteToolEntry[];
 };
 
 export type SlotName = keyof Slots;
@@ -189,6 +200,7 @@ export const SLOT_NAMES = [
   "refs.upload",
   "shop.order.actions",
   "auth.sign_up",
+  "site.tools",
 ] as const satisfies readonly SlotName[];
 
 /** The slots the kit draws in its text, their parts given props: never a `SlotOutlet`. */
@@ -202,6 +214,9 @@ export const TEXT_SLOTS = ["editor.tools", "prose.embed"] as const satisfies rea
  */
 export const GIVEN_SLOTS = [...TEXT_SLOTS, "content.share", "content.reactions", "content.comments", "shop.order.actions", "auth.sign_up"] as const satisfies readonly SlotName[];
 
+/** The slots a frame draws by itself, over its pages: never a `SlotOutlet` of a page's (decision 0160). */
+export const FRAME_SLOTS = ["site.tools"] as const satisfies readonly SlotName[];
+
 /** The slots that hold offers a module reads with `useSlot` and draws itself: never a part or a `SlotOutlet` (decision 0081). */
 export const DATA_SLOTS = ["refs.upload"] as const satisfies readonly SlotName[];
 
@@ -209,9 +224,10 @@ export type LinkSlotName = (typeof LINK_SLOTS)[number];
 export type DataSlotName = (typeof DATA_SLOTS)[number];
 export type TextSlotName = (typeof TEXT_SLOTS)[number];
 export type GivenSlotName = (typeof GIVEN_SLOTS)[number];
-export type PartSlotName = Exclude<SlotName, LinkSlotName | GivenSlotName | DataSlotName>;
+export type FrameSlotName = (typeof FRAME_SLOTS)[number];
+export type PartSlotName = Exclude<SlotName, LinkSlotName | GivenSlotName | DataSlotName | FrameSlotName>;
 /** The slots a `SlotOutlet` can show. */
-export type OutletSlotName = Exclude<SlotName, GivenSlotName | DataSlotName>;
+export type OutletSlotName = Exclude<SlotName, GivenSlotName | DataSlotName | FrameSlotName>;
 
 /**
  * A link slot's entries loaded from the module's own API (decision 0056): each

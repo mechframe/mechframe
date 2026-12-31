@@ -62,7 +62,7 @@ if TYPE_CHECKING:  # kernel.moderation reads OFF from here; server_copy builds f
     from kernel.moderation import Kind
     from kernel.refs import Source as RefSource
     from kernel.search import Source
-    from kernel.server_copy import Finder, Pages, Part, Pictures
+    from kernel.server_copy import Files, Finder, Pages, Part, Pictures
 
 
 @dataclass(frozen=True)
@@ -152,6 +152,9 @@ class InstalledModule:
     #: Where an address the site doesn't have went (kernel.server_copy,
     #: decision 0154, hook 17): its `server_copy.py`'s `MOVED`.
     moved: Finder | None = None
+    #: The files it makes, such as a feed, at its manifest's `routes.files`
+    #: (kernel.server_copy, decision 0161, hook 19): its `server_copy.py`'s `MADE_FILES`.
+    files: Files | None = None
     #: The module's publishable models (kernel.lifecycle, decision 0052): its
     #: `lifecycle.py`'s `PUBLISHABLE`, each a `lifecycle.Publishable` named by
     #: its `__content_type__`.
@@ -296,8 +299,8 @@ def load_module(manifest: Path) -> InstalledModule:
     - `<id_>/events.py`'s event payloads and listeners (kernel.events);
     - `<id_>/moderation.py`'s kinds (kernel.moderation);
     - `<id_>/server_copy.py`'s `PAGES`, its public pages, `PICTURES`, the
-      pictures it makes for pages with none, and `MOVED`, where an old address
-      went (kernel.server_copy);
+      pictures it makes for pages with none, `MOVED`, where an old address
+      went, and `MADE_FILES`, the files it makes, such as a feed (kernel.server_copy);
     - `<id_>/lifecycle.py`'s `PUBLISHABLE`, its publishable models
       (kernel.lifecycle);
     - `<id_>/search.py`'s `SEARCH`, its search sources (kernel.search);
@@ -347,6 +350,7 @@ def load_module(manifest: Path) -> InstalledModule:
         page_parts=_attribute(f"{package}.server_copy", "PARTS"),
         page_pictures=_attribute(f"{package}.server_copy", "PICTURES"),
         moved=_attribute(f"{package}.server_copy", "MOVED"),
+        files=_attribute(f"{package}.server_copy", "MADE_FILES"),
         publishable=tuple(_attribute(f"{package}.lifecycle", "PUBLISHABLE") or ()),
         searchable=tuple(_attribute(f"{package}.search", "SEARCH") or ()),
         referable=tuple(_attribute(f"{package}.refs", "REFS") or ()),

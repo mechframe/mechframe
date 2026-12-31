@@ -1,0 +1,48 @@
+/* Feeds (`dev plans/contracts/feeds.md` §2), on the theme's tokens only. */
+
+.mf-feeds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-6);
+}
+
+.mf-feeds-aside {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+}
+
+.mf-feeds-kinds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-feeds-much {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-3);
+}
+
+/* The switch's own row draws the line above each. */
+.mf-feeds-kind {
+  overflow-wrap: anywhere;
+}
+
+.mf-feeds-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-3);
+  padding-block-end: var(--mf-space-4);
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-feeds-address a {
+  min-inline-size: 0;
+  color: var(--mf-color-link);
+}
+
+.mf-feeds-address a:hover {
+  color: var(--mf-color-link-hover);
+}
