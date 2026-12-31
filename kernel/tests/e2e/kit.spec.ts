@@ -9,6 +9,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const THEMES = {
+  "machined-dark": "rgb(23, 22, 20)",
   "machined-light": "rgb(236, 236, 234)",
   "new-release": "rgb(255, 255, 255)",
   "vibrant-mindz": "rgb(7, 10, 22)",
@@ -16,6 +17,7 @@ const THEMES = {
 
 /** Each theme's own small text (`type.small`): the boards' 14px, but New Release's 15px. */
 const SMALL: Record<keyof typeof THEMES, string> = {
+  "machined-dark": "14px",
   "machined-light": "14px",
   "new-release": "15px",
   "vibrant-mindz": "14px",

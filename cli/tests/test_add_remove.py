@@ -280,7 +280,7 @@ def test_add_refuses_while_another_run_writes(
     site_maker: Path, made: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     write(made / modules.BUSY, "")
-    assert "Another mechframe add or remove" in _refused(site_maker, made, "fixture-notes", capsys)
+    assert "Another run of mechframe" in _refused(site_maker, made, "fixture-notes", capsys)
 
 
 def test_a_failure_half_way_puts_every_file_back(
@@ -387,7 +387,7 @@ def test_a_run_holds_the_site_from_its_first_read(
     def overlapping(site: Path, root: Path) -> dict[str, object]:
         if not overlapped:
             overlapped.append(command)
-            with pytest.raises(modules.Refused, match="Another mechframe add or remove"):
+            with pytest.raises(modules.Refused, match="Another run of mechframe"):
                 modules.add(site, "fixture-rival", root=root)
         return real(site, root)
 

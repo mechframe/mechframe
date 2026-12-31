@@ -36,6 +36,7 @@ def test_a_new_site_holds_the_template_the_kernel_and_its_lock(
     assert sorted(data["kernel"]["files"]) == [
         "backend/kernel/__init__.py",
         "backend/kernel/auth/sessions.py",
+        "backend/kernel/color_scheme.py",
         "backend/kernel/kernel.json",
         "backend/migrations/kernel/kernel_0001.py",
         "web/src/kernel/index.ts",

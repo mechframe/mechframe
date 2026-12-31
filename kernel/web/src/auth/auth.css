@@ -79,6 +79,11 @@
     font-weight: 500;
   }
 
+  /* On a site that offers light and dark, the button ends the bar, with the way back beside it. */
+  .mf-auth-back:has(+ .mf-scheme-button) {
+    margin-left: auto;
+  }
+
   .mf-auth-main {
     box-sizing: border-box;
     display: grid;

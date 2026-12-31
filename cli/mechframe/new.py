@@ -13,7 +13,9 @@ In one go, or not at all:
 3. Writes the site's name and theme in: `__SITE_NAME__` in every text file
    (quoted for dotenv in `.env.example`, escaped inside a TypeScript or JSON
    string), `__THEME__` in `web/index.html`, and
-   the theme's `tokens.css` as `web/src/theme/tokens.css`.
+   the theme's `tokens.css` as `web/src/theme/tokens.css`. With `--twin`, a
+   second theme beside it, for a site that offers light and dark
+   (`mechframe.twin`, decision 0148).
 4. Copies the kernel (`mechframe.layout`) and writes `mechframe.lock.json`,
    with `kernel.commit` when every file it copied is as the checkout's `HEAD`
    has it, so `mechframe upgrade` knows the copy's base (decision 0053).
@@ -33,11 +35,12 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from mechframe import __version__, gitref, layout, lock, modules, steps
+from mechframe import __version__, gitref, layout, lock, modules, steps, twin
 from mechframe.source import ROOT, kernel_manifest, schema_problems
 
 TEMPLATE = "templates/site"
@@ -96,6 +99,8 @@ class Made:
     theme: str
     kernel: str
     recipe: Recipe | None = None
+    #: the second theme, on a site that offers light and dark
+    twin: str | None = None
     added: tuple[modules.Added, ...] = ()
     #: False on a dry run
     wrote: bool = True
@@ -209,6 +214,17 @@ def _refusals(site: Path, theme: str, root: Path) -> None:
         raise Refused(f"This checkout has no {TEMPLATE}/.")
 
 
+def _twin_refusals(theme: str, second: str, root: Path) -> None:
+    known = themes(root)
+    if second not in known:
+        raise Refused(f"There's no theme {second}. The themes: {', '.join(known)}.")
+    css = [(root / "themes" / each / "tokens.css").read_text("utf-8") for each in (theme, second)]
+    try:
+        twin.paired(theme, css[0], second, css[1])
+    except twin.Refused as refusal:
+        raise Refused(str(refusal)) from None
+
+
 def written_in(data: bytes, relative: str, name: str, theme: str) -> bytes:
     """A template file's bytes with the site's name and theme in place of its
     marks; a file that holds none, a picture or a font, as it was."""
@@ -243,24 +259,29 @@ def left_behind(path: PurePosixPath) -> bool:
     return any(part in LEFT_OUT for part in path.parts)
 
 
-def copied_paths(theme: str) -> list[str]:
+def copied_paths(themes: Iterable[str]) -> list[str]:
     """Every path in the checkout that `new` copies from: the kernel, the
-    template, the pins and the theme's `tokens.css`."""
+    template, the pins and each theme's `tokens.css`."""
     kernel = [each.source for each in layout.kernel_copies()]
-    return [*kernel, TEMPLATE, *REQUIREMENTS, f"themes/{theme}/tokens.css"]
+    return [
+        *kernel,
+        TEMPLATE,
+        *REQUIREMENTS,
+        *(f"themes/{theme}/tokens.css" for theme in themes),
+    ]
 
 
-def source_commit(root: Path, theme: str) -> str | None:
+def source_commit(root: Path, themes: Iterable[str]) -> str | None:
     """The checkout's `HEAD` when every file `new` copies is as it has it, so
     the copy's base can be read back from Git; None otherwise, or outside Git."""
     if not gitref.is_repository(root):
         return None
-    if not gitref.clean(root, copied_paths(theme), left_behind):
+    if not gitref.clean(root, copied_paths(themes), left_behind):
         return None
     return gitref.commit_of(root, "HEAD")
 
 
-def _copy_template(site: Path, name: str, theme: str, root: Path) -> None:
+def _copy_template(site: Path, name: str, theme: str, second: str | None, root: Path) -> None:
     for source, relative in template_files(root):
         target = site / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -271,6 +292,8 @@ def _copy_template(site: Path, name: str, theme: str, root: Path) -> None:
     tokens = site / "web" / "src" / "theme" / "tokens.css"
     tokens.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / "themes" / theme / "tokens.css", tokens)
+    if second is not None:
+        twin.put(site, theme, second, (root / "themes" / second / "tokens.css").read_bytes())
 
 
 def _undo(site: Path, made_folder: bool) -> None:
@@ -317,15 +340,19 @@ def new(
     *,
     name: str,
     theme: str | None = None,
+    second: str | None = None,
     recipe: str | None = None,
     root: Path = ROOT,
     dry_run: bool = False,
 ) -> Made:
-    """Make the site in `site`. Raises Refused before writing anything."""
+    """Make the site in `site`, with `second` as its theme's light or dark twin.
+    Raises Refused before writing anything."""
     name = checked_name(name)
     chosen = load_recipe(recipe, root) if recipe is not None else None
     theme = theme or (chosen.theme if chosen else DEFAULT_THEME)
     _refusals(site, theme, root)
+    if second is not None:
+        _twin_refusals(theme, second, root)
     manifest = kernel_manifest(root)
     if chosen is not None:
         try:
@@ -334,14 +361,14 @@ def new(
             raise Refused(str(refusal)) from None
     if dry_run:
         coming = tuple(_coming(site, each, root) for each in (chosen.modules if chosen else []))
-        return Made(site, name, theme, manifest["version"], chosen, coming, wrote=False)
+        return Made(site, name, theme, manifest["version"], chosen, second, coming, wrote=False)
     made_folder = not site.exists()
     claim = _claim(site, made_folder)
     try:
-        _copy_template(site, name, theme, root)
+        _copy_template(site, name, theme, second, root)
         files = layout.copy(root, site, layout.kernel_copies())
         kernel: dict[str, Any] = {"version": manifest["version"], "files": files}
-        commit = source_commit(root, theme)
+        commit = source_commit(root, [theme] if second is None else [theme, second])
         if commit is not None:
             kernel["commit"] = commit
         data: dict[str, Any] = {
@@ -352,6 +379,8 @@ def new(
             "recipe": chosen.id if chosen else None,
             "theme": theme,
         }
+        if second is not None:
+            data["twin"] = second
         lock.write(site, data, root=root)
         added = tuple(
             one
@@ -362,7 +391,7 @@ def new(
     except BaseException:
         _undo(site, made_folder)
         raise
-    return Made(site, name, theme, manifest["version"], chosen, added)
+    return Made(site, name, theme, manifest["version"], chosen, second, added)
 
 
 def _coming(site: Path, module_id: str, root: Path) -> modules.Added:
@@ -401,10 +430,10 @@ def commands(made: Made) -> list[str]:
 def next_steps(made: Made) -> list[str]:
     """What `new` prints: what it made, its settings, and what to run next."""
     did = "Made" if made.wrote else "Would make"
-    found = [
-        f"{did} {made.name} in {made.site}, with the kernel {made.kernel} "
-        f"and the theme {made.theme}."
-    ]
+    wears = f"the theme {made.theme}"
+    if made.twin is not None:
+        wears = f"the themes {made.theme} and {made.twin}, for its visitors to choose"
+    found = [f"{did} {made.name} in {made.site}, with the kernel {made.kernel} and {wears}."]
     if made.recipe is not None:
         versions = ", ".join(f"{each.id} {each.version}" for each in made.added)
         adds = "added" if made.wrote else "would add"
@@ -433,6 +462,7 @@ def as_json(made: Made) -> dict[str, Any]:
         "site": str(made.site),
         "name": made.name,
         "theme": made.theme,
+        "twin": made.twin,
         "kernel": made.kernel,
         "recipe": made.recipe.id if made.recipe else None,
         "recipe_settings": made.recipe.settings if made.recipe else {},

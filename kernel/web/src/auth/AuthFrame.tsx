@@ -19,6 +19,7 @@ import { Link, Outlet } from "react-router";
 
 import { useKernelSetup } from "../app/context";
 import { Skip } from "../app/frames";
+import { ColorSchemeButton } from "../scheme/ColorSchemeButton";
 import { useSite } from "../site/site";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 
@@ -51,6 +52,7 @@ export function AuthFrame() {
           <Link to="/" className="mf-text-link mf-auth-back">
             Back to the site
           </Link>
+          <ColorSchemeButton />
         </div>
       </header>
       <main id="main" className={picture ? "mf-auth-main" : "mf-auth-main mf-auth-main--alone"}>

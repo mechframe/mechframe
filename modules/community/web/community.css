@@ -262,7 +262,7 @@
 
 .mf-community-pins-button:hover {
   border-color: var(--mf-color-accent);
-  color: var(--mf-color-accent);
+  color: var(--mf-ext-accent-text, var(--mf-color-accent));
 }
 
 /* Words on the tinted ground stay strong under the pointer, where the board turns them too: Machined
@@ -545,7 +545,7 @@
 .mf-community-card-heading {
   font-size: 13px;
   font-weight: 600;
-  color: var(--mf-color-accent);
+  color: var(--mf-ext-accent-text, var(--mf-color-accent));
 }
 
 .mf-community-card-title {
@@ -1047,7 +1047,7 @@
 
 .mf-community-close:hover {
   border-color: var(--mf-color-accent);
-  color: var(--mf-color-accent);
+  color: var(--mf-ext-accent-text, var(--mf-color-accent));
 }
 
 .mf-community-thread-feed {
@@ -1080,7 +1080,7 @@
   gap: 12px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--mf-color-accent);
+  color: var(--mf-ext-accent-text, var(--mf-color-accent));
 }
 
 .mf-community-new span {

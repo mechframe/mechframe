@@ -71,6 +71,7 @@ test("a signed-out person asking for their account is sent to sign in, and back 
 
 /** Each theme, and its canvas as the browser computes it, to check it applied. */
 const THEMES = {
+  "machined-dark": "rgb(23, 22, 20)",
   "machined-light": "rgb(236, 236, 234)",
   "new-release": "rgb(255, 255, 255)",
   "vibrant-mindz": "rgb(7, 10, 22)",

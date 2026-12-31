@@ -4,6 +4,7 @@
 // dock after the footer on a long page. The tracks are WAV files Playwright
 // answers itself (modules/audio-player/tests/e2e/audio-player.spec.ts); YouTube's
 // API is its fake too. Sample words only.
+import "../../../themes/machined-dark/tokens.css";
 import "../../../themes/machined-light/tokens.css";
 import "../../../themes/new-release/tokens.css";
 import "../../../themes/vibrant-mindz/tokens.css";

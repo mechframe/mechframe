@@ -31,12 +31,16 @@ export default defineConfig({
     // After payments' (`--no-deps` runs them alone), alongside the rest.
     { name: "marketplace", use: chrome, testMatch: MARKETPLACE, dependencies: ["payments"] },
   ],
-  webServer: {
-    command: `"${python}" -m harness.e2e`, // quoted: an interpreter's path may hold spaces (cubic on #79)
-    url: `http://localhost:${String(port)}/api/kernel/health`,
-    // Never a server already running: each run starts its own on a fresh database (cubic on #79).
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: { E2E_PORT: String(port) },
-  },
+  // The second is the site that offers light and dark (kernel/tests/e2e/color-scheme.spec.ts).
+  webServer: [false, true].map((bothThemes) => {
+    const at = bothThemes ? port + 1 : port;
+    return {
+      command: `"${python}" -m harness.e2e`, // quoted: an interpreter's path may hold spaces (cubic on #79)
+      url: `http://localhost:${String(at)}/api/kernel/health`,
+      // Never a server already running: each run starts its own on a fresh database (cubic on #79).
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { E2E_PORT: String(at), E2E_BOTH_THEMES: bothThemes ? "1" : "0" },
+    };
+  }),
 });

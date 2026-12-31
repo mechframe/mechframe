@@ -277,7 +277,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `footer_note` | string | `You're getting this because you asked for news from ${site_name}.` | The footer's first line; ${site_name} is the site's name |
 | `send_per_hour` | int | `400` | How many newsletter copies may go out in an hour, 1 to 10,000: a sixtieth each minute. 400 by default, under a Spacemail mailbox's 500 with room for the site's own mail |
 
-### `comments` 0.1.7 (experimental)
+### `comments` 0.1.8 (experimental)
 
 Discussions under posts and work
 
@@ -293,7 +293,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `max_links` | int | `2` | Links one comment may hold; past it, it's held as spam |
 | `badges` | json | `["artist"]` | The roles, by key, whose name shows beside a commenter's as a badge |
 
-### `community` 0.4.7 (stable)
+### `community` 0.4.8 (stable)
 
 Live channels where members talk, reply in threads and mention each other, and direct messages between members
 
@@ -473,7 +473,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `lead` | string | blank | The line under the Art page's title |
 | `commission_link` | string | blank | Where "Commission work like this" goes: a path on the site or an https address; empty hides it |
 
-### `reactions` 0.2.2 (experimental)
+### `reactions` 0.2.3 (experimental)
 
 Reactions on posts, comments and messages
 
@@ -540,6 +540,7 @@ Read only by tests, local runs and the CLI. None of these belong in a live host'
 | `HARNESS_TEST_SUPPORT` | `1` mounts the harness's test-only routes (its mail box and clock). Only the test runs set it. |
 | `E2E_PORT` | The port the end-to-end tests' server uses. |
 | `E2E_PYTHON` | The Python the end-to-end tests start it with. |
+| `E2E_BOTH_THEMES` | 1 for the end-to-end tests' second server, a site that offers light and dark. |
 | `CI` | Set by CI: Playwright refuses a `test.only` there. |
 
 ## Every secret, in one list

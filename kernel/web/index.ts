@@ -83,6 +83,12 @@ export type { Site } from "./src/site/site";
 // A third-party script or iframe held for the visitor's consent (hook 6, decision 0052).
 export { CONSENT_COOKIE, ConsentGate, useConsent } from "./src/consent/consent";
 export type { Consent, ConsentCategory, ConsentGateProps } from "./src/consent/consent";
+// Light and dark, on a site that offers both (decision 0148): the button for a site's own header,
+// and the choice itself for a part of its own. Null, and nothing drawn, on a site that names one theme.
+export { ColorSchemeButton } from "./src/scheme/ColorSchemeButton";
+export type { ColorSchemeButtonProps } from "./src/scheme/ColorSchemeButton";
+export { useColorScheme } from "./src/scheme/colorScheme";
+export type { ColorScheme, ColorSchemeChoice } from "./src/scheme/colorScheme";
 // Whether this person may open a locked thing, and how to get in until they can (hook 9, decision 0052).
 export { useAccess } from "./src/access/access";
 export type { Access, AccessOffer } from "./src/access/access";

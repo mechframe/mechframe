@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 10 | 1 | 0 | 150 | 0 | 3 | ░░░░░░░░░░ 6% (10 of 164) |
-| Everything | 68 | 1 | 1 | 151 | 0 | 5 | ███░░░░░░░ 30% (68 of 226) |
+| After v1.0 | 10 | 2 | 0 | 150 | 0 | 3 | ░░░░░░░░░░ 6% (10 of 165) |
+| Everything | 68 | 2 | 1 | 151 | 0 | 5 | ██░░░░░░░░ 29% (68 of 227) |
 
 ## MechFrame v1.0
 
@@ -338,7 +338,7 @@ docs/plans/module-roadmap.md
 
 To do: `semantic-search`, `concierge`, `agent-ready`, `prompts`, `ai-studio`.
 
-### Framework tools · 1 of 6 done
+### Framework tools · 1 of 7 done
 
 When each lands is in docs/plans/module-roadmap.md.
 
@@ -348,6 +348,7 @@ When each lands is in docs/plans/module-roadmap.md.
 | visual-regression and catalog-site | To do |  |  | After wave 1 |
 | Sites take updates by themselves, a test site first (fleet's first half) | In review | [#341](https://github.com/mechframe/mechframe/pull/341), [#345](https://github.com/mechframe/mechframe/pull/345), [#348](https://github.com/mechframe/mechframe/pull/348), [#358](https://github.com/mechframe/mechframe/pull/358) | [0129](decisions/0129-upgrade-modules.md), [0130](decisions/0130-what-an-update-touches.md), [0131](decisions/0131-the-nightly-update.md), [0132](decisions/0132-released.md), [0133](decisions/0133-joined-files.md) | The approach approved by the owner, 2026-12-30. Five parts (dev plans/contracts/site-updates.md): one command for the kernel and every module, then what an update touches and migrations that only add, then a site's own nightly update, which goes back by itself when its pages stop answering, and the branch released, what a test site ran well for a day. Then what a dry run on a real site found: two changes to one file in places apart are joined (decision 0133), and the job keeps the newest five of its copies of the database (decision 0131, point 9). The tries on the test site all passed, 2026-12-30: a normal one, one that couldn't start, one that broke a page and was put back, and a database restored from the job's copy. The test site takes a change to the design or money with nobody asked (decision 0132, point 7). The test site's address is in, and the hours count: a version moves to `released` after 20 good ones there. Left: the first version to get that far, and each site switched on by its owner |
 | An MCP server, so an AI tool builds and keeps sites | Done | [#351](https://github.com/mechframe/mechframe/pull/351) | [0145](decisions/0145-mcp-server.md) | Approved by the owner, 2026-12-30, for their own sites first (dev plans/contracts/mcp-server.md): seven tools over the CLI, on a download of MechFrame it keeps itself, each change planned first. Nothing is published |
+| Light and dark on one site, and Machined Light's dark twin | In review | [#365](https://github.com/mechframe/mechframe/pull/365) | [0148](decisions/0148-light-and-dark.md) | The owner asked for a dark version of MechFrame's public site, 2026-12-30. The theme machined-dark, from its dark drawings, and the choice itself: a site names both themes, a visitor gets what their device asks for until they press the button, and the choice stays in their browser. mechframe twin turns it on, and a site that doesn't is as it was |
 | theme-generator, and the rest of fleet | To do |  |  | Wave 3a |
 | platform-bridge | To do |  |  | After wave 5 |
 

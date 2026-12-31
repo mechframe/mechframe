@@ -417,6 +417,7 @@ test.describe("the account", () => {
 });
 
 const THEMES = {
+  "machined-dark": "rgb(23, 22, 20)",
   "machined-light": "rgb(236, 236, 234)",
   "new-release": "rgb(255, 255, 255)",
   "vibrant-mindz": "rgb(7, 10, 22)",
