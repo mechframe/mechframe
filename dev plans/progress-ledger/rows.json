@@ -960,11 +960,11 @@
    "gate": "",
    "step_order": 4,
    "step": "snag-list",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#379",
+   "decisions": "0160",
+   "note": "Rated a must by the owner, 2026-12-30, and picked to be built next on 2026-12-31 (dev plans/contracts/snag-list.md): staff press what's wrong on the live page and say why, the spot and the screen are kept, and what's fixed is looked at once more before it's done. With it, the slot site.tools. On no site yet"
   },
   {
    "milestone": "After v1.0",

@@ -498,6 +498,8 @@ _SEED = [
     "(gen_random_uuid(), '/About-us', '/about-us', '/about')",
     "INSERT INTO redirects_missed (path, people, first_at, last_at, week_from) VALUES "
     "('/old-menu', 1, now(), now(), now())",
+    "INSERT INTO snag_list_snag (id, state, words, path, thing, width, height, made_at, moved_at) "
+    "VALUES (gen_random_uuid(), 'fix', 'Cut off.', '/music', 'picture', 390, 844, now(), now())",
 ]
 
 

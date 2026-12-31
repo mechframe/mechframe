@@ -1,0 +1,814 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Snag list",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/snag-list/admin/snags": {
+      "get": {
+        "summary": "Snags",
+        "description": "One state's, newest first, 50 a page, with how many there are in each.",
+        "operationId": "snags_api_snag_list_admin_snags_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "fix",
+                "check",
+                "done"
+              ],
+              "type": "string",
+              "default": "fix",
+              "title": "State"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snags"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add",
+        "description": "Adds one, to fix: 409 `snag-list.full` with 1,000 open.",
+        "operationId": "add_api_snag_list_admin_snags_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnagNew"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnagView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snag-list/admin/snags/{snag_id}": {
+      "get": {
+        "summary": "Snag",
+        "description": "One as it stands now: 404 `snag-list.snag_not_found`.",
+        "operationId": "snag_api_snag_list_admin_snags__snag_id__get",
+        "parameters": [
+          {
+            "name": "snag_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Snag Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnagView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Change",
+        "description": "Changes what's said of one or how it stands, read at `version`: 404\n`snag-list.snag_not_found`, 409 `snag-list.changed`, 409 `snag-list.full` opening a done\none again with 1,000 open.",
+        "operationId": "change_api_snag_list_admin_snags__snag_id__put",
+        "parameters": [
+          {
+            "name": "snag_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Snag Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnagChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnagView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove",
+        "description": "Takes one off the list for good: 404 `snag-list.snag_not_found`.",
+        "operationId": "remove_api_snag_list_admin_snags__snag_id__delete",
+        "parameters": [
+          {
+            "name": "snag_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Snag Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snag-list/admin/here": {
+      "get": {
+        "summary": "Here",
+        "description": "What's open on one page, whatever followed its `?`, the oldest first.",
+        "operationId": "here_api_snag_list_admin_here_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000,
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Here"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snag-list/admin/text": {
+      "get": {
+        "summary": "As Text",
+        "description": "What's to fix in words, page by page, for a person or an agent who fixes it.",
+        "operationId": "as_text_api_snag_list_admin_text_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsText"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AsText": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "count",
+          "total"
+        ],
+        "title": "AsText"
+      },
+      "Here": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SnagView"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "Here"
+      },
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      },
+      "SnagChange": {
+        "properties": {
+          "words": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Words"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "fix",
+              "check",
+              "done"
+            ],
+            "title": "State"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "words",
+          "state",
+          "version"
+        ],
+        "title": "SnagChange"
+      },
+      "SnagCounts": {
+        "properties": {
+          "fix": {
+            "type": "integer",
+            "title": "Fix"
+          },
+          "check": {
+            "type": "integer",
+            "title": "Check"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fix",
+          "check",
+          "done"
+        ],
+        "title": "SnagCounts"
+      },
+      "SnagNew": {
+        "properties": {
+          "words": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Words"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^/([^/\\\\\\s?#\\x00-\\x1f][^\\\\\\s?#\\x00-\\x1f]*)?$",
+            "title": "Path"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(\\?[^\\s#\\x00-\\x1f]*)?$",
+            "title": "Query",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Title",
+            "default": ""
+          },
+          "selector": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^\\x00-\\x1f]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selector"
+          },
+          "thing": {
+            "type": "string",
+            "enum": [
+              "page",
+              "heading",
+              "text",
+              "link",
+              "button",
+              "picture",
+              "video",
+              "player",
+              "field",
+              "list",
+              "table",
+              "menu",
+              "header",
+              "footer",
+              "part"
+            ],
+            "title": "Thing"
+          },
+          "says": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Says",
+            "default": ""
+          },
+          "at_x": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At X"
+          },
+          "at_y": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Y"
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 20000.0,
+            "minimum": 1.0,
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "maximum": 20000.0,
+            "minimum": 1.0,
+            "title": "Height"
+          },
+          "theme": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[\\w-]*$",
+            "title": "Theme",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "words",
+          "path",
+          "thing",
+          "width",
+          "height"
+        ],
+        "title": "SnagNew"
+      },
+      "SnagView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "fix",
+              "check",
+              "done"
+            ],
+            "title": "State"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "selector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selector"
+          },
+          "thing": {
+            "type": "string",
+            "enum": [
+              "page",
+              "heading",
+              "text",
+              "link",
+              "button",
+              "picture",
+              "video",
+              "player",
+              "field",
+              "list",
+              "table",
+              "menu",
+              "header",
+              "footer",
+              "part"
+            ],
+            "title": "Thing"
+          },
+          "says": {
+            "type": "string",
+            "title": "Says"
+          },
+          "at_x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At X"
+          },
+          "at_y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Y"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "theme": {
+            "type": "string",
+            "title": "Theme"
+          },
+          "device": {
+            "type": "string",
+            "title": "Device"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          },
+          "moved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Moved At"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "words",
+          "path",
+          "query",
+          "title",
+          "selector",
+          "thing",
+          "says",
+          "at_x",
+          "at_y",
+          "width",
+          "height",
+          "theme",
+          "device",
+          "by",
+          "made_at",
+          "moved_at",
+          "version"
+        ],
+        "title": "SnagView"
+      },
+      "Snags": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SnagView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SnagCounts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor",
+          "counts"
+        ],
+        "title": "Snags"
+      }
+    }
+  }
+}
