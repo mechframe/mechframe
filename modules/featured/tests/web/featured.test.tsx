@@ -299,11 +299,10 @@ describe("Players", () => {
     const list = await players();
     await userEvent.click(screen.getByRole("button", { name: "Add track" }));
     const picker = await screen.findByRole("dialog", { name: "Add track" });
-    expect(await within(picker).findByRole("button", { name: "Added: Catalyst (full album) is in the list" })).toBeDisabled();
+    expect(await within(picker).findByRole("button", { name: "Added: Catalyst (full album)" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(within(picker).getByRole("button", { name: "Load more" }));
     expect(await within(picker).findByText(/Not on the site yet/)).toBeInTheDocument();
-    await userEvent.type(within(picker).getByRole("searchbox", { name: "Search tracks" }), "hook");
-    await userEvent.click(within(picker).getByRole("button", { name: "Search" }));
+    await userEvent.type(within(picker).getByRole("searchbox", { name: "Search tracks" }), "hook{Enter}");
     await waitFor(() => {
       expect(sent.some((request) => new URL(request.url).searchParams.get("q") === "hook")).toBe(true);
     });
@@ -347,9 +346,9 @@ describe("Players", () => {
     const add = await within(picker).findByRole("button", { name: "Add Hook It Up" });
     // Over the search, so a long list never puts it out of view (VM Website's UP9).
     const said = within(picker).getByText(words);
-    expect(said.compareDocumentPosition(within(picker).getByRole("search")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(within(picker).getByRole("searchbox")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(add);
-    expect(within(picker).getByRole("button", { name: "Added: Hook It Up is in the list" })).toBeDisabled();
+    expect(within(picker).getByRole("button", { name: "Added: Hook It Up" })).toHaveAttribute("aria-disabled", "true");
     expect(within(picker).getByText(words)).toBeInTheDocument();
     await userEvent.click(within(picker).getByRole("button", { name: "Done" }));
     // What it names is there to press.

@@ -1,5 +1,10 @@
 # Changelog: featured
 
+## 0.2.10
+
+- Changed: Add track, Add video and Add album are the kit's window (`ItemPicker`, decision 0155): it looks as it's typed, and where a player takes more than one kind they're searched together, with a chip for each. Files going up have a list of their own over the search, whatever kind is chosen.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.28` or later, so upgrade the kernel first.
+
 ## 0.2.9
 
 - Fixed: when **Load more** fails, in Add track, Add video and Add album, what's shown stays and a note beside it says what didn't come, with Try again. It said the whole list couldn't be loaded before, over the rows that were there.

@@ -131,17 +131,24 @@ async function boxOf(locator: Locator, what: string): Promise<{ x: number; y: nu
   return box;
 }
 
-/** A row's title is over the line under it, neither on top of the other. */
+/** A row's title is over the line under it, neither on top of the other. The picker's rows are the kit's. */
 async function titleOverLine(row: Locator, what: string): Promise<void> {
-  const title = await boxOf(row.locator(".mf-featured-title"), `${what}'s title`);
-  const line = await boxOf(row.locator(".mf-featured-line"), `${what}'s line`);
+  const title = await boxOf(row.locator(".mf-featured-title, .mf-items-title"), `${what}'s title`);
+  const line = await boxOf(row.locator(".mf-featured-line, .mf-items-line"), `${what}'s line`);
   expect.soft(line.y, `${what}'s line is under its title`).toBeGreaterThanOrEqual(title.y + title.height);
 }
 
 /** The space between each part of a pop-up and the next, all read at once: a dialog moves as it grows. */
-const gapsIn = (dialog: Locator) =>
-  dialog.locator(".mf-featured-stack").evaluate((node) => {
-    const parts = [...node.children].map((part) => part.getBoundingClientRect());
+const gapsIn = (dialog: Locator) => gapsOf(dialog.locator(".mf-featured-stack"));
+
+/** The kit's picker is a dialog's own parts, its title first; the search and what it finds stand as far apart. */
+async function gapsInPicker(picker: Locator): Promise<number[]> {
+  return [...(await gapsOf(picker)), ...(await gapsOf(picker.locator(".mf-items")))];
+}
+
+const gapsOf = (parts: Locator) =>
+  parts.evaluate((node) => {
+    const parts = [...node.children].filter((part) => !["absolute", "fixed"].includes(getComputedStyle(part).position)).map((part) => part.getBoundingClientRect());
     return parts.slice(1).map((part, at) => Math.round((part.top - (parts[at]?.bottom ?? 0)) * 10) / 10);
   });
 
@@ -193,7 +200,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // Its list first: the dialog grows and moves up as that comes, between one place read and the next.
       await expect(picker.getByText("[Track title]")).toBeVisible();
       await titleOverLine(picker.getByRole("listitem").filter({ hasText: "[Track title]" }), `[Track title] ${at}`);
-      expect.soft(await gapsIn(picker), `Add track ${at}`).toEqual([16, 16, 16, 16]);
+      expect.soft([...new Set(await gapsInPicker(picker))], `Add track ${at}`).toEqual([16]);
       expect.soft(await styleOf(picker.getByText("What you add isn't in the site's player", { exact: false })), `its words on saving ${at}`).toEqual({ size: "14px", line: "normal" });
       expect.soft((await boxOf(upload, "Upload a track")).height, `Upload a track ${at}`).toBeCloseTo(38, 0);
       expect.soft((await boxOf(upload, "Upload a track")).y, at).toBeLessThan((await boxOf(picker.getByRole("searchbox"), "the search")).y);
@@ -247,15 +254,16 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       await page.getByRole("button", { name: "Add video" }).click();
       const picker = page.getByRole("dialog", { name: "Add video" });
       await expect(picker.getByText(VIDEO_TITLE)).toBeVisible();
-      expect.soft(await gapsIn(picker), `Add video ${at}`).toEqual([16, 16, 16, 16]);
+      expect.soft([...new Set(await gapsInPicker(picker))], `Add video ${at}`).toEqual([16]);
       for (const [button, height] of [
         ["Upload a video", 38],
-        ["Search", 38],
-        [`Add ${VIDEO_TITLE}`, 34],
+        // A thumb's room on a phone, as the kit's picker gives it (decision 0155).
+        [`Add ${VIDEO_TITLE}`, size.width < 768 ? 44 : 34],
         ["Done", 34],
       ] as const) {
         expect.soft(await tall(picker, button), `${button} ${at}`).toBeCloseTo(height, 0);
       }
+      expect.soft((await boxOf(picker.locator(".mf-search"), "the search")).height, `Search ${at}`).toBeCloseTo(size.width < 768 ? 46 : 38, 0);
       expect.soft(await picker.evaluate((node) => node.scrollWidth - node.clientWidth), `sideways ${at}`).toBeLessThanOrEqual(0);
       expect(await axe(page), `axe ${at}`).toEqual([]);
       await picker.getByRole("button", { name: "Done" }).click();

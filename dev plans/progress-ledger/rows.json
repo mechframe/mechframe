@@ -1016,11 +1016,11 @@
    "gate": "",
    "step_order": 1,
    "step": "item-picker",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#376",
+   "decisions": "0155",
+   "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/item-picker.md): one search over every kind of thing a place takes. The eight windows modules had built are gone. On no site yet"
   },
   {
    "milestone": "After v1.0",

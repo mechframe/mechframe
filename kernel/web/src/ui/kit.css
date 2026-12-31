@@ -720,6 +720,129 @@
     color: var(--mf-color-text-muted);
   }
 
+  /* --- Finding a thing and putting it in (ItemPicker; decision 0155) ----- */
+
+  .mf-items,
+  .mf-items-found,
+  .mf-items-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  /* Its parts as far from each other as a dialog's. */
+  .mf-items {
+    gap: 1rem;
+  }
+
+  .mf-items-search {
+    width: 100%;
+  }
+
+  .mf-items-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  /* In a dialog it keeps its room while it looks, so what's under it holds still. */
+  .mf-dialog .mf-items-found {
+    min-height: 14rem;
+  }
+
+  .mf-items-group + .mf-items-group {
+    margin-top: 0.5rem;
+  }
+
+  .mf-items-kind {
+    margin: 0;
+    font: var(--mf-type-meta);
+    font-weight: 600;
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-items-said {
+    margin: 0;
+    font: var(--mf-type-small);
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-items-said:empty {
+    display: none;
+  }
+
+  .mf-items-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mf-items-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .mf-items-image {
+    box-sizing: border-box;
+    display: block;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--mf-color-border);
+    border-radius: 0.5rem;
+    background: var(--mf-color-canvas);
+    object-fit: cover;
+  }
+
+  .mf-items-words {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mf-items-title {
+    font: var(--mf-type-small);
+    font-weight: 600;
+    color: var(--mf-color-text-strong);
+  }
+
+  .mf-items-line {
+    font: var(--mf-type-meta);
+    color: var(--mf-color-text-muted);
+  }
+
+  .mf-items-more {
+    align-self: flex-start;
+  }
+
+  /* A thumb's room on a phone, over the 34px the admin's dialogs give their buttons. */
+  @media (max-width: 48rem) {
+    .mf-items-kinds .mf-chip,
+    .mf-items .mf-items-list .mf-items-row .mf-button,
+    .mf-items .mf-items-found .mf-button.mf-items-more {
+      min-height: 2.75rem;
+    }
+
+    /* The words' own 44px, inside the box's edge. */
+    .mf-items .mf-search {
+      height: calc(2.75rem + 2px);
+    }
+  }
+
+  .mf-items-more[aria-disabled="true"],
+  .mf-items-row .mf-button[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: var(--mf-opacity-55);
+  }
+
   .mf-search-fields {
     display: flex;
     flex-direction: column;

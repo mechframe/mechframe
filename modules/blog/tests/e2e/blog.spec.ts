@@ -306,7 +306,7 @@ test("the board and the editor never slide sideways", async ({ page }) => {
   await signInTo(page, editor, "/admin/blog");
   for (const [path, ready] of [
     ["/admin/blog", page.getByRole("heading", { level: 1, name: "Blog" })],
-    ["/admin/blog/new", page.getByRole("searchbox", { name: "Find a live post" })],
+    ["/admin/blog/new", page.getByRole("button", { name: "Add a post" })],
   ] as const) {
     await page.goto(path);
     await expect(ready).toBeVisible();

@@ -214,8 +214,7 @@
 
 .mf-blog-category-list,
 .mf-blog-edit-list,
-.mf-blog-related-list,
-.mf-blog-related-found {
+.mf-blog-related-list {
   display: grid;
   gap: var(--mf-space-2);
   margin: 0;
@@ -224,8 +223,7 @@
 }
 
 .mf-blog-category-list li,
-.mf-blog-related-list li,
-.mf-blog-related-found li {
+.mf-blog-related-list li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

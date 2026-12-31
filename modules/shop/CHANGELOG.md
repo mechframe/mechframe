@@ -1,5 +1,10 @@
 # Changelog: shop
 
+## 0.1.16
+
+- Changed: what a product is about, and what it delivers, are found in the kit's window (`ItemPicker`, decision 0155): every kind of thing is searched at once as it's typed. Nothing about selling changes.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.28` or later, so upgrade the kernel first.
+
 ## 0.1.15
 
 - Fixed: a product's Pictures card says Pictures once. Under the card's title stood the same word again; it's there for screen readers alone now, as the name of the group.

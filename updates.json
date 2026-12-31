@@ -355,6 +355,68 @@
       "version": "0.1.1",
       "touches": [],
       "says": "Stop works while review requests are switched off, and it or the switch stops an email that's still waiting to go. A customer nobody ever asked is let go after 24 months."
+    },
+    {
+      "id": "2026-12-31-kit-item-picker",
+      "module": "kernel",
+      "touches": [],
+      "says": "The admin's kit gains one window for finding any of the site's things. It's seen where a module uses it."
+    },
+    {
+      "id": "2026-12-31-blog-item-picker",
+      "module": "blog",
+      "version": "0.1.18",
+      "touches": ["design"],
+      "says": "In a post's editor, Add a post under Related posts opens a window to search in. It was a search box in the card itself."
+    },
+    {
+      "id": "2026-12-31-discography-item-picker",
+      "module": "discography",
+      "version": "0.1.14",
+      "touches": ["design"],
+      "says": "Linking a credited name to a member has a Choose button on each member, where it had round buttons and Link at the foot."
+    },
+    {
+      "id": "2026-12-31-episodes-item-picker",
+      "module": "episodes",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "\"What's it about?\" in an episode's editor searches every kind of thing at once, as it's typed. The kind had to be picked first."
+    },
+    {
+      "id": "2026-12-31-featured-item-picker",
+      "module": "featured",
+      "version": "0.2.10",
+      "touches": ["design"],
+      "says": "Add track, Add video and Add album search as you type, and every kind a player takes at once. Files going up have their own list over the search."
+    },
+    {
+      "id": "2026-12-31-nutrition-facts-item-picker",
+      "module": "nutrition-facts",
+      "version": "0.1.3",
+      "touches": ["design"],
+      "says": "\"What's the panel for?\" searches every kind of thing at once, as it's typed. The kind had to be picked first."
+    },
+    {
+      "id": "2026-12-31-roster-item-picker",
+      "module": "roster",
+      "version": "0.1.9",
+      "touches": ["design"],
+      "says": "Adding work to a member's page searches every kind of thing at once, as it's typed. The kind had to be picked first."
+    },
+    {
+      "id": "2026-12-31-shop-item-picker",
+      "module": "shop",
+      "version": "0.1.16",
+      "touches": ["design"],
+      "says": "Finding what a product is about, or what it delivers, searches every kind of thing at once, as it's typed. Nothing about selling changes."
+    },
+    {
+      "id": "2026-12-31-swap-picker-item-picker",
+      "module": "swap-picker",
+      "version": "0.1.4",
+      "touches": ["design"],
+      "says": "\"What is it?\" in a choice's editor searches every kind of thing at once, as it's typed. The kind had to be picked first."
     }
   ]
 }

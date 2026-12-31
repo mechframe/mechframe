@@ -524,8 +524,11 @@ describe("the editor", () => {
     });
     renderApp({ path: `/admin/blog/${ID}`, modules: [blog], session: editor });
 
-    await userEvent.type(await screen.findByRole("searchbox", { name: "Find a live post" }), "spring");
-    await userEvent.click(await screen.findByRole("button", { name: "Add Spring tour" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add a post" }));
+    const picker = within(await screen.findByRole("dialog", { name: "Add a related post" }));
+    await userEvent.type(picker.getByRole("searchbox", { name: "Search live posts" }), "spring");
+    await userEvent.click(await picker.findByRole("button", { name: "Add Spring tour" }));
+    await userEvent.click(picker.getByRole("button", { name: "Done" }));
     await userEvent.click(screen.getByRole("button", { name: "Move Spring tour up" }));
     await userEvent.click(screen.getAllByRole("button", { name: "Save draft" })[0] as HTMLElement);
     await waitFor(() => {

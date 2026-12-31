@@ -487,7 +487,7 @@ describe("the editor", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Choose what it's about" }));
     const picker = await screen.findByRole("dialog", { name: "What's it about?" });
-    expect(await within(picker).findByText("Not on the site yet: the link shows once it's live.")).toBeInTheDocument();
+    expect(await within(picker).findByText("Not on the site yet: the link shows once it's live")).toBeInTheDocument();
     await userEvent.click(within(picker).getByRole("button", { name: "Choose Banana bread" }));
     expect(within(screen.getByRole("group", { name: "About" })).getByText("Banana bread")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));

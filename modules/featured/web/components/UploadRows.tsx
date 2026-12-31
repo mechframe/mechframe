@@ -124,7 +124,7 @@ export function UploadRow({ upload, added, full, onAdd, onCancel }: RowProps) {
         <Button
           size="small"
           icon={added ? "check" : "plus"}
-          aria-label={added ? `Added: ${title} is in the list` : `Add ${title}`}
+          aria-label={added ? `Added: ${title}` : `Add ${title}`}
           disabled={added || full}
           onClick={() => {
             onAdd(ref);

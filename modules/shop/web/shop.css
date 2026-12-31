@@ -231,7 +231,6 @@
 }
 
 .mf-shop-thing,
-.mf-shop-choice,
 .mf-shop-picture {
   display: flex;
   align-items: center;
@@ -240,7 +239,6 @@
 }
 
 .mf-shop-thing > .mf-shop-words,
-.mf-shop-choice > .mf-shop-words,
 .mf-shop-picture > .mf-shop-words {
   flex: 1;
 }
@@ -256,13 +254,6 @@
   height: 56px;
   border-radius: 8px;
   object-fit: cover;
-}
-
-.mf-shop-search-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--mf-space-3);
 }
 
 /* --- Orders ------------------------------------------------------------------ */

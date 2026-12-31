@@ -1,5 +1,10 @@
 # Changelog: roster
 
+## 0.1.9
+
+- Changed: adding work to a member's page is done in the kit's window (`ItemPicker`, decision 0155): every kind of thing is searched at once as it's typed, with a chip for each kind.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.28` or later, so upgrade the kernel first.
+
 ## 0.1.8
 
 - Fixed: on a screen narrower than 390px, a member's name stands on a line of its own, under the arrows and Edit. At 320px it had 23px between them and broke after every third letter. At 390px and wider nothing moves.

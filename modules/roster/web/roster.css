@@ -535,8 +535,7 @@
   gap: var(--mf-space-2);
 }
 
-.mf-roster-work-list,
-.mf-roster-pick-list {
+.mf-roster-work-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -551,7 +550,7 @@
 }
 
 /* A thing on the page: its words keep the row's width, and under 40rem its buttons take a line
-   of their own under them (D4, as discography's track rows). The picker's rows stay one line. */
+   of their own under them (D4, as discography's track rows). */
 .mf-roster-work-list > .mf-roster-work-row {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
@@ -594,17 +593,6 @@
 .mf-roster-work-line {
   font: var(--mf-type-small);
   color: var(--mf-color-text-muted);
-}
-
-.mf-roster-pick-filters {
-  display: grid;
-  gap: var(--mf-space-3);
-}
-
-@media (min-width: 40rem) {
-  .mf-roster-pick-filters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  }
 }
 
 .mf-roster-settings {

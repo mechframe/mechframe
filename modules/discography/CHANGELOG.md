@@ -1,5 +1,10 @@
 # Changelog: discography
 
+## 0.1.14
+
+- Changed: linking a credited name to a member is done in the kit's window (`ItemPicker`, decision 0155), with a Choose button on each member. They had round radio buttons and a Link button at the foot.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.28` or later, so upgrade the kernel first.
+
 ## 0.1.13
 
 - Fixed: with the question about someone else's save open, typing their words into a release or a track and pressing Save said "Saved." and left the question open. It closes.

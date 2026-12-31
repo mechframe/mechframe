@@ -25,6 +25,8 @@ export type { FieldProps, SwitchProps } from "./Field";
 export { Icon } from "./Icon";
 export type { IconProps } from "./Icon";
 export { ICON_NAMES } from "./icons";
+export { ItemPicker, ItemSearch } from "./ItemPicker";
+export type { FoundItem, ItemAsk, ItemKind, ItemPage, ItemPickerProps, ItemSearchProps } from "./ItemPicker";
 export { LoadError, failureWords } from "./LoadError";
 export type { LoadErrorProps } from "./LoadError";
 export { Chip, Pill } from "./Pill";

@@ -246,7 +246,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `files_days` | int | `30` | How many days a file's copy stays after the site deleted or replaced the file |
 | `test_max_mb` | int | `2048` | The largest database the weekly test restores, in MB: a test needs that much room again |
 
-### `blog` 0.1.17 (stable)
+### `blog` 0.1.18 (stable)
 
 Dated posts in Markdown, with categories, scheduling, related posts and a cover from media or the AI.
 
@@ -327,7 +327,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `intro` | string | `Send a message and we'll reply by email.` | The line under the Contact page's heading |
 | `topics` | json | a list (see the module's MODULE.md) | What a message can be about, in the form's order; a first topic's new messages come first in the Inbox |
 
-### `discography` 0.1.13 (experimental)
+### `discography` 0.1.14 (experimental)
 
 Albums, EPs and singles with tracks, credits and streaming links; tracks play from an upload, SoundCloud or Bandcamp.
 
@@ -376,13 +376,13 @@ YouTube, SoundCloud, Spotify and Bandcamp players from a pasted link, loaded onl
 
 No host variables of its own.
 
-### `episodes` 0.1.3 (experimental)
+### `episodes` 0.1.4 (experimental)
 
 A page for each video a site puts out: its YouTube player, date, summary and what it's about.
 
 No host variables of its own.
 
-### `featured` 0.2.9 (experimental)
+### `featured` 0.2.10 (experimental)
 
 Homepage players staff choose: ordered, schedulable lists of other modules' items or YouTube links.
 
@@ -438,7 +438,7 @@ No host variables of its own.
 
 **From the kernel:** Uploads need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and `STORAGE_PUBLIC_URL`; until they're set, uploads answer 503 `media.storage_off`.
 
-### `nutrition-facts` 0.1.2 (experimental)
+### `nutrition-facts` 0.1.3 (experimental)
 
 What's in one serving, in the US label's format: typed in, rounded for visitors, each source and estimate marked.
 
@@ -524,7 +524,7 @@ Set in the site's admin (Admin → Settings), not on the host. Only Content → 
 | `remind_days` | int | `7` | How many days after the email its reminder goes, 3 to 30 |
 | `per_day` | int | `50` | The most review emails in any 24 hours, 1 to 500 |
 
-### `roster` 0.1.8 (experimental)
+### `roster` 0.1.9 (experimental)
 
 A page per member of a collective, band or team: photo, what they do, bio, links and their work.
 
@@ -554,7 +554,7 @@ Set in the site's admin on SEO, not on the host (Admin → Settings can't save t
 | `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
 | `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
 
-### `shop` 0.1.15 (experimental)
+### `shop` 0.1.16 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.
 
@@ -575,7 +575,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `buffer_token` | string | blank | A Buffer access token saved in Settings, sealed; it wins over the host's BUFFER_ACCESS_TOKEN |
 
-### `swap-picker` 0.1.3 (experimental)
+### `swap-picker` 0.1.4 (experimental)
 
 A section where a visitor picks a base or a swap; its picture, color, words and allergen line change with it.
 

@@ -73,10 +73,7 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 
     await page.getByRole("button", { name: "Choose what it's about" }).click();
     const about = page.getByRole("dialog", { name: "What's it about?" });
-    const kind = about.getByRole("combobox", { name: "Show" });
-    if (await kind.count()) await kind.selectOption({ label: "Notes" });
-    await about.getByRole("searchbox", { name: "Search notes" }).fill(tag);
-    await about.getByRole("button", { name: "Search" }).click();
+    await about.getByRole("searchbox").fill(tag);
     await expect(about.getByRole("button", { name: `Choose ${thing}` })).toBeVisible();
     await cleanAtEachWidth(page);
     await about.getByRole("button", { name: `Choose ${thing}` }).click();

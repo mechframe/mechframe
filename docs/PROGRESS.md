@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 15 | 2 | 0 | 146 | 0 | 3 | ░░░░░░░░░░ 9% (15 of 166) |
-| Everything | 73 | 2 | 1 | 147 | 0 | 5 | ███░░░░░░░ 32% (73 of 228) |
+| After v1.0 | 16 | 2 | 0 | 145 | 0 | 3 | ░░░░░░░░░░ 9% (16 of 166) |
+| Everything | 74 | 2 | 1 | 146 | 0 | 5 | ███░░░░░░░ 32% (74 of 228) |
 
 ## MechFrame v1.0
 
@@ -186,11 +186,28 @@ docs/plans/module-roadmap.md
 | test-copy | To do |  |  |  |
 | error-desk | To do |  |  |  |
 
-### Kit: the parts modules share · 0 of 16 done
+### Kit: the parts modules share · 1 of 16 done
 
 docs/plans/module-roadmap.md
 
-To do: `item-picker`, `sort-list`, `upload-box`, `date-picker`, `menus-tips`, `charts`, `calendar-view`, `visual-editor`, `motion`, `shelf`, `zoom-viewer`, `moving-backgrounds`, `countdown`, `waveform-editor`, `bracket`, `print-view`.
+| Step | Status | PRs | Decisions | Note |
+| --- | --- | --- | --- | --- |
+| item-picker | Done | [#376](https://github.com/mechframe/mechframe/pull/376) | [0155](decisions/0155-item-picker.md) | Rated a must by the owner, 2026-12-30 (dev plans/contracts/item-picker.md): one search over every kind of thing a place takes. The eight windows modules had built are gone. On no site yet |
+| sort-list | To do |  |  |  |
+| upload-box | To do |  |  |  |
+| date-picker | To do |  |  |  |
+| menus-tips | To do |  |  |  |
+| charts | To do |  |  |  |
+| calendar-view | To do |  |  |  |
+| visual-editor | To do |  |  |  |
+| motion | To do |  |  |  |
+| shelf | To do |  |  |  |
+| zoom-viewer | To do |  |  |  |
+| moving-backgrounds | To do |  |  |  |
+| countdown | To do |  |  |  |
+| waveform-editor | To do |  |  |  |
+| bracket | To do |  |  |  |
+| print-view | To do |  |  |  |
 
 ### Wave 1: foundations every site uses · 2 of 23 done
 

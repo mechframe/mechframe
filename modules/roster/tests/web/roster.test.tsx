@@ -64,6 +64,12 @@ function routed(answers: Answers) {
   return sent;
 }
 
+/** The pick's answer for posts, and nothing of the other kind. */
+const posts =
+  (answer: Answer) =>
+  (request: Request): Answer =>
+    new URL(request.url).searchParams.get("type") === "blog.post" ? answer : { status: 200, body: { items: [], next_cursor: null } };
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -253,7 +259,7 @@ describe("a profile's editor", () => {
     routed({
       [LIST]: { status: 200, body: { items: [profile()], no_photo: 0, no_words: 0 } },
       [`GET ${ONE}`]: { status: 200, body: profile() },
-      "GET /api/roster/admin/pick": { status: 200, body: { items: [{ type: "blog.post", id: "81111111-1111-4111-8111-111111111111", title: "Unknown road", line: "A post", image: null, live: true, gone: false }], next_cursor: null } },
+      "GET /api/roster/admin/pick": posts({ status: 200, body: { items: [{ type: "blog.post", id: "81111111-1111-4111-8111-111111111111", title: "Unknown road", line: "A post", image: null, live: true, gone: false }], next_cursor: null } }),
       [`PATCH ${ONE}`]: async (request) => {
         const sent = await json(request);
         saves.push(sent);
@@ -369,6 +375,7 @@ describe("the work picker", () => {
     renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: staff });
     await userEvent.click(await screen.findByRole("button", { name: "Add" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Add to this page" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Posts" }));
 
     await userEvent.click(await dialog.findByRole("button", { name: "Load more" }));
     expect(await dialog.findByText("The next ones couldn't be loaded.")).toBeInTheDocument();
@@ -397,6 +404,7 @@ describe("the work picker", () => {
     renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: staff });
     await userEvent.click(await screen.findByRole("button", { name: "Add" }));
     const dialog = await screen.findByRole("dialog", { name: "Add to this page" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Posts" }));
     expect(await within(dialog).findByText("Newer post")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Load more" }));
     expect(await within(dialog).findByText("Older post")).toBeInTheDocument();
@@ -423,14 +431,15 @@ describe("the work picker at the page's limit", () => {
     routed({
       [LIST]: { status: 200, body: { items: [profile()], no_photo: 0, no_words: 0 } },
       [`GET ${ONE}`]: { status: 200, body: profile({ work: held }) },
-      "GET /api/roster/admin/pick": { status: 200, body: { items: offered, next_cursor: null } },
+      "GET /api/roster/admin/pick": posts({ status: 200, body: { items: offered, next_cursor: null } }),
     });
     renderApp({ path: `/admin/roster/${ID}`, modules: [roster], session: staff });
     await userEvent.click(await screen.findByRole("button", { name: "Add" }));
     const dialog = await screen.findByRole("dialog", { name: "Add to this page" });
     await userEvent.click(await within(dialog).findByRole("button", { name: "Add New 0" }));
     // The 48th is in: the next can't be added, and the picker says why.
-    expect(within(dialog).getByRole("button", { name: "Add New 1" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Add New 1" })).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add New 1" }));
     expect(within(dialog).getByText("The page holds 48: remove something to add more.")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     expect(within(screen.getByRole("list", { name: "On this page" })).getAllByRole("listitem")).toHaveLength(48);

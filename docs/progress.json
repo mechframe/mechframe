@@ -203,7 +203,7 @@
       "name": "Kit: the parts modules share",
       "goal": "docs/plans/module-roadmap.md",
       "items": [
-        {"name": "item-picker", "status": "todo"},
+        {"name": "item-picker", "status": "done", "prs": [376], "decisions": ["0155"], "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/item-picker.md): one search over every kind of thing a place takes. The eight windows modules had built are gone. On no site yet"},
         {"name": "sort-list", "status": "todo"},
         {"name": "upload-box", "status": "todo"},
         {"name": "date-picker", "status": "todo"},

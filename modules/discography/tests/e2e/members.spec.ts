@@ -77,9 +77,9 @@ for (const [name, canvas] of Object.entries(THEMES)) {
 
       await page.getByRole("link", { name: "Link it" }).click();
       const editing = page.getByRole("dialog", { name: `Edit ${credited}` });
-      await editing.getByRole("searchbox", { name: "Find a member" }).fill(tag);
-      const pick = editing.getByRole("radio", { name: new RegExp(member) });
-      await pick.check();
+      await editing.getByRole("searchbox", { name: "Search members" }).fill(tag);
+      await editing.getByRole("button", { name: `Choose ${member}` }).click();
+      await expect(editing.getByRole("button", { name: `Chosen: ${member}` })).toBeVisible();
       await cleanAtEachWidth(page);
       await editing.getByRole("button", { name: "Save" }).click();
       await expect(editing).toHaveCount(0);

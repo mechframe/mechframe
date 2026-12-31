@@ -310,25 +310,9 @@
   grid-area: 1 / 1;
 }
 
-.mf-featured-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--mf-space-3);
-}
-
-.mf-featured-search > * {
-  flex: 1 1 12rem;
-}
-
-.mf-featured-search > button {
-  flex: none;
-}
-
 /* The kit's own 38px: its admin look makes a dialog's buttons 34, which is right for its foot and
- * a row's Add, not for the two that stand among its parts (F7). */
-.mf-featured-offer > .mf-button,
-.mf-featured-search > .mf-button {
+ * a row's Add, not for the one that stands among its parts (F7). */
+.mf-featured-offer > .mf-button {
   min-height: 2.375rem;
 }
 
