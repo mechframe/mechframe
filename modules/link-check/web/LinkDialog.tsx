@@ -100,6 +100,7 @@ export function LinkDialog({ link, onChanged, onClose }: { link: LinkView; onCha
   return (
     <Dialog
       wide
+      className="mf-link-check-dialog"
       title={now.address}
       onClose={() => {
         onClose();

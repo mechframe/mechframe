@@ -65,10 +65,12 @@ const opened = (one: LinkView): LinkOpened => ({
   ],
 });
 
-/** The page is no wider than the screen, whatever its rows hold. */
+/** The page is no wider than the screen, nor an open dialog's words than the dialog, whatever they hold. */
 async function fits(page: Page): Promise<void> {
-  const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(await over()).toBe(0);
+  const over = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll("dialog[open]")].map((box) => box.scrollWidth - box.clientWidth));
+  const dialogs = await page.locator("dialog[open]").count();
+  const none = Array.from({ length: 1 + dialogs }, () => 0);
+  expect(await over()).toEqual(none);
   // And with the letters as far apart as WCAG 1.4.12 lets a reader set them, in the widest
   // face a machine draws them in: GitHub's, which isn't this one's.
   await page.evaluate(() => {
@@ -76,7 +78,7 @@ async function fits(page: Page): Promise<void> {
     wider.replaceSync("* { font-family: 'DejaVu Sans' !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }");
     document.adoptedStyleSheets = [wider];
   });
-  expect(await over(), "with wider letters").toBe(0);
+  expect(await over(), "with wider letters").toEqual(none);
   await page.evaluate(() => {
     document.adoptedStyleSheets = [];
   });
@@ -163,7 +165,6 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       for (const size of WIDTHS) {
         await page.setViewportSize(size);
         await fits(page);
-        expect(await dialog.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
         expect(await axe(page), `${each.address} at ${String(size.width)}`).toEqual([]);
       }
       await dialog.getByRole("button", { name: "Done" }).click();

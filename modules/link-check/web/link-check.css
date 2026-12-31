@@ -91,6 +91,11 @@
 
 /* --- a link opened --------------------------------------------------------------------- */
 
+/* Its title is the link's address, which has no space to break at. */
+.mf-link-check-dialog > .mf-dialog-title {
+  overflow-wrap: anywhere;
+}
+
 .mf-link-check-opened {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
