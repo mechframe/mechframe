@@ -67,6 +67,7 @@ class ReviewRequest(Base):
         Index("ix_review_requests_request_email_normal", "email_normal"),
         Index("ix_review_requests_request_asked_at", "asked_at"),
         Index("ix_review_requests_request_message_id", "message_id"),
+        Index("ix_review_requests_request_reminder_id", "reminder_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -90,8 +91,10 @@ class ReviewRequest(Base):
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Why its last email didn't arrive: one of `kernel.email.REASONS`, or `bounced`.
     problem: Mapped[str | None] = mapped_column(String(MAX_PROBLEM))
-    #: Its last email's id at the provider, so a later bounce finds it.
+    #: The email's id at the provider, and its reminder's: a bounce or a spam mark
+    #: on either may come weeks later, and has to find whose it was.
     message_id: Mapped[str | None] = mapped_column(String(MAX_MESSAGE_ID))
+    reminder_id: Mapped[str | None] = mapped_column(String(MAX_MESSAGE_ID))
     #: `staff`, or the id of the module that asked.
     source: Mapped[str] = mapped_column(String(MAX_SOURCE), default="staff", server_default="staff")
     #: That module's own name for the work, such as a booking's id.

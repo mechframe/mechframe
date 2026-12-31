@@ -7,7 +7,7 @@ as spam. Every other email of the site's is none of this module's business.
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kernel import email
@@ -39,7 +39,10 @@ class _Mail(email.Watch):
             return
         if ended.state == "sent":
             row.problem = None
-            row.message_id = ended.message_id
+            if message.kind == REMINDER:
+                row.reminder_id = ended.message_id
+            else:
+                row.message_id = ended.message_id
             return
         row.problem = ended.reason or "unknown"
         row.remind_on = None
@@ -51,7 +54,11 @@ class _Mail(email.Watch):
         if state == "delivered":
             return
         row = await db.scalar(
-            select(ReviewRequest).where(ReviewRequest.message_id == message_id).with_for_update()
+            select(ReviewRequest)
+            .where(
+                or_(ReviewRequest.message_id == message_id, ReviewRequest.reminder_id == message_id)
+            )
+            .with_for_update()
         )
         if row is None:
             return

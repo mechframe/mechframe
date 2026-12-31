@@ -404,6 +404,30 @@ async def test_a_later_bounce_and_a_spam_mark_put_the_address_aside(
         assert listed == state
 
 
+@pytest.mark.parametrize("late", ["id-ask", "id-reminder"])
+async def test_a_spam_mark_on_either_email_counts_once_a_reminder_went(
+    db: AsyncSession, staff: uuid.UUID, at: At, chosen: dict[str, Any], late: str
+) -> None:
+    chosen.update(on=True, remind=True, remind_days=5)
+    to = address()
+    row = await _asked(db, staff, at, to)
+    await mail.WATCH.ended(db, _message(to), _ended("sent", message_id="id-ask"))
+    await db.commit()
+    at.forward(days=5)
+    assert await sending.run(db) == 1
+    await mail.WATCH.ended(
+        db,
+        _message(to, "review-requests.review_reminder"),
+        _ended("sent", message_id="id-reminder"),
+    )
+    await db.commit()
+    await mail.WATCH.outcome(db, late, "complained")
+    await db.commit()
+    await db.refresh(row)
+    assert row.state == "stopped"
+    assert await service.is_stopped(db, to)
+
+
 async def test_one_the_provider_gives_up_on_later_only_says_so(
     db: AsyncSession, staff: uuid.UUID, at: At
 ) -> None:

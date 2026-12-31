@@ -137,7 +137,6 @@ async def _send(
         row.asked_at = now
         row.remind_on = now.date() + timedelta(days=cfg.remind_days) if cfg.remind else None
     row.problem = None
-    row.message_id = None
     row.version += 1
     row.updated_at = now
     await email.queue_message(

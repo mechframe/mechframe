@@ -48,6 +48,7 @@ def upgrade() -> None:
         sa.Column("reminded_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("problem", sa.String(length=40), nullable=True),
         sa.Column("message_id", sa.String(length=300), nullable=True),
+        sa.Column("reminder_id", sa.String(length=300), nullable=True),
         sa.Column("source", sa.String(length=64), server_default="staff", nullable=False),
         sa.Column("key", sa.String(length=100), nullable=True),
         sa.Column("created_by", sa.UUID(), nullable=True),
@@ -86,6 +87,7 @@ def upgrade() -> None:
         ("ix_review_requests_request_email_normal", ["email_normal"]),
         ("ix_review_requests_request_asked_at", ["asked_at"]),
         ("ix_review_requests_request_message_id", ["message_id"]),
+        ("ix_review_requests_request_reminder_id", ["reminder_id"]),
         (op.f("ix_review_requests_request_created_by"), ["created_by"]),
     ):
         op.create_index(name, "review_requests_request", columns)
