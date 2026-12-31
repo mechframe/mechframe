@@ -147,7 +147,28 @@ def test_the_nights_the_clocks_change() -> None:
     )
     # Hours that are only in the hour that isn't there are no hours at all.
     gone = calendar((read([("02:15", "02:45")]),) * 7)
-    assert len(list(gone.openings(date(2030, 3, 9), date(2030, 3, 11)))) == 3
+    assert [
+        gone.today(each.starts).day for each in gone.openings(date(2030, 3, 9), date(2030, 3, 11))
+    ] == [
+        9,
+        11,
+    ]
+    assert not gone.now(datetime(2030, 3, 10, 7, 30, tzinfo=UTC)).open
+    # Hours that start or end in it start or end as the clocks skip it.
+    early, small = (
+        calendar((read([hours]),) * 7) for hours in (("02:30", "05:00"), ("00:30", "02:30"))
+    )
+    skipped = datetime(2030, 3, 10, 7, 0, tzinfo=UTC)
+    [morning] = early.openings(date(2030, 3, 10), date(2030, 3, 10))
+    [night] = small.openings(date(2030, 3, 10), date(2030, 3, 10))
+    assert (morning.starts, night.ends) == (skipped, skipped)
+
+
+def test_a_place_whose_clocks_skip_midnight() -> None:
+    # Havana, March 10, 2030: midnight becomes 1 AM.
+    havana = Calendar(ZoneInfo("America/Havana"), (read([("00:30", "09:00")]),) * 7)
+    [first] = havana.openings(date(2030, 3, 10), date(2030, 3, 10))
+    assert first.starts == datetime(2030, 3, 10, 5, 0, tzinfo=UTC)
 
 
 def test_another_place_is_open_by_its_own_clock() -> None:

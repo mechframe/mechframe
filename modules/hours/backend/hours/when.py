@@ -3,11 +3,13 @@
 
 A stretch is minutes after its own day's midnight, so one past midnight ends after
 1,440 and still belongs to the day it starts on. Moments are worked out in the place's
-time zone and compared in UTC, so neither night the clocks change needs a rule.
+time zone and compared in UTC, so the night an hour comes twice needs no rule. A time in
+the hour the clocks skip is the moment they skip it.
 """
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -134,7 +136,18 @@ class Calendar:
         there = datetime.combine(
             day + timedelta(days=days), time(left // 60, left % 60), tzinfo=self.zone
         )
-        return there.astimezone(UTC)
+        # Before a clock change as Python reads it, and after: only a time the clocks skip
+        # is earlier by the second.
+        moment, other = there.astimezone(UTC), there.replace(fold=1).astimezone(UTC)
+        if other >= moment:
+            return moment
+
+        def skipped(minutes: int) -> bool:
+            since = (other + timedelta(minutes=minutes)).astimezone(self.zone)
+            return since.utcoffset() != there.utcoffset()
+
+        gap = range((moment - other) // timedelta(minutes=1))
+        return other + timedelta(minutes=bisect_left(gap, True, key=skipped))
 
     def openings(self, first: date, last: date) -> Iterator[Opening]:
         """Each stretch it's open that starts from `first` to `last`, in order, two that
@@ -147,7 +160,7 @@ class Calendar:
                 held = replace(held, ends=min(held.ends, self.moment(day, 0)))
             for each in self.hours(day):
                 starts, ends = self.moment(day, each.opens), self.moment(day, each.closes)
-                if ends <= starts:  # an hour the clocks skip
+                if ends <= starts:  # all of it in the hour the clocks skip
                     continue
                 if held is not None and starts <= held.ends:
                     held = replace(held, ends=max(held.ends, ends))
