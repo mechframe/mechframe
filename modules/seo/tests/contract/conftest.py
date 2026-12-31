@@ -156,10 +156,17 @@ class Browser:
         return found
 
     async def pages(self, **asked: str) -> list[dict[str, Any]]:
-        response = await self.http.get(f"{API}/pages", params=asked)
-        assert response.status_code == 200, response.text
-        found: list[dict[str, Any]] = response.json()["items"]
-        return found
+        """All of them, a page at a time: the run's other suites leave their own things on the
+        site, so how many there are isn't this one's to say."""
+        found: list[dict[str, Any]] = []
+        while True:
+            response = await self.http.get(f"{API}/pages", params=asked)
+            assert response.status_code == 200, response.text
+            answer = response.json()
+            found += answer["items"]
+            if answer["next_cursor"] is None:
+                return found
+            asked = {**asked, "cursor": answer["next_cursor"]}
 
     async def close(self) -> None:
         for other in self._others:
