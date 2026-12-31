@@ -292,20 +292,25 @@ async def remove(db: AsyncSession, ident: uuid.UUID, *, by: uuid.UUID) -> None:
 # --- a pasted list ----------------------------------------------------------------------------
 
 
+#: What a spreadsheet puts in quotes, whose marks part nothing.
+_QUOTED: Final = re.compile(r'"[^"]*"')
+
+
 def _halves(line: str) -> tuple[str, str] | None:
-    """The old and the new of a line: the first two of what tabs, commas or semicolons
-    part, each as a spreadsheet writes it (one in quotes keeps what's in it), or, with
-    none of those, the two that spaces do."""
-    for mark in ("\t", ",", ";"):
-        try:
-            some = next(csv.reader([line], delimiter=mark, skipinitialspace=True), [])
-        except csv.Error:  # a cell longer than any address
-            return None
-        if len(some) > 1:
-            old, to = (each.strip().strip("'").strip() for each in some[:2])
-            return (old, to) if old and to else None
-    some = line.split()
-    return (some[0], some[1]) if len(some) == 2 else None
+    """The old and the new of a line: the first two of what tabs part, or else commas or
+    semicolons, whichever comes first, each as a spreadsheet writes it (one in quotes
+    keeps what's in it). With none of those, the two that spaces part."""
+    bare = _QUOTED.sub("", line)
+    mark = "\t" if "\t" in bare else next((each for each in bare if each in ",;"), None)
+    if mark is None:
+        some = line.split()
+        return (some[0], some[1]) if len(some) == 2 else None
+    try:
+        [some] = csv.reader([line], delimiter=mark, skipinitialspace=True)
+    except csv.Error:  # a cell longer than any address
+        return None
+    some = [each.strip().strip("'").strip() for each in some[:2]]
+    return (some[0], some[1]) if len(some) == 2 and all(some) else None
 
 
 async def many(db: AsyncSession, given: str, *, save: bool, by: uuid.UUID) -> dict[str, Any]:

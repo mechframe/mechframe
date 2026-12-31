@@ -12,7 +12,7 @@ Sends old addresses to where their pages are now, and lists the ones people ask 
 
 **The page,** `/admin/redirects`, "Old addresses":
 
-- **Asked for, and not here:** the addresses people and search engines came to and found nothing at, the most asked first. **Send it on** fills the form; **Leave it** takes one off for good: it's counted still, and not said.
+- **Asked for, and not here:** the addresses people and search engines came to and found nothing at, the most asked first. **Send it on** fills the form; **Leave it** takes one off: it's counted still, and not said, until it's forgotten as any of them is (90 days unasked for, or past the 1,000 most asked).
 - **Sent on:** each old address, where it goes, how often it was used and when last, and what's wrong: "Not used", or "Goes nowhere" when there's no page where it goes.
 - **Add one:** the old address may be pasted whole, from any site; its path is kept.
 - **Add a list:** one a line, the old and the new with a comma, a tab, a semicolon or a space between, as a spreadsheet copies. It's read first and shown back, each line that can't be used with why. Nothing is saved until **Add them**.

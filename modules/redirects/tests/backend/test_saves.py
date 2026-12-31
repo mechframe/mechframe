@@ -197,6 +197,9 @@ async def test_a_spreadsheet_s_quotes_keep_what_s_in_them(site: Site) -> None:
         '"/menu, old","/shop?tags=a,b"',
         '"/a;b"; "/about"',
         '"/a, ""b""";"/about"',
+        '"/old";"/shop?tags=a,b"',
+        "/older;/shop?tags=a,b",
+        "/oldest,/shop?tags=a;b",
         '"/a,c"\t/shop?tags=a,b',
         "/plain,/about,a note",
     )
@@ -205,6 +208,9 @@ async def test_a_spreadsheet_s_quotes_keep_what_s_in_them(site: Site) -> None:
         ("/menu, old", "/shop?tags=a,b", None),
         ("/a;b", "/about", None),
         ('/a, "b"', "/about", None),
+        ("/old", "/shop?tags=a,b", None),
+        ("/older", "/shop?tags=a,b", None),
+        ("/oldest", "/shop?tags=a;b", None),
         ("/a,c", "/shop?tags=a,b", None),
         ("/plain", "/about", None),
     ]
