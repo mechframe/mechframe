@@ -208,9 +208,11 @@ function List({ now }: { now: Summary | undefined }) {
           key={opened.id}
           link={opened}
           returnTo={heading}
-          onChanged={() => {
+          onChanged={async () => {
             void queryClient.invalidateQueries({ queryKey: ["get", SUMMARY] });
-            return queryClient.invalidateQueries({ queryKey: ["get", LIST] });
+            await queryClient.invalidateQueries({ queryKey: ["get", LIST] });
+            // TanStack tells the page in a timer of its own, after the read is in.
+            await new Promise((shown) => setTimeout(shown));
           }}
           onClose={(said) => {
             setOpened(null);

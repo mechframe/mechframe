@@ -328,6 +328,7 @@ def assemble(
         public = server_copy.build(installed, site)
         parts = server_copy.build_parts(installed)
         made = server_copy.build_pictures(installed)
+        finders = server_copy.build_finders(installed)
         catalog = events.build(
             [
                 ("kernel", events.KERNEL_PAYLOADS, KERNEL_LISTENERS, None),
@@ -388,10 +389,14 @@ def assemble(
     setup.install(steps)
     install_site_options(given)
     server_copy.install(
-        site_name=config.site_name, site_url=config.site_url, hidden=config.robots_noindex
+        site_name=config.site_name,
+        site_url=config.site_url,
+        hidden=config.robots_noindex,
+        old_hosts=config.old_site_hosts_list,
     )
     server_copy.install_parts(parts)
     server_copy.install_pictures(made)
+    server_copy.install_finders(finders)
     ai.install(
         api_key=config.anthropic_api_key,
         model=config.anthropic_model,
@@ -651,7 +656,7 @@ def create_app(
             allow_methods=["*"],
             allow_headers=["*"],
         )
-    app.add_middleware(WwwRedirect, site_url=config.site_url)
+    app.add_middleware(WwwRedirect, site_url=config.site_url, old_hosts=config.old_site_hosts_list)
     app.add_middleware(
         SecurityHeaders,
         policy=policy,

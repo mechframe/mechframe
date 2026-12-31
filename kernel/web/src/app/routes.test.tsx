@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { renderApp, testUser } from "../../testing";
 import { defineModule, type ModuleDefinition } from "../modules";
 import { routedFetch } from "../test-fetch";
+import { browser } from "./movedOn";
 import { isMissingCode } from "./RouteError";
 import { FOCUS_WAIT_MS } from "../ui/RouteFocus";
 import { UnsavedDialog } from "../ui/UnsavedDialog";
@@ -145,6 +146,37 @@ describe("the public pages", () => {
       expect(() => defineModule({ id: "news", routes: { ...routes, public: [page(path)] } })).toThrow(/a public page at a fixed address/);
     }
     expect(() => defineModule({ id: "news", routes: { ...routes, member: [page("/news/stop")] } })).toThrow(/a public page at a fixed address/);
+  });
+
+  it("ask the site once whether an address no page has moved, and only from a link inside the app (decision 0154)", async () => {
+    const leave = vi.spyOn(browser, "leave").mockImplementation(() => undefined);
+    const asked: string[] = [];
+    let type: Response["type"] = "opaqueredirect";
+    vi.stubGlobal("fetch", (request: Request) => {
+      if (request.method !== "HEAD") return Promise.reject(new TypeError("Failed to fetch"));
+      asked.push(`${request.redirect} ${request.url}`);
+      const answer = new Response(null, { status: 200 });
+      Object.defineProperty(answer, "type", { value: type });
+      return Promise.resolve(answer);
+    });
+    // Opened from outside: the server answered it already.
+    const { router } = renderApp({ path: "/nowhere", modules: [blog] });
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    expect(asked).toEqual([]);
+    await act(() => router.navigate("/blog"));
+    await act(() => router.navigate("/about-us?from=menu#team"));
+    await waitFor(() => {
+      expect(leave).toHaveBeenCalledExactlyOnceWith("/about-us?from=menu#team");
+    });
+    expect(asked).toEqual([`manual ${window.location.origin}/about-us?from=menu`]);
+    // One that hasn't moved is a page not found, and one in the admin isn't asked about.
+    type = "basic";
+    await act(() => router.navigate("/gone"));
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(asked).toHaveLength(2);
+    });
+    expect(leave).toHaveBeenCalledOnce();
   });
 
   it("are each kernel page's heading until its screen is built", async () => {

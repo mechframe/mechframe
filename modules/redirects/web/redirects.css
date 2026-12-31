@@ -1,0 +1,140 @@
+/* Old addresses (`dev plans/contracts/redirects.md` §2), on the theme's tokens only. */
+
+.mf-redirects {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-6);
+}
+
+.mf-redirects-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+}
+
+.mf-redirects-part > .mf-card,
+.mf-redirects-part > .mf-attention {
+  align-self: stretch;
+}
+
+.mf-redirects-heading {
+  margin: 0;
+  color: var(--mf-color-text-strong);
+  font: var(--mf-type-section-title);
+  letter-spacing: var(--mf-type-section-title-tracking);
+}
+
+.mf-redirects-aside,
+.mf-redirects-small {
+  margin: 0;
+  color: var(--mf-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.mf-redirects-aside {
+  max-width: 70ch;
+}
+
+.mf-redirects-small {
+  font: var(--mf-type-small);
+  letter-spacing: var(--mf-type-small-tracking);
+}
+
+.mf-redirects-empty {
+  margin: 0;
+  padding: var(--mf-space-5);
+  color: var(--mf-color-text-muted);
+}
+
+.mf-redirects-address {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-redirects-address a {
+  color: var(--mf-color-link);
+}
+
+.mf-redirects-address a:hover {
+  color: var(--mf-color-link-hover);
+}
+
+.mf-redirects-actions,
+.mf-redirects-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-redirects-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+  .mf-redirects-search {
+    align-self: stretch;
+  }
+
+  .mf-redirects-search > * {
+    flex: 1 1 100%;
+  }
+
+  .mf-redirects-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* --- one, and a list ------------------------------------------------------------------------- */
+
+/* An address has nowhere to break, and it's in the title of the window that asks, and in the
+   example of what a section that moved whole does. */
+.mf-redirects-old,
+.mf-redirects-form .mf-switch-words {
+  overflow-wrap: anywhere;
+}
+
+.mf-redirects-form,
+.mf-redirects-read {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  min-inline-size: 0;
+}
+
+.mf-redirects-read {
+  gap: var(--mf-space-2);
+}
+
+.mf-redirects-box {
+  font-family: var(--mf-font-mono, monospace);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.mf-redirects-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-block-size: 15rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-block: 1px solid var(--mf-color-border);
+  list-style: none;
+}
+
+.mf-redirects-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--mf-space-2);
+  overflow-wrap: anywhere;
+}
+
+.mf-redirects-lines li + li {
+  border-block-start: 1px solid var(--mf-color-border);
+}

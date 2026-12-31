@@ -41,6 +41,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 
 **Hook 16, proof of a sale (decision 0153):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 16's row).
 
+**Hook 17, where an old address went (decision 0154):** `module-contract-lint`'s hooks section and `mechframe-module-extractor`'s step have it. Their account copies need the same edits at the next batch, with `mechframe-hook-designer`'s batch table (hook 17's row).
+
 ## Waiting to be built
 
 | Skill | What it would do | Raised | Blocks anything? |
@@ -80,6 +82,7 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `chargeback-ready-shop` | Readies any shop on Stripe for a bank taking a payment back: hears the dispute notices in any order, closes what was bought without ending it, blocks the double refund, gathers the proof per reason, and stages it as a draft a person sends. With the test cards that start one | 2026-12-30 | No. Done by hand for `chargebacks` (decision 0153) |
 | `one-shot-form-guard` | For any form an outsider reads once and can't be corrected (a bank, a court, a grant, a tax office): fills it from what the system recorded, shows each part as it will be sent, keeps what's missing for the person alone, and leaves the last press to them, with a test that nothing ever sends it | 2026-12-30 | No. Done by hand for `chargebacks` |
 | `real-finger-tests` | Proving a touch gesture in a browser test: touches sent through Chromium itself (CDP `Input.dispatchTouchEvent`), so its scrolling, `touch-action` and `pointercancel` are the real ones, where a made-up event passes on code no finger can work | 2026-12-31 | No. Done by hand for `SortList` |
+| `move-a-site-no-lost-links` | Moves any site to new addresses without losing its links: every address the old one had (its sitemap, the web archive, the search console's export, the server's log), each matched to where it is now, the ones with no match for a person to say, a list ready to paste, and a check after the switch that each one lands in one move | 2026-12-31 | No. `redirects` takes the list it makes |
 
 ## Dropped
 

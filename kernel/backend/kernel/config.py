@@ -124,6 +124,9 @@ class KernelConfig(BaseSettings):
     hsts_max_age: int = Field(default=0, ge=0)
     #: Ask search engines to leave this copy out (staging). Never on production.
     robots_noindex: bool = False
+    #: Names this site used to have, comma-separated, such as staging.example.com:
+    #: any address there goes to the same one at SITE_URL (decision 0154).
+    old_site_hosts: str = ""
     #: The health check also says which commit of MechFrame the site was made from and how long
     #: it has been up. For a test site, which releases wait on (decision 0132).
     health_shows_build: bool = False
@@ -265,6 +268,12 @@ class KernelConfig(BaseSettings):
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
+    def old_site_hosts_list(self) -> list[str]:
+        """Each without its `www.`, which goes the same way."""
+        names = (name.strip().lower() for name in self.old_site_hosts.split(","))
+        return [name.removeprefix("www.") for name in names if name]
+
+    @property
     def encryption_key_list(self) -> list[str]:
         return [key.strip() for key in self.encryption_keys.split(",") if key.strip()]
 
@@ -342,6 +351,24 @@ def placeholder_addresses(config: KernelConfig) -> list[str]:
     if _is_local(parts.hostname):
         return [f"SITE_URL is a local address ({parts.hostname}), not the site's own."]
     return []
+
+
+_HOST = re.compile(
+    r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+"
+)
+
+
+def old_host_problems(config: KernelConfig) -> list[str]:
+    """What's wrong with OLD_SITE_HOSTS: each is a name alone, and not the site's own,
+    which would send every page round in circles."""
+    site = (urlsplit((config.site_url or "").strip()).hostname or "").lower()
+    problems = []
+    for name in config.old_site_hosts_list:
+        if not _HOST.fullmatch(name):
+            problems.append("OLD_SITE_HOSTS takes names alone, such as old.example.com.")
+        elif name == site.removeprefix("www."):
+            problems.append("OLD_SITE_HOSTS names SITE_URL's own host.")
+    return problems
 
 
 #: What storage can't run without, by variable name.
@@ -447,6 +474,7 @@ def refuse_unsafe(config: KernelConfig) -> None:
     problems = (
         secrets_wrong
         + placeholder_addresses(config)
+        + old_host_problems(config)
         + storage_problems(config)
         + mail_problems(config)
     )

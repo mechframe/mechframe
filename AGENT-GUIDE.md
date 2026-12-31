@@ -59,6 +59,7 @@ The five tools that write answer with a plan first and write only when called ag
 | Customers designing their own printed products | nothing yet: name it as a gap | `shop` alone |
 | Any money at all | `payments` | |
 | A buyer's bank takes a payment back: what it wants, by when, and the proof | `chargebacks`, with `payments` | |
+| Old links that still land: a site that replaces an older one, or pages that moved | `redirects`; a changed domain name, `OLD_SITE_HOSTS` | |
 | Visual work by discipline | `portfolio` | `blog` |
 | Many photos from one event or job, uploaded at once and looked through full screen | `galleries` | `portfolio` |
 | Asking customers for a Google review once the work is done | `review-requests` | `campaigns` |

@@ -66,6 +66,7 @@ export default defineRailway((ctx) => {
       CORS_ORIGINS: preserve(),
       HSTS_MAX_AGE: preserve(),
       ROBOTS_NOINDEX: preserve(),
+      OLD_SITE_HOSTS: preserve(),
       HEALTH_SHOWS_BUILD: preserve(),
       SENTRY_ENVIRONMENT: preserve(),
       LOG_LEVEL: preserve(),

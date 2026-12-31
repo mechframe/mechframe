@@ -236,7 +236,7 @@
         {"name": "security-center", "status": "todo"},
         {"name": "account-center", "status": "todo"},
         {"name": "site-search", "status": "todo"},
-        {"name": "redirects", "status": "todo"},
+        {"name": "redirects", "status": "done", "prs": [377], "decisions": ["0154"], "note": "Rated Must by the owner, 2026-11-13, and moved up for the first launch (dev plans/contracts/redirects.md): where each old address went, one at a time or as a pasted list, what's wrong with each, and which addresses are asked for and lead nowhere. With it, hook 17, and OLD_SITE_HOSTS for a site that changed its name. On no site yet"},
         {"name": "data-grid", "status": "todo"},
         {"name": "import-export", "status": "todo"},
         {"name": "command-palette", "status": "todo"},

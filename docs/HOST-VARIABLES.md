@@ -92,6 +92,7 @@ How the site sits behind Railway's proxy (or another host's), and what it tells 
 | `CORS_ORIGINS` | Optional | blank | Only if you change it | Other sites allowed to call this one's API from a browser, comma-separated. Blank for none, which suits a site whose web app it serves itself. |
 | `HSTS_MAX_AGE` | Optional | `0` | Only if you change it | Strict-Transport-Security's max-age, in seconds. `0` sends none. Set `31536000` once the domain is settled and every part of it is on https. |
 | `ROBOTS_NOINDEX` | Optional | `false` | Only if you change it | `true` on a copy no search engine should list, such as staging. Never on the live site. |
+| `OLD_SITE_HOSTS` | Optional | blank | Only if you change it | Other names the site used to have, a comma between each: `old.example.com`. Every address there goes to the same one at SITE_URL. Point the name at the host too, or nobody reaches it. |
 | `HEALTH_SHOWS_BUILD` | Optional | `false` | Only if you change it | `true` on a test site that releases wait on: its health check says which commit of MechFrame it was made from, and how long it has been up. |
 | `MAX_BODY_BYTES` | Tuning | `1048576` | Only if you change it | The largest request body accepted, in bytes; larger is 413. Uploads go to storage and aren't held to it. At least 1024. |
 | `PORT` | The host gives it · Environment only | `8000` | Railway gives it | The port the site listens on. Railway and most hosts give it; the Dockerfile falls back to `8000`. |
@@ -418,7 +419,7 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
 
-### `link-check` 0.1.0 (experimental)
+### `link-check` 0.1.1 (experimental)
 
 Finds the site's dead links, missing pictures and videos or songs that stopped playing, and the pages they're on.
 
@@ -504,6 +505,12 @@ Set in the site's admin (Admin → Settings), not on the host:
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
+
+### `redirects` 0.1.0 (experimental)
+
+Sends old addresses to where their pages are now, and lists the ones people ask for that lead nowhere.
+
+No host variables of its own.
 
 ### `review-requests` 0.1.2 (experimental)
 

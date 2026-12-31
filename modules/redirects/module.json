@@ -1,0 +1,76 @@
+{
+  "id": "redirects",
+  "name": "Redirects",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "admin",
+  "summary": "Sends old addresses to where their pages are now, and lists the ones people ask for that lead nowhere.",
+  "use_when": [
+    "The site replaces an older one, whose links are in Google, in bookmarks and on other sites",
+    "Pages have moved or been renamed, or a whole section has",
+    "The site changed its domain name"
+  ],
+  "avoid_when": [
+    "The site is new and has never had another address",
+    "You want the links on your own pages checked: that's link-check",
+    "You want short links that are counted for a campaign: these are for addresses that were real once"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.33",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "redirects.redirect.manage",
+      "description": "Say where old addresses go, and see which ones people ask for",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/redirects",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/redirects"
+    ]
+  },
+  "tables": [
+    "redirects_redirect",
+    "redirects_missed"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "tidy",
+      "schedule": "25 3 * * *"
+    }
+  ],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (dev plans/contracts/redirects.md, 2026-12-30)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

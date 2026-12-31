@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 20 | 2 | 0 | 141 | 0 | 3 | █░░░░░░░░░ 12% (20 of 166) |
-| Everything | 78 | 2 | 1 | 142 | 0 | 5 | ███░░░░░░░ 34% (78 of 228) |
+| After v1.0 | 21 | 2 | 0 | 140 | 0 | 3 | █░░░░░░░░░ 12% (21 of 166) |
+| Everything | 79 | 2 | 1 | 141 | 0 | 5 | ███░░░░░░░ 34% (79 of 228) |
 
 ## MechFrame v1.0
 
@@ -209,7 +209,7 @@ docs/plans/module-roadmap.md
 | bracket | To do |  |  |  |
 | print-view | To do |  |  |  |
 
-### Wave 1: foundations every site uses · 2 of 23 done
+### Wave 1: foundations every site uses · 3 of 23 done
 
 docs/plans/module-roadmap.md
 
@@ -224,7 +224,7 @@ docs/plans/module-roadmap.md
 | security-center | To do |  |  |  |
 | account-center | To do |  |  |  |
 | site-search | To do |  |  |  |
-| redirects | To do |  |  |  |
+| redirects | Done | [#377](https://github.com/mechframe/mechframe/pull/377) | [0154](decisions/0154-old-addresses.md) | Rated Must by the owner, 2026-11-13, and moved up for the first launch (dev plans/contracts/redirects.md): where each old address went, one at a time or as a pasted list, what's wrong with each, and which addresses are asked for and lead nowhere. With it, hook 17, and OLD_SITE_HOSTS for a site that changed its name. On no site yet |
 | data-grid | To do |  |  |  |
 | import-export | To do |  |  |  |
 | command-palette | To do |  |  |  |

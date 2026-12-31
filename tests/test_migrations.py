@@ -494,6 +494,10 @@ _SEED = [
     "INSERT INTO link_check_look (id, looked_at) VALUES (gen_random_uuid(), now())",
     "INSERT INTO chargebacks_case (dispute_id, words) VALUES (gen_random_uuid(), 'It arrived')",
     "INSERT INTO chargebacks_state (id, asked_at) VALUES (gen_random_uuid(), now())",
+    'INSERT INTO redirects_redirect (id, old, key, "to") VALUES '
+    "(gen_random_uuid(), '/About-us', '/about-us', '/about')",
+    "INSERT INTO redirects_missed (path, people, first_at, last_at, week_from) VALUES "
+    "('/old-menu', 1, now(), now(), now())",
 ]
 
 

@@ -60,7 +60,7 @@ None of its own.
 
 ## Install notes
 
-`mechframe add link-check`, migrate, deploy, then **Check the links**. It needs the kernel at `0.1.0-dev.20`.
+`mechframe add link-check`, migrate, deploy, then **Check the links**. It needs the kernel at `0.1.0-dev.33`.
 
 - **A site whose jobs run in a process of their own** gives `create_worker` its pages: in `backend/app/worker.py`, `create_worker(..., site=SITE)`, as `seo` needs too. Without it the page says that its jobs can't read the site.
 - **The process that runs the jobs has to reach the internet** on ports 80 and 443.

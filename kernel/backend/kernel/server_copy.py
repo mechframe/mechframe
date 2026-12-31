@@ -75,7 +75,9 @@ summary for `llms.txt` and the AI crawlers' switch. The name is SITE_NAME.
 page (`seo`, `link-check`): `listed(db)` is the sitemap's pages and whose each is,
 and `read(db, path)` what the site answers a visitor at an address now. The shell
 answers through the same `look`, so the two can't disagree. A module may also make
-the picture a page with none of its own is shared with (`PICTURES`, `Pictures`).
+the picture a page with none of its own is shared with (`PICTURES`, `Pictures`),
+and say where an address the site doesn't have went (`MOVED`, `Finder`, decision
+0154): asked last, so a page always wins.
 """
 
 from __future__ import annotations
@@ -90,7 +92,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
 from xml.sax.saxutils import escape as xml_escape
 
 import nh3
@@ -421,13 +423,20 @@ class Moved:
     """A page that lives somewhere else now: a 301 (or a 302 when not
     `permanent`) to `path`, a path on this site, which may end in a query and
     a fragment. Without a query of its own, the request's query goes with it,
-    before the fragment."""
+    before the fragment.
+
+    `away` (decision 0154): `path` is an https address on another site, and the
+    request's query, which may hold a code meant for this one, stays here."""
 
     path: str
     permanent: bool = True
+    away: bool = False
 
     def __post_init__(self) -> None:
-        if not _site_path(self.path):
+        if self.away:
+            if not _absolute(self.path, https_only=True):
+                raise ValueError(f"{self.path!r} isn't an https address.")
+        elif not _site_path(self.path):
             raise ValueError(f"{self.path!r} isn't a path on this site.")
 
 
@@ -571,6 +580,70 @@ def build_pictures(installed: Iterable[InstalledModule]) -> dict[str, Pictures]:
 def install_pictures(pictures: Mapping[str, Pictures]) -> None:
     _pictures.clear()
     _pictures.update(pictures)
+
+
+#: Who asked for an address: a `person`'s browser opening a page, or a `search`
+#: engine's crawler.
+By = Literal["person", "search"]
+
+
+class Finder:
+    """Where an address the site doesn't have went (hook 17, decision 0154): a
+    module's `server_copy.py`'s `MOVED`, asked while the module is on, and only
+    once nothing else on the site answers. A page always wins, so a finder can't
+    hide one. `redirects` gives the old addresses staff wrote down."""
+
+    async def find(self, db: AsyncSession, path: str, by: By | None) -> Moved | None:
+        """Where `path`, decoded and with no query, went, or None. `by` is who's
+        asking, when that's a visit: only then may a finder write (that it was
+        asked for), in this transaction, which the kernel commits. It's None for
+        a module that only reads the site, and for a visitor that says neither.
+        A database error is a 503 ("try later"), never a 404."""
+        raise NotImplementedError
+
+
+_finders: dict[str, Finder] = {}
+
+
+def build_finders(installed: Iterable[InstalledModule]) -> dict[str, Finder]:
+    """Each module's finder, checked: ValueError, naming the module, for what
+    isn't a `Finder`."""
+    found: dict[str, Finder] = {}
+    for module in installed:
+        if module.moved is None:
+            continue
+        if not isinstance(module.moved, Finder):
+            raise ValueError(f"{module.id}'s MOVED must be a server_copy.Finder.")
+        found[module.id] = module.moved
+    return found
+
+
+def install_finders(finders: Mapping[str, Finder]) -> None:
+    _finders.clear()
+    _finders.update(finders)
+
+
+async def _went(db: AsyncSession, path: str, on: frozenset[str], by: By | None) -> Looked:
+    """What the modules on say of an address nothing answers: the first move, in
+    the modules' order, or `none`."""
+    for module_id, finder in _finders.items():
+        if module_id not in on:
+            continue
+        try:
+            async with db.begin_nested():
+                found = await finder.find(db, path, by)
+        except (SQLAlchemyError, OSError):
+            raise
+        except Exception as error:  # one module's fault leaves the address as it was: a 404
+            log.warning(
+                "%s couldn't say where an address went (%s).", module_id, type(error).__name__
+            )
+            continue
+        if isinstance(found, Moved):
+            return Looked("moved", module_id, found, on=on, found=True)
+        if found is not None:
+            log.warning("%s gave a move that isn't a server_copy.Moved.", module_id)
+    return Looked("none", KERNEL, on=on)
 
 
 async def made_picture(
@@ -915,17 +988,21 @@ class _Installed:
     name: str = "MechFrame site"
     url: str = "http://localhost:8000"
     hidden: bool = False
+    old_hosts: frozenset[str] = frozenset()
 
 
 _site = _Installed()
 
 
-def install(*, site_name: str, site_url: str, hidden: bool = False) -> None:
-    """The site's name and address, and whether it asks search engines to stay
-    away, as `create_app` reads them."""
+def install(
+    *, site_name: str, site_url: str, hidden: bool = False, old_hosts: Iterable[str] = ()
+) -> None:
+    """The site's name and address, whether it asks search engines to stay away,
+    and the names it used to have (OLD_SITE_HOSTS), as `create_app` reads them."""
     _site.name = site_name
     _site.url = site_url.strip().rstrip("/")
     _site.hidden = hidden
+    _site.old_hosts = frozenset(old_hosts)
 
 
 def hidden() -> bool:
@@ -937,6 +1014,25 @@ def hidden() -> bool:
 def named() -> Identity:
     """The site's name and address alone, for an answer that reads nothing."""
     return Identity(name=_site.name, url=_site.url)
+
+
+def own_path(url: str) -> str | None:
+    """What a whole address is on this site, its query and fragment kept: the
+    site's own name, with `www.` or without, and each it used to have
+    (OLD_SITE_HOSTS) are this site. None for one elsewhere (decision 0154)."""
+    usual = (None, 80, 443)
+    try:
+        given, own = urlsplit(url), urlsplit(_site.url)
+        ports = given.port, own.port
+    except ValueError:  # no address at all, or a port that isn't one
+        return None
+    host = (given.hostname or "").removeprefix("www.")
+    here = host == (own.hostname or "").removeprefix("www.") and (
+        ports[0] == ports[1] or (ports[0] in usual and ports[1] in usual)
+    )
+    if given.scheme not in ("http", "https") or not (here or host in _site.old_hosts):
+        return None
+    return urlunsplit(("", "", given.path or "/", given.query, given.fragment))
 
 
 async def identity(db: AsyncSession) -> Identity:
@@ -1319,6 +1415,8 @@ class Looked:
     file: Path | None = None
     title: str = ""
     on: frozenset[str] = frozenset()
+    #: The move is one a module's `Finder` gave: nothing on the site answers here.
+    found: bool = False
 
 
 async def look(
@@ -1328,10 +1426,12 @@ async def look(
     routes: Routes,
     root: Path | None,
     on: Callable[[], Awaitable[frozenset[str]]],
+    by: By | None = None,
 ) -> Looked:
     """What answers `path`, decoded and with no query: the one list the shell and
     `read` both follow (`kernel.shell`'s docstring has it in order). A module's own
-    failure, a database error included, goes through to the caller."""
+    failure, a database error included, goes through to the caller. `by` is who's
+    visiting, for the modules asked where an address went; a reader gives none."""
     if leaves(path):
         return Looked("none")
     if root is not None and (found := app_file(root, path[1:])) is not None:
@@ -1345,12 +1445,15 @@ async def look(
     switched_on = await on()
     match = routes.resolve(path, switched_on)  # one that's off steps aside
     if match is None:
-        return Looked("home" if path == "/" else "none", KERNEL, on=switched_on)
+        if path == "/":
+            return Looked("home", KERNEL, on=switched_on)
+        return await _went(db, path, switched_on, by)
     if match.member:
         return Looked("plain", match.module, on=switched_on)
     answer = await routes.pages_of(match.module).page(db, path, match.params)
     if answer is None:
-        return Looked("none", match.module, on=switched_on)
+        went = await _went(db, path, switched_on, by)
+        return went if went.found else replace(went, owner=match.module)
     kind: Literal["moved", "page"] = "moved" if isinstance(answer, Moved) else "page"
     return Looked(kind, match.module, answer, on=switched_on)
 
@@ -1380,8 +1483,13 @@ class Read:
     status: int
     #: Whose address it is: a module's id, `site` or `kernel`.
     owner: str | None = None
-    #: Where a move goes: a path on this site, with any query and fragment.
+    #: Where a move goes: a path on this site, with any query and fragment, or an
+    #: https address when it's `away`.
     to: str | None = None
+    #: The move goes to another site.
+    away: bool = False
+    #: The move is one a module's `Finder` gave: the site has nothing here itself.
+    found: bool = False
     #: The page as its module gives it, what other modules add among its words.
     page: Page | None = None
     #: Its words as they're served: HTML, cleaned.
@@ -1415,10 +1523,12 @@ async def listed(db: AsyncSession) -> list[Listed]:
     return list(found.values())
 
 
-async def read(db: AsyncSession, path: str) -> Read:
+async def read(db: AsyncSession, path: str, *, whole: bool = True) -> Read:
     """What the site answers now at `path`, decoded and with no query or fragment,
     read in a savepoint: a page that fails is `failed`, logged by its error's type,
-    and `db` is still good. `NotServed` as `listed`."""
+    and `db` is still good. `NotServed` as `listed`. Not `whole`, a page is said to
+    be there and its words and picture aren't made, for a caller that asks nothing
+    more of it."""
     routes, on = _serving()
 
     async def switches() -> frozenset[str]:
@@ -1430,13 +1540,22 @@ async def read(db: AsyncSession, path: str) -> Read:
         async with db.begin_nested():
             found = await look(db, path, routes=routes, root=_served.root, on=switches)
             if found.kind == "home" or isinstance(found.answer, Page):
-                return await _read_page(db, path, found)
+                return (
+                    await _read_page(db, path, found) if whole else Read("page", 200, found.owner)
+                )
     except Exception as error:  # any page's failure is what's being asked about
         log.warning("The page at %s couldn't be read (%s).", path, type(error).__name__)
         return Read("failed", 503 if isinstance(error, SQLAlchemyError | OSError) else 500)
     if isinstance(found.answer, Moved):
         status = 301 if found.answer.permanent else 302
-        return Read("moved", status, found.owner, to=found.answer.path)
+        return Read(
+            "moved",
+            status,
+            found.owner,
+            to=found.answer.path,
+            away=found.answer.away,
+            found=found.found,
+        )
     if found.kind == "slash":
         return Read("moved", 301, to=path.rstrip("/"))
     if found.kind == "file":

@@ -276,7 +276,8 @@ class _Answers:
         self._known: dict[str, tuple[str, str | None]] = {}
 
     def keep(self, path: str, read: server_copy.Read) -> None:
-        self._known[path] = (read.kind, read.to)
+        # One that moved to another site is no page here, and no broken link either.
+        self._known[path] = ("away" if read.away else read.kind, read.to)
 
     async def at(self, db: AsyncSession, path: str) -> tuple[str, str | None]:
         if path not in self._known:
@@ -298,6 +299,8 @@ async def _inside(db: AsyncSession, address: str, picture: bool, answers: _Answe
             if to != path.rstrip("/"):
                 to = unquote(to.partition("#")[0].partition("?")[0])
             path = to or "/"
+        elif kind == "away":
+            return Finding(None, 200)
         elif kind == "none":
             return Finding("no_page", 404)
         elif kind == "failed":

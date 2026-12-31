@@ -29,7 +29,10 @@ tags (`kernel.color_scheme`).
    `Moved` is a 301 or 302; None, or the module off, is a 404. A member
    page is the shell, noindex, titled by the site's name, with no words.
    `/` with no module on owning it is the kernel's home page.
-6. Anything else: 404, the shell, noindex, "Page not found · {name}", so the
+6. Where a module says the address went (`server_copy.Finder`, decision 0154),
+   asked only now that nothing here has it: a 301 a browser keeps an hour, so
+   one written wrong can be put right.
+7. Anything else: 404, the shell, noindex, "Page not found · {name}", so the
    app renders its own 404 page.
 
 A page whose rows can't be read answers **503 with Retry-After** ("try
@@ -48,6 +51,7 @@ take only the methods they name.
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from urllib.parse import quote
 
@@ -71,6 +75,11 @@ HEAD_START = "<!-- page-head -->"
 HEAD_END = "<!-- /page-head -->"
 BODY_START = "<!-- page-body -->"
 BODY_END = "<!-- /page-body -->"
+
+#: How long a browser keeps a move a module's finder gave: a wrong one is put right soon.
+KEEP_MOVED = "max-age=3600"
+#: The search engines' crawlers that a site's old addresses are kept alive for.
+_SEARCH = re.compile(r"Googlebot|bingbot|DuckDuckBot|Applebot|YandexBot|Baiduspider", re.I)
 
 #: For the build's hashed files. A new build names new files, so a file under
 #: /assets never changes and a browser may keep it a year without asking.
@@ -238,6 +247,17 @@ def _file(found: Path, full_path: str) -> FileResponse:
     return FileResponse(found, media_type=_TYPES.get(found.suffix.lower()), headers=headers)
 
 
+def _by(request: Request) -> server_copy.By | None:
+    """Who's visiting: a browser opening a page says so (Fetch Metadata), and a search
+    engine's crawler gives its name. Anything else, such as a scanner looking for a way
+    in, is nobody's visit. Either can be made up, so it's only ever counted."""
+    if "prefetch" in request.headers.get("sec-purpose", ""):  # nobody has opened it yet
+        return None
+    if _SEARCH.search(request.headers.get("user-agent", "")):
+        return "search"
+    return "person" if request.headers.get("sec-fetch-dest") == "document" else None
+
+
 async def _on(request: Request, db: AsyncSession) -> frozenset[str]:
     """The modules on; unread, the last set this process read."""
     registry: ModuleRegistry = request.app.state.modules
@@ -280,8 +300,11 @@ async def answer(request: Request, full_path: str, db: AsyncSession = Depends(ge
     async def on() -> frozenset[str]:
         return await _on(request, db)
 
+    by = _by(request)
     try:
-        found = await server_copy.look(db, path, routes=routes, root=built.root, on=on)
+        found = await server_copy.look(db, path, routes=routes, root=built.root, on=on, by=by)
+        if by is not None and (found.found or found.kind == "none"):
+            await db.commit()  # what a module's finder wrote of the visit
     except (SQLAlchemyError, OSError):
         log.exception("Couldn't read the page at %s.", path)
         return _unavailable(built)
@@ -299,9 +322,13 @@ async def answer(request: Request, full_path: str, db: AsyncSession = Depends(ge
         # The request's query goes before any fragment, and only where the
         # path itself has none: a ? inside the fragment isn't a query (Codex on #73).
         before, hash_mark, fragment = location.partition("#")
-        if query and "?" not in before:
+        if query and "?" not in before and not found.answer.away:
             location = f"{before}?{query}{hash_mark}{fragment}"
-        return RedirectResponse(location, status_code=301 if found.answer.permanent else 302)
+        return RedirectResponse(
+            location,
+            status_code=301 if found.answer.permanent else 302,
+            headers={"Cache-Control": KEEP_MOVED} if found.found else None,
+        )
     if found.answer is None:
         return _plain(built, f"Page not found · {name}", 404)
     # What other modules on add about the page's thing, such as its comments (decision 0069),

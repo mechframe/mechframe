@@ -259,12 +259,15 @@ class SameOriginWrites:
 # --- www. to the site's address ----------------------------------------------------
 
 
+def _asked(host: str) -> str:
+    return host.lower().split(":", 1)[0].rstrip(".")
+
+
 def apex_for(host: str, site_url: str) -> str | None:
     """SITE_URL without a trailing slash, when `host` is `www.` and SITE_URL's
     host; else None."""
     site = (urlsplit(site_url).hostname or "").lower()
-    asked = host.lower().split(":", 1)[0].rstrip(".")
-    return site_url.rstrip("/") if site and asked == f"www.{site}" else None
+    return site_url.rstrip("/") if site and _asked(host) == f"www.{site}" else None
 
 
 def same_address(apex: str, scope: Scope) -> str:
@@ -277,13 +280,24 @@ def same_address(apex: str, scope: Scope) -> str:
 
 
 class WwwRedirect:
-    def __init__(self, app: ASGIApp, *, site_url: str) -> None:
+    """`old_hosts` (OLD_SITE_HOSTS, decision 0154), names this site used to have,
+    go to the same address at SITE_URL too, but for a webhook: whoever sends one
+    follows no move, and its signature is what's checked."""
+
+    def __init__(self, app: ASGIApp, *, site_url: str, old_hosts: Iterable[str] = ()) -> None:
         self.app = app
         self.site_url = site_url
+        self.old_hosts = frozenset(old_hosts)
+
+    def _goes(self, scope: Scope) -> str | None:
+        host = Headers(scope=scope).get("host", "")
+        if self.old_hosts and _asked(host).removeprefix("www.") in self.old_hosts:
+            return None if _WEBHOOK.match(scope.get("path", "")) else self.site_url.rstrip("/")
+        return apex_for(host, self.site_url)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
-            apex = apex_for(Headers(scope=scope).get("host", ""), self.site_url)
+            apex = self._goes(scope)
             if apex:
                 response = RedirectResponse(same_address(apex, scope), status_code=301)
                 await response(scope, receive, send)

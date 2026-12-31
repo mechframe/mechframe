@@ -12,6 +12,7 @@ import { Link } from "react-router";
 import type { ApiProblem } from "../../api/problem";
 import { Seo } from "../../seo/Seo";
 import { useSite, useSiteRead } from "../../site/site";
+import { useMovedOn } from "../movedOn";
 import type { KernelPage } from "../pages";
 
 /** "{title} · {name}", as the server titles a page it doesn't index. */
@@ -35,6 +36,7 @@ export function Home() {
 }
 
 export function NotFound() {
+  useMovedOn();
   return (
     <>
       <Seo title={useTitle("Page not found")} noindex />

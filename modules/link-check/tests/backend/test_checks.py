@@ -96,6 +96,17 @@ async def test_a_move_to_an_address_as_it_s_spelled_in_a_link_is_followed(site: 
     )
 
 
+async def test_an_old_address_that_was_sent_on_is_no_broken_link(site: Site) -> None:
+    site.held |= {
+        "/": page(a("/more/tickets"), title="Home"),
+        "/more/tickets": Moved("https://tickets.example/studio", away=True),
+    }
+    site.unlisted.add("/more/tickets")
+    await site.look()
+    assert await site.stands() == {"/more/tickets": ("good", None)}
+    assert site.web.asked == []
+
+
 async def test_a_picture_on_this_site_has_to_be_one(site: Site) -> None:
     site.held["/about"] = page(img("/about"), img("/gone.png"), image="/shared.png")
     await site.look()

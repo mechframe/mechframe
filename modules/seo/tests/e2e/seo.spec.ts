@@ -38,7 +38,7 @@ const READY: PageView = {
   looked_at: "2029-12-30T07:40:00+00:00",
 };
 const CLOSED: PageView = { ...READY, path: "/blog/gone", url: null, kind: "none", status: 404, title: null, description: null, words: 0, editor: null, faults: ["closed"], drawable: false };
-const LONG = "a-very-long-address-with-no-break-in-it-anywhere-at-all-so-it-has-to-be-broken-somewhere-by-the-page";
+const LONG = "averylongaddresswithnobreakinitanywhereatallsoithastobebrokensomewherebythepage";
 const ALL: PageView = {
   ...READY,
   path: `/shop/${LONG}`,

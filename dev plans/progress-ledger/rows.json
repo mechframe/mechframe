@@ -1366,11 +1366,11 @@
    "gate": "",
    "step_order": 10,
    "step": "redirects",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#377",
+   "decisions": "0154",
+   "note": "Rated Must by the owner, 2026-11-13, and moved up for the first launch (dev plans/contracts/redirects.md): where each old address went, one at a time or as a pasted list, what's wrong with each, and which addresses are asked for and lead nowhere. With it, hook 17, and OLD_SITE_HOSTS for a site that changed its name. On no site yet"
   },
   {
    "milestone": "After v1.0",

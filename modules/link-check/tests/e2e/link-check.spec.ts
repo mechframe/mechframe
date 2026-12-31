@@ -15,7 +15,7 @@ const WIDTHS = [
 ] as const;
 
 const WHEN = "2029-12-27T08:40:00+00:00";
-const LONG = "a-very-long-address-with-no-break-in-it-anywhere-at-all-so-it-has-to-be-broken-somewhere-by-the-page";
+const LONG = "averylongaddresswithnobreakinitanywhereatallsoithastobebrokensomewherebythepage";
 const PLAYER = "https://www.youtube.com/watch?v=abcdefghijk";
 const link = (id: number, why: Why | null, more: Partial<LinkView> = {}): LinkView => ({
   id: String(id),

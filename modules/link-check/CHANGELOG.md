@@ -1,5 +1,10 @@
 # Changelog: link-check
 
+## 0.1.1
+
+- A link to an old address that was sent on to another site (`redirects`, decision 0154) isn't called broken.
+- It requires the kernel `^0.1.0-dev.33`, which says when a move leaves the site.
+
 ## 0.1.0
 
 The first version (`dev plans/contracts/link-check.md`, decision 0150).
