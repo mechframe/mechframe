@@ -83,8 +83,10 @@ async def test_this_site_s_own_addresses_are_read_with_no_request(site: Site) ->
 
 async def test_a_move_to_an_address_as_it_s_spelled_in_a_link_is_followed(site: Site) -> None:
     site.held |= {
-        "/about": page(a("/more/old"), a("/more/odd"), a("/more/100%2525/")),
+        "/about": page(a("/more/old"), a("/more/odd"), a("/more/100%2525/"), a("/more/a%2520b")),
         "/more/old": Moved("/more/caf%C3%A9?from=old"),
+        "/more/a%20b": Moved("/more/a%20b"),  # to "/more/a b", which it only looks like
+        "/more/a b": page(),
         "/more/odd": Moved("/more/100%2525"),  # decoded once
         "/more/café": page(),
         "/more/100%25": page(),
@@ -92,7 +94,7 @@ async def test_a_move_to_an_address_as_it_s_spelled_in_a_link_is_followed(site: 
     site.unlisted |= set(site.held) - {"/", "/about"}
     await site.look()
     assert await site.stands() == dict.fromkeys(
-        ("/more/old", "/more/odd", "/more/100%25/"), ("good", None)
+        ("/more/old", "/more/odd", "/more/100%25/", "/more/a%20b"), ("good", None)
     )
 
 

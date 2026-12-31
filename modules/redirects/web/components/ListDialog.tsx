@@ -94,6 +94,7 @@ export function ListDialog({ onAdded, onClose }: { onAdded: (said: string, all: 
           {wrong}
           <div className="mf-dialog-actions">
             <Button
+              disabled={busy}
               onClick={() => {
                 setFound(null);
                 setProblem("");
@@ -113,6 +114,7 @@ export function ListDialog({ onAdded, onClose }: { onAdded: (said: string, all: 
             <TextArea
               className="mf-redirects-box"
               value={text}
+              disabled={busy} // what's read is what's saved
               rows={10}
               maxLength={500_000}
               autoCapitalize="none"

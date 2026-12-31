@@ -2,17 +2,20 @@
 // away. What can't be used is said at its field, in the server's words.
 import { useRef, useState, type RefObject, type SubmitEvent } from "react";
 
-import { Button, Dialog, Field, Input, Switch } from "@/kernel";
+import { ApiProblem, Button, Dialog, Field, Input, Switch } from "@/kernel";
 
 import { LIST, ONE, api, example, saidOf, typed, type RedirectView } from "../api";
 
 const NOTHING_SAID = { old: "", to: "", whole: "" };
+/** Someone else got there first: the list this was opened from is out of date. */
+const STALE = ["redirects.changed", "redirects.redirect_not_found"];
 
 export function RedirectDialog({
   redirect,
   old: asked = "",
   returnTo,
   onDone,
+  onStale,
   onClose,
 }: {
   /** The one to change; none, and it's a new one. */
@@ -23,6 +26,8 @@ export function RedirectDialog({
   returnTo: RefObject<HTMLElement | null>;
   /** It's done, in words for a note. */
   onDone: (said: string) => Promise<void>;
+  /** The list is to be read again, so it opens as it stands now. What's typed here stays. */
+  onStale: () => void;
   onClose: () => void;
 }) {
   const [old, setOld] = useState(typed(redirect?.old ?? asked));
@@ -42,6 +47,7 @@ export function RedirectDialog({
       await ask();
       await onDone(done);
     } catch (error) {
+      if (error instanceof ApiProblem && STALE.includes(error.code)) onStale();
       const why = saidOf(error);
       setSaid(why);
       setBusy(false);

@@ -21,7 +21,9 @@ export function useMovedOn(): void {
   useEffect(() => {
     if (how === NavigationType.Pop || pathname === "/admin" || pathname.startsWith("/admin/")) return;
     let here = true;
-    const asked = new Request(new URL(`${pathname}${search}`, window.location.origin), { method: "HEAD", redirect: "manual" });
+    // Without a last slash, which the server takes off with a move of its own.
+    const path = pathname.replace(/\/+$/, "") || "/";
+    const asked = new Request(new URL(`${path}${search}`, window.location.origin), { method: "HEAD", redirect: "manual" });
     fetch(asked).then(
       (answer) => {
         if (here && answer.type === "opaqueredirect") browser.leave(`${pathname}${search}${hash}`);

@@ -342,7 +342,8 @@ def _site_path(path: str) -> bool:
 
 #: An absolute http(s) address: a host (and port), then anything but spaces
 #: and backslashes.
-_ABSOLUTE = re.compile(r"(https?)://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:[/?#][^\s\\]*)?")
+_ABSOLUTE = re.compile(r"(https?)://[A-Za-z0-9.-]+(?::([0-9]{1,5}))?(?:[/?#][^\s\\]*)?")
+_LAST_PORT = 65_535
 
 
 def _absolute(url: str, *, https_only: bool = False) -> bool:
@@ -350,6 +351,7 @@ def _absolute(url: str, *, https_only: bool = False) -> bool:
     return (
         found is not None
         and not _has_control(url)
+        and int(found.group(2) or 0) <= _LAST_PORT
         and (not https_only or found.group(1) == "https")
     )
 

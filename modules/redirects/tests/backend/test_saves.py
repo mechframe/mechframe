@@ -7,11 +7,11 @@ import asyncio
 import uuid
 
 import pytest
-from redirects import service
+from redirects import addresses, service
 from sqlalchemy import text
 
 from kernel import Problem
-from kernel.server_copy import Moved
+from kernel.server_copy import Moved, Page
 
 from .conftest import STAFF, Site
 
@@ -192,6 +192,27 @@ async def test_a_list_is_read_first_and_saved_when_asked(site: Site) -> None:
     assert (await site.paste(pasted, save=True))["saved"] == 0
 
 
+async def test_a_spreadsheet_s_quotes_keep_what_s_in_them(site: Site) -> None:
+    lines = (
+        '"/menu, old","/shop?tags=a,b"',
+        '"/a;b"; "/about"',
+        '"/a, ""b""";"/about"',
+        '"/a,c"\t/shop?tags=a,b',
+        "/plain,/about,a note",
+    )
+    read = await site.paste("\n".join(lines))
+    assert [(each["old"], each["to"], each["problem"]) for each in read["lines"]] == [
+        ("/menu, old", "/shop?tags=a,b", None),
+        ("/a;b", "/about", None),
+        ('/a, "b"', "/about", None),
+        ("/a,c", "/shop?tags=a,b", None),
+        ("/plain", "/about", None),
+    ]
+    for line in ('"/open,/about', f"/{'a' * 200_000},/about"):
+        [said] = (await site.paste(line))["lines"]
+        assert "a comma" in said["problem"]
+
+
 async def test_a_list_too_long_is_refused_whole(site: Site) -> None:
     with pytest.raises(Problem) as long:
         await site.paste("\n".join(f"/old-{n} /about" for n in range(1001)), save=True)
@@ -202,6 +223,17 @@ async def test_a_list_too_long_is_refused_whole(site: Site) -> None:
 
 
 # --- the list ------------------------------------------------------------------------------------
+
+
+async def test_a_long_way_that_ends_at_a_page_goes_somewhere(site: Site) -> None:
+    last = addresses.MOST_MOVES - 2
+    await site.add(f"/step-{last}", "/about")
+    for step in reversed(range(last)):
+        await site.add(f"/step-{step}", f"/step-{step + 1}")
+    # A last slash is taken off by a move of the site's own, of a path decoded already.
+    site.held["/blog/100%41"] = Page("All of it", "Every bit.", [])
+    await site.add("/all", "/blog/100%2541/")
+    assert {each["trouble"] for each in await site.list()} == {None}
 
 
 async def test_the_list_says_what_isn_t_used_and_what_goes_nowhere(site: Site) -> None:

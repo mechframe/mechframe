@@ -190,13 +190,14 @@ async def test_a_move_away_takes_no_query_with_it(
 
 
 @pytest.mark.parametrize(
-    "to", ["http://plain.test/", "/notes", "//other.test", "javascript:alert(1)", "https://a b"]
+    "to", ["http://plain.test/", "/notes", "//other.test", "javascript:alert(1)", "https://a b", "https://a.test:65536/"],
 )
 def test_a_move_away_is_an_https_address(to: str) -> None:
     with pytest.raises(ValueError, match="https address"):
         Moved(to, away=True)
     with pytest.raises(ValueError, match="path on this site"):
         Moved("https://other.test/")
+    assert Moved("https://other.test:8443/a", away=True).away
 
 
 def test_moved_is_a_finder() -> None:
@@ -261,6 +262,8 @@ def test_old_names_are_names_and_not_the_sites_own() -> None:
     )
     assert config.old_site_hosts_list == ["old.test", "older.test", "new.test"]
     assert old_host_problems(config) == ["OLD_SITE_HOSTS names SITE_URL's own host."]
+    dotted = make_config(site_url="https://new.test./", old_site_hosts="new.test")
+    assert old_host_problems(dotted) == ["OLD_SITE_HOSTS names SITE_URL's own host."]
     for wrong in ("https://old.test", "old.test/blog", "old", "*.old.test", "old.test:8080"):
         found = old_host_problems(make_config(site_url="https://new.test", old_site_hosts=wrong))
         assert found == ["OLD_SITE_HOSTS takes names alone, such as old.example.com."], wrong

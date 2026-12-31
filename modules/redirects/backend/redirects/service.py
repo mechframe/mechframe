@@ -11,9 +11,10 @@ writes, so two that finish at once can't make one between them.
 
 from __future__ import annotations
 
+import csv
 import re
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Final, Literal
@@ -45,8 +46,6 @@ WEEK: Final = timedelta(days=7)
 #: Asked for this often in a week, it's on the Dashboard.
 OFTEN: Final = 5
 
-#: The moves followed on this site to see that one ends at a page.
-_FOLLOWED: Final = 5
 #: pg_advisory_xact_lock's key: one save at a time.
 _LOCK: Final = 7_305_804_385
 
@@ -209,17 +208,21 @@ async def _add(db: AsyncSession, lines: Iterable[_Line]) -> list[Redirect]:
     return made
 
 
-async def _answered(db: AsyncSession, rules: Iterable[Redirect]) -> None:
-    """Drops from what leads nowhere the addresses these redirects take."""
-    keys = [rule.key for rule in rules]
-    under = [rule.key for rule in rules if rule.under]
+async def _answered(db: AsyncSession, rules: Sequence[Redirect]) -> None:
+    """Drops from what leads nowhere the addresses these redirects take. Where one
+    for a whole section goes may be in that section, and that address it leaves be."""
     taken: list[sa.ColumnElement[bool]] = [
-        Missed.path.startswith(f"{one}/", autoescape=True) for one in under
+        Missed.path.in_([rule.key for rule in rules if not rule.under])
     ]
+    for rule in rules:
+        if rule.under:
+            section = sa.or_(
+                Missed.path == rule.key, Missed.path.startswith(f"{rule.key}/", autoescape=True)
+            )
+            there = None if addresses.away(rule.to) else addresses.key(addresses.path_of(rule.to))
+            taken.append(section if there is None else sa.and_(section, Missed.path != there))
     await db.execute(
-        delete(Missed)
-        .where(sa.or_(Missed.path.in_(keys), *taken))
-        .execution_options(synchronize_session=False)
+        delete(Missed).where(sa.or_(*taken)).execution_options(synchronize_session=False)
     )
 
 
@@ -291,11 +294,16 @@ async def remove(db: AsyncSession, ident: uuid.UUID, *, by: uuid.UUID) -> None:
 
 def _halves(line: str) -> tuple[str, str] | None:
     """The old and the new of a line: the first two of what tabs, commas or semicolons
-    part, or, with none of those, the two that spaces do."""
+    part, each as a spreadsheet writes it (one in quotes keeps what's in it), or, with
+    none of those, the two that spaces do."""
     for mark in ("\t", ",", ";"):
-        if mark in line:
-            some = [each.strip().strip("\"'").strip() for each in line.split(mark)]
-            return (some[0], some[1]) if some[0] and some[1] else None
+        try:
+            some = next(csv.reader([line], delimiter=mark, skipinitialspace=True), [])
+        except csv.Error:  # a cell longer than any address
+            return None
+        if len(some) > 1:
+            old, to = (each.strip().strip("'").strip() for each in some[:2])
+            return (old, to) if old and to else None
     some = line.split()
     return (some[0], some[1]) if len(some) == 2 else None
 
@@ -404,12 +412,14 @@ async def _trouble(db: AsyncSession, row: Redirect) -> Trouble | None:
         return "not_used"
     if addresses.away(row.to) or (row.under and row.rest):
         return None
-    path = addresses.path_of(row.to)
-    for _ in range(_FOLLOWED):
+    to = row.to
+    for _ in range(addresses.MOST_MOVES):
+        # Without a last slash, which is taken off by a move that isn't spelled as a page's is.
+        path = addresses.path_of(to).rstrip("/") or "/"
         read = await server_copy.read(db, path, whole=False)
         if read.kind != "moved" or read.to is None or read.away:
             return "nowhere" if read.kind == "none" else None
-        path = addresses.path_of(read.to)
+        to = read.to
     return "nowhere"
 
 

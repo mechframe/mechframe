@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
@@ -118,6 +119,14 @@ async def test_the_list_is_what_still_leads_nowhere(site: Site) -> None:
     assert await site.missed() == {"/hours": (2, 0)}
 
 
+async def test_one_no_redirect_takes_keeps_its_count(site: Site) -> None:
+    for path in ("/menu/all", "/menu/all", "/menu/today", "/menu"):
+        await site.visit(path)
+    # All of the menu goes to one page, which isn't there yet itself.
+    await site.add("/menu", "/menu/all", under=True)
+    assert await site.missed() == {"/menu/all": (2, 0)}
+
+
 async def test_a_blog_post_written_at_a_missed_address_takes_it_off(site: Site) -> None:
     await site.visit("/blog/winter")
     assert await site.missed() == {"/blog/winter": (1, 0)}
@@ -190,12 +199,28 @@ async def test_the_night_lets_go_of_the_old_and_the_least_asked(
     assert set(await site.counted()) == {"/twice", "/thrice"}
 
 
+#: How many of this database's sessions wait for another's lock.
+WAITS = (
+    "SELECT count(*) FROM pg_stat_activity"
+    " WHERE wait_event_type = 'Lock' AND datname = current_database()"
+)
+
+
 async def test_two_who_ask_at_once_are_both_counted(site: Site) -> None:
     async with site.database.sessions() as one, site.database.sessions() as other:
         await service.find(one, "/menu", "person")
-        # The other's insert waits for the first, so it's let go before it's asked for.
+        late = asyncio.create_task(service.find(other, "/menu", "search"))
+        # The other's insert is held up by the first's before that one's let go.
+        async with site.database.sessions() as db:
+            for _ in range(500):
+                if await db.scalar(text(WAITS)):
+                    break
+                await db.rollback()  # it's read afresh in a new transaction alone
+                await asyncio.sleep(0.02)
+            else:
+                pytest.fail("the second never waited for the first")
         await one.commit()
-        await service.find(other, "/menu", "search")
+        await late
         await other.commit()
     async with site.database.sessions() as db:
         assert await db.scalar(select(func.count()).select_from(service.Missed)) == 1

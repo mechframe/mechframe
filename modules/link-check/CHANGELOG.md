@@ -3,6 +3,7 @@
 ## 0.1.1
 
 - A link to an old address that was sent on to another site (`redirects`, decision 0154) isn't called broken.
+- A link whose page moved to an address that only looks the same once it's decoded is followed to it.
 - It requires the kernel `^0.1.0-dev.33`, which says when a move leaves the site.
 
 ## 0.1.0

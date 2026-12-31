@@ -361,7 +361,7 @@ _HOST = re.compile(
 def old_host_problems(config: KernelConfig) -> list[str]:
     """What's wrong with OLD_SITE_HOSTS: each is a name alone, and not the site's own,
     which would send every page round in circles."""
-    site = (urlsplit((config.site_url or "").strip()).hostname or "").lower()
+    site = (urlsplit((config.site_url or "").strip()).hostname or "").lower().rstrip(".")
     problems = []
     for name in config.old_site_hosts_list:
         if not _HOST.fullmatch(name):

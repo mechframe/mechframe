@@ -156,7 +156,8 @@ describe("the public pages", () => {
       if (request.method !== "HEAD") return Promise.reject(new TypeError("Failed to fetch"));
       asked.push(`${request.redirect} ${request.url}`);
       const answer = new Response(null, { status: 200 });
-      Object.defineProperty(answer, "type", { value: type });
+      // The server takes a last slash off with a move of its own, whatever is there.
+      Object.defineProperty(answer, "type", { value: new URL(request.url).pathname.endsWith("/") ? "opaqueredirect" : type });
       return Promise.resolve(answer);
     });
     // Opened from outside: the server answered it already.
@@ -176,6 +177,13 @@ describe("the public pages", () => {
     await waitFor(() => {
       expect(asked).toHaveLength(2);
     });
+    // Nor has one with a slash at its end, which is asked about without it.
+    await act(() => router.navigate("/gone/?x=1"));
+    await waitFor(() => {
+      expect(asked).toHaveLength(3);
+    });
+    expect(asked[2]).toBe(`manual ${window.location.origin}/gone?x=1`);
+    await act(() => new Promise((done) => setTimeout(done)));
     expect(leave).toHaveBeenCalledOnce();
   });
 

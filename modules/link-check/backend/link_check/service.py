@@ -296,7 +296,7 @@ async def _inside(db: AsyncSession, address: str, picture: bool, answers: _Answe
         if kind == "moved" and to is not None:
             # A page's own move is spelled as a link's is. The one that takes the slash off
             # the end is of the path as it was given, decoded already.
-            if to != path.rstrip("/"):
+            if path == "/" or not path.endswith("/"):
                 to = unquote(to.partition("#")[0].partition("?")[0])
             path = to or "/"
         elif kind == "away":

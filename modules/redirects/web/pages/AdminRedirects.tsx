@@ -273,7 +273,7 @@ export default function AdminRedirects() {
         <ListDialog
           onAdded={(said, all) => {
             void changed(said);
-            if (all) close();
+            if (all) setOpen((now) => (now === open ? null : now)); // another may be open by now
           }}
           onClose={close}
         />
@@ -286,6 +286,7 @@ export default function AdminRedirects() {
             await changed(said); // its row goes first, so the focus isn't left on it
             setOpen((now) => (now === open ? null : now));
           }}
+          onStale={() => void readAgain(queryClient, LIST)}
           onClose={close}
         />
       )}

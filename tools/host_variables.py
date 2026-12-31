@@ -251,8 +251,8 @@ KERNEL = [
         "edge",
         "optional",
         "Other names the site used to have, a comma between each: `old.example.com`. Every "
-        "address there goes to the same one at SITE_URL. Point the name at the host too, or "
-        "nobody reaches it.",
+        "address there goes to the same one at SITE_URL, but for webhooks, which are answered "
+        "where they're sent. Point the name at the host too, or nobody reaches it.",
     ),
     Var(
         "HEALTH_SHOWS_BUILD",

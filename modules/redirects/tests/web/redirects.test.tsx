@@ -243,13 +243,14 @@ describe("one", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("is changed at the version it was read at, and says when someone else got there first", async () => {
-    let first = true;
+  it("is changed at the version it was read at, and opens at the new one once someone else got there first", async () => {
+    let kept = one({ version: 3 });
     const sent = open({
-      [CHANGE]: () => {
-        if (!first) return ok(one({ version: 4 }));
-        first = false;
-        return refused(409, "redirects.changed", "Someone changed this one since you opened it.");
+      [LIST]: () => list(kept),
+      [CHANGE]: async (request) => {
+        const { version } = (await request.clone().json()) as { version: number };
+        if (version !== kept.version) return refused(409, "redirects.changed", "Someone changed it since. Close it and open it again.");
+        return ok(one({ version: version + 1 }));
       },
     });
     await press("Change it: /about-us");
@@ -257,11 +258,20 @@ describe("one", () => {
     const to = within(dialog).getByRole("textbox", { name: "Where it goes" });
     await userEvent.clear(to);
     await userEvent.type(to, "/who");
+    kept = one({ version: 4, to: "/team" });
     await press("Save", dialog);
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Someone changed this one since you opened it.");
-    await press("Save", dialog);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Close it and open it again.");
+    expect(asks(sent, CHANGE)[0]?.body).toEqual({ old: "/about-us", to: "/who", under: false, rest: false, version: 3 });
+    // What was typed stays until it's closed, with the list behind it read again.
+    expect(await screen.findByText("/team")).toBeInTheDocument();
+    expect(to).toHaveValue("/who");
+    await press("Cancel", dialog);
+    await press("Change it: /about-us");
+    const again = await screen.findByRole("dialog", { name: "Change an old address" });
+    expect(within(again).getByRole("textbox", { name: "Where it goes" })).toHaveValue("/team");
+    await press("Save", again);
     expect(await screen.findByText(/^It's changed\./)).toBeInTheDocument();
-    expect(asks(sent, CHANGE)[1]?.body).toEqual({ old: "/about-us", to: "/who", under: false, rest: false, version: 3 });
+    expect(asks(sent, CHANGE)[1]?.body).toMatchObject({ to: "/team", version: 4 });
   });
 
   it("keeps its old address when only where it goes is changed, whatever is in it", async () => {
@@ -386,6 +396,42 @@ describe("a pasted list", () => {
     expect(asks(sent, PASTE).map((each) => (each.body as { save: boolean }).save)).toEqual([false, false, true]);
     await press("Done", dialog);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("holds still while it's read and saved, and lets a newer dialog be", async () => {
+    const waiting: ((found: Answer) => void)[] = [];
+    open({
+      [PASTE]: () =>
+        new Promise<Answer>((done) => {
+          waiting.push(done);
+        }),
+    });
+    const asked = async (times: number) => {
+      await waitFor(() => {
+        expect(waiting).toHaveLength(times);
+      });
+    };
+    await press("Add a list");
+    const dialog = await screen.findByRole("dialog", { name: "Add a list" });
+    const box = within(dialog).getByRole("textbox", { name: "The list" });
+    await userEvent.click(box);
+    await userEvent.paste("/a, /about");
+    await press("Read it", dialog);
+    expect(box).toBeDisabled();
+    const found = { lines: READ.lines.slice(0, 1), good: 1, saved: 0 };
+    await asked(1);
+    waiting[0]?.(ok(found));
+    await press("Add it", dialog);
+    expect(within(dialog).getByRole("button", { name: "Change the list" })).toBeDisabled();
+    await asked(2);
+    // Closed before the answer's in, and another opened.
+    await userEvent.keyboard("{Escape}");
+    await press("Add one");
+    const newer = await screen.findByRole("dialog", { name: "Add an old address" });
+    await userEvent.type(within(newer).getByRole("textbox", { name: "Old address" }), "/mine");
+    waiting[1]?.(ok({ ...found, saved: 1 }));
+    expect(await screen.findByText("1 old address added.")).toBeInTheDocument();
+    expect(within(newer).getByRole("textbox", { name: "Old address" })).toHaveValue("/mine");
   });
 
   it("closes once every line is in", async () => {

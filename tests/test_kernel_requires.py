@@ -252,7 +252,8 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
     },
     "0.1.0-dev.33": {
         "decision 0154, where an old address went": (
-            r"\bserver_copy\.(Finder|By|own_path)\b|\bwhole=False\b|\bread\.away\b"
+            r"\bserver_copy\.(Finder|By|own_path)\b|\bwhole=False\b|\bread\.(away|found)\b"
+            r"|\bMoved\([^\n]*\baway="
         ),
     },
 }
