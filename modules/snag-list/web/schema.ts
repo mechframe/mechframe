@@ -43,7 +43,8 @@ export interface paths {
         /**
          * Change
          * @description Changes what's said of one or how it stands, read at `version`: 404
-         *     `snag-list.snag_not_found`, 409 `snag-list.changed`.
+         *     `snag-list.snag_not_found`, 409 `snag-list.changed`, 409 `snag-list.full` opening a done
+         *     one again with 1,000 open.
          */
         put: operations["change_api_snag_list_admin_snags__snag_id__put"];
         post?: never;

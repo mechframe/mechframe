@@ -9,6 +9,7 @@ import { AdminPage, ApiProblem, Attention, Button, Card, Chip, LoadError, Table,
 import { LIST, STATE_WORDS, api, change, count, narrower, readAgain, screenWords, seenAt, themeWords, thingWords, type SnagView, type State } from "../api";
 import { ChangeDialog } from "../components/ChangeDialog";
 import { TextDialog } from "../components/TextDialog";
+import { leftAlone } from "../focus";
 import { hideFlag, useFlagHidden } from "../kept";
 import "../snag-list.css";
 
@@ -41,7 +42,8 @@ export default function AdminSnags() {
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState<SnagView | "text" | null>(null);
   const [busy, setBusy] = useState(false);
-  const chips = useRef<HTMLDivElement>(null);
+  /** The pressed one, where the focus goes once a row has gone. */
+  const chip = useRef<HTMLButtonElement>(null);
   const hidden = useFlagHidden();
   const { state, label, none } = STATES.find((each) => each.state === params.get("show")) ?? TO_FIX;
   const list = useInfiniteQuery({
@@ -57,10 +59,11 @@ export default function AdminSnags() {
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
   const counts = list.data?.pages.at(-1)?.counts;
   const focusChip = () => {
-    chips.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    chip.current?.focus();
   };
 
   const move = async (one: SnagView, to: State, said: string) => {
+    const mayMove = leftAlone();
     setBusy(true);
     try {
       await change(one, { state: to });
@@ -72,7 +75,7 @@ export default function AdminSnags() {
     } finally {
       setBusy(false);
     }
-    focusChip(); // its row went
+    if (mayMove()) focusChip(); // its row went
   };
 
   const columns: readonly Column<SnagView>[] = [
@@ -186,10 +189,11 @@ export default function AdminSnags() {
             }}
           />
         ) : null}
-        <div ref={chips} className="mf-snag-actions" role="group" aria-label="Show">
+        <div className="mf-snag-actions" role="group" aria-label="Show">
           {STATES.map((each) => (
             <Chip
               key={each.state}
+              ref={each.state === state ? chip : undefined}
               pressed={each.state === state}
               onPressedChange={() => {
                 setParams(each.state === "fix" ? {} : { show: each.state }, { replace: true });
@@ -231,11 +235,10 @@ export default function AdminSnags() {
       ) : (
         <ChangeDialog
           snag={open}
-          onGone={focusChip}
+          returnTo={chip}
           onDone={async (said) => {
             toast({ tone: "success", text: said });
             await readAgain(queryClient);
-            setOpen(null);
           }}
           onStale={() => void readAgain(queryClient)}
           onClose={() => {

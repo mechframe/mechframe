@@ -54,14 +54,21 @@ def _said(text: str) -> str:
 # --- one --------------------------------------------------------------------------------------
 
 
-async def add(db: AsyncSession, new: SnagNew, *, device: str, by: uuid.UUID) -> Snag:
-    """One more to fix, in the caller's transaction: 409 `snag-list.full`."""
+async def _room(db: AsyncSession) -> None:
+    """There's room for one more open: 409 `snag-list.full`. Whoever else asks waits until this
+    transaction ends, so two can't both have the last place."""
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtext("snag-list.open"))))
     if (await _counts(db, ("fix", "check"))) >= MAX_OPEN:
         raise Problem(
             "snag-list.full",
             409,
             f"The list is full, at {MAX_OPEN:,} open. Work through some of them first.",
         )
+
+
+async def add(db: AsyncSession, new: SnagNew, *, device: str, by: uuid.UUID) -> Snag:
+    """One more to fix, in the caller's transaction: 409 `snag-list.full`."""
+    await _room(db)
     now = clock.now()
     whole = new.selector is None
     made = Snag(
@@ -104,11 +111,14 @@ async def _held(db: AsyncSession, ident: uuid.UUID) -> Snag:
 
 async def change(db: AsyncSession, ident: uuid.UUID, change: SnagChange, *, by: uuid.UUID) -> Snag:
     """What's said of one or how it stands, in the caller's transaction: 404
-    `snag-list.snag_not_found`, 409 `snag-list.changed` from an older version."""
+    `snag-list.snag_not_found`, 409 `snag-list.changed` from an older version, 409
+    `snag-list.full` for a done one opened again with no room."""
     row = await _held(db, ident)
     if row.version != change.version:
         raise Problem("snag-list.changed", 409, "Someone changed it since. Look at it again first.")
     was = row.state
+    if was == "done" and change.state != "done":
+        await _room(db)
     row.words, row.state, row.version = _said(change.words), change.state, change.version + 1
     if row.state != was:
         row.moved_at = clock.now()

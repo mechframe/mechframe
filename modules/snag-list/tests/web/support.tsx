@@ -46,6 +46,22 @@ export type Answers = Record<string, Answer | ((request: Request) => Answer | Pr
 export type Sent = { asked: string; search: string; body: unknown };
 
 export const ok = (body: unknown): Answer => ({ status: 200, body });
+/** An answer that waits until it's let go. */
+export function held(answer: () => Answer): { answer: () => Promise<Answer>; go: () => void } {
+  const waiting: (() => void)[] = [];
+  return {
+    answer: () =>
+      new Promise((given) => {
+        waiting.push(() => {
+          given(answer());
+        });
+      }),
+    go: () => {
+      for (const give of waiting.splice(0)) give();
+    },
+  };
+}
+
 export const here = (...items: SnagView[]): Answer => ok({ items });
 export const list = (items: SnagView[], more: Partial<Snags> = {}): Answer => ok({ items, next_cursor: null, counts: { fix: items.length, check: 2, done: 1204 }, ...more });
 export const refused = (status: number, code: string, detail: string): Answer => ({

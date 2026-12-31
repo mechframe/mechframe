@@ -5,6 +5,7 @@ import { useState, type RefObject } from "react";
 import { ApiProblem, Button, Pill, failureWords, useToast } from "@/kernel";
 
 import { change, narrower, readAgain, screenWords, thingWords, type SnagView, type State } from "../api";
+import { leftAlone } from "../focus";
 
 const SAID: Record<State, string> = {
   fix: "It's to fix again.",
@@ -33,6 +34,7 @@ export function Here({
   const [busy, setBusy] = useState<string | null>(null);
 
   const move = async (one: SnagView, state: State) => {
+    const mayMove = leftAlone();
     setBusy(one.id);
     try {
       await change(one, { state });
@@ -44,6 +46,7 @@ export function Here({
     } finally {
       setBusy(null);
     }
+    if (!mayMove()) return;
     const row = panel.current?.querySelector<HTMLElement>(`[data-snag="${one.id}"]`);
     if (row) row.focus({ preventScroll: true });
     else onGone();

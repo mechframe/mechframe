@@ -20,6 +20,9 @@ export const ONE = "/api/snag-list/admin/snags/{snag_id}";
 export const HERE = "/api/snag-list/admin/here";
 export const TEXT = "/api/snag-list/admin/text";
 
+/** The most of one page's that's shown on it. */
+export const HERE_SHOWN = 100;
+
 /** The most that's kept of what somebody says. */
 export const MAX_WORDS = 2000;
 

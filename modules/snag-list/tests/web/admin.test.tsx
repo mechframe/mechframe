@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { askedFor, narrower, plural, screenWords, seenAt, themeWords, thingWords, type SnagView } from "../../web/api";
-import { CHANGE, ID, LIST, OTHER, READ, REMOVE, TEXT, list, ok, one, open, refused } from "./support";
+import { CHANGE, ID, LIST, OTHER, READ, REMOVE, TEXT, held, list, ok, one, open, refused } from "./support";
 
 const PAGE = "/admin/snags";
 const table = (name = "To fix, newest first") => screen.findByRole("table", { name });
@@ -207,6 +207,36 @@ describe("changing one", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /^To fix/ })).toHaveFocus();
     });
+  });
+});
+
+describe("where the focus goes, and whose dialog closes", () => {
+  it("is back on the row's own button, a look at taking it off among the way", async () => {
+    open(PAGE, { [LIST]: list([one()]) });
+    await press("Change it: It's cut off.");
+    await press("Take it off the list");
+    expect(await screen.findByRole("heading", { name: "Take it off the list?" })).toHaveFocus();
+    await press("Keep it");
+    expect(await screen.findByRole("heading", { name: "Change it" })).toHaveFocus();
+    await press("Cancel");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Change it: It's cut off." })).toHaveFocus();
+    });
+  });
+
+  it("leaves another one's dialog, and its words, when a save left behind is in", async () => {
+    const slow = held(() => ok(one({ version: 4 })));
+    open(PAGE, { [LIST]: list([one(), one({ id: OTHER, words: "Too small." })]), [CHANGE]: slow.answer });
+    await press("Change it: It's cut off.");
+    await press("Save");
+    await press("Cancel");
+    await press("Change it: Too small.");
+    const box = await screen.findByRole("textbox", { name: "What's wrong?" });
+    await userEvent.type(box, " To read.");
+    slow.go();
+    expect(await screen.findByText("It's changed.")).toBeVisible();
+    await new Promise((settled) => setTimeout(settled, 20));
+    expect(screen.getByRole("textbox", { name: "What's wrong?" })).toHaveValue("Too small. To read.");
   });
 });
 

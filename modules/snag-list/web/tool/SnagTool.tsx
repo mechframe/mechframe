@@ -6,7 +6,7 @@ import { useLocation } from "react-router";
 
 import { ApiProblem, Button, Icon, LinkButton, LoadError, useSession, useToast } from "@/kernel";
 
-import { HERE, PAGE, askedFor, plural, useApiQuery, type SnagView } from "../api";
+import { HERE, HERE_SHOWN, PAGE, askedFor, plural, useApiQuery, type SnagView } from "../api";
 import { hideFlag, useDraft, useFlagHidden, type Draft } from "../kept";
 import { OURS, around, find, selectorOf, thingOf, within, wordsOf } from "../place";
 import "../snag-list.css";
@@ -64,6 +64,7 @@ function Tool({ person }: { person: string }) {
   const toast = useToast();
   const hidden = useFlagHidden();
   const [draft, setDraft] = useDraft(person);
+  const [saving, setSaving] = useState(false);
   const [mode, setMode] = useState<"shut" | "open" | "pointing">(asked ? "open" : "shut");
   const [shown, setShown] = useState(asked);
   const [side, setSide] = useState<Side>({ x: "left", y: "bottom" });
@@ -212,6 +213,8 @@ function Tool({ person }: { person: string }) {
               <Writing
                 draft={draft}
                 path={path}
+                saving={saving}
+                onSaving={setSaving}
                 onWords={(words) => {
                   setDraft({ ...draft, words });
                 }}
@@ -264,7 +267,7 @@ function Tool({ person }: { person: string }) {
                 )}
                 {shown !== null && read.data && !items.some(({ id }) => id === shown) ? (
                   <p className="mf-snag-quiet" role="status">
-                    The one you asked for is done, or off the list.
+                    {items.length < HERE_SHOWN ? "The one you asked for is done, or off the list." : `The one you asked for isn't among the first ${String(HERE_SHOWN)} here. If it's still open, the whole list has it.`}
                   </p>
                 ) : null}
                 <div className="mf-snag-foot">

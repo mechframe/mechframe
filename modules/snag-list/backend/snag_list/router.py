@@ -55,7 +55,8 @@ async def change(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Changes what's said of one or how it stands, read at `version`: 404
-    `snag-list.snag_not_found`, 409 `snag-list.changed`."""
+    `snag-list.snag_not_found`, 409 `snag-list.changed`, 409 `snag-list.full` opening a done
+    one again with 1,000 open."""
     row = await service.change(db, snag_id, body, by=user.id)
     await db.commit()
     return await service.view(db, row)

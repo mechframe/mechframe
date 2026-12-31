@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -156,8 +157,32 @@ async def test_a_full_list_says_so(snags: List, monkeypatch: pytest.MonkeyPatch)
     with pytest.raises(Problem) as refused:
         await snags.add()
     assert (refused.value.status, refused.value.code) == (409, "snag-list.full")
-    await snags.change(one, state="done")
-    await snags.add()
+    done = await snags.change(one, state="done")
+    other = await snags.add()
+    # One done is no way round it, and those already open move and change as ever.
+    for state in ("fix", "check"):
+        with pytest.raises(Problem) as refused:
+            await snags.change(done, state=state)
+        assert refused.value.code == "snag-list.full"
+    done = await snags.change(done, words="Said better.")
+    other = await snags.change(other, state="check")
+    await snags.change(await snags.change(other, state="fix"), state="done")
+    assert (await snags.change(done, state="fix"))["state"] == "fix"
+
+
+async def test_two_at_once_can_t_both_have_the_last_place(
+    snags: List, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service, "MAX_OPEN", 1)
+    new = SnagNew.model_validate(NEW)
+    async with snags.database.sessions() as first:
+        await service.add(first, new, device="", by=snags.by)
+        second = asyncio.create_task(snags.add())  # while the first isn't in yet
+        await asyncio.sleep(0.2)
+        await first.commit()
+    with pytest.raises(Problem) as refused:
+        await second
+    assert refused.value.code == "snag-list.full"
 
 
 async def test_done_ones_go_after_90_days_and_open_ones_never(snags: List, at: At) -> None:

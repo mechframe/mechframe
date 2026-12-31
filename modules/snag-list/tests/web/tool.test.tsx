@@ -4,14 +4,14 @@
  * spot and kept through a move, the ones here moved on, and the flag put away. jsdom draws
  * nothing, so each thing on the page is given a box.
  */
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { testUser } from "@/kernel/testing";
 
 import type { SnagView } from "../../web/api";
-import { ADD, CHANGE, HERE, ID, OTHER, here, ok, one, open, refused, user, type Answers } from "./support";
+import { ADD, CHANGE, HERE, ID, OTHER, held, here, ok, one, open, refused, user, type Answers } from "./support";
 
 const flag = () => screen.findByRole("button", { name: /^Snag list: / });
 const panel = () => screen.findByRole("dialog");
@@ -164,6 +164,40 @@ describe("pointing", () => {
     expect(within(await panel()).getByText("Link “About us”")).toBeVisible(); // as it was
   });
 
+  it("keeps Tab among its own, so no link on the page is reached and followed", async () => {
+    await start({ [HERE]: here() });
+    await press("Point at it");
+    const stops = [await glass(), ...["Stop", "The whole page", "Move this up"].map((name) => screen.getByRole("button", { name }))];
+    for (const stop of [...stops.slice(1), stops[0]]) {
+      await userEvent.tab();
+      expect(stop).toHaveFocus();
+    }
+    await userEvent.tab({ shift: true });
+    expect(stops[3]).toHaveFocus();
+  });
+
+  it("saves what was sent once, however the panel is shut and opened while it's on its way", async () => {
+    const slow = held(() => ({ status: 201, body: one() }));
+    const sent = await start({ [HERE]: here(), [ADD]: slow.answer });
+    await press("The whole page");
+    await userEvent.type(await screen.findByRole("textbox", { name: "What's wrong?" }), "All of it.");
+    await press("Save");
+    // Nothing said now would be in what was sent.
+    const locked = () => {
+      expect(screen.getByRole("textbox", { name: "What's wrong?" })).toHaveAttribute("readonly");
+      for (const name of ["Saving…", "Point again", "Cancel"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    };
+    locked();
+    await press("Close the snag list");
+    await userEvent.click(await flag());
+    await screen.findByRole("textbox", { name: "What's wrong?" });
+    locked();
+    slow.go();
+    expect(await screen.findByText("Nothing is open on this page.")).toBeVisible();
+    expect(sent.filter(({ asked }) => asked === ADD)).toHaveLength(1);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
   it("takes what's around it, or the whole page, and keeps the words", async () => {
     await start({ [HERE]: here() });
     await press("Point at it");
@@ -185,7 +219,8 @@ describe("pointing", () => {
   });
 
   it("says why it wasn't saved, and keeps the words through a reload", async () => {
-    await start({ [HERE]: here(), [ADD]: refused(409, "snag-list.full", "The list is full. Work through some of it first.") });
+    const answers = { [HERE]: here(), [ADD]: refused(409, "snag-list.full", "The list is full. Work through some of it first.") };
+    await start(answers);
     await press("The whole page");
     await userEvent.type(await screen.findByRole("textbox", { name: "What's wrong?" }), "All of it.");
     await press("Save");
@@ -193,8 +228,10 @@ describe("pointing", () => {
     await press("Close the snag list");
     expect(await flag()).toHaveAccessibleName("Snag list: nothing open on this page, and one not saved");
     expect(JSON.parse(sessionStorage.getItem(`snag-list.draft.${user.id}`) ?? "null")).toMatchObject({ thing: "page", words: "All of it." });
-    await userEvent.click(await flag());
+    cleanup(); // the page is left, and opened again
+    await start(answers);
     expect(await screen.findByRole("textbox", { name: "What's wrong?" })).toHaveValue("All of it.");
+    expect(within(await panel()).getByText("The whole page")).toBeVisible();
   });
 });
 
@@ -251,6 +288,18 @@ describe("the ones on this page", () => {
     );
   });
 
+  it("leave the focus with a new one being said when the last press is only now in", async () => {
+    const slow = held(() => ok(one({ state: "check", version: 4 })));
+    await start({ [HERE]: here(one()), [CHANGE]: slow.answer });
+    await press("Mark fixed: It's cut off.");
+    await press("The whole page");
+    await userEvent.type(await screen.findByRole("textbox", { name: "What's wrong?" }), "All");
+    slow.go();
+    expect(await screen.findByText("Marked fixed. Look at it here, then say if it's good.")).toBeVisible();
+    await userEvent.keyboard(" of it.");
+    expect(screen.getByRole("textbox", { name: "What's wrong?" })).toHaveValue("All of it.");
+  });
+
   it("say it when somebody else got there first, and are read again", async () => {
     let reads = 0;
     await start({
@@ -278,6 +327,12 @@ describe("the ones on this page", () => {
     open(`/music#snag=${OTHER}`, { [HERE]: here(one()) });
     expect(await screen.findByText("The one you asked for is done, or off the list.")).toBeVisible();
     expect(within(await panel()).queryByRole("button", { name: "Hide the flag" })).toBeNull();
+  });
+
+  it("say when the one asked for may be past the ones shown", async () => {
+    const many = Array.from({ length: 100 }, (_, at) => one({ id: String(at) }));
+    open(`/music#snag=${OTHER}`, { [HERE]: here(...many) });
+    expect(await screen.findByText("The one you asked for isn't among the first 100 here. If it's still open, the whole list has it.")).toBeVisible();
   });
 
   it("can be asked for again when they couldn't be read", async () => {

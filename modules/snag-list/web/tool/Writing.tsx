@@ -11,6 +11,8 @@ import type { Draft } from "../kept";
 export function Writing({
   draft,
   path,
+  saving,
+  onSaving,
   onWords,
   onAround,
   onPointAgain,
@@ -19,6 +21,9 @@ export function Writing({
   draft: Draft;
   /** The page that's open now, which may be another by now. */
   path: string;
+  /** It's on its way: what's sent stays as it was, whether or not the panel is shut meanwhile. */
+  saving: boolean;
+  onSaving: (saving: boolean) => void;
   onWords: (words: string) => void;
   /** Takes what the picked thing sits in; none when there's nothing more to take. */
   onAround: (() => void) | null;
@@ -29,7 +34,6 @@ export function Writing({
   const queryClient = useQueryClient();
   const toast = useToast();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState("");
 
   useEffect(() => {
@@ -43,7 +47,7 @@ export function Writing({
       box.current?.focus();
       return;
     }
-    setBusy(true);
+    onSaving(true);
     setRefused("");
     try {
       await api.POST(LIST, { body: draft });
@@ -52,7 +56,8 @@ export function Writing({
       onDone();
     } catch (error) {
       setRefused(failureWords(error));
-      setBusy(false);
+    } finally {
+      onSaving(false);
     }
   };
   return (
@@ -63,11 +68,11 @@ export function Writing({
       </p>
       <div className="mf-snag-actions">
         {onAround ? (
-          <Button size="small" onClick={onAround}>
+          <Button size="small" onClick={onAround} disabled={saving}>
             Take what&apos;s around it
           </Button>
         ) : null}
-        <Button size="small" onClick={onPointAgain}>
+        <Button size="small" onClick={onPointAgain} disabled={saving}>
           Point again
         </Button>
       </div>
@@ -77,16 +82,17 @@ export function Writing({
           rows={4}
           value={draft.words}
           maxLength={MAX_WORDS}
+          readOnly={saving}
           onChange={(event) => {
             onWords(event.target.value);
           }}
         />
       </Field>
       <div className="mf-snag-actions">
-        <Button type="submit" variant="primary" disabled={busy}>
-          {busy ? "Saving…" : "Save"}
+        <Button type="submit" variant="primary" disabled={saving}>
+          {saving ? "Saving…" : "Save"}
         </Button>
-        <Button onClick={onDone} disabled={busy}>
+        <Button onClick={onDone} disabled={saving}>
           Cancel
         </Button>
       </div>

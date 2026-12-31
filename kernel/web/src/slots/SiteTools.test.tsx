@@ -6,12 +6,22 @@ import { defineModule, defineSite } from "../modules";
 
 const KEY = "snags.snag.manage";
 
-const load = vi.fn(() => Promise.resolve({ default: () => <button type="button">The tool</button> }));
-const snags = defineModule({
-  id: "snags",
-  routes: { public: [{ path: "/snags", lazy: () => Promise.resolve({ default: () => <h1>A page</h1> }) }], member: [], admin: [] },
-  slots: { "site.tools": [{ id: "flag", lazy: load, permission: KEY }] },
-});
+/** The module and what loads its tool, both new: a loader once asked keeps what it gave. */
+function make() {
+  const load = vi.fn(() => Promise.resolve({ default: () => <button type="button">The tool</button> }));
+  const snags = defineModule({
+    id: "snags",
+    routes: { public: [{ path: "/snags", lazy: () => Promise.resolve({ default: () => <h1>A page</h1> }) }], member: [], admin: [] },
+    slots: { "site.tools": [{ id: "flag", lazy: load, permission: KEY }] },
+  });
+  return { load, snags };
+}
+/** Neither asked for nor drawn, once what's asked for has had its turn. */
+async function without(load: () => unknown): Promise<void> {
+  await new Promise((settled) => setTimeout(settled));
+  expect(load).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "The tool" })).toBeNull();
+}
 const staff = testUser({ roles: ["member", "editor"], permissions: [KEY], second_factor: true });
 
 /** A site whose own header and footer draw none of the slots. */
@@ -23,6 +33,7 @@ const bare = defineSite({
 
 describe("SiteTools", () => {
   it("is drawn over the site's pages for someone who holds its permission, whatever the site's own header and footer", async () => {
+    const { snags } = make();
     renderApp({ path: "/snags", modules: [snags], session: staff, sitePages: bare });
     const tool = await screen.findByRole("button", { name: "The tool" });
     expect(await screen.findByRole("heading", { name: "A page" })).toBeInTheDocument();
@@ -35,23 +46,25 @@ describe("SiteTools", () => {
     ["a member", testUser()],
     ["staff without it", testUser({ roles: ["member", "editor"], permissions: ["blog.post.write"], second_factor: true })],
   ])("is never even loaded for %s", async (_, session) => {
-    load.mockClear();
+    const { load, snags } = make();
     renderApp({ path: "/snags", modules: [snags], session });
     expect(await screen.findByRole("heading", { name: "A page" })).toBeInTheDocument();
-    expect(load).not.toHaveBeenCalled();
+    await without(load);
   });
 
   it("isn't drawn while its module is off, in the admin, or on the sign-in pages", async () => {
-    load.mockClear();
+    const { load, snags } = make();
     const off = renderApp({ path: "/", modules: [snags], on: [], session: staff });
     await screen.findByRole("main");
+    await without(load);
     off.unmount();
     const admin = renderApp({ path: "/admin/none", modules: [snags], session: staff });
     await screen.findByRole("navigation", { name: "Admin" });
+    await without(load);
     admin.unmount();
-    renderApp({ path: "/auth/forgot", modules: [snags], session: staff });
-    await screen.findByRole("main");
-    expect(load).not.toHaveBeenCalled();
+    renderApp({ path: "/forgot-password", modules: [snags], session: staff });
+    await screen.findByRole("heading", { name: "Reset password" });
+    await without(load);
   });
 
   it("leaves the page as it was when it fails", async () => {
@@ -74,7 +87,7 @@ describe("SiteTools", () => {
         ],
       },
     });
-    renderApp({ path: "/snags", modules: [broken, snags], session: staff });
+    renderApp({ path: "/snags", modules: [broken, make().snags], session: staff });
     expect(await screen.findByRole("heading", { name: "A page" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "The tool" })).toBeInTheDocument();
     await waitFor(() => {
@@ -85,7 +98,7 @@ describe("SiteTools", () => {
   });
 
   it("must say who it's for", () => {
-    const entry = { id: "flag", lazy: load };
+    const entry = { id: "flag", lazy: make().load };
     const define = (given: object) => () => defineModule({ id: "loose", routes: { public: [], member: [], admin: [] }, slots: { "site.tools": [given as never] } });
     expect(define(entry)).toThrow("loose's site.tools entry flag must name the permission it takes");
     expect(define({ ...entry, permission: "" })).toThrow("must name the permission it takes");

@@ -23,6 +23,7 @@ export function Pointing({ onPick, onWhole, onStop }: { onPick: (element: Elemen
   const [said, setSaid] = useState("");
   const [up, setUp] = useState(false);
   const glass = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const mouse = useRef<{ x: number; y: number } | null>(null);
   const how = useId();
 
@@ -34,21 +35,29 @@ export function Pointing({ onPick, onWhole, onStop }: { onPick: (element: Elemen
     stop.current = onStop;
   });
   useEffect(() => {
-    // Wherever the focus is, and before the page hears it.
-    const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+    // Wherever the focus is, and before the page hears it: Escape stops, and Tab goes round the
+    // glass and the bar's buttons, so a link on the page is never reached, to be followed.
+    const pressed = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" && event.key !== "Tab") return;
       event.preventDefault();
       event.stopPropagation();
-      stop.current();
+      if (event.key === "Escape") {
+        stop.current();
+        return;
+      }
+      const stops = [glass.current, ...(bar.current?.querySelectorAll("button") ?? [])];
+      const at = stops.findIndex((each) => each === document.activeElement);
+      const next = event.shiftKey ? (at <= 0 ? stops.length : at) - 1 : (at + 1) % stops.length;
+      stops[next]?.focus({ preventScroll: true });
     };
     // The page moved under a pointer that didn't.
     const moved = () => {
       if (mouse.current) setOver(thingAt(mouse.current.x, mouse.current.y));
     };
-    window.addEventListener("keydown", escape, true);
+    window.addEventListener("keydown", pressed, true);
     window.addEventListener("scroll", moved, { capture: true, passive: true });
     return () => {
-      window.removeEventListener("keydown", escape, true);
+      window.removeEventListener("keydown", pressed, true);
       window.removeEventListener("scroll", moved, { capture: true });
     };
   }, []);
@@ -108,7 +117,7 @@ export function Pointing({ onPick, onWhole, onStop }: { onPick: (element: Elemen
           <Outline element={over} />
         </div>
       ) : null}
-      <div className="mf-snag-bar" data-up={up || undefined}>
+      <div ref={bar} className="mf-snag-bar" data-up={up || undefined}>
         <div className="mf-snag-bar-words">
           <p className="mf-snag-strong" id={how}>
             Press what&apos;s wrong. <span className="mf-snag-keys">Or use the arrow keys and Enter; Escape stops.</span>

@@ -79,9 +79,14 @@ test("what's pressed is picked and never pressed, found again, and seen to be go
   await expect(tool(page).getByText("Player “YouTube player: The spring tour”")).toBeVisible();
   await save(page, "It's the old cut.");
 
-  // By keys: the first thing, then on to the heading.
+  // By keys: the first thing, then on to the heading. Tab stays off the page's own links.
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("application", { name: "Point at what's wrong" })).toBeFocused();
+  const glass = page.getByRole("application", { name: "Point at what's wrong" });
+  await expect(glass).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(tool(page).getByRole("button", { name: "Move this up" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(glass).toBeFocused();
   await page.keyboard.press("Home");
   const over = tool(page).getByRole("status");
   for (let presses = 0; presses < 60 && !(await over.textContent())?.includes("Heading “On tour”"); presses += 1) await page.keyboard.press("ArrowDown");
@@ -115,6 +120,19 @@ test("what's pressed is picked and never pressed, found again, and seen to be go
   await expect(tool(there).getByRole("listitem")).toHaveCount(2);
   await there.close();
 
+  // Taken off in the admin, the focus lands on the list it was in, and a dialog only looked at gives it back.
+  const row = page.getByRole("button", { name: "Change it: It wants a date." });
+  await row.click();
+  await page.getByRole("button", { name: "Take it off the list" }).click();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(row).toBeFocused();
+  await row.click();
+  await page.getByRole("button", { name: "Take it off the list" }).click();
+  await page.getByRole("button", { name: "Take it off", exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^To fix/ })).toBeFocused();
+
   // Nobody else has any of it.
   const visitor = await (await browser.newContext({ baseURL: baseURL ?? "" })).newPage();
   const asked: string[] = [];
@@ -136,6 +154,13 @@ test("a finger picks as it scrolls the page, and the flag can be put away", asyn
   await page.goto(address);
   await flag(page).tap();
   await tool(page).getByRole("button", { name: "Point at it" }).tap();
+  // A drag over the glass scrolls the page under it, and picks nothing.
+  const finger = await context.newCDPSession(page);
+  await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 195, y: 500 }] });
+  for (let y = 490; y >= 300; y -= 10) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y }] });
+  await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await expect(page.getByRole("application", { name: "Point at what's wrong" })).toBeVisible();
   const link = page.getByRole("link", { name: "about the tour" });
   await link.scrollIntoViewIfNeeded();
   const box = await link.boundingBox();
