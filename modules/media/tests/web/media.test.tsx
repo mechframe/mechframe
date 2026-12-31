@@ -3,7 +3,7 @@
  * the picker another module places an image with, and the picture that draws
  * one. Every answer comes from a fetch that answers by method and path.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -337,6 +337,24 @@ describe("a way out of the picker", () => {
     await userEvent.click(screen.getByRole("button", { name: "Back to the library" }));
     await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalledOnce();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  // An image already in the library answers its own upload, alt text and all (CodeRabbit on #381).
+  it("places nothing when an upload lands after it was closed", async () => {
+    let land: (answer: Answer) => void = () => undefined;
+    const landing = new Promise<Answer>((answer) => (land = answer));
+    routed({ [LIST]: { status: 200, body: { items: [DOOR], next_cursor: null, missing_alt: 1 } }, "POST /api/media/admin/images": () => landing });
+    const onPick = vi.fn();
+    const { rerender } = renderWithKernel(<ImagePicker title="Choose" onPick={onPick} onClose={vi.fn()} />, { session: staff });
+    await userEvent.upload(await screen.findByLabelText("Upload an image"), new File([new Uint8Array(64)], "studio.png", { type: "image/png" }));
+    expect(await screen.findByRole("button", { name: "Uploading…" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    rerender(<p>The editor</p>);
+    await act(async () => {
+      land({ status: 200, body: DESCRIBED });
+      await new Promise((done) => setTimeout(done, 50));
+    });
     expect(onPick).not.toHaveBeenCalled();
   });
 

@@ -122,6 +122,17 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     await page.setViewportSize({ width: 601, height: 720 });
     const beside = await boxOf(row.getByRole("button", { name: `Move ${member} up` }), "Move up");
     expect((await boxOf(row.locator(".mf-roster-row-member"), "the name")).y).toBeLessThan(beside.y + beside.height);
+
+    // Small letters picked in the browser: 48rem is 576px then, and the columns a computer has are still
+    // away wherever the name has its own line (CodeRabbit on #381).
+    const browser = await page.context().newCDPSession(page);
+    await browser.send("Page.setFontSizes", { fontSizes: { standard: 12 } });
+    await page.setViewportSize({ width: 590, height: 720 });
+    await page.reload();
+    await expect(row.locator(".mf-roster-row-member")).toBeVisible();
+    expect(await page.evaluate(() => matchMedia("(max-width: 48rem)").matches)).toBe(false);
+    await expect(row.locator(".mf-roster-row-number")).toBeHidden();
+    await expect(page.locator(".mf-roster-head").first()).toBeHidden();
   });
 }
 

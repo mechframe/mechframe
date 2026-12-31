@@ -332,8 +332,10 @@
 }
 
 /* Under 48rem the number, Photo, Account and On the site go, and the heads with them; a row's
-   cells sit 6 px from each other's sides, so a name keeps its room beside Edit. */
-@media (max-width: 48rem) {
+   cells sit 6 px from each other's sides, so a name keeps its room beside Edit. At 600px and under
+   too, where a name has its own line: 48rem is less than that with small letters picked in the
+   browser (CodeRabbit on #381). */
+@media (max-width: 48rem), (max-width: 600px) {
   /* As tall as Move up and Move down beside it, which are a thumb's height on a phone. */
   .mf-roster-row .mf-roster-row-edit {
     min-height: 2.75rem;

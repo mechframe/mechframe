@@ -44,6 +44,16 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
   // question's first button, then back to what it was on.
   const keep = useRef<HTMLButtonElement>(null);
   const was = useRef<HTMLElement | null>(null);
+  // An upload that lands after the picker has gone places nothing: an image already in the library
+  // answers with its alt text, and would be put where nobody chose it (CodeRabbit on #381).
+  const open = useRef(true);
+
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (leaving) {
@@ -69,7 +79,7 @@ export function ImagePicker({ title, onPick, onClose }: ImagePickerProps) {
     try {
       const image = await uploadImage(file);
       await queryClient.invalidateQueries({ queryKey: ["get", LIBRARY] });
-      take(image);
+      if (open.current) take(image);
     } catch (error) {
       setProblem(error instanceof ApiProblem ? error.detail : "The upload didn't go through. Try again.");
     } finally {

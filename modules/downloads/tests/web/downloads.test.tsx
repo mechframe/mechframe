@@ -808,6 +808,19 @@ describe("Marketplace › Downloads", () => {
       expect(asked.some((each) => each.method === "POST" && each.path === "/api/downloads/admin/files")).toBe(false);
     });
 
+    // Past there it's kept whether anyone stays or not, so the button promises nothing else (CodeRabbit on #381).
+    it("has Close, not Cancel, once the bucket has the file", async () => {
+      const keeping = gate();
+      const { dialog, add } = await picked({ [uploads]: whole, [make]: { status: 201, body: file(1) } }, { [make]: keeping.wait });
+      await add();
+      expect(await within(dialog).findByText("Finishing…")).toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: "Cancel" })).toBeNull();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("dialog", { name: "Add a file" })).toBeNull();
+      keeping.open();
+      expect(await screen.findByText(/is in the private files\./)).toBeInTheDocument();
+    });
+
     it("asks again while parts that never came are sent again, and lets go at once when Add a file is dismissed", async () => {
       const missing = problem(409, "kernel.upload_missing", "Part of the file didn't arrive.");
       const links = { status: 200, body: { links: [1, 2].map((number) => ({ number, url: `https://bucket.test/part${String(number)}` })) } };

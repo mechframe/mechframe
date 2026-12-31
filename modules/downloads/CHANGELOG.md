@@ -3,7 +3,7 @@
 ## 0.1.15
 
 - Fixed: in **Add a file**, the chosen file's name sits as close to what's over and under it as the rest of the box. It kept the browser's own space for a paragraph, 16px over and under, on top of the box's 10px.
-- Fixed: **Add a file** has Cancel, beside Add the file. Escape was the only way out of it, and a phone has none. While the file goes up it stops that, as Escape does.
+- Fixed: **Add a file** has Cancel, beside Add the file. Escape was the only way out of it, and a phone has none. While the file goes up it stops that, as Escape does. Once the file is in the bucket it says Close, as the file is kept either way.
 - **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
 - Tests: each seen failing first.
 

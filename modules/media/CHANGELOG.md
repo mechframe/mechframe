@@ -3,6 +3,7 @@
 ## 0.2.24
 
 - Fixed: the picture window every editor opens has **Cancel**, at its end. Escape was the only way out of it, so on a phone it couldn't be left without choosing a picture or reading the page again, which loses what was typed. Whoever is describing a picture goes back to the library first, as before.
+- Fixed: a picture still going up when the window is closed is kept in the library and placed nowhere. One the library already had, with its alt text, was placed all the same.
 - **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
 - Tests: each seen failing first.
 

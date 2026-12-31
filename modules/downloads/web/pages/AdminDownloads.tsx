@@ -361,6 +361,8 @@ function AddFile({ onClose }: { onClose: () => void }) {
   const [waiting, setWaiting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const cancel = useRef<AbortController | null>(null);
+  // The bucket has it: from here it's kept whether anyone stays or not.
+  const finishing = file !== null && sent !== null && sent >= file.size;
 
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
@@ -452,7 +454,7 @@ function AddFile({ onClose }: { onClose: () => void }) {
               {file.name}, {size(file.size)}
             </p>
           ) : null}
-          {file && sent !== null ? <UploadBar doing={`Uploading ${file.name}`} bytes={file.size} sent={sent} waiting={waiting} finishing={sent >= file.size} /> : null}
+          {file && sent !== null ? <UploadBar doing={`Uploading ${file.name}`} bytes={file.size} sent={sent} waiting={waiting} finishing={finishing} /> : null}
         </UploadBox>
         <Field label="Title" hint="What buyers see: Night Drive (video).">
           <Input
@@ -466,7 +468,7 @@ function AddFile({ onClose }: { onClose: () => void }) {
         {problem ? <p role="alert">{problem}</p> : null}
         <div className="mf-downloads-dialog-actions">
           {/* A phone has no Escape, the only other way out. */}
-          <Button onClick={leave}>Cancel</Button>
+          <Button onClick={leave}>{finishing ? "Close" : "Cancel"}</Button>
           <Button type="submit" variant="primary" disabled={sent !== null}>
             Add the file
           </Button>
