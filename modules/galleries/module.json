@@ -18,7 +18,7 @@
   "requires": {
     "kernel": "^0.1.0-dev.15",
     "modules": {
-      "media": ">=0.2.20 <0.3"
+      "media": ">=0.2.22 <0.3"
     }
   },
   "conflicts": [],

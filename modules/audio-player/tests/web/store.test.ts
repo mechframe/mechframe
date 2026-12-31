@@ -10,7 +10,7 @@ import type { Output, OutputEvents, OutputFactory } from "../../web/outputs";
 import { createPlayer, MOVE_ON_AFTER_MS, VOLUME_KEY, type MediaSessionLike } from "../../web/store";
 import type { PlayerItem } from "../../web/types";
 
-type FakeOutput = Output & { events: OutputEvents; loaded: PlayerItem[]; calls: string[]; seeks: number[]; volumes: number[] };
+type FakeOutput = Required<Output> & { events: OutputEvents; loaded: PlayerItem[]; calls: string[]; seeks: number[]; volumes: number[] };
 
 function fakes() {
   const made: Record<"file" | "soundcloud", FakeOutput[]> = { file: [], soundcloud: [] };
@@ -32,6 +32,7 @@ function fakes() {
         seek: (ms) => output.seeks.push(ms),
         volume: (volume) => output.volumes.push(volume),
         stop: () => output.calls.push("stop"),
+        close: () => output.calls.push("close"),
       };
       made[kind].push(output);
       return output;
@@ -334,7 +335,43 @@ describe("SoundCloud", () => {
     player.next();
     expect(player.snapshot()).toMatchObject({ item: other, state: "paused" });
     const calls = outputs.made.soundcloud[0]?.calls.filter((call) => call !== "volume") ?? [];
-    expect(calls).toEqual(["load", "play", "stop"]);
+    expect(calls).toEqual(["load", "play", "stop", "close"]);
+  });
+
+  it("stops and takes SoundCloud's widget off the page once consent goes, and starts over when it's back", () => {
+    const { player, outputs } = setup();
+    player.play([CATALYST], 0, "/");
+    const widget = outputs.made.soundcloud[0];
+    widget?.events.playing();
+    widget?.events.time(42_000, 180_000);
+    player.configure({ mediaGranted: false });
+    expect(player.snapshot()).toMatchObject({ item: CATALYST, state: "paused", position_ms: 0 });
+    player.configure({ mediaGranted: false }); // each part on the page says so: once is enough
+    const calls = () => widget?.calls.filter((call) => call !== "volume");
+    expect(calls()).toEqual(["load", "play", "stop", "close"]);
+    player.configure({ mediaGranted: true });
+    player.toggle();
+    expect(calls()).toEqual(["load", "play", "stop", "close", "load", "play"]);
+  });
+
+  it("leaves a file playing when consent goes, and lets the widget it isn't using go", () => {
+    const { player, outputs, file } = setup();
+    player.play([CATALYST, A], 0, "/");
+    player.next();
+    file().events.playing();
+    player.configure({ mediaGranted: false });
+    expect(player.snapshot()).toMatchObject({ item: A, state: "playing" });
+    expect(outputs.made.soundcloud[0]?.calls.at(-1)).toBe("close");
+  });
+
+  it("lets the widget go with the page that played it, so none is left where no player can hear a no", () => {
+    const { player, outputs } = setup();
+    const leave = player.attach("/");
+    player.play([CATALYST], 0, "/");
+    leave();
+    vi.runAllTimers();
+    expect(player.snapshot().state).toBe("idle");
+    expect(outputs.made.soundcloud[0]?.calls.at(-1)).toBe("close");
   });
 
   it("doesn't load SoundCloud without consent when the queue reaches it on its own (Codex on #149)", () => {

@@ -175,6 +175,19 @@ for (const [name, canvas] of Object.entries(THEMES)) {
       // PY12: a step's mark is the board's 26px square, its border inside.
       expect([markBox.width, markBox.height], `a step's mark, ${at}`).toEqual([26, 26]);
 
+      // On a phone a step's button sits under its words, at their left (the owner, 2026-12-30);
+      // beside them anywhere wider.
+      for (const row of await steps.locator(".mf-payments-step").filter({ has: page.locator(".mf-button") }).all()) {
+        const said = await boxOf(row.locator(".mf-payments-step-words"), "a step's words");
+        const button = await boxOf(row.locator(".mf-button"), "a step's button");
+        if (size.width === 390) {
+          expect(button.y - (said.y + said.height), `words to button, ${at}`).toBeCloseTo(12, 0);
+          expect(button.x, `the button's left, ${at}`).toBeCloseTo(said.x, 0);
+        } else {
+          expect(button.x, `the button beside the words, ${at}`).toBeGreaterThanOrEqual(said.x + said.width);
+        }
+      }
+
       if (size.width === 390) {
         // PY13: stacked, the side column sits 20px under the steps, as the columns are apart.
         const stepsBox = await boxOf(steps, "the steps");

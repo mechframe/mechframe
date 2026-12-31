@@ -38,8 +38,9 @@ export const ROLE_ID = /^[a-z][a-z0-9-]{1,63}$/;
 /** An id from a name: "Beat makers" is "beat-makers". */
 export function idFrom(name: string): string {
   const slug = name
-    .toLowerCase()
     .normalize("NFKD")
+    .replace(/\p{M}/gu, "") // an accent goes and its letter stays: "Éditors" is "editors"
+    .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^[^a-z]+/, "")
     .replace(/-+$/, "")

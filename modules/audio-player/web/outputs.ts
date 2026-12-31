@@ -33,6 +33,8 @@ export type Output = {
   volume: (volume: number) => void;
   /** Stop and let go. */
   stop: () => void;
+  /** Take what it put on the page off it, another site's frame: the next `load` makes a new one. */
+  close?: () => void;
 };
 
 export type OutputFactory = (events: OutputEvents) => Output;
@@ -206,8 +208,14 @@ export const soundcloudOutput: OutputFactory = (events) => {
         const made = api.Widget(frame);
         widget = made;
         const on = api.Widget.Events;
-        made.bind(on.READY, readied);
-        made.bind(on.PLAY, () => {
+        /** Hears the widget only while it's the one in use: a closed one may still say something. */
+        const hear = (event: string, heard: (progress?: { currentPosition?: number }) => void) => {
+          made.bind(event, (progress) => {
+            if (widget === made) heard(progress);
+          });
+        };
+        hear(on.READY, readied);
+        hear(on.PLAY, () => {
           settle();
           hide();
           const load = loads;
@@ -224,26 +232,28 @@ export const soundcloudOutput: OutputFactory = (events) => {
           });
           events.playing();
         });
-        made.bind(on.PAUSE, () => {
+        hear(on.PAUSE, () => {
           if (wanted === "pause") events.paused();
         });
-        made.bind(on.PLAY_PROGRESS, (event) => {
+        hear(on.PLAY_PROGRESS, (event) => {
           events.time(before(sound) + (event?.currentPosition ?? 0), total(), lengths.length > 0 || count === 1);
         });
         // The widget moves itself on to a playlist's next track, and says PLAY.
         // The item ends after its last track, whether or not every length is known.
-        made.bind(on.FINISH, () => {
+        hear(on.FINISH, () => {
           if (sound >= count - 1) events.ended();
         });
-        made.bind(on.ERROR, () => {
+        hear(on.ERROR, () => {
           settle();
           events.failed();
         });
       })
       .catch(() => {
         if (making === url) making = null;
+        // Closed, or another link's by now: nobody's waiting for this one.
+        if (loadedUrl !== url) return;
         // Nothing to reuse: the next load of this link asks for the API again (Codex on #149).
-        if (loadedUrl === url) loadedUrl = null;
+        loadedUrl = null;
         events.failed();
       });
   };
@@ -268,11 +278,14 @@ export const soundcloudOutput: OutputFactory = (events) => {
         return;
       }
       // The same link again loads again too, so it starts from its start (CodeRabbit on #149).
-      widget.load(url, {
+      const asked = widget;
+      asked.load(url, {
         auto_play: false,
         visual: false,
         show_comments: false,
-        callback: readied,
+        callback: () => {
+          if (widget === asked) readied();
+        },
       });
     },
     play: () => {
@@ -313,6 +326,18 @@ export const soundcloudOutput: OutputFactory = (events) => {
       settle();
       hide();
       widget?.pause();
+    },
+    close: () => {
+      wanted = "pause";
+      settle();
+      loads += 1;
+      host?.remove();
+      host = null;
+      frame = null;
+      widget = null;
+      ready = false;
+      loadedUrl = null;
+      making = null;
     },
   };
 };

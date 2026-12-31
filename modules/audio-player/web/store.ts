@@ -235,14 +235,34 @@ export function createPlayer(options: PlayerOptions = {}) {
     }
   }
 
+  /** SoundCloud's frame off the page: while it's there, its site can still be reached. */
+  const closeSoundCloud = () => {
+    outputs.soundcloud?.close?.();
+  };
+
   const stop = () => {
     if (moving) clearTimeout(moving);
     moving = null;
     current?.stop();
+    // No part of the player is left to hear a visitor take their yes back, so its frame goes too.
+    closeSoundCloud();
     current = null;
     loaded = null;
     rewind();
     set({ ...IDLE, volume: now.volume });
+  };
+
+  /** The visitor took their yes back: SoundCloud stops and leaves, and its item waits, unloaded, for a press. */
+  const withdraw = () => {
+    if (now.item && viaSoundCloud(now.item) && loaded !== null) {
+      if (moving) clearTimeout(moving);
+      moving = null;
+      current?.stop();
+      loaded = null;
+      rewind();
+      set({ state: "paused", position_ms: 0 });
+    }
+    closeSoundCloud();
   };
 
   const checkViews = () => {
@@ -284,7 +304,10 @@ export function createPlayer(options: PlayerOptions = {}) {
     configure(next: Partial<PlayerSettings> & { mediaGranted?: boolean }) {
       const { mediaGranted: granted, ...rest } = next;
       settings = { ...settings, ...rest };
-      if (granted !== undefined) mediaGranted = granted;
+      if (granted === undefined) return;
+      const withdrawn = mediaGranted && !granted;
+      mediaGranted = granted;
+      if (withdrawn) withdraw();
     },
     /** A part of `page` that shows or plays the player: while one is left, it may keep playing. */
     attach(page: string): () => void {

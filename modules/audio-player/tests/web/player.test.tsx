@@ -61,6 +61,7 @@ function testPlayer() {
         seek: (ms) => output.seeks.push(ms),
         volume: () => output.calls.push("volume"),
         stop: () => output.calls.push("stop"),
+        close: () => output.calls.push("close"),
       };
       made[kind].push(output);
       return output;
@@ -183,7 +184,7 @@ describe("the bar", () => {
     expect(made.soundcloud[0]?.calls.filter((call) => call !== "volume")).toEqual(["load", "play"]);
   });
 
-  it("doesn't grant media again when Pause is pressed after it was withdrawn (CodeRabbit on #149)", async () => {
+  it("stops when media is withdrawn while it plays, and only a press of Play grants it again", async () => {
     routed(SETTINGS);
     const { player, made } = testPlayer();
     function Withdraw() {
@@ -207,9 +208,10 @@ describe("the bar", () => {
     });
     await userEvent.click(screen.getByRole("button", { name: "Withdraw media" }));
     expect(document.cookie).not.toContain(`${CONSENT_COOKIE}=media`);
-    await userEvent.click(screen.getByRole("button", { name: "Pause Catalyst" }));
     expect(player.snapshot().state).toBe("paused");
-    expect(document.cookie).not.toContain(`${CONSENT_COOKIE}=media`);
+    expect(made.soundcloud[0]?.calls.at(-1)).toBe("close");
+    await userEvent.click(screen.getByRole("button", { name: "Play Catalyst" }));
+    expect(document.cookie).toContain(`${CONSENT_COOKIE}=media`);
   });
 
   it("says when a track can't play", async () => {

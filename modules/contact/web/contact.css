@@ -192,6 +192,12 @@
   gap: 0.5rem;
 }
 
+/* A long address breaks inside the card, never past it. */
+.mf-contact-from {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .mf-contact-news-pill {
   color: var(--mf-color-text);
 }

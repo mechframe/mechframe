@@ -13,7 +13,7 @@ import { renderApp } from "@/kernel/testing";
 import { agreementName, amountFrom, amountText, filesOf, keyFrom, lawyerMarks, money, priceOf, sizeOf } from "../../web/admin";
 import { needs } from "../../web/components/PricesField";
 import { reasonsFor, titleFor } from "../../web/components/StoreNotes";
-import { MAX_MAKERS, MAX_MOODS, blank, body, created, formOf, moodsFrom, problems, type Form } from "../../web/editing";
+import { MAX_MAKERS, MAX_MOODS, blank, body, created, formOf, moodsFrom, problems, slugFor, type Form } from "../../web/editing";
 import licensing from "../../web/module.web";
 import { stopUploads } from "../../web/uploads";
 import { B, U, artist, beat, calls, held, json, owner, problem, routed, store, type Answer } from "./support";
@@ -46,6 +46,8 @@ describe("the words", () => {
     expect(priceOf({ price: 49900, per_work: true }, "usd")).toBe("Set per beat, from $499.00");
     expect(agreementName("film_and-tv")).toBe("Film and tv");
     expect([keyFrom("Premium Plus"), keyFrom("2 Tracks"), keyFrom("Édition"), keyFrom("99")]).toEqual(["premium-plus", "tracks", "edition", ""]);
+    // Marks past the common ones go too, as the server drops them.
+    expect([keyFrom("Pre\u1dc4mium"), slugFor("Ga\u20d7ther a\u1dc4round")]).toEqual(["premium", "gather-around"]);
     expect(lawyerMarks("One [LAWYER: the term.] two [ lawyer : ] three")).toEqual(["the term.", "Words to write"]);
   });
 

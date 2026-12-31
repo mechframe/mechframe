@@ -246,6 +246,21 @@ for (const [name, canvas] of Object.entries(THEMES)) {
     }
   });
 
+  test(`How products are handled keeps its line inside its box on a small phone (${name})`, async ({ page }) => {
+    const owner = await makeUser(page.request, "shop-small", { totp: true, roles: ["member", "owner"] });
+    await standIns(page);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await signInTo(page, owner, "/admin/shop/products");
+    await theme(page, name, canvas);
+    const details = page.locator(".mf-shop-handled > details.mf-accordion");
+    const box = await boxOf(details, "the details");
+    const line = await boxOf(details.locator(".mf-accordion-meta"), "the summary's line");
+    const chevron = await boxOf(details.locator(".mf-accordion-chevron"), "the chevron");
+    expect(line.x + line.width).toBeLessThanOrEqual(chevron.x);
+    expect(chevron.x + chevron.width).toBeLessThanOrEqual(box.x + box.width - 18);
+    expect(await details.locator(".mf-accordion-meta").evaluate((found) => found.scrollWidth - found.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
   test(`Orders measures as VM Website's AdminOrders board (${name})`, async ({ page }) => {
     const owner = await makeUser(page.request, "shop-boards", { totp: true, roles: ["member", "owner"] });
     await standIns(page);

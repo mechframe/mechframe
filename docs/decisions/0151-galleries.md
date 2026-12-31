@@ -6,7 +6,7 @@
   - After a show, a job or an open day there are eighty photos on a phone. `media` takes them one at a time, and `portfolio` gives each picture a page, an artist and words of its own.
   - Every editor so far has one Save over one `version`. Eighty uploads behind one Save would be eighty lost with a closed tab, and a `version` moved by each upload would refuse the title typed meanwhile.
 - **Decision:**
-  1. **An album points at the library's images and stores no file.** Each goes through media's own upload, one request a file, so its limits, its cleaning and "Used in" are media's. media 0.2.20 gives other modules that upload, its limits and an image's alt text in its `public.ts`, and `use_all` in its `public.py`.
+  1. **An album points at the library's images and stores no file.** Each goes through media's own upload, one request a file, so its limits, its cleaning and "Used in" are media's. media 0.2.22 gives other modules that upload, its limits and an image's alt text in its `public.ts`, and `use_all` in its `public.py`.
   2. **The photos are saved as they're changed, the words with Save.** A change to the photos asks for itself ("these, before that one") under the album's row lock and takes no `version`, nor moves it. Two people adding at once both succeed. It keeps a version for History all the same.
   3. **Files land in the order of their names,** two going up at a time: the browser holds each until those before it are in, and passes over one that's refused.
   4. **The uploads live outside the page,** in the module's own store, so going to another admin page doesn't stop them (the owner's rule for videos, 2026-12-24).

@@ -3,7 +3,7 @@ feature: The galleries module, photo albums by event: many photos uploaded at on
 status: built on its recommended answers (§8), each easy to change before a site counts on it
 approved: the module, by the owner, 2026-12-29 (rated Must) and 2026-12-30 ("get as much done on MechFrame itself"); the calls in §8 are this contract's own
 plan: `docs/plans/module-roadmap.md`, wave 2b, brought forward
-pr: one, its number read from GitHub after the push; decision 0151; migration `galleries_0001`; media 0.2.20, which it needs; no change to SPEC or the kernel
+pr: one, its number read from GitHub after the push; decision 0151; migration `galleries_0001`; media 0.2.22, which it needs; no change to SPEC or the kernel
 ---
 
 # Contract: `galleries`
@@ -19,14 +19,14 @@ After a show, a job or an open day there are eighty photos on a phone or a camer
 
 ## 2. Interfaces
 
-### media 0.2.20 (in the same PR, first)
+### media 0.2.22 (in the same PR, first)
 
-Nothing changes for a site that has media and not galleries, but for one fault noted when 0.2.19 landed: the image picker's form stayed showing behind "Your alt text isn't saved. Leave it?".
+Nothing changes for a site that has media and not galleries.
 
 - **Web**, `@/modules/media/public`: `uploadImage(file)` (one file through the library's own upload, the tab held until it answers), `imageTooLarge(file)`, `IMAGE_ACCEPT`, `useImage(id)`, `describeImage(image, { alt, decorative })` and `IMAGE_LIBRARY` (where the library's list is read, to have it read again), so a module that takes many files draws its own list and leaves the library's rules where they are.
 - **Backend**, `media.public.use_all(db, image_ids, owner=, label=, link=)`: `use` for many images in one statement.
 
-### galleries 0.1.0 (requires the kernel and `media >=0.2.20`; decision 0151)
+### galleries 0.1.0 (requires the kernel and `media >=0.2.22`; decision 0151)
 
 **An album** (content type `galleries.album`, "Photo album"):
 
@@ -91,7 +91,7 @@ Branch `galleries`, migration `galleries_0001`. `galleries_album`: the fields ab
 
 ## 4. Files
 
-`modules/media/` (0.2.20); `modules/galleries/` whole; decision 0151; `portfolio`'s (0.1.9) and the guide's lines on when to use which; the generated files. SPEC and the kernel don't change.
+`modules/media/` (0.2.22); `modules/galleries/` whole; decision 0151; `portfolio`'s (0.1.11) and the guide's lines on when to use which; the generated files. SPEC and the kernel don't change.
 
 ## 5. Out of scope
 

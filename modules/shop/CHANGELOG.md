@@ -1,5 +1,12 @@
 # Changelog: shop
 
+## 0.1.15
+
+- Fixed: a product's Pictures card says Pictures once. Under the card's title stood the same word again; it's there for screen readers alone now, as the name of the group.
+- Fixed: a rarer accent mark in a product's or a category's name goes from its address and its letter stays, as the server does it. Such a mark cut the word in two with a hyphen.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: each seen failing first.
+
 ## 0.1.14
 
 - Fixed: a product's tags past the twentieth were dropped without a word, and "Saved." was said. The box says how many to take off now, and nothing is saved until they are.

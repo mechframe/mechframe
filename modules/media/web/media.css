@@ -207,7 +207,7 @@ textarea.mf-input.mf-media-alt {
   gap: 0.75rem;
 }
 
-/* The picker's form waits, out of sight, while "Your alt text isn't saved" asks. */
+/* The picker's form is away while its question is asked: `grid` beat the browser's own `hidden`. */
 .mf-media-describe[hidden] {
   display: none;
 }

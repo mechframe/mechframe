@@ -25,7 +25,8 @@ export function PicturesField({ pictures, onChange, error }: { pictures: readonl
   const [picking, setPicking] = useState(false);
   return (
     <fieldset className="mf-shop-pictures">
-      <legend className="mf-shop-legend">Pictures</legend>
+      {/* The card's title says it to the eye; the group keeps its name for a screen reader. */}
+      <legend className="mf-visually-hidden">Pictures</legend>
       <p className="mf-shop-hint">The first is the product&rsquo;s card in the shop and on Stripe&rsquo;s page.</p>
       {error ? <p className="mf-field-error">{error}</p> : null}
       {pictures.length ? (
