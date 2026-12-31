@@ -10,13 +10,17 @@
  * Its Invites tab is a page of its own (`./Invites`, decision 0099), which
  * hands over an address to look for when that address has an account.
  *
- * Left off, not faked: Export, the Staff and Members chips (the list has no
- * filter by role), the reminders (no route sends one), and suspending and
+ * `?show=unconfirmed`, where the notice's "See who" leads (`./PeopleNotices`),
+ * lists only the people who never confirmed their email, under a line that
+ * says so and leads back to everyone.
+ *
+ * Left off, not faked: Export (the owner, 2026-12-30: not wanted), the Staff
+ * and Members chips (the list has no filter by role), and suspending and
  * restoring from here.
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState, type SubmitEvent } from "react";
-import { useLocation } from "react-router";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { ApiProblem, api } from "../api/client";
 import type { components } from "../api/schema";
@@ -32,6 +36,7 @@ import { Pill, type Tone } from "../ui/Pill";
 import { Table, type Column } from "../ui/Table";
 import { useToast } from "../ui/Toast";
 import { Day } from "../ui/Day";
+import { UNCONFIRMED } from "./PeopleNotices";
 import { PeoplePage, useCanAssign } from "./PeoplePage";
 import { MEMBER, roleName, useHeld, useRoles, whyNotGrant, whyNotRename, type RoleView } from "./roleAccess";
 
@@ -245,11 +250,15 @@ export default function People() {
   const roles = useRoles();
   const [open, setOpen] = useState<Person | null>(null);
   const canAssign = useCanAssign();
+  const [params] = useSearchParams();
+  const unconfirmed = params.get("show") === UNCONFIRMED.search;
+  const navigate = useNavigate();
+  const search = useRef<HTMLInputElement>(null);
   const pages = useInfiniteQuery({
-    queryKey: ["get", "/api/auth/admin/users", "pages", q],
+    queryKey: ["get", "/api/auth/admin/users", "pages", q, unconfirmed],
     initialPageParam: "",
     queryFn: async ({ pageParam }) => {
-      const query = { ...(q ? { q } : {}), ...(pageParam ? { cursor: pageParam } : {}) };
+      const query = { ...(q ? { q } : {}), ...(unconfirmed ? { unconfirmed } : {}), ...(pageParam ? { cursor: pageParam } : {}) };
       const { data } = await api.GET("/api/auth/admin/users", { params: { query } });
       if (!data) throw ApiProblem.unreachable();
       return data;
@@ -258,6 +267,9 @@ export default function People() {
   });
   const people = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const known = roles.data?.roles;
+  const whom = unconfirmed ? "People who haven't confirmed their email" : "People";
+  const caption = q ? `${whom}${unconfirmed ? "," : ""} whose name or email holds "${q}", newest first` : `${whom}, newest first`;
+  const nobody = q ? "No one's name or email holds that." : unconfirmed ? "Everyone has confirmed their email." : "No one has an account yet.";
 
   const columns: Column<Person>[] = [
     {
@@ -334,6 +346,7 @@ export default function People() {
       <div className="mf-people-search">
         <Field label="Search by name or email" id={searchId}>
           <Input
+            ref={search}
             id={searchId}
             type="search"
             value={typed}
@@ -343,6 +356,21 @@ export default function People() {
           />
         </Field>
       </div>
+      {unconfirmed ? (
+        <div id={UNCONFIRMED.place} className="mf-people-only">
+          <p>Showing only people who haven't confirmed their email.</p>
+          <Button
+            size="small"
+            onClick={() => {
+              // The button goes with the line, so the focus is moved first.
+              search.current?.focus();
+              void navigate("/admin/people");
+            }}
+          >
+            Show everyone
+          </Button>
+        </div>
+      ) : null}
       {roles.error ? (
         // The list still shows; Open waits for the roles (CodeRabbit on #85).
         <LoadError what="The roles" error={roles.error} onRetry={() => void roles.refetch()} inline />
@@ -352,12 +380,12 @@ export default function People() {
       ) : pages.isPending ? null : (
         <Card flush>
           <Table
-            caption={q ? `People whose name or email holds "${q}", newest first` : "People, newest first"}
+            caption={caption}
             captionHidden
             columns={columns}
             rows={people}
             rowKey={(person) => person.id}
-            empty={<p className="mf-needs-clear">{q ? "No one's name or email holds that." : "No one has an account yet."}</p>}
+            empty={<p className="mf-needs-clear">{nobody}</p>}
           />
           {pages.isFetchNextPageError ? (
             <LoadError what="The next people" error={pages.error} onRetry={() => void pages.fetchNextPage()} />

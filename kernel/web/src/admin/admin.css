@@ -647,6 +647,40 @@
 
   /* --- People (K4.7) ---------------------------------------------------- */
 
+  /* What people still have to finish, over the tabs: the notices 12px apart, as the
+     owner picked them (2026-12-30). */
+  .mf-people-notices {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0 0 1.5rem;
+  }
+
+  /* Who'd be emailed: each by name, the address under it. */
+  .mf-reminder-list {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mf-reminder-list .mf-people-email {
+    overflow-wrap: anywhere;
+  }
+
+  /* The list shows only some: what it shows, and the way back to everyone. */
+  .mf-people-only {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin: 0 0 1rem;
+  }
+
+  .mf-people-only p {
+    margin: 0;
+  }
+
   .mf-people-search {
     max-width: 24rem;
     margin: 0 0 1rem;

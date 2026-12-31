@@ -58,6 +58,7 @@ function listed(items: Invite[], next: string | null = null): Answer {
 const BASE = {
   "GET /api/kernel/notifications": { status: 200, body: { items: [], next_cursor: null, unread: 0 } },
   "GET /api/auth/admin/roles": { status: 200, body: { roles: ROLES, permissions: [] } },
+  "GET /api/auth/admin/unfinished": { status: 200, body: { second_factor: { count: 0, people: [] }, unconfirmed: { count: 0, removed_after_days: 7 } } },
   "GET /api/auth/admin/invites": listed([A1, B2, C3, D4]),
 };
 const SEND = "POST /api/auth/admin/invites";

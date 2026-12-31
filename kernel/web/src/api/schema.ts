@@ -2071,6 +2071,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/admin/unfinished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Unfinished
+         * @description Who the People page's notices are about: the staff to remind first, then
+         *     those reminded in the last day, the newest account first.
+         */
+        get: operations["read_unfinished_api_auth_admin_unfinished_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/admin/unfinished/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remind
+         * @description Emails each person named who still needs a second factor and wasn't
+         *     reminded in the last day.
+         */
+        post: operations["remind_api_auth_admin_unfinished_remind_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/oauth/providers": {
         parameters: {
             query?: never;
@@ -3102,6 +3144,33 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * NeedsFactor
+         * @description Someone on the staff without a second factor, their last reminder, and
+         *     whether another may go to them now (one a day).
+         */
+        NeedsFactor: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string | null;
+            /** Reminded At */
+            reminded_at: string | null;
+            /** Due */
+            due: boolean;
+        };
+        /** NeedsFactors */
+        NeedsFactors: {
+            /** Count */
+            count: number;
+            /** People */
+            people: components["schemas"]["NeedsFactor"][];
+        };
         /** NewInvite */
         NewInvite: {
             /** Email */
@@ -3452,6 +3521,22 @@ export interface components {
             name: string;
             /** Id */
             id?: string | null;
+        };
+        /**
+         * Remind
+         * @description `{people: [ids]}`: the people the notice named, 1 to 50 of them.
+         */
+        Remind: {
+            /** People */
+            people: string[];
+        };
+        /**
+         * Reminded
+         * @description How many of the people named were emailed.
+         */
+        Reminded: {
+            /** Reminded */
+            reminded: number;
         };
         /**
          * Report
@@ -4168,10 +4253,25 @@ export interface components {
             /** By */
             by: string | null;
         };
+        /** Unconfirmed */
+        Unconfirmed: {
+            /** Count */
+            count: number;
+            /** Removed After Days */
+            removed_after_days: number;
+        };
         /** UndoLink */
         UndoLink: {
             /** Token */
             token: string;
+        };
+        /**
+         * Unfinished
+         * @description What the People page's notices are about (`kernel.auth.unfinished`).
+         */
+        Unfinished: {
+            second_factor: components["schemas"]["NeedsFactors"];
+            unconfirmed: components["schemas"]["Unconfirmed"];
         };
         /**
          * UnsubscribeLink
@@ -8573,6 +8673,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
+                unconfirmed?: boolean;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -8787,6 +8888,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_unfinished_api_auth_admin_unfinished_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unfinished"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remind_api_auth_admin_unfinished_remind_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Remind"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminded"];
+                };
             };
             /** @description What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected` */
             422: {
