@@ -24,7 +24,8 @@ granted the way in opens, and `require_access`, the route dependency for it.
 `people` (decision 0105): accounts and roles as a module may read them.
 Hook 13 (decision 0126): `recovery`, what makes a database restored from a
 copy safe to start the site on. Hook 15 (decision 0134): `revisions`, every save
-of what staff write, and a trash for what they delete.
+of what staff write, and a trash for what they delete. `outside` (decision 0150):
+asking an address a person typed, and only when it's on the public internet.
 """
 
 from kernel import (
@@ -41,6 +42,7 @@ from kernel import (
     lifecycle,
     moderation,
     notifications,
+    outside,
     people,
     privacy,
     recovery,
@@ -111,6 +113,7 @@ __all__ = [
     "notifications",
     "one_row_only",
     "optional_user",
+    "outside",
     "people",
     "privacy",
     "public",

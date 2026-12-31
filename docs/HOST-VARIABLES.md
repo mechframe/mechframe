@@ -412,6 +412,12 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
 
+### `link-check` 0.1.0 (experimental)
+
+Finds the site's dead links, missing pictures and videos or songs that stopped playing, and the pages they're on.
+
+No host variables of its own.
+
 ### `mail-log` 0.1.1 (experimental)
 
 Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.

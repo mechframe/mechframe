@@ -68,5 +68,6 @@ The five tools that write answer with a plan first and write only when called ag
 | A profile per member or artist | `roster` | `pages` |
 | The dishes a site makes, with their allergens and versions, the recipe kept secret | `dishes` | `portfolio` |
 | How every page looks on Google and when it's shared, and what's missing | `seo` | |
+| Links that go nowhere, pictures that won't load, videos and songs that stopped playing | `link-check` | |
 
 Accounts are a cost: add member sign-up only when a picked module needs it.

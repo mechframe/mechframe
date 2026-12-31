@@ -226,6 +226,11 @@ ADDED: dict[str, dict[str, str | Callable[[str], bool]]] = {
         ),
         "decision 0149, a picture made for a page": r"\bserver_copy\.Pictures?\b",
     },
+    "0.1.0-dev.20": {
+        "decision 0150, asking an address a person typed": (
+            r"\boutside\.(client|use|Refused|NoSuchHost|is_public)\b"
+        ),
+    },
 }
 #: The build before each, which the module's range must refuse.
 BEFORE = {
@@ -244,6 +249,7 @@ BEFORE = {
     "0.1.0-dev.16": "0.1.0-dev.15",
     "0.1.0-dev.18": "0.1.0-dev.17",
     "0.1.0-dev.19": "0.1.0-dev.18",
+    "0.1.0-dev.20": "0.1.0-dev.19",
 }
 
 

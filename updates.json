@@ -316,6 +316,12 @@
       "version": "0.1.5",
       "touches": [],
       "says": "A beat's suggested address, and a license's key, keep a letter whose accent goes. Nothing about selling changes."
+    },
+    {
+      "id": "2026-12-30-kernel-asks-outside",
+      "module": "kernel",
+      "touches": [],
+      "says": "A module that asks other sites about an address someone typed has a guard that keeps it off the host's private network. Only the new link check module uses it, so nothing changes here."
     }
   ]
 }

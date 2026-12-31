@@ -482,6 +482,12 @@ _SEED = [
     "INSERT INTO seo_picture (id, path, storage_key, says, colours, by_rule, made_at, seen_at) "
     "VALUES (gen_random_uuid(), '/about', 'seo/a.png', 'About', '{}', false, now(), now())",
     "INSERT INTO seo_look (id, looked_at) VALUES (gen_random_uuid(), now())",
+    "INSERT INTO link_check_link (id, address, inside, state, why, since) VALUES "
+    "('00000000-0000-0000-0000-0000000000d1', 'https://mill.example/', false, 'broken', 'gone', "
+    "now())",
+    "INSERT INTO link_check_use (link_id, path, kind, says, page_title, owner_name) VALUES "
+    "('00000000-0000-0000-0000-0000000000d1', '/about', 'link', 'the mill', 'About', 'site')",
+    "INSERT INTO link_check_look (id, looked_at) VALUES (gen_random_uuid(), now())",
 ]
 
 
