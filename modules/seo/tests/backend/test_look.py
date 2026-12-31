@@ -235,6 +235,8 @@ async def test_something_gone_live_is_looked_at_a_minute_later(site: Site) -> No
         await db.commit()
     await site.work()
     assert await site.pages() == []
+    # Nobody waits on it meanwhile: staff may still ask for one now.
+    assert not (await site.site())["looked"]["running"]
     clock.advance(61)
     try:
         await site.work()

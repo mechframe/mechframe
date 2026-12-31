@@ -73,11 +73,11 @@ const SITE: Site = {
 async function fits(page: Page): Promise<void> {
   const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await over()).toBe(0);
-  // And with the letters as far apart as WCAG 1.4.12 lets a reader set them, which is also
-  // wider than any machine's own face draws them.
+  // And with the letters as far apart as WCAG 1.4.12 lets a reader set them, in the widest
+  // face a machine draws them in: GitHub's, which isn't this one's.
   await page.evaluate(() => {
     const wider = new CSSStyleSheet();
-    wider.replaceSync("* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }");
+    wider.replaceSync("* { font-family: 'DejaVu Sans' !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }");
     document.adoptedStyleSheets = [wider];
   });
   expect(await over(), "with wider letters").toBe(0);
@@ -102,13 +102,13 @@ test("staff look at the site as it is, and make a page its picture", async ({ pa
   expect(ran.status(), await ran.text()).toBe(204);
 
   const box = page.getByRole("searchbox", { name: "Search by title or address" });
-  await box.fill("/blog");
+  await box.fill("/contact");
   await box.press("Enter");
   const table = page.getByRole("table", { name: /^The site's pages/ });
-  const blog = table.getByRole("row").filter({ has: page.getByText("/blog", { exact: true }) });
-  await expect(blog).toHaveCount(1, { timeout: 20_000 });
-  await blog.getByRole("button", { name: /^See how it looks/ }).press("Enter");
-  const dialog = page.getByRole("dialog", { name: /Blog/ });
+  const row = table.getByRole("row").filter({ has: page.getByText("/contact", { exact: true }) });
+  await expect(row).toHaveCount(1, { timeout: 20_000 });
+  await row.getByRole("button", { name: /^See how it looks/ }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: /Contact/ });
   await expect(dialog.getByText("On Google, about like this")).toBeVisible();
 
   await dialog.getByRole("button", { name: "Make a picture" }).click();
@@ -117,14 +117,14 @@ test("staff look at the site as it is, and make a page its picture", async ({ pa
   expect(made).toMatch(/\/seo\/[0-9a-f]{32}\.png$/);
   const kept = await request.get(made ?? "");
   expect(kept.headers()["content-type"]).toBe("image/png");
-  expect(await (await request.get("/blog")).text()).toContain(`<meta property="og:image" content="${made ?? ""}" data-made`);
+  expect(await (await request.get("/contact")).text()).toContain(`<meta property="og:image" content="${made ?? ""}" data-made`);
 
   await dialog.getByRole("button", { name: "Take the picture off" }).click();
   await expect(dialog.getByText("It's off. Links already shared may show it a while longer.")).toBeVisible();
-  expect(await (await request.get("/blog")).text()).not.toContain("data-made");
+  expect(await (await request.get("/contact")).text()).not.toContain("data-made");
   // Escape closes it, and the focus goes back to the row it was opened from.
   await page.keyboard.press("Escape");
-  await expect(blog.getByRole("button", { name: /^See how it looks/ })).toBeFocused();
+  await expect(row.getByRole("button", { name: /^See how it looks/ })).toBeFocused();
 });
 
 for (const [name, canvas] of Object.entries(THEMES)) {

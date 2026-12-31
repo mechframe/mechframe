@@ -91,11 +91,13 @@ async def _alone(db: AsyncSession) -> SeoLook:
 
 async def ask(db: AsyncSession, *, soon: bool = False) -> None:
     """Asks for a look, now or in a minute, in the caller's transaction. While one
-    is already waiting it's that one; while one is going on, another follows it."""
-    row = await _alone(db)
-    row.asked_at = clock.now()
+    is already waiting it's that one; while one is going on, another follows it.
+    One a minute off isn't said to be running: staff may still ask for theirs."""
+    row, now = await _alone(db), clock.now()
+    if not soon or _running(row, now):
+        row.asked_at = now
     if soon:
-        await jobs.enqueue(db, LOOK, key="soon", run_at=row.asked_at + SOON)
+        await jobs.enqueue(db, LOOK, key="soon", run_at=now + SOON)
     else:
         await jobs.enqueue(db, LOOK, key="asked")
 
