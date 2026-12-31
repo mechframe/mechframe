@@ -183,6 +183,35 @@ describe("the people list", () => {
     expect(show.getAllByRole("button").map((chip) => chip.textContent)).toEqual(["All", "Staff", "Members"]);
   });
 
+  it("waits for the roles again when its address asks for one and they can't be read (CodeRabbit on #372)", async () => {
+    // It said All was pressed, and showed everyone, under an address that asks for a role.
+    let up = false;
+    const { sent } = routedFetch({
+      ...BASE,
+      "GET /api/auth/admin/roles": () => (up ? BASE["GET /api/auth/admin/roles"] : problem(500, "kernel.internal_error")),
+      "GET /api/auth/admin/users": page([ANN]),
+    });
+    const asked = () => sent.filter((request) => request.url.includes("/api/auth/admin/users")).map((r) => new URL(r.url).search);
+    renderApp({ path: "/admin/people?who=role.jobs-crew", session: admin });
+    expect(await screen.findByText("The roles couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(asked()).toEqual([]);
+    up = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("table", { name: "People with the role Jobs crew, newest first" });
+    expect(screen.getByRole("button", { name: "Jobs crew" })).toHaveAttribute("aria-pressed", "true");
+    expect(asked()).toEqual(["?role=jobs-crew"]);
+  });
+
+  it("still shows everyone on asking when the roles can't be read", async () => {
+    routedFetch({ ...BASE, "GET /api/auth/admin/roles": problem(500, "kernel.internal_error"), "GET /api/auth/admin/users": page([ANN]) });
+    renderApp({ path: "/admin/people?who=role.jobs-crew", session: admin });
+    await userEvent.click(await screen.findByRole("button", { name: "All" }));
+    expect(await screen.findByRole("table", { name: "People, newest first" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("puts the focus on the search when a role saved takes the person off the list", async () => {
     let staff = true;
     routedFetch({

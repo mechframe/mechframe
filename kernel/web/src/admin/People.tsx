@@ -296,8 +296,9 @@ export default function People() {
   const known = roles.data?.roles;
   const choices = [ALL, STAFF, ...(known ?? []).filter((role) => !role.builtin).map(holding), MEMBERS];
   const who = params.get("who") ?? "";
-  // Everyone for one that isn't there, such as a role deleted since.
+  // Everyone for one that isn't there, such as a role deleted since: only the roles say so.
   const kept = choices.find((each) => each.who === who) ?? ALL;
+  const waiting = who.startsWith(ROLE) && !known;
   const keep = (next: string) => {
     setParams(
       (now) => {
@@ -313,8 +314,8 @@ export default function People() {
   const search = useRef<HTMLInputElement>(null);
   const pages = useInfiniteQuery({
     queryKey: ["get", "/api/auth/admin/users", "pages", q, unconfirmed, kept.query],
-    // A role asked for in the address waits for the roles, which say whether it's there.
-    enabled: !(who.startsWith(ROLE) && roles.isPending),
+    // Until the roles are read, a role in the address isn't everyone's list (CodeRabbit on #372).
+    enabled: !waiting,
     initialPageParam: "",
     queryFn: async ({ pageParam }) => {
       const query = { ...(q ? { q } : {}), ...kept.query, ...(unconfirmed ? { unconfirmed } : {}), ...(pageParam ? { cursor: pageParam } : {}) };
@@ -424,7 +425,7 @@ export default function People() {
             {choices.map((each) => (
               <Chip
                 key={each.who}
-                pressed={each === kept}
+                pressed={each === kept && !waiting}
                 onPressedChange={(pressed) => {
                   keep(pressed ? each.who : "");
                 }}
