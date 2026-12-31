@@ -417,6 +417,40 @@
       "version": "0.1.4",
       "touches": ["design"],
       "says": "\"What is it?\" in a choice's editor searches every kind of thing at once, as it's typed. The kind had to be picked first."
+    },
+    {
+      "id": "2026-12-31-kit-sort-list",
+      "module": "kernel",
+      "touches": [],
+      "says": "The admin's kit gains one list for putting rows in order, by finger too. It's seen where a module uses it."
+    },
+    {
+      "id": "2026-12-31-community-sort-list",
+      "module": "community",
+      "version": "0.4.9",
+      "touches": ["design"],
+      "says": "On a phone, channels can be put in order: drag by the dots, or press them for Move up and Move down. A channel looks lifted while it's held."
+    },
+    {
+      "id": "2026-12-31-dishes-sort-list",
+      "module": "dishes",
+      "version": "0.1.3",
+      "touches": ["design"],
+      "says": "On a phone, a dish can be dragged into place by its dots. A row looks lifted while it's held."
+    },
+    {
+      "id": "2026-12-31-featured-sort-list",
+      "module": "featured",
+      "version": "0.2.10",
+      "touches": ["design"],
+      "says": "On a phone, a player's songs and videos can be dragged into place by their dots. A row looks lifted while it's held."
+    },
+    {
+      "id": "2026-12-31-roster-sort-list",
+      "module": "roster",
+      "version": "0.1.9",
+      "touches": ["design"],
+      "says": "On a phone, a member can be dragged into place by their dots. A row looks lifted while it's held, and Edit is as tall as the arrows beside it."
     }
   ]
 }

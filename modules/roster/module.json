@@ -15,7 +15,7 @@
     "It's a single artist with one about page; use pages"
   ],
   "requires": {
-    "kernel": "^0.1.0-dev.28",
+    "kernel": "^0.1.0-dev.29",
     "modules": {
       "media": ">=0.2.15 <0.3"
     }

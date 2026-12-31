@@ -3,7 +3,7 @@
 // over sample things kept here. Nothing on this page asks a server.
 import { useState } from "react";
 
-import { Button, ItemPicker, type FoundItem, type ItemAsk, type ItemPage } from "@/kernel";
+import { Button, ItemPicker, SortList, type FoundItem, type ItemAsk, type ItemPage } from "@/kernel";
 
 import art from "./art.svg";
 
@@ -99,11 +99,48 @@ function Picking() {
   );
 }
 
+// --- rows put in order by hand (decision 0156) --------------------------------
+
+const TRACKS = ["Harbour lights", "Slow tide", "Night ferry", "Paper boats", "A song with a name long enough to take a second line on a phone", "Salt road"];
+
+function Sorting({ asked = false }: { asked?: boolean }) {
+  const [tracks, setTracks] = useState<readonly string[]>(TRACKS);
+  return (
+    <div data-kit={asked ? "sorting-asked" : "sorting"} style={{ border: "1px solid var(--mf-color-border)", borderRadius: "var(--mf-radius-card)" }}>
+      <SortList
+        label={asked ? "Channels, in order" : "Tracks, in order"}
+        items={tracks}
+        idOf={(track) => track}
+        nameOf={(track) => track}
+        steps={asked ? "asked" : "shown"}
+        onMove={(from, to) => {
+          const next = [...tracks];
+          next.splice(to, 0, ...next.splice(from, 1));
+          setTracks(next);
+        }}
+      >
+        {(track, { index, grip, steps }) => (
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.625rem 0.75rem" }}>
+            {grip}
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{`${String(index + 1)}. ${track}`}</span>
+            {steps}
+          </div>
+        )}
+      </SortList>
+    </div>
+  );
+}
+
 export function SharedParts() {
   return (
     <>
       <h3>Finding a thing and putting it in</h3>
       <Picking />
+      <h3>Rows in an order of their own</h3>
+      <div className="kit-grid">
+        <Sorting />
+        <Sorting asked />
+      </div>
     </>
   );
 }

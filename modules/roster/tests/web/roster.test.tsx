@@ -9,7 +9,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { renderApp, testUser } from "@/kernel/testing";
+import { dragRow, renderApp, testUser } from "@/kernel/testing";
 
 import { initialsOf, type AdminProfile, type Member, type MemberCard } from "../../web/api";
 import { body, changed, formOf, problems, slugFor } from "../../web/editing";
@@ -169,11 +169,14 @@ describe("Collective › Members", () => {
     expect(rows[0]).toHaveTextContent("Shown");
     expect(rows[1]).toHaveTextContent("No account");
     expect(rows[1]).toHaveTextContent("Hidden");
-    expect(screen.getByRole("button", { name: "Move J Tone up" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move J Tone up" })).toHaveAttribute("aria-disabled", "true");
 
     await userEvent.click(screen.getByRole("button", { name: "Move Moya Brown up" }));
+    expect(await screen.findByText("The new order is saved.")).toBeInTheDocument();
+    expect(order).toEqual([{ ids: [OTHER, ID] }]);
+    dragRow(screen.getByRole("button", { name: "Move Moya Brown" }), 1, { pointerType: "touch" });
     await waitFor(() => {
-      expect(order).toEqual([{ ids: [OTHER, ID] }]);
+      expect(order[1]).toEqual({ ids: [ID, OTHER] });
     });
   });
 

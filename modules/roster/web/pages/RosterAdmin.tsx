@@ -1,15 +1,15 @@
 // Collective › Members, /admin/roster (`dev plans/contracts/roster.md` §2; VM
-// Website's AdminMembers board): the members in their order, dragged (or moved
-// with Move up and Move down from the keyboard) to set it on the Collective page
-// and the homepage ring; the notes while photos, lines or bios are missing; Add a
+// Website's AdminMembers board): the members in their order, dragged, or moved
+// with the arrow keys or Move up and Move down (the kit's `SortList`, decision
+// 0156), to set it on the Collective page and the homepage ring; the notes while photos, lines or bios are missing; Add a
 // member, Disciplines (for staff holding kernel.taxonomy.manage) and View the
 // Collective page. Someone holding `roster.profile.edit` alone goes straight to
 // their own profile, or is told none is linked yet (decision 0076).
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type DragEvent, type SubmitEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 
-import { AdminPage, ApiProblem, Attention, Button, Card, Dialog, Field, Icon, Input, LinkButton, LoadError, buttonClass, failureWords, useSession, useToast } from "@/kernel";
+import { AdminPage, ApiProblem, Attention, Button, Card, Dialog, Field, Input, LinkButton, LoadError, SortList, buttonClass, failureWords, useSession, useToast, type SortRow } from "@/kernel";
 import { Picture } from "@/modules/media/public";
 
 import { COLLECTIVE, DISCIPLINES, LIST, MANAGE, ORDER, PUBLIC_LIST, api, initialsOf, useApiQuery, type AdminProfile } from "../api";
@@ -21,66 +21,14 @@ function onSiteWords(profile: AdminProfile): string {
   return profile.on_ring ? "Shown" : "Shown, not on the ring";
 }
 
-type RowProps = {
-  profile: AdminProfile;
-  index: number;
-  count: number;
-  dragging: number | null;
-  disabled: boolean;
-  onDragging: (index: number | null) => void;
-  onMove: (from: number, to: number) => void;
-};
-
-function MemberRow({ profile, index, count, dragging, disabled, onDragging, onMove }: RowProps) {
-  const drop = (event: DragEvent<HTMLLIElement>) => {
-    event.preventDefault();
-    if (dragging !== null && dragging !== index) onMove(dragging, index);
-    onDragging(null);
-  };
+function MemberRow({ profile, sort }: { profile: AdminProfile; sort: SortRow }) {
   return (
-    <li
-      className={`mf-roster-row${dragging === index ? " mf-roster-row--dragged" : ""}`}
-      draggable={!disabled}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", profile.name);
-        onDragging(index);
-      }}
-      onDragEnd={() => {
-        onDragging(null);
-      }}
-      onDragOver={(event) => {
-        if (dragging !== null && !disabled) event.preventDefault();
-      }}
-      onDrop={drop}
-    >
+    <>
       <span className="mf-roster-handle">
-        <span className="mf-roster-grip" aria-hidden="true" title="Drag to reorder">
-          <Icon name="grip" />
-        </span>
-        <span className="mf-roster-order">
-          <Button
-            size="small"
-            icon="chevron-down"
-            className="mf-roster-up"
-            aria-label={`Move ${profile.name} up`}
-            disabled={disabled || index === 0}
-            onClick={() => {
-              onMove(index, index - 1);
-            }}
-          />
-          <Button
-            size="small"
-            icon="chevron-down"
-            aria-label={`Move ${profile.name} down`}
-            disabled={disabled || index === count - 1}
-            onClick={() => {
-              onMove(index, index + 1);
-            }}
-          />
-        </span>
+        {sort.grip}
+        {sort.steps}
       </span>
-      <span className="mf-roster-row-number">{String(index + 1)}</span>
+      <span className="mf-roster-row-number">{String(sort.index + 1)}</span>
       <span className="mf-roster-row-member">
         {profile.picture ? (
           <Picture image={{ ...profile.picture, decorative: true }} sizes="40px" className="mf-roster-row-photo" />
@@ -100,7 +48,7 @@ function MemberRow({ profile, index, count, dragging, disabled, onDragging, onMo
       <LinkButton size="small" to={`/admin/roster/${profile.id}`} className="mf-roster-row-edit" aria-label={`Edit ${profile.name}`}>
         Edit
       </LinkButton>
-    </li>
+    </>
   );
 }
 
@@ -167,7 +115,6 @@ export default function RosterAdmin() {
   const toast = useToast();
   const listed = useApiQuery("get", LIST);
   const disciplines = useApiQuery("get", DISCIPLINES, {}, { enabled: manages });
-  const [dragging, setDragging] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editingDisciplines, setEditingDisciplines] = useState(false);
@@ -211,7 +158,7 @@ export default function RosterAdmin() {
         const { data } = await api.PUT(ORDER, { body: { ids: next.map((each) => each.id) } });
         if (data) queryClient.setQueryData(["get", LIST], data);
         await queryClient.invalidateQueries({ queryKey: ["get", PUBLIC_LIST] });
-        toast({ tone: "success", text: `${taken.name} is number ${String(to + 1)} now.` });
+        toast({ tone: "success", text: "The new order is saved." });
       } catch (error) {
         toast({ tone: "danger", text: error instanceof Error ? failureWords(error) : "The order didn't save. Try again." });
         await listed.refetch();
@@ -286,11 +233,18 @@ export default function RosterAdmin() {
               <span>On the site</span>
               <span />
             </div>
-            <ol className="mf-roster-list" aria-label="Members, in order">
-              {shown.map((profile, index) => (
-                <MemberRow key={profile.id} profile={profile} index={index} count={shown.length} dragging={dragging} disabled={saving} onDragging={setDragging} onMove={move} />
-              ))}
-            </ol>
+            <SortList
+              label="Members, in order"
+              items={shown}
+              idOf={(profile) => profile.id}
+              nameOf={(profile) => profile.name}
+              onMove={move}
+              still={saving}
+              className="mf-roster-list"
+              rowClassName={() => "mf-roster-row"}
+            >
+              {(profile, sort) => <MemberRow profile={profile} sort={sort} />}
+            </SortList>
           </div>
         </Card>
       ) : (

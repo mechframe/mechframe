@@ -3,7 +3,9 @@
 ## 0.1.9
 
 - Changed: adding work to a member's page is done in the kit's window (`ItemPicker`, decision 0155): every kind of thing is searched at once as it's typed, with a chip for each kind.
-- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.28` or later, so upgrade the kernel first.
+- Fixed: on a phone, a member can be dragged by their dots. A finger could only press Move up and Move down.
+- Changed: the list is the kit's `SortList` (decision 0156). A member looks lifted while they're held, their dots take the arrow keys, Home and End, and the dots and Edit are 44px on a phone.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes. It needs the kernel `0.1.0-dev.29` or later, so upgrade the kernel first.
 
 ## 0.1.8
 

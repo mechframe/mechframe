@@ -720,6 +720,109 @@
     color: var(--mf-color-text-muted);
   }
 
+  /* --- Rows put in an order of their own (SortList; decision 0156) ------- */
+
+  /* What a row holds, and how it's laid out, is the page's. */
+  .mf-sort {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A row steps aside for the one that's held; let go, the list is drawn in its new order at once. */
+  .mf-sort--moving {
+    user-select: none;
+  }
+
+  .mf-sort--moving > .mf-sort-row {
+    transition: transform var(--mf-motion-fast);
+  }
+
+  .mf-sort--moving > .mf-sort-row--held {
+    position: relative;
+    z-index: 1;
+    border-radius: 0.5rem;
+    background: var(--mf-color-surface-raised);
+    box-shadow: 0 0 0 1px var(--mf-color-accent);
+    cursor: grabbing;
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mf-sort--moving > .mf-sort-row {
+      transition: none;
+    }
+  }
+
+  .mf-sort-handle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  /* `touch-action`: a finger on the grip is the row's; anywhere else it scrolls the page. */
+  .mf-sort-grip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    min-height: 2.125rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.375rem;
+    background: none;
+    color: var(--mf-color-text-muted);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .mf-sort-grip:hover {
+    color: var(--mf-color-text-strong);
+  }
+
+  .mf-sort-grip:focus-visible {
+    outline: 2px solid var(--mf-color-accent);
+    outline-offset: 2px;
+  }
+
+  .mf-sort--moving .mf-sort-grip {
+    cursor: grabbing;
+  }
+
+  .mf-sort-grip[aria-disabled="true"] {
+    cursor: default;
+  }
+
+  .mf-sort-steps {
+    display: inline-flex;
+    flex: none;
+    gap: 0.25rem;
+  }
+
+  .mf-sort-step--up svg {
+    transform: rotate(180deg);
+  }
+
+  .mf-sort-step--end {
+    cursor: default;
+    opacity: var(--mf-opacity-55);
+  }
+
+  /* A thumb's size on a phone, over some of the gap beside it: the row's words need the room. */
+  @media (max-width: 48rem) {
+    .mf-sort-grip {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+      margin-inline: -0.25rem;
+    }
+
+    .mf-sort-steps .mf-button.mf-sort-step {
+      min-height: 2.75rem;
+    }
+  }
+
   /* --- Finding a thing and putting it in (ItemPicker; decision 0155) ----- */
 
   .mf-items,

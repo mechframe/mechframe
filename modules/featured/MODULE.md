@@ -43,7 +43,7 @@ No env vars. YouTube's oEmbed is asked from the server only, about `https://www.
 
 ## Install notes
 
-`mechframe add featured` (it needs `embeds`). It needs the kernel 0.1.0-dev.28 or later, which `add` checks (decision 0102): on an older one, run `mechframe upgrade kernel` first. No slot is made by the migration. Name the site's players in its `app/site/options.py`, or let an admin make them on Players. Vibrant Mindz's three:
+`mechframe add featured` (it needs `embeds`). It needs the kernel 0.1.0-dev.29 or later, which `add` checks (decision 0102): on an older one, run `mechframe upgrade kernel` first. No slot is made by the migration. Name the site's players in its `app/site/options.py`, or let an admin make them on Players. Vibrant Mindz's three:
 
 ```python
 from featured.public import Player, Players

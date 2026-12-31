@@ -334,6 +334,11 @@
 /* Under 48rem the number, Photo, Account and On the site go, and the heads with them; a row's
    cells sit 6 px from each other's sides, so a name keeps its room beside Edit. */
 @media (max-width: 48rem) {
+  /* As tall as Move up and Move down beside it, which are a thumb's height on a phone. */
+  .mf-roster-row .mf-roster-row-edit {
+    min-height: 2.75rem;
+  }
+
   .mf-roster-table {
     grid-template-columns: auto minmax(0, 1fr) auto;
     column-gap: 0.75rem;
@@ -374,17 +379,6 @@
   gap: var(--mf-space-3);
 }
 
-.mf-roster-row--dragged {
-  opacity: var(--mf-opacity-55);
-}
-
-.mf-roster-grip {
-  display: inline-flex;
-  color: var(--mf-color-text-muted);
-  cursor: grab;
-}
-
-.mf-roster-order,
 .mf-roster-work-actions {
   display: inline-flex;
   gap: var(--mf-space-1);

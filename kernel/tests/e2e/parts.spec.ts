@@ -94,3 +94,113 @@ test.describe("finding a thing and putting it in", () => {
     await expect(page.getByText("In the list: Harbour lights, Slow tide, Night ferry.")).toBeVisible();
   });
 });
+
+test.describe("rows put in order", () => {
+  const TRACKS = ["Harbour lights", "Slow tide", "Night ferry"];
+  const order = (list: Locator) => list.getByRole("listitem").evaluateAll((rows) => rows.slice(0, 3).map((row) => row.textContent.replace(/^\d+\. /, "")));
+  const middle = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("It isn't drawn.");
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  };
+  /** A finger on the glass, as a phone sends it: the browser itself decides whether it scrolls the page. */
+  async function fingerOn(page: Page) {
+    const client = await page.context().newCDPSession(page);
+    return (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) => client.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  }
+
+  for (const theme of THEMES) {
+    test(`it's clean, still and with a row held (${theme})`, async ({ page }) => {
+      await open(page, theme);
+      const part = page.locator('[data-kit="sorting"]');
+      const asked = page.locator('[data-kit="sorting-asked"]');
+      await asked.getByRole("button", { name: "Move Slow tide" }).click();
+      await expect(asked.getByRole("button", { name: "Move Slow tide up" })).toBeVisible();
+      await clean(page, part, "a list");
+      expect.soft(await small(part)).toEqual([]);
+      expect.soft(await small(asked)).toEqual([]);
+      await page.setViewportSize(WIDTHS[0]);
+      const list = page.getByRole("list", { name: "Tracks, in order" });
+      await list.scrollIntoViewIfNeeded();
+      const grip = await middle(list.getByRole("button", { name: "Move Harbour lights", exact: true }));
+      await page.mouse.move(grip.x, grip.y);
+      await page.mouse.down();
+      await page.mouse.move(grip.x, grip.y + 30, { steps: 4 });
+      await expect(list.locator(".mf-sort-row--held")).toHaveCount(1);
+      const { violations } = await new AxeBuilder({ page }).include('[data-kit="sorting"]').analyze();
+      expect.soft(violations.map((each) => each.id)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(list.locator(".mf-sort-row--held")).toHaveCount(0);
+      await page.mouse.up();
+      expect(await order(list)).toEqual(TRACKS);
+    });
+  }
+
+  test("a mouse drags a row to its place, by the grip or by its words", async ({ page }) => {
+    await open(page, "machined-light");
+    const list = page.getByRole("list", { name: "Tracks, in order" });
+    await list.scrollIntoViewIfNeeded();
+    const from = await middle(list.getByRole("button", { name: "Move Harbour lights", exact: true }));
+    const to = await middle(list.getByRole("listitem").nth(2));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    expect(await order(list)).toEqual(["Slow tide", "Night ferry", "Harbour lights"]);
+    await expect(page.getByText("Harbour lights is number 3 of 6.")).toHaveCount(1);
+    const words = await middle(list.getByText("3. Harbour lights"));
+    const first = await middle(list.getByRole("listitem").first());
+    await page.mouse.move(words.x, words.y);
+    await page.mouse.down();
+    await page.mouse.move(words.x, first.y, { steps: 8 });
+    await page.mouse.up();
+    expect(await order(list)).toEqual(TRACKS);
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe("");
+  });
+
+  test("a finger drags a row by its grip, scrolls the page anywhere else, and carries a row past the screen's edge", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 500 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page, "vibrant-mindz");
+    // The kit's page has a save bar along the screen's foot, over the rows a finger is to reach.
+    await page.evaluate(() => {
+      for (const bar of document.querySelectorAll<HTMLElement>(".mf-save-bar")) bar.style.display = "none";
+    });
+    const list = page.getByRole("list", { name: "Tracks, in order" });
+    await list.evaluate((node) => {
+      node.scrollIntoView({ block: "center" });
+    });
+    const grip = await middle(list.getByRole("button", { name: "Move Harbour lights", exact: true }));
+    const target = await middle(list.getByRole("listitem").nth(2));
+    const finger = await fingerOn(page);
+    const scroll = () => page.evaluate(() => window.scrollY);
+    const was = await scroll();
+    await finger("touchStart", grip);
+    for (let step = 1; step <= 6; step += 1) await finger("touchMove", { x: grip.x, y: grip.y + Math.round(((target.y - grip.y) * step) / 6) });
+    await expect(list.locator(".mf-sort-row--held")).toHaveCount(1);
+    await finger("touchEnd");
+    expect(await order(list)).toEqual(["Slow tide", "Night ferry", "Harbour lights"]);
+    expect(await scroll()).toBe(was);
+
+    // On the words it's the page's, and nothing moves in the list.
+    const words = await middle(list.getByText("2. Night ferry"));
+    await finger("touchStart", words);
+    for (let step = 1; step <= 6; step += 1) await finger("touchMove", { x: words.x, y: words.y - step * 15 });
+    await finger("touchEnd");
+    await expect.poll(scroll).toBeGreaterThan(was);
+    expect(await order(list)).toEqual(["Slow tide", "Night ferry", "Harbour lights"]);
+
+    // Held near the bottom edge, the page scrolls on under it and the row goes to the end.
+    await list.evaluate((node) => {
+      window.scrollTo(0, node.getBoundingClientRect().top + window.scrollY - 380);
+    });
+    const held = await middle(list.getByRole("button", { name: "Move Slow tide", exact: true }));
+    const before = await scroll();
+    await finger("touchStart", held);
+    for (let step = 1; step <= 6; step += 1) await finger("touchMove", { x: held.x, y: held.y + Math.round(((495 - held.y) * step) / 6) });
+    await expect.poll(scroll).toBeGreaterThan(before + 200);
+    await finger("touchEnd");
+    await expect(list.getByRole("listitem").last()).toContainText("Slow tide");
+    await context.close();
+  });
+});

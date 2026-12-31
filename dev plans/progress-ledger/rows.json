@@ -1030,11 +1030,11 @@
    "gate": "",
    "step_order": 2,
    "step": "sort-list",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#376",
+   "decisions": "0156",
+   "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/sort-list.md): rows put in order by finger, mouse or keyboard. The four lists modules had built are gone, and a phone can drag them. On no site yet"
   },
   {
    "milestone": "After v1.0",

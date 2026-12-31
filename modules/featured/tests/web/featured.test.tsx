@@ -12,7 +12,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { renderApp, testUser } from "@/kernel/testing";
+import { dragRow, renderApp, testUser } from "@/kernel/testing";
 
 import type { AdminPlacement, AdminSlot, FullSlot, Row } from "../../web/api";
 import { capitalised, changesOf, datesWords, day, dayTime, intro, liveLine, oneOf, rowOf, singular, statesOf, stripOf, takesOf } from "../../web/api";
@@ -251,10 +251,7 @@ describe("Players", () => {
     const titles = () => within(list).getAllByRole("listitem").map((row) => row.querySelector(".mf-featured-title")?.textContent);
     expect(titles()).toEqual(["Gather Around", "Catalyst (full album)"]);
     expect(screen.getByRole("region", { name: "Changes not saved" })).toHaveTextContent("1 change not saved: The order changed");
-    const [first, second] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
-    fireEvent.dragStart(second, { dataTransfer: { effectAllowed: "", setData: vi.fn() } });
-    fireEvent.dragOver(first);
-    fireEvent.drop(first);
+    dragRow(within(list).getByRole("button", { name: "Move Catalyst (full album)" }), -1, { pointerType: "touch" });
     expect(titles()).toEqual(["Catalyst (full album)", "Gather Around"]);
     expect(screen.queryByRole("region", { name: "Changes not saved" })).toBeNull();
     await userEvent.click(within(list).getByRole("button", { name: "Remove Catalyst (full album)" }));
@@ -369,10 +366,11 @@ describe("Players", () => {
     await waitFor(() => {
       expect(within(list).getByRole("button", { name: "Remove Gather Around" })).toBeDisabled();
     });
-    expect(within(list).getByRole("button", { name: "Move Catalyst (full album) up" })).toBeDisabled();
+    expect(within(list).getByRole("button", { name: "Move Catalyst (full album) up" })).toHaveAttribute("aria-disabled", "true");
     expect(within(list).getByRole("button", { name: /^Dates of Gather Around/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add track" })).toBeDisabled();
-    expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute("draggable", "false");
+    dragRow(within(list).getByRole("button", { name: "Move Gather Around" }), 1);
+    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Gather Around");
     answer({ status: 200, body: { ...SPOTLIGHT, version: 5, items: [SPOTLIGHT.items[1], SPOTLIGHT.items[0]] } });
     await waitFor(() => {
       expect(within(list).getByRole("button", { name: "Remove Gather Around" })).toBeEnabled();

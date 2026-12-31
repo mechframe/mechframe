@@ -204,7 +204,7 @@
       "goal": "docs/plans/module-roadmap.md",
       "items": [
         {"name": "item-picker", "status": "done", "prs": [376], "decisions": ["0155"], "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/item-picker.md): one search over every kind of thing a place takes. The eight windows modules had built are gone. On no site yet"},
-        {"name": "sort-list", "status": "todo"},
+        {"name": "sort-list", "status": "done", "prs": [376], "decisions": ["0156"], "note": "Rated a must by the owner, 2026-12-30 (dev plans/contracts/sort-list.md): rows put in order by finger, mouse or keyboard. The four lists modules had built are gone, and a phone can drag them. On no site yet"},
         {"name": "upload-box", "status": "todo"},
         {"name": "date-picker", "status": "todo"},
         {"name": "menus-tips", "status": "todo"},

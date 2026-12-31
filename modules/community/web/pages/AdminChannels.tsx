@@ -1,15 +1,16 @@
 // Community › Channels, /admin/community (`dev plans/contracts/community.md` §2, The
 // web), as VM Website's AdminChannels board draws it (canvas 149): two columns, one under
 // 960px. At left the open channels in the order everyone sees, each row its name with its
-// kind under it and who posts at right, dragged (or moved with the arrow keys on its grip)
-// to change the order; under them Community settings, for those who may save settings:
+// kind under it and who posts at right, put in another order by its grip: dragged, moved
+// with the arrow keys, or pressed for Move up and Move down (the kit's `SortList`,
+// decision 0156); under them Community settings, for those who may save settings:
 // "Anyone can join" as a line naming the kernel's sign-up mode with a link to Settings ›
 // Site, when a message waits for a moderator, the days a member counts as new, the Badges
 // and a member's badge. At right "Edit channel", a card always shown, editing the row
 // chosen (the first at the start); New channel puts a blank one there. Direct messages
 // (0.2.0) have their switch among the settings' (CA5).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import { Link } from "react-router";
 
 import {
@@ -24,12 +25,14 @@ import {
   SaveBar,
   SaveConflict,
   Select,
+  SortList,
   Switch,
   buttonClass,
   failureWords,
   useSession,
   useSettings,
   useToast,
+  type SortRow,
 } from "@/kernel";
 
 import {
@@ -123,59 +126,18 @@ function postWords(channel: Pick<AdminChannel, "post" | "post_roles">, roles: re
 
 type RowProps = {
   channel: AdminChannel;
-  index: number;
-  count: number;
   chosen: boolean;
-  /** The id of the channel being dragged: the list may change before the drop (CodeRabbit on #214). */
-  dragging: string | null;
-  disabled: boolean;
   roles: readonly Role[] | undefined;
   /** The site's words for a channel only the artists post in; null names the role. */
   artistsOnly: string | null;
-  hint: string;
-  onDragging: (id: string | null) => void;
-  onDrop: (onto: string) => void;
-  onMove: (from: number, to: number) => void;
+  sort: SortRow;
   onChoose: (channel: AdminChannel) => void;
 };
 
-function ChannelRow({ channel, index, count, chosen, dragging, disabled, roles, artistsOnly, hint, onDragging, onDrop, onMove, onChoose }: RowProps) {
-  const drop = (event: DragEvent<HTMLLIElement>) => {
-    event.preventDefault();
-    onDrop(channel.id);
-  };
-  // The grip moves its row from the keyboard: up and down, one place at a time.
-  const keyed = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled) return;
-    if (event.key === "ArrowUp" && index > 0) {
-      event.preventDefault();
-      onMove(index, index - 1);
-    } else if (event.key === "ArrowDown" && index < count - 1) {
-      event.preventDefault();
-      onMove(index, index + 1);
-    }
-  };
-  const classes = ["mf-channels-row", chosen ? "mf-channels-row--chosen" : "", dragging === channel.id ? "mf-channels-row--dragged" : ""].filter(Boolean).join(" ");
+function ChannelRow({ channel, chosen, roles, artistsOnly, sort, onChoose }: RowProps) {
   return (
-    <li
-      className={classes}
-      draggable={!disabled}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", channel.slug);
-        onDragging(channel.id);
-      }}
-      onDragEnd={() => {
-        onDragging(null);
-      }}
-      onDragOver={(event) => {
-        if (dragging !== null && !disabled) event.preventDefault();
-      }}
-      onDrop={drop}
-    >
-      <button type="button" className="mf-channels-grip" aria-label={`Move #${channel.slug}`} aria-describedby={hint} aria-disabled={disabled ? "true" : undefined} onKeyDown={keyed} title="Drag to reorder">
-        <Icon name="grip" />
-      </button>
+    <>
+      {sort.grip}
       <button
         type="button"
         className="mf-channels-pick"
@@ -191,7 +153,7 @@ function ChannelRow({ channel, index, count, chosen, dragging, disabled, roles, 
         </span>{" "}
         <span className="mf-channels-who">{postWords(channel, roles, artistsOnly)}</span>
       </button>
-    </li>
+    </>
   );
 }
 
@@ -767,11 +729,9 @@ export default function AdminChannels() {
   const settles = signedIn?.can(SETTINGS) ?? false;
   const queryClient = useQueryClient();
   const toast = useToast();
-  const hint = useId();
   const listed = useApiQuery("get", CHANNELS);
   const rolesRead = useKernelQuery("get", ROLES, undefined, { enabled: readsRoles });
   const overview = useQuery({ queryKey: keys.overview, queryFn: readOverview, enabled: settles, staleTime: 30_000 });
-  const [dragging, setDragging] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // The row the card edits by its id ("new" for a blank one, no id being that), and each time
   // it opens again, a new key: a draft starts from the channel as it is then.
@@ -841,7 +801,7 @@ export default function AdminChannels() {
         const { data } = await api.PUT(ORDER, { body: { ids: next.map((each) => each.id) } });
         if (data) queryClient.setQueryData(["get", CHANNELS], data);
         await queryClient.invalidateQueries({ queryKey: keys.overview });
-        toast({ tone: "success", text: `#${taken.slug} is number ${String(to + 1)} now.` });
+        toast({ tone: "success", text: "The new order is saved." });
       } catch (error) {
         toast({ tone: "danger", text: error instanceof Error ? failureWords(error) : "The order didn't save. Try again." });
         await listed.refetch();
@@ -850,13 +810,6 @@ export default function AdminChannels() {
         setSaving(false);
       }
     })();
-  }
-
-  function dropOnto(onto: string) {
-    const from = shown.findIndex((each) => each.id === dragging);
-    const to = shown.findIndex((each) => each.id === onto);
-    setDragging(null);
-    if (from >= 0 && to >= 0) move(from, to);
   }
 
   function restore(channel: AdminChannel) {
@@ -899,33 +852,29 @@ export default function AdminChannels() {
         <div className="mf-channels-left">
           <Card flush className="mf-channels-list-card">
             {shown.length ? (
-              <>
-                <span id={hint} className="mf-visually-hidden">
-                  The up and down arrow keys move it.
-                </span>
-                <ul className="mf-channels-list" aria-label="Channels">
-                  {shown.map((channel, index) => (
-                    <ChannelRow
-                      key={channel.id}
-                      channel={channel}
-                      index={index}
-                      count={shown.length}
-                      chosen={chosen.id !== "new" && channel.id === editing?.id}
-                      dragging={dragging}
-                      disabled={saving}
-                      roles={roles}
-                      artistsOnly={listed.data.artists_only}
-                      hint={hint}
-                      onDragging={setDragging}
-                      onDrop={dropOnto}
-                      onMove={move}
-                      onChoose={(picked) => {
-                        choose(picked.id);
-                      }}
-                    />
-                  ))}
-                </ul>
-              </>
+              <SortList
+                label="Channels"
+                items={shown}
+                idOf={(channel) => channel.id}
+                nameOf={(channel) => `#${channel.slug}`}
+                onMove={move}
+                still={saving}
+                steps="asked"
+                rowClassName={(channel) => `mf-channels-row${chosen.id !== "new" && channel.id === editing?.id ? " mf-channels-row--chosen" : ""}`}
+              >
+                {(channel, sort) => (
+                  <ChannelRow
+                    channel={channel}
+                    chosen={chosen.id !== "new" && channel.id === editing?.id}
+                    roles={roles}
+                    artistsOnly={listed.data.artists_only}
+                    sort={sort}
+                    onChoose={(picked) => {
+                      choose(picked.id);
+                    }}
+                  />
+                )}
+              </SortList>
             ) : (
               <p className="mf-channels-empty">No channels yet. New channel opens the first.</p>
             )}

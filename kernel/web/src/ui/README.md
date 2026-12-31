@@ -35,6 +35,7 @@ The behavior is ported from VybeSite; the look is drawn from the Vibrant Mindz a
 | `TextPartsContext` | What the kernel and the modules on add to every editor (`editor.tools`) and every `Prose` (`prose.embed`), filled by `mountApp` (decision 0060); empty by default, so the kit works alone |
 | `SearchBox` | A search: one 38px box, the magnifier inside, the label as its placeholder and its name; its edge a field's, the admin's ring round the box |
 | `ItemPicker`, `ItemSearch` | Finding one of the site's things and putting it in (decision 0155, `dev plans/contracts/item-picker.md`): the dialog, and what's inside it for an editor that searches where it stands. Every kind in `kinds` is searched at once as it's typed, five of each, with a chip for each kind; the module's `find` gives one page of one kind from its own route. `verb="Add"` keeps it open for several, `taken` turns a row's button to Added, and `full` says why no more can go in |
+| `SortList` | Rows in an order someone chooses (decision 0156, `dev plans/contracts/sort-list.md`): the grip dragged by a finger, a pen or a mouse, the arrow keys, Home and End on it, and Move up and Move down, in every row or (`steps="asked"`) once the grip is pressed. It hands up each move, `onMove(from, to)`, and says it to a screen reader; the page saves the order and says `still` meanwhile |
 | `SearchFields` | Search and sharing: the title in search results and the description, each showing what an empty one becomes |
 
 ## The site's look

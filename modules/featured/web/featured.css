@@ -125,7 +125,6 @@
 }
 
 /* The list. */
-.mf-featured-list,
 .mf-featured-choices,
 .mf-featured-pasted,
 .mf-featured-kinds {
@@ -142,25 +141,6 @@
   gap: var(--mf-space-3);
   padding: var(--mf-space-3) 0;
   border-top: 1px solid var(--mf-color-border);
-}
-
-.mf-featured-row--dragged {
-  opacity: var(--mf-opacity-55);
-}
-
-.mf-featured-grip {
-  display: inline-flex;
-  color: var(--mf-color-text-muted);
-  cursor: grab;
-}
-
-.mf-featured-order {
-  display: inline-flex;
-  gap: var(--mf-space-1);
-}
-
-.mf-featured-up svg {
-  transform: rotate(180deg);
 }
 
 .mf-featured-cover {

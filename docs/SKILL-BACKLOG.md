@@ -75,6 +75,7 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `share-picture-from-title` | Draws a 1200 × 630 share picture from a page's title on the server, with no AI and no browser: line breaks by real letter widths, the site's own colours checked for contrast, titles its typeface can't write refused | 2026-12-30 | No. Done by hand for `seo` |
 | `ask-strangers-safely` | Finds every place an app fetches an address a person typed (a preview, a webhook, an import, a link checker) and puts one guard in front: the name looked up once, private addresses refused however they're written, the connection made to the address that was checked, each move checked again. With the tests that try to get past it | 2026-12-30 | No. Done by hand as `kernel.outside` (decision 0150) |
 | `checker-nobody-ignores` | For anything that reports faults by itself (links, uptime, security, data): lists what could be a false alarm, says which findings need a second look or a wait before they count, gives "can't tell" a place of its own and a way to say one is fine, and tests that a good thing is never called broken | 2026-12-30 | No. Done by hand for `link-check` |
+| `real-finger-tests` | Proving a touch gesture in a browser test: touches sent through Chromium itself (CDP `Input.dispatchTouchEvent`), so its scrolling, `touch-action` and `pointercancel` are the real ones, where a made-up event passes on code no finger can work | 2026-12-31 | No. Done by hand for `SortList` |
 
 ## Dropped
 

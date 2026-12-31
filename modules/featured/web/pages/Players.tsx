@@ -20,6 +20,7 @@ import {
   LoadError,
   SaveBar,
   SaveConflict,
+  SortList,
   Tabs,
   UnsavedDialog,
   buttonClass,
@@ -177,7 +178,6 @@ function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving
   const [picking, setPicking] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
   const [dating, setDating] = useState<number | null>(null);
-  const [dragging, setDragging] = useState<number | null>(null);
   const states = statesOf(rows);
   const strip = stripOf(full);
   const onTypes = types.filter((each) => slot.accepts.includes(each.type));
@@ -286,34 +286,38 @@ function SlotPanel({ slot, full, rows, types, mayMake, refused, conflict, saving
         {rows.length === 0 ? (
           <p className="mf-featured-empty">Nothing in the {slot.label} yet: it's empty on the site.</p>
         ) : (
-          <ol className="mf-featured-list" aria-label={`The ${slot.label}, in order`}>
-            {rows.map((row, at) => (
-              <PlacementRow
-                key={row.key}
-                row={row}
-                state={states[at] ?? "live"}
-                index={at}
-                count={rows.length}
-                kinds={slot.kinds}
-                typeLabel={row.item ? labelOf(types, row.item.type) : ""}
-                onMove={(to) => {
-                  move(dragging ?? at, dragging === null ? to : at);
-                }}
-                onRemove={() => {
-                  onRows(rows.filter((_, index) => index !== at));
-                }}
-                onDates={() => {
-                  setDating(at);
-                }}
-                onKind={(kind) => {
-                  change(at, row.link ? { link: { ...row.link, kind } } : { kind });
-                }}
-                dragging={dragging}
-                onDragging={setDragging}
-                disabled={saving}
-              />
-            ))}
-          </ol>
+          <SortList
+            label={`The ${slot.label}, in order`}
+            items={rows}
+            idOf={(row) => row.key}
+            nameOf={titleOf}
+            onMove={move}
+            still={saving}
+            rowClassName={() => "mf-featured-row"}
+          >
+            {(row, sort) => {
+              const at = sort.index;
+              return (
+                <PlacementRow
+                  row={row}
+                  state={states[at] ?? "live"}
+                  sort={sort}
+                  kinds={slot.kinds}
+                  typeLabel={row.item ? labelOf(types, row.item.type) : ""}
+                  onRemove={() => {
+                    onRows(rows.filter((_, index) => index !== at));
+                  }}
+                  onDates={() => {
+                    setDating(at);
+                  }}
+                  onKind={(kind) => {
+                    change(at, row.link ? { link: { ...row.link, kind } } : { kind });
+                  }}
+                  disabled={saving}
+                />
+              );
+            }}
+          </SortList>
         )}
         {room <= 0 ? <p className="mf-featured-hint">A player holds {String(MAX_PLACEMENTS)} at most.</p> : null}
       </Card>

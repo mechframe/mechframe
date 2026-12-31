@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defineModule } from "@/kernel";
-import { renderApp, testUser } from "@/kernel/testing";
+import { dragRow, renderApp, testUser } from "@/kernel/testing";
 
 import type { AdminChannel, ChannelCard, Community, MessageView, Messages, PinView } from "../../web/api";
 import { typingWords } from "../../web/live";
@@ -3158,7 +3158,7 @@ describe("the Channels screen", () => {
     expect(rows[0]).toHaveTextContent("Artist only");
     expect(rows[1]).toHaveTextContent("Chat");
     expect(rows[1]).toHaveTextContent("Signed-in members");
-    // No move buttons and no Edit buttons: the grip moves a row, the row itself opens it.
+    // No Edit button, and the move buttons wait for the grip: it moves a row, the row itself opens it.
     expect(screen.queryByRole("button", { name: /^Move #announcements (up|down)$/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit #general" })).toBeNull();
     expect(pick("announcements")).toHaveAttribute("aria-pressed", "true");
@@ -3178,7 +3178,7 @@ describe("the Channels screen", () => {
       expect(sentTo(sent, "PUT", `${CHANNELS}/order`)).toHaveLength(1);
     });
     expect(await json(sentTo(sent, "PUT", `${CHANNELS}/order`)[0])).toEqual({ ids: ["id-general", "id-announcements"] });
-    expect(await screen.findByText("#announcements is number 2 now.")).toBeInTheDocument();
+    expect(await screen.findByText("The new order is saved.")).toBeInTheDocument();
   });
 
   it("keeps the first channel's card and its draft when that channel is moved (Codex on #218)", async () => {
@@ -3193,7 +3193,7 @@ describe("the Channels screen", () => {
     await user.type(topic, "Half a topic");
     screen.getByRole("button", { name: "Move #announcements" }).focus();
     await user.keyboard("{ArrowDown}");
-    expect(await screen.findByText("#announcements is number 2 now.")).toBeInTheDocument();
+    expect(await screen.findByText("The new order is saved.")).toBeInTheDocument();
     const form = await card("Edit channel");
     expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue("announcements");
     expect(within(form).getByRole("textbox", { name: "Topic" })).toHaveValue("Half a topic");
@@ -3358,7 +3358,7 @@ describe("the Channels screen", () => {
     expect(await within(form).findByText("Another channel is called general.")).toBeInTheDocument();
   });
 
-  it("moves the channel dragged, by its id, though the list changed during the drag", async () => {
+  it("puts a dragged channel where it's dropped, and back when the list changed during the drag", async () => {
     const four = {
       ...listed,
       items: [channel("a"), channel("b", { position: 1 }), channel("c", { position: 2 }), channel("d", { position: 3 }), channel("old", { archived: true })],
@@ -3370,24 +3370,32 @@ describe("the Channels screen", () => {
         return { status: 200, body: reads === 1 ? four : { ...four, items: four.items.slice(1, 4).concat(channel("old")) } };
       },
       [`POST ${CHANNELS}/id-old/restore`]: { status: 200, body: channel("old") },
-      [`PUT ${CHANNELS}/order`]: { status: 200, body: four },
+      [`PUT ${CHANNELS}/order`]: { status: 200, body: { ...four, items: [...four.items.slice(1, 4), channel("old")] } },
     });
     const user = userEvent.setup();
     renderApp({ path: "/admin/community", modules: [community], session: staff });
 
     const list = await screen.findByRole("list", { name: "Channels" });
-    const row = (slug: string) => within(list).getAllByRole("listitem").find((each) => each.textContent.includes(`#${slug}`)) as HTMLElement;
-    fireEvent.dragStart(row("b"), { dataTransfer: { setData: () => undefined, effectAllowed: "" } });
-    await user.click(screen.getByRole("button", { name: "Restore #old" }));
+    const grip = (slug: string) => screen.getByRole("button", { name: `Move #${slug}` });
+    dragRow(grip("b"), 2, { letGo: false });
+    fireEvent.click(screen.getByRole("button", { name: "Restore #old" }));
     await waitFor(() => {
       expect(within(list).queryByText("#a")).toBeNull();
     });
-    fireEvent.dragOver(row("d"));
-    fireEvent.drop(row("d"));
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(sentTo(sent, "PUT", `${CHANNELS}/order`)).toHaveLength(0);
+    dragRow(grip("b"), 2, { pointerType: "touch" });
     await waitFor(() => {
       expect(sentTo(sent, "PUT", `${CHANNELS}/order`)).toHaveLength(1);
     });
     expect(await json(sentTo(sent, "PUT", `${CHANNELS}/order`)[0])).toEqual({ ids: ["id-c", "id-d", "id-b", "id-old"] });
+    // Pressed instead, the grip shows its buttons: nobody has to drag.
+    await screen.findByText("The new order is saved.");
+    await user.click(grip("c"));
+    await user.click(screen.getByRole("button", { name: "Move #c up" }));
+    await waitFor(() => {
+      expect(sentTo(sent, "PUT", `${CHANNELS}/order`)).toHaveLength(2);
+    });
   });
 
   it("shows a stored role the list leaves out, so it can be taken off", async () => {

@@ -1861,25 +1861,22 @@
   background: color-mix(in srgb, var(--mf-color-accent) 8%, transparent);
 }
 
-.mf-channels-row--dragged {
-  opacity: var(--mf-opacity-55);
+/* The kit's grip (decision 0156), the board's dots 14px in from the edge, as tall as its row. */
+.mf-channels-row .mf-sort-handle {
+  align-self: stretch;
 }
 
-/* The grip: the board's dots, 14px in from the edge, a button the arrow keys move its row with. */
-.mf-channels-grip {
+.mf-channels-row .mf-sort-grip {
   align-self: stretch;
-  display: flex;
-  align-items: center;
+  min-width: 0;
+  min-height: 0;
   padding: 0 0 0 14px;
-  border: 0;
-  background: none;
-  color: var(--mf-color-text-muted);
-  cursor: grab;
+  border-radius: 0;
 }
 
 /* The outline is transparent, not none: forced colours draw it when they drop the shadow
    (CodeRabbit on #218). */
-.mf-channels-grip:focus-visible,
+.mf-channels-row .mf-sort-grip:focus-visible,
 .mf-channels-pick:focus-visible {
   outline: 2px solid transparent;
   outline-offset: -2px;
