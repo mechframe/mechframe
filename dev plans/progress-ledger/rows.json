@@ -1464,9 +1464,9 @@
    "gate": "",
    "step_order": 17,
    "step": "seo",
-   "status": "review",
-   "status_label": "In review",
-   "prs": "",
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#366",
    "decisions": "0149",
    "note": "Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet"
   },
@@ -1478,11 +1478,11 @@
    "gate": "",
    "step_order": 18,
    "step": "link-check",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#373",
+   "decisions": "0150",
+   "note": "Rated Must by the owner, 2026-12-29 (dev plans/contracts/link-check.md): the links that go nowhere, the pictures that won't load and the videos and songs that stopped playing, which pages they're on and what puts each right. With it, the kernel's guard for asking an address a person typed. On no site yet"
   },
   {
    "milestone": "After v1.0",
@@ -2724,11 +2724,11 @@
    "gate": "",
    "step_order": 9,
    "step": "review-requests",
-   "status": "todo",
-   "status_label": "To do",
-   "prs": "",
-   "decisions": "",
-   "note": ""
+   "status": "done",
+   "status_label": "Done",
+   "prs": "#371",
+   "decisions": "0152",
+   "note": "Rated a must by the owner, 2026-12-29, and brought forward without google-business (dev plans/contracts/review-requests.md): one email asking a customer for a review a few days after the work is done, the same for everybody. Nothing goes out until a site's owner switches it on. On no site yet"
   },
   {
    "milestone": "After v1.0",

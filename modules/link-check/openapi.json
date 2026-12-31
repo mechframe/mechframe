@@ -1,0 +1,851 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Link check",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/link-check/admin/summary": {
+      "get": {
+        "summary": "Summary",
+        "description": "How many links there are and how they stand, and when they were last looked at.",
+        "operationId": "summary_api_link_check_admin_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/link-check/admin/links": {
+      "get": {
+        "summary": "Links",
+        "description": "The links on the site's pages, the broken ones first, 50 a page. `q` is part\nof an address.",
+        "operationId": "links_api_link_check_admin_links_get",
+        "parameters": [
+          {
+            "name": "show",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "broken",
+                    "unsure",
+                    "fine"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Show"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2002
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Links"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/link-check/admin/links/{link_id}": {
+      "get": {
+        "summary": "Link",
+        "description": "A link and each page it's on: 404 `link-check.link_not_found`.",
+        "operationId": "link_api_link_check_admin_links__link_id__get",
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Link Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/link-check/admin/check": {
+      "post": {
+        "summary": "Check All",
+        "description": "Asks for every page and every link to be checked, which the jobs worker does.",
+        "operationId": "check_all_api_link_check_admin_check_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/link-check/admin/links/{link_id}/check": {
+      "post": {
+        "summary": "Check",
+        "description": "Reads the pages the link is on again, then asks the link, now: 404\n`link-check.link_not_found`. `link` is null when it's on no page any more.",
+        "operationId": "check_api_link_check_admin_links__link_id__check_post",
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Link Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkChecked"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/link-check/admin/links/{link_id}/fine": {
+      "put": {
+        "summary": "Fine",
+        "description": "Says the link is fine as it is, until its trouble changes, or takes that back:\n404 `link-check.link_not_found`, 409 `link-check.nothing_wrong`.",
+        "operationId": "fine_api_link_check_admin_links__link_id__fine_put",
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Link Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Fine"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What was sent isn't valid (`kernel.invalid_request`), or the route refused it with its own code, such as `auth.password_rejected`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Fine": {
+        "properties": {
+          "fine": {
+            "type": "boolean",
+            "title": "Fine"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fine"
+        ],
+        "title": "Fine"
+      },
+      "LinkChecked": {
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkOpened"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "link"
+        ],
+        "title": "LinkChecked"
+      },
+      "LinkOpened": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "inside": {
+            "type": "boolean",
+            "title": "Inside"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "good",
+              "unsure",
+              "broken"
+            ],
+            "title": "State"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_page",
+                  "breaks",
+                  "loops",
+                  "not_picture",
+                  "gone",
+                  "no_site",
+                  "certificate",
+                  "private",
+                  "unplayable",
+                  "kept",
+                  "down",
+                  "turned_away",
+                  "their_trouble",
+                  "unclear"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "asked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "fine": {
+            "type": "boolean",
+            "title": "Fine"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "on": {
+            "type": "string",
+            "title": "On"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "link",
+              "picture",
+              "share"
+            ],
+            "title": "Kind"
+          },
+          "says": {
+            "type": "string",
+            "title": "Says"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/LinkUse"
+            },
+            "type": "array",
+            "title": "Uses"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "address",
+          "inside",
+          "state",
+          "why",
+          "status",
+          "since",
+          "asked_at",
+          "fine",
+          "pages",
+          "on",
+          "kind",
+          "says",
+          "uses"
+        ],
+        "title": "LinkOpened"
+      },
+      "LinkUse": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "owner_name": {
+            "type": "string",
+            "title": "Owner Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "link",
+              "picture",
+              "share"
+            ],
+            "title": "Kind"
+          },
+          "says": {
+            "type": "string",
+            "title": "Says"
+          },
+          "editor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "title",
+          "owner_name",
+          "kind",
+          "says",
+          "editor"
+        ],
+        "title": "LinkUse"
+      },
+      "LinkView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "inside": {
+            "type": "boolean",
+            "title": "Inside"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "good",
+              "unsure",
+              "broken"
+            ],
+            "title": "State"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_page",
+                  "breaks",
+                  "loops",
+                  "not_picture",
+                  "gone",
+                  "no_site",
+                  "certificate",
+                  "private",
+                  "unplayable",
+                  "kept",
+                  "down",
+                  "turned_away",
+                  "their_trouble",
+                  "unclear"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "asked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "fine": {
+            "type": "boolean",
+            "title": "Fine"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "on": {
+            "type": "string",
+            "title": "On"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "link",
+              "picture",
+              "share"
+            ],
+            "title": "Kind"
+          },
+          "says": {
+            "type": "string",
+            "title": "Says"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "address",
+          "inside",
+          "state",
+          "why",
+          "status",
+          "since",
+          "asked_at",
+          "fine",
+          "pages",
+          "on",
+          "kind",
+          "says"
+        ],
+        "title": "LinkView"
+      },
+      "Links": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LinkView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Links"
+      },
+      "LookedAt": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_served",
+                  "error"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed"
+          },
+          "pages_over": {
+            "type": "integer",
+            "title": "Pages Over"
+          },
+          "links_over": {
+            "type": "integer",
+            "title": "Links Over"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at",
+          "running",
+          "failed",
+          "pages_over",
+          "links_over"
+        ],
+        "title": "LookedAt"
+      },
+      "Problem": {
+        "title": "Problem",
+        "description": "RFC 9457 problem details (SPEC 7): `type` is `urn:mechframe:problem:<code>`, `code` is stable, and field errors are in `errors` by dotted path. Some problems carry more members, such as `retry_after`.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "additionalProperties": true
+      },
+      "Summary": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "links": {
+            "type": "integer",
+            "title": "Links"
+          },
+          "broken": {
+            "type": "integer",
+            "title": "Broken"
+          },
+          "unsure": {
+            "type": "integer",
+            "title": "Unsure"
+          },
+          "fine": {
+            "type": "integer",
+            "title": "Fine"
+          },
+          "looked": {
+            "$ref": "#/components/schemas/LookedAt"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pages",
+          "links",
+          "broken",
+          "unsure",
+          "fine",
+          "looked",
+          "waiting"
+        ],
+        "title": "Summary"
+      }
+    }
+  }
+}

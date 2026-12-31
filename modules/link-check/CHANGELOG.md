@@ -1,0 +1,11 @@
+# Changelog: link-check
+
+## 0.1.0
+
+The first version (`dev plans/contracts/link-check.md`, decision 0150).
+
+- Every link, picture and share picture on the pages the sitemap lists, checked: this site's own inside the site, other sites' through the kernel's guard, and players through YouTube's, Vimeo's, SoundCloud's and Spotify's own answer.
+- `/admin/links`: the ones that go nowhere first, why, what puts each right, the pages it's on and a way to their editors, Check again, and It's fine as it is.
+- What can't be told from here (a site that turns checkers away, or has a bad day) is said to be that, never broken.
+- The dashboard says when links go nowhere. No email.
+- It requires the kernel `^0.1.0-dev.20`, which holds the guard, `kernel.outside`.

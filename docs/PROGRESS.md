@@ -9,8 +9,8 @@ Updated 2026-12-30, `main` at `f9de81f2`. Progress counts steps, not effort: eac
 | Milestone | Done | In review | Next | To do | Waiting | Later | Progress |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | MechFrame v1.0 | 58 | 0 | 1 | 1 | 0 | 2 | █████████░ 93% (58 of 62) |
-| After v1.0 | 12 | 2 | 0 | 148 | 0 | 3 | ░░░░░░░░░░ 7% (12 of 165) |
-| Everything | 70 | 2 | 1 | 149 | 0 | 5 | ███░░░░░░░ 30% (70 of 227) |
+| After v1.0 | 15 | 1 | 0 | 146 | 0 | 3 | ░░░░░░░░░░ 9% (15 of 165) |
+| Everything | 73 | 1 | 1 | 147 | 0 | 5 | ███░░░░░░░ 32% (73 of 227) |
 
 ## MechFrame v1.0
 
@@ -192,7 +192,7 @@ docs/plans/module-roadmap.md
 
 To do: `item-picker`, `sort-list`, `upload-box`, `date-picker`, `menus-tips`, `charts`, `calendar-view`, `visual-editor`, `motion`, `shelf`, `zoom-viewer`, `moving-backgrounds`, `countdown`, `waveform-editor`, `bracket`, `print-view`.
 
-### Wave 1: foundations every site uses · 0 of 23 done
+### Wave 1: foundations every site uses · 2 of 23 done
 
 docs/plans/module-roadmap.md
 
@@ -214,8 +214,8 @@ docs/plans/module-roadmap.md
 | setup-wizard | To do |  |  |  |
 | image-pipeline | To do |  |  |  |
 | ai-gateway | To do |  |  |  |
-| seo | In review |  | [0149](decisions/0149-seo-module.md) | Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet |
-| link-check | To do |  |  |  |
+| seo | Done | [#366](https://github.com/mechframe/mechframe/pull/366) | [0149](decisions/0149-seo-module.md) | Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet |
+| link-check | Done | [#373](https://github.com/mechframe/mechframe/pull/373) | [0150](decisions/0150-outside-addresses-and-link-check.md) | Rated Must by the owner, 2026-12-29 (dev plans/contracts/link-check.md): the links that go nowhere, the pictures that won't load and the videos and songs that stopped playing, which pages they're on and what puts each right. With it, the kernel's guard for asking an address a person typed. On no site yet |
 | site-remote | To do |  |  |  |
 | feeds | To do |  |  |  |
 | content-collector | To do |  |  |  |
@@ -332,7 +332,7 @@ docs/plans/module-roadmap.md
 | approvals | To do |  |  |  |
 | claims-check | To do |  |  |  |
 
-### Wave 3b: service businesses · 0 of 12 done
+### Wave 3b: service businesses · 1 of 12 done
 
 docs/plans/module-roadmap.md
 
@@ -346,7 +346,7 @@ docs/plans/module-roadmap.md
 | google-business | To do |  |  |  |
 | sms | To do |  |  | Provider chosen at this wave |
 | estimator | To do |  |  |  |
-| review-requests | To do |  |  |  |
+| review-requests | Done | [#371](https://github.com/mechframe/mechframe/pull/371) | [0152](decisions/0152-review-requests.md) | Rated a must by the owner, 2026-12-29, and brought forward without google-business (dev plans/contracts/review-requests.md): one email asking a customer for a review a few days after the work is done, the same for everybody. Nothing goes out until a site's owner switches it on. On no site yet |
 | cook-mode | To do |  |  |  |
 | hours | To do |  |  |  |
 | services | To do |  |  |  |

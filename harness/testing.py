@@ -28,7 +28,8 @@ authorize page, `harness.oauth_fake`, decision 0095) and delete-hooks (the
 accounts the probe module's erasure took, `harness.probe.DELETED`, decision
 0096) and restored (what a restore runs before the site starts,
 `kernel.recovery`, hook 13, decision 0126) and watched (what the probe module heard
-of each email, `harness.probe.HEARD_MAIL`, hook 14, decision 0128).
+of each email, `harness.probe.HEARD_MAIL`, hook 14, decision 0128) and outside (what
+other sites answer and what they were asked, `harness.fake_outside`, decision 0150).
 """
 
 from __future__ import annotations
@@ -54,11 +55,12 @@ from sqlalchemy import delete, select
 from harness import probe
 from harness.fake_anthropic import FakeAnthropic
 from harness.fake_buffer import FakeBuffer
+from harness.fake_outside import FakeOutside, Says
 from harness.fake_youtube import FakeYouTube
 from harness.oauth_fake import FakeOAuth
 from harness.registry import discover
 from harness.stripe_fake import FakeStripe
-from kernel import ai, clock, create_app, crypto, jobs, recovery, seed, storage
+from kernel import ai, clock, create_app, crypto, jobs, outside, recovery, seed, storage
 from kernel.access import needs_step_up, public, undeclared
 from kernel.auth import oauth
 from kernel.auth.accounts import normal_email
@@ -107,6 +109,7 @@ async def reset(request: Request, body: Reset | None = None) -> Response:
     _fake_anthropic(request).forget()
     _fake_buffer(request).forget()
     _fake_youtube(request).forget()
+    _fake_outside(request).forget()
     _fake_stripe(request).forget()
     _fake_oauth(request).forget()
     from harness import probe_delivery, probe_payments
@@ -457,6 +460,30 @@ async def youtube_asked(request: Request) -> dict[str, Any]:
     return {"asked": list(_fake_youtube(request).asked)}
 
 
+def _fake_outside(request: Request) -> FakeOutside:
+    fake: FakeOutside = request.app.state.fake_outside
+    return fake
+
+
+class OutsideAnswers(BaseModel):
+    """What other sites' addresses answer from now on (`harness.fake_outside`): every
+    one that isn't here answers 200."""
+
+    answers: dict[str, Says] = Field(max_length=100)
+
+
+@router.post("/outside", status_code=204)
+async def outside_answers(body: OutsideAnswers, request: Request) -> Response:
+    _fake_outside(request).answers.update(body.answers)
+    return Response(status_code=204)
+
+
+@router.get("/outside")
+async def outside_asked(request: Request) -> dict[str, list[str]]:
+    """Every request another site was sent since the last reset, oldest first."""
+    return {"asked": list(_fake_outside(request).asked)}
+
+
 class AiAnswer(BaseModel):
     """One answer of the fake Anthropic's: `words` as a message's text, or
     `answer` as its JSON text, or an error `status`."""
@@ -734,6 +761,14 @@ def build_test_app(
     fake_youtube = FakeYouTube()
     featured_youtube.use_transport(fake_youtube.transport)
     app.state.fake_youtube = fake_youtube
+    # And every address a person typed to its fake, never to another site (decision
+    # 0150), with no wait between two: none of them is anyone's.
+    from link_check import asking
+
+    fake_outside = FakeOutside()
+    outside.use(fake_outside.transport)
+    asking.GAP_SECONDS = 0.0
+    app.state.fake_outside = fake_outside
     # And every Stripe call to its fake, never to Stripe (decision 0086).
     from payments import stripe_api as payments_stripe
 

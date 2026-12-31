@@ -159,6 +159,9 @@ def test_settings_only_a_module_s_own_page_saves_say_which_page() -> None:
     own = host_variables.Module.of(manifest, planned=False, own_route=frozenset({"currency"}))
     with pytest.raises(ValueError, match="OWN_PAGES"):
         host_variables.render(modules=[own])
+    # review-requests keeps only its switch to its own page (decision 0152).
+    some = text.split("### `review-requests`")[1].split("\n### ")[0]
+    assert "(Admin → Settings), not on the host. Only Content → Review requests saves `on`:" in some
 
 
 def test_only_what_the_kernel_s_settings_read_comes_from_dotenv() -> None:

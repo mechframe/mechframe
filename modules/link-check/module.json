@@ -1,0 +1,87 @@
+{
+  "id": "link-check",
+  "name": "Link check",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "admin",
+  "summary": "Finds the site's dead links, missing pictures and videos or songs that stopped playing, and the pages they're on.",
+  "use_when": [
+    "An owner wants to know about a dead link before a visitor finds it",
+    "The site links out a lot: posts, releases, profiles, videos and songs on other sites",
+    "The site is old enough that pages have moved or gone"
+  ],
+  "avoid_when": [
+    "You want to see what a page lacks for Google, or when a listed page doesn't open: that's seo",
+    "You want links changed for you: this says and links, and changes nothing"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.20",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "link-check.link.read",
+      "description": "See the site's links and how they stand, and check them again",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    },
+    {
+      "key": "link-check.link.write",
+      "description": "Say that a link is fine as it is",
+      "default_roles": [
+        "admin",
+        "editor"
+      ]
+    }
+  ],
+  "settings": [],
+  "env": [],
+  "routes": {
+    "api": "/api/link-check",
+    "public": [],
+    "member": [],
+    "admin": [
+      "/admin/links"
+    ]
+  },
+  "tables": [
+    "link_check_link",
+    "link_check_use",
+    "link_check_look"
+  ],
+  "events": {
+    "emits": [],
+    "listens": [
+      "kernel.content.published",
+      "kernel.content.unpublished"
+    ]
+  },
+  "slots": [
+    "nav.admin"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "look",
+      "schedule": "40 8 * * *"
+    }
+  ],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": false,
+    "delete": false
+  },
+  "source": {
+    "from": "new (dev plans/contracts/link-check.md, 2026-12-30)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}

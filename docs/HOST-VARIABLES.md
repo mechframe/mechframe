@@ -412,6 +412,12 @@ Set in the site's admin (Admin → Settings), not on the host:
 | --- | --- | --- | --- |
 | `credit_line` | string | blank | The credit every agreement prints; empty for "Produced by" and the beat's makers |
 
+### `link-check` 0.1.0 (experimental)
+
+Finds the site's dead links, missing pictures and videos or songs that stopped playing, and the pages they're on.
+
+No host variables of its own.
+
 ### `mail-log` 0.1.1 (experimental)
 
 Shows what became of every email the site sent, tried to send or chose not to, by address, and never what it said.
@@ -492,6 +498,31 @@ Set in the site's admin (Admin → Settings), not on the host:
 | Setting | Type | Default | What it's for |
 | --- | --- | --- | --- |
 | `palette` | json | `["fire", "love", "mind_blown"]` | The reactions offered, in the row's order: built-in keys only (fire, love, mind_blown), each once |
+
+### `review-requests` 0.1.0 (experimental)
+
+One email asking a customer for a review after the work is done. Nothing goes out until the site's owner says so.
+
+No host variables of its own.
+
+**From the kernel:** Every request goes by the kernel's mail (`MAIL_FROM` with `SMTP_HOST` or `RESEND_API_KEY`), from the jobs worker (`JOBS_IN_WEB`). Nothing sends until the site's owner switches it on.
+
+Set in the site's admin (Admin → Settings), not on the host. Only Content → Review requests saves `on`:
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `on` | bool | `false` | Whether review requests go out. Off until the site's owner switches it on, on the Review requests page |
+| `google_link` | string | blank | The link Google gives a business to share for reviews. Nothing sends without this or the other link |
+| `other_name` | string | blank | What the button for the other place says, such as Facebook |
+| `other_link` | string | blank | One other place a review can be written. Not Yelp, which asks businesses not to ask |
+| `subject` | string | `How did it go?` | The email's subject; ${name} is the customer's name and ${site_name} the site's |
+| `message` | string | `Hi ${name},  Thank you for choosing ${site_name}. Would you leave us a review? A sentence or two about how it went is plenty, good or bad. It helps the next person decide, and it helps us do better.` | The email's words, the same for every customer; ${name} and ${site_name} are filled in |
+| `postal_address` | string | blank | The postal address under every email (US law; a P.O. box will do). Nothing sends until it's set |
+| `wait_days` | int | `3` | How many days after the work was done the email goes, 0 to 60 |
+| `send_hour` | int | `15` | The hour each day's emails start going, 0 to 23, in UTC; they go within the next 8 hours |
+| `remind` | bool | `false` | Whether a customer gets one reminder |
+| `remind_days` | int | `7` | How many days after the email its reminder goes, 3 to 30 |
+| `per_day` | int | `50` | The most review emails in any 24 hours, 1 to 500 |
 
 ### `roster` 0.1.8 (experimental)
 

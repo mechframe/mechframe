@@ -1,0 +1,173 @@
+{
+  "id": "review-requests",
+  "name": "Review requests",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "comms",
+  "summary": "One email asking a customer for a review after the work is done. Nothing goes out until the site's owner says so.",
+  "use_when": [
+    "A business wants more reviews on Google, or on one other place, from customers whose work is done",
+    "Staff can say who the customer was and when the job ended, or another module can",
+    "Asking has to keep to Google's and the FTC's rules: the same words and link for everybody, nothing given in return"
+  ],
+  "avoid_when": [
+    "People asked for the site's news; use campaigns",
+    "Reviews should be written and shown on the site itself: that's a reviews module, which isn't built yet",
+    "You want to ask how it went first and send only happy customers to Google: Google and the FTC both object to it",
+    "Reviews are wanted on Yelp, which marks a business down for asking"
+  ],
+  "requires": {
+    "kernel": "^0.1.0-dev.15",
+    "modules": {}
+  },
+  "conflicts": [],
+  "permissions": [
+    {
+      "key": "review-requests.request.manage",
+      "description": "Add customers to ask for a review, ask one now, and keep the don't-ask list",
+      "default_roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "review-requests.sending.switch",
+      "description": "Switch review requests on or off for the whole site",
+      "default_roles": []
+    }
+  ],
+  "settings": [
+    {
+      "key": "on",
+      "type": "bool",
+      "default": false,
+      "secret": false,
+      "description": "Whether review requests go out. Off until the site's owner switches it on, on the Review requests page"
+    },
+    {
+      "key": "google_link",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "The link Google gives a business to share for reviews. Nothing sends without this or the other link"
+    },
+    {
+      "key": "other_name",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "What the button for the other place says, such as Facebook"
+    },
+    {
+      "key": "other_link",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "One other place a review can be written. Not Yelp, which asks businesses not to ask"
+    },
+    {
+      "key": "subject",
+      "type": "string",
+      "default": "How did it go?",
+      "secret": false,
+      "description": "The email's subject; ${name} is the customer's name and ${site_name} the site's"
+    },
+    {
+      "key": "message",
+      "type": "string",
+      "default": "Hi ${name},\n\nThank you for choosing ${site_name}. Would you leave us a review? A sentence or two about how it went is plenty, good or bad. It helps the next person decide, and it helps us do better.",
+      "secret": false,
+      "description": "The email's words, the same for every customer; ${name} and ${site_name} are filled in"
+    },
+    {
+      "key": "postal_address",
+      "type": "string",
+      "default": "",
+      "secret": false,
+      "description": "The postal address under every email (US law; a P.O. box will do). Nothing sends until it's set"
+    },
+    {
+      "key": "wait_days",
+      "type": "int",
+      "default": 3,
+      "secret": false,
+      "description": "How many days after the work was done the email goes, 0 to 60"
+    },
+    {
+      "key": "send_hour",
+      "type": "int",
+      "default": 15,
+      "secret": false,
+      "description": "The hour each day's emails start going, 0 to 23, in UTC; they go within the next 8 hours"
+    },
+    {
+      "key": "remind",
+      "type": "bool",
+      "default": false,
+      "secret": false,
+      "description": "Whether a customer gets one reminder"
+    },
+    {
+      "key": "remind_days",
+      "type": "int",
+      "default": 7,
+      "secret": false,
+      "description": "How many days after the email its reminder goes, 3 to 30"
+    },
+    {
+      "key": "per_day",
+      "type": "int",
+      "default": 50,
+      "secret": false,
+      "description": "The most review emails in any 24 hours, 1 to 500"
+    }
+  ],
+  "env": [],
+  "routes": {
+    "api": "/api/review-requests",
+    "public": [
+      "/review-requests/stop"
+    ],
+    "member": [],
+    "admin": [
+      "/admin/review-requests"
+    ]
+  },
+  "tables": [
+    "review_requests_request",
+    "review_requests_stopped"
+  ],
+  "events": {
+    "emits": [],
+    "listens": []
+  },
+  "slots": [
+    "nav.admin",
+    "admin.settings.section"
+  ],
+  "bindings": [
+    "web"
+  ],
+  "jobs": [
+    {
+      "name": "send",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "name": "prune",
+      "schedule": "20 4 * * *"
+    }
+  ],
+  "notifications": [],
+  "vocabularies": [],
+  "content_types": [],
+  "grants": [],
+  "data_hooks": {
+    "export": true,
+    "delete": true
+  },
+  "source": {
+    "from": "new (dev plans/contracts/review-requests.md, 2026-12-30)",
+    "commit": "n/a",
+    "license": "proprietary"
+  }
+}
