@@ -426,6 +426,27 @@ describe("the editor", () => {
     });
   });
 
+  it("has nothing to save on a new post until something's typed, its author filled in for the writer (blog 0.1.17)", async () => {
+    routed({});
+    const { router } = renderApp({ path: "/admin/blog/new", modules: [blog], session: editor });
+
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "Author" })).toHaveValue(ME);
+    });
+    expect(screen.queryByText(/not saved/)).toBeNull();
+    await userEvent.type(title, "D");
+    // The title, and the address that follows it.
+    expect(screen.getByText("2 changes not saved")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(title).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Author" })).toHaveValue(ME);
+    expect(screen.queryByText(/not saved/)).toBeNull();
+    // And it's left without a question.
+    await act(() => router.navigate("/admin/blog"));
+    expect(router.state.location.pathname).toBe("/admin/blog");
+  });
+
   it("writes a new post, its address from its title and its author the writer", async () => {
     const sent = routed({
       "POST /api/blog/admin/posts": async (request) => {
@@ -912,6 +933,7 @@ describe("a slug from a title", () => {
   it.each([
     ["Don't stop the music!", "dont-stop-the-music"],
     ["Café Ñandú", "cafe-nandu"],
+    ["Ga\u20d7ther a\u1dc4round", "gather-around"], // marks past the common ones, as the server drops them
     ["  --  ", ""],
   ])("spells %s as the server does", (title, made) => {
     expect(slugFor(title)).toBe(made);

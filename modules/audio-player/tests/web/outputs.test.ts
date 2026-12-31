@@ -310,6 +310,36 @@ describe("SoundCloud's widget", () => {
     expect(times.at(-1)).toEqual([0, 2_400_000]);
   });
 
+  it("takes its frame off the page when it's closed, hears no more from it, and makes a new one after", async () => {
+    const { frames, output, say, said, times } = await loaded();
+    say("ready");
+    say("play");
+    output.close?.();
+    expect(document.querySelector(`.${HOST_CLASS}`)).toBeNull();
+    expect(document.querySelector("iframe")).toBeNull();
+    const before = [said.length, times.length];
+    say("progress", { currentPosition: 9_000 });
+    say("finish");
+    expect([said.length, times.length]).toEqual(before);
+    output.load(SET);
+    output.play();
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(2);
+    });
+    expect(document.querySelectorAll(`.${HOST_CLASS}`)).toHaveLength(1);
+  });
+
+  it("makes no frame when it's closed while SoundCloud's script is on its way", async () => {
+    const fake = fakeSoundCloud();
+    const { events, said } = heard();
+    const output = soundcloudOutput(events);
+    output.load(SET);
+    output.close?.();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(fake.frames).toHaveLength(0);
+    expect(said).toEqual([]);
+  });
+
   it("shows SoundCloud's own Play when the browser won't start a hidden one", async () => {
     const { frames, say, said } = await loaded();
     say("ready");

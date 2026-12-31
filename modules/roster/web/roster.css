@@ -350,6 +350,24 @@
   }
 }
 
+/* Narrower than the board's 390 there's no room for a name between the arrows and Edit: it broke
+   in the middle of its words. The buttons keep the first line, in the order the keyboard takes
+   them, and the name has the whole of the next. */
+@media (max-width: 24rem) {
+  .mf-roster-row {
+    row-gap: 0.625rem;
+  }
+
+  .mf-roster-row-member {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .mf-roster-row-edit {
+    grid-column: 3;
+  }
+}
+
 .mf-roster-handle {
   display: flex;
   align-items: center;

@@ -1,5 +1,11 @@
 # Changelog: pages
 
+## 0.1.6
+
+- Fixed: a rarer accent mark in a page's title goes from its address and its letter stays, as the server does it. Such a mark cut the word in two with a hyphen.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: seen failing first.
+
 ## 0.1.5
 
 - Fixed: with the question about someone else's save open, typing their words into the page and pressing Save said "Saved." and left the question open. It closes.

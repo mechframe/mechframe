@@ -118,7 +118,9 @@ function Editor({ saved: first, start }: { saved: Full | null; start: Form }) {
   const categories = useApiQuery("get", CATEGORIES);
   const authors = useApiQuery("get", "/api/blog/admin/authors");
   const [saved, setSaved] = useState<Full | null>(first);
-  const base = useMemo(() => (saved ? formOf(saved) : BLANK), [saved]);
+  // What a new post opens with, its writer as the author, is nothing to save (blog 0.1.17).
+  const [opened] = useState<Form>(start);
+  const base = useMemo(() => (saved ? formOf(saved) : opened), [saved, opened]);
   const [form, setForm] = useState<Form>(start);
   // A new post's address follows its title until someone types one.
   const [slugTyped, setSlugTyped] = useState(start.slug !== "");

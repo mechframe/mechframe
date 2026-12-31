@@ -365,7 +365,11 @@ describe("the product editor", () => {
     });
     const { router } = renderApp({ path: "/admin/shop/products/new", modules: [shop], session: owner });
 
-    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Catalyst");
+    // Marks past the common ones go from the address, as the server drops them.
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), "Ca\u20d7t\u1dc4");
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("cat");
+    await userEvent.clear(screen.getByRole("textbox", { name: "Title" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "Catalyst");
     expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("catalyst");
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "CD");
     await userEvent.type(screen.getByRole("textbox", { name: /^Price/ }), "15");
@@ -385,6 +389,15 @@ describe("the product editor", () => {
       images: [],
       variants: [{ label: "CD", price: 1500, stock: 200, preorder: false, ships: true, delivers: [] }],
     });
+  });
+
+  it("says Pictures once on its card, and still names the group for a screen reader", async () => {
+    routed({});
+    renderApp({ path: "/admin/shop/products/new", modules: [shop], session: owner });
+
+    expect(await screen.findByRole("heading", { name: "Pictures" })).toBeVisible();
+    const group = screen.getByRole("group", { name: "Pictures" });
+    expect(group.querySelector("legend")).toHaveClass("mf-visually-hidden");
   });
 
   it("marks what's wrong before it sends anything", async () => {

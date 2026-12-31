@@ -1,5 +1,11 @@
 # Changelog: roster
 
+## 0.1.8
+
+- Fixed: on a screen narrower than 390px, a member's name stands on a line of its own, under the arrows and Edit. At 320px it had 23px between them and broke after every third letter. At 390px and wider nothing moves.
+- **To upgrade:** copy the module's files again over the site's. No migration, and no route or answer changes.
+- Tests: in a browser at 320, 360 and 383px, seen failing first.
+
 ## 0.1.7
 
 - Fixed: when someone else saved the Collective's settings first, Settings says to choose which values to keep and draws the choice, as every other section does. It said so and drew nothing, so the only way on was to reload.
