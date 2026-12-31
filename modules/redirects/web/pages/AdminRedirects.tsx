@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 
 import { AdminPage, Button, Card, LoadError, Pill, SearchBox, Table, TimeAgo, failureWords, useToast, type Column } from "@/kernel";
 
-import { LIST, MISSED, api, askedWords, count, opens, readAgain, takesWords, useApiQuery, type MissedView, type RedirectView } from "../api";
+import { LIST, MISSED, api, askedWords, count, readAgain, takesWords, useApiQuery, type MissedView, type RedirectView } from "../api";
 import { ListDialog } from "../components/ListDialog";
 import { RedirectDialog } from "../components/RedirectDialog";
 import "../redirects.css";
@@ -260,7 +260,7 @@ export default function AdminRedirects() {
       <div className="mf-redirects">
         <Missed
           onSend={(old) => {
-            setOpen({ what: "add", old: opens(old) });
+            setOpen({ what: "add", old });
           }}
         />
         <Sent

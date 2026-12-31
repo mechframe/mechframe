@@ -51,7 +51,7 @@ One permission, `redirects.redirect.manage`, admin's and editor's to start with.
 3. 301. The visitor's query goes along within the site.
 4. An old address with a last slash (`/about-us/`) takes two moves: the kernel drops the slash first, as it always has.
 
-**Refused as it's saved:** the home page and the site's own `/api` and `/admin`; one that leads back to itself, through others too; an `http` address elsewhere; one that's here already.
+**Refused as it's saved:** the home page and the site's own `/api` and `/admin`; one that leads back to itself, through others too; an `http` address elsewhere; one with `/./` or `/../` in it, which a browser takes out; one that's here already.
 
 ## 4. Data
 

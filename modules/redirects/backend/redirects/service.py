@@ -428,10 +428,7 @@ async def missed(db: AsyncSession) -> dict[str, Any]:
     leads somewhere since then isn't among them."""
     asked = Missed.people + Missed.searches
     rows = await db.scalars(
-        select(Missed)
-        .where(Missed.left.is_(False))
-        .order_by(asked.desc(), Missed.path)
-        .limit(MISSED_SHOWN)
+        select(Missed).where(Missed.left.is_(False)).order_by(asked.desc(), Missed.path)
     )
     return {
         "items": [
@@ -442,14 +439,21 @@ async def missed(db: AsyncSession) -> dict[str, Any]:
                 "first_at": row.first_at.isoformat(),
                 "last_at": row.last_at.isoformat(),
             }
-            for row in rows
-            if await _still_missing(db, row.path)
+            for row in await _still_missing(db, rows, MISSED_SHOWN)
         ]
     }
 
 
-async def _still_missing(db: AsyncSession, path: str) -> bool:
-    return (await server_copy.read(db, path, whole=False)).kind == "none"
+async def _still_missing(db: AsyncSession, rows: Iterable[Missed], most: int) -> list[Missed]:
+    """The first `most` of `rows` that lead nowhere yet: one with a page by now
+    takes nobody's place."""
+    found: list[Missed] = []
+    for row in rows:
+        if (await server_copy.read(db, row.path, whole=False)).kind == "none":
+            found.append(row)
+            if len(found) == most:
+                break
+    return found
 
 
 async def leave(db: AsyncSession, path: str) -> None:
@@ -472,9 +476,8 @@ async def items(db: AsyncSession) -> list[attention.Item]:
             Missed.week_from > clock.now() - WEEK,
         )
         .order_by(Missed.week.desc(), Missed.path)
-        .limit(OFTEN)
     )
-    often = [row for row in rows if await _still_missing(db, row.path)]
+    often = await _still_missing(db, rows, 2)  # one, or more than one, is all it says
     if not often:
         return []
     first = often[0]

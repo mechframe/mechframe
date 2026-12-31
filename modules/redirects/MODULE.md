@@ -17,7 +17,7 @@ Sends old addresses to where their pages are now, and lists the ones people ask 
 - **Add one:** the old address may be pasted whole, from any site; its path is kept.
 - **Add a list:** one a line, the old and the new with a comma, a tab, a semicolon or a space between, as a spreadsheet copies. It's read first and shown back, each line that can't be used with why. Nothing is saved until **Add them**.
 
-**It refuses, as it's saved:** the home page, `/api` and `/admin`; an address told apart by its query alone (`/?p=123`); one that's on the list already; an `http` address on another site; and any that would go round in a circle, through others too. Taking one away is refused the same way when another would go round without it.
+**It refuses, as it's saved:** the home page, `/api` and `/admin`; an address told apart by its query alone (`/?p=123`); one that's on the list already; an `http` address on another site; one written with `/./` or `/../` in it, which a browser takes out before it asks; and any that would go round in a circle, through others too. Taking one away is refused the same way when another would go round without it.
 
 **What it counts, and what it doesn't.** An address that leads nowhere is counted when a browser says that it's opening a page, or when a search engine asks. Everything else, scanners looking for a way in among it, isn't written down, nor is an address with an `@` or a step that starts with a dot. **Who asked is never kept.**
 

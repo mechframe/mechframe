@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiProblem } from "@/kernel";
 import { renderApp, testUser } from "@/kernel/testing";
 
-import { MANAGE, askedWords, example, leftOver, opens, saidOf, takesWords, type MissedView, type PastedList, type RedirectView } from "../../web/api";
+import { MANAGE, askedWords, example, leftOver, saidOf, takesWords, typed, type MissedView, type PastedList, type RedirectView } from "../../web/api";
 import redirects from "../../web/module.web";
 
 type Answer = { status: number; body?: unknown };
@@ -114,8 +114,10 @@ describe("the words", () => {
     expect(leftOver("/a, /b", lines.slice(0, 1))).toBe("");
   });
 
-  it("spell a path as a link does", () => {
-    expect(opens("/old menu/caf\u00e9?")).toBe("/old%20menu/caf%C3%A9%3F");
+  it("spell out in a kept address only what would be read as something else", () => {
+    expect(typed("/old menu/caf\u00e9")).toBe("/old menu/caf\u00e9");
+    // The server reads this one back in tests/backend/test_addresses.py.
+    expect(typed("/100%/caf\u00e9/a#b?c ")).toBe("/100%25/caf\u00e9/a%23b%3Fc%20");
   });
 
   it("say a refusal at its field, and anything else of the whole", () => {
@@ -262,6 +264,16 @@ describe("one", () => {
     expect(asks(sent, CHANGE)[1]?.body).toEqual({ old: "/about-us", to: "/who", under: false, rest: false, version: 3 });
   });
 
+  it("keeps its old address when only where it goes is changed, whatever is in it", async () => {
+    const sent = open({ [LIST]: list(one({ old: "/old?part" })), [CHANGE]: ok(one({ version: 4 })) });
+    await press("Change it: /old?part");
+    const dialog = await screen.findByRole("dialog", { name: "Change an old address" });
+    expect(within(dialog).getByRole("textbox", { name: "Old address" })).toHaveValue("/old%3Fpart");
+    await press("Save", dialog);
+    expect(await screen.findByText(/^It's changed\./)).toBeInTheDocument();
+    expect(asks(sent, CHANGE)[0]?.body).toMatchObject({ old: "/old%3Fpart" });
+  });
+
   it("is taken away once it's asked twice", async () => {
     let first = true;
     let gone = false;
@@ -297,7 +309,7 @@ describe("what was asked for and isn't here", () => {
     expect(await within(await wanted()).findByText("9 times by people, once by search engines")).toBeInTheDocument();
     await press("Send it on: /old menu");
     const dialog = await screen.findByRole("dialog", { name: "Add an old address" });
-    expect(within(dialog).getByRole("textbox", { name: "Old address" })).toHaveValue("/old%20menu");
+    expect(within(dialog).getByRole("textbox", { name: "Old address" })).toHaveValue("/old menu");
   });
 
   it("is left, and says so when it can't be", async () => {

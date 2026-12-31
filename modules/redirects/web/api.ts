@@ -52,8 +52,9 @@ export function leftOver(text: string, lines: readonly PastedLine[]): string {
     .join("\n");
 }
 
-/** A decoded path as a link spells it. */
-export const opens = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
+/** A kept address as it's typed, so the server reads the same one back: only what it would take
+    for something else is spelled out (a %, a ?, a # and a space at the end). */
+export const typed = (path: string): string => path.replace(/[%?#]|\s+$/g, (each) => encodeURIComponent(each));
 
 /** What's said of a failure, by the field it's about, and of the whole when it's about none. */
 export function saidOf(error: unknown): { old: string; to: string; whole: string } {

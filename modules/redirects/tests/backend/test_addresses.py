@@ -52,6 +52,8 @@ def test_capitals_and_slashes_make_no_difference(asked: str, key: str) -> None:
         (" /About%20Us/?from=mail#top ", "/About Us"),
         ("https://anything.example/shop/Blue%2FGreen/", "/shop/Blue/Green"),
         ("HTTP://old.example/index.php?page=2", "/index.php"),
+        # As the page spells a kept one when it's changed (web/api.ts, `typed`).
+        ("/100%25/caf\u00e9/a%23b%3Fc%20", "/100%/caf\u00e9/a#b?c "),
     ],
 )
 def test_an_old_address_is_kept_as_a_path(written: str, kept: str) -> None:
@@ -73,6 +75,8 @@ def test_an_old_address_is_kept_as_a_path(written: str, kept: str) -> None:
         ("/Admin", "for itself"),
         ("/" + "a" * 500, "longer than 500"),
         ("/a%00b", "no address can"),
+        ("/x/../a", "without /./"),
+        ("https://old.example/a/%2E%2e", "without /./"),
     ],
 )
 def test_what_can_t_be_an_old_address_says_why(written: str, why: str) -> None:
@@ -92,6 +96,8 @@ def test_what_can_t_be_an_old_address_says_why(written: str, why: str) -> None:
         ("http://old.example", "/"),
         ("https://other.example/a?b=c", "https://other.example/a?b=c"),
         ("/\\other.example", "/%5Cother.example"),  # still this site
+        ("https://other.example/a/../b", "https://other.example/a/../b"),  # theirs to read
+        ("/blog/..a/.well-known/b.", "/blog/..a/.well-known/b."),
     ],
 )
 def test_where_it_goes_is_a_page_here_or_a_whole_address(written: str, kept: str) -> None:
@@ -107,6 +113,11 @@ def test_where_it_goes_is_a_page_here_or_a_whole_address(written: str, kept: str
         ("javascript:alert(1)", "Start it with /"),
         ("http://other.example/", "with https://"),
         ("https://other.example/" + "a" * 2000, "longer than 2,000"),
+        ("/x/../a", "without /./"),
+        ("/%2e/a?b=c", "without /./"),
+        ("/a/.%2E", "without /./"),
+        ("https://www.studio.example/x/../a", "without /./"),
+        ("http://old.example/x/../a", "without /./"),
     ],
 )
 def test_where_it_can_t_go_says_why(written: str, why: str) -> None:

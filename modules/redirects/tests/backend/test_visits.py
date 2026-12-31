@@ -145,6 +145,23 @@ async def test_five_times_in_a_week_is_on_the_dashboard(site: Site) -> None:
     assert await site.says() == []
 
 
+async def test_what_leads_somewhere_since_takes_nobody_s_place(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The most asked for have a page by now: what still leads nowhere is said all the same."""
+    monkeypatch.setattr(service, "MISSED_SHOWN", 2)
+    made = [f"/blog/new-{each}" for each in range(6)]
+    for path in (*made * 7, *("/menu",) * 6, *("/hours",) * 5, "/news"):
+        await site.visit(path)
+    assert list(await site.missed()) == made[:2]
+    for path in made:
+        site.held[path] = Moved("/blog/spring")
+    assert await site.missed() == {"/menu": (6, 0), "/hours": (5, 0)}
+    [(what, why)] = await site.says()
+    assert what == "People keep asking for addresses that aren't here"
+    assert why.startswith("/menu was asked for 6 times")
+
+
 async def test_a_week_starts_again(site: Site) -> None:
     for _ in range(5):
         await site.visit("/menu")

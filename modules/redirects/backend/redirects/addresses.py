@@ -59,6 +59,16 @@ def countable(path: str) -> str | None:
     return found
 
 
+def _dots(path: str) -> bool:
+    """Whether a decoded path has a step a browser takes out before it asks: it
+    would be followed, and walked for circles, as an address it isn't."""
+    return any(step in (".", "..") for step in _steps(path))
+
+
+#: Said of one, at either end.
+_NO_DOTS: Final = "Write it without /./ or /../ in it, as a browser asks for it."
+
+
 def _control(text: str) -> bool:
     return any(unicodedata.category(letter) in ("Cc", "Cs") for letter in text)
 
@@ -91,6 +101,8 @@ def old(written: str) -> str:
         raise Refused("old", f"It's longer than {MAX_PATH} letters.")
     if _control(path):
         raise Refused("old", "It holds a letter no address can.")
+    if _dots(path):
+        raise Refused("old", _NO_DOTS)
     return path
 
 
@@ -115,6 +127,8 @@ def goes_to(written: str) -> str:
         else:
             why = "Start it with / for a page here, or with https:// for another site."
         raise Refused("to", why) from None
+    if not away(found) and _dots(path_of(found)):
+        raise Refused("to", _NO_DOTS)
     return found
 
 

@@ -4,7 +4,7 @@ import { useRef, useState, type RefObject, type SubmitEvent } from "react";
 
 import { Button, Dialog, Field, Input, Switch } from "@/kernel";
 
-import { LIST, ONE, api, example, saidOf, type RedirectView } from "../api";
+import { LIST, ONE, api, example, saidOf, typed, type RedirectView } from "../api";
 
 const NOTHING_SAID = { old: "", to: "", whole: "" };
 
@@ -17,7 +17,7 @@ export function RedirectDialog({
 }: {
   /** The one to change; none, and it's a new one. */
   redirect?: RedirectView | undefined;
-  /** For a new one, the address somebody asked for. */
+  /** For a new one, the address somebody asked for, as it was counted. */
   old?: string | undefined;
   /** Where the focus goes when the row this was opened from has gone. */
   returnTo: RefObject<HTMLElement | null>;
@@ -25,7 +25,7 @@ export function RedirectDialog({
   onDone: (said: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [old, setOld] = useState(redirect?.old ?? asked);
+  const [old, setOld] = useState(typed(redirect?.old ?? asked));
   const [to, setTo] = useState(redirect?.to ?? "");
   const [under, setUnder] = useState(redirect?.under ?? false);
   const [rest, setRest] = useState(redirect?.rest ?? false);
