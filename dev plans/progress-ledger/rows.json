@@ -1464,11 +1464,11 @@
    "gate": "",
    "step_order": 17,
    "step": "seo",
-   "status": "todo",
-   "status_label": "To do",
+   "status": "review",
+   "status_label": "In review",
    "prs": "",
-   "decisions": "",
-   "note": ""
+   "decisions": "0149",
+   "note": "Rated Must by the owner, 2026-12-29 (dev plans/contracts/seo.md): how every page looks on Google and when it's shared, what's missing and where it's fixed, and a share picture for a page with none. With it, the kernel lets a module read the site as a visitor gets it. On no site yet"
   },
   {
    "milestone": "After v1.0",
@@ -3102,8 +3102,8 @@
    "gate": "",
    "step_order": 5,
    "step": "Light and dark on one site, and Machined Light's dark twin",
-   "status": "review",
-   "status_label": "In review",
+   "status": "done",
+   "status_label": "Done",
    "prs": "#365",
    "decisions": "0148",
    "note": "The owner asked for a dark version of MechFrame's public site, 2026-12-30. The theme machined-dark, from its dark drawings, and the choice itself: a site names both themes, a visitor gets what their device asks for until they press the button, and the choice stays in their browser. mechframe twin turns it on, and a site that doesn't is as it was"

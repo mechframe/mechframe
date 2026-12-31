@@ -614,12 +614,15 @@ LOCAL = [
 OWN_PAGES = {
     "payments": "Marketplace → Payments",
     "review-requests": "Content → Review requests",
+    "seo": "SEO",
 }
 
 #: What a module needs of the kernel's variables, where it has none of its own.
 LEANS_ON = {
     "media": "Uploads need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and "
     "`STORAGE_PUBLIC_URL`; until they're set, uploads answer 503 `media.storage_off`.",
+    "seo": "Share pictures need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and "
+    "`STORAGE_PUBLIC_URL`; without it the rest works.",
     "blog": "Covers come from media, so storage too; Write with AI needs `ANTHROPIC_API_KEY` "
     "or a key saved in Settings → AI.",
     "contact": "Its notices to the Inbox's readers go by mail too, so mail (`MAIL_FROM` with "

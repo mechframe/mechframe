@@ -476,6 +476,12 @@ _SEED = [
     "'ana@site.test', 'sent', 1, '<1@site.test>', now(), now())",
     "INSERT INTO mail_log_day (day, kind, state, count) VALUES ('2026-11-30', 'shop.receipt', "
     "'sent', 12)",
+    "INSERT INTO seo_page (path, owner, owner_name, kind, status, title, says, faults, weight, "
+    "looked_at) VALUES ('/about', 'site', 'site', 'page', 200, 'About', 'About', "
+    "ARRAY['description'], 40, now())",
+    "INSERT INTO seo_picture (id, path, storage_key, says, colours, by_rule, made_at, seen_at) "
+    "VALUES (gen_random_uuid(), '/about', 'seo/a.png', 'About', '{}', false, now(), now())",
+    "INSERT INTO seo_look (id, looked_at) VALUES (gen_random_uuid(), now())",
 ]
 
 

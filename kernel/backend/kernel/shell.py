@@ -152,25 +152,6 @@ def _between(text: str, start: str, end: str, inside: str) -> str:
     return text[:first] + inside + text[text.index(end, first) :]
 
 
-def app_file(root: Path, full_path: str) -> Path | None:
-    """The file `full_path` names inside the built app, or None: never
-    anything outside it, a folder, or the shell itself."""
-    if not full_path:
-        return None
-    try:
-        base = root.resolve()
-        found = (base / full_path).resolve()
-        if (
-            found.is_relative_to(base)
-            and found.is_file()
-            and str(found).casefold() != str(base / "index.html").casefold()
-        ):
-            return found
-    except (OSError, ValueError):  # a NUL, or a name the system can't take
-        pass
-    return None
-
-
 class HeadAsGet:
     """Routes a HEAD request outside the API as a GET and drops the body from
     the answer, so a page, a file or a kernel file answers HEAD with exactly
@@ -242,21 +223,19 @@ def _busy() -> Response:
 
 
 def _page(
-    built: Shell, page: server_copy.Page, path: str, site: server_copy.Identity
+    built: Shell,
+    page: server_copy.Page,
+    path: str,
+    site: server_copy.Identity,
+    made: server_copy.Picture | None,
 ) -> HTMLResponse:
-    return _html(built.render(server_copy.head(page, path, site), server_copy.words(page)), 200)
+    head = server_copy.head(page, path, site, made)
+    return _html(built.render(head, server_copy.words(page)), 200)
 
 
 def _file(found: Path, full_path: str) -> FileResponse:
     headers = {"Cache-Control": IMMUTABLE} if full_path.startswith("assets/") else None
     return FileResponse(found, media_type=_TYPES.get(found.suffix.lower()), headers=headers)
-
-
-def _leaves(path: str) -> bool:
-    """Whether a path could name another host or break a header: `//`, a
-    backslash or a control character."""
-    trimmed = path.rstrip("/") or "/"
-    return "//" in trimmed or "\\" in path or any(ord(c) < 32 or ord(c) == 127 for c in path)
 
 
 async def _on(request: Request, db: AsyncSession) -> frozenset[str]:
@@ -290,59 +269,57 @@ async def _identity(db: AsyncSession) -> server_copy.Identity:
 
 
 async def answer(request: Request, full_path: str, db: AsyncSession = Depends(get_db)) -> Response:
-    """What an address outside the API answers (the module docstring's list)."""
+    """What an address outside the API answers (the module docstring's list), as
+    `server_copy.look` finds it."""
     built: Shell = request.app.state.shell
     routes: server_copy.Routes = request.app.state.public_routes
     path = "/" + full_path
     query = request.url.query
     name = server_copy.named().name
-    if _leaves(path):
-        return _plain(built, f"Page not found · {name}", 404)
-    if built.root is not None and (found := app_file(built.root, full_path)) is not None:
-        return _file(found, full_path)
-    if path != "/" and path.endswith("/"):
-        target = quote(path.rstrip("/"))
-        return RedirectResponse(f"{target}?{query}" if query else target, status_code=301)
-    if (title := server_copy.KERNEL_PAGE_TITLES.get(path)) is not None:
-        return _plain(built, f"{title} · {name}", 200)
-    if path == "/admin" or path.startswith("/admin/"):
-        return _plain(built, f"Admin · {name}", 200)
-    on = await _on(request, db)
-    match = routes.resolve(path, on)  # among the modules on: one that's off steps aside
-    if match is None:
-        if path == "/":
-            return await _home(built, db)
-        return _plain(built, f"Page not found · {name}", 404)
-    if match.member:
-        return _plain(built, name, 200)
+
+    async def on() -> frozenset[str]:
+        return await _on(request, db)
+
     try:
-        found_page = await routes.pages_of(match.module).page(db, path, match.params)
+        found = await server_copy.look(db, path, routes=routes, root=built.root, on=on)
     except (SQLAlchemyError, OSError):
         log.exception("Couldn't read the page at %s.", path)
         return _unavailable(built)
-    if found_page is None:
-        return _plain(built, f"Page not found · {name}", 404)
-    if isinstance(found_page, server_copy.Moved):
-        location = found_page.path
+    if found.file is not None:
+        return _file(found.file, full_path)
+    if found.kind == "slash":
+        target = quote(path.rstrip("/"))
+        return RedirectResponse(f"{target}?{query}" if query else target, status_code=301)
+    if found.kind == "plain":
+        return _plain(built, f"{found.title} · {name}" if found.title else name, 200)
+    if found.kind == "home":
+        return await _home(built, db, found.on)
+    if isinstance(found.answer, server_copy.Moved):
+        location = found.answer.path
         # The request's query goes before any fragment, and only where the
         # path itself has none: a ? inside the fragment isn't a query (Codex on #73).
         before, hash_mark, fragment = location.partition("#")
         if query and "?" not in before:
             location = f"{before}?{query}{hash_mark}{fragment}"
-        return RedirectResponse(location, status_code=301 if found_page.permanent else 302)
-    # What other modules on add about the page's thing, such as its comments (decision 0069).
-    found_page = await server_copy.with_parts(db, found_page, on)
-    return _page(built, found_page, path, await _identity(db))
+        return RedirectResponse(location, status_code=301 if found.answer.permanent else 302)
+    if found.answer is None:
+        return _plain(built, f"Page not found · {name}", 404)
+    # What other modules on add about the page's thing, such as its comments (decision 0069),
+    # and the picture one made for a page with none of its own (decision 0149).
+    page = await server_copy.with_parts(db, found.answer, found.on)
+    made = await server_copy.made_picture(db, page, path, found.on)
+    return _page(built, page, path, await _identity(db), made)
 
 
-async def _home(built: Shell, db: AsyncSession) -> Response:
+async def _home(built: Shell, db: AsyncSession, on: frozenset[str]) -> Response:
     """The kernel's home page, which is the site's identity: unread, 503."""
     try:
         site = await server_copy.identity(db)
     except (SQLAlchemyError, OSError):
         log.exception("Couldn't read the site's identity for the home page.")
         return _unavailable(built)
-    return _page(built, server_copy.home(site), "/", site)
+    page = server_copy.home(site)
+    return _page(built, page, "/", site, await server_copy.made_picture(db, page, "/", on))
 
 
 # --- the kernel's files -------------------------------------------------------------------------
@@ -389,9 +366,10 @@ def install(app: FastAPI, routes: server_copy.Routes, built: Shell) -> None:
     after every other route, so each of those still takes precedence."""
     app.state.public_routes = routes
     app.state.shell = built
-    # A link preview reads the pages as this answers them (decision 0067).
+    # A link preview, and a module that looks at every page, read them as this answers
+    # them (decisions 0067 and 0149).
     registry: ModuleRegistry = app.state.modules
-    server_copy.serve(routes, registry.on)
+    server_copy.serve(routes, registry.on, built.root)
     router = APIRouter()
     marks = [Depends(public)]
     router.add_api_route(

@@ -330,6 +330,22 @@ async def public_document(
     return doc
 
 
+async def at(db: AsyncSession, paths: Iterable[str]) -> dict[str, tuple[str, uuid.UUID]]:
+    """The public thing site search finds at each of `paths`, as (type, id): an
+    address nothing is found at is left out (`server_copy.editors`, decision 0149)."""
+    asked = sorted(set(paths))
+    found: dict[str, tuple[str, uuid.UUID]] = {}
+    for start in range(0, len(asked), BATCH):
+        rows = await db.execute(
+            select(_Row.path, _Row.content_type, _Row.content_id)
+            .where(_Row.path.in_(asked[start : start + BATCH]))
+            .order_by(_Row.path, _Row.content_type, _Row.content_id)
+        )
+        for path, kind, ident in rows:
+            found.setdefault(path, (kind, ident))
+    return found
+
+
 # --- the kernel hearing kernel.content.*, and the reindex ------------------------------
 
 

@@ -533,6 +533,21 @@ Set in the site's admin (Admin → Settings), not on the host:
 | `booking_link` | string | blank | Where a member's "Book" button goes: a path on the site or an https address; empty hides it |
 | `tab_names` | json | `{}` | What each kind's tab is called on a member's page, by type; kinds given one name share a tab |
 
+### `seo` 0.1.0 (experimental)
+
+How every public page looks on Google and when it's shared, what's missing, and a picture for the pages with none.
+
+No host variables of its own.
+
+**From the kernel:** Share pictures need storage with its public pair, `STORAGE_PUBLIC_BUCKET` and `STORAGE_PUBLIC_URL`; without it the rest works.
+
+Set in the site's admin on SEO, not on the host (Admin → Settings can't save them):
+
+| Setting | Type | Default | What it's for |
+| --- | --- | --- | --- |
+| `make_pictures` | bool | `false` | Make a share picture for every page that has none; changed on SEO alone |
+| `colours` | json | a list (see the module's MODULE.md) | The colours those pictures are drawn in, read from the site's theme when the switch is turned on |
+
 ### `shop` 0.1.15 (experimental)
 
 Products with variants and stock, paid on Stripe's page through payments, and orders shipped or refunded.

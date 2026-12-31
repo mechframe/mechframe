@@ -71,6 +71,8 @@ Account copies are saved by the owner from the review cards Claude proposes; `sk
 | `fresh-agent-trial` | Tries a tool, a guide or an MCP server on an AI that knows nothing about it: a clean folder, a three-line brief, that server alone, then what it stumbled on, each with the words that would have helped | 2026-12-30 | No. Done by hand for `mechframe mcp` |
 | `partial-failure-sweep` | Reads a web app for every place a second step can fail after a first one worked (the next page of a list, a save that meets someone else's, one of two reads on a page), makes each fail in a test, and checks that what was there stays and the note names what failed, not the whole page | 2026-12-30 | No. Done by hand for the lists' next pages |
 | `mail-to-strangers-check` | Before an app emails people who never signed up for it: is it off to start with, who may switch it on, what happens to the backlog the moment it is, the postal address and one-click stop, what a bounce does, what a restored copy forgets, and the test that proves nothing goes while it's off | 2026-12-30 | No. Done by hand for `review-requests` |
+| `site-as-visitor-audit` | Adds a "how does every page look from outside" check to any web app: reads each public page through the app's own renderer, never over the network, names what a search engine or a shared link will miss, worst first, and links each to where it's fixed | 2026-12-30 | No. Done by hand for `seo` |
+| `share-picture-from-title` | Draws a 1200 × 630 share picture from a page's title on the server, with no AI and no browser: line breaks by real letter widths, the site's own colours checked for contrast, titles its typeface can't write refused | 2026-12-30 | No. Done by hand for `seo` |
 
 ## Dropped
 

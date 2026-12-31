@@ -216,6 +216,7 @@ def public_module(
     public: list[str] | None = None,
     member: list[str] | None = None,
     pages: server_copy.Pages | None = None,
+    pictures: server_copy.Pictures | None = None,
     name: str | None = None,
 ) -> InstalledModule:
     """A module with public and member pages in its manifest's routes."""
@@ -229,4 +230,4 @@ def public_module(
             "admin": [],
         },
     }
-    return InstalledModule(Manifest.from_dict(raw), pages=pages)
+    return InstalledModule(Manifest.from_dict(raw), pages=pages, page_pictures=pictures)

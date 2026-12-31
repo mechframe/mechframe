@@ -73,6 +73,32 @@ describe("<Seo>", () => {
     expect(tag('meta[property="article:modified_time"]')).toEqual([]);
   });
 
+  it("leaves a picture made for the page there, and drops it once the person moves on", async () => {
+    document.head.innerHTML = [
+      '<meta property="og:image" content="https://cdn.test/made.png" data-made />',
+      '<meta property="og:image:width" content="1200" />',
+      '<meta property="og:image:height" content="630" />',
+    ].join("");
+    const { router } = renderWithKernel(<Seo title="Hello" />, { path: location.pathname, site: { card_image: "/card.png" } });
+    expect(tag('meta[property="og:image"]')).toEqual(["https://cdn.test/made.png"]);
+    expect(tag('meta[property="og:image:width"]')).toEqual(["1200"]);
+    expect(tag('meta[name="twitter:card"]')).toEqual(["summary_large_image"]);
+    await act(() => router.navigate("/elsewhere"));
+    expect(tag('meta[property="og:image"]')).toEqual([`${location.origin}/card.png`]);
+    expect(tag('meta[property="og:image:width"]')).toEqual([]);
+    expect(tag('meta[property="og:image:height"]')).toEqual([]);
+    expect(tag("meta[data-made]")).toEqual([]);
+    await act(() => router.navigate(location.pathname)); // back on the first page: what's there now isn't its picture
+    expect(tag('meta[property="og:image"]')).toEqual([`${location.origin}/card.png`]);
+  });
+
+  it("takes a page's own picture over one made for it", () => {
+    document.head.innerHTML = '<meta property="og:image" content="https://cdn.test/made.png" data-made />';
+    renderWithKernel(<Seo title="Hello" image="https://cdn.test/hello.png" />, { path: location.pathname });
+    expect(tag('meta[property="og:image"]')).toEqual(["https://cdn.test/hello.png"]);
+    expect(tag("meta[data-made]")).toEqual([]);
+  });
+
   it("takes the page's own picture over the site's card", () => {
     renderWithKernel(<Seo title="Hello" image="https://cdn.test/hello.png" type="article" />, {
       site: { card_image: "/card.png" },

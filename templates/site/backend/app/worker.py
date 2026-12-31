@@ -12,11 +12,12 @@ from __future__ import annotations
 from app import installed
 from app.modules import MODULE_IDS
 from app.site.options import OPTIONS
+from app.site.pages import SITE_PAGES
 from kernel.worker import create_worker, serve
 
 
 def main() -> int:
-    return serve(create_worker(modules=installed(MODULE_IDS), options=OPTIONS))
+    return serve(create_worker(modules=installed(MODULE_IDS), options=OPTIONS, site=SITE_PAGES))
 
 
 if __name__ == "__main__":
